@@ -955,24 +955,23 @@
 
 
 
-/* Dark is the first paint before ReaderTheme hydrates. The same tokens are set
-   on [data-rd-theme="dark"] once the controls are ready. */
+/* Light is the first paint before ReaderTheme hydrates; saved themes still win. */
 .page.rd:not([data-rd-theme]) {
-  --rd-paper: #20201e;
-  --rd-paper2: #292826;
-  --rd-ink: #f4f2ec;
-  --rd-ink-soft: #d1cec5;
-  --rd-dusk: #a9a49a;
-  --rd-tang: #ef7042;
-  --rd-line: rgba(244, 242, 236, 0.16);
-  --rd-accent: #ef7042;
-  --rd-accent-ink: #ff9974;
-  --rd-reader-bg: #171716;
-  --rd-text: #f4f2ec;
-  --rd-text-soft: #d1cec5;
+  --rd-paper: #f7f7f4;
+  --rd-paper2: #fff;
+  --rd-ink: #1a1a18;
+  --rd-ink-soft: #46443e;
+  --rd-dusk: #666259;
+  --rd-tang: #e56537;
+  --rd-line: rgba(26, 26, 24, 0.18);
+  --rd-accent: #e56537;
+  --rd-accent-ink: #c84c21;
+  --rd-reader-bg: #f7f7f4;
+  --rd-text: #1a1a18;
+  --rd-text-soft: #46443e;
   --rd-on-accent: #1a1a18;
-  background: #171716;
-  color: #f4f2ec;
+  background: #f7f7f4;
+  color: #1a1a18;
 }
 .page.rd { --rd-dock-h: 0px; }
 
@@ -1508,3 +1507,163 @@
 
 
 
+
+
+
+/* The Reader follows the reference's editorial sequence: quiet statement,
+   image-led work, one orange field, then a full-bleed client/photo wall. */
+.page.rd .rd-hero-sequence { height: 150svh; }
+
+.page.rd .rd-statement p {
+  max-width: 48ch;
+  text-align: center;
+}
+.page.rd .rd-statement > .rd-mono { text-align: center; }
+
+.page.rd .rd-case-index .cs-index-item {
+  grid-template-columns: minmax(0, 1.55fr) minmax(14rem, 0.85fr);
+  grid-template-areas: "image copy";
+}
+.page.rd .rd-case-index li:nth-child(even) .cs-index-item {
+  grid-template-columns: minmax(0, 1.55fr) minmax(14rem, 0.85fr);
+  grid-template-areas: "image copy";
+}
+.page.rd .rd-case-index li:nth-child(even) .cs-index-image { order: 0; }
+.page.rd .rd-case-index .cs-index-image { border-radius: 0; }
+
+.page.rd .rd-capabilities {
+  background: #ff4a00;
+  color: #111;
+}
+.page.rd .rd-capabilities > h2,
+.page.rd .rd-capabilities .rd-cap-head h3 { color: #111; }
+.page.rd .rd-capabilities > h2::after { color: #111; background: none; }
+.page.rd .rd-capabilities .rd-caps > * { border-radius: 0; }
+.page.rd .rd-capabilities .rd-cap-plate { border-radius: 0; }
+
+.page.rd .rd-client-wall {
+  --rd-paper: #080808;
+  --rd-paper2: #111;
+  --rd-ink: #f4f2ec;
+  --rd-ink-soft: #bcbab4;
+  --rd-text: #f4f2ec;
+  --rd-text-soft: #d0cec8;
+  --rd-line: rgba(244, 242, 236, 0.18);
+  position: relative;
+  isolation: isolate;
+  width: 100vw;
+  max-width: none;
+  margin-inline: calc(50% - 50vw);
+  background: #050505;
+  color: #f4f2ec;
+}
+.page.rd .rd-client-wall .rd-brands {
+  margin: 0;
+  padding: clamp(3.5rem, 8vw, 6.5rem) 0 0;
+}
+.page.rd .rd-client-wall .rd-brands-head {
+  align-items: end;
+  max-width: 86rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.2rem, 6vw, 5rem);
+}
+.page.rd .rd-client-wall .rd-brands-head h2 {
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+}
+.page.rd .rd-client-wall .rd-brands-head p {
+  max-width: 26ch;
+  color: #bcbab4;
+  line-height: 1.4;
+}
+.page.rd .rd-client-wall .rd-ticker {
+  margin-top: clamp(1.4rem, 3vw, 2.4rem);
+  border-block: 1px solid rgba(244, 242, 236, 0.18);
+  background: transparent;
+}
+.page.rd .rd-client-wall .rd-ticker .rd-track b { color: #f4f2ec; }
+.page.rd .rd-client-wall .rd-credits {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 86rem;
+  margin: 1rem auto 0;
+}
+.page.rd .rd-client-wall .rd-frames {
+  padding-block: clamp(3.2rem, 7vw, 6rem) clamp(4rem, 8vw, 7rem);
+  border-top: 1px solid rgba(244, 242, 236, 0.18);
+}
+.page.rd .rd-client-wall .rd-frames-head {
+  max-width: 86rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.2rem, 6vw, 5rem);
+}
+.page.rd .rd-client-wall .rd-frames-head .rd-mono { color: #bcbab4; }
+.page.rd .rd-client-wall .rd-frames .rd-motion-title { color: #f4f2ec; }
+.page.rd .rd-client-wall .rd-frames-strip {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: min(64vh, 42rem);
+  padding: 1rem clamp(1.5rem, 7vw, 7rem) 2rem;
+  gap: clamp(1rem, 2.5vw, 2.5rem);
+}
+.page.rd .rd-client-wall .rd-shot {
+  flex: 0 0 clamp(17rem, 30vw, 30rem);
+  height: auto;
+  border-radius: 0;
+}
+.page.rd .rd-client-wall .rd-shot:nth-child(1) { flex-basis: clamp(13rem, 20vw, 20rem); aspect-ratio: 0.78; }
+.page.rd .rd-client-wall .rd-shot:nth-child(2) { flex-basis: clamp(22rem, 38vw, 38rem); aspect-ratio: 1.55; }
+.page.rd .rd-client-wall .rd-shot:nth-child(3) { flex-basis: clamp(14rem, 21vw, 21rem); aspect-ratio: 0.72; }
+.page.rd .rd-client-wall .rd-shot:nth-child(4) { flex-basis: clamp(20rem, 34vw, 34rem); aspect-ratio: 1.45; }
+.page.rd .rd-client-wall .rd-shot:nth-child(5) { flex-basis: clamp(14rem, 20vw, 20rem); aspect-ratio: 0.78; }
+.page.rd .rd-client-wall .rd-shot:nth-child(6) { flex-basis: clamp(17rem, 27vw, 27rem); aspect-ratio: 1.25; }
+
+@media (max-width: 48rem) {
+  .page.rd .rd-case-index .cs-index-item,
+  .page.rd .rd-case-index li:nth-child(even) .cs-index-item {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "image" "copy";
+  }
+  .page.rd .rd-client-wall .rd-brands-head { align-items: start; }
+  .page.rd .rd-client-wall .rd-brands-head h2 { font-size: clamp(1.8rem, 8vw, 2.8rem); }
+  .page.rd .rd-client-wall .rd-brands-head p { max-width: 36ch; }
+  .page.rd .rd-client-wall .rd-credits { grid-template-columns: minmax(0, 1fr); }
+  .page.rd .rd-client-wall .rd-frames-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 0;
+    margin-top: 1.5rem;
+    padding: 0 6vw 2rem;
+    gap: 0.75rem;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+  .page.rd .rd-client-wall .rd-shot {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    aspect-ratio: 1.05;
+    transform: none !important;
+  }
+  .page.rd .rd-client-wall .rd-shot:nth-child(2),
+  .page.rd .rd-client-wall .rd-shot:nth-child(5) { aspect-ratio: 0.78; }
+  .page.rd .rd-client-wall .rd-shot:nth-child(4) { grid-column: span 2; aspect-ratio: 1.55; }
+  .page.rd .rd-client-wall .rd-shot:nth-child(6) { grid-column: span 2; aspect-ratio: 1.4; }
+}
+
+
+
+@media (max-width: 48rem) {
+  .page.rd .rd-hero-sequence { height: 136svh; }
+}
+
+@media (max-width: 48rem) and (max-height: 42rem) {
+  .page.rd .rd-hero-sequence { height: auto; min-height: 100svh; }
+  .page.rd .rd-hero-sticky { position: relative; top: auto; height: auto; min-height: 100svh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page.rd .rd-hero-sequence { height: auto; min-height: 100svh; }
+  .page.rd .rd-hero-sticky { position: relative; top: auto; height: auto; min-height: 100svh; }
+}

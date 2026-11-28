@@ -70,7 +70,7 @@ const THEMES = {
 /** The floating HUD: reading surface and text size. Section navigation lives
  *  in the fixed top rail, so it is not duplicated here. */
 export default function ReaderTheme() {
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
   const [size, setSize] = useState("default");
 
   useEffect(() => {

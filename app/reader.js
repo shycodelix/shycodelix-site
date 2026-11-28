@@ -104,17 +104,6 @@ export default function Profile() {
             <figure className="rd-hero-plate"><img src="/photos/lionne.jpg" alt="" /></figure>
             <figure className="rd-hero-plate"><img src="/photos/archive/team-abaddon-02.webp" alt="" /></figure>
             <figure className="rd-hero-plate"><img src="/photos/abaddon-solo.jpg" alt="" /></figure>
-            <svg className="rd-hero-graphic" viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true">
-              <path className="rd-hero-frame" d="M72 120V72h136M1392 72h136v136M72 880v48h136m1200 0h136v-48" />
-              <path className="rd-hero-route" data-route d="M112 236C280 114 384 348 560 260S822 208 1010 250s270-58 480 42" pathLength="1" />
-              <path className="rd-hero-route rd-hero-route-secondary" data-route d="M112 756c184 94 276-136 453-56s261 129 479 40 266-48 446 34" pathLength="1" />
-              {[[356, 278], [1185, 230], [404, 714], [1285, 700]].map(([x, y]) => (
-                <g className="rd-hero-node" data-node key={`${x}-${y}`} transform={`translate(${x} ${y})`}>
-                  <circle r="8" />
-                  <circle className="rd-hero-node-core" r="1.8" />
-                </g>
-              ))}
-            </svg>
           </div>
 
           <div className="rd-hero-bar">
@@ -196,84 +185,10 @@ export default function Profile() {
         </div>
       </section>
       <ReaderSectionScrub target="work" />
-      <ReaderTicker />
-
-      <section id="about" className="rd-sec">
-        <h2><Numeral>(02)</Numeral>About</h2>
-        <div className="rd-col">
-          <dl className="rd-facts">
-            <div><dt>Looking for</dt><dd>{lookingFor.role}</dd></div>
-            <div><dt>Type</dt><dd>{lookingFor.type}</dd></div>
-            <div><dt>Based in</dt><dd>{lookingFor.place}</dd></div>
-            <div><dt>Availability</dt><dd>{lookingFor.start}</dd></div>
-          </dl>
-          <ul className="rd-roles">
-            {lookingFor.roles.map((r) => (
-              <li key={r.k}><b>{r.k}</b><span>{r.v}</span></li>
-            ))}
-          </ul>
-          <p className="rd-note">{lookingFor.note}</p>
-        </div>
-      </section>
-
-      <ReaderInterlude
-        src="/kit/scene-starting.webp"
-        alt="Pixels-3 stream overlay on a starting scene"
-        caption="Doors open before the players do."
-        sticker={{
-          src: "/kit/cam-loop.gif",
-          still: "/kit/idle.webp",
-          alt: "The PNGTuber model blinking and talking",
-          w: 232,
-          h: 265,
-        }}
-      />
-
-      <section id="verified" className="rd-sec">
-        <h2><Numeral>(03)</Numeral>Verified<br />record</h2>
-        <div className="rd-col">
-          <div className="rd-verified-loop">
-            <HeaderLoop src="/kit/on-air.gif" still="/kit/on-air.png" alt="On air" width={96} height={34} className="rd-loop-inline" />
-          </div>
-          <p className="rd-note">
-            Third-party records for the same person. Not self-reported: BOOM Esports assistant manager
-            (Aug 2022 – Jan 2023) and Abaddon Abyss manager (Dec 2022 – Mar 2023).
-          </p>
-          <ul className="rd-verified">
-            {verified.map((v) => (
-              <li key={v.href}>
-                <a href={v.href} target="_blank" rel="noreferrer">
-                  <b>{v.label}</b>
-                  <span>{v.note}</span>
-                  <i aria-hidden="true">↗</i>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-      <ReaderSectionScrub target="verified" />
-
-      <section id="experience" className="rd-sec">
-        <h2><Numeral>(04)</Numeral>Experience</h2>
-        <div className="rd-col">
-          <ul className="rd-jobs">{experience.slice(0, 5).map((j) => <Job key={j.org + j.period} j={j} />)}</ul>
-          <details className="rd-more">
-            <summary>Earlier roles ({experience.length - 5})</summary>
-            <ul className="rd-jobs">{experience.slice(5).map((j) => <Job key={j.org + j.period} j={j} />)}</ul>
-          </details>
-        </div>
-      </section>
-      <ReaderInterlude
-        src="/photos/archive/team-boom-01.webp"
-        alt="The BOOM Esports Dota 2 squad together"
-        caption="BOOM Esports · The International 2022 · Singapore."
-        sticker={{ src: "/kit/on-air.gif", still: "/kit/on-air.png", alt: "On air", w: 96, h: 34, badge: true }}
-      />
 
       <ReaderScrollChoreo className="rd-capability-band">
         <section id="skills" className="rd-sec rd-capabilities">
-          <h2><Numeral>(05)</Numeral>What<br />I do</h2>
+          <h2><Numeral>(02)</Numeral>What<br />I do</h2>
           <p className="rd-cap-intro">{profile.bio} {lookingFor.note}</p>
           <div className="rd-cap-layout">
             <figure className="rd-cap-plate">
@@ -305,6 +220,99 @@ export default function Profile() {
       </ReaderScrollChoreo>
       <ReaderSectionScrub target="skills" />
 
+      <div className="rd-client-wall">
+        <ReaderTicker />
+        <section id="career" className="rd-frames">
+          <div className="rd-frames-head">
+            <h2 className="sr-only">Teams and people</h2>
+            <p className="rd-mono">Lionne → BOOM → Abaddon → Avante · teams and people behind the work</p>
+          </div>
+          <ReaderMotionTitle text="teams and people" />
+          <FramesStrip>
+            {photos.map((p) => (
+              <figure key={p.src} className="rd-shot" style={{ "--ar": p.ar }}>
+                <PixelImg src={p.src} alt={p.alt} ar={p.ar} fill plain />
+                <figcaption><b>{p.team}</b><span>{p.note}</span></figcaption>
+              </figure>
+            ))}
+          </FramesStrip>
+        </section>
+        <ReaderSectionScrub target="career" />
+      </div>
+
+      <section id="about" className="rd-sec">
+        <h2><Numeral>(03)</Numeral>About</h2>
+        <div className="rd-col">
+          <dl className="rd-facts">
+            <div><dt>Looking for</dt><dd>{lookingFor.role}</dd></div>
+            <div><dt>Type</dt><dd>{lookingFor.type}</dd></div>
+            <div><dt>Based in</dt><dd>{lookingFor.place}</dd></div>
+            <div><dt>Availability</dt><dd>{lookingFor.start}</dd></div>
+          </dl>
+          <ul className="rd-roles">
+            {lookingFor.roles.map((r) => (
+              <li key={r.k}><b>{r.k}</b><span>{r.v}</span></li>
+            ))}
+          </ul>
+          <p className="rd-note">{lookingFor.note}</p>
+        </div>
+      </section>
+
+      <ReaderInterlude
+        src="/kit/scene-starting.webp"
+        alt="Pixels-3 stream overlay on a starting scene"
+        caption="Doors open before the players do."
+        sticker={{
+          src: "/kit/cam-loop.gif",
+          still: "/kit/idle.webp",
+          alt: "The PNGTuber model blinking and talking",
+          w: 232,
+          h: 265,
+        }}
+      />
+
+      <section id="verified" className="rd-sec">
+        <h2><Numeral>(04)</Numeral>Verified<br />record</h2>
+        <div className="rd-col">
+          <div className="rd-verified-loop">
+            <HeaderLoop src="/kit/on-air.gif" still="/kit/on-air.png" alt="On air" width={96} height={34} className="rd-loop-inline" />
+          </div>
+          <p className="rd-note">
+            Third-party records for the same person. Not self-reported: BOOM Esports assistant manager
+            (Aug 2022 – Jan 2023) and Abaddon Abyss manager (Dec 2022 – Mar 2023).
+          </p>
+          <ul className="rd-verified">
+            {verified.map((v) => (
+              <li key={v.href}>
+                <a href={v.href} target="_blank" rel="noreferrer">
+                  <b>{v.label}</b>
+                  <span>{v.note}</span>
+                  <i aria-hidden="true">↗</i>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <ReaderSectionScrub target="verified" />
+
+      <section id="experience" className="rd-sec">
+        <h2><Numeral>(05)</Numeral>Experience</h2>
+        <div className="rd-col">
+          <ul className="rd-jobs">{experience.slice(0, 5).map((j) => <Job key={j.org + j.period} j={j} />)}</ul>
+          <details className="rd-more">
+            <summary>Earlier roles ({experience.length - 5})</summary>
+            <ul className="rd-jobs">{experience.slice(5).map((j) => <Job key={j.org + j.period} j={j} />)}</ul>
+          </details>
+        </div>
+      </section>
+      <ReaderInterlude
+        src="/photos/archive/team-boom-01.webp"
+        alt="The BOOM Esports Dota 2 squad together"
+        caption="BOOM Esports · The International 2022 · Singapore."
+        sticker={{ src: "/kit/on-air.gif", still: "/kit/on-air.png", alt: "On air", w: 96, h: 34, badge: true }}
+      />
+
       <ReaderInterlude
         className="rd-inter-dark"
         src="/kit/scene-brb.webp"
@@ -332,23 +340,6 @@ export default function Profile() {
           </div>
         </div>
       </ReaderVelocityLayer>
-
-      <section id="career" className="rd-frames">
-        <div className="rd-frames-head">
-          <h2 className="sr-only">Teams and people</h2>
-          <p className="rd-mono">Lionne → BOOM → Abaddon → Avante · teams and people behind the work</p>
-        </div>
-        <ReaderMotionTitle text="teams and people" />
-        <FramesStrip>
-          {photos.map((p) => (
-            <figure key={p.src} className="rd-shot" style={{ "--ar": p.ar }}>
-              <PixelImg src={p.src} alt={p.alt} ar={p.ar} fill plain />
-              <figcaption><b>{p.team}</b><span>{p.note}</span></figcaption>
-            </figure>
-          ))}
-        </FramesStrip>
-      </section>
-      <ReaderSectionScrub target="career" />
 
       <section id="setup" className="rd-sec">
         <h2><Numeral>(07)</Numeral>Setup</h2>
