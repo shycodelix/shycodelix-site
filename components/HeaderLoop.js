@@ -4,8 +4,7 @@ import Image from "next/image";
    HeaderLoop — one small looping object that sits under a section header as
    editorial punctuation, in the YanXin Zhang spirit of a few animated marks
    doing the talking. It is deliberately tiny (thumb size, single animated
-   frame) and swaps to a still under reduced motion so the page never feels
-   like a microsite.
+   frame) while the page's motion stays in phase with the reader.
 
    Passes through an external src or a Next Image src; prefer the Next Image
    form when you have a local /kit asset so the image optimizer can handle it.
@@ -14,7 +13,6 @@ import Image from "next/image";
 export default function HeaderLoop({
   src,
   alt,
-  still = null,
   width = 120,
   height = 42,
   className = "",
@@ -39,9 +37,6 @@ export default function HeaderLoop({
 
   return (
     <picture className={className} style={style}>
-      {still && (
-        <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
-      )}
       <img
         src={src}
         alt={alt || ""}

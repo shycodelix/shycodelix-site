@@ -71,24 +71,16 @@ function Segment({ seg, start = 0, tick = null }) {
 export default function ReaderHero({ headline, subtitle, byline }) {
   const ref = useRef(null);
   const [ready, setReady] = useState(false);
-  const [reduce, setReduce] = useState(false);
   const [tick, setTick] = useState(null);
   const segments = useMemo(() => parseHeadline(headline), [headline]);
 
   useEffect(() => {
-    setReduce(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }, []);
-
-  useEffect(() => {
-    const ok =
-      "IntersectionObserver" in window &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!ok) {
+    const el = ref.current;
+    if (!el) return;
+    if (!("IntersectionObserver" in window)) {
       setReady(true);
       return;
     }
-    const el = ref.current;
-    if (!el) return;
     const io = new IntersectionObserver(
       ([e]) => {
         if (e.isIntersecting) {
@@ -103,9 +95,9 @@ export default function ReaderHero({ headline, subtitle, byline }) {
   }, []);
 
   // One shot: the headline types itself in, each glyph settling at its own mark
-  // while the lines wipe in behind it. Never runs under reduced motion.
+  // while the lines wipe in behind it.
   useEffect(() => {
-    if (!ready || reduce) return;
+    if (!ready) return;
     const total = segments.flat().reduce((n, s) => n + (s.t === "inline" ? 0 : s.v.length), 0);
     const end = total * STEP_MS;
     const t0 = performance.now();
@@ -121,7 +113,7 @@ export default function ReaderHero({ headline, subtitle, byline }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [ready, reduce, segments]);
+  }, [ready, segments]);
 
   // One animated line per source line, staggered so the headline reveals
   // line-by-line. The first line anchors the reveal; later lines follow.

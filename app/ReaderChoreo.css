@@ -1,14 +1,1 @@
-/* ReaderScrollChoreo — GSAP ScrollTrigger scroll-scrubbed header */
-
-/* The choreo drives transforms on one section header via GSAP. Nothing here
-   overrides those; this file just scopes them to the reader and provides the
-   reduced-motion floor. */
-
-/* Reduce motion: the choreo is disabled under reduced motion, so ensure the
-   header falls back to its calm editorial state (no leftover scrub transforms). */
-@media (prefers-reduced-motion: reduce) {
-  .rd-sec h2,
-  .rd-hero .rh {
-    transform: none !important;
-  }
-}
+/* ReaderScrollChoreo keeps its scrubbed section headers in the same kinetic system. */

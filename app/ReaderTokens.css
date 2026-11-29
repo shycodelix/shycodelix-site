@@ -7,6 +7,7 @@
   --rd-motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --rd-copy-measure: 56rem;
   --rd-outline-width: 0.45px;
+  --rd-body-outline-width: 0.18px;
   --rd-outline-color: var(--rd-halo, rgba(18, 18, 17, 0.55));
   --rd-outline-glow: var(--rd-halo-soft, rgba(18, 18, 17, 0.32));
   --rd-nav-height: calc(3.25rem + env(safe-area-inset-top, 0px));
@@ -130,28 +131,22 @@
     text-shadow var(--rd-motion-settle) var(--rd-motion-ease);
 }
 
-/* The same field changes shape, pace and colour as the active section changes.
-   Canvas palette transitions remain in ReaderAtmosphere; this is its soft halo. */
-.page.rd .rd-atmos::before {
-  animation-duration: var(--rd-atmosphere-cycle, 52s);
-}
-.page.rd .rd-atmos[data-zone="work"] {
-  --rd-field-pool-a: 16% 28%;
-  --rd-field-pool-b: 82% 73%;
-  --rd-field-pool-c: 62% 18%;
-  --rd-atmosphere-cycle: 42s;
-}
-.page.rd .rd-atmos[data-zone="about"] {
-  --rd-field-pool-a: 78% 24%;
-  --rd-field-pool-b: 22% 74%;
-  --rd-field-pool-c: 52% 48%;
-  --rd-atmosphere-cycle: 58s;
-}
-.page.rd .rd-atmos[data-zone="lab"] {
-  --rd-field-pool-a: 28% 72%;
-  --rd-field-pool-b: 76% 30%;
-  --rd-field-pool-c: 50% 52%;
-  --rd-atmosphere-cycle: 34s;
+.page.rd .rd-mono,
+.page.rd .rd-note,
+.page.rd .rd-job-desc,
+.page.rd .rd-ach-note,
+.page.rd .rd-cap-intro,
+.page.rd .rd-lab-copy,
+.page.rd .rd-credit-role,
+.page.rd .rd-inter-cap,
+.page.rd .rd-facts dt,
+.page.rd .rd-facts dd {
+  -webkit-text-stroke: var(--rd-body-outline-width) var(--rd-outline-color);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 1px var(--rd-outline-glow);
+  transition:
+    -webkit-text-stroke-color var(--rd-motion-settle) var(--rd-motion-ease),
+    text-shadow var(--rd-motion-settle) var(--rd-motion-ease);
 }
 
 .page.rd .rd-lab-links {
@@ -176,18 +171,6 @@
   .page.rd .rd-lab-links a + a { padding-left: 0; border-left: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-topbar-links a,
-  .page.rd .rd-motion-title-text,
-  .page.rd .rd-hero-copy .rh-lines,
-  .page.rd .rd-contact-lead,
-  .page.rd .rd-contact-line,
-  .page.rd .rd-foot-mark,
-  .page.rd .rd-lab-links a::after {
-    transition: none;
-  }
-}
-
 
 @media (max-width: 22rem) {
   .page.rd .rd-topbar { padding-inline: max(0.65rem, env(safe-area-inset-left, 0px)) max(0.65rem, env(safe-area-inset-right, 0px)); }
@@ -201,7 +184,17 @@
   .page.rd .rd-motion-title-text,
   .page.rd .rd-contact-lead,
   .page.rd .rd-contact-line,
-  .page.rd .rd-foot-mark {
+  .page.rd .rd-foot-mark,
+  .page.rd .rd-mono,
+  .page.rd .rd-note,
+  .page.rd .rd-job-desc,
+  .page.rd .rd-ach-note,
+  .page.rd .rd-cap-intro,
+  .page.rd .rd-lab-copy,
+  .page.rd .rd-credit-role,
+  .page.rd .rd-inter-cap,
+  .page.rd .rd-facts dt,
+  .page.rd .rd-facts dd {
     -webkit-text-stroke: 0;
     text-shadow: none;
     transition: none;

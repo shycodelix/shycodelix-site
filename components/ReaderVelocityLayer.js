@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { prefersReducedMotion } from "./gsapTick";
 import { subscribeDrift, VELOCITY_SLOPE } from "./pointerDrift";
 
 /* ---------------------------------------------------------------------------
@@ -12,7 +11,7 @@ import { subscribeDrift, VELOCITY_SLOPE } from "./pointerDrift";
    The point (Gap 1): make scrolling feel spatial, in the yanxinzhang sense
    that the page breathes with the scroll, rather than only the scrollbar
    moving. Amplitude is kept small on purpose so it reads as a living page,
-   not as a scroll progress toy. Under reduced motion it is a no-op.
+   not as a scroll progress toy.
    --------------------------------------------------------------------------- */
 
 export default function ReaderVelocityLayer({
@@ -34,7 +33,7 @@ export default function ReaderVelocityLayer({
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || prefersReducedMotion()) return;
+    if (!el) return;
     const node = (target && el.querySelector(target)) || el;
 
     const clampTo = (n, limit) => Math.max(-limit, Math.min(limit, n));

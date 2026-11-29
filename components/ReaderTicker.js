@@ -1,6 +1,3 @@
-"use client";
-import { useEffect, useRef, useState } from "react";
-
 // The marquee is the impression; the credits list below it is the record. Same
 // array, so a role can never drift out of sync with the logo above it.
 const ITEMS = [
@@ -21,27 +18,16 @@ const ITEMS = [
   { label: "AcadArena", note: "Senior event marshal · CONQuest / Campus ACES", logo: "/brands/acadarena.png", width: 183, height: 66 },
 ];
 
-// The marquee only moves while visible. The credits list underneath carries the
-// same information at rest, so reduced-motion and keyboard visitors lose nothing.
+// The marquee and credits list carry the same record: the strip is the motion,
+// the list is the readable reference.
 export default function ReaderTicker() {
-  const ref = useRef(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
   return (
     <section className="rd-brands" aria-labelledby="rd-brands-title">
       <div className="rd-brands-head">
         <h2 id="rd-brands-title">Brands &amp; collaborators</h2>
         <p>Work across esports, live events and creator media.</p>
       </div>
-      <div className="rd-ticker" aria-hidden="true" ref={ref} data-in-view={inView}>
+      <div className="rd-ticker" aria-hidden="true">
         <div className="rd-track">
           {[0, 1].map((k) => (
             <span key={k}>

@@ -11,8 +11,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 
    The strip keeps its own scroll-snap. It is switched off only while dragging,
    because a mandatory snap retargets the strip under the pointer and the drag
-   stalls; it comes back once the landing settles. Under reduced motion the
-   release goes straight to the nearest frame with no coast and no easing. */
+   stalls; it comes back once the landing settles. */
 const SAMPLE_MS = 80;
 const COAST_MS = 240;
 const MAX_COAST = 900;
@@ -36,7 +35,7 @@ export default function FramesStrip({ children }) {
 
   useEffect(() => {
     const el = strip.current;
-    if (!el || window.matchMedia("(max-width: 48rem)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el || window.matchMedia("(max-width: 48rem)").matches) return;
     const maxScroll = el.scrollWidth - el.clientWidth;
     if (maxScroll <= 1) return;
 
@@ -117,12 +116,11 @@ export default function FramesStrip({ children }) {
       return;
     }
 
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // The samples cover the last SAMPLE_MS only, so a pause before release leaves nothing to coast on.
     const [first] = d.samples;
     const last = d.samples[d.samples.length - 1];
     const dt = last[0] - first[0];
-    const coast = reduce || dt < 8 ? 0 : clamp(((last[1] - first[1]) / dt) * COAST_MS, -MAX_COAST, MAX_COAST);
+    const coast = dt < 8 ? 0 : clamp(((last[1] - first[1]) / dt) * COAST_MS, -MAX_COAST, MAX_COAST);
 
     const wanted = el.scrollLeft + coast;
     let target = wanted;
@@ -136,11 +134,7 @@ export default function FramesStrip({ children }) {
       }
     });
 
-    el.scrollTo({ left: clamp(target, 0, el.scrollWidth - el.clientWidth), behavior: reduce ? "auto" : "smooth" });
-    if (reduce) {
-      restoreSnap(el);
-      return;
-    }
+    el.scrollTo({ left: clamp(target, 0, el.scrollWidth - el.clientWidth), behavior: "smooth" });
     const end = () => restoreSnap(el);
     landing.current = { end, timer: setTimeout(end, 900) };
     el.addEventListener("scrollend", end, { once: true });

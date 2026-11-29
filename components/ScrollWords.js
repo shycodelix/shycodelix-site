@@ -7,10 +7,6 @@ export default function ScrollWords({ text, className = "" }) {
   useEffect(() => {
     const el = ref.current;
     const words = el.querySelectorAll("span");
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      words.forEach((w) => (w.style.opacity = 1));
-      return;
-    }
     return onScrollTick(() => {
       const r = el.getBoundingClientRect();
       const p = Math.min(1, Math.max(0, (innerHeight * 0.85 - r.top) / (innerHeight * 0.45 + r.height)));

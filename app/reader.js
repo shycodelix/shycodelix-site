@@ -264,7 +264,6 @@ export default function Profile() {
         caption="Doors open before the players do."
         sticker={{
           src: "/kit/cam-loop.gif",
-          still: "/kit/idle.webp",
           alt: "The PNGTuber model blinking and talking",
           w: 232,
           h: 265,
@@ -275,7 +274,7 @@ export default function Profile() {
         <h2><Numeral>(04)</Numeral>Verified<br />record</h2>
         <div className="rd-col">
           <div className="rd-verified-loop">
-            <HeaderLoop src="/kit/on-air.gif" still="/kit/on-air.png" alt="On air" width={96} height={34} className="rd-loop-inline" />
+            <HeaderLoop src="/kit/on-air.gif" alt="On air" width={96} height={34} className="rd-loop-inline" />
           </div>
           <p className="rd-note">
             Third-party records for the same person. Not self-reported: BOOM Esports assistant manager
@@ -310,7 +309,7 @@ export default function Profile() {
         src="/photos/archive/team-boom-01.webp"
         alt="The BOOM Esports Dota 2 squad together"
         caption="BOOM Esports · The International 2022 · Singapore."
-        sticker={{ src: "/kit/on-air.gif", still: "/kit/on-air.png", alt: "On air", w: 96, h: 34, badge: true }}
+        sticker={{ src: "/kit/on-air.gif", alt: "On air", w: 96, h: 34, badge: true }}
       />
 
       <ReaderInterlude
@@ -318,7 +317,7 @@ export default function Profile() {
         src="/kit/scene-brb.webp"
         alt="Pixels-3 stream overlay on a be-right-back scene"
         caption="Avante Esports — built out of a Discord server and a bad idea."
-        sticker={{ src: "/kit/on-air.gif", still: "/kit/on-air.png", alt: "On air", w: 96, h: 34, badge: true }}
+        sticker={{ src: "/kit/on-air.gif", alt: "On air", w: 96, h: 34, badge: true }}
       />
 
       {/* The dock's Avante chip jumps here; without the id it scrolled nowhere. */}
@@ -376,7 +375,6 @@ export default function Profile() {
         caption="That's the show. Here's the desk behind it."
         sticker={{
           src: "/kit/cam-loop.gif",
-          still: "/kit/idle.webp",
           alt: "The PNGTuber model blinking and talking",
           w: 232,
           h: 265,

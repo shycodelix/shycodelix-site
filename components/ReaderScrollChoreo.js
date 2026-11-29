@@ -13,8 +13,7 @@ import { READER_MOTION } from "./readerMotion";
      in once on intersect.
 
    It is opt-in per section (not every section gets it — keep it sparse and bold,
-   yanxinzhang-style), and it is fully disabled under reduced motion so the page
-   stays the calm editorial reader.
+   yanxinzhang-style), so the page stays editorial rather than uniformly busy.
    --------------------------------------------------------------------------- */
 
 let _pluginRegistered = false;
@@ -35,7 +34,7 @@ export default function ReaderScrollChoreo({
 
   useEffect(() => {
     const w = wrapper.current;
-    if (!w || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!w) return;
 
     if (!_pluginRegistered) {
       _pluginRegistered = true;

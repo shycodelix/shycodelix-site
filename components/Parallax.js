@@ -5,7 +5,6 @@ import { onScrollTick } from "./scrollTick";
 export default function Parallax({ speed = 0.1, max = 0, className = "", children }) {
   const ref = useRef(null);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const el = ref.current;
     if (!el) return;
     return onScrollTick(() => {

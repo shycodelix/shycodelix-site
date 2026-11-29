@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { prefersReducedMotion } from "./gsapTick";
 import { subscribeDrift } from "./pointerDrift";
 
 /* ---------------------------------------------------------------------------
@@ -25,7 +24,7 @@ export default function ReaderMorph({ className = "", strength = 1 }) {
 
   useEffect(() => {
     const el = svg.current;
-    if (!el || prefersReducedMotion()) return;
+    if (!el) return;
 
     // Gains, not maths: pointerDrift publishes ±12px of pointer lean and ±36px
     // of velocity lean, both already clamped and eased once for every layer.

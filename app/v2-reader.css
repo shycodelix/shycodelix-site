@@ -250,11 +250,6 @@
   margin-left: 2.4rem;
   opacity: 0.4;
 }
-.rd-ticker:hover .rd-track { animation-play-state: paused; }
-.rd-ticker:focus-within .rd-track { animation-play-state: paused; }
-/* A beat marker, not a permanent conveyor: the band runs only while it is on
-   screen. Paused is the default, so it stands still without JavaScript too. */
-.rd-ticker:not([data-in-view="true"]) .rd-track { animation-play-state: paused; }
 
 /* ---------- Liquid Glass — ONLY on floating HUD controls ---------- */
 /* No glass behind body copy anywhere in the reader. */
@@ -1302,7 +1297,7 @@
   opacity: 0.82;
   margin-top: 0.1rem;
 }
-@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 768px) {
   .rd-frames-strip { padding: 0 6vw; gap: 1.5rem; }
   .rd-shot { height: min(68vh, 42rem); }
 }
@@ -1430,43 +1425,6 @@
 @keyframes rdScroll {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
-}
-
-/* ---------- Reduced motion: kill every new motion, reveal everything ---------- */
-@media (prefers-reduced-motion: reduce) {
-  .rh-line,
-  .rh-line-in {
-    clip-path: inset(0 0 0 0);
-    opacity: 1;
-    transform: none;
-    animation: none;
-  }
-  .rh-fallback {
-    visibility: hidden;
-    position: absolute;
-  }
-  .rh-sub,
-  .rh-by {
-    opacity: 1;
-    animation: none;
-    transform: none;
-  }
-  .rd-hero-rule {
-    animation: none;
-    transform: none;
-  }
-  .rd-track { animation: none; transform: none; }
-  .rd-ticker {
-    background: var(--rd-paper);
-    border-block-color: var(--rd-line);
-  }
-  .rd-num span { transition: none; }
-  .rd-num:hover span { transform: none; }
-  .rd-theme-btn,
-  .rd-theme-chip { transition: none; }
-  .rd-theme-btn[aria-pressed="true"] { transform: none; }
-  .rd-shot canvas,
-  .rd-shot img { transition: none; }
 }
 
 @media (scripting: none) {
@@ -1662,10 +1620,6 @@ body,
     box-shadow: 3px 3px 0 var(--rd-text);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .rd-inter-in { will-change: auto; }
-}
-
 /* Case-study link on an achievement row (/work/... ) */
 .rd-ach-case {
   display: inline-block;
@@ -2103,14 +2057,6 @@ body,
   .page.rd .rd-lab .rd-kit { grid-template-columns: minmax(0, 1fr); }
   .page.rd .rd-lab .rd-kit img { height: auto; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-lab-links a::after { transition: none; }
-  .page.rd .rd-lab-links a:hover::after { transform: translateY(-50%); }
-}
-
-
-
 
 
 /* A dark archive plate gathers the third-party record before the contact close. */

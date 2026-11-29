@@ -41,15 +41,3 @@
   }
 }
 
-/* Reduced motion: freeze the draw cycle and the tiny marks; keep the mark
-   present but still (the calm editorial fallback). */
-@media (prefers-reduced-motion: reduce) {
-  .rd-morph {
-    opacity: 0.5;
-  }
-  .rd-morph path {
-    animation: none;
-    stroke-dashoffset: 0;
-    will-change: auto;
-  }
-}

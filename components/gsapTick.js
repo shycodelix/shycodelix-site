@@ -17,7 +17,3 @@ export function onGsapTick(fn) {
   return () => gsap.ticker.remove(fn);
 }
 
-/** The motion opt-out, read at mount time. */
-export function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}

@@ -6,7 +6,7 @@ export default function Reveal({ as: Tag = "div", delay = 0, className = "", chi
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (!("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!("IntersectionObserver" in window)) {
       el.classList.add("in");
       return;
     }

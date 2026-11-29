@@ -2,7 +2,6 @@
 import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { prefersReducedMotion } from "./gsapTick";
 import { READER_MOTION } from "./readerMotion";
 
 /* ---------------------------------------------------------------------------
@@ -15,9 +14,9 @@ import { READER_MOTION } from "./readerMotion";
    the viewport.
 
    It works off structure — the section's own children — so it needs no markup
-   beyond the mount point, and it is a no-op under reduced motion. The timeline
-   is built in a `gsap.context` scoped to the section, so revert() kills only
-   this section's tweens and trigger and restores the inline styles it wrote.
+   beyond the mount point. The timeline is built in a `gsap.context` scoped to
+   the section, so revert() kills only this section's tweens and trigger and
+   restores the inline styles it wrote.
 
    Mounted on the four sections you scan — work, verified, skills, career — and
    not on the sections you read. The lift is one wrapper per section, so on a
@@ -27,7 +26,7 @@ import { READER_MOTION } from "./readerMotion";
 export default function ReaderSectionScrub({ target }) {
   useEffect(() => {
     const el = document.getElementById(target);
-    if (!el || prefersReducedMotion()) return;
+    if (!el) return;
 
     gsap.registerPlugin(ScrollTrigger);
 

@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { onGsapTick } from "./gsapTick";
 
 export default function Cursor() {
   const dot = useRef(null);
   const ring = useRef(null);
+  const pathname = usePathname();
   useEffect(() => {
     const ok = window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      (pathname === "/" || !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (!ok) return;
     document.documentElement.classList.add("has-cursor");
     window.__pointerX = -100;
@@ -35,7 +37,7 @@ export default function Cursor() {
       window.__pointerX = -100;
       window.__pointerY = -100;
     };
-  }, []);
+  }, [pathname]);
   return (
     <>
       <div ref={ring} className="cur-ring" aria-hidden="true"><i /></div>

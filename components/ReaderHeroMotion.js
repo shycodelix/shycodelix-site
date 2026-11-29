@@ -10,7 +10,7 @@ export default function ReaderHeroMotion() {
   useEffect(() => {
     const marker = ref.current;
     const hero = marker?.closest(".rd-hero-sequence");
-    if (!hero || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!hero) return;
 
     gsap.registerPlugin(ScrollTrigger);
     const scene = hero.querySelector(".rd-hero-sticky");

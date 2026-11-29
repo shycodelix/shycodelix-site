@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { prefersReducedMotion } from "./gsapTick";
 import { subscribeDrift } from "./pointerDrift";
 
 /* ---------------------------------------------------------------------------
@@ -12,7 +11,7 @@ import { subscribeDrift } from "./pointerDrift";
    group). The pointer and scroll velocity come from the shared drift in
    pointerDrift.js — the rider owns neither, it only chooses how far to lean —
    so it stays in phase with the section atmosphere instead of easing against
-   it. Under reduced motion the rider is frozen mid-phrase via CSS.
+   it.
    --------------------------------------------------------------------------- */
 
 export default function ReaderAmbient({ className = "" }) {
@@ -20,7 +19,7 @@ export default function ReaderAmbient({ className = "" }) {
 
   useEffect(() => {
     const s = svg.current;
-    if (!s || prefersReducedMotion()) return;
+    if (!s) return;
 
     // Lean further than the atmosphere does (1.5x) so the rider still reads as
     // a mark tracking the cursor, while sharing the atmosphere's smoothing and

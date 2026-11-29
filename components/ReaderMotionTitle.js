@@ -10,7 +10,7 @@ export default function ReaderMotionTitle({ text }) {
   useEffect(() => {
     const root = ref.current;
     const title = root?.querySelector(".rd-motion-title-text");
-    if (!root || !title || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!root || !title) return;
 
     gsap.registerPlugin(ScrollTrigger);
     const ctx = gsap.context(() => {

@@ -8,7 +8,7 @@ export default function ReaderFooterMark() {
 
   useEffect(() => {
     const mark = ref.current;
-    if (!mark || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!mark) return;
     gsap.registerPlugin(ScrollTrigger);
     const oldMark = mark.querySelector(".rd-foot-mark-old");
     const newMark = mark.querySelector(".rd-foot-mark-next");

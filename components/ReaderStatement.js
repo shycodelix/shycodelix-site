@@ -8,7 +8,7 @@ export default function ReaderStatement() {
 
   useEffect(() => {
     const root = ref.current;
-    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!root) return;
 
     gsap.registerPlugin(ScrollTrigger);
     const lines = root.querySelectorAll("[data-statement-line]");

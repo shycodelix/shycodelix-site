@@ -700,11 +700,6 @@
   .page.rd .rd-foot-mark { font-size: clamp(4.2rem, 21vw, 7rem); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-shot,
-  .page.rd .rd-hero-plate { transform: none !important; }
-}
-
 
 
 /* Collaborator strip follows the case-study rows and stays part of the work zone. */
@@ -1148,12 +1143,6 @@
   .page.rd .rd-hero-bar { bottom: 3.75rem; }
 }
 
-@media (max-width: 48rem) and (prefers-reduced-motion: reduce) {
-  .page.rd .rd-hero-sequence { height: auto; min-height: 100svh; }
-  .page.rd .rd-hero-sticky { position: relative; top: auto; height: auto; min-height: 100svh; }
-}
-
-
 
 @media (min-width: 48.0625rem) {
   .page.rd .rd-hero-copy {
@@ -1233,31 +1222,6 @@
   .page.rd .rd-hero-copy .rh { font-size: clamp(2.6rem, 12vw, 3.4rem); }
   .page.rd .rd-hero-copy .rh-sub { font-size: 0.9rem; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-brands .rd-ticker {
-    overflow: visible;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .page.rd .rd-brands .rd-track {
-    display: block;
-    width: auto;
-    animation: none;
-  }
-  .page.rd .rd-brands .rd-track > span {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.35rem 0.85rem;
-    padding: 0.75rem 1rem;
-  }
-  .page.rd .rd-brands .rd-track > span:nth-child(2) { display: none; }
-  .page.rd .rd-brands .rd-track b { padding: 0; font-size: 0.9rem; }
-  .page.rd .rd-brands .rd-track b::after { margin-left: 0.45rem; }
-}
-
-
 
 /* Keep both work lists on the same measure as the filter strip, and align the
    result copy even when its placement label is the unusually long “9–12th”. */
@@ -1405,12 +1369,6 @@
   font-weight: 700;
 }
 .page.rd .rd-capabilities .rd-cap-plate figcaption { color: #0f0d0a; }
-
-/* Reduced motion keeps the field still, so the band can afford its full warm
-   value without competing with anything. */
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-capabilities .rd-caps > * { transition: none; }
-}
 
 @media print {
   .page.rd .rd-capabilities { background: #fff; color: #000; }
@@ -1663,7 +1621,4 @@
   .page.rd .rd-hero-sticky { position: relative; top: auto; height: auto; min-height: 100svh; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-hero-sequence { height: auto; min-height: 100svh; }
-  .page.rd .rd-hero-sticky { position: relative; top: auto; height: auto; min-height: 100svh; }
-}
+

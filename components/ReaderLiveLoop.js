@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { onGsapTick, prefersReducedMotion } from "./gsapTick";
+import { onGsapTick } from "./gsapTick";
 
 /* ---------------------------------------------------------------------------
    ReaderLiveLoop — a thin wrapper that adds a very gentle cursor-reactive
@@ -9,8 +9,7 @@ import { onGsapTick, prefersReducedMotion } from "./gsapTick";
    not install its own pointer listener.
 
    The effect is subtle on purpose: the loop is still "a GIF doing the talking,"
-   just one that leans a little toward the cursor. Under reduced motion it is
-   a no-op (the GIF still plays / swaps to its still as normal).
+   just one that leans a little toward the cursor.
    --------------------------------------------------------------------------- */
 
 export default function ReaderLiveLoop({
@@ -28,7 +27,7 @@ export default function ReaderLiveLoop({
     // which made the reach zero and left the loop scaling itself to 1 forever.
     // Measure and scale the mark instead.
     const el = ref.current?.firstElementChild;
-    if (!el || prefersReducedMotion()) return;
+    if (!el) return;
 
     // The badge only moves with the page and the pointer, so what each frame
     // needs is its centre in document space, not a getBoundingClientRect: that
