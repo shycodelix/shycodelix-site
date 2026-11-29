@@ -1,17 +1,14 @@
-import { Archivo, DM_Sans, Press_Start_2P, Silkscreen } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import Cursor from "../components/Cursor";
 import Curtain from "../components/Curtain";
 
-const display = Archivo({ subsets: ["latin"], weight: ["800", "900"], variable: "--font-display", display: "swap" });
-const pixel = Press_Start_2P({ subsets: ["latin"], weight: "400", variable: "--font-pixel", display: "swap" });
-const micro = Silkscreen({ subsets: ["latin"], weight: "400", variable: "--font-micro", display: "swap" });
-const body = DM_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
-// Self-hosted variable Outfit: the reader-mode display face, no build-time fetch.
-// The file's wght axis is 100-900 (verified against its fvar table), so declaring
-// the full range is what lets the 800/900 display weights the reader asks for
-// actually render instead of clamping to 600.
+// Self-host every typeface so production builds never fetch Google Fonts.
+const display = localFont({ src: "./fonts/archivo-variable.ttf", weight: "100 900", variable: "--font-display", display: "swap" });
+const pixel = localFont({ src: "./fonts/press-start-2p.ttf", weight: "400", variable: "--font-pixel", display: "swap" });
+const micro = localFont({ src: "./fonts/silkscreen.ttf", weight: "400", variable: "--font-micro", display: "swap" });
+const body = localFont({ src: "./fonts/dm-sans-variable.ttf", weight: "100 1000", variable: "--font-body", display: "swap" });
+// Outfit's wght axis is 100-900, preserving the reader's 800/900 display weights.
 const grotesk = localFont({ src: "./fonts/outfit-latin.woff2", weight: "100 900", variable: "--font-grotesk", display: "swap" });
 
 const description = "Esports operations, content creation and customer experience. Philippines.";
