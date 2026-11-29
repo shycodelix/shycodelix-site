@@ -127,6 +127,7 @@ export const caseStudies = {
     lead: {
       src: "/work/pubg/pmgc-qualifier.webp",
       alt: "PUBG Mobile Global Championship campaign frame featuring a player against the PMGC event artwork",
+      objectPosition: "center 22%",
       ar: 500 / 888,
       width: 500,
       height: 888,
@@ -374,8 +375,8 @@ export const caseStudies = {
       ["Window", "Dec 2022 – Apr 2023"],
     ],
     lead: {
-      src: "/photos/archive/team-abaddon-01.webp",
-      alt: "Abaddon Esports roster and staff in purple and white jackets on a green screen",
+      src: "/photos/archive/team-abaddon-02.webp",
+      alt: "Abaddon Esports roster and staff smiling in purple and white jackets on a green screen",
       ar: 1.5,
     },
     sections: [
@@ -430,6 +431,7 @@ export const caseStudies = {
     lead: {
       src: "/avante/kv.jpg",
       alt: "Avante Esports key visual",
+      logo: "/avante/logo-white.svg",
       ar: 1.7778,
     },
     sections: [

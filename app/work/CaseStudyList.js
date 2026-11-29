@@ -55,9 +55,11 @@ export default function CaseStudyList({ className = "cs-index" }) {
                   alt={cs.lead.alt}
                   width={cs.lead.width || 1600}
                   height={cs.lead.height || Math.round((cs.lead.width || 1600) / cs.lead.ar)}
+                  style={cs.lead.objectPosition ? { objectPosition: cs.lead.objectPosition } : undefined}
                   loading="lazy"
                   decoding="async"
                 />
+                {cs.lead.logo && <img className="cs-index-logo" src={cs.lead.logo} alt="" aria-hidden="true" loading="lazy" />}
                 <span className="cs-index-badge">Case study</span>
                 <span className="cs-index-hover" aria-hidden="true">Open story <i>↗</i></span>
               </span>
