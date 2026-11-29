@@ -19,12 +19,12 @@ export const caseStudies = {
     kicker: "Red Bull Wings Cup 2026 — University of Cebu qualifier",
     title: "A campus qualifier, built to run",
     standfirst:
-      "League operations, event logistics and live floor production for the Red Bull Wings Cup 2026 university qualifier at the University of Cebu, run with Mineski Philippines and delivered with Avante Esports, Ascendant Group and Webmasters Esports.",
+      "League operations, event logistics and live floor production for the Red Bull Wings Cup 2026 university qualifier at the University of Cebu, with event credits to Mineski Philippines, Red Bull and Webmasters Esports.",
     meta: [
       ["Event", "Red Bull Wings Cup 2026 · University of Cebu qualifier"],
       ["Venue", "University of Cebu"],
       ["Role", "League operations, logistics & events producer"],
-      ["Partners", "Mineski Philippines · Avante Esports · Ascendant Group · Webmasters Esports"],
+      ["Event credits", "Mineski Philippines · Red Bull · Webmasters Esports"],
       ["Year", "2026"],
     ],
     lead: {
@@ -47,7 +47,7 @@ export const caseStudies = {
         n: "02",
         h: "Coordination behind the bracket",
         p: [
-          "Red Bull brought the event, Mineski Philippines brought the ground game, and Avante Esports, Ascendant Group and Webmasters Esports made up the delivery crew. My part was league operations, logistics and live floor production: keeping teams, schedules and on-floor activity aligned across the event day.",
+          "Red Bull brought the event, Mineski Philippines brought the ground game, and Webmasters Esports joined the delivery crew. My part was league operations, logistics and live floor production: keeping teams, schedules and on-floor activity aligned across the event day.",
         ],
       },
       {

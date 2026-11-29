@@ -1,13 +1,13 @@
 // The marquee is the impression; the credits list below it is the record. Same
 // array, so a role can never drift out of sync with the logo above it.
 const ITEMS = [
-  // The Red Bull Wings Cup 2026 group first: one event, five organisations, one
-  // description of the work. Everything below it is the rest of the record.
+  // The Red Bull Wings Cup 2026 group first: one event, three organisations,
+  // one description of the work. Everything below it is the rest of the record.
   { label: "Red Bull", note: "League operations, logistics & events producer · Red Bull Wings Cup 2026", logo: "/brands/red-bull.svg", width: 225, height: 36 },
   { label: "Mineski Philippines", note: "League operations, logistics & events producer · Red Bull Wings Cup 2026", logo: "/brands/mineski-philippines.png", width: 1707, height: 1707 },
   { label: "Webmasters Esports", note: "League operations, logistics & events producer · Red Bull Wings Cup 2026", logo: "/brands/webmasters-esports.png", width: 470, height: 646 },
-  { label: "Avante Esports", note: "Founder & CEO · delivery partner, Red Bull Wings Cup 2026", logo: "/avante/logo-white.svg", width: 1920, height: 1080 },
-  { label: "Ascendant Group", note: "Co-founder · sports, esports & events production, Red Bull Wings Cup 2026" },
+  { label: "Avante Esports", note: "Founder & CEO", logo: "/avante/logo-white.svg", width: 1920, height: 1080 },
+  { label: "Ascendant Group", note: "Co-founder · sports, esports & events production" },
   { label: "PUBG Mobile Esports", note: "Short-form video editor · global social campaign", logo: "/brands/pubg-mobile.png", width: 455, height: 268 },
   { label: "Tencent Games", note: "Campaign partner", logo: "/brands/tencent-games.png", width: 174, height: 82 },
   { label: "VNG Corporation", note: "Editing · Mar 2023 – Mar 2024", logo: "/brands/vng-corporation.png", width: 1441, height: 285 },
