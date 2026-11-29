@@ -1268,15 +1268,10 @@
   --rd-halo-soft: rgba(255, 253, 247, 0.55);
 }
 
-.page.rd .rd-hero-copy .rh-lines,
-.page.rd .rd-motion-title-text,
-.page.rd .rd-contact-lead,
-.page.rd .rd-contact-line,
-.page.rd .rd-foot-mark {
-  -webkit-text-stroke: 0.45px var(--rd-halo);
-  paint-order: stroke fill;
-  text-shadow: 0 1px 2px var(--rd-halo-soft);
-}
+/* The outline itself is declared once, in ReaderTokens.css, which loads last:
+   one width and one halo per reading surface for every display treatment. The
+   soft shadow below stays here because it belongs to the same idea and is
+   cheap on the elements that sit over photographs. */
 
 .page.rd .rd-hero-bar,
 .page.rd .rd-hero-copy .rh-sub,

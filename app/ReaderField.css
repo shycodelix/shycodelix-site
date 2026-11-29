@@ -1,0 +1,201 @@
+/* ==========================================================================
+   READER FIELD — the animated ground behind the reader
+
+   Loaded only by app/reader.js. The layer itself is one fixed, click-through
+   canvas; everything here is either its stacking, its strength on each reading
+   surface, or the small pieces of chrome that react to the destination the rail
+   publishes (data-rd-tab on .page.rd).
+   ========================================================================== */
+
+.rd-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  opacity: 0.95;
+}
+
+.rd-field canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The reading column sits above the field; the field itself never takes a
+   pointer. */
+.page.rd main {
+  position: relative;
+  z-index: 1;
+}
+
+/* How hard the field may push against the surface's own ink. The canvas reads
+   this as its amplitude, so the dark surface can carry a bright field and the
+   white one only a wash. */
+.page.rd {
+  --rd-field-alpha: 0.88;
+}
+.page.rd:not([data-rd-theme]),
+.page.rd[data-rd-theme="dark"] {
+  --rd-field-alpha: 0.92;
+}
+.page.rd[data-rd-theme="sepia"] {
+  --rd-field-alpha: 0.5;
+}
+.page.rd[data-rd-theme="light"] {
+  --rd-field-alpha: 0.46;
+}
+
+/* A soft top and bottom fall-off keeps the fixed rail and the progress hairline
+   legible without flattening the middle of the field. */
+.rd-field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--rd-paper) 46%, transparent),
+    transparent 16%,
+    transparent 88%,
+    color-mix(in oklab, var(--rd-paper) 34%, transparent)
+  );
+  pointer-events: none;
+}
+
+/* The opening plate lets the field through: it used to be an opaque sheet, and
+   the whole point of the rebuild is that the first screen is alive. */
+.page.rd .rd-hero-sticky {
+  background: color-mix(in oklab, var(--rd-reader-bg, var(--rd-paper)) 58%, transparent);
+}
+.page.rd[data-rd-theme="dark"] .rd-hero-sticky,
+.page.rd:not([data-rd-theme]) .rd-hero-sticky {
+  background: transparent;
+}
+
+/* ---------- The statement opens with its own index, as the reference does ---------- */
+.page.rd .rd-statement .rd-statement-index {
+  max-width: 42ch;
+  margin: 0 auto 1.1rem;
+  color: var(--rd-ink-soft);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.page.rd .rd-statement .rd-statement-index span {
+  color: var(--rd-tab-ink, var(--rd-accent));
+}
+
+/* ---------- Brand strip: the marquee leans with the scroll ---------- */
+.page.rd .rd-strip {
+  display: flex;
+  width: max-content;
+  transform: translate3d(var(--rd-strip-x, 0px), 0, 0) skewX(var(--rd-strip-skew, 0deg));
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+.page.rd .rd-ticker:hover .rd-track {
+  animation-play-state: paused;
+}
+.page.rd .rd-brands .rd-brand-logo {
+  transition: transform var(--rd-motion-settle) var(--rd-motion-ease), opacity var(--rd-motion-fast) var(--rd-motion-ease);
+}
+.page.rd .rd-brands .rd-ticker .rd-brand-logo:hover {
+  transform: scale(1.04);
+  opacity: 1;
+}
+
+/* ---------- Discipline rows: the stateful half of "what I do" ---------- */
+.page.rd .rd-capabilities .rd-caps > .rd-cap-row {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    border-color var(--rd-motion-fast) var(--rd-motion-ease),
+    transform var(--rd-motion-settle) var(--rd-motion-ease);
+}
+.page.rd .rd-capabilities .rd-caps > .rd-cap-row::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(
+    26rem 16rem at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.5),
+    transparent 72%
+  );
+  transition: opacity var(--rd-motion-settle) var(--rd-motion-ease);
+  pointer-events: none;
+}
+.page.rd .rd-capabilities .rd-caps > .rd-cap-row[data-state="on"]::before {
+  opacity: 1;
+}
+.page.rd .rd-capabilities .rd-caps > .rd-cap-row::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background: #111;
+  transition: transform var(--rd-motion-settle) var(--rd-motion-ease);
+  pointer-events: none;
+}
+.page.rd .rd-capabilities .rd-caps > .rd-cap-row[data-state="on"]::after {
+  transform: scaleX(1);
+}
+.page.rd .rd-capabilities .rd-cap-head h3 {
+  transition: transform var(--rd-motion-settle) var(--rd-motion-ease), color var(--rd-motion-fast) var(--rd-motion-ease);
+}
+.page.rd .rd-capabilities .rd-caps > .rd-cap-row[data-state="on"] .rd-cap-head h3 {
+  transform: translateX(0.28rem);
+}
+.page.rd .rd-capabilities .rd-caps > .rd-cap-row[data-state="on"] .rd-cap-num {
+  color: #0f0d0a;
+  opacity: 1;
+}
+
+/* ---------- Reader motion is never reduced (see ReaderMotionConfig) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .page.rd[data-rd-motion="full"] .rd-track {
+    animation: rdScroll 34s linear infinite;
+  }
+  .page.rd[data-rd-motion="full"] .rd-morph path {
+    animation: rdMorphDraw 9s linear infinite;
+  }
+  .page.rd[data-rd-motion="full"] .reveal {
+    transition: opacity 0.6s var(--d), transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d);
+  }
+  .page.rd[data-rd-motion="full"] .rd-strip {
+    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@media (max-width: 48rem) {
+  .page.rd {
+    --rd-field-alpha: 0.78;
+  }
+  .page.rd[data-rd-theme="sepia"] {
+    --rd-field-alpha: 0.44;
+  }
+  .page.rd[data-rd-theme="light"] {
+    --rd-field-alpha: 0.4;
+  }
+  .page.rd .rd-statement .rd-statement-index {
+    margin-bottom: 0.9rem;
+  }
+}
+
+@media print {
+  .rd-field,
+  .rd-field::after {
+    display: none !important;
+  }
+}

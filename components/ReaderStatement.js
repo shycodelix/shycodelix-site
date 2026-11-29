@@ -43,6 +43,7 @@ export default function ReaderStatement() {
 
   return (
     <section ref={ref} className="rd-statement" aria-label="Statement">
+      <div className="rd-statement-index" aria-hidden="true"><span>(00)</span> statement</div>
       <p>
         <span className="rd-statement-line" data-statement-line>
           Nine years of getting other people&apos;s <span className="rd-statement-chip" data-statement-chip><img src="/kit/scene-starting.webp" alt="" loading="lazy" /><span>shows</span></span> on air —

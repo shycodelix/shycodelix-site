@@ -1,82 +1,193 @@
-/* Reader motion, outline and section tokens. The existing canvas and GSAP
-   choreography supply the movement; these shared values keep their surfaces
-   and type treatments in one visual system. */
+/* ==========================================================================
+   READER TOKENS, RAIL AND OUTLINE
+
+   The last stylesheet the reader loads, so the rail and the outline here win
+   over the earlier passes without fighting them. Three things live here:
+
+   1. the values the motion and type treatments share;
+   2. the top rail — mark, three destinations, the chapter each opens, the
+      sliding indicator and the progress hairline;
+   3. one minimal outline, tuned once per reading surface and reused by every
+      display treatment.
+   ========================================================================== */
+
 .page.rd {
   --rd-motion-fast: 180ms;
   --rd-motion-settle: 420ms;
   --rd-motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --rd-copy-measure: 56rem;
-  --rd-outline-width: 0.45px;
-  --rd-body-outline-width: 0.18px;
+  --rd-outline-width: 0.5px;
+  --rd-body-outline-width: 0.16px;
   --rd-outline-color: var(--rd-halo, rgba(18, 18, 17, 0.55));
   --rd-outline-glow: var(--rd-halo-soft, rgba(18, 18, 17, 0.32));
-  --rd-nav-height: calc(3.25rem + env(safe-area-inset-top, 0px));
+  --rd-nav-height: calc(3.4rem + env(safe-area-inset-top, 0px));
+  --rd-tab-ink: var(--rd-accent);
 }
 
-/* The fixed rail stays compact, translucent and legible across all three
-   reading surfaces, with the active destination marked by a single ink line. */
-.page.rd .rd-topbar {
+/* Each destination has its own ink, and the whole reader picks it up: the rail's
+   indicator, the progress hairline, the statement index and the canvas. */
+.page.rd[data-rd-tab="work"] {
+  --rd-tab-ink: #ff4a00;
+}
+.page.rd[data-rd-tab="about"] {
+  --rd-tab-ink: #145cff;
+}
+.page.rd[data-rd-tab="lab"] {
+  --rd-tab-ink: #12a37f;
+}
+
+/* ---------- Progress: one hairline across the foot of the page ---------- */
+.page.rd .rd-progress {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 48;
+  height: 2px;
+  background: color-mix(in oklab, var(--rd-line) 55%, transparent);
+  pointer-events: none;
+}
+.page.rd .rd-progress i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background: var(--rd-tab-ink);
+  transition: background-color var(--rd-motion-settle) var(--rd-motion-ease);
+}
+
+/* ---------- The rail ---------- */
+.page.rd .rd-rail {
   position: fixed;
   inset: 0 0 auto;
   z-index: 45;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: clamp(0.5rem, 2vw, 1.8rem);
   box-sizing: border-box;
   min-height: var(--rd-nav-height);
   padding: env(safe-area-inset-top, 0px) max(1rem, env(safe-area-inset-right, 0px)) 0 max(1rem, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--rd-line);
-  background: color-mix(in oklab, var(--rd-paper) 92%, transparent);
+  background: color-mix(in oklab, var(--rd-paper) 76%, transparent);
   color: var(--rd-text);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
 }
-.page.rd .rd-topbar-mark {
+/* A wash of the destination's ink follows the hand along the rail. */
+.page.rd .rd-rail::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(
+    24rem 8rem at var(--rd-rail-mx, 50%) 100%,
+    color-mix(in oklab, var(--rd-tab-ink) 30%, transparent),
+    transparent 72%
+  );
+  transition: opacity var(--rd-motion-settle) var(--rd-motion-ease);
+  pointer-events: none;
+}
+.page.rd .rd-rail:hover::after {
+  opacity: 1;
+}
+
+.page.rd .rd-rail-mark {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   color: var(--rd-ink);
   font-family: var(--font-grotesk), var(--font-body), sans-serif;
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1;
   text-decoration: none;
 }
-.page.rd .rd-topbar-mark span { color: var(--rd-accent-ink, var(--rd-accent)); }
-.page.rd .rd-topbar-links {
+.page.rd .rd-rail-mark span {
+  color: var(--rd-tab-ink);
+  transition: color var(--rd-motion-settle) var(--rd-motion-ease);
+}
+
+.page.rd .rd-rail-tabs {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: clamp(0.5rem, 2vw, 1.6rem);
+  gap: clamp(0.05rem, 1vw, 0.6rem);
+  --rd-tab-x: 0px;
+  --rd-tab-w: 0px;
 }
-.page.rd .rd-topbar-links a {
+.page.rd .rd-rail-tabs a {
   display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
   min-height: 44px;
-  padding-inline: 0.15rem;
-  border-bottom: 1px solid transparent;
+  padding: 0 0.55rem;
   color: var(--rd-text);
+  font-family: var(--font-grotesk), var(--font-body), sans-serif;
   font-size: 0.82rem;
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
   text-transform: lowercase;
-  transition: color var(--rd-motion-fast) var(--rd-motion-ease), border-color var(--rd-motion-fast) var(--rd-motion-ease);
+  transition: color var(--rd-motion-fast) var(--rd-motion-ease);
 }
-.page.rd .rd-topbar-links a:hover,
-.page.rd .rd-topbar-links a[aria-current="true"] {
-  border-bottom-color: var(--rd-accent-ink, var(--rd-accent));
+.page.rd .rd-rail-num {
+  color: var(--rd-ink-soft);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  transition: color var(--rd-motion-fast) var(--rd-motion-ease);
+}
+.page.rd .rd-rail-tabs a:hover,
+.page.rd .rd-rail-tabs a[aria-current="true"] {
   color: var(--rd-ink);
 }
-.page.rd .rd-topbar-mark:focus-visible,
-.page.rd .rd-topbar-links a:focus-visible {
-  outline: 2px solid var(--rd-accent-ink, var(--rd-accent));
+.page.rd .rd-rail-tabs a[aria-current="true"] .rd-rail-num {
+  color: var(--rd-tab-ink);
+}
+.page.rd .rd-rail-indicator {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  width: var(--rd-tab-w);
+  height: 2px;
+  transform: translateX(var(--rd-tab-x));
+  background: var(--rd-tab-ink);
+  transition:
+    transform var(--rd-motion-settle) var(--rd-motion-ease),
+    width var(--rd-motion-settle) var(--rd-motion-ease),
+    background-color var(--rd-motion-settle) var(--rd-motion-ease);
+}
+
+/* The chapter the active destination opens, so the rail states where a click
+   lands before it lands. */
+.page.rd .rd-rail-hint {
+  margin: 0 0 0 auto;
+  color: var(--rd-ink-soft);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  animation: rdRailHint 420ms var(--rd-motion-ease) both;
+}
+@keyframes rdRailHint {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+
+.page.rd .rd-rail-mark:focus-visible,
+.page.rd .rd-rail-tabs a:focus-visible {
+  outline: 2px solid var(--rd-tab-ink);
   outline-offset: 3px;
 }
-.page.rd .rd-sec > h2 { top: calc(var(--rd-nav-height) + 0.75rem); }
 
-/* These three destinations share a page measure and section cadence while the
-   atmosphere gives each one its own palette and drawing language. */
+/* Nothing the rail owns may be caught behind it. */
+.page.rd .rd-sec > h2 {
+  top: calc(var(--rd-nav-height) + 0.75rem);
+}
+
+/* ---------- The three destinations share a measure and a cadence ---------- */
 .page.rd #work,
 .page.rd #about,
 .page.rd #lab {
@@ -104,8 +215,8 @@
   margin-inline: auto;
 }
 
-/* The Lab stays a dark room, but no longer paints an opaque wall over its live
-   section-reactive canvas. */
+/* The Lab stays a dark room, but paints only a wash so the field still moves
+   behind it. */
 .page.rd #lab {
   --rd-outline-color: rgba(8, 8, 8, 0.72);
   --rd-outline-glow: rgba(0, 0, 0, 0.52);
@@ -116,8 +227,7 @@
   --rd-outline-glow: rgba(0, 0, 0, 0.5);
 }
 
-/* Text outline is tuned once per reading surface, then reused by each display
-   treatment. The Lab and contact set their own dark-field override above. */
+/* ---------- One minimal outline ---------- */
 .page.rd .rd-hero-copy .rh-lines,
 .page.rd .rd-motion-title-text,
 .page.rd .rd-contact-lead,
@@ -149,6 +259,16 @@
     text-shadow var(--rd-motion-settle) var(--rd-motion-ease);
 }
 
+/* The contact band is dark on every reading surface, so its ink keeps a dark
+   edge even when the rest of the page has flipped to sepia or white. */
+.page.rd .rd-contact-lead,
+.page.rd .rd-contact-line {
+  --rd-halo: rgba(13, 13, 13, 0.7);
+  --rd-halo-soft: rgba(13, 13, 13, 0.45);
+  --rd-outline-color: rgba(13, 13, 13, 0.7);
+  --rd-outline-glow: rgba(13, 13, 13, 0.45);
+}
+
 .page.rd .rd-lab-links {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -165,21 +285,29 @@
     padding-block: 3.5rem;
   }
   .page.rd #work.rd-sec > .rd-col { width: 100%; }
-  .page.rd .rd-topbar-links { gap: clamp(0.35rem, 2.5vw, 0.8rem); }
-  .page.rd .rd-topbar-links a { font-size: 0.78rem; }
+  .page.rd .rd-rail {
+    gap: 0.35rem;
+    padding-inline: max(0.7rem, env(safe-area-inset-left, 0px)) max(0.7rem, env(safe-area-inset-right, 0px));
+  }
+  .page.rd .rd-rail-hint { display: none; }
+  .page.rd .rd-rail-tabs { margin-left: auto; }
+  .page.rd .rd-rail-tabs a { font-size: 0.78rem; padding: 0 0.4rem; }
   .page.rd .rd-lab-links { grid-template-columns: minmax(0, 1fr); }
   .page.rd .rd-lab-links a + a { padding-left: 0; border-left: 0; }
 }
 
-
 @media (max-width: 22rem) {
-  .page.rd .rd-topbar { padding-inline: max(0.65rem, env(safe-area-inset-left, 0px)) max(0.65rem, env(safe-area-inset-right, 0px)); }
-  .page.rd .rd-topbar-links { gap: 0.2rem; }
-  .page.rd .rd-topbar-links a { font-size: 0.72rem; }
+  .page.rd .rd-rail { padding-inline: max(0.55rem, env(safe-area-inset-left, 0px)) max(0.55rem, env(safe-area-inset-right, 0px)); }
+  .page.rd .rd-rail-tabs { gap: 0; }
+  .page.rd .rd-rail-tabs a { font-size: 0.72rem; padding: 0 0.28rem; }
+  .page.rd .rd-rail-num { display: none; }
 }
 
 @media print {
-  .page.rd .rd-topbar { display: none; }
+  .page.rd .rd-rail,
+  .page.rd .rd-progress {
+    display: none !important;
+  }
   .page.rd .rd-hero-copy .rh-lines,
   .page.rd .rd-motion-title-text,
   .page.rd .rd-contact-lead,

@@ -3,19 +3,26 @@ import { useLenis } from "lenis/react";
 import { useEffect, useRef, useState } from "react";
 import { publishLenisVelocityOnScrollTick } from "./scrollTick";
 import { READER_MOTION } from "./readerMotion";
+import { READER_TABS, setReaderTab, syncReaderTab, tabForSection } from "./readerTabs";
 
-const sectionIds = ["work", "about", "verified", "experience", "skills", "avante", "career", "setup", "lab", "contact"];
-const navSection = {
-  work: "work", skills: "work", verified: "work", experience: "work", career: "work",
-  about: "about", avante: "about", setup: "about",
-  lab: "lab", contact: "lab",
-};
+const SECTION_IDS = ["work", "about", "verified", "experience", "skills", "avante", "career", "setup", "lab", "contact"];
 
-/* A compact top rail keeps the three main destinations together while the
-   reader's sections stay in their original order below. */
+/* How long a clicked destination holds the rail while Lenis travels to it. The
+   observer is still firing for the section being left, and without the lock the
+   active tab snaps back to it mid-flight. */
+const LOCK_MS = 1500;
+
+/* The rail is the reader's whole navigation: the mark, the three destinations
+   with their index numbers, the chapter each one opens, and a progress hairline
+   that runs the full width of the page foot. It also publishes the destination
+   to the page root, which is how the canvas field, the section accents and the
+   indicator stay in step. */
 export default function Nav() {
-  const [active, setActive] = useState("");
+  const [tab, setTab] = useState("work");
   const bar = useRef(null);
+  const tabs = useRef(null);
+  const rail = useRef(null);
+  const lock = useRef({ tab: "", until: 0 });
   const lenis = useLenis();
 
   // Publish Lenis velocity for the atmosphere and pointer-responsive layers.
@@ -25,13 +32,20 @@ export default function Nav() {
     return publishLenisVelocityOnScrollTick(() => [0, lenis.velocity]);
   }, [lenis]);
 
-  function go(e, id) {
-    setActive(id);
+  useEffect(() => {
+    syncReaderTab(tab);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function go(event, id) {
+    setTab(id);
+    setReaderTab(id);
+    lock.current = { tab: id, until: performance.now() + LOCK_MS };
     if (!lenis) return;
-    e.preventDefault();
+    event.preventDefault();
     lenis.scrollTo("#" + id, { duration: READER_MOTION.navigation.aboutScroll });
   }
 
+  // Progress hairline and the destination the viewport is actually inside.
   useEffect(() => {
     const onScroll = () => {
       const h = document.documentElement;
@@ -40,28 +54,100 @@ export default function Nav() {
     };
     onScroll();
     addEventListener("scroll", onScroll, { passive: true });
+
     const seen = new Map();
     const io = new IntersectionObserver((entries) => {
       entries.forEach((entry) => seen.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0));
       const current = [...seen.entries()].filter(([, ratio]) => ratio > 0).sort((a, b) => b[1] - a[1])[0];
-      if (current) setActive(navSection[current[0]] || "work");
-    }, { rootMargin: "-42% 0px -42% 0px", threshold: [0, 0.25, 0.5, 0.75, 1] });
-    sectionIds.forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el); });
-    return () => { removeEventListener("scroll", onScroll); io.disconnect(); };
+      if (!current) return;
+      const next = tabForSection(current[0]);
+
+      const held = lock.current;
+      if (held.tab && performance.now() < held.until) {
+        if (next !== held.tab) return;
+        lock.current = { tab: "", until: 0 };
+      }
+
+      setTab((previous) => (previous === next ? previous : next));
+      setReaderTab(next);
+    }, { rootMargin: "-42% 0px -42% 0px", threshold: [0, 0.2, 0.45, 0.7, 1] });
+
+    SECTION_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    });
+
+    return () => {
+      removeEventListener("scroll", onScroll);
+      io.disconnect();
+    };
   }, []);
+
+  // The indicator glides between destinations, so it has to know where the
+  // active label actually sits — the three labels do not share a width.
+  useEffect(() => {
+    const host = tabs.current;
+    if (!host) return;
+
+    const place = () => {
+      const current = host.querySelector('a[aria-current="true"]');
+      if (!current) return;
+      host.style.setProperty("--rd-tab-x", `${current.offsetLeft}px`);
+      host.style.setProperty("--rd-tab-w", `${current.offsetWidth}px`);
+    };
+
+    const frame = requestAnimationFrame(place);
+    addEventListener("resize", place);
+    document.fonts?.ready.then(place).catch(() => {});
+
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener("resize", place);
+    };
+  }, [tab]);
+
+  // A soft light follows the hand along the rail; nothing else moves.
+  function spotlight(event) {
+    if (event.pointerType !== "mouse") return;
+    const host = rail.current;
+    if (!host) return;
+    const box = host.getBoundingClientRect();
+    host.style.setProperty("--rd-rail-mx", `${(((event.clientX - box.left) / box.width) * 100).toFixed(1)}%`);
+  }
+
+  const hint = READER_TABS.find((item) => item.id === tab)?.hint || "";
 
   return (
     <>
-      <div className="progress" ref={bar} aria-hidden="true" />
-      <nav className="rd-topbar" data-active={active} aria-label="Primary navigation">
-        <a className="rd-topbar-mark" href="#content" aria-label="shycodelix — top of the reader">
+      <div className="rd-progress" aria-hidden="true"><i ref={bar} /></div>
+      <nav
+        ref={rail}
+        className="rd-rail"
+        data-tab={tab}
+        aria-label="Primary navigation"
+        onPointerMove={spotlight}
+      >
+        <a className="rd-rail-mark" href="#content" aria-label="shycodelix — top of the reader">
           shy<span aria-hidden="true">*</span>
         </a>
-        <div className="rd-topbar-links">
-          <a href="#work" onClick={(e) => go(e, "work")} aria-current={active === "work" ? "true" : undefined}>work</a>
-          <a href="#about" onClick={(e) => go(e, "about")} aria-current={active === "about" ? "true" : undefined}>about</a>
-          <a href="#lab" onClick={(e) => go(e, "lab")} aria-current={active === "lab" ? "true" : undefined}>lab</a>
+
+        <div className="rd-rail-tabs" ref={tabs}>
+          <span className="rd-rail-indicator" aria-hidden="true" />
+          {READER_TABS.map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              data-tab={item.id}
+              aria-current={tab === item.id ? "true" : undefined}
+              onClick={(event) => go(event, item.id)}
+            >
+              <span className="rd-rail-num" aria-hidden="true">{item.index}</span>
+              <span className="rd-rail-label">{item.label}</span>
+            </a>
+          ))}
         </div>
+
+        <p className="rd-rail-hint" key={tab} aria-hidden="true">{hint}</p>
       </nav>
     </>
   );

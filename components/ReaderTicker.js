@@ -1,3 +1,7 @@
+"use client";
+import { useEffect, useRef } from "react";
+import { subscribeDrift } from "./pointerDrift";
+
 // The marquee is the impression; the credits list below it is the record. Same
 // array, so a role can never drift out of sync with the logo above it.
 const ITEMS = [
@@ -19,35 +23,57 @@ const ITEMS = [
 ];
 
 // The marquee and credits list carry the same record: the strip is the motion,
-// the list is the readable reference.
+// the list is the readable reference. The strip leans with the hand and with the
+// scroll velocity the shared drift publishes, so the strip is not a loop playing
+// beside the page — it moves with it.
 export default function ReaderTicker() {
+  const root = useRef(null);
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+
+    const stop = subscribeDrift(({ x, vy }) => {
+      el.style.setProperty("--rd-strip-x", `${(x * 1.8).toFixed(2)}px`);
+      el.style.setProperty("--rd-strip-skew", `${(vy * 0.05).toFixed(2)}deg`);
+    });
+
+    return () => {
+      stop();
+      el.style.removeProperty("--rd-strip-x");
+      el.style.removeProperty("--rd-strip-skew");
+    };
+  }, []);
+
   return (
     <section className="rd-brands" aria-labelledby="rd-brands-title">
       <div className="rd-brands-head">
         <h2 id="rd-brands-title">Brands &amp; collaborators</h2>
         <p>Work across esports, live events and creator media.</p>
       </div>
-      <div className="rd-ticker" aria-hidden="true">
-        <div className="rd-track">
-          {[0, 1].map((k) => (
-            <span key={k}>
-              {ITEMS.map((item) => (
-                <b key={`${item.label}-${k}`}>
-                  {item.logo ? (
-                    <img
-                      className="rd-brand-logo"
-                      src={item.logo}
-                      alt=""
-                      width={item.width}
-                      height={item.height}
-                      loading="eager"
-                      decoding="async"
-                    />
-                  ) : item.label}
-                </b>
-              ))}
-            </span>
-          ))}
+      <div className="rd-ticker" ref={root} aria-hidden="true">
+        <div className="rd-strip">
+          <div className="rd-track">
+            {[0, 1].map((k) => (
+              <span key={k}>
+                {ITEMS.map((item) => (
+                  <b key={`${item.label}-${k}`}>
+                    {item.logo ? (
+                      <img
+                        className="rd-brand-logo"
+                        src={item.logo}
+                        alt=""
+                        width={item.width}
+                        height={item.height}
+                        loading="eager"
+                        decoding="async"
+                      />
+                    ) : item.label}
+                  </b>
+                ))}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
       <ul className="rd-credits" aria-label="Credits">

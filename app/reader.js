@@ -13,7 +13,9 @@ import ReaderTicker from "../components/ReaderTicker";
 import ReaderInterlude from "../components/ReaderInterlude";
 import ScrollWords from "../components/ScrollWords";
 import ReaderAmbient from "../components/ReaderAmbient";
-import ReaderAtmosphere from "../components/ReaderAtmosphere";
+import ReaderField from "../components/ReaderField";
+import ReaderDisciplines from "../components/ReaderDisciplines";
+import ReaderMotionConfig from "../components/ReaderMotionConfig";
 import HeaderLoop from "../components/HeaderLoop";
 import ReaderMorph from "../components/ReaderMorph";
 import ReaderVelocityLayer from "../components/ReaderVelocityLayer";
@@ -28,7 +30,7 @@ import Wordmark from "../components/Wordmark";
 import "./v2-reader.css";
 import "./work/case-study.css";
 import "./ReaderAmbient.css";
-import "./ReaderAtmosphere.css";
+import "./ReaderField.css";
 import "./ReaderMorph.css";
 import "./ReaderChoreo.css";
 import "./ReaderMotion.css";
@@ -82,10 +84,11 @@ export default function Profile() {
   const social = profile.links.filter((l) => l.group === "social");
 
   return (
-    <div className="page rd">
+    <div className="page rd" data-rd-tab="work">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Nav />
-      <ReaderAtmosphere />
+      <ReaderField />
+      <ReaderMotionConfig />
       <h1 className="sr-only">shycodelix — operations, production, content</h1>
 
       {/* The corner dock overlays the opening viewport without consuming space;
@@ -195,26 +198,7 @@ export default function Profile() {
               <img src="/photos/abaddon-solo.jpg" alt="shycodelix in an Abaddon Esports jacket" loading="lazy" />
               <figcaption>shy*</figcaption>
             </figure>
-            <div className="rd-caps">
-              {capabilities.map((c, i) => (
-                <Reveal key={c.k} delay={i * 90}>
-                  <div className="rd-cap-head">
-                    <span className="rd-cap-num">({String(i + 1).padStart(2, "0")})</span>
-                    <h3>{c.k}</h3>
-                  </div>
-                  <div className="rd-cap-details">
-                    <p>{c.v}</p>
-                    <ol>
-                      {c.services.map((service, j) => (
-                        <li key={service}>
-                          <span>({String(i + 1).padStart(2, "0")}.{String(j + 1).padStart(2, "0")})</span> {service}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
+            <ReaderDisciplines items={capabilities} />
           </div>
         </section>
       </ReaderScrollChoreo>

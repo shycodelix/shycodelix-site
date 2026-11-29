@@ -52,8 +52,8 @@ await page.waitForTimeout(700);
 /** Canvas as a coarse grid of [r,g,b,a], plus the page colour and layer opacity. */
 const readField = () =>
   page.evaluate(() => {
-    const canvas = document.querySelector(".rd-atmos canvas");
-    const layer = document.querySelector(".rd-atmos");
+    const canvas = document.querySelector(".rd-field canvas, .rd-atmos canvas");
+    const layer = document.querySelector(".rd-field, .rd-atmos");
     if (!canvas) return null;
     const GW = 64;
     const GH = 40;
