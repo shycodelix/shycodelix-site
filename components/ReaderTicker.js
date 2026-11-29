@@ -40,7 +40,7 @@ export default function ReaderTicker() {
                       alt=""
                       width={item.width}
                       height={item.height}
-                      loading="lazy"
+                      loading="eager"
                       decoding="async"
                     />
                   ) : item.label}
@@ -61,7 +61,7 @@ export default function ReaderTicker() {
                   alt={item.label}
                   width={item.width}
                   height={item.height}
-                  loading="lazy"
+                  loading="eager"
                   decoding="async"
                 />
               ) : (
