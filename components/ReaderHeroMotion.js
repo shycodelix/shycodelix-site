@@ -21,6 +21,14 @@ export default function ReaderHeroMotion() {
     let onPointerMove;
     let onPointerLeave;
     const motion = READER_MOTION.hero;
+
+    // The reader's own field switch (ReaderTheme) quiets the hero the same way
+    // it quiets the canvas: one choice, both grounds. The ScrollTrigger below
+    // invalidates on refresh, so the function-based values are re-read when the
+    // switch changes instead of staying at their first measurement.
+    const root = document.querySelector(".page.rd");
+    const damp = () => (root?.getAttribute("data-rd-field") === "quiet" ? 0.35 : 1);
+
     const ctx = gsap.context(() => {
       const plates = gsap.utils.toArray(".rd-hero-plate", scene);
       const routes = graphic ? gsap.utils.toArray("[data-route]", graphic) : [];
@@ -34,8 +42,8 @@ export default function ReaderHeroMotion() {
         const bounds = scene.getBoundingClientRect();
         const x = (event.clientX - bounds.left) / bounds.width - 0.5;
         const y = (event.clientY - bounds.top) / bounds.height - 0.5;
-        tiltX(-y * motion.pointer.tiltX);
-        tiltY(x * motion.pointer.tiltY);
+        tiltX(-y * motion.pointer.tiltX * damp());
+        tiltY(x * motion.pointer.tiltY * damp());
       };
       onPointerLeave = () => {
         tiltX(0);
@@ -73,27 +81,34 @@ export default function ReaderHeroMotion() {
           start: motion.scroll.start,
           end: motion.scroll.end,
           scrub: motion.scroll.scrub,
+          invalidateOnRefresh: true,
         },
       });
 
       timeline
         .to(plates, {
-          x: (i) => (i % 2 ? 1 : -1) * (motion.scroll.plateX + i * motion.scroll.plateXStep),
-          y: (i) => (i % 2 ? -1 : 1) * (motion.scroll.plateY + i * motion.scroll.plateYStep),
-          rotation: (i) => (i % 2 ? 1 : -1) * motion.scroll.rotation,
-          scale: motion.scroll.scale,
+          x: (i) => (i % 2 ? 1 : -1) * (motion.scroll.plateX + i * motion.scroll.plateXStep) * damp(),
+          y: (i) => (i % 2 ? -1 : 1) * (motion.scroll.plateY + i * motion.scroll.plateYStep) * damp(),
+          rotation: (i) => (i % 2 ? 1 : -1) * motion.scroll.rotation * damp(),
+          scale: 1 + (motion.scroll.scale - 1) * damp(),
           opacity: motion.scroll.plateOpacity,
           ease: "none",
           stagger: motion.scroll.plateStagger,
         }, 0)
-        .to(".rd-hero-copy", { y: motion.scroll.copyY, opacity: motion.scroll.copyOpacity, scale: motion.scroll.copyScale, ease: "none" }, 0)
-        .to(".rd-hero-bar", { y: motion.scroll.barY, opacity: motion.scroll.barOpacity, ease: "none" }, 0);
-      if (graphic) timeline.to(graphic, { y: motion.scroll.graphicY, scale: motion.scroll.graphicScale, opacity: motion.scroll.graphicOpacity, ease: "none" }, 0);
+        .to(".rd-hero-copy", { y: motion.scroll.copyY * damp(), opacity: motion.scroll.copyOpacity, scale: 1 - (1 - motion.scroll.copyScale) * damp(), ease: "none" }, 0)
+        .to(".rd-hero-bar", { y: motion.scroll.barY * damp(), opacity: motion.scroll.barOpacity, ease: "none" }, 0);
+      if (graphic) timeline.to(graphic, { y: motion.scroll.graphicY * damp(), scale: 1 + (motion.scroll.graphicScale - 1) * damp(), opacity: motion.scroll.graphicOpacity, ease: "none" }, 0);
     }, scene);
+
+    // A refresh is what makes the switch take effect mid-scroll; ScrollTriggers
+    // elsewhere on the page survive it, they just re-measure.
+    const fieldWatch = new MutationObserver(() => ScrollTrigger.refresh());
+    if (root) fieldWatch.observe(root, { attributes: true, attributeFilter: ["data-rd-field"] });
 
     scene.addEventListener("pointermove", onPointerMove, { passive: true });
     scene.addEventListener("pointerleave", onPointerLeave, { passive: true });
     return () => {
+      fieldWatch.disconnect();
       scene.removeEventListener("pointermove", onPointerMove);
       scene.removeEventListener("pointerleave", onPointerLeave);
       gsap.killTweensOf(collage);

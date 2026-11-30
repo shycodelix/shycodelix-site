@@ -189,6 +189,61 @@
   outline-offset: 4px;
 }
 
+/* ---------- The controls on a phone ----------
+   Seven controls in a fixed pill are wider than the screen they sit on. Below
+   48rem the row folds into one button and the options open under it, in the
+   same pill; the wide layout keeps the row it already had. */
+.page.rd .rd-theme-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.page.rd .rd-theme-toggle {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .page.rd .rd-theme-hud {
+    gap: 0.3rem;
+    padding: 0.3rem;
+    max-width: calc(100vw - 1.6rem);
+  }
+  .page.rd .rd-theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.7rem;
+    border: 1px solid var(--rd-line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--rd-text);
+    font-family: var(--font-grotesk), var(--font-micro), monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+      color var(--rd-motion-fast) var(--rd-motion-ease),
+      border-color var(--rd-motion-fast) var(--rd-motion-ease);
+  }
+  .page.rd .rd-theme-toggle[aria-expanded="true"] {
+    color: var(--rd-ink);
+    border-color: var(--rd-tab-ink);
+  }
+  .page.rd .rd-theme-panel {
+    display: none;
+  }
+  .page.rd .rd-theme-hud[data-open="true"] .rd-theme-panel {
+    display: flex;
+    flex-wrap: wrap;
+    flex: 1 1 100%;
+    padding: 0.1rem 0.15rem;
+  }
+}
+
 @media print {
   .page.rd .rd-shot,
   .page.rd .rd-portrait,

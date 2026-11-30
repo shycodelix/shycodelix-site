@@ -73,6 +73,8 @@ export default function ReaderTheme() {
   const [theme, setTheme] = useState("light");
   const [size, setSize] = useState("default");
   const [field, setField] = useState("full");
+  // The options fold away on a phone; wide screens always show them.
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -128,6 +130,7 @@ export default function ReaderTheme() {
       className="rd-theme-hud"
       role="toolbar"
       aria-label="Reader controls"
+      data-open={open ? "true" : "false"}
       style={{
         "--glass": glass,
         "--accent": t.accent,
@@ -137,6 +140,21 @@ export default function ReaderTheme() {
         "--dusk": t.dusk,
       }}
     >
+      {/* Below 48rem the row folds into this one button; a pill of seven
+          controls is wider than the screen it sits on. */}
+      <button
+        type="button"
+        className="rd-theme-toggle"
+        aria-expanded={open}
+        aria-controls="rd-theme-panel"
+        aria-label="Reading display options"
+        title="Reading display options"
+        onClick={() => setOpen((v) => !v)}
+      >
+        Aa
+      </button>
+
+      <div className="rd-theme-panel" id="rd-theme-panel">
       {/* Font-size scaler: A- / A+ (wired to data-size on .page.rd). */}
       <div className="rd-theme-group" role="group" aria-label="Text size">
         <button
@@ -194,6 +212,7 @@ export default function ReaderTheme() {
         >
           {field === "quiet" ? "Field off" : "Field on"}
         </button>
+      </div>
       </div>
     </div>
   );
