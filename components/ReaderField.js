@@ -357,7 +357,7 @@ export default function ReaderField() {
     const stopScroll = onScrollTick(measure);
 
     const surfaceWatch = new MutationObserver(readSurface);
-    surfaceWatch.observe(root, { attributes: true, attributeFilter: ["data-rd-theme", "data-size"] });
+    surfaceWatch.observe(root, { attributes: true, attributeFilter: ["data-rd-theme", "data-size", "data-rd-field"] });
 
     const onResize = () => {
       resize();

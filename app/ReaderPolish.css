@@ -172,6 +172,23 @@
   font-synthesis: none;
 }
 
+/* ---------- The ground can be quieted ----------
+   The canvas reads --rd-field-alpha (see ReaderField), so one attribute is the
+   whole switch. It beats the reading surface's own strength on purpose: which
+   surface is on is a reading choice, and how loud the motion behind it is is a
+   different one. */
+.page.rd[data-rd-field="quiet"] {
+  --rd-field-alpha: 0.28;
+}
+
+/* ---------- The photo strip is reachable by keyboard ----------
+   It is a scroll container, so it takes focus and the arrows walk it one frame
+   at a time; this is the ring that says where that focus is. */
+.page.rd .rd-frames-strip:focus-visible {
+  outline: 2px solid var(--rd-tab-ink);
+  outline-offset: 4px;
+}
+
 @media print {
   .page.rd .rd-shot,
   .page.rd .rd-portrait,

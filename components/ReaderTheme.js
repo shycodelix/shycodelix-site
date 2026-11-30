@@ -72,6 +72,7 @@ const THEMES = {
 export default function ReaderTheme() {
   const [theme, setTheme] = useState("light");
   const [size, setSize] = useState("default");
+  const [field, setField] = useState("full");
 
   useEffect(() => {
     try {
@@ -81,15 +82,19 @@ export default function ReaderTheme() {
       if (sizeStored === "minus" || sizeStored === "plus" || sizeStored === "default") {
         setSize(sizeStored);
       }
+      const fieldStored = localStorage.getItem("rd-field");
+      if (fieldStored === "quiet" || fieldStored === "full") setField(fieldStored);
     } catch {}
   }, []);
 
-  // Apply data-rd-theme (surface) and data-size (text scale) to the .page.rd
-  // root so the three-surface + A-/A+ CSS activates.
+  // Apply data-rd-theme (surface), data-size (text scale) and data-rd-field
+  // (how hard the animated ground may push) to the .page.rd root, so the reader
+  // CSS can switch all three. The canvas reads the field as --rd-field-alpha.
   useEffect(() => {
     const root = document.querySelector(".page.rd");
     if (!root) return;
     root.setAttribute("data-rd-theme", theme);
+    root.setAttribute("data-rd-field", field);
     if (size === "default") {
       root.removeAttribute("data-size");
     } else {
@@ -97,16 +102,18 @@ export default function ReaderTheme() {
     }
     return () => {
       root.removeAttribute("data-rd-theme");
+      root.removeAttribute("data-rd-field");
       root.removeAttribute("data-size");
     };
-  }, [theme, size]);
+  }, [theme, size, field]);
 
   useEffect(() => {
     try {
       localStorage.setItem("rd-theme-v2", theme);
       localStorage.setItem("rd-size", size);
+      localStorage.setItem("rd-field", field);
     } catch {}
-  }, [theme, size]);
+  }, [theme, size, field]);
 
   const t = THEMES[theme];
 
@@ -172,6 +179,21 @@ export default function ReaderTheme() {
             {th.label}
           </button>
         ))}
+      </div>
+
+      {/* The ground: the animated canvas behind the reading column. One state,
+          remembered like the surface, for a reader who wants the page still. */}
+      <div className="rd-theme-group" role="group" aria-label="Background field">
+        <button
+          type="button"
+          className={`rd-theme-chip ${field === "quiet" ? "on" : ""}`}
+          aria-label="Quiet the background field"
+          title="Quiet the background field"
+          aria-pressed={field === "quiet"}
+          onClick={() => setField((v) => (v === "quiet" ? "full" : "quiet"))}
+        >
+          {field === "quiet" ? "Field off" : "Field on"}
+        </button>
       </div>
     </div>
   );

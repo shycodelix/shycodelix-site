@@ -140,10 +140,42 @@ export default function FramesStrip({ children }) {
     el.addEventListener("scrollend", end, { once: true });
   }
 
+  // The strip is one row of frames, so the arrow keys walk it. While the strip
+  // is pinned to the page scroll, the document's own keys are what move it; the
+  // handler steps aside rather than fighting the scrub.
+  function onKeyDown(e) {
+    const el = strip.current;
+    if (!el) return;
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step || el.classList.contains("is-scroll-driven")) return;
+    const shots = Array.from(el.querySelectorAll(".rd-shot"));
+    if (!shots.length) return;
+    e.preventDefault();
+    const middle = el.scrollLeft + el.clientWidth / 2;
+    let current = 0;
+    let nearest = Infinity;
+    shots.forEach((shot, i) => {
+      const gap = Math.abs(centreOf(el, shot) - middle);
+      if (gap < nearest) {
+        nearest = gap;
+        current = i;
+      }
+    });
+    const next = shots[clamp(current + step, 0, shots.length - 1)];
+    el.scrollTo({
+      left: clamp(centreOf(el, next), 0, el.scrollWidth - el.clientWidth),
+      behavior: "smooth",
+    });
+  }
+
   return (
     <div
       className="rd-frames-strip"
       ref={strip}
+      role="group"
+      aria-label="Teams and people"
+      tabIndex={0}
+      onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
