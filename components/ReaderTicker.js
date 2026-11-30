@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { subscribeDrift } from "./pointerDrift";
 
 // The marquee is the impression; the credits list below it is the record. Same
@@ -28,6 +28,7 @@ const ITEMS = [
 // beside the page — it moves with it.
 export default function ReaderTicker() {
   const root = useRef(null);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const el = root.current;
@@ -38,18 +39,47 @@ export default function ReaderTicker() {
       el.style.setProperty("--rd-strip-skew", `${(vy * 0.05).toFixed(2)}deg`);
     });
 
+    // The strip sits below the case-study rows, so for most of the read it is
+    // off screen. Stopping it there costs nothing and leaves it running the
+    // moment it is scrolled back to. The section carries the flag; the
+    // stylesheet stops the track.
+    const host = el.parentElement;
+    const io = new IntersectionObserver(
+      ([entry]) => host?.setAttribute("data-inview", entry.isIntersecting ? "true" : "false"),
+      { rootMargin: "120px" }
+    );
+    if (host) io.observe(host);
+
     return () => {
       stop();
+      io.disconnect();
+      host?.removeAttribute("data-inview");
       el.style.removeProperty("--rd-strip-x");
       el.style.removeProperty("--rd-strip-skew");
     };
   }, []);
 
   return (
-    <section className="rd-brands" aria-labelledby="rd-brands-title">
+    <section
+      className="rd-brands"
+      aria-labelledby="rd-brands-title"
+      data-paused={paused ? "true" : "false"}
+    >
       <div className="rd-brands-head">
-        <h2 id="rd-brands-title">Brands &amp; collaborators</h2>
-        <p>Work across esports, live events and creator media.</p>
+        <div className="rd-brands-copy">
+          <h2 id="rd-brands-title">Brands &amp; collaborators</h2>
+          <p>Work across esports, live events and creator media.</p>
+        </div>
+        {/* Touch has no hover, so the strip needs a way to be held still that
+            does not depend on a pointer. One control, one state. */}
+        <button
+          type="button"
+          className="rd-strip-toggle"
+          aria-pressed={paused}
+          onClick={() => setPaused((on) => !on)}
+        >
+          {paused ? "Play strip" : "Pause strip"}
+        </button>
       </div>
       <div className="rd-ticker" ref={root} aria-hidden="true">
         <div className="rd-strip">

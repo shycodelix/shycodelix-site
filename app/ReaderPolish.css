@@ -117,11 +117,50 @@
 }
 
 /* ---------- The marquee yields ----------
-   The strip pauses under the hand and on keyboard focus, so a reader can look
-   at a logo without chasing it. */
+   The strip pauses under the hand, on keyboard focus, at the reader's own
+   request and while it is off screen, so a logo can be looked at without
+   chasing it. One state each, all on animation-play-state: nothing is
+   re-laid out, and the track resumes where it stopped. */
 .page.rd .rd-ticker:hover .rd-track,
-.page.rd .rd-brands:focus-within .rd-track {
+.page.rd .rd-brands:focus-within .rd-track,
+.page.rd .rd-brands[data-paused="true"] .rd-track,
+.page.rd .rd-brands[data-inview="false"] .rd-track {
   animation-play-state: paused;
+}
+
+/* The one control the strip needs, because touch has no hover to hold it. */
+.page.rd .rd-brands-copy {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.page.rd .rd-strip-toggle {
+  flex: 0 0 auto;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--rd-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rd-ink-soft);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    transform var(--rd-motion-fast) var(--rd-motion-ease),
+    color var(--rd-motion-fast) var(--rd-motion-ease),
+    border-color var(--rd-motion-fast) var(--rd-motion-ease);
+}
+.page.rd .rd-strip-toggle:hover,
+.page.rd .rd-strip-toggle[aria-pressed="true"] {
+  color: var(--rd-ink);
+  border-color: var(--rd-tab-ink);
+}
+.page.rd .rd-strip-toggle:active {
+  transform: scale(0.96);
 }
 
 /* ---------- The reader is set, not rendered ----------

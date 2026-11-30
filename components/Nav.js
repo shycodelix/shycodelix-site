@@ -117,6 +117,24 @@ export default function Nav() {
 
   const hint = READER_TABS.find((item) => item.id === tab)?.hint || "";
 
+  // The rail is one row of destinations, so the arrow keys walk it the way a
+  // tablist would. Focus moves with the destination rather than staying behind
+  // on the label that was left.
+  function onKeyDown(event) {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const order = READER_TABS.map((item) => item.id);
+    const from = order.indexOf(tab);
+    const next = order[((from < 0 ? 0 : from) + step + order.length) % order.length];
+    const anchor = tabs.current?.querySelector(`a[data-tab="${next}"]`);
+    anchor?.focus();
+    setTab(next);
+    setReaderTab(next);
+    lock.current = { tab: next, until: performance.now() + LOCK_MS };
+    if (lenis) lenis.scrollTo("#" + next, { duration: READER_MOTION.navigation.aboutScroll });
+  }
+
   return (
     <>
       <div className="rd-progress" aria-hidden="true"><i ref={bar} /></div>
@@ -131,7 +149,7 @@ export default function Nav() {
           shy<span aria-hidden="true">*</span>
         </a>
 
-        <div className="rd-rail-tabs" ref={tabs}>
+        <div className="rd-rail-tabs" ref={tabs} onKeyDown={onKeyDown}>
           <span className="rd-rail-indicator" aria-hidden="true" />
           {READER_TABS.map((item) => (
             <a
