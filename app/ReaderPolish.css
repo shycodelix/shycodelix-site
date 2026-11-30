@@ -244,6 +244,35 @@
   }
 }
 
+/* ---------- Asked for more contrast ----------
+   The reader's type is held by a hairline stroke (ReaderTokens) and its pictures
+   by a hairline edge. A reader who asks the system for more contrast gets a
+   heavier edge and a stronger ring, not a different palette, and nothing here
+   moves anything on the page. */
+@media (prefers-contrast: more) {
+  .page.rd {
+    --rd-outline-width: 1px;
+    --rd-body-outline-width: 0.4px;
+    --rd-outline-glow: rgba(0, 0, 0, 0.55);
+  }
+  .page.rd .rd-shot,
+  .page.rd .rd-portrait,
+  .page.rd .rd-kit img,
+  .page.rd .rd-case-index .cs-index-image,
+  .page.rd .rd-case-index .cs-clip-shot {
+    outline-color: rgba(0, 0, 0, 0.34);
+  }
+  .page.rd[data-rd-theme="dark"] :is(.rd-shot, .rd-portrait, .rd-kit img, .rd-case-index .cs-index-image, .rd-case-index .cs-clip-shot),
+  .page.rd:not([data-rd-theme]) :is(.rd-shot, .rd-portrait, .rd-kit img, .rd-case-index .cs-index-image, .rd-case-index .cs-clip-shot) {
+    outline-color: rgba(255, 255, 255, 0.34);
+  }
+  .page.rd main a:focus-visible,
+  .page.rd main button:focus-visible,
+  .page.rd main summary:focus-visible {
+    outline-width: 3px;
+  }
+}
+
 @media print {
   .page.rd .rd-shot,
   .page.rd .rd-portrait,

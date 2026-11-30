@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { READER_MOTION } from "./readerMotion";
+import { dampOf, readerRoot } from "./readerDamp";
 
 /* ---------------------------------------------------------------------------
    ReaderScrollChoreo — GSAP ScrollTrigger scroll-scrubbed choreography for
@@ -42,6 +43,9 @@ export default function ReaderScrollChoreo({
     }
 
     const h = headerRef?.current || (target ? w.querySelector(target) : null);
+    // Read per update, not per mount: the heading breathes less the moment the
+    // reader quiets the field, without rebuilding the trigger.
+    const root = readerRoot();
 
     // Pin the section's choreography scroll range to the section itself.
     const trigger = ScrollTrigger.create({
@@ -51,10 +55,11 @@ export default function ReaderScrollChoreo({
       scrub: scrub,
       onUpdate: (self) => {
         const p = self.progress; // 0..1 through the section
+        const damp = dampOf(root);
         if (h) {
           gsap.set(h, {
-            skewX: headerSkew * (p - 0.5) * 2,
-            y: headerY * (p - 0.5) * 2,
+            skewX: headerSkew * (p - 0.5) * 2 * damp,
+            y: headerY * (p - 0.5) * 2 * damp,
             overwrite: "auto",
           });
         }

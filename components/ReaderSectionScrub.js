@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { READER_MOTION } from "./readerMotion";
+import { dampOf, readerRoot } from "./readerDamp";
 
 /* ---------------------------------------------------------------------------
    ReaderSectionScrub — one scrubbed timeline for a whole reader section.
@@ -30,6 +31,10 @@ export default function ReaderSectionScrub({ target }) {
 
     gsap.registerPlugin(ScrollTrigger);
 
+    // The travel is read when the timeline is measured, so the field switch
+    // changes it through invalidateOnRefresh rather than a second timeline.
+    const root = readerRoot();
+
     const ctx = gsap.context(() => {
       const blocks = el.querySelectorAll(":scope > :not(h2):not(.rd-frames-head):not(.rd-frames-strip)");
       // Only framed media. Both selectors have clipping parents, so scaling
@@ -43,14 +48,26 @@ export default function ReaderSectionScrub({ target }) {
           start: READER_MOTION.sectionContent.start,
           end: READER_MOTION.sectionContent.end,
           scrub: READER_MOTION.sectionContent.scrub,
+          invalidateOnRefresh: true,
         },
       });
 
       if (blocks.length) {
-        tl.fromTo(blocks, { y: READER_MOTION.sectionContent.lift }, { y: 0, duration: READER_MOTION.sectionContent.blockDuration }, 0);
+        tl.fromTo(
+          blocks,
+          { y: () => READER_MOTION.sectionContent.lift * dampOf(root) },
+          { y: 0, duration: READER_MOTION.sectionContent.blockDuration },
+          0
+        );
       }
       if (media.length) {
-        tl.fromTo(media, { scale: READER_MOTION.sectionContent.mediaScale, yPercent: READER_MOTION.sectionContent.mediaDrift }, { scale: 1, yPercent: -READER_MOTION.sectionContent.mediaDrift }, 0);
+        const drift = () => READER_MOTION.sectionContent.mediaDrift * dampOf(root);
+        tl.fromTo(
+          media,
+          { scale: READER_MOTION.sectionContent.mediaScale, yPercent: drift },
+          { scale: 1, yPercent: () => -drift() },
+          0
+        );
       }
     }, el);
 

@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { READER_MOTION } from "./readerMotion";
+import { dampOf, readerRoot } from "./readerDamp";
 
 export default function ReaderHeroMotion() {
   const ref = useRef(null);
@@ -24,10 +25,11 @@ export default function ReaderHeroMotion() {
 
     // The reader's own field switch (ReaderTheme) quiets the hero the same way
     // it quiets the canvas: one choice, both grounds. The ScrollTrigger below
-    // invalidates on refresh, so the function-based values are re-read when the
-    // switch changes instead of staying at their first measurement.
-    const root = document.querySelector(".page.rd");
-    const damp = () => (root?.getAttribute("data-rd-field") === "quiet" ? 0.35 : 1);
+    // invalidates on refresh, which ReaderMotionConfig fires when the switch
+    // changes, so these values are re-read instead of staying at their first
+    // measurement.
+    const root = readerRoot();
+    const damp = () => dampOf(root);
 
     const ctx = gsap.context(() => {
       const plates = gsap.utils.toArray(".rd-hero-plate", scene);
@@ -100,15 +102,9 @@ export default function ReaderHeroMotion() {
       if (graphic) timeline.to(graphic, { y: motion.scroll.graphicY * damp(), scale: 1 + (motion.scroll.graphicScale - 1) * damp(), opacity: motion.scroll.graphicOpacity, ease: "none" }, 0);
     }, scene);
 
-    // A refresh is what makes the switch take effect mid-scroll; ScrollTriggers
-    // elsewhere on the page survive it, they just re-measure.
-    const fieldWatch = new MutationObserver(() => ScrollTrigger.refresh());
-    if (root) fieldWatch.observe(root, { attributes: true, attributeFilter: ["data-rd-field"] });
-
     scene.addEventListener("pointermove", onPointerMove, { passive: true });
     scene.addEventListener("pointerleave", onPointerLeave, { passive: true });
     return () => {
-      fieldWatch.disconnect();
       scene.removeEventListener("pointermove", onPointerMove);
       scene.removeEventListener("pointerleave", onPointerLeave);
       gsap.killTweensOf(collage);

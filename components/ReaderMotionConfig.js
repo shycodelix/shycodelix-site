@@ -1,5 +1,7 @@
 "use client";
 import { useEffect } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 /* ---------------------------------------------------------------------------
    Reader motion is never reduced.
@@ -11,6 +13,12 @@ import { useEffect } from "react";
    under that flag, so an inherited prefers-reduced-motion rule cannot flatten
    the page. Other surfaces — the desktop, the racer, the creator room — keep
    their own behaviour untouched.
+
+   The field switch (data-rd-field, set by ReaderTheme) is the one motion choice
+   the reader makes. Scrubbed timelines read their travel values through
+   readerDamp when they are built, so flipping the switch is applied by one
+   refresh here — for the whole page, batched into a frame — instead of one
+   observer and one refresh per component.
    --------------------------------------------------------------------------- */
 
 export default function ReaderMotionConfig() {
@@ -26,7 +34,17 @@ export default function ReaderMotionConfig() {
     const html = document.documentElement;
     html.setAttribute("data-rd-motion", "full");
 
+    gsap.registerPlugin(ScrollTrigger);
+    let frame = 0;
+    const field = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => ScrollTrigger.refresh());
+    });
+    field.observe(root, { attributes: true, attributeFilter: ["data-rd-field"] });
+
     return () => {
+      cancelAnimationFrame(frame);
+      field.disconnect();
       root.removeAttribute("data-rd-motion");
       html.removeAttribute("data-rd-motion");
     };
