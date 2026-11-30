@@ -1,0 +1,144 @@
+/* ==========================================================================
+   READER DETAIL PASS
+
+   Loaded last by app/reader.js, after the tokens, so it wins the cascade
+   without touching any of the passes above it. Nothing here sets layout: every
+   rule is the small, high-frequency detail that makes the reader feel finished —
+   numbers that do not shift, headings that break where the eye expects, a press
+   that answers back, pictures with an edge, and focus that is never invisible.
+
+   Only .page.rd is touched, so the room, the desktop, the racer and the links
+   page keep their own detail untouched.
+   ========================================================================== */
+
+/* ---------- Numbers that do not move ----------
+   Every index in the reader is a live number: the rail's destination, the
+   discipline row, the statement's section mark, the achievement's placing.
+   Proportional digits re-measure as they change and nudge everything beside
+   them, so they are set tabular. */
+.page.rd .rd-rail-num,
+.page.rd .rd-cap-num,
+.page.rd .rd-cap-details li span,
+.page.rd .rd-statement-index,
+.page.rd .rd-ach-place,
+.page.rd .rd-contact .rd-mono {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* ---------- Type: no orphans, no ragged display lines ----------
+   Headings balance their lines; running copy breaks pretty. The headline in
+   the hero is set by ReaderHero, so it is included by its own class. */
+.page.rd h1,
+.page.rd h2,
+.page.rd h3,
+.page.rd .rh-lines,
+.page.rd .rd-contact-lead,
+.page.rd .rd-contact-line {
+  text-wrap: balance;
+}
+.page.rd .rd-note,
+.page.rd .rd-job-desc,
+.page.rd .rd-cap-intro,
+.page.rd .rd-cap-details p,
+.page.rd .rd-lab-copy,
+.page.rd .rd-av-copy,
+.page.rd .rd-credit-role,
+.page.rd .rd-ach-note {
+  text-wrap: pretty;
+}
+
+/* ---------- Press: the control answers the hand ----------
+   Scale on press, at the floor the interface rules allow (0.96). Transitions
+   list their properties exactly, so a press never re-runs a colour animation
+   it did not ask for. Text links that sit in long lists are left alone: motion
+   on a high-frequency interaction costs more than it gives. */
+.page.rd .rd-cta,
+.page.rd .rd-viewall,
+.page.rd .rd-lab-links a,
+.page.rd .rd-rail-tabs a,
+.page.rd .rd-av-links a {
+  transition-property: transform, color, background-color, border-color, border-bottom-color, box-shadow, opacity;
+  transition-duration: var(--rd-motion-fast);
+  transition-timing-function: var(--rd-motion-ease);
+}
+.page.rd .rd-cta:active,
+.page.rd .rd-viewall:active,
+.page.rd .rd-lab-links a:active,
+.page.rd .rd-rail-tabs a:active,
+.page.rd .rd-av-links a:active {
+  transform: scale(0.96);
+}
+
+/* ---------- The credits list is a surface too ----------
+   The strip above it is the impression; this list is the record, and the row
+   under the hand takes the destination's ink. Colour only: the list is a
+   reference, so nothing moves when it is read. */
+.page.rd .rd-credits li {
+  transition:
+    border-top-color var(--rd-motion-fast) var(--rd-motion-ease),
+    color var(--rd-motion-fast) var(--rd-motion-ease);
+}
+.page.rd .rd-credits li:hover {
+  border-top-color: var(--rd-tab-ink);
+}
+.page.rd .rd-credits li:hover .rd-credit-role {
+  color: var(--rd-ink);
+}
+
+/* ---------- A picture gets one hairline edge ----------
+   Draw with an inset outline rather than a border or a shadow: it costs no
+   layout, and a clipped parent cannot cut it. The colour is pure black on the
+   reading surfaces that are light and pure white on the dark one, never a
+   tinted neutral, which would pick up the paper underneath and read as dirt.
+   The brand logos are excluded on purpose: their boxes are transparent, and a
+   rectangle around a mark is not an edge. */
+.page.rd .rd-shot,
+.page.rd .rd-portrait,
+.page.rd .rd-kit img,
+.page.rd .rd-case-index .cs-index-image,
+.page.rd .rd-case-index .cs-clip-shot {
+  outline: 1px solid rgba(0, 0, 0, 0.1);
+  outline-offset: -1px;
+}
+.page.rd[data-rd-theme="dark"] :is(.rd-shot, .rd-portrait, .rd-kit img, .rd-case-index .cs-index-image, .rd-case-index .cs-clip-shot),
+.page.rd:not([data-rd-theme]) :is(.rd-shot, .rd-portrait, .rd-kit img, .rd-case-index .cs-index-image, .rd-case-index .cs-clip-shot) {
+  outline-color: rgba(255, 255, 255, 0.1);
+}
+
+/* ---------- Focus is never invisible ----------
+   The rail keeps its own rings; this covers every other link, button and
+   disclosure in the reader, in the destination's ink so it belongs. */
+.page.rd main a:focus-visible,
+.page.rd main button:focus-visible,
+.page.rd main summary:focus-visible {
+  outline: 2px solid var(--rd-tab-ink);
+  outline-offset: 3px;
+}
+
+/* ---------- The marquee yields ----------
+   The strip pauses under the hand and on keyboard focus, so a reader can look
+   at a logo without chasing it. */
+.page.rd .rd-ticker:hover .rd-track,
+.page.rd .rd-brands:focus-within .rd-track {
+  animation-play-state: paused;
+}
+
+/* ---------- The reader is set, not rendered ----------
+   Antialiased text on the reading surfaces only: the pixel faces in the room
+   and on the desktop keep the heavier rendering they are drawn for. */
+.page.rd {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-synthesis: none;
+}
+
+@media print {
+  .page.rd .rd-shot,
+  .page.rd .rd-portrait,
+  .page.rd .rd-kit img,
+  .page.rd .rd-case-index .cs-index-image,
+  .page.rd .rd-case-index .cs-clip-shot {
+    outline: 0;
+  }
+}

@@ -115,9 +115,12 @@ export default function ReaderField() {
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = window.innerWidth || 1;
       height = window.innerHeight || 1;
+      // Phone pixels buy nothing on a blurred wash, so the small screen draws at
+      // a lower ratio than the desktop one and keeps the same frame budget.
+      const cap = width < 560 ? 1.25 : 1.5;
+      const dpr = Math.min(window.devicePixelRatio || 1, cap);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -239,6 +242,9 @@ export default function ReaderField() {
     };
 
     const draw = (_tick, delta) => {
+      // A backgrounded tab keeps its ticker; nothing behind a hidden page is
+      // worth a frame, and the field is a full-viewport redraw every time.
+      if (document.hidden) return;
       const step = Math.min(delta || 16.67, 48) / 16.67;
       time += step;
 

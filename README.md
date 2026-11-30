@@ -42,7 +42,7 @@ Everything hangs off `app/data.js`:
 
 The edits archive lives in `app/videos.js` (`{ month, title, id }`). Case-study-specific clips and local posters live with their records in `app/work/case-studies.js`.
 
-Reader-only structure lives in `app/reader.js` (the page body), `components/ReaderHero.js`, `ReaderTheme.js` (floating HUD), `ReaderTicker.js`, `ReaderInterlude.js` and `ReaderFooterMark.js`. All reader styling is `app/v2-reader.css`, imported only by the reader.
+Reader-only structure lives in `app/reader.js` (the page body), `components/ReaderHero.js`, `ReaderTheme.js` (floating HUD), `ReaderTicker.js`, `ReaderInterlude.js` and `ReaderFooterMark.js`. All reader styling is `app/v2-reader.css`, imported only by the reader, followed by the reader's later passes: `ReaderMotion.css`, `ReaderReference.css`, `ReaderTokens.css` and `ReaderPolish.css` (the last load wins).
 
 ## Dev
 
