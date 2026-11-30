@@ -389,14 +389,17 @@
   .cs-foot { flex-direction: column; align-items: flex-start; }
 }
 
+/* This sheet is shared by the reader's case-study index and the standalone work
+   index. Reader Mode does not switch motion off (see ReaderMotionConfig, which
+   stamps the document root), so the fallback is scoped to everywhere else. */
 @media (prefers-reduced-motion: reduce) {
-  .cs-clip-shot,
-  .cs-index-image img,
-  .cs-index-arrow { transition: none; }
-  .cs-index-item:hover .cs-index-image img,
-  .cs-index-item:focus-visible .cs-index-image img,
-  .cs-index-item:hover .cs-index-arrow,
-  .cs-index-item:focus-visible .cs-index-arrow { transform: none; }
+  html:not([data-rd-motion="full"]) .cs-clip-shot,
+  html:not([data-rd-motion="full"]) .cs-index-image img,
+  html:not([data-rd-motion="full"]) .cs-index-arrow { transition: none; }
+  html:not([data-rd-motion="full"]) .cs-index-item:hover .cs-index-image img,
+  html:not([data-rd-motion="full"]) .cs-index-item:focus-visible .cs-index-image img,
+  html:not([data-rd-motion="full"]) .cs-index-item:hover .cs-index-arrow,
+  html:not([data-rd-motion="full"]) .cs-index-item:focus-visible .cs-index-arrow { transform: none; }
 }
 
 
@@ -441,8 +444,8 @@
   .cs .rd-work-filter-count { flex-basis: 100%; margin: 0.2rem 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cs .rd-work-filter button { transition: none; }
-  .cs .rd-work-filter button:hover { transform: none; }
+  html:not([data-rd-motion="full"]) .cs .rd-work-filter button { transition: none; }
+  html:not([data-rd-motion="full"]) .cs .rd-work-filter button:hover { transform: none; }
 }
 
 
@@ -576,8 +579,8 @@
   .cs-index-hover { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cs-photo-grid img,
-  .cs-index-hover,
-  .cs-index-image::after { transition: none; }
-  .cs-photo-grid figure:hover img { transform: none; }
+  html:not([data-rd-motion="full"]) .cs-photo-grid img,
+  html:not([data-rd-motion="full"]) .cs-index-hover,
+  html:not([data-rd-motion="full"]) .cs-index-image::after { transition: none; }
+  html:not([data-rd-motion="full"]) .cs-photo-grid figure:hover img { transform: none; }
 }

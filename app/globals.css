@@ -277,7 +277,10 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
   to { transform: scaleY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .curtain { display: none; }
+  /* The wipe still plays when the move arrives at the reader: Reader Mode does
+     not switch motion off (see ReaderMotionConfig), so the fallback stays for
+     the room and every other route. */
+  .curtain:not([data-surface="/"]) { display: none; }
 }
 .topbar a {
   font-family: var(--font-micro), monospace;

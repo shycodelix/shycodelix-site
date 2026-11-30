@@ -18,7 +18,18 @@ export default function ReaderMotionConfig() {
     const root = document.querySelector(".page.rd");
     if (!root) return;
     root.setAttribute("data-rd-motion", "full");
-    return () => root.removeAttribute("data-rd-motion");
+
+    // The mode curtain lives in the root layout, outside .page.rd, and the
+    // reader shares case-study.css with the standalone work index. The document
+    // root carries the same flag so both can keep their reduced-motion
+    // fallbacks off the reader without losing them on every other surface.
+    const html = document.documentElement;
+    html.setAttribute("data-rd-motion", "full");
+
+    return () => {
+      root.removeAttribute("data-rd-motion");
+      html.removeAttribute("data-rd-motion");
+    };
   }, []);
 
   return null;

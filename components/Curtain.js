@@ -48,5 +48,7 @@ export default function Curtain() {
 
   // Keyed by the crossing: a reused element has already finished its animation,
   // so each wipe remounts the panel and starts the 240ms over.
-  return wipe ? <div key={wipe} className="curtain" aria-hidden="true" /> : null;
+  // data-surface names where the wipe lands, so a stylesheet can keep the
+  // reduced-motion fallback off the reader and leave it on everywhere else.
+  return wipe ? <div key={wipe} className="curtain" data-surface={here} aria-hidden="true" /> : null;
 }
