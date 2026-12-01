@@ -181,7 +181,7 @@ function DriveBody({ say }) {
 function DontBody({ close }) {
   return (
     <div className="stack">
-      <p className="pixel" style={{ fontSize: ".62rem", lineHeight: 1.9 }}>I told you.</p>
+      <p className="pixel" style={{ fontSize: ".78rem", lineHeight: 1.9 }}>I told you.</p>
       <p className="note">Nothing in here. That was the entire joke. You are now part of it.</p>
       <button type="button" className="btn primary" onClick={close}>Fine</button>
     </div>
@@ -213,7 +213,7 @@ function WelcomeBody({ open, close }) {
 }
 
 function ErrorBody({ close }) {
-  return <div className="stack"><p className="pixel" style={{ fontSize: ".6rem", lineHeight: 1.8 }}>Task failed successfully.</p><button type="button" className="btn primary" onClick={close}>OK</button></div>;
+  return <div className="stack"><p className="pixel" style={{ fontSize: ".76rem", lineHeight: 1.8 }}>Task failed successfully.</p><button type="button" className="btn primary" onClick={close}>OK</button></div>;
 }
 
 function ClippyBody({ close, say }) {

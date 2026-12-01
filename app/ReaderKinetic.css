@@ -141,3 +141,33 @@
     transition: none;
   }
 }
+
+
+/* ---------- The section wipe ----------
+   A tab is a page, so the whole plate is wiped in and not only the heading
+   above it: the section reveals from its top edge down while the heading keeps
+   its own faster mask inside that reveal, which is what makes the change read
+   as a page rather than a fade.
+
+   The horizontal insets are held open past the section box so a full-bleed
+   child — the brand strip — is never cropped while the beat runs, and the fill
+   is `backwards` rather than `both`: the clip exists only for the length of the
+   beat, and afterwards nothing is clipped, so a fixed preview card can never be
+   trapped inside a plate. */
+@keyframes rdSectionWipe {
+  from { clip-path: inset(0 -80vw 92% -80vw); }
+  to { clip-path: inset(-8px -80vw -8px -80vw); }
+}
+
+.page.rd.rd-beating .rd-sec {
+  animation: rdSectionWipe 760ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* The plate under the rail lands first and the rest follow it down the page, so
+   one tab change reads as a single movement rather than seven. */
+.page.rd.rd-beating .rd-sec:nth-of-type(2) { animation-delay: 60ms; }
+.page.rd.rd-beating .rd-sec:nth-of-type(3) { animation-delay: 110ms; }
+.page.rd.rd-beating .rd-sec:nth-of-type(4) { animation-delay: 160ms; }
+.page.rd.rd-beating .rd-sec:nth-of-type(5) { animation-delay: 210ms; }
+.page.rd.rd-beating .rd-sec:nth-of-type(6) { animation-delay: 250ms; }
+.page.rd.rd-beating .rd-sec:nth-of-type(7) { animation-delay: 290ms; }
