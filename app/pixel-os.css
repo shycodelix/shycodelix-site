@@ -174,9 +174,75 @@
   color: var(--px-ink);
   text-shadow: none;
 }
+/* ---------- The tray on a phone ----------
+   Six controls and a clock do not fit a thumb-width bar. Below 700px the
+   settings fold behind one Display button and open in a panel above the clock;
+   the clock itself never folds, because the time is the point of a tray. */
+.desk[data-pixel="8bit"] .tray { position: relative; }
+.desk[data-pixel="8bit"] .tray-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.desk[data-pixel="8bit"] .tray-toggle { display: none; }
+
 @media (max-width: 760px) {
-  .desk[data-pixel="8bit"] .tray { max-width: 46vw; }
-  .desk[data-pixel="8bit"] .tray span[title] { display: none; }
+  .desk[data-pixel="8bit"] .tray { max-width: none; }
+}
+
+@media (max-width: 700px) {
+  .desk[data-pixel="8bit"] .tray-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.55rem;
+    border: 2px solid rgba(18, 11, 30, 0.5);
+    background: var(--px-face);
+    color: var(--px-ink);
+    font-family: var(--font-micro), monospace;
+    font-size: calc(0.74rem * var(--px-type));
+    cursor: pointer;
+  }
+  .desk[data-pixel="8bit"] .tray-toggle[aria-expanded="true"] {
+    background: var(--px-amber);
+    color: var(--px-ink);
+  }
+  .desk[data-pixel="8bit"] .tray-panel { display: none; }
+  .desk[data-pixel="8bit"] .tray[data-open="true"] .tray-panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.45rem);
+    z-index: 520;
+    display: grid;
+    gap: 0.25rem;
+    min-width: 11.5rem;
+    padding: 0.4rem;
+    border: 3px solid var(--px-ink);
+    background: var(--px-face-2);
+    box-shadow: 4px 4px 0 var(--px-ink);
+    animation: pxTrayIn 140ms steps(3, end) both;
+  }
+  .desk[data-pixel="8bit"] .tray[data-open="true"] .tray-panel a,
+  .desk[data-pixel="8bit"] .tray[data-open="true"] .tray-panel button {
+    min-height: 44px;
+    padding: 0.35rem 0.5rem;
+    border: 2px solid rgba(18, 11, 30, 0.35);
+    background: var(--px-face);
+    color: var(--px-ink);
+    text-align: left;
+    text-shadow: none;
+    font-size: calc(0.78rem * var(--px-type));
+  }
+  .desk[data-pixel="8bit"] .tray[data-open="true"] .tray-panel button[aria-pressed="true"] {
+    background: var(--px-amber);
+  }
+  .desk[data-pixel="8bit"] .tray .mail { background: var(--px-tang); color: #241000; }
+}
+@keyframes pxTrayIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 .desk[data-pixel="8bit"] .start {

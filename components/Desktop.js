@@ -432,6 +432,7 @@ export default function Desktop() {
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
   const [cleared, setCleared] = useState("");
+  const [trayOpen, setTrayOpen] = useState(false);
   const [time, setTime] = useState("");
   const [night, setNight] = useState(false);
   const [toast, setToast] = useState("");
@@ -539,7 +540,7 @@ export default function Desktop() {
   // greeting is reachable. The "Skip" button on the boot screen is a button,
   // so it keeps its own focus when clicked.
   const open = useCallback((id) => {
-    setStartOpen(false); beep(660);
+    setStartOpen(false); setTrayOpen(false); beep(660);
     const def = DEFS[id];
     if (!def) return;
     const from = document.activeElement;
@@ -730,6 +731,7 @@ export default function Desktop() {
       }
       if (e.key === "Escape") {
         if (startOpen) { setStartOpen(false); return; }
+        if (trayOpen) { setTrayOpen(false); return; }
         const focused = document.activeElement && document.activeElement.closest(".win");
         const winId = focused ? focused.getAttribute("data-win") : null;
         if (winId) { e.preventDefault(); close(winId); return; }
@@ -753,7 +755,7 @@ export default function Desktop() {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [activate, beep, bsod, close, cycle, open, restart, startOpen]);
+  }, [activate, beep, bsod, close, cycle, open, restart, startOpen, trayOpen]);
 
   // The Start menu is a menu, so the keyboard enters it and comes back to the button.
   const wasStartOpen = useRef(false);
@@ -838,7 +840,10 @@ export default function Desktop() {
       data-god={god ? "on" : "off"}
       data-lenis-prevent
       onPointerMove={parallax}
-      onClick={(e) => { if (!e.target.closest(".start,.startbtn")) setStartOpen(false); }}
+      onClick={(e) => {
+        if (!e.target.closest(".start,.startbtn")) setStartOpen(false);
+        if (!e.target.closest(".tray")) setTrayOpen(false);
+      }}
       ref={deskRef}
     >
       <Wallpaper night={night} variant={wallpaper} innerRef={wall} />
@@ -955,41 +960,55 @@ export default function Desktop() {
             </button>
           ))}
         </div>
-        <div className="tray">
-          <a className="mail" href={MAIL_WORK}>Hire me</a>
-          <button type="button" onClick={() => { setSound((v) => !v); if (!sound) say("Sound on. Sorry in advance."); }} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
+        <div className="tray" data-open={trayOpen ? "true" : "false"}>
+          {/* Six controls and a clock do not fit a thumb-width bar, so below
+              700px the settings fold behind this one button. The clock never
+              folds: the time is the point of a tray. */}
           <button
             type="button"
-            onClick={() => {
-              setTypeSize((current) => TYPE_SIZES[(TYPE_SIZES.indexOf(current) + 1) % TYPE_SIZES.length]);
-              beep(520);
-            }}
-            aria-pressed={typeSize !== "md"}
-            title="OS text size: medium, large, small"
+            className="tray-toggle"
+            aria-expanded={trayOpen}
+            aria-controls="tray-panel"
+            onClick={() => { setTrayOpen((v) => !v); beep(460); }}
           >
-            {TYPE_LABEL[typeSize]}
+            Display
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCrt((current) => CRTS[(CRTS.indexOf(current) + 1) % CRTS.length]);
-              beep(420);
-            }}
-            aria-pressed={crt !== "off"}
-            title="Scanlines: soft, hard, off"
-          >
-            {CRT_LABEL[crt]}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setWallpaper((current) => WALLPAPERS[(WALLPAPERS.indexOf(current) + 1) % WALLPAPERS.length]);
-              beep(600);
-            }}
-            title="Change the wallpaper"
-          >
-            {WALLPAPER_LABEL[wallpaper]}
-          </button>
+          <div className="tray-panel" id="tray-panel">
+            <a className="mail" href={MAIL_WORK}>Hire me</a>
+            <button type="button" onClick={() => { setSound((v) => !v); if (!sound) say("Sound on. Sorry in advance."); }} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
+            <button
+              type="button"
+              onClick={() => {
+                setTypeSize((current) => TYPE_SIZES[(TYPE_SIZES.indexOf(current) + 1) % TYPE_SIZES.length]);
+                beep(520);
+              }}
+              aria-pressed={typeSize !== "md"}
+              title="OS text size: medium, large, small"
+            >
+              {TYPE_LABEL[typeSize]}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCrt((current) => CRTS[(CRTS.indexOf(current) + 1) % CRTS.length]);
+                beep(420);
+              }}
+              aria-pressed={crt !== "off"}
+              title="Scanlines: soft, hard, off"
+            >
+              {CRT_LABEL[crt]}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWallpaper((current) => WALLPAPERS[(WALLPAPERS.indexOf(current) + 1) % WALLPAPERS.length]);
+                beep(600);
+              }}
+              title="Change the wallpaper"
+            >
+              {WALLPAPER_LABEL[wallpaper]}
+            </button>
+          </div>
           <span title="Time to touch grass">{time}</span>
         </div>
       </footer>

@@ -35,6 +35,7 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 - **HIGH_SCORES.EXE** — one wall for all four games, read from the keys each game writes: snake per speed, brick breaker, minesweeper per size, Tetris. It can clear them, and nothing leaves the browser.
 - **LEVEL CLEARED** — a cleared level or a beaten record raises one pixel banner and confetti. The Konami code is the separate, louder one: it turns the whole shell rainbow.
 - **One keyboard, one game** — three arcade windows all listen for arrows, so each game answers only while its window is the one on top (`components/desktopFocus.js`).
+- **The tray on a phone** — Sound, Text, CRT and Wall fold behind one `Display` button below 700px and open in a panel above the clock; the clock never folds. Esc or a click outside closes it.
 
 - **Avante.exe** — the organisation, what it does, how it works, and where it's going.
 - **Media Player** — 63 clips from the edits archive, grouped by month, played through Drive's preview embed. Nothing is bundled into the repo.
