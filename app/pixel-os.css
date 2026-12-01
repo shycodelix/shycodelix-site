@@ -1074,3 +1074,96 @@ html.has-cursor .px-cursor { display: none !important; }
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+
+
+/* ==========================================================================
+   TOUCH, TARGETS, NESTED SCROLL AND STATE
+
+   What a joke desktop still owes the person using it: a tap that answers at
+   once, a pointer target that a thumb can hit, a window that keeps its own
+   scroll, and a state change that is shown rather than snapped.
+   ========================================================================== */
+
+/* No 300ms tap delay and no grey flash over a control: both are the browser
+   guessing, and both make a shell that is otherwise immediate feel sticky. */
+.desk[data-pixel="8bit"] button,
+.desk[data-pixel="8bit"] a,
+.desk[data-pixel="8bit"] [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Scrolling a window is scrolling a window; the leftover travel must not be
+   handed to the page behind it. */
+.desk[data-pixel="8bit"] .wbody {
+  overscroll-behavior: contain;
+}
+
+/* 24 CSS px is the floor for a pointer target, and the title-bar buttons were
+   under it at 21 × 19. The glyph stays the same size; the button grows around
+   it, which is what makes them easier to hit without making them louder. */
+.desk[data-pixel="8bit"] .wbtns button {
+  width: 1.6rem;
+  height: 1.5rem;
+  min-width: 24px;
+  min-height: 24px;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+.desk[data-pixel="8bit"] .virus-pop-bar button {
+  width: 1.35rem;
+  height: 1.35rem;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+/* ---------- State that used to change in one frame ----------
+   The tray, the taskbar tabs and the Start menu flipped their colour
+   instantly. These are high-frequency controls, so the transition is colour
+   only and under 150ms: feedback, not decoration. */
+.desk[data-pixel="8bit"] .tray button,
+.desk[data-pixel="8bit"] .tabs button,
+.desk[data-pixel="8bit"] .start button,
+.desk[data-pixel="8bit"] .start a,
+.desk[data-pixel="8bit"] .startbtn {
+  transition-property: background-color, color, box-shadow, transform;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+}
+
+/* The Start menu grows out of the button that opened it, in three steps. It
+   mounts, so an animation is the right tool: there is no exit to interrupt. */
+.desk[data-pixel="8bit"] .start {
+  transform-origin: left bottom;
+  animation: pxMenuIn 0.16s steps(3, end) both;
+}
+@keyframes pxMenuIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The clock rewrites itself every second, so its digits hold one width and the
+   tray never nudges the buttons beside it. */
+.desk[data-pixel="8bit"] .tray span {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* ---------- Wrapping ----------
+   Running copy breaks pretty; the short lines that are the joke balance. */
+.desk[data-pixel="8bit"] .wbody p,
+.desk[data-pixel="8bit"] .virus-copy,
+.desk[data-pixel="8bit"] .px-help {
+  text-wrap: pretty;
+}
+.desk[data-pixel="8bit"] .px-overlay h3,
+.desk[data-pixel="8bit"] .shybot-bubble {
+  text-wrap: balance;
+}
+
+/* The shell keeps its steps under reduced motion; this one is a menu, not an
+   ambience, so it simply appears. */
+@media (prefers-reduced-motion: reduce) {
+  .desk[data-pixel="8bit"] .start { animation: none; }
+}

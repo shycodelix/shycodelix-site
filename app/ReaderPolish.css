@@ -282,3 +282,49 @@
     outline: 0;
   }
 }
+
+
+/* ---------- The rail hint arrives instead of being swapped ----------
+   The hint under the rail is remounted on every destination change, so it can
+   only animate in — and a short rise is enough to say the rail changed without
+   pulling the eye off the page it is describing. At 0.7rem it also clears the
+   size where tracked capitals stop being readable; 0.62rem was under it. */
+@keyframes rdHintIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+.page.rd .rd-rail-hint {
+  animation: rdHintIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  font-size: 0.7rem;
+}
+
+/* The strip's one control is a word, not a glyph, so it is set at the size a
+   word needs: wider tracking at 0.62rem was costing more than it gave. */
+.page.rd .rd-strip-toggle {
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+}
+
+/* ---------- Folded controls open rather than appear ----------
+   Below 48rem the HUD is one button and its options are a panel toggled with
+   `display`, which cut. It rises into place instead. */
+@keyframes rdPanelIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (max-width: 48rem) {
+  .page.rd .rd-theme-hud[data-open="true"] .rd-theme-panel {
+    animation: rdPanelIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* ---------- A tap answers at once ----------
+   No browser-guessed 300ms delay and no grey flash over the reader's own press
+   states; the controls below already show what was pressed. */
+.page.rd a,
+.page.rd button,
+.page.rd summary,
+.page.rd [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
