@@ -914,10 +914,23 @@ html.has-cursor .px-cursor { display: none !important; }
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* ---------- The one type scale ----------
+   Every size below is `calc(<base> * var(--px-type))` rather than a bare rem, so
+   the taskbar's text control can move all of them at once. Chasing forty
+   absolute sizes with a second override sheet would have left a dozen elements
+   behind at the old size; one multiplier means there is exactly one place a
+   reading size is decided. `--px-type` itself is set from data-px-type on the
+   desktop root, beside the CRT and wallpaper switches. */
+.desk[data-pixel="8bit"] {
+  --px-type: 1;
+}
+.desk[data-pixel="8bit"][data-px-type="sm"] { --px-type: 0.9; }
+.desk[data-pixel="8bit"][data-px-type="lg"] { --px-type: 1.16; }
+
 /* ---------- Reading copy: DM Sans ---------- */
 .desk[data-pixel="8bit"] .wbody {
   font-family: var(--font-body), system-ui, sans-serif;
-  font-size: 0.92rem;
+  font-size: calc(0.92rem * var(--px-type));
   line-height: 1.66;
   color: #16111f;
 }
@@ -929,132 +942,151 @@ html.has-cursor .px-cursor { display: none !important; }
    so it is left out rather than given a colour it cannot use. */
 .desk[data-pixel="8bit"] .win:not(.avante) .wbody :is(.note, .lab) {
   color: #454034;
-  font-size: 0.86rem;
+  font-size: calc(0.86rem * var(--px-type));
   line-height: 1.6;
+}
+/* The dialog buttons that come from the base sheet, not this one. */
+.desk[data-pixel="8bit"] .btn {
+  font-size: calc(0.9rem * var(--px-type));
+}
+.desk[data-pixel="8bit"] .rows,
+.desk[data-pixel="8bit"] .code {
+  font-size: calc(0.86rem * var(--px-type));
 }
 
 /* ---------- Window chrome ---------- */
 .desk[data-pixel="8bit"] .wbar span {
   font-family: var(--font-micro), monospace;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--px-type));
   line-height: 1.5;
 }
 .desk[data-pixel="8bit"] .ico span {
   font-family: var(--font-micro), monospace;
-  font-size: 0.76rem;
+  font-size: calc(0.76rem * var(--px-type));
   line-height: 1.35;
   text-shadow: 0 1px 0 rgba(4, 10, 30, 0.9), 0 0 3px rgba(4, 10, 30, 0.55);
 }
-.desk[data-pixel="8bit"] .brand { font-size: 0.62rem; }
+.desk[data-pixel="8bit"] .brand { font-size: calc(0.62rem * var(--px-type)); }
 
 /* ---------- Taskbar ---------- */
 .desk[data-pixel="8bit"] .startbtn {
   font-family: var(--font-micro), monospace;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--px-type));
 }
-.desk[data-pixel="8bit"] .tabs button { font-size: 0.8rem; }
+.desk[data-pixel="8bit"] .tabs button { font-size: calc(0.8rem * var(--px-type)); }
 .desk[data-pixel="8bit"] .tray a,
 .desk[data-pixel="8bit"] .tray button,
 .desk[data-pixel="8bit"] .tray span {
   font-family: var(--font-micro), monospace;
-  font-size: 0.74rem;
+  font-size: calc(0.74rem * var(--px-type));
 }
 
 /* ---------- Start menu ---------- */
 .desk[data-pixel="8bit"] .start::before {
   font-family: var(--font-micro), monospace;
-  font-size: 0.88rem;
+  font-size: calc(0.88rem * var(--px-type));
 }
 .desk[data-pixel="8bit"] .start button,
-.desk[data-pixel="8bit"] .start a { font-size: 0.88rem; }
+.desk[data-pixel="8bit"] .start a { font-size: calc(0.88rem * var(--px-type)); }
 .desk[data-pixel="8bit"] .start .lab {
   font-family: var(--font-micro), monospace;
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--px-type));
 }
 
 /* ---------- Boot: a splash, not a wall of pixels ---------- */
 .desk[data-pixel="8bit"] .boot-firmware {
   font-family: var(--font-micro), monospace;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--px-type));
 }
-.desk[data-pixel="8bit"] .boot-checks li { font-size: 0.82rem; }
+.desk[data-pixel="8bit"] .boot-checks li { font-size: calc(0.82rem * var(--px-type)); }
 
 /* ---------- Badges and toasts ---------- */
 .desk[data-pixel="8bit"] .px-badge {
   font-family: var(--font-micro), monospace;
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--px-type));
 }
-.desk[data-pixel="8bit"] .toast { font-size: 0.86rem; line-height: 1.55; }
+.desk[data-pixel="8bit"] .toast {
+  font-size: calc(0.86rem * var(--px-type));
+  line-height: 1.55;
+}
 
 /* ---------- The shared arcade language ---------- */
 .desk[data-pixel="8bit"] .px-hud small {
   font-family: var(--font-micro), monospace;
-  font-size: 0.76rem;
+  font-size: calc(0.76rem * var(--px-type));
   letter-spacing: 0.02em;
 }
-.desk[data-pixel="8bit"] .px-hud b { font-size: 0.7rem; }
+.desk[data-pixel="8bit"] .px-hud b { font-size: calc(0.7rem * var(--px-type)); }
 .desk[data-pixel="8bit"] .px-label {
   font-family: var(--font-micro), monospace;
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--px-type));
   letter-spacing: 0.02em;
 }
 .desk[data-pixel="8bit"] .px-kicker {
   font-family: var(--font-micro), monospace;
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--px-type));
   letter-spacing: 0.02em;
 }
-.desk[data-pixel="8bit"] .px-chip { font-size: 0.82rem; }
-.desk[data-pixel="8bit"] .px-btn { font-size: 0.84rem; }
-.desk[data-pixel="8bit"] .px-help { font-size: 0.82rem; color: #454034; }
-.desk[data-pixel="8bit"] .px-overlay h3 { font-size: 0.95rem; }
+.desk[data-pixel="8bit"] .px-chip { font-size: calc(0.82rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .px-btn { font-size: calc(0.84rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .px-help {
+  font-size: calc(0.82rem * var(--px-type));
+  color: #454034;
+}
+.desk[data-pixel="8bit"] .px-overlay h3 { font-size: calc(0.95rem * var(--px-type)); }
 
 /* ---------- Minesweeper: the counter is a readout, the board is the joke ---- */
 .desk[data-pixel="8bit"] .ms-bar {
   font-family: var(--font-micro), monospace;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--px-type));
 }
-.desk[data-pixel="8bit"] .ms-board button { font-size: 0.6rem; }
+.desk[data-pixel="8bit"] .ms-board button { font-size: calc(0.6rem * var(--px-type)); }
 
 /* ---------- WINAMP_8BIT ---------- */
 .desk[data-pixel="8bit"] .wamp-head {
   font-family: var(--font-micro), monospace;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--px-type));
 }
-.desk[data-pixel="8bit"] .wamp-bpm { font-size: 0.8rem; }
-.desk[data-pixel="8bit"] .wamp-list button { font-size: 0.86rem; }
+.desk[data-pixel="8bit"] .wamp-bpm { font-size: calc(0.8rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .wamp-list button { font-size: calc(0.86rem * var(--px-type)); }
 .desk[data-pixel="8bit"] .wamp-list button span {
   font-family: var(--font-micro), monospace;
-  font-size: 0.76rem;
+  font-size: calc(0.76rem * var(--px-type));
 }
 
 /* ---------- ShyBot: the one-liner has to land ---------- */
 .desk[data-pixel="8bit"] .shybot-bubble {
-  font-size: 0.86rem;
+  font-size: calc(0.86rem * var(--px-type));
   line-height: 1.6;
 }
-.desk[data-pixel="8bit"] .shybot-actions button { font-size: 0.8rem; }
+.desk[data-pixel="8bit"] .shybot-actions button {
+  font-size: calc(0.8rem * var(--px-type));
+}
 
 /* ---------- NOT_A_VIRUS ---------- */
 .desk[data-pixel="8bit"] .virus-head {
   font-family: var(--font-micro), monospace;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--px-type));
 }
-.desk[data-pixel="8bit"] .virus-copy { font-size: 0.9rem; color: #3a352c; }
-.desk[data-pixel="8bit"] .virus-empty { font-size: 0.84rem; }
-.desk[data-pixel="8bit"] .virus-pop { font-size: 0.8rem; }
+.desk[data-pixel="8bit"] .virus-copy {
+  font-size: calc(0.9rem * var(--px-type));
+  color: #3a352c;
+}
+.desk[data-pixel="8bit"] .virus-empty { font-size: calc(0.84rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .virus-pop { font-size: calc(0.8rem * var(--px-type)); }
 
 /* ---------- PC_SPECS and HIGH_SCORES: tables read at table size ---------- */
 .desk[data-pixel="8bit"] .specs-head {
   font-family: var(--font-micro), monospace;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--px-type));
 }
-.desk[data-pixel="8bit"] .specs-head span { font-size: 0.78rem; }
-.desk[data-pixel="8bit"] .specs-meter span { font-size: 0.78rem; }
-.desk[data-pixel="8bit"] .specs-rows > div { font-size: 0.86rem; }
+.desk[data-pixel="8bit"] .specs-head span { font-size: calc(0.78rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .specs-meter span { font-size: calc(0.78rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .specs-rows > div { font-size: calc(0.86rem * var(--px-type)); }
 .desk[data-pixel="8bit"] .specs-rows dt { color: #454034; }
-.desk[data-pixel="8bit"] .scores-rows > div { font-size: 0.88rem; }
+.desk[data-pixel="8bit"] .scores-rows > div { font-size: calc(0.88rem * var(--px-type)); }
 .desk[data-pixel="8bit"] .scores-rows dt { color: #454034; }
-.desk[data-pixel="8bit"] .scores-rows dd { font-size: 0.62rem; }
+.desk[data-pixel="8bit"] .scores-rows dd { font-size: calc(0.62rem * var(--px-type)); }
 
 /* ---------- The monitor stops being a grey film ----------
    A scanline was two dark pixels in four; it is one in four now, the

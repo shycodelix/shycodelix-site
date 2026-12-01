@@ -300,6 +300,12 @@ const WALLPAPER_LABEL = { bliss: "Wall: hills", grid: "Wall: grid", midnight: "W
 const CRTS = ["soft", "hard", "off"];
 const CRT_LABEL = { soft: "CRT soft", hard: "CRT hard", off: "CRT off" };
 
+// How big the OS sets its own text. One multiplier in the stylesheet, so this
+// switch reaches every reading size at once — the windows, the taskbar, the
+// games' readouts and the dialogs.
+const TYPE_SIZES = ["md", "lg", "sm"];
+const TYPE_LABEL = { md: "Text M", lg: "Text L", sm: "Text S" };
+
 function loadLayout() {
   try {
     const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY))?.wins;
@@ -422,6 +428,7 @@ export default function Desktop() {
   const [startOpen, setStartOpen] = useState(false);
   const [sound, setSound] = useState(false);
   const [crt, setCrt] = useState("soft");
+  const [typeSize, setTypeSize] = useState("md");
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
   const [cleared, setCleared] = useState("");
@@ -488,6 +495,8 @@ export default function Desktop() {
       if (WALLPAPERS.includes(stored)) setWallpaper(stored);
       const crtStored = localStorage.getItem("shycodelix.crt");
       if (CRTS.includes(crtStored)) setCrt(crtStored);
+      const typeStored = localStorage.getItem("shycodelix.type");
+      if (TYPE_SIZES.includes(typeStored)) setTypeSize(typeStored);
     } catch {}
   }, []);
 
@@ -495,8 +504,9 @@ export default function Desktop() {
     try {
       localStorage.setItem("shycodelix.wallpaper", wallpaper);
       localStorage.setItem("shycodelix.crt", crt);
+      localStorage.setItem("shycodelix.type", typeSize);
     } catch {}
-  }, [wallpaper, crt]);
+  }, [wallpaper, crt, typeSize]);
 
   const beep = useCallback((f = 520) => {
     if (!sound) return;
@@ -824,6 +834,7 @@ export default function Desktop() {
       className={`desk ${entering ? "entering" : ""}`}
       data-pixel="8bit"
       data-crt={crt}
+      data-px-type={typeSize}
       data-god={god ? "on" : "off"}
       data-lenis-prevent
       onPointerMove={parallax}
@@ -947,6 +958,17 @@ export default function Desktop() {
         <div className="tray">
           <a className="mail" href={MAIL_WORK}>Hire me</a>
           <button type="button" onClick={() => { setSound((v) => !v); if (!sound) say("Sound on. Sorry in advance."); }} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
+          <button
+            type="button"
+            onClick={() => {
+              setTypeSize((current) => TYPE_SIZES[(TYPE_SIZES.indexOf(current) + 1) % TYPE_SIZES.length]);
+              beep(520);
+            }}
+            aria-pressed={typeSize !== "md"}
+            title="OS text size: medium, large, small"
+          >
+            {TYPE_LABEL[typeSize]}
+          </button>
           <button
             type="button"
             onClick={() => {
