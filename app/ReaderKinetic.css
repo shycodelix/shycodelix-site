@@ -1,0 +1,89 @@
+/* ==========================================================================
+   KINETIC BEATS — the reader's tab transition and magnetic controls
+
+   Loaded after every other reader stylesheet, so a beat can re-mask a heading
+   that another file has already styled. The beat is one class on .page.rd
+   (set by ReaderKinetic on a tab change), and it is removed and re-added to
+   restart the same animation rather than define a second one.
+   ========================================================================== */
+
+@keyframes rdKinetic {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(0.55em);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}
+
+.page.rd.rd-beating .rd-sec > h2,
+.page.rd.rd-beating .rd-motion-title-text,
+.page.rd.rd-beating .rd-work-filter,
+.page.rd.rd-beating .rd-case-index > li,
+.page.rd.rd-beating .rd-cap-row,
+.page.rd.rd-beating .rd-lab-links > a,
+.page.rd.rd-beating .rd-contact-lead,
+.page.rd.rd-beating .rd-hero-copy .rh-line,
+.page.rd.rd-beating .rd-hero-ident {
+  animation: rdKinetic 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The stagger is the rhythm: the heading lands, then the records under it. */
+.page.rd.rd-beating .rd-case-index > li:nth-child(1),
+.page.rd.rd-beating .rd-cap-row:nth-child(1) { animation-delay: 70ms; }
+.page.rd.rd-beating .rd-case-index > li:nth-child(2),
+.page.rd.rd-beating .rd-cap-row:nth-child(2) { animation-delay: 130ms; }
+.page.rd.rd-beating .rd-case-index > li:nth-child(3),
+.page.rd.rd-beating .rd-cap-row:nth-child(3) { animation-delay: 190ms; }
+.page.rd.rd-beating .rd-case-index > li:nth-child(4),
+.page.rd.rd-beating .rd-cap-row:nth-child(4) { animation-delay: 250ms; }
+.page.rd.rd-beating .rd-case-index > li:nth-child(5) { animation-delay: 310ms; }
+.page.rd.rd-beating .rd-case-index > li:nth-child(6) { animation-delay: 370ms; }
+.page.rd.rd-beating .rd-lab-links > a:nth-child(2) { animation-delay: 80ms; }
+.page.rd.rd-beating .rd-lab-links > a:nth-child(3) { animation-delay: 160ms; }
+.page.rd.rd-beating .rd-work-filter { animation-delay: 40ms; }
+.page.rd.rd-beating .rd-contact-lead { animation-delay: 80ms; }
+
+/* ---------- Magnetic controls ----------
+   The wrapper leans a few pixels towards the hand and passes the point back to
+   its own light. Mouse only: the pointer events that set these are filtered to
+   a mouse in ReaderMagnetic, so a thumb never gets a fake hover. */
+.page.rd .rd-magnet {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+  transform: translate3d(var(--rd-pull-x, 0px), var(--rd-pull-y, 0px), 0);
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.page.rd .rd-magnet::before {
+  content: "";
+  position: absolute;
+  inset: -0.15rem;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    70% 130% at var(--rd-magnet-x, 50%) var(--rd-magnet-y, 50%),
+    rgba(255, 122, 26, 0.26),
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity 0.26s ease-out;
+}
+
+.page.rd .rd-magnet:has(:hover)::before { opacity: 1; }
+
+/* The pull is a lean, not a layout change: nothing here changes size. */
+.page.rd .rd-magnet:has(:focus-visible) {
+  transform: none;
+}
+
+@media (pointer: coarse) {
+  .page.rd .rd-magnet {
+    transform: none;
+    transition: none;
+  }
+}

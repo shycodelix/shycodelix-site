@@ -14,6 +14,12 @@ import Notepad from "./Notepad";
 import StreamKit from "./StreamKit";
 import AvanteStudy from "./AvanteStudy";
 import Wordmark from "./Wordmark";
+import Snake from "./Snake";
+import Breakout from "./Breakout";
+import Winamp8 from "./Winamp8";
+import PcSpecs from "./PcSpecs";
+import NotAVirus from "./NotAVirus";
+import ShyBot from "./ShyBot";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
 
@@ -241,7 +247,12 @@ const DEFS = {
   bin: { title: "Recycle Bin", icon: "bin", w: 380, body: BinBody },
   error: { title: "Error", icon: "danger", w: 360, body: ErrorBody },
   clippy: { title: "Clippy.exe", icon: "doc", w: 390, body: ClippyBody },
-  racer: { title: "road_trip.exe", icon: "play", w: 660, body: Racer },
+  racer: { title: "NIGHT_RUN.EXE", icon: "play", w: 660, body: Racer },
+  snake: { title: "SNAKE_032.EXE", icon: "snake", w: 470, body: Snake },
+  breakout: { title: "BRICK_BREAKER.EXE", icon: "brick", w: 540, body: Breakout },
+  winamp: { title: "WINAMP_8BIT.EXE", icon: "wave", w: 440, body: Winamp8 },
+  specs: { title: "PC_SPECS.SYS", icon: "chip", w: 560, body: PcSpecs },
+  notavirus: { title: "NOT_A_VIRUS.EXE", icon: "virus", w: 450, body: NotAVirus },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
 };
 
@@ -266,13 +277,18 @@ function TaskManagerBody({ close, wins = [] }) {
 }
 
 // The rig first: what I stream with, and what comes out of it.
-const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "photos", "avante", "links", "racer"];
-const START_ONLY = ["work", "wins", "setup", "term", "notepad", "mines", "drive", "dont", "bin", "tasks"];
+const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "snake", "breakout", "winamp", "photos", "avante", "links", "racer"];
+const START_ONLY = ["work", "wins", "setup", "specs", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
 // same spots, in the same stacking order. A saved spot can be off-screen on a
 // smaller monitor, so it is pulled back into the viewport on the way in.
 const LAYOUT_KEY = "shycodelix.desktop";
+
+// Three pixel scenes, chosen from the taskbar. The first one is the 2001 hills,
+// so an existing desktop looks like it did before the switch existed.
+const WALLPAPERS = ["bliss", "grid", "midnight"];
+const WALLPAPER_LABEL = { bliss: "Wall: hills", grid: "Wall: grid", midnight: "Wall: night" };
 
 function loadLayout() {
   try {
@@ -395,6 +411,9 @@ export default function Desktop() {
   const [wins, setWins] = useState([]);
   const [startOpen, setStartOpen] = useState(false);
   const [sound, setSound] = useState(false);
+  const [crt, setCrt] = useState(true);
+  const [god, setGod] = useState(false);
+  const [wallpaper, setWallpaper] = useState("bliss");
   const [time, setTime] = useState("");
   const [night, setNight] = useState(false);
   const [toast, setToast] = useState("");
@@ -448,6 +467,24 @@ export default function Desktop() {
     }, 250);
     return () => clearTimeout(t);
   }, [phase, wins]);
+
+  // The wallpaper and the CRT layer are display choices, so they survive a
+  // reload the same way the window layout does. God mode is a cheat, and a
+  // cheat that persists stops being a joke, so it is session-only.
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("shycodelix.wallpaper");
+      if (WALLPAPERS.includes(stored)) setWallpaper(stored);
+      if (localStorage.getItem("shycodelix.crt") === "off") setCrt(false);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("shycodelix.wallpaper", wallpaper);
+      localStorage.setItem("shycodelix.crt", crt ? "on" : "off");
+    } catch {}
+  }, [wallpaper, crt]);
 
   const beep = useCallback((f = 520) => {
     if (!sound) return;
@@ -563,7 +600,8 @@ export default function Desktop() {
   const party = useCallback(() => {
     const cols = ["#FF7A1A", "#CFE0F7", "#D9CFF7", "#D2AE37"];
     setConf(Array.from({ length: 48 }, () => ({ l: Math.random() * 100, d: Math.random(), c: cols[Math.floor(Math.random() * 4)] })));
-    say("+30 lives. Cheat code accepted.");
+    setGod(true);
+    say("GOD MODE / 8-BIT OVERDRIVE. +30 lives. Cheat code accepted.");
     setTimeout(() => setConf([]), 3800);
   }, [say]);
 
@@ -572,7 +610,11 @@ export default function Desktop() {
     setPhase(reduce ? "ready" : "boot");
   }, []);
 
-  const finishBoot = useCallback(() => setPhase("ready"), []);
+  const finishBoot = useCallback(() => {
+    setPhase("ready");
+    // The startup chime is part of the boot, and the sound switch is the mute.
+    if (sound) chime();
+  }, [sound, chime]);
 
   useEffect(() => {
     const tick = () => {
@@ -734,7 +776,9 @@ export default function Desktop() {
     wall.current.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
   }
 
-  const ctx = { open, close, say, party, beep, wins };
+  // The window on top, so the desktop buddy can react to what was just opened.
+  const topWin = wins.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0]?.id || "";
+  const ctx = { open, close, say, party, beep, wins, sound };
 
   // Esc from anywhere inside a window closes it; this keeps that true while focus is in the frame.
   const frameKeys = (e, w) => {
@@ -752,12 +796,15 @@ export default function Desktop() {
       data-skip-target
       tabIndex={-1}
       className={`desk ${entering ? "entering" : ""}`}
+      data-pixel="8bit"
+      data-crt={crt ? "on" : "off"}
+      data-god={god ? "on" : "off"}
       data-lenis-prevent
       onPointerMove={parallax}
       onClick={(e) => { if (!e.target.closest(".start,.startbtn")) setStartOpen(false); }}
       ref={deskRef}
     >
-      <Wallpaper night={night} innerRef={wall} />
+      <Wallpaper night={night} variant={wallpaper} innerRef={wall} />
       <h1 className="sr-only">shycodelix — streamer, editor and content creator</h1>
 
       {[[8, 5, 90, 0], [22, 3, 130, -40], [40, 6, 160, -90], [62, 4, 110, -20], [76, 3, 140, -60]].map(([t, s, d, dl], i) => (
@@ -874,10 +921,27 @@ export default function Desktop() {
         <div className="tray">
           <a className="mail" href={MAIL_WORK}>Hire me</a>
           <button type="button" onClick={() => { setSound((v) => !v); if (!sound) say("Sound on. Sorry in advance."); }} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
+          <button type="button" onClick={() => { setCrt((on) => !on); beep(420); }} aria-pressed={crt} title="CRT scanlines and phosphor glow">{crt ? "CRT on" : "CRT off"}</button>
+          <button
+            type="button"
+            onClick={() => {
+              setWallpaper((current) => WALLPAPERS[(WALLPAPERS.indexOf(current) + 1) % WALLPAPERS.length]);
+              beep(600);
+            }}
+            title="Change the wallpaper"
+          >
+            {WALLPAPER_LABEL[wallpaper]}
+          </button>
           <span title="Time to touch grass">{time}</span>
         </div>
       </footer>
 
+      <ShyBot active={topWin} god={god} />
+      {god && (
+        <button type="button" className="px-badge" onClick={() => setGod(false)} title="Turn god mode off">
+          ★ GOD MODE · 8-BIT OVERDRIVE
+        </button>
+      )}
       {toast && <div className="toast" role="status">{toast}</div>}
       {conf.map((c, i) => <i key={i} className="conf" style={{ left: `${c.l}%`, animationDelay: `${c.d}s`, background: c.c }} />)}
       {bsod && <Bsod onRestart={restart} />}

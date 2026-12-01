@@ -1,60 +1,129 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-const SIZE = 9;
-const MINES = 10;
+/* ---------------------------------------------------------------------------
+   MINESWEEPER_XP.EXE
 
-function neighbours(i) {
-  const x = i % SIZE;
-  const y = Math.floor(i / SIZE);
+   Three sizes, a timer, and the face from 2001. The board is only mined after
+   the first click, so the first dig is always safe — the beginner's luck the
+   original gave you is now a promise. A flag mode makes right-click optional on
+   a phone.
+   --------------------------------------------------------------------------- */
+
+const LEVELS = {
+  easy: { label: "Easy", cols: 9, rows: 9, mines: 10 },
+  medium: { label: "Medium", cols: 12, rows: 12, mines: 24 },
+  hard: { label: "Hard", cols: 16, rows: 16, mines: 46 },
+};
+
+const bestKey = (level) => `shycodelix.mines.best.${level}`;
+
+function neighbours(index, level) {
+  const x = index % level.cols;
+  const y = Math.floor(index / level.cols);
   const out = [];
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
       if (!dx && !dy) continue;
       const nx = x + dx;
       const ny = y + dy;
-      if (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE) out.push(ny * SIZE + nx);
+      if (nx >= 0 && nx < level.cols && ny >= 0 && ny < level.rows) out.push(ny * level.cols + nx);
     }
   }
   return out;
 }
 
-const ADJ = Array.from({ length: SIZE * SIZE }, (_, i) => neighbours(i));
+function blank(level) {
+  return Array.from({ length: level.cols * level.rows }, () => ({
+    mine: false,
+    open: false,
+    flag: false,
+    count: 0,
+  }));
+}
 
-function seed(safe) {
-  const cells = Array.from({ length: SIZE * SIZE }, () => ({ mine: false, open: false, flag: false, count: 0 }));
-  const blocked = new Set([safe, ...ADJ[safe]]);
+function plant(level, safe) {
+  const cells = blank(level);
+  const blocked = new Set([safe, ...neighbours(safe, level)]);
   const spots = [];
   let guard = 0;
-  while (spots.length < MINES && guard++ < 500) {
-    const p = Math.floor(Math.random() * cells.length);
-    if (blocked.has(p) || spots.includes(p)) continue;
-    spots.push(p);
+  while (spots.length < level.mines && guard < 900) {
+    guard += 1;
+    const spot = Math.floor(Math.random() * cells.length);
+    if (blocked.has(spot) || spots.includes(spot)) continue;
+    spots.push(spot);
   }
-  spots.forEach((p) => (cells[p].mine = true));
-  cells.forEach((cell, i) => (cell.count = ADJ[i].filter((n) => cells[n].mine).length));
+  spots.forEach((spot) => {
+    cells[spot].mine = true;
+  });
+  cells.forEach((cell, i) => {
+    cell.count = neighbours(i, level).filter((n) => cells[n].mine).length;
+  });
   return cells;
 }
 
-export default function Minesweeper({ party, say }) {
-  const [cells, setCells] = useState(() => seed(40));
-  const [status, setStatus] = useState("playing");
+function clock(seconds) {
+  const s = Math.min(999, Math.max(0, Math.floor(seconds)));
+  return String(s).padStart(3, "0");
+}
 
-  const reset = useCallback(() => {
-    setCells(seed(40));
-    setStatus("playing");
-  }, []);
+export default function Minesweeper({ party, say, beep }) {
+  const [levelKey, setLevelKey] = useState("easy");
+  const [cells, setCells] = useState(() => blank(LEVELS.easy));
+  const [status, setStatus] = useState("idle");
+  const [flagMode, setFlagMode] = useState(false);
+  const [time, setTime] = useState(0);
+  const [best, setBest] = useState(0);
+  const [worried, setWorried] = useState(false);
+  const planted = useRef(false);
+  const level = LEVELS[levelKey];
+
+  useEffect(() => {
+    try {
+      setBest(Number(localStorage.getItem(bestKey(levelKey))) || 0);
+    } catch {
+      setBest(0);
+    }
+  }, [levelKey]);
+
+  useEffect(() => {
+    if (status !== "playing") return undefined;
+    const id = setInterval(() => setTime((value) => Math.min(999, value + 1)), 1000);
+    return () => clearInterval(id);
+  }, [status]);
+
+  const reset = useCallback(
+    (nextKey = levelKey) => {
+      const next = LEVELS[nextKey] || LEVELS.easy;
+      planted.current = false;
+      setCells(blank(next));
+      setStatus("idle");
+      setTime(0);
+      setWorried(false);
+    },
+    [levelKey]
+  );
 
   function reveal(start) {
-    if (status !== "playing") return;
-    if (cells[start].open || cells[start].flag) return;
+    if (status === "won" || status === "lost") return;
+    if (cells[start].flag || cells[start].open) return;
 
-    const next = cells.map((c) => ({ ...c }));
+    let board = cells;
+    if (!planted.current) {
+      board = plant(level, start);
+      planted.current = true;
+      setStatus("playing");
+    }
+
+    const next = board.map((cell) => ({ ...cell }));
 
     if (next[start].mine) {
-      next.forEach((c) => { if (c.mine) c.open = true; });
+      next.forEach((cell) => {
+        if (cell.mine) cell.open = true;
+      });
       setCells(next);
       setStatus("lost");
+      beep(180);
       say("Skill issue. The mines were right there.");
       return;
     }
@@ -65,47 +134,125 @@ export default function Minesweeper({ party, say }) {
       const cell = next[i];
       if (cell.open || cell.flag) continue;
       cell.open = true;
-      if (cell.count === 0) ADJ[i].forEach((n) => { if (!next[n].open) queue.push(n); });
+      if (cell.count === 0) {
+        neighbours(i, level).forEach((n) => {
+          if (!next[n].open) queue.push(n);
+        });
+      }
     }
 
     setCells(next);
-    if (next.every((c) => c.open || c.mine)) {
+
+    if (next.every((cell) => cell.open || cell.mine)) {
       setStatus("won");
       party();
+      try {
+        const stored = Number(localStorage.getItem(bestKey(levelKey))) || 0;
+        const score = Math.max(1, time);
+        if (!stored || score < stored) {
+          localStorage.setItem(bestKey(levelKey), String(score));
+          setBest(score);
+        }
+      } catch {}
     }
   }
 
   function flag(i) {
-    if (status !== "playing" || cells[i].open) return;
-    setCells((prev) => prev.map((c, x) => (x === i ? { ...c, flag: !c.flag } : c)));
+    if (status === "won" || status === "lost") return;
+    setCells((list) => list.map((cell, x) => (x === i && !cell.open ? { ...cell, flag: !cell.flag } : cell)));
   }
 
-  const flags = cells.filter((c) => c.flag).length;
+  function dig(i) {
+    if (flagMode) {
+      flag(i);
+      return;
+    }
+    reveal(i);
+  }
+
+  const running = status !== "won" && status !== "lost";
+  const flags = cells.filter((cell) => cell.flag).length;
+  const remaining = Math.max(0, level.mines - flags);
+  const face = status === "lost" ? "😵" : status === "won" ? "😎" : worried ? "😮" : "🙂";
 
   return (
-    <div className="ms-wrap">
-      <div className="ms-bar">
-        <span>Mines {MINES - flags}</span>
-        <button type="button" className="btn" onClick={reset} aria-label="Restart">
-          {status === "lost" ? "X_X" : status === "won" ? "^_^" : ":)"}
-        </button>
-        <span>{status === "won" ? "GG" : status === "lost" ? "rip" : "9 x 9"}</span>
+    <div className="px-game ms-wrap">
+      <div className="px-hud">
+        <span><small>Mines</small><b>{clock(remaining)}</b></span>
+        <span><small>Time</small><b>{clock(time)}</b></span>
+        <span><small>Best</small><b>{best ? clock(best) : "---"}</b></span>
       </div>
-      <div className="ms" style={{ gridTemplateColumns: `repeat(${SIZE}, 1.55rem)` }}>
-        {cells.map((c, i) => (
+
+      <div className="px-modes" role="group" aria-label="Minesweeper difficulty">
+        {Object.entries(LEVELS).map(([key, value]) => (
           <button
-            key={i}
+            key={key}
             type="button"
-            className={`${c.open ? "open" : ""} ${c.mine && c.open ? "mine" : ""}`}
-            onClick={() => reveal(i)}
-            onContextMenu={(e) => { e.preventDefault(); flag(i); }}
-            aria-label={`Cell ${i + 1}${c.open ? " open" : ""}`}
+            className={`px-chip ${levelKey === key ? "on" : ""}`}
+            aria-pressed={levelKey === key}
+            onClick={() => {
+              setLevelKey(key);
+              reset(key);
+              beep(520);
+            }}
           >
-            {c.open ? (c.mine ? "*" : c.count || "") : c.flag ? "!" : ""}
+            {value.label}
           </button>
         ))}
       </div>
-      <p className="note">Left click to dig. Right click to flag. No leaderboard, only pride.</p>
+
+      <div className="ms-bar">
+        <span className="ms-led">{clock(remaining)}</span>
+        <button
+          type="button"
+          className="ms-face"
+          onClick={() => reset()}
+          aria-label="Restart the board"
+          title="New board"
+        >
+          {face}
+        </button>
+        <span className="ms-led">{clock(time)}</span>
+      </div>
+
+      <div
+        className="ms-board"
+        style={{ gridTemplateColumns: `repeat(${level.cols}, 1.55rem)` }}
+        onPointerLeave={() => setWorried(false)}
+      >
+        {cells.map((cell, i) => (
+          <button
+            key={i}
+            type="button"
+            className={`${cell.open ? "open" : ""} ${cell.mine && cell.open ? "mine" : ""} ${cell.flag ? "flag" : ""}`}
+            data-count={cell.open && !cell.mine ? cell.count : undefined}
+            onClick={() => dig(i)}
+            onPointerDown={() => running && setWorried(true)}
+            onPointerUp={() => setWorried(false)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              flag(i);
+            }}
+            aria-label={`Cell ${i + 1}${cell.open ? " open" : cell.flag ? " flagged" : " hidden"}`}
+          >
+            {cell.open ? (cell.mine ? "✳" : cell.count || "") : cell.flag ? "⚑" : ""}
+          </button>
+        ))}
+      </div>
+
+      <div className="ms-mode">
+        <button
+          type="button"
+          className={`px-chip ${flagMode ? "on" : ""}`}
+          aria-pressed={flagMode}
+          onClick={() => setFlagMode((on) => !on)}
+        >
+          {flagMode ? "Flag mode on" : "Flag mode off"}
+        </button>
+        <span className="px-help">Right click always flags. Flag mode makes a tap flag instead of dig, for a phone.</span>
+      </div>
+
+      <p className="px-help">The first dig is always safe. No leaderboard, only pride.</p>
     </div>
   );
 }

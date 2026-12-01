@@ -16,6 +16,8 @@ import ReaderAmbient from "../components/ReaderAmbient";
 import ReaderField from "../components/ReaderField";
 import ReaderDisciplines from "../components/ReaderDisciplines";
 import ReaderMotionConfig from "../components/ReaderMotionConfig";
+import ReaderKinetic from "../components/ReaderKinetic";
+import ReaderMagnetic from "../components/ReaderMagnetic";
 import HeaderLoop from "../components/HeaderLoop";
 import ReaderMorph from "../components/ReaderMorph";
 import ReaderVelocityLayer from "../components/ReaderVelocityLayer";
@@ -37,6 +39,7 @@ import "./ReaderMotion.css";
 import "./ReaderReference.css";
 import "./ReaderTokens.css";
 import "./ReaderPolish.css";
+import "./ReaderKinetic.css";
 import { profile, lookingFor, capabilities, roles, achievements, experience, photos, avante, avanteMail, sensitivity, sensitivityNote, gear, valorant } from "./data";
 
 const jsonLd = {
@@ -90,6 +93,7 @@ export default function Profile() {
       <Nav />
       <ReaderField />
       <ReaderMotionConfig />
+      <ReaderKinetic />
       <h1 className="sr-only">shycodelix — operations, production, content</h1>
 
       {/* The corner dock overlays the opening viewport without consuming space;
@@ -126,11 +130,17 @@ export default function Profile() {
 
             <div className="rd-hero-ident">
               <div className="rd-hero-actions">
-                <a className="rd-cta" href={`mailto:${profile.email}?subject=Let%27s%20work%20together`}>
-                  Email me <span aria-hidden="true">↗</span>
-                </a>
-                <a className="rd-link" href="/resume.pdf" target="_blank" rel="noreferrer">Résumé (PDF)</a>
-                <Link className="rd-link" href="/os">Creator room</Link>
+                <ReaderMagnetic>
+                  <a className="rd-cta" href={`mailto:${profile.email}?subject=Let%27s%20work%20together`}>
+                    Email me <span aria-hidden="true">↗</span>
+                  </a>
+                </ReaderMagnetic>
+                <ReaderMagnetic pull={10}>
+                  <a className="rd-link" href="/resume.pdf" target="_blank" rel="noreferrer">Résumé (PDF)</a>
+                </ReaderMagnetic>
+                <ReaderMagnetic pull={10}>
+                  <Link className="rd-link" href="/os">Creator room</Link>
+                </ReaderMagnetic>
               </div>
               <div className="rd-hero-note">
                 <figure className="rd-portrait">

@@ -172,6 +172,49 @@ kwwwwwwwwk
 kwooooowwk
 kwwwwwwwwk
 kkkkkkkkkk`,
+  snake: `
+kkkkkkkkkk
+.knnnnnnk.
+knnkkkknnk
+knnknnknnk
+knnknnknnk
+knnkkkknnk
+.knnnnnnk.
+kkkkkkkkkk`,
+  brick: `
+kkkkkkkkkk
+koooooookk
+koooooookk
+kkkkkkkkkk
+kkoooooook
+kkoooooook
+kkkkkkkkkk`,
+  wave: `
+kkkkkkkkkk
+kbkkckbkbk
+kbkkckbkbk
+kbkkckbkbk
+kbbcccbkbk
+kbkkckbkbk
+kbkkckbkbk
+kkkkkkkkkk`,
+  chip: `
+kkkkkkkkkk
+k.kkkkkk.k
+kkccccccck
+kcbbbbbbck
+kcbccccbck
+kcbbbbbbck
+kkccccccck
+k.kkkkkk.k`,
+  virus: `
+....kk....
+..kooook..
+.kokooook.
+.kookoook.
+.koooookk.
+..kooook..
+....kk....`,
   danger: `
 ....kk....
 ....kk....
@@ -196,3 +239,18 @@ export const fine = `
 ..kyyykkkkyyyk..
 ...kyyyyyyyyk...
 ....kkkkkkkk....`;
+
+
+
+// The desktop buddy. Twelve columns, so it reads at 44px as a face rather than
+// a blur of blocks.
+export const bot = `
+....kkkk....
+...kbbbbk...
+..kbkbbkbk..
+..kbbbbbbk..
+..kbbkkbbk..
+..kbbbbbbk..
+...kbbbbk...
+....kkkk....
+`;
