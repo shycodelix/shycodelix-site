@@ -215,6 +215,13 @@ k.kkkkkk.k`,
 .koooookk.
 ..kooook..
 ....kk....`,
+  block: `
+....kkkk..
+..kbbbbk..
+..kbbbbk..
+..kbbbbk..
+kkbbbbbbkk
+kkbbbbbbkk`,
   danger: `
 ....kk....
 ....kk....

@@ -12,7 +12,7 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 | `/work` | **Work index.** Six case studies in reading order, linking through to each. |
 | `/work/red-bull-wings-cup`, `/work/pubg-mobile`, `/work/lilith`, `/work/ti11`, `/work/vcl-ph`, `/work/avante` | **Case studies.** Event operations, campaign editing and creator reels, alongside the existing team and production work. Includes local WebP media, source folders and embedded clip previews where available. |
 | `/os` | **The lab.** The creator room: desk props, a live monitor running the Pixels-3 scenes with the PNGTuber rig, a canned chat rail, and a playable aim trainer. The monitor boots the desktop. |
-| `/os/desktop` | **The OS.** An 8-bit pixel desktop: square window chrome, stepped animations, a CRT/phosphor toggle, three wallpapers, a chiptune soundboard with a taskbar mute, Snake, brick breaker, a pixel Winamp of synthesised loops, a hardware-monitor window, the ShyBot desktop buddy, a joke virus window and a playable night racer. Shows the POST boot sequence on launch unless reduced motion is enabled. |
+| `/os/desktop` | **The OS.** An 8-bit pixel desktop: square window chrome, stepped animations, three CRT settings, three wallpapers, a chiptune soundboard with a taskbar mute, a pixel cursor, Snake, brick breaker, Tetris, a pixel Winamp of synthesised loops, a hardware-monitor window, a local high-score wall, the ShyBot desktop buddy, a joke virus window and a playable night racer. Shows the POST boot sequence on launch unless reduced motion is enabled. |
 | `/racer` | **Shy Racing.** The local pseudo-3D road game, playable directly and separate from the desktop: drift to refill boost, spend it on a speed run, score points and laps. Keyboard or touch controls. |
 | `/links` | **Links page.** Streams (Twitch / TikTok / Kick / YouTube), socials, Avante, tips, verified profiles. Built to be pasted in a bio. |
 | `/profile` | 308 redirect to `/`, so older résumé links keep working. |
@@ -20,9 +20,9 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 
 ## Windows on the desktop (`/os`)
 
-`about_me.txt` · `stream_kit.exe` (OBS scenes, chat box, PNGTuber model) · `it_was_lag.mp4` · `Media Player` · `Stream.cal` · `definitely_not_homework` (photos, split into **Me** and **Team**) · `Avante.exe` · `Links.exe` · `SNAKE_032.EXE` · `BRICK_BREAKER.EXE` · `WINAMP_8BIT.EXE` · `NIGHT_RUN.EXE` on the desktop. The rest — `Work.exe`, `GG.exe`, `Setup.ini`, `PC_SPECS.SYS`, `NOT_A_VIRUS.EXE`, `cmd.exe`, Notepad, Minesweeper, Task Manager, `(C:)`, `Do not open.exe`, Recycle Bin — live in the Start menu.
+`about_me.txt` · `stream_kit.exe` (OBS scenes, chat box, PNGTuber model) · `it_was_lag.mp4` · `Media Player` · `Stream.cal` · `definitely_not_homework` (photos, split into **Me** and **Team**) · `Avante.exe` · `Links.exe` · `SNAKE_032.EXE` · `BRICK_BREAKER.EXE` · `TETRIS_8BIT.EXE` · `WINAMP_8BIT.EXE` · `NIGHT_RUN.EXE` on the desktop. The rest — `Work.exe`, `GG.exe`, `Setup.ini`, `PC_SPECS.SYS`, `HIGH_SCORES.EXE`, `NOT_A_VIRUS.EXE`, `cmd.exe`, Notepad, Minesweeper, Task Manager, `(C:)`, `Do not open.exe`, Recycle Bin — live in the Start menu.
 
-- **Pixels and sound** — the desktop is an 8-bit shell: square window chrome, `steps()` animations, a CRT/phosphor toggle in the tray, three pixel wallpapers (hills, vaporwave grid, midnight), and a procedural chiptune soundboard (clicks, window blips, error buzzes, game SFX) with one mute in the tray. Nothing is loaded from a file and nothing is downloaded; a browser that refuses an `AudioContext` leaves the OS silent rather than broken.
+- **Pixels and sound** — the desktop is an 8-bit shell: square window chrome, `steps()` animations, three CRT settings (soft, hard, off), three pixel wallpapers (hills, vaporwave grid, midnight), a pixel cursor of its own, and a procedural chiptune soundboard (clicks, window blips, error buzzes, game SFX) with one mute in the tray. Nothing is loaded from a file and nothing is downloaded; a browser that refuses an `AudioContext` leaves the OS silent rather than broken.
 - **SNAKE_032.EXE** — 20×20 pixel snake, three speeds, three snacks (can +1, burger +2, star +3), arrow keys/WASD, swipe on a phone, and a per-speed `localStorage` best.
 - **BRICK_BREAKER.EXE** — canvas brick breaker with a paddle, three lives, levels that rebuild and speed up, and a saved best score.
 - **WINAMP_8BIT.EXE** — a pixel player whose three tracks are 16-step chiptune patterns synthesised in the browser, with an equaliser drawn from the same clock.
@@ -31,6 +31,10 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 - **ShyBot.exe** — the pixel desktop buddy: one-liners, a reaction to the window that just opened, pokes and a session dismiss.
 - **NOT_A_VIRUS.EXE** — harmless fake popups inside its own window, with a close-everything button.
 - **NIGHT_RUN.EXE** — the racer, now launched from the arcade shelf; the standalone game is still `/racer`.
+- **TETRIS_8BIT.EXE** — ten by twenty, seven blocks, wall kicks on rotation, a level every ten lines, and a saved best score.
+- **HIGH_SCORES.EXE** — one wall for all four games, read from the keys each game writes: snake per speed, brick breaker, minesweeper per size, Tetris. It can clear them, and nothing leaves the browser.
+- **LEVEL CLEARED** — a cleared level or a beaten record raises one pixel banner and confetti. The Konami code is the separate, louder one: it turns the whole shell rainbow.
+- **One keyboard, one game** — three arcade windows all listen for arrows, so each game answers only while its window is the one on top (`components/desktopFocus.js`).
 
 - **Avante.exe** — the organisation, what it does, how it works, and where it's going.
 - **Media Player** — 63 clips from the edits archive, grouped by month, played through Drive's preview embed. Nothing is bundled into the repo.
@@ -52,7 +56,7 @@ Everything hangs off `app/data.js`:
 
 The edits archive lives in `app/videos.js` (`{ month, title, id }`). Case-study-specific clips and local posters live with their records in `app/work/case-studies.js`.
 
-Reader-only structure lives in `app/reader.js` (the page body), `components/ReaderHero.js`, `ReaderTheme.js` (floating HUD), `ReaderTicker.js`, `ReaderInterlude.js` and `ReaderFooterMark.js`. All reader styling is `app/v2-reader.css`, imported only by the reader, followed by the reader's later passes: `ReaderMotion.css`, `ReaderReference.css`, `ReaderTokens.css`, `ReaderPolish.css` and `ReaderKinetic.css` (the last load wins). The kinetic pass owns the tab-change masks (`components/ReaderKinetic.js`) and the magnetic controls (`components/ReaderMagnetic.js`).
+Reader-only structure lives in `app/reader.js` (the page body), `components/ReaderHero.js`, `ReaderTheme.js` (floating HUD), `ReaderTicker.js`, `ReaderInterlude.js` and `ReaderFooterMark.js`. All reader styling is `app/v2-reader.css`, imported only by the reader, followed by the reader's later passes: `ReaderMotion.css`, `ReaderReference.css`, `ReaderTokens.css`, `ReaderPolish.css` and `ReaderKinetic.css` (the last load wins). The kinetic pass owns the tab-change masks (`components/ReaderKinetic.js`), the magnetic controls (`components/ReaderMagnetic.js`) and the brand card that follows the hand over the credits list (`ReaderTicker.js`).
 
 ## Dev
 

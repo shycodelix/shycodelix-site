@@ -20,6 +20,9 @@ import Winamp8 from "./Winamp8";
 import PcSpecs from "./PcSpecs";
 import NotAVirus from "./NotAVirus";
 import ShyBot from "./ShyBot";
+import Tetris from "./Tetris";
+import ScoreWall from "./ScoreWall";
+import PixelCursor from "./PixelCursor";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
 
@@ -253,6 +256,8 @@ const DEFS = {
   winamp: { title: "WINAMP_8BIT.EXE", icon: "wave", w: 440, body: Winamp8 },
   specs: { title: "PC_SPECS.SYS", icon: "chip", w: 560, body: PcSpecs },
   notavirus: { title: "NOT_A_VIRUS.EXE", icon: "virus", w: 450, body: NotAVirus },
+  tetris: { title: "TETRIS_8BIT.EXE", icon: "block", w: 430, body: Tetris },
+  scores: { title: "HIGH_SCORES.EXE", icon: "trophy", w: 470, body: ScoreWall },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
 };
 
@@ -277,8 +282,8 @@ function TaskManagerBody({ close, wins = [] }) {
 }
 
 // The rig first: what I stream with, and what comes out of it.
-const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "snake", "breakout", "winamp", "photos", "avante", "links", "racer"];
-const START_ONLY = ["work", "wins", "setup", "specs", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks"];
+const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links", "racer"];
+const START_ONLY = ["work", "wins", "setup", "specs", "scores", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
 // same spots, in the same stacking order. A saved spot can be off-screen on a
@@ -289,6 +294,11 @@ const LAYOUT_KEY = "shycodelix.desktop";
 // so an existing desktop looks like it did before the switch existed.
 const WALLPAPERS = ["bliss", "grid", "midnight"];
 const WALLPAPER_LABEL = { bliss: "Wall: hills", grid: "Wall: grid", midnight: "Wall: night" };
+
+// The scanlines have three settings rather than two: off, the readable one, and
+// the one that is a joke at the expense of the text.
+const CRTS = ["soft", "hard", "off"];
+const CRT_LABEL = { soft: "CRT soft", hard: "CRT hard", off: "CRT off" };
 
 function loadLayout() {
   try {
@@ -411,9 +421,10 @@ export default function Desktop() {
   const [wins, setWins] = useState([]);
   const [startOpen, setStartOpen] = useState(false);
   const [sound, setSound] = useState(false);
-  const [crt, setCrt] = useState(true);
+  const [crt, setCrt] = useState("soft");
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
+  const [cleared, setCleared] = useState("");
   const [time, setTime] = useState("");
   const [night, setNight] = useState(false);
   const [toast, setToast] = useState("");
@@ -475,14 +486,15 @@ export default function Desktop() {
     try {
       const stored = localStorage.getItem("shycodelix.wallpaper");
       if (WALLPAPERS.includes(stored)) setWallpaper(stored);
-      if (localStorage.getItem("shycodelix.crt") === "off") setCrt(false);
+      const crtStored = localStorage.getItem("shycodelix.crt");
+      if (CRTS.includes(crtStored)) setCrt(crtStored);
     } catch {}
   }, []);
 
   useEffect(() => {
     try {
       localStorage.setItem("shycodelix.wallpaper", wallpaper);
-      localStorage.setItem("shycodelix.crt", crt ? "on" : "off");
+      localStorage.setItem("shycodelix.crt", crt);
     } catch {}
   }, [wallpaper, crt]);
 
@@ -604,6 +616,20 @@ export default function Desktop() {
     say("GOD MODE / 8-BIT OVERDRIVE. +30 lives. Cheat code accepted.");
     setTimeout(() => setConf([]), 3800);
   }, [say]);
+
+  // A game clearing a level is its own moment: one pixel banner and confetti,
+  // without the rainbow border that belongs to the Konami code. The games call
+  // it, so the celebration is theirs rather than the desktop's.
+  const celebrate = useCallback((label) => {
+    const cols = ["#FF7A1A", "#FFD76A", "#39D353", "#7FD1FF"];
+    setCleared(label);
+    setConf(Array.from({ length: 36 }, () => ({ l: Math.random() * 100, d: Math.random(), c: cols[Math.floor(Math.random() * 4)] })));
+    clearTimeout(celebrate.t);
+    celebrate.t = setTimeout(() => {
+      setCleared("");
+      setConf([]);
+    }, 2600);
+  }, []);
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -778,7 +804,7 @@ export default function Desktop() {
 
   // The window on top, so the desktop buddy can react to what was just opened.
   const topWin = wins.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0]?.id || "";
-  const ctx = { open, close, say, party, beep, wins, sound };
+  const ctx = { open, close, say, party, celebrate, beep, wins, sound };
 
   // Esc from anywhere inside a window closes it; this keeps that true while focus is in the frame.
   const frameKeys = (e, w) => {
@@ -797,7 +823,7 @@ export default function Desktop() {
       tabIndex={-1}
       className={`desk ${entering ? "entering" : ""}`}
       data-pixel="8bit"
-      data-crt={crt ? "on" : "off"}
+      data-crt={crt}
       data-god={god ? "on" : "off"}
       data-lenis-prevent
       onPointerMove={parallax}
@@ -921,7 +947,17 @@ export default function Desktop() {
         <div className="tray">
           <a className="mail" href={MAIL_WORK}>Hire me</a>
           <button type="button" onClick={() => { setSound((v) => !v); if (!sound) say("Sound on. Sorry in advance."); }} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
-          <button type="button" onClick={() => { setCrt((on) => !on); beep(420); }} aria-pressed={crt} title="CRT scanlines and phosphor glow">{crt ? "CRT on" : "CRT off"}</button>
+          <button
+            type="button"
+            onClick={() => {
+              setCrt((current) => CRTS[(CRTS.indexOf(current) + 1) % CRTS.length]);
+              beep(420);
+            }}
+            aria-pressed={crt !== "off"}
+            title="Scanlines: soft, hard, off"
+          >
+            {CRT_LABEL[crt]}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -936,7 +972,9 @@ export default function Desktop() {
         </div>
       </footer>
 
+      <PixelCursor />
       <ShyBot active={topWin} god={god} />
+      {cleared && <div className="px-cleared" role="status">{cleared}</div>}
       {god && (
         <button type="button" className="px-badge" onClick={() => setGod(false)} title="Turn god mode off">
           ★ GOD MODE · 8-BIT OVERDRIVE

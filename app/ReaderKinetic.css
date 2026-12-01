@@ -76,6 +76,60 @@
 
 .page.rd .rd-magnet:has(:hover)::before { opacity: 1; }
 
+/* ---------- The brand card ----------
+   The credits list is the readable half of the strip, so the hand gets the logo,
+   the name and the role rather than a native tooltip. Position comes from the
+   element's own custom properties, set on pointermove, so the list never
+   re-renders for a move. Mouse only: the component filters the pointer type. */
+.page.rd .rd-brand-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 46;
+  display: none;
+  gap: 0.25rem;
+  width: min(18rem, 72vw);
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--rd-line);
+  background: color-mix(in oklab, var(--rd-paper2, #111) 94%, transparent);
+  color: var(--rd-text);
+  transform: translate3d(
+    calc(var(--rd-brand-x, 0px) + 1rem),
+    calc(var(--rd-brand-y, 0px) + 1rem),
+    0
+  );
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+.page.rd .rd-brand-preview[data-on="true"] {
+  display: grid;
+  animation: rdBrandIn 160ms ease-out both;
+}
+@keyframes rdBrandIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.page.rd .rd-brand-preview .rd-brand-logo {
+  max-width: 8rem;
+  max-height: 2.4rem;
+  object-fit: contain;
+  filter: grayscale(1) brightness(0) invert(1);
+}
+.page.rd[data-rd-theme="light"] .rd-brand-preview .rd-brand-logo,
+.page.rd[data-rd-theme="sepia"] .rd-brand-preview .rd-brand-logo {
+  filter: grayscale(1) brightness(0);
+}
+.page.rd .rd-brand-preview b {
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+.page.rd .rd-brand-preview span {
+  color: var(--rd-ink-soft);
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
 /* The pull is a lean, not a layout change: nothing here changes size. */
 .page.rd .rd-magnet:has(:focus-visible) {
   transform: none;

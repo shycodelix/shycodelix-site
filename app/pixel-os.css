@@ -255,13 +255,25 @@
 }
 .desk[data-pixel="8bit"] .boot button { font-family: var(--font-micro), monospace; }
 
-/* ---------- CRT / phosphor ---------- */
+/* ---------- CRT / phosphor ----------
+   Three settings, because a scanline that is a joke is not the same setting as
+   a scanline you can still read through. Hard also saturates what is behind it,
+   which is what makes the cheap monitor look cheap. */
 .desk[data-pixel="8bit"][data-crt="off"] .crt { display: none; }
-.desk[data-pixel="8bit"][data-crt="on"] .crt {
+.desk[data-pixel="8bit"][data-crt="soft"] .crt {
   background:
-    repeating-linear-gradient(0deg, rgba(4, 2, 12, 0.2) 0 2px, transparent 2px 4px),
-    radial-gradient(120% 100% at 50% 50%, transparent 56%, rgba(4, 2, 12, 0.34) 100%);
+    repeating-linear-gradient(0deg, rgba(4, 2, 12, 0.16) 0 2px, transparent 2px 4px),
+    radial-gradient(120% 100% at 50% 50%, transparent 58%, rgba(4, 2, 12, 0.28) 100%);
   animation: pxPhosphor 5s steps(2, end) infinite;
+}
+.desk[data-pixel="8bit"][data-crt="hard"] .crt {
+  background:
+    repeating-linear-gradient(0deg, rgba(4, 2, 12, 0.3) 0 2px, transparent 2px 3px),
+    repeating-linear-gradient(90deg, rgba(120, 255, 190, 0.05) 0 1px, transparent 1px 3px),
+    radial-gradient(110% 95% at 50% 50%, transparent 50%, rgba(4, 2, 12, 0.46) 100%);
+  backdrop-filter: saturate(1.12) contrast(1.04);
+  -webkit-backdrop-filter: saturate(1.12) contrast(1.04);
+  animation: pxPhosphor 2.4s steps(2, end) infinite;
 }
 @keyframes pxPhosphor {
   0%, 92% { opacity: 1; }
@@ -775,6 +787,103 @@
 .specs-rows dd { font-weight: 600; }
 
 /* ---------- Reduced motion: the OS keeps its steps, the ambience settles ---- */
+/* ---------- LEVEL CLEARED ----------
+   The moment a game clears a level or beats a record: one banner, stepped in
+   and out, with confetti from the same desktop. It is not the Konami code —
+   that one turns the whole shell rainbow. */
+.px-cleared {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 910;
+  padding: 0.6rem 0.9rem;
+  border: 3px solid var(--px-ink);
+  background: var(--px-face);
+  color: var(--px-ink);
+  font-family: var(--font-pixel), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  box-shadow: 5px 5px 0 var(--px-ink);
+  animation: pxCleared 2.6s steps(6, end) both;
+  pointer-events: none;
+}
+@keyframes pxCleared {
+  0% { transform: translate(-50%, -50%) scale(0.82); opacity: 0; }
+  12% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+  24% { transform: translate(-50%, -50%) scale(1); }
+  86% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---------- The pixel cursor ----------
+   Drawn only once it has painted, so a failure leaves the real pointer alone.
+   The site's own cursor wins where it is active, and there are never two. */
+.px-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1200;
+  display: none;
+  pointer-events: none;
+  transform: translate3d(-100px, -100px, 0);
+}
+.px-cursor[data-ready="true"] { display: block; }
+.px-cursor svg {
+  display: block;
+  transition: transform 0.12s steps(2, end);
+  transform-origin: 0 0;
+}
+.px-cursor[data-state="hot"] svg { transform: scale(1.35); }
+.px-cursor[data-state="down"] svg { transform: scale(0.85); }
+html.has-cursor .px-cursor { display: none !important; }
+.desk[data-px-cursor="on"],
+.desk[data-px-cursor="on"] * { cursor: none; }
+
+/* ---------- TETRIS_8BIT ---------- */
+.tet-canvas { max-width: 16rem; margin: 0 auto; aspect-ratio: 1 / 2; }
+.tet-pad { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tet-pad .tet-drop {
+  grid-column: 1 / -1;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.74rem;
+}
+
+/* ---------- HIGH_SCORES ---------- */
+.scores-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+}
+@media (max-width: 620px) {
+  .scores-grid { grid-template-columns: 1fr; }
+}
+.scores-rows { display: grid; gap: 0.2rem; }
+.scores-rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.2rem 0;
+  border-bottom: 1px dashed rgba(18, 11, 30, 0.18);
+  font-size: 0.76rem;
+}
+.scores-rows dt { color: #6a6456; }
+.scores-rows dd {
+  margin: 0;
+  font-family: var(--font-pixel), monospace;
+  font-size: 0.54rem;
+  font-variant-numeric: tabular-nums;
+}
+.scores-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+/* ---------- Touch: the same games, thumb-sized ---------- */
+@media (pointer: coarse) {
+  .px-pad button { min-height: 44px; }
+  .snake-canvas { max-width: min(23rem, 86vw); }
+  .px-hud span { min-width: 3.6rem; }
+  .ms-board { gap: 2px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shybot-body,
   .virus-led,

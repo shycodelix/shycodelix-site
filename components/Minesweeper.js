@@ -67,7 +67,7 @@ function clock(seconds) {
   return String(s).padStart(3, "0");
 }
 
-export default function Minesweeper({ party, say, beep }) {
+export default function Minesweeper({ celebrate, say, beep }) {
   const [levelKey, setLevelKey] = useState("easy");
   const [cells, setCells] = useState(() => blank(LEVELS.easy));
   const [status, setStatus] = useState("idle");
@@ -145,7 +145,7 @@ export default function Minesweeper({ party, say, beep }) {
 
     if (next.every((cell) => cell.open || cell.mine)) {
       setStatus("won");
-      party();
+      if (celebrate) celebrate("LEVEL CLEARED · MINESWEEPER");
       try {
         const stored = Number(localStorage.getItem(bestKey(levelKey))) || 0;
         const score = Math.max(1, time);

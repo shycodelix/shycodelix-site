@@ -28,7 +28,26 @@ const ITEMS = [
 // beside the page — it moves with it.
 export default function ReaderTicker() {
   const root = useRef(null);
+  const card = useRef(null);
   const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(null);
+
+  // The credit list is the readable half of the strip, so the hand gets a card
+  // instead of a tooltip: the logo, the name and the role, following the
+  // pointer. Mouse only, and positioned through the element rather than through
+  // React so a move does not re-render the list.
+  function placeBrand(event) {
+    const el = card.current;
+    if (!el) return;
+    el.style.setProperty("--rd-brand-x", `${event.clientX}px`);
+    el.style.setProperty("--rd-brand-y", `${event.clientY}px`);
+  }
+
+  function showBrand(event, item) {
+    if (event.pointerType !== "mouse") return;
+    placeBrand(event);
+    setHovered((current) => (current && current.label === item.label ? current : item));
+  }
 
   useEffect(() => {
     const el = root.current;
@@ -108,7 +127,12 @@ export default function ReaderTicker() {
       </div>
       <ul className="rd-credits" aria-label="Credits">
         {ITEMS.map((item) => (
-          <li key={item.label}>
+          <li
+            key={item.label}
+            onPointerEnter={(event) => showBrand(event, item)}
+            onPointerMove={placeBrand}
+            onPointerLeave={() => setHovered(null)}
+          >
             <span className="rd-credit-brand">
               {item.logo ? (
                 <img
@@ -128,6 +152,15 @@ export default function ReaderTicker() {
           </li>
         ))}
       </ul>
+      <div className="rd-brand-preview" ref={card} data-on={hovered ? "true" : "false"} aria-hidden="true">
+        {hovered && (
+          <>
+            {hovered.logo && <img className="rd-brand-logo" src={hovered.logo} alt="" />}
+            <b>{hovered.label}</b>
+            <span>{hovered.note}</span>
+          </>
+        )}
+      </div>
     </section>
   );
 }

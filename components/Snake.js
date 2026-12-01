@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createEngine } from "./Chiptune";
+import { isTopWindow } from "./desktopFocus";
 
 /* ---------------------------------------------------------------------------
    SNAKE_032.EXE
@@ -147,7 +148,7 @@ function paint(ctx, state) {
   ctx.strokeRect(0.5, 0.5, SIZE - 1, SIZE - 1);
 }
 
-export default function Snake({ sound, beep, say }) {
+export default function Snake({ sound, beep, say, celebrate }) {
   const canvasRef = useRef(null);
   const game = useRef(fresh("normal"));
   const audio = useRef(null);
@@ -181,11 +182,14 @@ export default function Snake({ sound, beep, say }) {
     const final = game.current.score;
     try {
       const stored = Number(localStorage.getItem(bestKey(game.current.mode))) || 0;
-      if (final > stored) localStorage.setItem(bestKey(game.current.mode), String(final));
+      if (final > stored) {
+        localStorage.setItem(bestKey(game.current.mode), String(final));
+        if (celebrate) celebrate("LEVEL CLEARED · NEW BEST");
+      }
       setBest(Math.max(stored, final));
     } catch {}
     say(`Snake: ${final} points. The wall was right there.`);
-  }, [play, say]);
+  }, [play, say, celebrate]);
 
   const start = useCallback((nextMode = mode) => {
     game.current = fresh(nextMode);
@@ -273,6 +277,7 @@ export default function Snake({ sound, beep, say }) {
   useEffect(() => {
     const down = (event) => {
       if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select")) return;
+      if (!isTopWindow(canvasRef.current)) return;
       const dir = KEYS[event.key] || KEYS[event.key.toLowerCase()];
       if (dir) {
         event.preventDefault();

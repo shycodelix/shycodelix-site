@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createEngine } from "./Chiptune";
+import { isTopWindow } from "./desktopFocus";
 
 /* ---------------------------------------------------------------------------
    BRICK_BREAKER.EXE
@@ -93,7 +94,7 @@ function paint(ctx, state) {
   ctx.fillRect(state.ball.x - 1, state.ball.y - 1, 2, 2);
 }
 
-export default function Breakout({ sound, beep, say }) {
+export default function Breakout({ sound, beep, say, celebrate }) {
   const canvasRef = useRef(null);
   const game = useRef(fresh());
   const audio = useRef(null);
@@ -246,6 +247,7 @@ export default function Breakout({ sound, beep, say }) {
         state.score += 100;
         setHud({ score: Math.floor(state.score), lives: state.lives, level: state.level });
         play("level");
+        if (celebrate) celebrate(`LEVEL CLEARED · LEVEL ${state.level}`);
         say(`Level ${state.level}. The wall rebuilt itself.`);
       }
     };
@@ -270,6 +272,7 @@ export default function Breakout({ sound, beep, say }) {
     };
 
     const onKey = (event) => {
+      if (!isTopWindow(canvas)) return;
       if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") keys.current.left = true;
       if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") keys.current.right = true;
       if (event.key === " " || event.key === "ArrowUp") {
