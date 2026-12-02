@@ -335,11 +335,11 @@
   color: var(--rd-ink);
   border-color: var(--rd-accent);
 }
-.rd-theme-scale {
-  font-size: 0.7rem;
-  color: var(--rd-ink-soft);
-  padding: 0 0.2rem;
-  user-select: none;
+/* The middle of the three size buttons is the reset, so it holds one glyph and
+   keeps the width of the pair beside it. */
+.rd-theme-btn.rd-theme-reset {
+  min-width: 2.4rem;
+  padding-inline: 0.55rem;
 }
 
 /* ---------- Reader hero: centered masked line-by-line kinetic reveal ---------- */

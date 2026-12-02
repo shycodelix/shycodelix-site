@@ -165,27 +165,36 @@ export default function ReaderTheme() {
       </button>
 
       <div className="rd-theme-panel" id="rd-theme-panel">
-      {/* Font-size scaler: A- / A+ (wired to data-size on .page.rd). */}
+      {/* Font-size scaler. Three buttons rather than two: A- and A+ set a step,
+          and A is the way back to the default from either one, which a pair of
+          toggles could not offer without stepping through the other size. */}
       <div className="rd-theme-group" role="group" aria-label="Text size">
         <button
           type="button"
           className="rd-theme-btn"
           aria-label="Smaller text"
           title="Smaller text (A-)"
-          onClick={() => setSize((v) => (v === "minus" ? "default" : "minus"))}
+          onClick={() => setSize("minus")}
           aria-pressed={size === "minus"}
         >
           A-
         </button>
-        <span className="rd-theme-scale mono" aria-hidden="true">
+        <button
+          type="button"
+          className="rd-theme-btn rd-theme-reset"
+          aria-label="Default text size"
+          title="Default text size (A)"
+          onClick={() => setSize("default")}
+          aria-pressed={size === "default"}
+        >
           A
-        </span>
+        </button>
         <button
           type="button"
           className="rd-theme-btn"
           aria-label="Larger text"
           title="Larger text (A+)"
-          onClick={() => setSize((v) => (v === "plus" ? "default" : "plus"))}
+          onClick={() => setSize("plus")}
           aria-pressed={size === "plus"}
         >
           A+
