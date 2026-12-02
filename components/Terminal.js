@@ -67,12 +67,23 @@ export default function Terminal({ open, close, say }) {
       return;
     }
     setBusy(true);
+    // A request with no timeout leaves the shell saying "thinking…" forever, and
+    // the one thing a real terminal never does is hang without saying so.
+    const stop = new AbortController();
+    const clock = setTimeout(() => stop.abort(), 15000);
     try {
       const res = await fetch("/api/shell", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ question: q }),
+        signal: stop.signal,
       });
+      if (res.status === 404) {
+        throw new Error("The model is not wired into this build. Everything else here still works.");
+      }
+      if (res.status === 429) {
+        throw new Error("The model is rate-limited. Even the shell gets a queue.");
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const reason = typeof data?.error === "string" ? data.error : `request failed (${res.status})`;
@@ -81,9 +92,12 @@ export default function Terminal({ open, close, say }) {
       if (typeof data?.reply !== "string" || !data.reply.trim()) throw new Error("The model returned nothing useful.");
       push([{ k: "ok", t: data.reply.trim() }]);
     } catch (err) {
-      const raw = typeof err?.message === "string" && err.message !== "[object Object]" ? err.message : "";
+      const raw = err?.name === "AbortError"
+        ? "The model took longer than fifteen seconds. Try a shorter question."
+        : typeof err?.message === "string" && err.message !== "[object Object]" ? err.message : "";
       push([{ k: "warn", t: raw || "The model didn't answer. Try again in a moment; everything else here still works." }]);
     } finally {
+      clearTimeout(clock);
       setBusy(false);
     }
   }

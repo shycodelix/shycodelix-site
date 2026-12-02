@@ -13,9 +13,24 @@ export default function CaseStudy({ slug }) {
   const at = caseStudyOrder.indexOf(slug);
   const nextSlug = at >= 0 ? caseStudyOrder[(at + 1) % caseStudyOrder.length] : null;
   const next = nextSlug ? caseStudies[nextSlug] : null;
+  // One Article per case study, from the record the page already carries: a
+  // share card describes the page, and this is the one description a crawler
+  // reads without rendering it.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: cs.title,
+    description: cs.standfirst,
+    url: `https://shy-jble.freemilk.app/work/${cs.slug}`,
+    image: `https://shy-jble.freemilk.app${cs.lead.src}`,
+    author: { "@type": "Person", name: "shycodelix", url: "https://shy-jble.freemilk.app/" },
+    about: cs.tags || [],
+    datePublished: (cs.meta.find(([label]) => label === "Year") || [])[1] || "2026",
+  };
 
   return (
     <div id="content" data-skip-target tabIndex={-1} className="cs">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <div className="cs-wrap">
         <nav className="cs-top" aria-label="Case study">
           <Link className="cs-back" href="/">

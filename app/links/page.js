@@ -18,7 +18,6 @@ export default function Links() {
 
   return (
     <main id="content" data-skip-target tabIndex={-1} className="lb">
-      <h1 className="sr-only">Links — shycodelix</h1>
       <div className="lb-card">
         <div className="lb-top">
           <span className="lb-chip">{profile.status}</span>
