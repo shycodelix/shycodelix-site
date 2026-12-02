@@ -285,11 +285,27 @@
     padding-block: 3.5rem;
   }
   .page.rd #work.rd-sec > .rd-col { width: 100%; }
+  /* The rail keeps its chapter hint on a phone by taking a second row rather
+     than dropping it: the mark and the three destinations on top, the chapter
+     the current one opens underneath. --rd-nav-height grows with the second
+     row, so anchors and the sticky section headings still clear the bar. */
+  .page.rd {
+    --rd-nav-height: calc(3.4rem + 1.3rem + env(safe-area-inset-top, 0px));
+  }
   .page.rd .rd-rail {
+    flex-wrap: wrap;
     gap: 0.35rem;
+    padding-bottom: 0.3rem;
     padding-inline: max(0.7rem, env(safe-area-inset-left, 0px)) max(0.7rem, env(safe-area-inset-right, 0px));
   }
-  .page.rd .rd-rail-hint { display: none; }
+  .page.rd .rd-rail-hint {
+    display: block;
+    flex: 1 0 100%;
+    margin: 0;
+    padding-inline: 0.1rem 0.15rem;
+    text-align: right;
+    letter-spacing: 0.12em;
+  }
   .page.rd .rd-rail-tabs { margin-left: auto; }
   .page.rd .rd-rail-tabs a { font-size: 0.78rem; padding: 0 0.4rem; }
   .page.rd .rd-lab-links { grid-template-columns: minmax(0, 1fr); }
