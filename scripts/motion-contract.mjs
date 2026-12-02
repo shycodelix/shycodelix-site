@@ -60,7 +60,10 @@ try {
   const keys = await browser.newPage({ reducedMotion: "no-preference" });
   await keys.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
   await keys.waitForTimeout(2400);
-  await keys.click(".startbtn");
+  // Focused, not clicked: a click on the Start button opens its menu, and the
+  // question here is only whether the overlay hands the keyboard back to
+  // whatever had it before.
+  await keys.focus(".startbtn");
   await keys.keyboard.press("F9");
   await keys.waitForTimeout(400);
   const insideBoss = await keys.evaluate(() => !!document.activeElement.closest(".px-boss"));

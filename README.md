@@ -182,3 +182,9 @@ Two oranges, and they are not interchangeable.
 - `--rd-accent-ink` is the same idea as **text**, per reading surface (`#c83b00` light, `#ff9974` dark, `#a74320` sepia). Orange text is that token; an orange fill is the bright one.
 
 `scripts/contrast-audit.mjs` is what enforces it, and it prints its failures worst last, one line per element, because a CI log is read from its tail: the failures worth seeing are the ones at the bottom.
+
+
+Two measurement rules the audit needs, and both are about not believing a number that is not about contrast:
+
+- **Measure in place.** A scroll-linked reveal leaves most of a page at 0.12 opacity, so the audit walks the page a screen at a time and judges each element from the step where it is on screen. Measuring the whole document at one scroll position reported every reveal as 1.0–1.4:1.
+- **A gradient is not a colour.** A scrim (`linear-gradient(rgba(0,0,0,0.6), transparent)`) is invisible to a background walk, so copy over one is measured against the page and looks like fiction. Any band that paints text over a gradient keeps a solid `background-color` behind it — `.rd-inter` does — and masked text (`background-clip: text`) is skipped rather than measured as transparent.

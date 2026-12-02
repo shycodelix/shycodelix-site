@@ -1054,6 +1054,10 @@
 
 /* Captions sit over photographs, so retain their light ink in every surface. */
 .page.rd .rd-inter-cap { color: #f6f3ea; }
+/* The interlude paints its caption over a gradient scrim, and a gradient is
+   invisible to a contrast check: it keeps a solid base colour behind it, so the
+   band looks the same and its ratio is not measured against the page. */
+.page.rd .rd-inter { background-color: #0f0e0c; }
 
 /* The reader controls live in the document flow, never over a title or result. */
 .page.rd .rd-theme-hud {

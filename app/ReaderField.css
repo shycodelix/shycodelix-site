@@ -87,7 +87,9 @@
   text-transform: uppercase;
 }
 .page.rd .rd-statement .rd-statement-index span {
-  color: var(--rd-tab-ink, var(--rd-accent));
+  /* The destination's colour is the indicator beside this line, not the line:
+     as 11.5px text the bright tab colour is 3.37:1 on the light surface. */
+  color: var(--rd-accent-ink, var(--rd-tab-ink, var(--rd-accent)));
 }
 
 /* ---------- Brand strip: the marquee leans with the scroll ---------- */

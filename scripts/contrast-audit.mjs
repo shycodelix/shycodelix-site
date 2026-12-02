@@ -101,11 +101,20 @@ const collect = () =>
       if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) continue;
       const box = el.getBoundingClientRect();
       if (box.width < 2 || box.height < 2) continue;
+      // Only what is on screen: the rest of the page is at a scroll-linked
+      // reveal state, and a ratio taken mid-transition is fiction.
+      if (box.bottom < -40 || box.top > innerHeight + 40) continue;
       // opacity 0 at rest means it is not being shown at all (still animated in,
       // or inside a collapsed panel): not a contrast question.
       let eff = 1;
       for (let n = el; n; n = n.parentElement) eff *= +getComputedStyle(n).opacity;
       if (eff < 0.05) continue;
+
+      // Text painted by something else (a masked word, a ghosted line lower
+      // down) reports a transparent or infinitely repeated colour: the ratio
+      // would be the page against itself, which is not a contrast question.
+      if (/rgba\(0, 0, 0, 0\)|transparent/.test(cs.color)) continue;
+      if ((cs.webkitBackgroundClip || cs.backgroundClip) === "text") continue;
 
       const fg = nums(cs.color).slice(0, 3);
       if (fg.length < 3) continue;
@@ -172,7 +181,27 @@ for (const theme of THEMES) {
   // Park the pointer so no element is measured mid-:hover.
   await page.mouse.move(2, 2);
   await page.waitForTimeout(200);
-  const { rows, overMedia } = await collect();
+  // Measure in place: the page is walked a screen at a time and each element
+  // is judged from the step where it is on screen, so a reveal animation at
+  // 0.12 opacity is never mistaken for text that cannot be read.
+  const merged = new Map();
+  let overMedia = 0;
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  const step = Math.max(240, Math.floor(HEIGHT * 0.75));
+  for (let top = 0; top < height; top += step) {
+    await page.evaluate((y) => window.scrollTo(0, y), top);
+    await page.waitForTimeout(140);
+    const pass = await collect();
+    if (pass.error) continue;
+    overMedia += pass.overMedia;
+    for (const row of pass.rows) {
+      const key = `${row.sel}|${row.text}`;
+      if (!merged.has(key)) merged.set(key, row);
+    }
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  const rows = [...merged.values()];
   total += rows.length;
   const results = rows.map((r) => ({ ...r, ...judge(r) })).sort((a, b) => a.cr - b.cr);
   const bad = results.filter((r) => !r.ok);

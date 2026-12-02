@@ -104,7 +104,9 @@
   text-decoration: none;
 }
 .page.rd .rd-rail-mark span {
-  color: var(--rd-tab-ink);
+  /* The tab's bright colour is a mark and an underline, never small text:
+     on white it is 3.37:1, so the word takes the text-safe accent. */
+  color: var(--rd-accent-ink, var(--rd-tab-ink));
   transition: color var(--rd-motion-settle) var(--rd-motion-ease);
 }
 
