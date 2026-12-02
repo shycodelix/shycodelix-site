@@ -79,12 +79,13 @@ export default function Tools({ open }) {
     if (routed.id) visit(routed.id);
   };
 
-  // "/" reaches the search, and Esc closes a panel — the same two keys the
-  // work index keeps, because a folder of tools is a place you search too.
+  // "/" or Cmd/Ctrl+K reaches the search, and Esc closes a panel — the two keys
+  // the reader's palette and this work index both keep.
   useEffect(() => {
     const onKey = (event) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName || "");
-      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const find = event.key === "/" || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k");
+      if (find && !typing && !event.altKey) {
         event.preventDefault();
         field.current?.focus();
       }
