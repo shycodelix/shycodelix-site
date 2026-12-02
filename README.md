@@ -108,6 +108,15 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 
 
 
+## Trends brief
+
+`.github/workflows/trends.yml` writes a **30-day brief** for the site's direction: what people are saying about retro pixel desktops, editorial type and motion design, pulled from Reddit, X, YouTube, Hacker News, Polymarket and the open web. It runs the `last30days` skill's engine on a runner, because that engine needs Python 3.12 and a network walk rather than a phone.
+
+- It runs on the **first of the month at 06:00 UTC**, or on demand with a topic and an optional `deep`. It never runs on a push: a brief that fails is not a site that is broken, which is why it is not part of the CI below.
+- The brief lands at `trends/<date>.md`, is committed on the runner, and is also uploaded as the `trends-brief` artifact. The engine's raw saves stay on the runner, because a saved JSON dump is not something to read in the repository.
+- Keys are optional repository secrets: `SCRAPECREATORS_API_KEY` (TikTok, Instagram), `X_BEARER_TOKEN` (X), and `LAST30DAYS_API_KEY` + `LAST30DAYS_API_BASE` (the hosted engine). Without any of them the engine uses its keyless floor (Hacker News, Polymarket, Reddit's public JSON, the keyless web). Browser cookies are never read: the workflow answers the skill's first-run gate with `FROM_BROWSER=off`.
+- A manual run is `Actions → Trends brief → Run workflow`. Locally, clone the skill on a computer and `python3 scripts/last30days.py "<topic>" --emit=compact`; the phone this repository is written on has no shell.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every push and pull request, in two jobs:
