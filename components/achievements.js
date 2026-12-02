@@ -27,6 +27,7 @@ const DEFS = [
   { id: "boss", title: "Look busy", note: "Opened LOOK_BUSY.XLS with F9, and nobody asked." },
   { id: "saver", title: "Never sleep", note: "Let a screensaver take the whole screen." },
   { id: "grass", title: "Touched it", note: "Played TOUCH_GRASS.EXE. The grass was not touched." },
+  { id: "tools", title: "Zero uploads", note: "Used one of the TOOLS/ utilities. Nothing left the tab." },
 ];
 
 /** How many there are, without reading storage: the count is fixed. */
@@ -45,6 +46,11 @@ const WINDOW_FOR = {
   lookbusy: "boss",
   saver: "saver",
   grass: "grass",
+  tools: "tools",
+  tooljson: "tools",
+  toolimage: "tools",
+  tooltext: "tools",
+  toolgen: "tools",
 };
 
 const listeners = new Set();

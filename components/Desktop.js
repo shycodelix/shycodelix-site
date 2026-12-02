@@ -26,6 +26,11 @@ import Achievements from "./Achievements";
 import BossKey from "./BossKey";
 import Screensaver, { SAVERS } from "./Screensaver";
 import TouchGrass from "./TouchGrass";
+import Tools from "./Tools";
+import ToolJson from "./ToolJson";
+import ToolImage from "./ToolImage";
+import ToolText from "./ToolText";
+import ToolGen from "./ToolGen";
 import { unlock, unlockWindow } from "./achievements";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
@@ -78,17 +83,21 @@ function AboutBody() {
   );
 }
 
-function WorkBody() {
+function WorkBody({ open }) {
   return (
-    <ul className="plain">
-      {experience.map((j) => (
-        <li key={j.org + j.period}>
-          <b>{j.role}</b> · {j.org}
-          <small>{j.period} · {j.type} · {j.place}</small>
-          <p>{j.desc}</p>
-        </li>
-      ))}
-    </ul>
+    <div className="stack">
+      <ul className="plain">
+        {experience.map((j) => (
+          <li key={j.org + j.period}>
+            <b>{j.role}</b> · {j.org}
+            <small>{j.period} · {j.type} · {j.place}</small>
+            <p>{j.desc}</p>
+          </li>
+        ))}
+      </ul>
+      {/* The practical side of the desktop is one folder away from the work. */}
+      <button type="button" className="btn" onClick={() => open("tools")}>Open TOOLS/ &rarr;</button>
+    </div>
   );
 }
 
@@ -323,6 +332,11 @@ const DEFS = {
   pc: { title: "My PC", icon: "tower", w: 560, body: PcSpecs },
   saver: { title: "SCREEN_SAVER.SYS", icon: "saver", w: 460, body: SaverBody },
   grass: { title: "TOUCH_GRASS.EXE", icon: "grass", w: 470, body: TouchGrass },
+  tools: { title: "TOOLS", icon: "folder", w: 520, body: Tools },
+  tooljson: { title: "JSON.TXT", icon: "doc", w: 620, body: ToolJson },
+  toolimage: { title: "IMAGE.TXT", icon: "monitor", w: 600, body: ToolImage },
+  tooltext: { title: "CAPTION.TXT", icon: "doc", w: 560, body: ToolText },
+  toolgen: { title: "GENERATE.EXE", icon: "gear", w: 520, body: ToolGen },
   lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: BusyBody },
   readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
@@ -349,7 +363,7 @@ function TaskManagerBody({ close, wins = [] }) {
 }
 
 // The rig first: what I stream with, and what comes out of it.
-const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "grass", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links"];
+const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "tools", "grass", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links"];
 const START_ONLY = ["work", "wins", "setup", "specs", "scores", "achievements", "readme", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks", "saver", "lookbusy"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
