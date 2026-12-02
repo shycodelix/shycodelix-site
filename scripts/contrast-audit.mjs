@@ -160,6 +160,10 @@ const judge = (r) => {
 
 let total = 0;
 const failures = [];
+// Hover failures are printed as they are found, which is a long list; the
+// count is what matters and the worst are printed at the end, so only the
+// first dozen are named inline.
+let hoverQuiet = 0;
 
 for (const theme of THEMES) {
   await page.locator(`.rd-theme-chip[aria-label="${theme[0].toUpperCase() + theme.slice(1)} reading surface"]`).click({ force: true });
@@ -237,7 +241,10 @@ for (const theme of THEMES) {
     const j = judge(h);
     if (!j.ok) {
       failures.push({ theme, ...h, ...j });
-      console.log(`  FAIL ${j.cr.toFixed(2)}:1 (need ${j.need}, hover) ${h.size}px/${h.weight} ${h.sel} "${h.text}"`);
+      if (hoverQuiet < 12) {
+        hoverQuiet += 1;
+        console.log(`  FAIL ${j.cr.toFixed(2)}:1 (need ${j.need}, hover) ${h.size}px/${h.weight} ${h.sel} "${h.text}"`);
+      }
     }
   }
   await page.evaluate(() => document.querySelectorAll("[data-audit-hover]").forEach((el) => el.removeAttribute("data-audit-hover")));
@@ -247,8 +254,19 @@ console.log(
   `\n${total} elements checked at ${WIDTH}px${REDUCED ? " with reduced motion" : ""} across ${THEMES.length} surfaces; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
 );
 if (failures.length) {
-  console.log("\nFailures, worst first:");
-  failures.sort((a, b) => a.cr - b.cr).forEach((f) => console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}"`));
+  // Worst last, and one line per element: a CI log is read from its tail, so
+  // the order here decides which failures are the ones actually seen.
+  console.log("\nFailures, worst last:");
+  const seen = new Set();
+  failures
+    .filter((f) => {
+      const key = `${f.theme}|${f.sel}|${f.text}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => b.cr - a.cr)
+    .forEach((f) => console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}"`));
 }
 await browser.close();
 process.exit(failures.length ? 1 : 0);

@@ -4,6 +4,15 @@ Written at the point work stopped. `README.md` is the site's own documentation �
 
 Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) (canonical) and the static export mirror [shycodelix.vercel.app](https://shycodelix.vercel.app). Preview: `shy-jble--preview.freemilk.app`.
 
+## CI is red, and on what
+
+`33589c6` passed `Build the export` (49s, tests included) and failed both browser jobs:
+
+1. **Motion contract crashed before its first check.** `scripts/motion-contract.mjs` read `browser.request.get(...)`, and `Browser` has no `request` — the API client is a request context of its own. It is `request.newContext({ baseURL })` now, disposed in `finally`. Nothing had ever got past that line, so every assertion after it is unproven until the next run.
+2. **Contrast sweeps fail on the reader's orange**, for a reason with one shape: `--rd-reference-orange` (#ff4a00) is 3.37:1 on white, and it was being used as a *text* colour and as a *background under a white label*. Fixed in `app/ReaderReference.css`: the badge and the arrow label are `--rd-on-accent` (ink, 5.6:1), and every orange text — pressed filter, `view all work` hover, the mail link, the asterisk, the old signature, a study's links — is `--rd-accent-ink` (5.2:1 light, 9:1 dark, 5:1 sepia).
+
+**The rest of the failure list is unknown.** The log was read from its tail, and the audit printed its failures ascending, so only the *least* bad were visible (3.37–3.96:1); everything worse was above the cut. The audit now prints one line per element, worst last, so the next run's tail is the list to fix. `app/ReaderReference.css` also keeps the reader's dock labels white with `mix-blend-mode: difference` over the hero photographs, which is the first thing to suspect on that next list.
+
 ## Where it stopped
 
 - Branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`, nothing uncommitted, nothing open on GitHub: no branch, no pull request.
@@ -18,7 +27,7 @@ The test was written and then read against the source, and it would have died be
 3. **One assertion contradicted `offlineAnswer`.** It asked `how fast is the fastest car in Cebu` and expected the last-resort answer, but `cebu` takes the location branch first. The question has no keyword now, which is the case the test is actually for.
 4. **Node could not import either `.js` file.** `package.json` had no `"type"`, so a `.js` file with `export` in it is CommonJS to Node and the runner dies on `Unexpected token 'export'`. The repository is `"type": "module"` now, which every file in it already was. That is the only change in the pass whose risk reached beyond the tests, and the export build is what checked it.
 
-`npm test` has now run in CI: `Build the export` passed on `d239a2e`, and it runs the tests before the build, so the worker's and the terminal's suites are green there. `scripts/test-work.mjs` is newer than that run and has not been run anywhere.
+`npm test` has run in CI: `Build the export` passed on `d239a2e` and again on `33589c6` (49s), and it runs the tests before the build, so all three suites — worker, ask, work — are green there.
 
 
 ## How anything gets verified from here
@@ -30,7 +39,9 @@ There is no shell on this device, so nothing below was ever run locally:
 - `github_checks` (`action: status`, `ref: main`) — the only place tests actually run: `ci.yml`'s `Build the export`, `Contrast sweeps` and `Motion contract`, and `trends.yml` on the 1st at 06:00 UTC.
 - `npm test`, `npm run build`, `npm run serve:out`, `npm run check:export`, `npm run check:contrast` are the same steps on a computer (the sweeps use a local Chrome where there is one). `npm test` is the only one of them that never needs a browser, so it is the one to run first on a computer.
 
-**Unconfirmed:** on `d239a2e`, `Build the export` passed (55s, which is the run of `npm test`) and Vercel deployed; `Contrast sweeps` and `Motion contract` were still running when last read, so the two assertions in `scripts/motion-contract.mjs` that came with the robots/sitemap work — `robots.txt` as `text/plain`, `sitemap.xml` as XML naming `/work/shycodelix-site` — have never been seen green, and neither has `scripts/check-export.mjs`'s sitemap-resolution pass. The push after that (the work index) is unread. Read `action: status` on `main` before assuming any of it.
+**Verified in CI:** `Build the export` passed on `d239a2e` (55s) and on `33589c6` (49s) — that is `npm test` (three suites), `next build`, `scripts/check-export.mjs` (chunks, dead links, sitemap entries, one `<h1>` per page, `Article` on every study) and the artifact upload.
+
+**Not verified:** every assertion in `scripts/motion-contract.mjs` after the line that crashed — `robots.txt` as `text/plain`, `sitemap.xml` as XML naming `/work/shycodelix-site`, the focus checks and the accessible-name checks — and every contrast sweep. Both jobs are red; the run on the fixes above is unread.
 
 ## Where things are
 

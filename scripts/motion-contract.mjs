@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium, request } from "playwright";
 
 /* ---------------------------------------------------------------------------
    The motion contract, checked.
@@ -13,6 +13,9 @@ const checks = [];
 const check = (name, ok, detail = "") => checks.push({ name, ok, detail });
 
 const browser = await chromium.launch();
+// The API client is a request context of its own, not `browser.request` — that
+// has never existed, and reading a file here must not need a page.
+const api = await request.newContext({ baseURL: base });
 try {
   const reader = await browser.newPage({ reducedMotion: "reduce" });
   await reader.goto(`${base}/`, { waitUntil: "domcontentloaded" });
@@ -32,11 +35,11 @@ try {
 
   // robots.txt and sitemap.xml are the two files a crawler reads before any
   // page, and neither is a page the sweeps ever open.
-  const robots = await browser.request.get(`${base}/robots.txt`);
+  const robots = await api.get("/robots.txt");
   check("robots.txt is served", robots.status() === 200, `got ${robots.status()}`);
   const robotsType = robots.headers()["content-type"] || "";
   check("robots.txt is served as text", robotsType.includes("text/plain"), robotsType);
-  const sitemap = await browser.request.get(`${base}/sitemap.xml`);
+  const sitemap = await api.get("/sitemap.xml");
   const xml = await sitemap.text();
   check("sitemap.xml is served", sitemap.status() === 200, `got ${sitemap.status()}`);
   const sitemapType = sitemap.headers()["content-type"] || "";
@@ -87,6 +90,7 @@ try {
     check(`every control on the ${name} has a name`, unnamed.length === 0, unnamed.join(" | "));
   }
 } finally {
+  await api.dispose();
   await browser.close();
 }
 

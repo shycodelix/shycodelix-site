@@ -5,6 +5,9 @@
   background: #fff;
   color: #111;
   --rd-reference-orange: #ff4a00;
+  /* The bright orange is a background, not a text colour: it is 3.37:1 on white.
+     A label on it is the ink, and text in orange uses --rd-accent-ink. */
+  --rd-on-accent: #111;
   --rd-reference-blue: #145cff;
 }
 .page.rd[data-rd-theme="light"] {
@@ -141,7 +144,7 @@
 .page.rd .rd-frames .rd-motion-title-copy::after {
   content: "*";
   margin-left: 0.04em;
-  color: var(--rd-reference-orange);
+  color: var(--rd-accent-ink, var(--rd-reference-orange));
 }
 .page.rd .rd-case-index .cs-index-item {
   grid-template-columns: minmax(0, 1.55fr) minmax(14rem, 0.85fr);
@@ -177,7 +180,7 @@
   padding: 0.32rem 0.7rem;
   border-radius: 999px;
   background: var(--rd-reference-orange);
-  color: #fff;
+  color: var(--rd-on-accent, #111);
   font-size: 0.72rem;
   line-height: 1.25;
 }
@@ -228,7 +231,7 @@
 .page.rd .rd-case-index .cs-index-item:hover .cs-index-arrow,
 .page.rd .rd-case-index .cs-index-item:focus-visible .cs-index-arrow {
   background: var(--rd-reference-orange);
-  color: #fff;
+  color: var(--rd-on-accent, #111);
 }
 .page.rd .rd-viewall {
   align-self: center;
@@ -240,7 +243,7 @@
   letter-spacing: 0;
   text-transform: none;
 }
-.page.rd .rd-viewall:hover { color: var(--rd-reference-orange); border-color: var(--rd-reference-orange); }
+.page.rd .rd-viewall:hover { color: var(--rd-accent-ink, var(--rd-reference-orange)); border-color: var(--rd-reference-orange); }
 .page.rd .rd-work-filter { gap: 0.2rem 0.65rem; margin-bottom: 0.8rem; }
 .page.rd .rd-work-filter button {
   min-height: 2rem;
@@ -252,7 +255,7 @@
 }
 .page.rd .rd-work-filter button[aria-pressed="true"] {
   background: transparent;
-  color: var(--rd-reference-orange);
+  color: var(--rd-accent-ink, var(--rd-reference-orange));
   border-bottom-color: var(--rd-reference-orange);
 }
 
@@ -520,14 +523,14 @@
   display: inline;
   padding: 0;
   border: 0;
-  color: var(--rd-reference-orange);
+  color: var(--rd-accent-ink, var(--rd-reference-orange));
   font-family: inherit;
   font-size: inherit;
   font-weight: inherit;
   line-height: inherit;
   overflow-wrap: anywhere;
 }
-.page.rd .rd-contact .rd-big-mail:hover { color: #ff7440; }
+.page.rd .rd-contact .rd-big-mail:hover { color: var(--rd-accent-ink, var(--rd-reference-orange)); text-decoration: underline; text-underline-offset: 0.12em; }
 .page.rd .rd-contact-links { justify-content: flex-start; margin-top: 1rem; }
 .page.rd .rd-contact-links a { color: #c8c8c8; }
 .page.rd .rd-foot {
@@ -548,7 +551,7 @@
   letter-spacing: -0.07em;
 }
 .page.rd .rd-foot-mark span { color: #fff; }
-.page.rd .rd-foot-mark-old > span { color: var(--rd-reference-orange); }
+.page.rd .rd-foot-mark-old > span { color: var(--rd-accent-ink, var(--rd-reference-orange)); }
 
 @media (max-width: 48rem) {
   .page.rd main { padding-top: 0; }
@@ -763,7 +766,7 @@
 .page.rd .rd-case-index .cs-index-details > div { padding-right: 2rem; }
 .page.rd .rd-case-index .cs-index-details summary { font-size: 0.7rem; }
 .page.rd .rd-case-index .cs-index-details p { color: var(--rd-text-soft); }
-.page.rd .rd-case-index .cs-index-details a { color: var(--rd-reference-orange); }
+.page.rd .rd-case-index .cs-index-details a { color: var(--rd-accent-ink, var(--rd-reference-orange)); }
 
 @media (max-width: 48rem) {
   .page.rd .rd-brands { padding-top: 2.5rem; }

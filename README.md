@@ -171,3 +171,14 @@ The index (`/work`) and the reader's own work section share one list (`app/work/
 - **A filter that shows nothing is a state, not a blank page.** `No studies in <discipline> yet.` with a `Show all work` button — it cannot happen while the disciplines are read from the studies, which is the point of reading them that way, but a data change that empties one should not look like a broken page.
 - **A story's top is a trail.** The case study header carries `← Reader mode` and `Work`, because a study opened from a shared link had no way back to the other six; the same trail is a `BreadcrumbList` in its structured data, beside the `Article`.
 - **The badge is ink on the accent.** White at 0.72rem on `--cs-accent` is roughly 3:1, so the label that has to be read is set in the ink instead, and `prefers-contrast: more` on this surface turns the hairlines into rules and the soft copy into the ink.
+
+
+
+## Colour that carries text
+
+Two oranges, and they are not interchangeable.
+
+- `--rd-reference-orange` (#ff4a00) is a **background**: it is 3.37:1 on white, so a label on it is set in `--rd-on-accent` (the ink, 5.6:1), never in white.
+- `--rd-accent-ink` is the same idea as **text**, per reading surface (`#c83b00` light, `#ff9974` dark, `#a74320` sepia). Orange text is that token; an orange fill is the bright one.
+
+`scripts/contrast-audit.mjs` is what enforces it, and it prints its failures worst last, one line per element, because a CI log is read from its tail: the failures worth seeing are the ones at the bottom.
