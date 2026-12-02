@@ -21,8 +21,8 @@
   line-height: var(--rd-line);
   font-size: 1rem;
 }
-.page.rd[data-size="minus"] { font-size: 0.86rem; }
-.page.rd[data-size="plus"] { font-size: 1.16rem; }
+/* The text size is set on the document root by ReaderTheme, because the copy in
+   the reader is measured in rem. data-size stays as the marker for that choice. */
 
 .page.rd * { line-height: var(--rd-line); }
 

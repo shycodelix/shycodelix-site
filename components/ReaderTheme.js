@@ -102,10 +102,20 @@ export default function ReaderTheme() {
     } else {
       root.setAttribute("data-size", size);
     }
+
+    // The reading size lives on the document root, not on .page.rd. Almost every
+    // size in the reader is a rem, which resolves against the root, so a size set
+    // on the page below it moved only the few lines that inherit — which is why
+    // the control felt half-dead. Scaling the root moves all of them together,
+    // and it is the one thing the printed sheet inherits from the screen.
+    const html = document.documentElement;
+    html.style.fontSize = size === "plus" ? "116%" : size === "minus" ? "88%" : "";
+
     return () => {
       root.removeAttribute("data-rd-theme");
       root.removeAttribute("data-rd-field");
       root.removeAttribute("data-size");
+      html.style.fontSize = "";
     };
   }, [theme, size, field]);
 
