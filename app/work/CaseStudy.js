@@ -1,6 +1,6 @@
 import Link from "next/link";
 import ClipGallery from "./ClipGallery";
-import { caseStudies } from "./case-studies";
+import { caseStudies, caseStudyOrder } from "./case-studies";
 import "./case-study.css";
 
 export default function CaseStudy({ slug }) {
@@ -8,6 +8,11 @@ export default function CaseStudy({ slug }) {
   if (!cs) return null;
   const leadWidth = cs.lead.width || 1600;
   const leadHeight = cs.lead.height || Math.round(leadWidth / cs.lead.ar);
+  // The next story in reading order, wrapping: the foot of a case study is
+  // where a reader who finished one decides whether to read another.
+  const at = caseStudyOrder.indexOf(slug);
+  const nextSlug = at >= 0 ? caseStudyOrder[(at + 1) % caseStudyOrder.length] : null;
+  const next = nextSlug ? caseStudies[nextSlug] : null;
 
   return (
     <div id="content" data-skip-target tabIndex={-1} className="cs">
@@ -108,6 +113,14 @@ export default function CaseStudy({ slug }) {
         )}
 
         <ClipGallery clips={cs.clips || []} label={`${cs.title} clips`} />
+
+        {next && next.slug !== slug && (
+          <Link className="cs-next" href={`/work/${next.slug}`}>
+            <span className="cs-mono">Next story</span>
+            <b>{next.title}</b>
+            <em>{next.kicker}</em>
+          </Link>
+        )}
 
         <footer className="cs-foot">
           <a className="cs-verify" href={cs.verify.href} target="_blank" rel="noreferrer">

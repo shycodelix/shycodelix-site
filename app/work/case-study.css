@@ -597,3 +597,41 @@
   html:not([data-rd-motion="full"]) .cs-index-image::after { transition: none; }
   html:not([data-rd-motion="full"]) .cs-photo-grid figure:hover img { transform: none; }
 }
+
+
+/* ---------- The next story ----------
+   The foot of a story is where a reader who finished one decides whether to read
+   another, so the next one is a card, not a line of small links. */
+.cs-next {
+  display: grid;
+  gap: 0.3rem;
+  margin: clamp(2rem, 5vw, 3.4rem) 0 0;
+  padding: clamp(1rem, 2.6vw, 1.5rem);
+  border: 1px solid var(--rd-line, rgba(26, 26, 24, 0.18));
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.2, 0.64, 1);
+}
+.cs-next:hover,
+.cs-next:focus-visible {
+  background: color-mix(in oklab, var(--rd-accent) 8%, transparent);
+  transform: translateY(-2px);
+}
+.cs-next b {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(1.3rem, 2.6vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.cs-next em {
+  font-style: normal;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--rd-dusk, #666259);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-next { transition: none; }
+  .cs-next:hover,
+  .cs-next:focus-visible { transform: none; }
+}

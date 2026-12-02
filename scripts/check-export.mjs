@@ -1,14 +1,17 @@
 /**
  * Check the static export is whole before it becomes a mirror.
  *
- * A static deploy fails in exactly one ugly way: the HTML that arrives is from
- * one build and the chunk it asks for is from another, so the page loads a script
- * that is not there and shows Next's "Application error" screen. Nothing in
- * `next build` notices, because each build was fine on its own.
+ * A static deploy fails in three ways this can see. The HTML arrives from one
+ * build and the chunk it asks for is from another, so the page shows Next's
+ * "Application error" screen. An internal link points at a route the export no
+ * longer has — a removed page leaves a dead link, and `next build` never says
+ * so. And a page ends up with two `<h1>`s, which is the landmark a screen
+ * reader navigates by, made ambiguous.
  *
- * So: every HTML file in `out` is read, every `/_next/static/…` it references
- * is looked up on disk, and the ones that are missing fail the run. Exits
- * non-zero, so it can gate a push.
+ * So: every HTML file in `out` is read, every chunk and stylesheet it asks for
+ * is looked up on disk, every internal `href` is resolved to the file that
+ * should serve it, and the headings are counted. Exits non-zero on any of the
+ * three, so it can gate a push.
  *
  * Usage:  node scripts/check-export.mjs [out]   (default: ./out)
  */
@@ -18,6 +21,17 @@ import { join, resolve } from "node:path";
 
 const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
+const LINK = /href="(\/[^"#?]*)(?:[#?][^"]*)?"/g;
+const HEADING = /<h1[\s>]/g;
+
+// A route is served as a file: `/` is index.html, `/work/avante/` is a folder
+// with its own index, and a plain file such as `/resume.pdf` is itself.
+function targetsOf(href) {
+  const clean = href.split("#")[0].split("?")[0];
+  if (clean === "/" || !clean) return [join(ROOT, "index.html")];
+  const path = clean.replace(/^\//, "").replace(/\/+$/, "");
+  return [join(ROOT, path, "index.html"), join(ROOT, `${path}.html`), join(ROOT, path)];
+}
 
 async function htmlFiles(dir) {
   const out = [];
@@ -36,31 +50,59 @@ if (!info?.isDirectory()) {
 }
 
 const pages = await htmlFiles(ROOT);
-const missing = new Map();
-
-for (const page of pages) {
-  const html = await readFile(page, "utf8");
-  for (const [, ref] of html.matchAll(REF)) {
-    if (existsSync(join(ROOT, ref))) continue;
-    const at = page.slice(ROOT.length + 1);
-    if (!missing.has(at)) missing.set(at, []);
-    missing.get(at).push(ref);
-  }
-}
-
 if (!pages.length) {
   console.error(`No HTML in ${ROOT}. Did the export run?`);
   process.exit(1);
 }
 
-if (!missing.size) {
-  console.log(`${pages.length} pages, every chunk and stylesheet resolves.`);
+const missingChunks = new Map();
+const deadLinks = new Map();
+const doubleHeadings = new Map();
+
+for (const page of pages) {
+  const html = await readFile(page, "utf8");
+  const at = page.slice(ROOT.length + 1);
+
+  for (const [, ref] of html.matchAll(REF)) {
+    if (existsSync(join(ROOT, ref))) continue;
+    if (!missingChunks.has(at)) missingChunks.set(at, []);
+    missingChunks.get(at).push(ref);
+  }
+
+  for (const [, href] of html.matchAll(LINK)) {
+    if (targetsOf(href).some((file) => existsSync(file))) continue;
+    if (!deadLinks.has(at)) deadLinks.set(at, []);
+    deadLinks.get(at).push(href);
+  }
+
+  const headings = [...html.matchAll(HEADING)].length;
+  if (headings > 1) doubleHeadings.set(at, headings);
+}
+
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size) {
+  console.log(`${pages.length} pages: every chunk, stylesheet and internal link resolves, and no page has two headings.`);
   process.exit(0);
 }
 
-console.error("The export is not self-consistent — these pages ask for files that are not in it:");
-for (const [page, refs] of missing) {
-  console.error(`  ${page}`);
-  refs.forEach((ref) => console.error(`    missing ${ref}`));
+if (missingChunks.size) {
+  console.error("The export is not self-consistent — these pages ask for files that are not in it:");
+  for (const [page, refs] of missingChunks) {
+    console.error(`  ${page}`);
+    refs.forEach((ref) => console.error(`    missing ${ref}`));
+  }
 }
+
+if (deadLinks.size) {
+  console.error("The export has dead internal links — these hrefs resolve to nothing:");
+  for (const [page, refs] of deadLinks) {
+    console.error(`  ${page}`);
+    refs.forEach((href) => console.error(`    dead ${href}`));
+  }
+}
+
+if (doubleHeadings.size) {
+  console.error("These pages have more than one <h1>, so the landmark is ambiguous:");
+  for (const [page, count] of doubleHeadings) console.error(`  ${page}: ${count}`);
+}
+
 process.exit(1);

@@ -944,3 +944,24 @@
   .lm-vector { transition: none; transform: none; will-change: auto; }
   .lm-boot-hint { transition: none; }
 }
+
+
+/* ---------- The monitor reads the real hour ----------
+   The room is a dark room, so the hour is a glow on it, and it sits under the
+   boot link because both are what the monitor is for. */
+.room-live-time {
+  position: absolute;
+  left: 50%;
+  bottom: -1.5rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.18rem 0.45rem;
+  border: 1px solid rgba(191, 230, 255, 0.35);
+  background: rgba(10, 20, 34, 0.6);
+  color: #bfe6ff;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

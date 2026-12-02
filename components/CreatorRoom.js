@@ -303,6 +303,15 @@ export default function CreatorRoom() {
   // The monitor boots the classic desktop; the tower shows the hardware.
   const boot = () => router.push("/os/desktop");
 
+  // The monitor shows the real hour, not the hour the panel was opened at: a
+  // room that reads 1am at noon is the one thing a live monitor should not do.
+  useEffect(() => {
+    const tick = () => setClock(cebuNow(new Date()));
+    tick();
+    const t = setInterval(tick, 30000);
+    return () => clearInterval(t);
+  }, []);
+
   const open = (id, quip, e) => {
     // "monitor" has no panel of its own: it is the door to the old OS.
     if (id === "monitor") {
@@ -387,6 +396,7 @@ export default function CreatorRoom() {
 
   return (
     <div id="content" data-skip-target tabIndex={-1} className="room">
+      <h1 className="sr-only">Creator room — shycodelix</h1>
       <header className={`room-top ${entering ? "entering" : ""}`}>
         <span className="room-brand">
           <i aria-hidden="true" />
@@ -433,6 +443,9 @@ export default function CreatorRoom() {
           <div className="monitor-wrap">
             <LiveMonitor say={say} onBoot={boot} />
             <Link className="monitor-boot" href="/os/desktop">Boot shycodelix OS</Link>
+            <p className="room-live-time" role="status">
+              {clock ? `${String(clock.getHours()).padStart(2, "0")}:${String(clock.getMinutes()).padStart(2, "0")} in Cebu` : "Cebu time"}
+            </p>
             <span className="monitor-neck" aria-hidden="true" />
           </div>
 

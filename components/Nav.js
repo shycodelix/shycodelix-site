@@ -23,6 +23,7 @@ export default function Nav() {
   const tabs = useRef(null);
   const rail = useRef(null);
   const lock = useRef({ tab: "", until: 0 });
+  const saved = useRef(0);
   const lenis = useLenis();
 
   // Publish Lenis velocity for the atmosphere and pointer-responsive layers.
@@ -34,6 +35,17 @@ export default function Nav() {
     if (!lenis || typeof window === "undefined") return undefined;
     window.__rdScrollTo = (id) =>
       lenis.scrollTo("#" + id, { duration: READER_MOTION.navigation.aboutScroll });
+    // A reload lands where the reader stopped, unless a link asked for a
+    // section: a hash is a request for that section, not for the last one.
+    if (!window.location.hash) {
+      try {
+        const progress = Number(sessionStorage.getItem("rd-progress"));
+        if (progress > 0.04 && progress < 0.98) {
+          const max = document.documentElement.scrollHeight - window.innerHeight;
+          if (max > 400) requestAnimationFrame(() => lenis.scrollTo(progress * max, { immediate: true }));
+        }
+      } catch {}
+    }
     const stop = publishLenisVelocityOnScrollTick(() => [0, lenis.velocity]);
     return () => {
       delete window.__rdScrollTo;
@@ -60,6 +72,12 @@ export default function Nav() {
       const h = document.documentElement;
       const max = h.scrollHeight - h.clientHeight;
       if (bar.current) bar.current.style.transform = `scaleX(${max > 0 ? h.scrollTop / max : 0})`;
+      // Written at most once a second: a listener that writes storage on every
+      // frame is a listener that costs a frame. It is per visit, not per reader.
+      const now = performance.now();
+      if (now - saved.current < 900) return;
+      saved.current = now;
+      try { sessionStorage.setItem("rd-progress", String(max > 0 ? h.scrollTop / max : 0)); } catch {}
     };
     onScroll();
     addEventListener("scroll", onScroll, { passive: true });

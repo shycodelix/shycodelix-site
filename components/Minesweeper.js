@@ -105,45 +105,40 @@ export default function Minesweeper({ celebrate, say, beep }) {
     [levelKey]
   );
 
-  function reveal(start) {
-    if (status === "won" || status === "lost") return;
-    if (cells[start].flag || cells[start].open) return;
-
-    let board = cells;
-    if (!planted.current) {
-      board = plant(level, start);
-      planted.current = true;
-      setStatus("playing");
-    }
-
+  // One place opens cells: a dig, a flood from a zero and a chord all take
+  // their result from the same walk, so no two paths disagree about a mine.
+  function openMany(board, starts) {
     const next = board.map((cell) => ({ ...cell }));
-
-    if (next[start].mine) {
-      next.forEach((cell) => {
-        if (cell.mine) cell.open = true;
-      });
-      setCells(next);
-      setStatus("lost");
-      beep(180);
-      say("Skill issue. The mines were right there.");
-      setAnnounce("Mine hit. Board lost.");
-      return;
-    }
-
-    const queue = [start];
+    const queue = [...starts];
+    let hitMine = false;
     while (queue.length) {
       const i = queue.pop();
       const cell = next[i];
       if (cell.open || cell.flag) continue;
       cell.open = true;
+      if (cell.mine) {
+        hitMine = true;
+        continue;
+      }
       if (cell.count === 0) {
         neighbours(i, level).forEach((n) => {
           if (!next[n].open) queue.push(n);
         });
       }
     }
+    if (hitMine) next.forEach((cell) => { if (cell.mine) cell.open = true; });
+    return { next, hitMine };
+  }
 
+  function finish(next, hitMine) {
     setCells(next);
+    if (hitMine) {
+      setStatus("lost");
+      beep(180);
+      say("Skill issue. The mines were right there.");
+      setAnnounce("Mine hit. Board lost.");
+      return;
+    }
 
     if (next.every((cell) => cell.open || cell.mine)) {
       setStatus("won");
@@ -158,6 +153,34 @@ export default function Minesweeper({ celebrate, say, beep }) {
         }
       } catch {}
     }
+  }
+
+  function reveal(start) {
+    if (status === "won" || status === "lost") return;
+    if (cells[start].flag || cells[start].open) return;
+
+    let board = cells;
+    if (!planted.current) {
+      board = plant(level, start);
+      planted.current = true;
+      setStatus("playing");
+    }
+
+    const { next, hitMine } = openMany(board, [start]);
+    finish(next, hitMine);
+  }
+
+  // A chord: a satisfied number knows exactly how many mines it has, so when
+  // the flags agree it clears the rest of its neighbours in one press. It is the
+  // move that separates people who play Minesweeper from people who click it.
+  function chord(start) {
+    if (status === "won" || status === "lost") return;
+    const cell = cells[start];
+    if (!cell.open || cell.flag || !cell.count) return;
+    const around = neighbours(start, level);
+    if (around.filter((n) => cells[n].flag).length !== cell.count) return;
+    const { next, hitMine } = openMany(cells, around.filter((n) => !cells[n].flag && !cells[n].open));
+    finish(next, hitMine);
   }
 
   function flag(i) {
@@ -229,7 +252,7 @@ export default function Minesweeper({ celebrate, say, beep }) {
             type="button"
             className={`${cell.open ? "open" : ""} ${cell.mine && cell.open ? "mine" : ""} ${cell.flag ? "flag" : ""}`}
             data-count={cell.open && !cell.mine ? cell.count : undefined}
-            onClick={() => dig(i)}
+            onClick={(event) => (event.shiftKey ? chord(i) : dig(i))}
             onPointerDown={() => running && setWorried(true)}
             onPointerUp={() => setWorried(false)}
             onContextMenu={(event) => {
@@ -252,7 +275,7 @@ export default function Minesweeper({ celebrate, say, beep }) {
         >
           {flagMode ? "Flag mode on" : "Flag mode off"}
         </button>
-        <span className="px-help">Right click always flags. Flag mode makes a tap flag instead of dig, for a phone.</span>
+        <span className="px-help">Right click always flags. Flag mode makes a tap flag instead of dig, for a phone. Shift and click a satisfied number chords it.</span>
       </div>
 
       <p className="px-help">The first dig is always safe. No leaderboard, only pride.</p>

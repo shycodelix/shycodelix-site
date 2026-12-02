@@ -19,6 +19,7 @@ import ReaderMotionConfig from "../components/ReaderMotionConfig";
 import ReaderKinetic from "../components/ReaderKinetic";
 import ReaderPalette from "../components/ReaderPalette";
 import LabMonitor from "../components/LabMonitor";
+import PrintDate from "../components/PrintDate";
 import ReaderSfx from "../components/ReaderSfx";
 import ReaderMagnetic from "../components/ReaderMagnetic";
 import HeaderLoop from "../components/HeaderLoop";
@@ -112,6 +113,7 @@ export default function Profile() {
       <Nav />
       <ReaderField />
       <ReaderMotionConfig />
+      <PrintDate />
       <ReaderKinetic />
       <ReaderSfx />
       <ReaderPalette />

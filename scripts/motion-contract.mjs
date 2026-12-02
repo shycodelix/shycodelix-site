@@ -37,6 +37,22 @@ try {
   check("reduced motion skips the boot screen", !booting);
   const desk = await desktop.evaluate(() => !!document.querySelector(".desk[data-pixel='8bit']"));
   check("the desktop renders with the boot skipped", desk);
+
+  // Three overlays cover the desk and must take the keyboard with them, then
+  // give it back: a focus that stays behind a full-screen overlay is a tab
+  // order with a hole in it.
+  const keys = await browser.newPage({ reducedMotion: "no-preference" });
+  await keys.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
+  await keys.waitForTimeout(2400);
+  await keys.click(".startbtn");
+  await keys.keyboard.press("F9");
+  await keys.waitForTimeout(400);
+  const insideBoss = await keys.evaluate(() => !!document.activeElement.closest(".px-boss"));
+  check("the boss key takes focus into itself", insideBoss);
+  await keys.keyboard.press("Escape");
+  await keys.waitForTimeout(500);
+  const back = await keys.evaluate(() => document.activeElement.classList.contains("startbtn"));
+  check("closing the boss key gives focus back", back);
 } finally {
   await browser.close();
 }

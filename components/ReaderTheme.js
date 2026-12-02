@@ -190,6 +190,20 @@ export default function ReaderTheme() {
     return () => window.removeEventListener("rd:display", onDisplay);
   }, []);
 
+  // Esc closes the panel, as it closes the palette: the HUD is a panel, and a
+  // panel that ignores the key every other panel obeys is the one thing that
+  // makes a page feel trapped.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   // The ruler follows the hand, not the scroll: it is a line under the pointer
   // for a reader who follows a long line with a finger on the screen. The line
   // is moved in its own element, so following the pointer never re-renders the

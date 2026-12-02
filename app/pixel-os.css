@@ -1884,3 +1884,61 @@ html.has-cursor .px-cursor { display: none !important; }
   }
   .desk[data-pixel="8bit"] .task { border-top-width: 3px; }
 }
+
+
+/* ---------- CALENDAR.EXE: the month behind the clock ----------
+   The grid is a table because it is a grid of dates, and the one marked day is
+   the day it is: a calendar that cannot tell you today is a poster. */
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.cal-month {
+  margin: 0;
+  font-family: var(--font-pixel), monospace;
+  font-size: calc(0.6rem * var(--px-type));
+  letter-spacing: 0.02em;
+  color: var(--px-ink);
+}
+.cal-grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.8rem * var(--px-type));
+  font-variant-numeric: tabular-nums;
+  color: var(--px-ink);
+}
+.cal-grid th {
+  padding: 0.25rem 0;
+  color: #454034;
+  font-family: var(--font-pixel), monospace;
+  font-size: calc(0.44rem * var(--px-type));
+}
+.cal-grid td {
+  height: 1.7rem;
+  border: 1px solid rgba(18, 11, 30, 0.14);
+  text-align: center;
+}
+.cal-grid td[data-today="true"] {
+  background: var(--px-amber);
+  font-weight: 700;
+}
+.cal-clips {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cal-clips a {
+  display: block;
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px dashed rgba(18, 11, 30, 0.16);
+  color: var(--px-ink);
+  font-size: calc(0.82rem * var(--px-type));
+  line-height: 1.4;
+  text-decoration: none;
+}
+.cal-clips a:hover { background: var(--px-face-2); }

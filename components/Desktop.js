@@ -30,6 +30,7 @@ import Tools from "./Tools";
 import Games from "./Games";
 import Memes from "./Memes";
 import Cheats from "./Cheats";
+import Calendar from "./Calendar";
 import ToolJson from "./ToolJson";
 import ToolImage from "./ToolImage";
 import ToolText from "./ToolText";
@@ -167,10 +168,22 @@ function ScheduleBody() {
   return <Rows rows={schedule.map((s) => [`${s.day} ${s.time}`, s.game])} />;
 }
 
-function BinBody({ say }) {
+function BinBody({ say, bins = [], restore }) {
   return (
     <div className="stack">
       <p>Contents:</p>
+      {bins.length ? (
+        <ul className="plain">
+          {bins.map((id) => (
+            <li key={id}>
+              <b>{DEFS[id]?.title || id}</b>
+              <button type="button" className="btn" onClick={() => restore(id)}>Restore</button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="note">Empty. Close a window and it lands here, where a mistake can be undone.</p>
+      )}
       <ul className="plain">
         <li>1 skill issue</li>
         <li>3 ranked losses</li>
@@ -351,6 +364,7 @@ const DEFS = {
   tooldev: { title: "DEV.TXT", icon: "gear", w: 620, body: ToolDev },
   toolmoney: { title: "MONEY.XLS", icon: "sheet", w: 560, body: ToolMoney },
   godmode: { title: "GOD_MODE.SYS", icon: "gear", w: 560, body: Cheats },
+  calendar: { title: "CALENDAR.EXE", icon: "cal", w: 520, body: Calendar },
   lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: BusyBody },
   readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
@@ -548,6 +562,10 @@ export default function Desktop() {
   // Two overlays, not windows: the boss key and a screen saver cover the desk.
   const [boss, setBoss] = useState(false);
   const [saver, setSaver] = useState(null);
+  // Windows that were closed, newest last: the bin is the only list on the
+  // desktop that a visitor can undo, because a close is the only thing they
+  // will regret.
+  const [bin, setBin] = useState([]);
   const z = useRef(10);
   const drag = useRef(null);
   const ac = useRef(null);
@@ -677,6 +695,9 @@ export default function Desktop() {
 
   const close = useCallback((id) => {
     beep(330);
+    // A close is the one thing a visitor can undo, so it is the one thing the
+    // bin keeps: the bin itself is not collected, or it would eat the bin.
+    setBin((list) => (id === "bin" || list.includes(id) ? list : [...list, id]));
     patch(id, { out: true });
     setTimeout(() => {
       setWins((ws) => ws.filter((w) => w.id !== id));
@@ -686,6 +707,13 @@ export default function Desktop() {
       else if (lastTrigger.current && lastTrigger.current.isConnected) { lastTrigger.current.focus({ preventScroll: true }); lastTrigger.current = null; }
     }, 140);
   }, [beep, patch]);
+
+  // Restoring is the same thing as opening it again: the window was closed a
+  // moment ago, and the bin should not be a second window manager.
+  const restore = useCallback((id) => {
+    setBin((list) => list.filter((item) => item !== id));
+    open(id);
+  }, [open]);
 
   const focus = useCallback((id) => patch(id, { z: ++z.current }), [patch]);
 
@@ -979,7 +1007,7 @@ export default function Desktop() {
 
   // The window on top, so the desktop buddy can react to what was just opened.
   const topWin = wins.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0]?.id || "";
-  const ctx = { open, close, say, party, celebrate, beep, wins, sound, boss: startBoss, saver: startSaver };
+  const ctx = { open, close, say, party, celebrate, beep, wins, sound, boss: startBoss, saver: startSaver, bins: bin, restore };
 
   // Esc from anywhere inside a window closes it; this keeps that true while focus is in the frame.
   const frameKeys = (e, w) => {
@@ -1091,7 +1119,22 @@ export default function Desktop() {
       })}
 
       {startOpen && (
-        <div className="start" role="menu" ref={menuRef}>
+        <div
+          className="start"
+          role="menu"
+          ref={menuRef}
+          onKeyDown={(e) => {
+            // Typeahead: a menu that opens on a click and only walks with the
+            // arrows is half a menu. One letter jumps to the first entry that
+            // starts with it, the way every menu since 1995 did.
+            if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey) return;
+            const items = [...e.currentTarget.querySelectorAll("button, a")];
+            const hit = items.find((item) => item.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase()));
+            if (!hit) return;
+            e.preventDefault();
+            hit.focus();
+          }}
+        >
           {[...ICON_IDS, ...START_ONLY].map((id) => (
             <button key={id} type="button" onClick={() => open(id)}><Sprite art={icons[DEFS[id].icon]} size={18} />{DEFS[id].title}</button>
           ))}
@@ -1139,6 +1182,13 @@ export default function Desktop() {
               aria-current={!w.hid ? "true" : undefined}
               aria-label={w.hid ? `Show ${DEFS[w.id].title}` : `${DEFS[w.id].title} — press to minimise`}
               onClick={() => (w.hid ? (patch(w.id, { hid: false, min: false }), activate(w.id)) : patch(w.id, { hid: true }))}
+              onAuxClick={(e) => {
+                // Middle-click closes a tab in a browser; the taskbar is the
+                // one part of this desk that imitates one.
+                if (e.button !== 1) return;
+                e.preventDefault();
+                close(w.id);
+              }}
             >
               {DEFS[w.id].title}
             </button>
@@ -1196,8 +1246,18 @@ export default function Desktop() {
           <button
             type="button"
             className="clock"
-            title={clockMode === 0 ? "Press for the date" : "Press for the time"}
-            onClick={() => { setClockMode((mode) => (mode + 1) % 2); beep(520); }}
+            title={clockMode === 0 ? "Press for the date" : "Press again for the calendar"}
+            onClick={() => {
+              // The clock has three readings in a row: time, date, calendar.
+              if (clockMode === 1) {
+                setClockMode(0);
+                beep(600);
+                open("calendar");
+                return;
+              }
+              setClockMode(1);
+              beep(520);
+            }}
           >
             {clockMode === 0 ? time : stamp}
           </button>
