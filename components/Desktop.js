@@ -27,6 +27,8 @@ import BossKey from "./BossKey";
 import Screensaver, { SAVERS } from "./Screensaver";
 import TouchGrass from "./TouchGrass";
 import Tools from "./Tools";
+import Games from "./Games";
+import Memes from "./Memes";
 import ToolJson from "./ToolJson";
 import ToolImage from "./ToolImage";
 import ToolText from "./ToolText";
@@ -333,6 +335,8 @@ const DEFS = {
   saver: { title: "SCREEN_SAVER.SYS", icon: "saver", w: 460, body: SaverBody },
   grass: { title: "TOUCH_GRASS.EXE", icon: "grass", w: 470, body: TouchGrass },
   tools: { title: "TOOLS", icon: "folder", w: 520, body: Tools },
+  games: { title: "GAMES", icon: "folder", w: 520, body: Games },
+  memes: { title: "MEMES", icon: "folder", w: 520, body: Memes },
   tooljson: { title: "JSON.TXT", icon: "doc", w: 620, body: ToolJson },
   toolimage: { title: "IMAGE.TXT", icon: "monitor", w: 600, body: ToolImage },
   tooltext: { title: "CAPTION.TXT", icon: "doc", w: 560, body: ToolText },
@@ -363,8 +367,11 @@ function TaskManagerBody({ close, wins = [] }) {
 }
 
 // The rig first: what I stream with, and what comes out of it.
-const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "tools", "grass", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links"];
-const START_ONLY = ["work", "wins", "setup", "specs", "scores", "achievements", "readme", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks", "saver", "lookbusy"];
+// Three folders: the tools, the games and the memes. The arcade and the parody
+// are opened from inside their own folder, so the desktop says at a glance which
+// one is for working in.
+const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "tools", "games", "memes", "photos", "avante", "links"];
+const START_ONLY = ["work", "wins", "setup", "specs", "readme", "term", "notepad", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
 // same spots, in the same stacking order. A saved spot can be off-screen on a
