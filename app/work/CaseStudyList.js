@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { caseStudies, caseStudyOrder } from "./case-studies";
 
@@ -48,6 +48,27 @@ export default function CaseStudyList({ className = "cs-index" }) {
     ? studies
     : studies.filter((study) => study.disciplines?.includes(active));
 
+  // The filter is a place, not a moment: a filtered index can be shared and
+  // survives a reload. It is read from the address rather than from a hook, so
+  // the static export has nothing to wrap in a boundary, and written back with
+  // `replaceState` so a filter is not a history entry of its own.
+  useEffect(() => {
+    try {
+      const chosen = new URLSearchParams(window.location.search).get("discipline");
+      if (chosen && filters.includes(chosen)) setActive(chosen);
+    } catch {}
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const choose = (filter) => {
+    setActive(filter);
+    try {
+      const url = new URL(window.location.href);
+      if (filter === "All work") url.searchParams.delete("discipline");
+      else url.searchParams.set("discipline", filter);
+      history.replaceState(null, "", url);
+    } catch {}
+  };
+
   return (
     <>
       <div className="rd-work-filter" role="group" aria-label="Filter work by discipline">
@@ -56,7 +77,7 @@ export default function CaseStudyList({ className = "cs-index" }) {
             type="button"
             key={filter}
             aria-pressed={active === filter}
-            onClick={() => setActive(filter)}
+            onClick={() => choose(filter)}
           >
             {filter}
           </button>

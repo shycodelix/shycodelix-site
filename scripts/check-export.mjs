@@ -79,6 +79,14 @@ for (const page of pages) {
   if (headings > 1) doubleHeadings.set(at, headings);
 }
 
+// robots.txt and sitemap.xml are routes like any other now: an export that lost
+// them tells a crawler nothing, and nothing else in a build notices.
+for (const route of ["robots.txt", "sitemap.xml"]) {
+  if (existsSync(join(ROOT, route))) continue;
+  if (!deadLinks.has(route)) deadLinks.set(route, []);
+  deadLinks.get(route).push(`/${route}`);
+}
+
 if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size) {
   console.log(`${pages.length} pages: every chunk, stylesheet and internal link resolves, and no page has two headings.`);
   process.exit(0);
