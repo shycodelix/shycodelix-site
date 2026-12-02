@@ -3,8 +3,9 @@
 Written when this pass was stopped mid-way. `main` is unchanged and still
 deploys; everything described below is **uncommitted** in the working tree.
 
-Last pushed commit: `7d4d4e7` "Gate the deploy on a coherent export and the
-contrast sweeps".
+Last pushed site commit: `7d4d4e7` "Gate the deploy on a coherent export and the
+contrast sweeps". These notes are their own commit on top of it, so the site
+itself is still exactly `7d4d4e7`.
 
 ## Where this stands
 
