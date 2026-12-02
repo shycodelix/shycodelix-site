@@ -1,33 +1,34 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Sprite from "./Sprite";
 import { icons } from "../app/sprites";
+import ToolPalette from "./ToolPalette";
+import ToolRaster from "./ToolRaster";
+import ToolStudio from "./ToolStudio";
+import { GROUPS, TOOLS, WORKFLOWS, luckyTool, routePayload, searchTools } from "../lib/tools";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — the workbench
 
-   Eight utilities, one search box and three categories, because a folder of eight
-   is a folder you scroll rather than a folder you use. Everything below runs in
-   this tab: nothing is sent, nothing is saved after the window closes, and there
-   is no account.
+   A folder of tools rather than a list to scroll: one search, seven categories,
+   a lucky button and a surface that reads what is dropped on it or pasted into
+   it and opens the tool for it. A panel opens inside this window; the eight
+   tools that had a window of their own keep it.
 
-   The parody keeps its own folders (GAMES/, MEMES/), so nothing in here is a
-   fake dialog, a prank or a screamer, and nothing in here is opened from outside
-   this folder.
+   Everything below runs in this tab: nothing is sent, nothing is saved after
+   the window closes, and there is no account. The parody keeps its own folders
+   (GAMES/, MEMES/), so nothing in here is a fake dialog, a prank or a screamer.
    --------------------------------------------------------------------------- */
 
-const GROUPS = ["All", "Design & media", "Code & text", "Dev & business"];
+const PANELS = { atlas: ToolPalette, raster: ToolRaster, studio: ToolStudio };
 
-const LIST = [
-  ["toolimage", "IMAGE.TXT", "Resize and convert an image, and name a colour.", "monitor", "Design & media"],
-  ["toolcolor", "COLOR.TXT", "A WCAG contrast ratio, a gradient and a shadow.", "star", "Design & media"],
-  ["tooljson", "JSON.TXT", "Format, minify, validate and diff a block.", "doc", "Code & text"],
-  ["tooldata", "DATA.TXT", "Base64, URL, JWT, CSV and a SHA-256.", "doc", "Code & text"],
-  ["tooltext", "CAPTION.TXT", "Case, counts and a clip stamp.", "doc", "Code & text"],
-  ["tooldev", "DEV.TXT", "A regex tester and a unit converter.", "gear", "Dev & business"],
-  ["toolgen", "GENERATE.EXE", "A UUID, a password, a slug and a focus timer.", "gear", "Dev & business"],
-  ["toolmoney", "MONEY.XLS", "A margin and an invoice, tax after discount.", "sheet", "Dev & business"],
-];
+const ART = { Colour: "star", Images: "monitor", Text: "doc", Media: "player", Dev: "gear", Workflows: "gear" };
+
+const CHAINS = {
+  "workflow-dither": () => "raster",
+  "workflow-palette": () => "atlas",
+  "workflow-type": () => "studio",
+};
 
 const RECENT_KEY = "shycodelix.tools.v1";
 
@@ -35,70 +36,128 @@ export default function Tools({ open }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("All");
   const [recent, setRecent] = useState([]);
+  const [panel, setPanel] = useState(null);
+  const [note, setNote] = useState("");
+  const field = useRef(null);
 
   // A workbench remembers what was last on it: three ids, not the tools.
   useEffect(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-      if (Array.isArray(stored)) setRecent(stored.filter((id) => LIST.some(([item]) => item === id)).slice(0, 3));
+      if (Array.isArray(stored)) setRecent(stored.filter((id) => TOOLS.some((tool) => tool.id === id)).slice(0, 3));
     } catch {}
   }, []);
 
-  const nameOf = (id) => LIST.find(([item]) => item === id)?.[1] || id;
+  const items = useMemo(() => searchTools(TOOLS, query, group), [query, group]);
+  const nameOf = (id) => TOOLS.find((tool) => tool.id === id)?.name || id;
 
   const visit = (id) => {
+    const tool = TOOLS.find((item) => item.id === id);
+    if (!tool) {
+      setNote("That tool is not in this folder.");
+      return;
+    }
     setRecent((current) => {
       const next = [id, ...current.filter((item) => item !== id)].slice(0, 3);
       try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch {}
       return next;
     });
-    open(id);
+    if (tool.panel && PANELS[id]) setPanel(id);
+    else open(id);
   };
 
-  const items = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return LIST.filter(([id, name, note, icon, category]) => {
-      if (group !== "All" && category !== group) return false;
-      if (!q) return true;
-      return `${name} ${note} ${category}`.toLowerCase().includes(q);
-    });
-  }, [query, group]);
+  // Smart drop and paste: the folder reads what it is given and opens the tool
+  // for it, rather than asking a visitor which of them a colour is for. What it
+  // cannot use is a sentence, not an error.
+  const route = (payload) => {
+    const routed = routePayload(payload);
+    if (!routed) {
+      setNote("Nothing to read in that. Try a colour, JSON, a timecode or an image.");
+      return;
+    }
+    setNote(routed.label);
+    if (routed.id) visit(routed.id);
+  };
+
+  // "/" reaches the search, and Esc closes a panel — the same two keys the
+  // work index keeps, because a folder of tools is a place you search too.
+  useEffect(() => {
+    const onKey = (event) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName || "");
+      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        field.current?.focus();
+      }
+      if (event.key === "Escape" && panel) setPanel(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panel]);
+
+  const Panel = panel ? PANELS[panel] : null;
+  if (Panel) return <Panel onBack={() => setPanel(null)} />;
 
   return (
     <div className="px-game tools">
       <div className="specs-head">
         <span className="specs-led" aria-hidden="true" />
         <b>TOOLS</b>
-        <span>{items.length} of {LIST.length}</span>
+        <span>{items.length} of {TOOLS.length}</span>
       </div>
 
       <p className="tools-copy">
-        Eight things that are useful on a Tuesday. Everything runs in this tab:
-        nothing is sent, nothing is saved when the window closes, and there is no
-        account.
+        Useful on a Tuesday, and only useful: a colour, an image, a type scale
+        and a clock. Everything runs in this tab — nothing is sent, nothing is
+        saved when the window closes, and there is no account.
       </p>
 
-      <label className="tool-label" htmlFor="tools-search">Search</label>
-      <input
-        id="tools-search"
-        className="tool-input"
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="contrast, base64, regex, invoice…"
-        autoComplete="off"
-        spellCheck="false"
-      />
+      <div
+        className="tools-smart"
+        tabIndex={0}
+        role="group"
+        aria-label="Smart drop and paste"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault();
+          route({ files: [...(event.dataTransfer?.files || [])], text: event.dataTransfer?.getData("text") || "" });
+        }}
+        onPaste={(event) => {
+          event.preventDefault();
+          route({ text: event.clipboardData?.getData("text") || "" });
+        }}
+      >
+        <b>Smart drop and paste</b>
+        <span>Drop an image, or paste a colour, JSON, a timecode or a URL. The folder opens the tool for it.</span>
+      </div>
+
+      <div className="wb-row">
+        <label className="tool-label" htmlFor="tools-search" style={{ flex: "0 0 auto" }}>Search</label>
+        <input
+          id="tools-search"
+          ref={field}
+          className="tool-input"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setQuery("");
+            }
+          }}
+          placeholder="contrast, dither, timecode, invoice…"
+          autoComplete="off"
+          spellCheck="false"
+        />
+        <button type="button" className="px-btn" onClick={() => {
+          const tool = luckyTool(items.length ? items : TOOLS);
+          if (tool) visit(tool.id);
+        }}>I'm feeling lucky</button>
+      </div>
 
       <div className="tools-groups" role="group" aria-label="Tool categories">
         {GROUPS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className="px-btn"
-            aria-pressed={group === name}
-            onClick={() => setGroup(name)}
-          >
+          <button key={name} type="button" className="px-btn" aria-pressed={group === name} onClick={() => setGroup(name)}>
             {name}
           </button>
         ))}
@@ -113,14 +172,34 @@ export default function Tools({ open }) {
         </div>
       )}
 
-      <ul className="tools-list">
-        {items.map(([id, name, note, icon, category]) => (
-          <li key={id}>
-            <button type="button" className="tools-item" onClick={() => visit(id)}>
-              <span className="tools-icon" aria-hidden="true"><Sprite art={icons[icon]} size={22} /></span>
+      {group === "Workflows" || (group === "All" && !query) ? (
+        <div className="tools-flows" aria-label="Workflows">
+          {WORKFLOWS.map(([id, name, hint]) => (
+            <button
+              key={id}
+              type="button"
+              className="tools-item"
+              onClick={() => {
+                const target = CHAINS[id]?.();
+                if (target) visit(target);
+              }}
+            >
               <b>{name}</b>
-              <em>{note}</em>
-              <small className="tools-tag">{category}</small>
+              <em>{hint}</em>
+              <small className="tools-tag">one click</small>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <ul className="tools-list">
+        {items.map((tool) => (
+          <li key={tool.id}>
+            <button type="button" className="tools-item" onClick={() => visit(tool.id)}>
+              <span className="tools-icon" aria-hidden="true"><Sprite art={icons[ART[tool.group]] || icons.doc} size={22} /></span>
+              <b>{tool.name}</b>
+              <em>{tool.note}</em>
+              <small className="tools-tag">{tool.window ? `${tool.group} · its own window` : `${tool.group} · in this folder`}</small>
             </button>
           </li>
         ))}
@@ -128,6 +207,8 @@ export default function Tools({ open }) {
           <li className="tools-empty">Nothing matches “{query}”. Even the tools have limits.</li>
         )}
       </ul>
+
+      {note && <p className="tools-note" role="status">{note}</p>}
 
       <p className="tools-note">
         The games, the savers and the fake popups are not in this folder: they

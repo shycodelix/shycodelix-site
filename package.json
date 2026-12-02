@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "next build",
-    "test": "node --test scripts/test-worker.mjs scripts/test-ask.mjs scripts/test-work.mjs",
+    "test": "node --test scripts/test-worker.mjs scripts/test-ask.mjs scripts/test-work.mjs scripts/test-tools.mjs",
     "dev": "next dev",
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",

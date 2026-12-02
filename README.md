@@ -201,3 +201,17 @@ Two measurement rules the audit needs, and both are about not believing a number
 - **`ci.yml` is not for a note.** Its push is ignored when the commit touches only markdown or `trends/`: a docs push used to cancel the run that was still testing the last code change, which is how both browser jobs went unread.
 - **A dependency bump is a review, not a surprise.** `.github/dependabot.yml` asks weekly for npm (three pull requests at a time, a Next or React major held back, because a major is a migration) and monthly for the actions.
 - **The trail is structured data too.** `/os` and `/links` carry a `BreadcrumbList` like every study, and `/work` carries an `ItemList` rather than an `Article` — the index is a collection of seven stories, not one of them.
+
+
+
+## The workbench, in one window
+
+`TOOLS/` is a folder of tools rather than a list to scroll, and three of them open inside the folder instead of claiming a window of their own:
+
+- **One registry.** `lib/tools.js` holds an id, a group, the words a visitor would look for it by, and whether it opens a panel or its own window — so a new tool is one entry there, and the search, the lucky button and the smart surface all read the same list. `scripts/test-tools.mjs` covers it.
+- **A search, a lucky button, seven categories and three workflows.** `/` reaches the search, `Esc` clears it or closes a panel; the lucky button always opens a tool from the whole folder, never from what is filtered; a workflow is a named chain (`Paste image → dither → download`) that opens the tool it names.
+- **A smart surface.** Drop an image, or paste a colour, JSON, a timecode or a URL onto the workbench, and it opens the tool for it — `routePayload` decides, and something it cannot use is one sentence rather than an error. Audio and video are named as the next tools, not pretended.
+- **`COLOUR.TXT`** — one colour in `HEX`, `RGB`, `HSL`, `OKLCH` and `CMYK`, its tints and shades, a generated Tailwind scale (`50–950`), the contrast ratio and grade against a second colour, the four colour-blindness simulations, and a palette read from a local image. `lib/color.js` holds every conversion, so the canvas only draws.
+- **`RASTER.TXT`** — ordered (4×4 Bayer) or Floyd–Steinberg dithering, pixelation by averaging blocks, the same four simulations per pixel, a crop to `16:9` / `4:5` / `1:1` / `9:16`, and a PNG download. The image never leaves the tab.
+- **`STUDIO.TXT`** — a line diff from a longest common subsequence, a markdown scratchpad with a live page beside it, a type scale in `px` and `rem` with two leadings, the paper sizes in millimetres and at 96dpi, and a timecode across `24/25/30/60fps`.
+- **Still clean by folder.** Nothing in `TOOLS/` is a fake dialog, a prank or a screamer, and the eight tools that had a window of their own keep it, so a tool window is still a tool window.

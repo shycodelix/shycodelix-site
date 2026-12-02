@@ -1,0 +1,164 @@
+/**
+ * The workbench's registry and colour maths, tested without a browser.
+ *
+ * `lib/color.js` and `lib/tools.js` are the only logic in the folder that is not
+ * a canvas: what a search finds, what the lucky button can be, what a paste is
+ * for, and what a colour converts into. A canvas cannot be tested from here, so
+ * every decision the canvas draws with is a function here instead.
+ *
+ * Usage:  npm test
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  contrast,
+  cmykString,
+  gradient,
+  grade,
+  hex,
+  hslString,
+  oklchString,
+  paletteFrom,
+  parseColor,
+  rgbString,
+  shades,
+  simulate,
+  tailwindScale,
+  tints,
+} from "../lib/color.js";
+import { GROUPS, TOOLS, WORKFLOWS, luckyTool, routePayload, searchTools } from "../lib/tools.js";
+
+test("a colour is read from HEX, rgb() and hsl()", () => {
+  assert.deepEqual(parseColor("#f80"), { r: 255, g: 136, b: 0, a: 1 });
+  assert.deepEqual(parseColor("f80"), { r: 255, g: 136, b: 0, a: 1 });
+  assert.deepEqual(parseColor("#ff8800"), { r: 255, g: 136, b: 0, a: 1 });
+  assert.deepEqual(parseColor("rgb(255 136 0)"), { r: 255, g: 136, b: 0, a: 1 });
+  assert.deepEqual(parseColor("rgba(255, 136, 0, 0.5)"), { r: 255, g: 136, b: 0, a: 0.5 });
+  assert.deepEqual(parseColor("hsl(32 100% 50%)"), { r: 255, g: 136, b: 0, a: 1 });
+  assert.equal(parseColor("not a colour"), null);
+  assert.equal(parseColor(""), null);
+  assert.equal(parseColor("#ff"), null, "two digits are not a hex");
+  assert.equal(parseColor("#f80a").a, 170 / 255, "four digits are #rgba");
+});
+
+test("a colour prints as every form it is asked for", () => {
+  const orange = parseColor("#e56537");
+  assert.equal(hex(orange), "#e56537");
+  assert.equal(rgbString(orange), "rgb(229 101 55)");
+  assert.equal(hslString(orange), "hsl(16 77% 56%)");
+  assert.match(oklchString(orange), /^oklch\((5\d\.\d%|6\d\.\d%) 0\.\d{3} 4\d\)$/);
+  assert.equal(cmykString({ r: 0, g: 0, b: 0 }), "cmyk(0% 0% 0% 100%)");
+  assert.equal(cmykString({ r: 255, g: 255, b: 255 }), "cmyk(0% 0% 0% 0%)");
+});
+
+test("black reads at 21:1 on white and nothing reads on itself", () => {
+  const black = { r: 0, g: 0, b: 0 };
+  const white = { r: 255, g: 255, b: 255 };
+  assert.equal(Math.round(contrast(black, white)), 21);
+  assert.equal(Math.round(contrast(black, black) * 100) / 100, 1);
+  assert.equal(grade(contrast(black, white)), "AAA");
+  assert.equal(grade(4.6), "AA");
+  assert.equal(grade(3.2), "AA large");
+  assert.equal(grade(2), "below AA");
+});
+
+test("a Tailwind scale runs from light to dark in eleven steps", () => {
+  const scale = tailwindScale(parseColor("#e56537"));
+  assert.equal(scale.length, 11);
+  assert.deepEqual(scale.map((s) => s.step), [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]);
+  assert.equal(scale[5].hex, hex(parseColor("#e56537")), "the middle step is the colour itself");
+  const light = parseInt(scale[0].hex.slice(1), 16);
+  const dark = parseInt(scale[10].hex.slice(1), 16);
+  assert.ok(light > dark, "50 is lighter than 950");
+});
+
+test("tints and shades move away from the colour and never back to it", () => {
+  const orange = parseColor("#e56537");
+  const light = tints(orange).map((value) => parseColor(value));
+  const dark = shades(orange).map((value) => parseColor(value));
+  assert.equal(light.length, 9);
+  assert.equal(dark.length, 9);
+  assert.ok(light[0].r >= orange.r && light[8].r >= light[0].r);
+  assert.ok(dark[0].r <= orange.r && dark[8].r <= dark[0].r);
+});
+
+test("a gradient is CSS, with its ends where they were asked", () => {
+  const css = gradient({ r: 0, g: 0, b: 0 }, { r: 255, g: 255, b: 255 }, 3);
+  assert.equal(css, "linear-gradient(90deg, #000000, #808080, #ffffff)");
+});
+
+test("colour blindness is a matrix, and achromatopsia is one grey", () => {
+  const red = { r: 255, g: 0, b: 0 };
+  const protan = simulate(red, "protan");
+  assert.ok(protan.g > 0 && protan.b === 0, "red loses red, so it gains green");
+  assert.equal(simulate(red, "protan").r, Math.round(0.567 * 255));
+  const grey = simulate({ r: 255, g: 255, b: 255 }, "achromatopsia");
+  assert.deepEqual(grey, { r: 255, g: 255, b: 255 });
+  assert.deepEqual(simulate(red, "none"), red, "a form that is not one of the three is not a filter");
+});
+
+test("a palette from an image is the most frequent buckets, in order", () => {
+  const pixels = new Uint8ClampedArray([
+    255, 0, 0, 255,
+    250, 2, 2, 255,
+    0, 0, 255, 255,
+    0, 0, 0, 0,
+  ]);
+  const palette = paletteFrom(pixels, 2);
+  assert.equal(palette.length, 2);
+  assert.equal(palette[0].hex, "#f80000");
+  assert.equal(palette[0].count, 2);
+  assert.equal(palette[1].hex, "#0000f8");
+  assert.deepEqual(paletteFrom(new Uint8ClampedArray(0)), []);
+});
+
+test("every tool is in a group the workbench offers", () => {
+  assert.deepEqual(GROUPS[0], "All");
+  for (const tool of TOOLS) assert.ok(GROUPS.includes(tool.group), `${tool.id} is in ${tool.group}`);
+  assert.equal(new Set(TOOLS.map((t) => t.id)).size, TOOLS.length, "an id is one tool");
+});
+
+test("a search matches the name, the note and the keywords", () => {
+  assert.deepEqual(searchTools(TOOLS, "contrast", "All").map((t) => t.id), ["atlas", "toolcolor"]);
+  assert.deepEqual(searchTools(TOOLS, "dither", "All").map((t) => t.id), ["raster"]);
+  assert.deepEqual(searchTools(TOOLS, "colour", "Colour").map((t) => t.id), ["atlas", "toolcolor"]);
+  assert.equal(searchTools(TOOLS, "", "Colour").every((t) => t.group === "Colour"), true);
+  assert.deepEqual(searchTools(TOOLS, "nothing here", "All"), []);
+});
+
+test("the lucky button always opens a tool, and never the same seed twice", () => {
+  assert.equal(luckyTool([]), null);
+  const first = luckyTool(TOOLS, () => 0);
+  const last = luckyTool(TOOLS, () => 0.999999);
+  assert.equal(first.id, TOOLS[0].id);
+  assert.equal(last.id, TOOLS[TOOLS.length - 1].id);
+  assert.ok(TOOLS.includes(luckyTool(TOOLS, () => 0.5)));
+});
+
+test("a paste is routed to the tool that reads it", () => {
+  assert.equal(routePayload({ text: "#e56537" }).id, "atlas");
+  assert.equal(routePayload({ text: "hsl(32 100% 50%)" }).id, "atlas");
+  assert.equal(routePayload({ text: '{"a":1}' }).id, "tooljson");
+  assert.equal(routePayload({ text: "01:32:05" }).id, "studio");
+  assert.equal(routePayload({ text: "01:32:05:12" }).id, "studio");
+  assert.equal(routePayload({ text: "https://avante.gg" }).id, "tooldata");
+  assert.equal(routePayload({ text: "just some words" }).id, "studio");
+  assert.equal(routePayload({ text: "" }), null);
+});
+
+test("a drop is routed by what it is, and says so when it is neither", () => {
+  assert.equal(routePayload({ files: [{ type: "image/png" }] }).id, "raster");
+  assert.equal(routePayload({ files: [{ type: "text/plain" }] }).id, "studio");
+  assert.equal(routePayload({ files: [{ type: "application/json" }] }).id, "studio");
+  const audio = routePayload({ files: [{ type: "audio/wav" }] });
+  assert.equal(audio.id, null);
+  assert.match(audio.label, /next tools/);
+});
+
+test("a workflow is a name a visitor reads and a chain they can guess", () => {
+  assert.equal(WORKFLOWS.length, 3);
+  for (const [id, name, note] of WORKFLOWS) {
+    assert.match(id, /^workflow-[a-z]+$/);
+    assert.ok(name.length > 10 && note.length > 10, `${id} says what it does`);
+  }
+});

@@ -2014,3 +2014,71 @@ html.has-cursor .px-cursor { display: none !important; }
   .desk[data-pixel="8bit"] .shybot-body { animation: none; }
   .desk[data-pixel="8bit"] .px-cursor svg { transition: none; }
 }
+
+
+
+/* ---------- The workbench's smart surface ----------
+   A folder that reads what is dropped on it or pasted into it: the surface says
+   so, and the sentence that follows is what it found. */
+.tools-smart {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.6rem;
+  border: 2px dashed var(--px-line);
+  background: #efece0;
+  cursor: copy;
+}
+.tools-smart:focus-visible { outline: 3px solid var(--px-ink); outline-offset: 2px; }
+.tools-smart b { font-family: var(--font-micro), monospace; font-size: calc(0.78rem * var(--px-type)); letter-spacing: 0.04em; }
+.tools-smart span { font-size: calc(0.78rem * var(--px-type)); line-height: 1.5; color: #454034; }
+.tools-flows { display: grid; gap: 0.4rem; }
+.tools-flows .tools-item { grid-template-areas: "name" "note" "tag"; }
+
+/* ---------- A panel inside the folder: colour, raster and studio ----------
+   One tool at a time in the same window, with its own name and a way back. */
+.wb { display: grid; gap: 0.6rem; overflow: auto; }
+.wb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.8rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 2px solid var(--px-line);
+}
+.wb-head b { font-family: var(--font-micro), monospace; font-size: calc(0.82rem * var(--px-type)); }
+.wb-head span { color: #454034; font-size: calc(0.74rem * var(--px-type)); }
+.wb-h3 { margin: 0.5rem 0 0; font-family: var(--font-micro), monospace; font-size: calc(0.76rem * var(--px-type)); letter-spacing: 0.04em; }
+.wb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.wb-row b { font-size: calc(0.82rem * var(--px-type)); }
+.wb-grid2 { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.wb-grid3 { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.wb-hidden { display: none; }
+.wb-note { margin: 0; font-size: calc(0.78rem * var(--px-type)); line-height: 1.5; color: #454034; }
+.wb-area { min-height: 8rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.wb-tall { min-height: 14rem; }
+.wb-preview { height: 3.2rem; border: 2px solid var(--px-ink); }
+.wb-band { padding: 0.9rem; border: 2px solid var(--px-ink); font-size: calc(0.9rem * var(--px-type)); font-weight: 700; }
+.wb-forms { display: grid; gap: 0.3rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.wb-form { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.3rem 0.4rem; background: #efece0; border: 2px solid var(--px-line); }
+.wb-form span { font-family: var(--font-micro), monospace; font-size: calc(0.7rem * var(--px-type)); letter-spacing: 0.05em; }
+.wb-form code { font-size: calc(0.76rem * var(--px-type)); }
+.wb-strip { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.wb-swatch, .wb-sim { display: grid; gap: 0.15rem; padding: 0.25rem; background: #efece0; border: 2px solid var(--px-line); }
+.wb-chip { display: block; width: 2.4rem; height: 2rem; border: 2px solid var(--px-ink); }
+.wb-swatch code, .wb-sim code { font-size: calc(0.66rem * var(--px-type)); }
+.wb-stage { display: grid; place-items: center; gap: 0.4rem; padding: 0.5rem; background: #efece0; border: 2px solid var(--px-line); }
+.wb-stage canvas { max-width: 100%; height: auto; image-rendering: pixelated; border: 2px solid var(--px-ink); }
+.wb-table { width: 100%; border-collapse: collapse; font-size: calc(0.78rem * var(--px-type)); }
+.wb-table th, .wb-table td { padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--px-line); text-align: left; }
+.wb-table thead th { font-family: var(--font-micro), monospace; font-size: calc(0.7rem * var(--px-type)); letter-spacing: 0.04em; }
+.wb-table tbody th { white-space: nowrap; }
+.wb-diff { display: grid; gap: 1px; background: var(--px-line); border: 2px solid var(--px-ink); max-height: 18rem; overflow: auto; }
+.wb-diff-line { display: flex; gap: 0.5rem; margin: 0; padding: 0.15rem 0.4rem; background: #f4f1e4; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(0.74rem * var(--px-type)); white-space: pre-wrap; word-break: break-word; }
+.wb-diff-line span { width: 1ch; color: #454034; }
+.wb-add { background: #dff0e2; color: #0d5427; }
+.wb-del { background: #f6e0dd; color: #7a1c12; }
+.wb-md { display: grid; gap: 0.4rem; align-content: start; padding: 0.6rem; background: #f4f1e4; border: 2px solid var(--px-line); }
+.wb-md h3, .wb-md h4, .wb-md h5 { margin: 0; font-family: var(--font-grotesk), var(--font-body), sans-serif; line-height: 1.1; }
+.wb-md p { margin: 0; font-size: calc(0.82rem * var(--px-type)); line-height: 1.5; }
+.wb-md ul { margin: 0; padding-left: 1.1rem; font-size: calc(0.82rem * var(--px-type)); line-height: 1.5; }
+.wb-md blockquote { margin: 0; padding-left: 0.6rem; border-left: 3px solid var(--px-ink); color: #454034; font-size: calc(0.82rem * var(--px-type)); }
