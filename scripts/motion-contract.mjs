@@ -53,6 +53,15 @@ try {
   await keys.waitForTimeout(500);
   const back = await keys.evaluate(() => document.activeElement.classList.contains("startbtn"));
   check("closing the boss key gives focus back", back);
+
+  // A control with no accessible name is a control a screen reader calls
+  // "button": it is the one failure a contrast sweep cannot see.
+  for (const [name, page] of [["desktop", keys], ["reader", reader]]) {
+    const unnamed = await page.evaluate(() => [...document.querySelectorAll("button, a[href]")]
+      .filter((el) => !(el.getAttribute("aria-label") || el.getAttribute("title") || el.textContent || "").trim())
+      .map((el) => el.outerHTML.slice(0, 70)));
+    check(`every control on the ${name} has a name`, unnamed.length === 0, unnamed.join(" | "));
+  }
 } finally {
   await browser.close();
 }

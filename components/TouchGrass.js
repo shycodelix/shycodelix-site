@@ -87,6 +87,24 @@ export default function TouchGrass({ beep, say, celebrate }) {
     say?.(`Streak over. ${text}`);
   }, [beep, celebrate, say]);
 
+  // The window is wall-clock, so a call or a locked screen would end a streak
+  // the player never saw: the deadline moves by however long the tab was gone.
+  useEffect(() => {
+    let away = 0;
+    const onVisibility = () => {
+      if (phaseRef.current !== "live") return;
+      if (document.hidden) {
+        away = performance.now();
+        return;
+      }
+      if (!away) return;
+      deadline.current += performance.now() - away;
+      away = 0;
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
   const next = useCallback(() => {
     if (phaseRef.current !== "live") return;
     const grass = Math.random() < 0.5;

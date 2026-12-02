@@ -149,6 +149,19 @@ export default function ReaderPalette() {
         hint: target ? target.hint : here,
         run: () => jump(here),
       });
+      // A deep link is what somebody pastes into a message, and the section
+      // they are reading is the one they mean.
+      list.push({
+        id: "here-link",
+        label: "Copy a link to this section",
+        hint: `#${here}`,
+        run: () => {
+          try {
+            const url = `${window.location.origin}${window.location.pathname}#${here}`;
+            navigator.clipboard.writeText(url);
+          } catch {}
+        },
+      });
     }
     SECTIONS.forEach(([id, label]) => {
       list.push({ id: `go-${id}`, label, hint: "Jump to section", run: () => jump(id) });
@@ -205,9 +218,20 @@ export default function ReaderPalette() {
         try { navigator.clipboard.writeText(window.location.href); } catch {}
       },
     });
+    // The palette matches characters in order rather than a substring: "contast"
+    // finds "Contrast" and "wrk" finds "Work index", which is what a palette
+    // that is opened instead of a menu has to do.
     const q = query.trim().toLowerCase();
     if (!q) return list;
-    return list.filter((item) => `${item.label} ${item.hint}`.toLowerCase().includes(q));
+    const fuzzy = (text) => {
+      let at = 0;
+      for (const character of text) {
+        if (character === q[at]) at += 1;
+        if (at === q.length) return true;
+      }
+      return false;
+    };
+    return list.filter((item) => fuzzy(`${item.label} ${item.hint}`.toLowerCase()));
   }, [here, query, display, router]);
 
   const index = Math.min(active, Math.max(0, items.length - 1));

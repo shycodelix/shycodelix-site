@@ -1,6 +1,6 @@
 import { clips } from "../videos";
 
-export const caseStudyOrder = ["red-bull-wings-cup", "pubg-mobile", "lilith", "ti11", "vcl-ph", "avante"];
+export const caseStudyOrder = ["red-bull-wings-cup", "pubg-mobile", "lilith", "ti11", "shycodelix-site", "vcl-ph", "avante"];
 
 // Clips are looked up from the edits archive so the case studies never carry a
 // second copy of a Drive id. A missing id drops out rather than breaking a page.
@@ -12,6 +12,64 @@ function pick(ids) {
 }
 
 export const caseStudies = {
+  // The one case study that uses the site itself as its evidence: the reader,
+  // the desktop, the motion contract and the CI are all in the same repository.
+  "shycodelix-site": {
+    slug: "shycodelix-site",
+    disciplines: ["Production"],
+    tags: ["Design engineering", "Motion", "Accessibility"],
+    kicker: "This site — built in the open, checked by its own CI",
+    title: "The portfolio is the case study",
+    standfirst:
+      "One person's site in two voices: an editorial reader and an 8-bit desktop, on one hand-written sheet of tokens, with the export, the contrast and the motion contract checked on every push.",
+    meta: [
+      ["Year", "2026"],
+      ["Role", "Design, front-end and everything else"],
+      ["Stack", "Next.js, CSS custom properties, GSAP"],
+      ["Check", "Export, contrast and motion on every push"],
+    ],
+    lead: {
+      src: "/photos/archive/me-studio-01.webp",
+      alt: "shycodelix at the studio desk the site is built from",
+      ar: 0.8,
+      width: 900,
+      height: 1125,
+    },
+    sections: [
+      {
+        n: "01",
+        h: "Two voices, one person",
+        p: [
+          "The reader is the serious CV: summary card, verified record, selected work, experience, setup and contact. The desktop is the same person in eight-bit: windows, a terminal, games and a joke virus. They are two surfaces on one set of tokens, so a change to a reading size or a surface moves both.",
+        ],
+      },
+      {
+        n: "02",
+        h: "Motion as a contract",
+        p: [
+          "The reader never reduces its motion: a reduced-motion setting is honoured by an attribute and by CSS that re-asserts under it, and one CI job visits both surfaces with reduced motion forced to prove it. The desktop is the opposite: it skips its boot under reduced motion and parks its ambience, because a joke should not cost a visitor their settings.",
+        ],
+      },
+      {
+        n: "03",
+        h: "The joke still has to work",
+        p: [
+          "Every window in the desktop opens, the terminal answers, the games keep their scores and the tools run without an upload. The joke is the frame, not a broken button: a parody that does not work is a parody that is only a picture.",
+        ],
+      },
+      {
+        n: "04",
+        h: "What was removed",
+        p: [
+          "The night racer was removed rather than left half-working, and the links to it with it. The export check now crawls every internal link, which is the check that would have caught the dead one.",
+        ],
+      },
+    ],
+    verify: {
+      label: "The repository",
+      href: "https://github.com/shycodelix/shycodelix-site",
+    },
+  },
   "red-bull-wings-cup": {
     slug: "red-bull-wings-cup",
     disciplines: ["Operations", "Production"],

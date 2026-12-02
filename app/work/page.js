@@ -4,7 +4,7 @@ import { caseStudyOrder } from "./case-studies";
 import "./case-study.css";
 
 const description =
-  "Selected case studies across live events, esports operations and creator campaigns: Red Bull Wings Cup, PUBG Mobile Esports, lilith, BOOM Esports, Abaddon Esports and Avante.";
+  "Selected case studies across live events, esports operations and creator campaigns: Red Bull Wings Cup, PUBG Mobile Esports, lilith, BOOM Esports, shycodelix-site and Avante.";
 
 export const metadata = {
   title: "Work",

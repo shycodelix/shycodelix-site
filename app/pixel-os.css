@@ -1942,3 +1942,75 @@ html.has-cursor .px-cursor { display: none !important; }
   text-decoration: none;
 }
 .cal-clips a:hover { background: var(--px-face-2); }
+
+
+/* ---------- The desktop menu, on the right mouse button ----------
+   XP's whole personality was here, and the desk had nothing: a menu on the
+   wallpaper, next to the pointer, and never on a window, which keeps its own
+   controls. */
+.desk-menu {
+  position: fixed;
+  z-index: 930;
+  display: grid;
+  min-width: 11rem;
+  padding: 0.25rem;
+  border: 2px solid var(--px-ink);
+  background: var(--px-face);
+  box-shadow: 4px 4px 0 var(--px-ink);
+}
+.desk-menu button {
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-bottom: 1px dashed rgba(18, 11, 30, 0.14);
+  background: transparent;
+  color: var(--px-ink);
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.82rem * var(--px-type));
+  text-align: left;
+  cursor: pointer;
+}
+.desk-menu button:last-child { border-bottom: 0; }
+.desk-menu button:hover { background: var(--px-amber); }
+.desk-menu button:focus-visible { outline: 3px solid var(--px-ink); outline-offset: -3px; }
+
+/* The one honest meter on the desk: it is the windows that are open. */
+.tray-ram {
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.72rem * var(--px-type));
+  letter-spacing: 0.04em;
+  color: #454034;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The window grip ----------
+   A window can be widened, never narrowed: the grip is a single edge, and it
+   shows where to pull rather than a border on all four sides that cannot. */
+.win-grow {
+  position: absolute;
+  top: 2rem;
+  right: -5px;
+  bottom: 0.4rem;
+  width: 10px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.win-grow::after {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  background: repeating-linear-gradient(0deg, var(--px-ink) 0 2px, transparent 2px 5px);
+  opacity: 0.35;
+}
+.win-grow:hover::after,
+.win-grow:active::after { opacity: 0.75; }
+
+/* ---------- Reduced motion, in the ambience, not the joke ----------
+   The boot already skips; the clouds, the cursor and the confetti park too. The
+   deliberate motion — a window's steps, the savers — stays, because a reduced
+   setting is a request about comfort, not a switch that turns the site off. */
+@media (prefers-reduced-motion: reduce) {
+  .desk .cloud { animation: none; opacity: 0.6; }
+  .desk[data-pixel="8bit"] .conf { display: none; }
+  .desk[data-pixel="8bit"] .shybot-body { animation: none; }
+  .desk[data-pixel="8bit"] .px-cursor svg { transition: none; }
+}

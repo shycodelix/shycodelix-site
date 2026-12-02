@@ -553,6 +553,8 @@ export default function Desktop() {
   const [clockMode, setClockMode] = useState(0);
   // Where a dragged window would land, so the drop is never a surprise.
   const [zone, setZone] = useState("");
+  // The wallpaper's menu: where it was opened, or null.
+  const [menu, setMenu] = useState(null);
   const [night, setNight] = useState(false);
   const [toast, setToast] = useState("");
   const [conf, setConf] = useState([]);
@@ -568,6 +570,7 @@ export default function Desktop() {
   const [bin, setBin] = useState([]);
   const z = useRef(10);
   const drag = useRef(null);
+  const grow = useRef(null);
   const ac = useRef(null);
   const wall = useRef(null);
   const winRefs = useRef({});
@@ -887,6 +890,14 @@ export default function Desktop() {
         if (!e.repeat) startBoss();
         return;
       }
+      // The desktop menu closes on Esc, like every menu on this desk.
+      if (menu) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setMenu(null);
+        }
+        return;
+      }
       const target = e.target;
       const editing = target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']");
       if (e.ctrlKey && e.altKey && !e.metaKey && (e.key === "Delete" || e.key === "Backspace" || e.key.toLowerCase() === "b")) {
@@ -941,7 +952,7 @@ export default function Desktop() {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [activate, beep, bsod, close, cycle, open, restart, startBoss, startOpen, trayOpen]);
+  }, [activate, beep, bsod, close, cycle, menu, open, restart, startBoss, startOpen, trayOpen]);
 
   // The Start menu is a menu, so the keyboard enters it and comes back to the button.
   const wasStartOpen = useRef(false);
@@ -998,6 +1009,30 @@ export default function Desktop() {
     patch(d.id, { snap: null });
   }
 
+  // A window can be widened, never narrowed: every body in here was designed at
+  // its own width, and a window dragged narrower than that is a layout that
+  // falls apart rather than a window that resizes. Growing only is the honest
+  // half of resizing, and it is the half that cannot break a card.
+  function startGrow(e, w) {
+    if (window.innerWidth < 700) return;
+    e.stopPropagation();
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    grow.current = { id: w.id, from: e.clientX, start: (w.size && w.size.w) || DEFS[w.id].w };
+  }
+
+  function moveGrow(e) {
+    const g = grow.current;
+    if (!g) return;
+    const base = DEFS[g.id].w;
+    const width = Math.max(base, Math.min(window.innerWidth - 40, g.start + (e.clientX - g.from)));
+    patch(g.id, { size: { w: Math.round(width) } });
+  }
+
+  function endGrow() {
+    grow.current = null;
+  }
+
   function parallax(e) {
     if (!wall.current) return;
     const nx = (e.clientX / window.innerWidth - 0.5) * -16;
@@ -1007,6 +1042,10 @@ export default function Desktop() {
 
   // The window on top, so the desktop buddy can react to what was just opened.
   const topWin = wins.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0]?.id || "";
+  // The memory meter is the one honest readout on this desk: it is the windows
+  // that are open, not a number invented to look busy.
+  const openCount = wins.filter((w) => !w.out && !w.hid).length;
+  const ram = Math.min(97, 34 + openCount * 6);
   const ctx = { open, close, say, party, celebrate, beep, wins, sound, boss: startBoss, saver: startSaver, bins: bin, restore };
 
   // Esc from anywhere inside a window closes it; this keeps that true while focus is in the frame.
@@ -1034,6 +1073,18 @@ export default function Desktop() {
       onClick={(e) => {
         if (!e.target.closest(".start,.startbtn")) setStartOpen(false);
         if (!e.target.closest(".tray")) setTrayOpen(false);
+        if (!e.target.closest(".desk-menu")) setMenu(null);
+      }}
+      onContextMenu={(e) => {
+        // XP's whole personality was on the right mouse button, and the desk had
+        // nothing there. It opens on the wallpaper, not on a window: a window
+        // keeps the menu its own controls already have.
+        if (!e.target.closest(".wall")) return;
+        e.preventDefault();
+        setMenu({
+          x: Math.min(e.clientX, Math.max(8, window.innerWidth - 200)),
+          y: Math.min(e.clientY, Math.max(8, window.innerHeight - 210)),
+        });
       }}
       onDoubleClick={(e) => {
         // Double-clicking the wallpaper minimises every window, the gesture XP
@@ -1047,6 +1098,34 @@ export default function Desktop() {
     >
       <Wallpaper night={night} variant={wallpaper} innerRef={wall} />
       {zone && <div className="snap-zone" data-zone={zone} aria-hidden="true" />}
+      {menu && (
+        <div className="desk-menu" role="menu" aria-label="Desktop menu" style={{ left: menu.x, top: menu.y }}>
+          <button type="button" role="menuitem" onClick={() => { setMenu(null); setTrayOpen(true); }}>Display</button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenu(null);
+              setWallpaper((current) => WALLPAPERS[(WALLPAPERS.indexOf(current) + 1) % WALLPAPERS.length]);
+            }}
+          >
+            Change wallpaper
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenu(null);
+              setWins((ws) => ws.map((w) => (w.out ? w : { ...w, hid: true })));
+              say("Show desktop. The wallpaper is the only window now.");
+            }}
+          >
+            Show desktop
+          </button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(null); open("calendar"); }}>Calendar</button>
+          <button type="button" role="menuitem" onClick={() => setMenu(null)}>Cancel</button>
+        </div>
+      )}
       <h1 className="sr-only">shycodelix — streamer, editor and content creator</h1>
 
       {[[8, 5, 90, 0], [22, 3, 130, -40], [40, 6, 160, -90], [62, 4, 110, -20], [76, 3, 140, -60]].map(([t, s, d, dl], i) => (
@@ -1078,7 +1157,7 @@ export default function Desktop() {
           <div
             key={w.id}
             className={`win ${w.id === "avante" ? "avante" : ""} ${w.id === "term" ? "termwin" : ""} ${w.max ? "max" : ""} ${w.snap === "l" ? "snap-l" : ""} ${w.snap === "r" ? "snap-r" : ""} ${w.hid ? "hid" : ""} ${w.min ? "min" : ""} ${w.out ? "out" : ""}`}
-            style={{ left: w.x, top: w.y, width: d.w, zIndex: w.z }}
+            style={{ left: w.x, top: w.y, width: (w.size && w.size.w) || d.w, zIndex: w.z }}
             onPointerDown={() => focus(w.id)}
             role="dialog"
             aria-modal="false"
@@ -1114,6 +1193,17 @@ export default function Desktop() {
               </div>
             </div>
             <div className="wbody" data-lenis-prevent><Body {...ctx} /></div>
+            {/* Growing only: the grip is on the right edge because that is the
+                edge that cannot break a body designed at this width. */}
+            <span
+              className="win-grow"
+              aria-hidden="true"
+              title="Drag right to widen the window"
+              onPointerDown={(e) => startGrow(e, w)}
+              onPointerMove={moveGrow}
+              onPointerUp={endGrow}
+              onPointerCancel={endGrow}
+            />
           </div>
         );
       })}
@@ -1209,6 +1299,9 @@ export default function Desktop() {
           </button>
           <div className="tray-panel" id="tray-panel">
             <a className="mail" href={MAIL_WORK}>Hire me</a>
+            {/* RAM follows the windows that are open, because that is the one
+                thing a machine's memory meter is honest about. */}
+            <span className="tray-ram" title="Windows open, roughly">{ram}% RAM</span>
             <button type="button" onClick={() => { setSound((v) => !v); if (!sound) say("Sound on. Sorry in advance."); }} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
             <button
               type="button"

@@ -65,7 +65,11 @@ export default function ToolGen({ say, beep }) {
 
   useEffect(() => {
     if (phase !== "live") return undefined;
-    const tick = setInterval(() => setLeft((value) => Math.max(0, value - 1)), 1000);
+    const tick = setInterval(() => {
+      // A focus timer should not spend the focus of a tab that is hidden.
+      if (document.hidden) return;
+      setLeft((value) => Math.max(0, value - 1));
+    }, 1000);
     return () => clearInterval(tick);
   }, [phase]);
 

@@ -312,6 +312,10 @@ export default function CreatorRoom() {
     return () => clearInterval(t);
   }, []);
 
+  // Which scene the monitor opens on is the hour it is: the room already reads
+  // the night for its window copy, and the monitor should agree with it.
+  const isNight = clock ? clock.getHours() >= 19 || clock.getHours() < 6 : false;
+
   const open = (id, quip, e) => {
     // "monitor" has no panel of its own: it is the door to the old OS.
     if (id === "monitor") {
@@ -441,7 +445,7 @@ export default function CreatorRoom() {
           </button>
 
           <div className="monitor-wrap">
-            <LiveMonitor say={say} onBoot={boot} />
+            <LiveMonitor say={say} onBoot={boot} night={isNight} />
             <Link className="monitor-boot" href="/os/desktop">Boot shycodelix OS</Link>
             <p className="room-live-time" role="status">
               {clock ? `${String(clock.getHours()).padStart(2, "0")}:${String(clock.getMinutes()).padStart(2, "0")} in Cebu` : "Cebu time"}
@@ -477,7 +481,7 @@ export default function CreatorRoom() {
       {flat ? (
         <div className="room-flat">
           <div className="monitor-wrap room-flat-monitor">
-            <LiveMonitor say={say} onBoot={boot} />
+            <LiveMonitor say={say} onBoot={boot} night={isNight} />
           </div>
           <Link className="room-flat-boot" href="/os/desktop">Boot shycodelix OS</Link>
           <div className="room-flat-list" role="group" aria-label="Room props">

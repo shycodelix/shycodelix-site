@@ -30,8 +30,13 @@ const CHAT = [
   ["gg_no_re", "aim trainer high score attempt"],
 ];
 
-export default function LiveMonitor({ say, onBoot }) {
+export default function LiveMonitor({ say, onBoot, night = false }) {
   const [scene, setScene] = useState(0);
+  // The monitor follows the clock it is standing on: in the evening it opens on
+  // the ending scene, and after that it cuts on its own as a monitor would.
+  useEffect(() => {
+    setScene(night ? 2 : 0);
+  }, [night]);
   const [mood, setMood] = useState("idle");
   const [blink, setBlink] = useState(false);
   const [chat, setChat] = useState(CHAT.slice(0, 4));

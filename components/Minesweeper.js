@@ -89,7 +89,12 @@ export default function Minesweeper({ celebrate, say, beep }) {
 
   useEffect(() => {
     if (status !== "playing") return undefined;
-    const id = setInterval(() => setTime((value) => Math.min(999, value + 1)), 1000);
+    const id = setInterval(() => {
+      // A hidden tab is not a minute of play: a timer that counts it is a timer
+      // that punishes a visitor for taking a call.
+      if (document.hidden) return;
+      setTime((value) => Math.min(999, value + 1));
+    }, 1000);
     return () => clearInterval(id);
   }, [status]);
 
