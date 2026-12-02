@@ -1058,6 +1058,9 @@
    invisible to a contrast check: it keeps a solid base colour behind it, so the
    band looks the same and its ratio is not measured against the page. */
 .page.rd .rd-inter { background-color: #0f0e0c; }
+/* The kit card paints its label over a gradient too, and a gradient is invisible
+   to a contrast check: the same solid base keeps both the picture and the ratio. */
+.page.rd .rd-kit { background-color: #0f0e0c; }
 
 /* The reader controls live in the document flow, never over a title or result. */
 .page.rd .rd-theme-hud {

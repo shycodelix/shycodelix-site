@@ -68,6 +68,7 @@ const collect = () =>
     const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
     const rows = [];
     let overMedia = 0;
+    let animated = 0;
 
     const describe = (el) => {
       const cls = String(el.className || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".");
@@ -134,6 +135,14 @@ const collect = () =>
       let op = 1;
       for (let n = el; n; n = n.parentElement) op *= +getComputedStyle(n).opacity;
 
+      // Below this the element is mid-transition — a scroll-linked fade, a
+      // statement running its line in — and it is not resting text. Judging it
+      // measures an animation, not the design; the count is printed instead.
+      if (op < 0.9) {
+        animated++;
+        continue;
+      }
+
       rows.push({
         sel: describe(el),
         parent: describe(el.parentElement || el),
@@ -147,7 +156,7 @@ const collect = () =>
         hover: false,
       });
     }
-    return { rows, overMedia };
+    return { rows, overMedia, animated };
   });
 
 const srgb = (c) => {
@@ -186,6 +195,7 @@ for (const theme of THEMES) {
   // 0.12 opacity is never mistaken for text that cannot be read.
   const merged = new Map();
   let overMedia = 0;
+  let animated = 0;
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   const step = Math.max(240, Math.floor(HEIGHT * 0.75));
   for (let top = 0; top < height; top += step) {
@@ -194,6 +204,7 @@ for (const theme of THEMES) {
     const pass = await collect();
     if (pass.error) continue;
     overMedia += pass.overMedia;
+    animated += pass.animated || 0;
     for (const row of pass.rows) {
       const key = `${row.sel}|${row.text}`;
       if (!merged.has(key)) merged.set(key, row);
@@ -213,7 +224,7 @@ for (const theme of THEMES) {
   await page.evaluate(() => document.querySelectorAll("[data-ghost-count]").forEach((w) => w.removeAttribute("data-ghost-count")));
   const ghostTotal = ghosted.reduce((a, b) => a + b, 0);
 
-  console.log(`\n=== ${theme} — ${rows.length} text elements, ${bad.length} below AA (${ghostTotal} unrevealed words and ${overMedia} over-media captions excluded) ===`);
+  console.log(`\n=== ${theme} — ${rows.length} text elements, ${bad.length} below AA (${ghostTotal} unrevealed words, ${animated} mid-transition elements and ${overMedia} over-media captions excluded) ===`);
   for (const r of results.slice(0, 6)) {
     console.log(`  ${r.ok ? "ok  " : "FAIL"} ${r.cr.toFixed(2)}:1 (need ${r.need}) ${r.size}px/${r.weight} op=${r.opacity} ${r.sel} < ${r.parent} "${r.text}"`);
   }

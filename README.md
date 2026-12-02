@@ -190,7 +190,9 @@ Two oranges, and they are not interchangeable.
 Two measurement rules the audit needs, and both are about not believing a number that is not about contrast:
 
 - **Measure in place.** A scroll-linked reveal leaves most of a page at 0.12 opacity, so the audit walks the page a screen at a time and judges each element from the step where it is on screen. Measuring the whole document at one scroll position reported every reveal as 1.0–1.4:1.
-- **A gradient is not a colour.** A scrim (`linear-gradient(rgba(0,0,0,0.6), transparent)`) is invisible to a background walk, so copy over one is measured against the page and looks like fiction. Any band that paints text over a gradient keeps a solid `background-color` behind it — `.rd-inter` does — and masked text (`background-clip: text`) is skipped rather than measured as transparent.
+- **A gradient is not a colour.** A scrim (`linear-gradient(rgba(0,0,0,0.6), transparent)`) is invisible to a background walk, so copy over one is measured against the page and looks like fiction. Any band that paints text over a gradient keeps a solid `background-color` behind it — `.rd-inter` and the lab's `.rd-kit` do — and masked text (`background-clip: text`) is skipped rather than measured as transparent.
+- **A transition is not resting text.** Anything below 0.9 effective opacity is mid-animation — the hero's 0.6 intro fade, a statement running its line in — so it is counted and skipped rather than failed. What is left is text a visitor reads at rest.
+- **A bar that carries links is solid.** The rail's 76% wash of the paper over a photograph is a mid-grey bar, and dark ink on it measured 1.75:1; it is a solid `var(--rd-paper)` with a hairline now, so its links read at every scroll position rather than only over white.
 
 
 

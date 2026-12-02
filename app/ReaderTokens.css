@@ -67,7 +67,10 @@
   min-height: var(--rd-nav-height);
   padding: env(safe-area-inset-top, 0px) max(1rem, env(safe-area-inset-right, 0px)) 0 max(1rem, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--rd-line);
-  background: color-mix(in oklab, var(--rd-paper) 76%, transparent);
+  /* Solid, not translucent: a 76% wash of the paper over a photograph is a
+     mid-grey bar, and the rail's ink is then dark on dark. A bar that carries
+     links has to carry them at every scroll position, not only over white. */
+  background: var(--rd-paper, var(--rd-reader-bg, #fff));
   color: var(--rd-text);
   backdrop-filter: blur(16px) saturate(150%);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
