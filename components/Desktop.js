@@ -1033,6 +1033,15 @@ export default function Desktop() {
     grow.current = null;
   }
 
+  // The keyboard half of the same grip: a window that can be widened by dragging
+  // can be widened with the keyboard, or the grip is a pointer-only control.
+  function widen(w, delta) {
+    const base = DEFS[w.id].w;
+    const current = (w.size && w.size.w) || base;
+    const width = Math.max(base, Math.min(window.innerWidth - 40, current + delta));
+    patch(w.id, { size: { w: Math.round(width) } });
+  }
+
   function parallax(e) {
     if (!wall.current) return;
     const nx = (e.clientX / window.innerWidth - 0.5) * -16;
@@ -1052,7 +1061,9 @@ export default function Desktop() {
   const frameKeys = (e, w) => {
     if (e.key === "Escape") { e.stopPropagation(); close(w.id); return; }
     const step = e.shiftKey ? 64 : 16;
-    if (e.key === "ArrowLeft") { e.preventDefault(); nudge(w.id, -step, 0); }
+    if (e.key === "+" || e.key === "=") { e.preventDefault(); widen(w, 32); }
+    else if (e.key === "-" || e.key === "_") { e.preventDefault(); widen(w, -32); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); nudge(w.id, -step, 0); }
     else if (e.key === "ArrowRight") { e.preventDefault(); nudge(w.id, step, 0); }
     else if (e.key === "ArrowUp") { e.preventDefault(); nudge(w.id, 0, -step); }
     else if (e.key === "ArrowDown") { e.preventDefault(); nudge(w.id, 0, step); }
@@ -1171,7 +1182,7 @@ export default function Desktop() {
               tabIndex={0}
               role="group"
               aria-label={`${d.title} window — arrow keys move it, Esc closes it`}
-              title="Double-click to maximise · Arrows move · Shift+Arrows jump · Esc closes · Alt+Tab switches windows"
+              title="Double-click to maximise · Arrows move · Shift+Arrows jump · + and − resize · Esc closes · Alt+Tab switches"
               onKeyDown={(e) => frameKeys(e, w)}
               onDoubleClick={(e) => {
                 // Every desktop since 1995 maximised a window on a title-bar

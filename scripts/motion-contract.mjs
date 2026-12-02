@@ -54,6 +54,17 @@ try {
   const back = await keys.evaluate(() => document.activeElement.classList.contains("startbtn"));
   check("closing the boss key gives focus back", back);
 
+  // The work filter is a place: a shared `?discipline=` link must actually
+  // filter the list, not just arrive at it.
+  const work = await browser.newPage();
+  await work.goto(`${base}/work/`, { waitUntil: "domcontentloaded" });
+  await work.waitForTimeout(500);
+  const all = await work.evaluate(() => document.querySelectorAll(".cs-index-item").length);
+  await work.goto(`${base}/work/?discipline=Production`, { waitUntil: "domcontentloaded" });
+  await work.waitForTimeout(500);
+  const filtered = await work.evaluate(() => document.querySelectorAll(".cs-index-item").length);
+  check("the work filter reads the address", filtered > 0 && filtered < all, `${filtered} of ${all} shown`);
+
   // A control with no accessible name is a control a screen reader calls
   // "button": it is the one failure a contrast sweep cannot see.
   for (const [name, page] of [["desktop", keys], ["reader", reader]]) {

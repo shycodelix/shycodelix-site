@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { clips } from "../app/videos";
 
 /* ---------------------------------------------------------------------------
@@ -27,6 +27,22 @@ export default function Calendar() {
   const monthClips = useMemo(() => clips.filter((clip) => clip.month === label), [label]);
   const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
 
+  // One step for the two buttons and the two keys: a calendar that can only be
+  // turned by clicking one of two arrows is a calendar with one hand tied.
+  const step = (delta) => setCursor((date) => new Date(date.getFullYear(), date.getMonth() + delta, 1));
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      step(event.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <div className="px-game cal">
       <div className="specs-head">
@@ -36,11 +52,11 @@ export default function Calendar() {
       </div>
 
       <div className="cal-head">
-        <button type="button" className="px-btn" aria-label="Previous month" onClick={() => setCursor(new Date(year, month - 1, 1))}>
+        <button type="button" className="px-btn" aria-label="Previous month" onClick={() => step(-1)}>
           &lsaquo;
         </button>
         <p className="cal-month" aria-live="polite">{LONG[month]} {year}</p>
-        <button type="button" className="px-btn" aria-label="Next month" onClick={() => setCursor(new Date(year, month + 1, 1))}>
+        <button type="button" className="px-btn" aria-label="Next month" onClick={() => step(1)}>
           &rsaquo;
         </button>
       </div>
