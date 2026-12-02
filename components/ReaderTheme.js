@@ -69,6 +69,41 @@ const THEMES = {
 
 /** The floating HUD: reading surface and text size. Section navigation lives
  *  in the fixed top rail, so it is not duplicated here. */
+// One remembered display choice: the surface, the text size and the field
+// together. They used to be three keys, so a reader who changed one of them came
+// back to a page from one day and a ground from another. This is one record,
+// rewritten whenever any of the three changes.
+const DISPLAY_KEY = "rd-display-v1";
+const DISPLAY_OLD = ["rd-theme-v2", "rd-size", "rd-field"];
+
+function readDisplay() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(DISPLAY_KEY) || "null");
+    if (stored && typeof stored === "object") {
+      return {
+        theme: THEMES[stored.theme] ? stored.theme : null,
+        size: stored.size === "minus" || stored.size === "plus" ? stored.size : "default",
+        field: stored.field === "quiet" ? "quiet" : "full",
+      };
+    }
+    // A reader from before the record existed: take the three old keys once, write
+    // the record, and drop them, so the next visit is wholly restored.
+    const theme = localStorage.getItem("rd-theme-v2");
+    const size = localStorage.getItem("rd-size");
+    const field = localStorage.getItem("rd-field");
+    const migrated = {
+      theme: THEMES[theme] ? theme : null,
+      size: size === "minus" || size === "plus" ? size : "default",
+      field: field === "quiet" ? "quiet" : "full",
+    };
+    localStorage.setItem(DISPLAY_KEY, JSON.stringify(migrated));
+    DISPLAY_OLD.forEach((key) => localStorage.removeItem(key));
+    return migrated;
+  } catch {
+    return null;
+  }
+}
+
 export default function ReaderTheme() {
   const [theme, setTheme] = useState("light");
   const [size, setSize] = useState("default");
@@ -77,16 +112,11 @@ export default function ReaderTheme() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("rd-theme-v2");
-      if (stored && THEMES[stored]) setTheme(stored);
-      const sizeStored = localStorage.getItem("rd-size");
-      if (sizeStored === "minus" || sizeStored === "plus" || sizeStored === "default") {
-        setSize(sizeStored);
-      }
-      const fieldStored = localStorage.getItem("rd-field");
-      if (fieldStored === "quiet" || fieldStored === "full") setField(fieldStored);
-    } catch {}
+    const stored = readDisplay();
+    if (!stored) return;
+    if (stored.theme) setTheme(stored.theme);
+    setSize(stored.size);
+    setField(stored.field);
   }, []);
 
   // Apply data-rd-theme (surface), data-size (text scale) and data-rd-field
@@ -121,9 +151,7 @@ export default function ReaderTheme() {
 
   useEffect(() => {
     try {
-      localStorage.setItem("rd-theme-v2", theme);
-      localStorage.setItem("rd-size", size);
-      localStorage.setItem("rd-field", field);
+      localStorage.setItem(DISPLAY_KEY, JSON.stringify({ theme, size, field }));
     } catch {}
   }, [theme, size, field]);
 
