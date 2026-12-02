@@ -1071,3 +1071,19 @@ body { -webkit-tap-highlight-color: rgba(255, 122, 26, 0.22); }
 @media (prefers-reduced-motion: reduce) {
   .bsod { animation: none; }
 }
+
+
+/* ---------------------------------------------------------------------------
+   Selection
+   One colour per surface instead of the browser's blue: the reader takes a tint
+   of its own accent, the desktop takes its amber, and the ink stays the ink of
+   the surface so a selected line is still readable.
+   --------------------------------------------------------------------------- */
+.page.rd ::selection {
+  background: color-mix(in oklab, var(--rd-accent-fill, var(--rd-accent)) 24%, transparent);
+  color: var(--rd-ink);
+}
+.desk[data-pixel="8bit"] ::selection {
+  background: var(--px-amber);
+  color: var(--px-ink);
+}

@@ -987,8 +987,15 @@ export default function Desktop() {
               tabIndex={0}
               role="group"
               aria-label={`${d.title} window — arrow keys move it, Esc closes it`}
-              title="Arrows move · Shift+Arrows jump · Esc closes · Alt+Tab switches windows"
+              title="Double-click to maximise · Arrows move · Shift+Arrows jump · Esc closes · Alt+Tab switches windows"
               onKeyDown={(e) => frameKeys(e, w)}
+              onDoubleClick={(e) => {
+                // Every desktop since 1995 maximised a window on a title-bar
+                // double-click. The window buttons keep their own clicks.
+                if (e.target.closest("button")) return;
+                beep(440);
+                patch(w.id, { max: !w.max, snap: null });
+              }}
               onPointerDown={(e) => startDrag(e, w)}
               onPointerMove={moveDrag}
               onPointerUp={endDrag}
@@ -1017,6 +1024,11 @@ export default function Desktop() {
           <Link href="/links">Links page</Link>
           <Link href="/">Reader mode</Link>
           <button type="button" onClick={() => open("error")}>Shut Down&hellip;</button>
+          {/* The shortcuts exist, and the menu is where a visitor looks for
+              them: they used to be spread across aria-labels and titles. */}
+          <p className="start-keys">
+            Esc closes · Alt+Tab switches · Alt+1–9 jumps · F1 Clippy · F9 look busy
+          </p>
         </div>
       )}
 

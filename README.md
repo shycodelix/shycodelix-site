@@ -42,6 +42,8 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 - **Arcade accessibility** — a canvas is invisible to a screen reader, so each game also says what happened in a polite live region (score milestones, a life lost, a level cleared, a solved minefield, the final score) and has its own `Pause` / `Resume` button.
 - **Mobile budget** — the reader mounts roughly a dozen ScrollTriggers and a full-viewport grain pass. On a phone the field draws 26 streaks and 12 constellation nodes instead of 54 and 18, `ScrollTrigger` ignores the address-bar resize (`ignoreMobileResize`), and the canvas stops while the tab is hidden. The motion is unchanged; only the work behind it is.
 
+- **The monitor in the lab** — the reader's `03 lab` shows the creator room's monitor live: three scenes cutting on their own clock, the model talking with the chat rail, and the scene's own caption. The room stays one click away, because inlining the room itself would put a full-viewport surface with its own scroll model and keyboard contract inside the reader (`components/LabMonitor.js`, `app/LabMonitor.css`).
+- **A title bar maximises on a double-click**, like every desktop since 1995; the Start menu ends with the shell's keyboard shortcuts instead of leaving them in `aria-label`s.
 - **Avante.exe** — the organisation, what it does, how it works, and where it's going.
 - **Media Player** — 63 clips from the edits archive, grouped by month, played through Drive's preview embed. Nothing is bundled into the repo.
 - **cmd.exe** — a working terminal: `help`, `open avante`, `neofetch`, `sudo hire-me`, and history.

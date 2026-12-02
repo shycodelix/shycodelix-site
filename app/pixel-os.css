@@ -1502,3 +1502,17 @@ html.has-cursor .px-cursor { display: none !important; }
 @media (max-width: 520px) {
   .grass-keys { grid-template-columns: 1fr; }
 }
+
+
+/* ---------- The shortcut line in the Start menu ----------
+   The keyboard shortcuts are the shell's best hidden feature, so the menu ends
+   with the list of them rather than leaving them in aria-labels. */
+.desk[data-pixel="8bit"] .start .start-keys {
+  margin: 0.4rem 0 0;
+  padding: 0.35rem 0 0;
+  border-top: 1px dashed rgba(18, 11, 30, 0.16);
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.72rem * var(--px-type));
+  line-height: 1.55;
+  color: #454034;
+}

@@ -18,6 +18,7 @@ import ReaderDisciplines from "../components/ReaderDisciplines";
 import ReaderMotionConfig from "../components/ReaderMotionConfig";
 import ReaderKinetic from "../components/ReaderKinetic";
 import ReaderPalette from "../components/ReaderPalette";
+import LabMonitor from "../components/LabMonitor";
 import ReaderSfx from "../components/ReaderSfx";
 import ReaderMagnetic from "../components/ReaderMagnetic";
 import HeaderLoop from "../components/HeaderLoop";
@@ -44,6 +45,7 @@ import "./ReaderTokens.css";
 import "./ReaderPolish.css";
 import "./ReaderKinetic.css";
 import "./ReaderPalette.css";
+import "./LabMonitor.css";
 import { profile, lookingFor, capabilities, roles, achievements, experience, photos, avante, avanteMail, sensitivity, sensitivityNote, gear, valorant } from "./data";
 
 const jsonLd = {
@@ -425,6 +427,11 @@ export default function Profile() {
           <p className="rd-lab-copy">
             A hands-on side of the portfolio: stream scenes, a talking model, live chat and an aim trainer in a working creator room. The monitor opens its own Windows XP-style desktop.
           </p>
+          {/* The room's monitor, live, without the room. The room keeps its own
+              route: it is a full-viewport surface with its own scroll model and
+              keyboard contract, so inlining it here would put a second one
+              inside the reader. */}
+          <LabMonitor />
           <div className="rd-lab-links">
             <Link href="/os" prefetch={false}>
               <b>Content Creator Room</b>
