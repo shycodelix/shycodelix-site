@@ -27,6 +27,9 @@ const DEFS = [
   { id: "sound", title: "Heard it", note: "Turned the reader's interface sound on." },
 ];
 
+/** How many there are, without reading storage: the count is fixed. */
+export const TOTAL = DEFS.length;
+
 // A window id that is a secret. Everything else in the Start menu is content.
 const WINDOW_FOR = {
   specs: "rig",

@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { unlock } from "./achievements";
+import { TOTAL, foundCount, unlock } from "./achievements";
 
 /* ---------------------------------------------------------------------------
    The reader's command palette.
@@ -181,6 +181,11 @@ export default function ReaderPalette() {
 
   const index = Math.min(active, Math.max(0, items.length - 1));
 
+  // How many of the thirteen have been found, read once per opening. The
+  // desktop is the only other place that lists them, so without this a reader
+  // had to leave the page to learn there was something left to find.
+  const secrets = useMemo(() => (open ? foundCount() : 0), [open]);
+
   const run = (item) => {
     if (!item) return;
     item.run();
@@ -240,7 +245,10 @@ export default function ReaderPalette() {
           ))}
           {!items.length && <li className="rd-palette-empty">Nothing matches “{query}”.</li>}
         </ul>
-        <p className="rd-palette-foot">↑ ↓ to move · Enter to run · Esc to close</p>
+        <p className="rd-palette-foot">
+          ↑ ↓ to move · Enter to run · Esc to close
+          {secrets > 0 && ` · ${secrets} of ${TOTAL} secrets found`}
+        </p>
       </div>
     </div>
   );
