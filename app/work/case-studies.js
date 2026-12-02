@@ -64,6 +64,21 @@ export const caseStudies = {
           "The night racer was removed rather than left half-working, and the links to it with it. The export check now crawls every internal link, which is the check that would have caught the dead one.",
         ],
       },
+      {
+        n: "05",
+        h: "Notes for whoever picks it up",
+        p: [
+          "The repository keeps a handover note beside its README, and this page is where it is linked from. A site that documents itself has to say where the work stopped as well as what is finished: what is written but not committed, what has not been checked, and what a test found after it was written.",
+          "It is written for the next person rather than for a visitor, so it is short, plain and unflattering. The README explains how the site works; the handover explains what it does not know yet.",
+        ],
+      },
+    ],
+    assets: [
+      {
+        label: "The handover notes",
+        href: "https://github.com/shycodelix/shycodelix-site/blob/main/HANDOVER.md",
+        note: "Where the work stopped, what is uncommitted and why, and what has not been verified.",
+      },
     ],
     verify: {
       label: "The repository",

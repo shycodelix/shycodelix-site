@@ -4,6 +4,8 @@ The reader is the front door: `/` is the editorial, hiring-first version of the 
 
 Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical host; still mirrored at [shycodelix.vercel.app](https://shycodelix.vercel.app)
 
+`HANDOVER.md` sits beside this README: where the work stopped, what is uncommitted and why, and what has not been verified. It is linked from the foot of the site's own case study (`/work/shycodelix-site`, in "Source material"). This README explains how the site works; that file explains what it does not know yet.
+
 ## Routes
 
 | Route | What it is |
@@ -135,7 +137,7 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request, in two jobs:
+`.github/workflows/ci.yml` runs on every push and pull request, in three jobs:
 
 - **Build the export** — `npm ci && npm run build`, then `scripts/check-export.mjs`, which reads every HTML file in `out` and fails if any `/_next/static/…` it references is missing. That is the one failure a build alone passes: the page arrives from one build and asks for a chunk from another, which is exactly how the Vercel mirror once showed Next's "Application error". The export is uploaded as an artifact (3 days).
 - **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs` (the same folder-per-route URLs the static hosts serve), installs Playwright's Chromium, and runs the three sweeps: `contrast-audit`, `zone-text-contrast` and `caption-contrast`. Each exits non-zero on a failure, so a legibility regression fails the push.
