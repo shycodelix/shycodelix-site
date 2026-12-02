@@ -28,6 +28,7 @@ import ReaderHeroMotion from "../components/ReaderHeroMotion";
 import ReaderMotionTitle from "../components/ReaderMotionTitle";
 import ReaderStatement from "../components/ReaderStatement";
 import ReaderFooterMark from "../components/ReaderFooterMark";
+import { READER_TABS } from "../components/readerTabs";
 import Wordmark from "../components/Wordmark";
 import "./v2-reader.css";
 import "./work/case-study.css";
@@ -95,6 +96,18 @@ export default function Profile() {
       <ReaderMotionConfig />
       <ReaderKinetic />
       <h1 className="sr-only">shycodelix — operations, production, content</h1>
+
+      {/* The rail is hidden on paper, so the printed CV states its index here
+          instead of losing it: the same three destinations the rail carries,
+          from the same list. Hidden on screen. */}
+      <nav className="rd-print-index" aria-label="Sections">
+        <span className="rd-mono">Sections</span>
+        {READER_TABS.map((item) => (
+          <a key={item.id} href={`#${item.id}`}>
+            <b>{item.index}</b> {item.label}
+          </a>
+        ))}
+      </nav>
 
       {/* The corner dock overlays the opening viewport without consuming space;
           this landmark therefore starts at the hero and remains the skip target. */}

@@ -52,6 +52,7 @@ Everything hangs off `app/data.js`:
 - `lookingFor` — the four fields in the reader summary card.
 - `achievements` / `experience` / `capabilities` — the record.
 - `photos` — the reader career strip. `archive` — the photo folder, in two tabs: `me` and `team`. Add a file to `public/photos/archive/` and an entry here.
+- Printing: the rail is hidden on paper and a contents line takes its place, so a printed CV keeps the index. Records and headings are kept off page breaks with `break-inside: avoid`, and the sheet uses a 14mm margin (all in `app/ReaderTokens.css`).
 - `avante` — the org page: intro, `what`, `how`, `roadmap`, `facts`, socials.
 - `gear` / `sensitivity` / `valorant` — setup windows.
 

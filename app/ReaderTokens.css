@@ -319,11 +319,50 @@
   .page.rd .rd-rail-num { display: none; }
 }
 
+/* The printed index is the rail's stand-in: it exists only on paper. */
+.page.rd .rd-print-index { display: none; }
+
 @media print {
   .page.rd .rd-rail,
   .page.rd .rd-progress {
     display: none !important;
   }
+  .page.rd .rd-print-index {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.1rem;
+    align-items: baseline;
+    margin: 0 0 1.4rem;
+    padding: 0 clamp(1rem, 4vw, 2rem);
+    color: var(--rd-ink-soft);
+    font-family: var(--font-micro), monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .page.rd .rd-print-index b { color: var(--rd-ink); }
+  .page.rd .rd-print-index a { text-decoration: none; }
+  /* A record is never split across two sheets: one job, one result, one photo
+     caption, one fact row, one credit, one section plate. And a heading never
+     sits alone at the foot of a page. */
+  .page.rd .rd-job,
+  .page.rd .rd-shot,
+  .page.rd .rd-ach > li,
+  .page.rd .rd-facts > div,
+  .page.rd .rd-cap-row,
+  .page.rd .rd-credits li,
+  .page.rd .rd-case-index > li,
+  .page.rd .rd-lab-links > a {
+    break-inside: avoid;
+  }
+  .page.rd .rd-sec > h2,
+  .page.rd .rd-frames-head,
+  .page.rd .rd-cap-head,
+  .page.rd .rd-brands-head {
+    position: static;
+    break-after: avoid;
+  }
+  @page { margin: 14mm; }
   .page.rd .rd-hero-copy .rh-lines,
   .page.rd .rd-motion-title-text,
   .page.rd .rd-contact-lead,
