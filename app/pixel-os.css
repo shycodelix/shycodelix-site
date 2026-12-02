@@ -1018,6 +1018,14 @@ html.has-cursor .px-cursor { display: none !important; }
 .desk[data-pixel="8bit"][data-px-type="sm"] { --px-type: 0.9; }
 .desk[data-pixel="8bit"][data-px-type="lg"] { --px-type: 1.16; }
 
+/* A punchline set in the pixel face still sits on the one type scale: the three
+   joke dialogs carried an inline size each, which no stylesheet could scale. */
+.desk[data-pixel="8bit"] .px-note {
+  font-size: calc(0.82rem * var(--px-type));
+  line-height: 1.9;
+  letter-spacing: 0.02em;
+}
+
 /* ---------- Reading copy: DM Sans ---------- */
 .desk[data-pixel="8bit"] .wbody {
   font-family: var(--font-body), system-ui, sans-serif;
