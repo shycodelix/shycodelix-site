@@ -29,9 +29,16 @@ export default function ReaderSfx() {
     const targetOf = (event) =>
       event.target instanceof Element ? event.target.closest("a, button, summary") : null;
 
+    // A tick per control is right; a tick per control crossed on the way to it
+    // is a machine gun. Ninety milliseconds is under the hand's own resolution
+    // and over the pointerover storm of a dense list.
+    let lastTick = 0;
     const over = (event) => {
       if (!on() || event.pointerType !== "mouse") return;
       if (!targetOf(event)) return;
+      const now = performance.now();
+      if (now - lastTick < 90) return;
+      lastTick = now;
       ensure()?.tone({ freq: 1240, dur: 0.018, gain: 0.01, type: "square" });
     };
 

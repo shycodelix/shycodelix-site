@@ -304,6 +304,15 @@ export default function ReaderTheme() {
         </button>
       </div>
       </div>
+
+      {/* Every one of these changes has a static cue — a pressed button — but a
+          reader on a screen reader hears only the press it made. This is the
+          sentence: the whole state, said once, whenever any of it moves. */}
+      <p className="sr-only" aria-live="polite">
+        {t.label} surface,{" "}
+        {size === "plus" ? "larger text" : size === "minus" ? "smaller text" : "default text"},{" "}
+        {field === "quiet" ? "quiet field" : "full field"}, sound {sound ? "on" : "off"}
+      </p>
     </div>
   );
 }

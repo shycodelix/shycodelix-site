@@ -56,6 +56,7 @@ export default function ReaderPalette() {
   const [active, setActive] = useState(0);
   const [display, setDisplay] = useState({ theme: "light", size: "default", field: "full", sound: false });
   const input = useRef(null);
+  const list = useRef(null);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -105,6 +106,19 @@ export default function ReaderPalette() {
     const frame = requestAnimationFrame(() => input.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [open]);
+
+  // The arrows move the selection, so the selection has to stay in the window:
+  // a filtered list is taller than the panel more often than not. The row is
+  // found from the list itself, so this effect never reads state that is
+  // declared below it.
+  useEffect(() => {
+    if (!open) return;
+    const host = list.current;
+    if (!host) return;
+    const rows = host.querySelectorAll("button");
+    const row = rows[Math.min(active, Math.max(0, rows.length - 1))];
+    row?.scrollIntoView({ block: "nearest" });
+  }, [active, open, items]);
 
   const apply = (patch) => window.dispatchEvent(new CustomEvent("rd:display", { detail: patch }));
 
@@ -204,7 +218,7 @@ export default function ReaderPalette() {
           autoComplete="off"
           spellCheck="false"
         />
-        <ul className="rd-palette-list">
+        <ul className="rd-palette-list" ref={list}>
           {items.map((item, i) => (
             <li key={item.id}>
               <button
