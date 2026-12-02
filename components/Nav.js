@@ -57,6 +57,13 @@ export default function Nav() {
     syncReaderTab(tab);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The reader is one page with three chapters, so the title is the only place
+  // a bookmark is labelled: the chapter on screen names itself there.
+  useEffect(() => {
+    const item = READER_TABS.find((entry) => entry.id === tab);
+    if (item) document.title = `${item.hint} — shycodelix`;
+  }, [tab]);
+
   function go(event, id) {
     setTab(id);
     setReaderTab(id);

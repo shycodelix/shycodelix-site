@@ -58,6 +58,7 @@ if (!pages.length) {
 const missingChunks = new Map();
 const deadLinks = new Map();
 const doubleHeadings = new Map();
+const missingStructured = new Map();
 
 for (const page of pages) {
   const html = await readFile(page, "utf8");
@@ -77,6 +78,17 @@ for (const page of pages) {
 
   const headings = [...html.matchAll(HEADING)].length;
   if (headings > 1) doubleHeadings.set(at, headings);
+
+  // Every case study page carries its Article structured data; a page that lost
+  // it is a page a crawler reads as prose, with no headline and no year.
+  if (
+    at.startsWith("work/") &&
+    at !== "work/index.html" &&
+    !at.includes("/opengraph-image") &&
+    !html.includes("application/ld+json")
+  ) {
+    missingStructured.set(at, "application/ld+json");
+  }
 }
 
 // robots.txt and sitemap.xml are routes like any other now: an export that lost
@@ -87,8 +99,22 @@ for (const route of ["robots.txt", "sitemap.xml"]) {
   deadLinks.get(route).push(`/${route}`);
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size) {
-  console.log(`${pages.length} pages: every chunk, stylesheet and internal link resolves, and no page has two headings.`);
+// A sitemap entry that resolves to nothing is worse than no sitemap: a crawler
+// is told the page exists and handed a 404. Every <loc> is resolved to the file
+// that should serve it, on the same rule as every internal link.
+const sitemapFile = join(ROOT, "sitemap.xml");
+if (existsSync(sitemapFile)) {
+  const xml = await readFile(sitemapFile, "utf8");
+  for (const [, loc] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+    const path = loc.replace(/^https?:\/\/[^/]+/, "") || "/";
+    if (targetsOf(path).some((file) => existsSync(file))) continue;
+    if (!deadLinks.has("sitemap.xml")) deadLinks.set("sitemap.xml", []);
+    deadLinks.get("sitemap.xml").push(loc);
+  }
+}
+
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size) {
+  console.log(`${pages.length} pages: every chunk, stylesheet, internal link and sitemap entry resolves, one heading each, and every case study carries its Article.`);
   process.exit(0);
 }
 
@@ -111,6 +137,11 @@ if (deadLinks.size) {
 if (doubleHeadings.size) {
   console.error("These pages have more than one <h1>, so the landmark is ambiguous:");
   for (const [page, count] of doubleHeadings) console.error(`  ${page}: ${count}`);
+}
+
+if (missingStructured.size) {
+  console.error("These case studies have no Article structured data:");
+  for (const page of missingStructured.keys()) console.error(`  ${page}`);
 }
 
 process.exit(1);

@@ -30,6 +30,15 @@ try {
   });
   check("the reader's field canvas is drawn", field);
 
+  // robots.txt and sitemap.xml are the two files a crawler reads before any
+  // page, and neither is a page the sweeps ever open.
+  const robots = await browser.request.get(`${base}/robots.txt`);
+  check("robots.txt is served", robots.status() === 200, `got ${robots.status()}`);
+  const sitemap = await browser.request.get(`${base}/sitemap.xml`);
+  const xml = await sitemap.text();
+  check("sitemap.xml is served", sitemap.status() === 200, `got ${sitemap.status()}`);
+  check("the sitemap lists the case studies", xml.includes("/work/shycodelix-site"), "shycodelix-site is missing from the sitemap");
+
   const desktop = await browser.newPage({ reducedMotion: "reduce" });
   await desktop.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
   await desktop.waitForTimeout(700);
