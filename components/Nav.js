@@ -27,9 +27,18 @@ export default function Nav() {
 
   // Publish Lenis velocity for the atmosphere and pointer-responsive layers.
   // The reader scrolls vertically, so the shared drift bus carries [0, velocity].
+  // The same handle is published for the command palette, so a jump from the
+  // palette travels on the reader's one smooth-scroll engine rather than a
+  // second one mounted beside it.
   useEffect(() => {
-    if (!lenis || typeof window === "undefined") return;
-    return publishLenisVelocityOnScrollTick(() => [0, lenis.velocity]);
+    if (!lenis || typeof window === "undefined") return undefined;
+    window.__rdScrollTo = (id) =>
+      lenis.scrollTo("#" + id, { duration: READER_MOTION.navigation.aboutScroll });
+    const stop = publishLenisVelocityOnScrollTick(() => [0, lenis.velocity]);
+    return () => {
+      delete window.__rdScrollTo;
+      stop();
+    };
   }, [lenis]);
 
   useEffect(() => {

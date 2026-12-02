@@ -69,6 +69,28 @@ export default function ReaderField() {
     const lowCtx = low.getContext("2d");
     if (!lowCtx) return;
 
+    // Grain: three noise tiles, generated once and cycled a few frames apart, so
+    // the field has a texture instead of the soft-focus look a pure gradient
+    // gives. Nothing is regenerated per frame.
+    const makeGrain = (size = 128) => {
+      const tile = document.createElement("canvas");
+      tile.width = size;
+      tile.height = size;
+      const tileCtx = tile.getContext("2d");
+      if (!tileCtx) return tile;
+      const image = tileCtx.createImageData(size, size);
+      for (let i = 0; i < image.data.length; i += 4) {
+        const v = Math.random() * 255;
+        image.data[i] = v;
+        image.data[i + 1] = v;
+        image.data[i + 2] = v;
+        image.data[i + 3] = 255;
+      }
+      tileCtx.putImageData(image, 0, 0);
+      return tile;
+    };
+    const grainPatterns = [makeGrain(), makeGrain(), makeGrain()].map((tile) => ctx.createPattern(tile, "repeat"));
+
     let width = 1;
     let height = 1;
     let lowW = 1;
@@ -338,6 +360,25 @@ export default function ReaderField() {
       drawRules(weights.work, driftX);
       drawNodes(weights.about, driftX, driftY);
       drawRings(weights.lab, driftX, driftY);
+
+      // Film grain, on the same clock: three tiles cycled every few frames and
+      // offset by the scroll and the hand, so the texture moves with the page.
+      // Phones skip it — a full-viewport overlay blend is the one thing in this
+      // file that costs more than it gives on a small screen.
+      if (width >= 560) {
+        const pattern = grainPatterns[Math.floor(time / 3) % grainPatterns.length];
+        if (pattern) {
+          const ox = -((scrollProgress * 220 + time * 0.7) % 128);
+          const oy = -((pointer.y * 4 + time * 0.3) % 128);
+          ctx.save();
+          ctx.globalCompositeOperation = "overlay";
+          ctx.globalAlpha = 0.14 * amp;
+          ctx.translate(ox, oy);
+          ctx.fillStyle = pattern;
+          ctx.fillRect(-128, -128, width + 256, height + 256);
+          ctx.restore();
+        }
+      }
 
       ctx.globalCompositeOperation = "source-over";
     };

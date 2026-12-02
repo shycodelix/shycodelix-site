@@ -1,0 +1,227 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+/* ---------------------------------------------------------------------------
+   The reader's command palette.
+
+   A CV is long and the rail only carries three destinations, so the keyboard
+   gets the whole map: every section, the reading surface, the text size, the
+   field, the interface sound, and the other routes. Arc-UI shape — one input,
+   a filtered list, arrows and Enter — with the reader's own palette.
+
+   It talks to the page two ways and owns no state of its own beyond being open:
+   display changes are a `rd:display` event that ReaderTheme applies, and a jump
+   asks Nav for its Lenis handle through `window.__rdScrollTo`, so the palette
+   never mounts a second smooth-scroll engine.
+   --------------------------------------------------------------------------- */
+
+const SECTIONS = [
+  ["work", "Selected work"],
+  ["skills", "What I do"],
+  ["experience", "Experience"],
+  ["verified", "Verified record"],
+  ["career", "Teams and people"],
+  ["about", "About"],
+  ["avante", "Avante Esports"],
+  ["setup", "Setup"],
+  ["lab", "Lab"],
+  ["contact", "Contact"],
+];
+
+const SURFACES = [
+  ["dark", "Dark"],
+  ["sepia", "Sepia"],
+  ["light", "Light"],
+];
+
+const SIZES = [
+  ["minus", "Smaller"],
+  ["default", "Default"],
+  ["plus", "Larger"],
+];
+
+const ELSEWHERE = [
+  ["/work", "Work index"],
+  ["/os", "Creator room"],
+  ["/os/desktop", "Desktop"],
+  ["/racer", "Racer"],
+  ["/links", "Links"],
+];
+
+export default function ReaderPalette() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const [display, setDisplay] = useState({ theme: "light", size: "default", field: "full", sound: false });
+  const input = useRef(null);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setQuery("");
+    setActive(0);
+  }, []);
+
+  const openPalette = useCallback(() => {
+    const root = document.querySelector(".page.rd");
+    setDisplay({
+      theme: root?.getAttribute("data-rd-theme") || "light",
+      size: root?.getAttribute("data-size") || "default",
+      field: root?.getAttribute("data-rd-field") || "full",
+      sound: root?.getAttribute("data-rd-sound") === "on",
+    });
+    setQuery("");
+    setActive(0);
+    setOpen(true);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event) => {
+      const combo = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+      if (combo) {
+        event.preventDefault();
+        if (open) close();
+        else openPalette();
+        return;
+      }
+      if (event.key === "Escape" && open) {
+        event.preventDefault();
+        close();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [close, open, openPalette]);
+
+  useEffect(() => {
+    const openEvent = () => openPalette();
+    window.addEventListener("rd:palette", openEvent);
+    return () => window.removeEventListener("rd:palette", openEvent);
+  }, [openPalette]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const frame = requestAnimationFrame(() => input.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  const apply = (patch) => window.dispatchEvent(new CustomEvent("rd:display", { detail: patch }));
+
+  const jump = (id) => {
+    if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(id);
+    else document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const items = useMemo(() => {
+    const list = [];
+    SECTIONS.forEach(([id, label]) => {
+      list.push({ id: `go-${id}`, label, hint: "Jump to section", run: () => jump(id) });
+    });
+    SURFACES.forEach(([key, label]) => {
+      list.push({
+        id: `theme-${key}`,
+        label: `${label} surface`,
+        hint: display.theme === key ? "Current" : "Reading surface",
+        run: () => apply({ theme: key }),
+      });
+    });
+    SIZES.forEach(([key, label]) => {
+      list.push({
+        id: `size-${key}`,
+        label: `${label} text`,
+        hint: display.size === key ? "Current" : "Text size",
+        run: () => apply({ size: key }),
+      });
+    });
+    list.push({
+      id: "field",
+      label: display.field === "quiet" ? "Full background field" : "Quiet background field",
+      hint: "Animated ground",
+      run: () => apply({ field: display.field === "quiet" ? "full" : "quiet" }),
+    });
+    list.push({
+      id: "sound",
+      label: display.sound ? "Interface sound off" : "Interface sound on",
+      hint: "Ticks on the controls",
+      run: () => apply({ sound: !display.sound }),
+    });
+    ELSEWHERE.forEach(([href, label]) => {
+      list.push({
+        id: `elsewhere-${href}`,
+        label,
+        hint: href,
+        run: () => router.push(href),
+      });
+    });
+    const q = query.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((item) => `${item.label} ${item.hint}`.toLowerCase().includes(q));
+  }, [query, display, router]);
+
+  const index = Math.min(active, Math.max(0, items.length - 1));
+
+  const run = (item) => {
+    if (!item) return;
+    item.run();
+    close();
+  };
+
+  const onKeyDown = (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActive((current) => (items.length ? (current + 1) % items.length : 0));
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive((current) => (items.length ? (current - 1 + items.length) % items.length : 0));
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      run(items[index]);
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="rd-palette" role="dialog" aria-modal="true" aria-label="Reader commands">
+      <button type="button" className="rd-palette-scrim" onClick={close} tabIndex={-1} aria-label="Close the command palette" />
+      <div className="rd-palette-panel">
+        <input
+          ref={input}
+          type="text"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder="Jump to a section, switch the surface, open the lab…"
+          aria-label="Search reader commands"
+          autoComplete="off"
+          spellCheck="false"
+        />
+        <ul className="rd-palette-list">
+          {items.map((item, i) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                data-active={i === index ? "true" : "false"}
+                onPointerEnter={() => setActive(i)}
+                onClick={() => run(item)}
+              >
+                <span>{item.label}</span>
+                <em>{item.hint}</em>
+              </button>
+            </li>
+          ))}
+          {!items.length && <li className="rd-palette-empty">Nothing matches “{query}”.</li>}
+        </ul>
+        <p className="rd-palette-foot">↑ ↓ to move · Enter to run · Esc to close</p>
+      </div>
+    </div>
+  );
+}

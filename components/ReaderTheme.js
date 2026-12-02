@@ -84,6 +84,7 @@ function readDisplay() {
         theme: THEMES[stored.theme] ? stored.theme : null,
         size: stored.size === "minus" || stored.size === "plus" ? stored.size : "default",
         field: stored.field === "quiet" ? "quiet" : "full",
+        sound: stored.sound === true,
       };
     }
     // A reader from before the record existed: take the three old keys once, write
@@ -95,6 +96,7 @@ function readDisplay() {
       theme: THEMES[theme] ? theme : null,
       size: size === "minus" || size === "plus" ? size : "default",
       field: field === "quiet" ? "quiet" : "full",
+      sound: false,
     };
     localStorage.setItem(DISPLAY_KEY, JSON.stringify(migrated));
     DISPLAY_OLD.forEach((key) => localStorage.removeItem(key));
@@ -108,6 +110,7 @@ export default function ReaderTheme() {
   const [theme, setTheme] = useState("light");
   const [size, setSize] = useState("default");
   const [field, setField] = useState("full");
+  const [sound, setSound] = useState(false);
   // The options fold away on a phone; wide screens always show them.
   const [open, setOpen] = useState(false);
 
@@ -117,6 +120,7 @@ export default function ReaderTheme() {
     if (stored.theme) setTheme(stored.theme);
     setSize(stored.size);
     setField(stored.field);
+    setSound(stored.sound);
   }, []);
 
   // Apply data-rd-theme (surface), data-size (text scale) and data-rd-field
@@ -127,6 +131,7 @@ export default function ReaderTheme() {
     if (!root) return;
     root.setAttribute("data-rd-theme", theme);
     root.setAttribute("data-rd-field", field);
+    root.setAttribute("data-rd-sound", sound ? "on" : "off");
     if (size === "default") {
       root.removeAttribute("data-size");
     } else {
@@ -144,16 +149,31 @@ export default function ReaderTheme() {
     return () => {
       root.removeAttribute("data-rd-theme");
       root.removeAttribute("data-rd-field");
+      root.removeAttribute("data-rd-sound");
       root.removeAttribute("data-size");
       html.style.fontSize = "";
     };
-  }, [theme, size, field]);
+  }, [theme, size, field, sound]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(DISPLAY_KEY, JSON.stringify({ theme, size, field }));
+      localStorage.setItem(DISPLAY_KEY, JSON.stringify({ theme, size, field, sound }));
     } catch {}
-  }, [theme, size, field]);
+  }, [theme, size, field, sound]);
+
+  // The command palette does not own this state; it asks for a change and the
+  // one component that applies display settings applies it.
+  useEffect(() => {
+    const onDisplay = (event) => {
+      const patch = event.detail || {};
+      if (patch.theme && THEMES[patch.theme]) setTheme(patch.theme);
+      if (patch.size === "minus" || patch.size === "plus" || patch.size === "default") setSize(patch.size);
+      if (patch.field === "quiet" || patch.field === "full") setField(patch.field);
+      if (typeof patch.sound === "boolean") setSound(patch.sound);
+    };
+    window.addEventListener("rd:display", onDisplay);
+    return () => window.removeEventListener("rd:display", onDisplay);
+  }, []);
 
   const t = THEMES[theme];
 
@@ -258,6 +278,29 @@ export default function ReaderTheme() {
           onClick={() => setField((v) => (v === "quiet" ? "full" : "quiet"))}
         >
           {field === "quiet" ? "Field off" : "Field on"}
+        </button>
+      </div>
+
+      {/* Two extras that are not display settings but belong on the same
+          surface: the interface sound, and the way into the command palette. */}
+      <div className="rd-theme-group" role="group" aria-label="Reader extras">
+        <button
+          type="button"
+          className={`rd-theme-chip ${sound ? "on" : ""}`}
+          aria-label="Interface sound"
+          title="Interface sound: a tick on the controls"
+          aria-pressed={sound}
+          onClick={() => setSound((on) => !on)}
+        >
+          {sound ? "Sound on" : "Sound off"}
+        </button>
+        <button
+          type="button"
+          className="rd-theme-chip"
+          onClick={() => window.dispatchEvent(new CustomEvent("rd:palette"))}
+          title="Jump to a section (⌘K)"
+        >
+          Jump
         </button>
       </div>
       </div>
