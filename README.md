@@ -69,3 +69,19 @@ npm run build
 ```
 
 Next.js 15 (App Router). Fonts: Press Start 2P, Silkscreen, Archivo, DM Sans, Outfit. No UI dependencies, no CSS framework — one global stylesheet plus the route-scoped reader one. Lenis is mounted only on the reader.
+
+
+
+## Deliberately not used
+
+Two libraries appear in briefs for this site and are **not** in it. The reasons are measured, not taste, and the thresholds for changing the answer are written down with them.
+
+| Library | Verdict | Why |
+| --- | --- | --- |
+| **Tailwind CSS** | **No** | ~9,600 lines of hand-written CSS across 13 sheets, all built on one token layer of CSS custom properties (`--rd-*`, `--cs-*`, `--px-*`, `--room-*`). The reader, the creator room, the pixel OS and the case studies each own a sheet because each is a different surface with its own rhythm: pixel borders, `steps()` timing, `color-mix()` surfaces, `clip-path` masks, `scroll-snap`, print rules. Utilities express none of that without long arbitrary values, so adoption is either a parallel second system (the one thing an interface guide warns against) or a rewrite of all 13 sheets for zero runtime gain — the generated sheet would purge to roughly the size of the hand-written one. The site's classes are semantic (`rd-hero-plate`, `cs-index-item`, `px-cleared`), which is what makes the shared sheets legible. |
+| **Framer Motion** | **No** | 41 GSAP calls across 10 client components already run on **one** clock: `gsap.ticker` steps `lenis.raf()`, forwards Lenis's scroll into `ScrollTrigger.update`, and from that same ticker run the canvas field, the hero scrub, the section scrubs, the parallax and the pointer drift. Framer Motion would add a second requestAnimationFrame loop beside Lenis's inertia, which is the exact desync the Lenis integration exists to prevent. `MotionConfig reducedMotion="never"` would also be a no-op here: it only governs Motion's own `animate` props, and this project has none — the reader's reduced-motion contract is already `data-rd-motion="full"` plus the CSS that re-asserts under it. |
+
+### What would change the verdict
+
+- **Tailwind** earns its place if a genuinely new surface is built with no tokens of its own (a dashboard, an admin, twenty-plus new screens), or if several people unfamiliar with the existing layers start writing UI here. Then Tailwind would run *alongside* the existing sheets for that one surface, never replacing them.
+- **Framer Motion** earns its place if a feature needs enter **and** exit of list items — a filtered work index whose rows animate out, a lightbox with an exit, a route transition with `AnimatePresence`. Then add `motion` (the smaller package, not `framer-motion`) for that component alone, and keep every scroll-linked layer on the one GSAP clock.
