@@ -233,6 +233,33 @@ kbkkkkkkbk
 kbbbbbbbbk
 kkkkkkkkkk
 .knnnnnnk.`,
+  grass: `
+..........
+....k.....
+...knk....
+..knnnk...
+.knnnnnk..
+knnnnnnnnk
+.kkkkkkkk.
+..........`,
+  saver: `
+kkkkkkkkkk
+kcccccccck
+kcwkcwccck
+kccwkcwcck
+kcwkcwccck
+kcccccccck
+kkkkkkkkkk
+.k......k.`,
+  sheet: `
+kkkkkkkkkk
+kwwwwwwwwk
+kwkwkwkwwk
+kwwwwwwwwk
+kwkwkwkwwk
+kwwwwwwwwk
+kkkkkkkkkk
+..........`,
   danger: `
 ....kk....
 ....kk....

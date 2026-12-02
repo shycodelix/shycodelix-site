@@ -1380,3 +1380,149 @@ html.has-cursor .px-cursor { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .px-achievement { transition: none; transform: translate(-50%, 0); }
 }
+
+
+/* ---------- LOOK_BUSY.XLS: the boss key ----------
+   The whole desk becomes a quarterly forecast that nobody asked for. Light, like
+   a spreadsheet rather than like the shell, because the point is that it does not
+   look like the thing it is hiding. */
+.px-boss {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem 1.1rem;
+  background: #f4f4ee;
+  color: #16161a;
+  font-family: var(--font-body), system-ui, sans-serif;
+  overflow: auto;
+}
+.px-boss-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.4rem 0.55rem;
+  background: #1a4d8f;
+  color: #ffffff;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+.px-boss-sheet {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.px-boss-sheet th,
+.px-boss-sheet td {
+  padding: 0.3rem 0.45rem;
+  border: 1px solid #b9b9ac;
+  text-align: right;
+  white-space: nowrap;
+}
+.px-boss-sheet thead th { background: #e6e6dc; }
+.px-boss-sheet th:first-child,
+.px-boss-sheet thead th:first-child { text-align: left; }
+.px-boss-sheet tbody tr:last-child th,
+.px-boss-sheet tbody tr:last-child td { border-top: 2px solid #16161a; }
+.px-boss-note {
+  margin: 0;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.78rem;
+  color: #3f3f38;
+}
+@media (max-width: 640px) {
+  .px-boss { padding: 0.6rem 0.5rem 0.9rem; }
+  .px-boss-sheet { font-size: 0.74rem; }
+}
+/* The four savers are one choice each, so they stack rather than wrap. */
+.saver-list { display: grid; gap: 0.4rem; }
+
+/* ---------- SCREEN_SAVER.SYS: one canvas, the whole viewport ----------
+   Four savers on one canvas. The cursor is hidden because a real screen saver
+   was: the whole point is that the mouse is not the thing being watched. */
+.px-saver {
+  position: fixed;
+  inset: 0;
+  z-index: 1120;
+  background: #06060b;
+  cursor: none;
+}
+.px-saver canvas { display: block; width: 100%; height: 100%; }
+.px-saver-note {
+  position: absolute;
+  left: 50%;
+  bottom: 1.4rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  background: rgba(6, 6, 11, 0.8);
+  border: 2px solid rgba(207, 224, 247, 0.4);
+  color: #eafbee;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .px-saver-note { white-space: normal; width: calc(100% - 1.6rem); text-align: center; }
+}
+
+/* ---------- TOUCH_GRASS.EXE: one prompt, two answers ----------
+   The bar is written straight into its element by the game, so it is a transform
+   here rather than a width: sixty width changes a second would lay out the card
+   sixty times. */
+.grass-copy { font-size: calc(0.9rem * var(--px-type)); line-height: 1.6; }
+.grass-stage {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.7rem 0.6rem;
+  background: #07120c;
+  border: 2px solid var(--px-line);
+}
+.grass-prompt {
+  margin: 0;
+  min-height: 2.4rem;
+  font-family: var(--font-pixel), monospace;
+  font-size: 0.6rem;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: #f4f2ec;
+}
+.grass-prompt[data-side="grass"] { color: var(--px-green); }
+.grass-prompt[data-side="queue"] { color: var(--px-amber); }
+.grass-bar {
+  height: 0.55rem;
+  border: 2px solid var(--px-line);
+  background: #0b0b12;
+  overflow: hidden;
+}
+.grass-bar i {
+  display: block;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: repeating-linear-gradient(90deg, var(--px-green) 0 5px, #1f7a33 5px 8px);
+}
+.grass-readout {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.74rem;
+  color: #9fc4e8;
+}
+.grass-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.grass-line {
+  margin: 0;
+  min-height: 2.2em;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.8rem;
+  color: #454034;
+}
+@media (max-width: 520px) {
+  .grass-keys { grid-template-columns: 1fr; }
+}

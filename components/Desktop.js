@@ -24,6 +24,9 @@ import Tetris from "./Tetris";
 import ScoreWall from "./ScoreWall";
 import PixelCursor from "./PixelCursor";
 import Achievements from "./Achievements";
+import BossKey from "./BossKey";
+import Screensaver, { SAVERS } from "./Screensaver";
+import TouchGrass from "./TouchGrass";
 import { unlock, unlockWindow } from "./achievements";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
@@ -250,6 +253,45 @@ function ReadmeBody({ close }) {
   );
 }
 
+// The four savers are overlays rather than windows: they take the whole screen.
+function SaverBody({ saver }) {
+  return (
+    <div className="stack">
+      <p>Four savers, one canvas, and any key or click wakes the machine.</p>
+      <div className="saver-list">
+        {SAVERS.map(([mode, label]) => (
+          <button key={mode} type="button" className="btn" onClick={() => saver(mode)}>{label}</button>
+        ))}
+      </div>
+      <p className="note">
+        The whole viewport is the canvas. Nothing is downloaded, nothing runs
+        outside this tab, and the pointer is hidden the way the real thing hid it.
+      </p>
+    </div>
+  );
+}
+
+// The boss key covers the desk, so it is explained where it can be found.
+function BusyBody({ boss, say }) {
+  return (
+    <div className="stack">
+      <p className="pixel px-note">Quarterly forecast, FY26.</p>
+      <p>One key and the desk is a spreadsheet nobody has ever read. The numbers are invented.</p>
+      <button
+        type="button"
+        className="btn primary"
+        onClick={() => { boss(); say("Look busy. Nobody asked what is in column C."); }}
+      >
+        Look busy (F9)
+      </button>
+      <p className="note">
+        F9 again, Esc or Tab comes back. Every other key is swallowed while it
+        is up, so a stray press never fires a shortcut behind it.
+      </p>
+    </div>
+  );
+}
+
 const DEFS = {
   links: { title: "Links.exe", icon: "link", w: 380, body: LinksBody },
   avante: { title: "Avante.exe", icon: "star", w: 660, body: AvanteStudy },
@@ -281,6 +323,9 @@ const DEFS = {
   scores: { title: "HIGH_SCORES.EXE", icon: "trophy", w: 470, body: ScoreWall },
   achievements: { title: "ACHIEVEMENTS.EXE", icon: "trophy", w: 520, body: Achievements },
   pc: { title: "My PC", icon: "tower", w: 560, body: PcSpecs },
+  saver: { title: "SCREEN_SAVER.SYS", icon: "saver", w: 460, body: SaverBody },
+  grass: { title: "TOUCH_GRASS.EXE", icon: "grass", w: 470, body: TouchGrass },
+  lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: BusyBody },
   readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
 };
@@ -306,8 +351,8 @@ function TaskManagerBody({ close, wins = [] }) {
 }
 
 // The rig first: what I stream with, and what comes out of it.
-const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links", "racer"];
-const START_ONLY = ["work", "wins", "setup", "specs", "scores", "achievements", "readme", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks"];
+const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "grass", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links", "racer"];
+const START_ONLY = ["work", "wins", "setup", "specs", "scores", "achievements", "readme", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks", "saver", "lookbusy"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
 // same spots, in the same stacking order. A saved spot can be off-screen on a
@@ -464,6 +509,9 @@ export default function Desktop() {
   const [bsod, setBsod] = useState(false);
   const [bubble, setBubble] = useState(false);
   const [bubbleRound, setBubbleRound] = useState(0);
+  // Two overlays, not windows: the boss key and a screen saver cover the desk.
+  const [boss, setBoss] = useState(false);
+  const [saver, setSaver] = useState(null);
   const z = useRef(10);
   const drag = useRef(null);
   const ac = useRef(null);
@@ -669,6 +717,22 @@ export default function Desktop() {
     }, 2600);
   }, []);
 
+  // F9, and a saver from SCREEN_SAVER.SYS: both are overlays rather than
+  // windows, so they take the desk instead of opening on it.
+  const startBoss = useCallback(() => {
+    setStartOpen(false);
+    setTrayOpen(false);
+    setBoss(true);
+    unlock("boss");
+    beep(320);
+  }, [beep]);
+
+  const startSaver = useCallback((mode) => {
+    if (!SAVERS.some(([id]) => id === mode)) return;
+    setSaver(mode);
+    unlock("saver");
+  }, []);
+
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setPhase(reduce ? "ready" : "boot");
@@ -738,6 +802,12 @@ export default function Desktop() {
         }
         return;
       }
+      // The boss key, from anywhere on the desk, including a full-screen game.
+      if (e.key === "F9") {
+        e.preventDefault();
+        if (!e.repeat) startBoss();
+        return;
+      }
       const target = e.target;
       const editing = target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']");
       if (e.ctrlKey && e.altKey && !e.metaKey && (e.key === "Delete" || e.key === "Backspace" || e.key.toLowerCase() === "b")) {
@@ -782,7 +852,7 @@ export default function Desktop() {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [activate, beep, bsod, close, cycle, open, restart, startOpen, trayOpen]);
+  }, [activate, beep, bsod, close, cycle, open, restart, startBoss, startOpen, trayOpen]);
 
   // The Start menu is a menu, so the keyboard enters it and comes back to the button.
   const wasStartOpen = useRef(false);
@@ -843,7 +913,7 @@ export default function Desktop() {
 
   // The window on top, so the desktop buddy can react to what was just opened.
   const topWin = wins.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0]?.id || "";
-  const ctx = { open, close, say, party, celebrate, beep, wins, sound };
+  const ctx = { open, close, say, party, celebrate, beep, wins, sound, boss: startBoss, saver: startSaver };
 
   // Esc from anywhere inside a window closes it; this keeps that true while focus is in the frame.
   const frameKeys = (e, w) => {
@@ -1051,6 +1121,8 @@ export default function Desktop() {
       {toast && <div className="toast" role="status">{toast}</div>}
       {conf.map((c, i) => <i key={i} className="conf" style={{ left: `${c.l}%`, animationDelay: `${c.d}s`, background: c.c }} />)}
       {bsod && <Bsod onRestart={restart} />}
+      {boss && <BossKey onClose={() => setBoss(false)} />}
+      {saver && <Screensaver mode={saver} onExit={() => setSaver(null)} />}
       {phase === "boot" && <Boot onDone={finishBoot} />}
       <div className="crt" aria-hidden="true" />
     </div>

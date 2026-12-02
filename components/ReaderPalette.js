@@ -181,7 +181,7 @@ export default function ReaderPalette() {
 
   const index = Math.min(active, Math.max(0, items.length - 1));
 
-  // How many of the thirteen have been found, read once per opening. The
+  // How many of the sixteen have been found, read once per opening. The
   // desktop is the only other place that lists them, so without this a reader
   // had to leave the page to learn there was something left to find.
   const secrets = useMemo(() => (open ? foundCount() : 0), [open]);

@@ -797,6 +797,29 @@
   color: var(--rd-dusk);
   font-weight: 600;
 }
+/* ---------- The section eyebrow ----------
+   Every numbered heading is one line: the number, a slash, and the section's own
+   label — `01 / SELECTED WORK`, `01.1 / WHAT I DO`. Both halves come from
+   READER_SECTIONS in components/readerTabs.js, so a section can no longer be
+   stamped with the wrong number by hand. */
+.page.rd .rd-sec-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.42rem;
+  margin-bottom: 0.75rem;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rd-ink-soft);
+}
+.page.rd .rd-sec-eyebrow .rd-num {
+  font-style: normal;
+  color: var(--rd-accent-ink, var(--rd-accent));
+  letter-spacing: 0.04em;
+}
+.page.rd .rd-sec-eyebrow .rd-num span { font-weight: 700; }
 /* Elastic numerals: each glyph of (01) springs on its own beat when the number
    is hovered, so the numbering answers the cursor instead of sitting there. */
 .rd-num span {

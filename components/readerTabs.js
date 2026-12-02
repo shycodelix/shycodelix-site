@@ -17,22 +17,44 @@ export const READER_TABS = [
   { id: "lab", index: "03", label: "lab", hint: "the lab" },
 ];
 
-const SECTION_TAB = {
-  work: "work",
-  skills: "work",
-  verified: "work",
-  experience: "work",
-  career: "work",
-  about: "about",
-  avante: "about",
-  setup: "about",
-  lab: "lab",
-  contact: "lab",
+/* ---------------------------------------------------------------------------
+   Every numbered heading in the page, in reading order, under the destination
+   it belongs to.
+
+   The three that open a destination carry its own number (01, 02, 03); the rest
+   carry it as a sub-number (01.1, 01.2, …), so the sequence walks forward and
+   never jumps. Nothing in the reader types one of these by hand: that is how
+   `about` came to be stamped (03) under the 02 destination, `skills` (02) under
+   the 01 one, `setup` (07) after no 06 at all, and `lab` with no number.
+
+   The page order has to match: the work group, then about, then the lab.
+   --------------------------------------------------------------------------- */
+export const READER_SECTIONS = {
+  work: { tab: "work", index: "01", label: "Selected work" },
+  skills: { tab: "work", index: "01.1", label: "What I do" },
+  career: { tab: "work", index: "01.2", label: "Teams and people" },
+  verified: { tab: "work", index: "01.3", label: "Verified record" },
+  experience: { tab: "work", index: "01.4", label: "Experience" },
+  about: { tab: "about", index: "02", label: "The record" },
+  avante: { tab: "about", index: "02.1", label: "Avante Esports" },
+  setup: { tab: "about", index: "02.2", label: "Setup" },
+  lab: { tab: "lab", index: "03", label: "The lab" },
+  contact: { tab: "lab", index: "03.1", label: "Contact" },
 };
+
+/** The number a section carries, as its eyebrow writes it. */
+export function sectionIndex(id) {
+  return READER_SECTIONS[id]?.index || "";
+}
+
+/** The label beside that number. */
+export function sectionLabel(id) {
+  return READER_SECTIONS[id]?.label || "";
+}
 
 /** Which destination a section belongs to. */
 export function tabForSection(id) {
-  return SECTION_TAB[id] || "work";
+  return READER_SECTIONS[id]?.tab || "work";
 }
 
 let activeTab = "work";

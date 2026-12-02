@@ -25,6 +25,9 @@ const DEFS = [
   { id: "palette", title: "Found the map", note: "Used the reader's command palette." },
   { id: "quiet", title: "Stillness", note: "Quieted the reader's background field." },
   { id: "sound", title: "Heard it", note: "Turned the reader's interface sound on." },
+  { id: "boss", title: "Look busy", note: "Opened LOOK_BUSY.XLS with F9, and nobody asked." },
+  { id: "saver", title: "Never sleep", note: "Let a screensaver take the whole screen." },
+  { id: "grass", title: "Touched it", note: "Played TOUCH_GRASS.EXE. The grass was not touched." },
 ];
 
 /** How many there are, without reading storage: the count is fixed. */
@@ -41,6 +44,9 @@ const WINDOW_FOR = {
   mines: "mines",
   winamp: "winamp",
   notavirus: "virus",
+  lookbusy: "boss",
+  saver: "saver",
+  grass: "grass",
 };
 
 const listeners = new Set();

@@ -30,7 +30,7 @@ import ReaderHeroMotion from "../components/ReaderHeroMotion";
 import ReaderMotionTitle from "../components/ReaderMotionTitle";
 import ReaderStatement from "../components/ReaderStatement";
 import ReaderFooterMark from "../components/ReaderFooterMark";
-import { READER_TABS } from "../components/readerTabs";
+import { READER_TABS, sectionIndex, sectionLabel } from "../components/readerTabs";
 import Wordmark from "../components/Wordmark";
 import "./v2-reader.css";
 import "./work/case-study.css";
@@ -71,6 +71,18 @@ function Rows({ rows }) {
     <dl className="rd-rows">
       {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
     </dl>
+  );
+}
+
+/* The one line every numbered heading opens with: its number and its own label,
+   both from READER_SECTIONS. No section types either one by hand. */
+function SectionLabel({ id }) {
+  return (
+    <p className="rd-sec-eyebrow">
+      <Numeral>{sectionIndex(id)}</Numeral>
+      <span aria-hidden="true">/</span>
+      <span>{sectionLabel(id)}</span>
+    </p>
   );
 }
 
@@ -185,6 +197,7 @@ export default function Profile() {
       <ReaderTheme />
 
       <section id="work" className="rd-sec rd-work">
+        <SectionLabel id="work" />
         <h2 className="sr-only">Featured work</h2>
         <ReaderMotionTitle text="featured work" />
         <div className="rd-col">
@@ -220,7 +233,8 @@ export default function Profile() {
 
       <ReaderScrollChoreo className="rd-capability-band">
         <section id="skills" className="rd-sec rd-capabilities">
-          <h2><Numeral>(02)</Numeral>What<br />I do</h2>
+          <SectionLabel id="skills" />
+          <h2>What<br />I do</h2>
           <p className="rd-cap-intro">{profile.bio} {lookingFor.note}</p>
           <div className="rd-cap-layout">
             <figure className="rd-cap-plate">
@@ -237,6 +251,7 @@ export default function Profile() {
         <ReaderTicker />
         <section id="career" className="rd-frames">
           <div className="rd-frames-head">
+            <SectionLabel id="career" />
             <h2 className="sr-only">Teams and people</h2>
             <p className="rd-mono">Lionne → BOOM → Abaddon → Avante · teams and people behind the work</p>
           </div>
@@ -253,24 +268,6 @@ export default function Profile() {
         <ReaderSectionScrub target="career" />
       </div>
 
-      <section id="about" className="rd-sec">
-        <h2><Numeral>(03)</Numeral>About</h2>
-        <div className="rd-col">
-          <dl className="rd-facts">
-            <div><dt>Looking for</dt><dd>{lookingFor.role}</dd></div>
-            <div><dt>Type</dt><dd>{lookingFor.type}</dd></div>
-            <div><dt>Based in</dt><dd>{lookingFor.place}</dd></div>
-            <div><dt>Availability</dt><dd>{lookingFor.start}</dd></div>
-          </dl>
-          <ul className="rd-roles">
-            {lookingFor.roles.map((r) => (
-              <li key={r.k}><b>{r.k}</b><span>{r.v}</span></li>
-            ))}
-          </ul>
-          <p className="rd-note">{lookingFor.note}</p>
-        </div>
-      </section>
-
       <ReaderInterlude
         src="/kit/scene-starting.webp"
         alt="Pixels-3 stream overlay on a starting scene"
@@ -284,7 +281,8 @@ export default function Profile() {
       />
 
       <section id="verified" className="rd-sec">
-        <h2><Numeral>(04)</Numeral>Verified<br />record</h2>
+        <SectionLabel id="verified" />
+        <h2>Verified<br />record</h2>
         <div className="rd-col">
           <div className="rd-verified-loop">
             <HeaderLoop src="/kit/on-air.gif" alt="On air" width={96} height={34} className="rd-loop-inline" />
@@ -309,7 +307,8 @@ export default function Profile() {
       <ReaderSectionScrub target="verified" />
 
       <section id="experience" className="rd-sec">
-        <h2><Numeral>(05)</Numeral>Experience</h2>
+        <SectionLabel id="experience" />
+        <h2>Experience</h2>
         <div className="rd-col">
           <ul className="rd-jobs">{experience.slice(0, 5).map((j) => <Job key={j.org + j.period} j={j} />)}</ul>
           <details className="rd-more">
@@ -318,6 +317,28 @@ export default function Profile() {
           </details>
         </div>
       </section>
+      {/* About reads after the record it explains: the work group runs 01.1 to
+          01.4, so the 02 destination has to come after it. It used to sit
+          between career and verified, where the page jumped from 02 back to 01. */}
+      <section id="about" className="rd-sec">
+        <SectionLabel id="about" />
+        <h2>About</h2>
+        <div className="rd-col">
+          <dl className="rd-facts">
+            <div><dt>Looking for</dt><dd>{lookingFor.role}</dd></div>
+            <div><dt>Type</dt><dd>{lookingFor.type}</dd></div>
+            <div><dt>Based in</dt><dd>{lookingFor.place}</dd></div>
+            <div><dt>Availability</dt><dd>{lookingFor.start}</dd></div>
+          </dl>
+          <ul className="rd-roles">
+            {lookingFor.roles.map((r) => (
+              <li key={r.k}><b>{r.k}</b><span>{r.v}</span></li>
+            ))}
+          </ul>
+          <p className="rd-note">{lookingFor.note}</p>
+        </div>
+      </section>
+
       <ReaderInterlude
         src="/photos/archive/team-boom-01.webp"
         alt="The BOOM Esports Dota 2 squad together"
@@ -336,6 +357,7 @@ export default function Profile() {
       {/* The dock's Avante chip jumps here; without the id it scrolled nowhere. */}
       <ReaderVelocityLayer id="avante" className="rd-avante" skewX={0} driftY={4}>
         <div className="rd-avante-in">
+          <SectionLabel id="avante" />
           <ReaderMorph className="rd-morph-wrap" />
           <img className="rd-av-logo" src="/avante/logo-white.svg" alt="Avante Esports" />
           <ScrollWords className="rd-av-tag" text={avante.tagline} />
@@ -354,7 +376,8 @@ export default function Profile() {
       </ReaderVelocityLayer>
 
       <section id="setup" className="rd-sec">
-        <h2><Numeral>(07)</Numeral>Setup</h2>
+        <SectionLabel id="setup" />
+        <h2>Setup</h2>
         <div className="rd-col">
           <div className="rd-setup">
             {Object.entries(gear).map(([t, rows]) => <div key={t}><h3>{t}</h3><Rows rows={rows} /></div>)}
@@ -395,6 +418,7 @@ export default function Profile() {
       />
 
       <section id="lab" className="rd-sec rd-lab">
+        <SectionLabel id="lab" />
         <h2 className="sr-only">Lab</h2>
         <ReaderMotionTitle text="lab" />
         <div className="rd-col">
@@ -427,7 +451,7 @@ export default function Profile() {
       </section>
 
       <section id="contact" className="rd-contact">
-        <p className="rd-mono">(08) — Contact</p>
+        <SectionLabel id="contact" />
         <p className="rd-contact-lead">got a project in mind?</p>
         <p className="rd-contact-line">let’s talk <a className="rd-big-mail" href={`mailto:${profile.email}`}>{profile.email}</a></p>
         <div className="rd-contact-links">

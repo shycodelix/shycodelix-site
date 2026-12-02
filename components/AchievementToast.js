@@ -11,7 +11,7 @@ import { all, subscribe } from "./achievements";
    a screen reader would not hear at all.
 
    The count is read once, at the unlock, so the banner can say which of the
-   thirteen this was without a storage read on every render.
+   sixteen this was without a storage read on every render.
    --------------------------------------------------------------------------- */
 
 export default function AchievementToast() {
