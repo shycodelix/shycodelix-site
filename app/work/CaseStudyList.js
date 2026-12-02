@@ -6,13 +6,21 @@ import { caseStudies, caseStudyOrder } from "./case-studies";
 function trackPointer(event) {
   if (event.pointerType !== "mouse") return;
   const bounds = event.currentTarget.getBoundingClientRect();
+  const nx = (event.clientX - bounds.left) / bounds.width - 0.5;
+  const ny = (event.clientY - bounds.top) / bounds.height - 0.5;
   event.currentTarget.style.setProperty("--spot-x", `${((event.clientX - bounds.left) / bounds.width * 100).toFixed(1)}%`);
   event.currentTarget.style.setProperty("--spot-y", `${((event.clientY - bounds.top) / bounds.height * 100).toFixed(1)}%`);
+  // The row leans a few pixels towards the hand, so a project answers before it
+  // is clicked. It is a pull, not a jump: the list keeps its own grid.
+  event.currentTarget.style.setProperty("--pull-x", `${(nx * 9).toFixed(2)}px`);
+  event.currentTarget.style.setProperty("--pull-y", `${(ny * 5).toFixed(2)}px`);
 }
 
 function clearPointer(event) {
   event.currentTarget.style.removeProperty("--spot-x");
   event.currentTarget.style.removeProperty("--spot-y");
+  event.currentTarget.style.removeProperty("--pull-x");
+  event.currentTarget.style.removeProperty("--pull-y");
 }
 
 export default function CaseStudyList({ className = "cs-index" }) {

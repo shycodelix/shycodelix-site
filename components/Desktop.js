@@ -229,6 +229,25 @@ function ClippyBody({ close, say }) {
   );
 }
 
+function ReadmeBody({ close }) {
+  return (
+    <div className="stack">
+      <p className="pixel" style={{ fontSize: ".62rem", lineHeight: 1.9 }}>README.TXT</p>
+      <p>
+        This is the file you were supposed to read first. The reader is the front
+        door, the creator room is the work behind it, and this desktop is the
+        eight-bit toy in between: pixel windows, synthesised sound and four games.
+      </p>
+      <ul className="plain tight">
+        <li>every sound is synthesised in the browser — nothing is downloaded</li>
+        <li>every score stays in this browser — nothing is uploaded</li>
+        <li>nothing in here is real, including the hardware monitor</li>
+      </ul>
+      <button type="button" className="btn primary" onClick={close}>Fine, I read it</button>
+    </div>
+  );
+}
+
 const DEFS = {
   links: { title: "Links.exe", icon: "link", w: 380, body: LinksBody },
   avante: { title: "Avante.exe", icon: "star", w: 660, body: AvanteStudy },
@@ -258,6 +277,7 @@ const DEFS = {
   notavirus: { title: "NOT_A_VIRUS.EXE", icon: "virus", w: 450, body: NotAVirus },
   tetris: { title: "TETRIS_8BIT.EXE", icon: "block", w: 430, body: Tetris },
   scores: { title: "HIGH_SCORES.EXE", icon: "trophy", w: 470, body: ScoreWall },
+  readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
 };
 
@@ -283,7 +303,7 @@ function TaskManagerBody({ close, wins = [] }) {
 
 // The rig first: what I stream with, and what comes out of it.
 const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links", "racer"];
-const START_ONLY = ["work", "wins", "setup", "specs", "scores", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks"];
+const START_ONLY = ["work", "wins", "setup", "specs", "scores", "readme", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
 // same spots, in the same stacking order. A saved spot can be off-screen on a

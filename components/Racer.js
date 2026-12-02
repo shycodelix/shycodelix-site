@@ -24,6 +24,7 @@ function newRace() {
     status: "running",
     speed: 90, distance: 0, player: 0, slide: 0, time: 0, spawn: 1,
     traffic: [], score: 0, lap: 1, lapTime: 0,
+    combo: 0, bestCombo: 0, multiplier: 1, comboTime: 0,
     boost: 0.4, boosting: false, drifting: false,
     shake: 0, flash: 0, particles: [], floats: [],
   };
@@ -271,7 +272,7 @@ export default function Racer({ standalone = false }) {
   const mutedRef = useRef(false);
   const [status, setStatus] = useState("ready");
   const [muted, setMuted] = useState(false);
-  const [hud, setHud] = useState({ speed: 0, distance: 0, lap: 1, score: 0, boost: 0.4, drifting: false, boosting: false });
+  const [hud, setHud] = useState({ speed: 0, distance: 0, lap: 1, score: 0, boost: 0.4, drifting: false, boosting: false, multiplier: 1 });
   const [best, setBest] = useState(0);
 
   useEffect(() => {
@@ -317,7 +318,7 @@ export default function Racer({ standalone = false }) {
   const start = useCallback(() => {
     game.current = newRace();
     keys.current = { left: false, right: false, gas: false, brake: false, drift: false, boost: false };
-    setHud({ speed: 90, distance: 0, lap: 1, score: 0, boost: 0.4, drifting: false, boosting: false });
+    setHud({ speed: 90, distance: 0, lap: 1, score: 0, boost: 0.4, drifting: false, boosting: false, multiplier: 1 });
     setStatus("running");
     openAudio();
   }, [openAudio]);
@@ -412,15 +413,30 @@ export default function Racer({ standalone = false }) {
         if (!car.passed && car.z > 0.78) {
           car.passed = true;
           if (gap < 0.46) {
-            state.score += 60;
-            state.floats.push({ text: "+60", x: 0.5 + car.lane * 0.22, y: 0.76, life: 0.9 });
-            tone(audio, { freq: 880, dur: 0.05, gain: 0.03 });
+            // A clean pass starts a combo; three clean passes raise the
+            // multiplier. It is the only score in the race that rewards
+            // staying in a lane rather than leaving it.
+            state.combo += 1;
+            state.bestCombo = Math.max(state.bestCombo, state.combo);
+            state.multiplier = Math.min(4, 1 + Math.floor(state.combo / 3) * 0.5);
+            state.comboTime = 3.6;
+            const gain = Math.round(60 * state.multiplier);
+            state.score += gain;
+            state.floats.push({
+              text: state.multiplier > 1 ? `+${gain} ×${state.multiplier}` : `+${gain}`,
+              x: 0.5 + car.lane * 0.22,
+              y: 0.76,
+              life: 0.9,
+            });
+            tone(audio, { freq: 880 + state.combo * 40, dur: 0.05, gain: 0.03 });
           }
         }
         if (car.z > 0.86 && car.z < 1 && gap < 0.28) {
           state.shake = 1;
           state.flash = 1;
           state.boosting = false;
+          state.combo = 0;
+          state.multiplier = 1;
           try { audio?.engineGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.08); } catch {}
           tone(audio, { freq: 240, to: 44, type: "sawtooth", dur: 0.55, gain: 0.09 });
           finish(state, "crashed");
@@ -431,6 +447,16 @@ export default function Racer({ standalone = false }) {
 
       state.shake = Math.max(0, state.shake - dt * 2.1);
       state.flash = Math.max(0, state.flash - dt * 1.7);
+
+      // A combo cools off if the driver goes three and a half seconds without a
+      // clean pass, so the multiplier cannot be parked and cashed in later.
+      if (state.combo > 0) {
+        state.comboTime -= dt;
+        if (state.comboTime <= 0) {
+          state.combo = 0;
+          state.multiplier = 1;
+        }
+      }
 
       // Tyre smoke under the car, sparks behind the exhaust under boost.
       if (drifting && state.speed > 120) {
@@ -492,6 +518,7 @@ export default function Racer({ standalone = false }) {
           boost: state.boost,
           drifting: state.drifting,
           boosting: state.boosting,
+          multiplier: state.multiplier,
         });
         lastHud = now;
       }
@@ -558,6 +585,9 @@ export default function Racer({ standalone = false }) {
         <span><small>Speed</small><b>{hud.speed} km/h</b></span>
         <span><small>Lap</small><b>{hud.lap}</b></span>
         <span><small>Score</small><b>{hud.score}</b></span>
+        <span data-combo={hud.multiplier > 1 ? "on" : "off"}>
+          <small>Combo</small><b>×{hud.multiplier.toFixed(1)}</b>
+        </span>
         <span><small>Best</small><b>{best}</b></span>
       </div>
       <div className="racer-boost" data-full={hud.boost > 0.99} data-live={hud.boosting}>

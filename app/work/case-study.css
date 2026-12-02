@@ -298,6 +298,13 @@
   padding: 0;
   border-top: 1px solid var(--cs-line);
 }
+/* The row leans towards the hand (CaseStudyList writes --pull-x/-y on the item);
+   a pull, not a jump, so the list keeps its own grid. */
+.cs-index-item {
+  transform: translate3d(var(--pull-x, 0px), var(--pull-y, 0px), 0);
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .cs-index li { border-bottom: 1px solid var(--cs-line); }
 .cs-index-item {
   position: relative;
@@ -400,6 +407,12 @@
   html:not([data-rd-motion="full"]) .cs-index-item:focus-visible .cs-index-image img,
   html:not([data-rd-motion="full"]) .cs-index-item:hover .cs-index-arrow,
   html:not([data-rd-motion="full"]) .cs-index-item:focus-visible .cs-index-arrow { transform: none; }
+  /* The pull is a pointer gesture, and it is motion: a reader who asks for less
+     gets the row still and the spotlight alone. */
+  html:not([data-rd-motion="full"]) .cs-index-item {
+    transform: none;
+    transition: none;
+  }
 }
 
 
