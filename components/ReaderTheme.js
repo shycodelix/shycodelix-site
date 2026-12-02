@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { unlock } from "./achievements";
 
 const THEMES = {
@@ -86,6 +86,7 @@ function readDisplay() {
         size: stored.size === "minus" || stored.size === "plus" ? stored.size : "default",
         field: stored.field === "quiet" ? "quiet" : "full",
         sound: stored.sound === true,
+        ruler: stored.ruler === true,
       };
     }
     // A reader from before the record existed: take the three old keys once, write
@@ -98,6 +99,7 @@ function readDisplay() {
       size: size === "minus" || size === "plus" ? size : "default",
       field: field === "quiet" ? "quiet" : "full",
       sound: false,
+      ruler: false,
     };
     localStorage.setItem(DISPLAY_KEY, JSON.stringify(migrated));
     DISPLAY_OLD.forEach((key) => localStorage.removeItem(key));
@@ -112,6 +114,9 @@ export default function ReaderTheme() {
   const [size, setSize] = useState("default");
   const [field, setField] = useState("full");
   const [sound, setSound] = useState(false);
+  // A line under the pointer, for a long page that a reader reads with a
+  // finger on the screen: the one display choice that is not about colour.
+  const [ruler, setRuler] = useState(false);
   // The options fold away on a phone; wide screens always show them.
   const [open, setOpen] = useState(false);
 
@@ -127,6 +132,7 @@ export default function ReaderTheme() {
     setSize(stored.size);
     setField(stored.field);
     setSound(stored.sound);
+    setRuler(stored.ruler);
   }, []);
 
   // Apply data-rd-theme (surface), data-size (text scale) and data-rd-field
@@ -138,6 +144,7 @@ export default function ReaderTheme() {
     root.setAttribute("data-rd-theme", theme);
     root.setAttribute("data-rd-field", field);
     root.setAttribute("data-rd-sound", sound ? "on" : "off");
+    root.setAttribute("data-rd-ruler", ruler ? "on" : "off");
     if (size === "default") {
       root.removeAttribute("data-size");
     } else {
@@ -156,16 +163,17 @@ export default function ReaderTheme() {
       root.removeAttribute("data-rd-theme");
       root.removeAttribute("data-rd-field");
       root.removeAttribute("data-rd-sound");
+      root.removeAttribute("data-rd-ruler");
       root.removeAttribute("data-size");
       html.style.fontSize = "";
     };
-  }, [theme, size, field, sound]);
+  }, [theme, size, field, sound, ruler]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(DISPLAY_KEY, JSON.stringify({ theme, size, field, sound }));
+      localStorage.setItem(DISPLAY_KEY, JSON.stringify({ theme, size, field, sound, ruler }));
     } catch {}
-  }, [theme, size, field, sound]);
+  }, [theme, size, field, sound, ruler]);
 
   // The command palette does not own this state; it asks for a change and the
   // one component that applies display settings applies it.
@@ -176,10 +184,26 @@ export default function ReaderTheme() {
       if (patch.size === "minus" || patch.size === "plus" || patch.size === "default") setSize(patch.size);
       if (patch.field === "quiet" || patch.field === "full") setField(patch.field);
       if (typeof patch.sound === "boolean") setSound(patch.sound);
+      if (typeof patch.ruler === "boolean") setRuler(patch.ruler);
     };
     window.addEventListener("rd:display", onDisplay);
     return () => window.removeEventListener("rd:display", onDisplay);
   }, []);
+
+  // The ruler follows the hand, not the scroll: it is a line under the pointer
+  // for a reader who follows a long line with a finger on the screen. The line
+  // is moved in its own element, so following the pointer never re-renders the
+  // page it is drawn over.
+  const rulerRef = useRef(null);
+  useEffect(() => {
+    if (!ruler) return undefined;
+    const move = (event) => {
+      const el = rulerRef.current;
+      if (el) el.style.transform = `translate3d(0, ${event.clientY}px, 0)`;
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    return () => window.removeEventListener("pointermove", move);
+  }, [ruler]);
 
   const t = THEMES[theme];
 
@@ -190,8 +214,10 @@ export default function ReaderTheme() {
   const glass = t.glass;
 
   return (
-    <div
-      className="rd-theme-hud"
+    <>
+      {ruler && <div className="rd-ruler" ref={rulerRef} aria-hidden="true" />}
+      <div
+        className="rd-theme-hud"
       role="toolbar"
       aria-label="Reader controls"
       data-open={open ? "true" : "false"}
@@ -312,6 +338,16 @@ export default function ReaderTheme() {
         </button>
         <button
           type="button"
+          className={`rd-theme-chip ${ruler ? "on" : ""}`}
+          aria-label="Reading ruler"
+          title="A line under the pointer, for a long page"
+          aria-pressed={ruler}
+          onClick={() => setRuler((on) => !on)}
+        >
+          {ruler ? "Ruler on" : "Ruler off"}
+        </button>
+        <button
+          type="button"
           className="rd-theme-chip"
           onClick={() => window.dispatchEvent(new CustomEvent("rd:palette"))}
           title="Jump to a section (⌘K)"
@@ -327,8 +363,10 @@ export default function ReaderTheme() {
       <p className="sr-only" aria-live="polite">
         {t.label} surface,{" "}
         {size === "plus" ? "larger text" : size === "minus" ? "smaller text" : "default text"},{" "}
-        {field === "quiet" ? "quiet field" : "full field"}, sound {sound ? "on" : "off"}
+        {field === "quiet" ? "quiet field" : "full field"}, sound {sound ? "on" : "off"},{" "}
+        reading ruler {ruler ? "on" : "off"}
       </p>
-    </div>
+      </div>
+    </>
   );
 }

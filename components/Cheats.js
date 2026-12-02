@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 
 /* ---------------------------------------------------------------------------
    GOD_MODE.SYS
@@ -21,8 +22,19 @@ const CHEATS = [
 ];
 
 export default function Cheats({ close }) {
+  // An overlay takes the keyboard with it and gives it back.
+  const root = useRef(null);
+  useEffect(() => {
+    const from = document.activeElement;
+    const el = root.current;
+    if (el) el.focus({ preventScroll: true });
+    return () => {
+      if (from && from.isConnected) from.focus({ preventScroll: true });
+    };
+  }, []);
+
   return (
-    <div className="px-game tools">
+    <div className="px-game tools" ref={root} tabIndex={-1}>
       <div className="specs-head">
         <span className="specs-led" aria-hidden="true" />
         <b>GOD_MODE.SYS</b>

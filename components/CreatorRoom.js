@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import LiveMonitor from "./LiveMonitor";
 import RigExploded from "./RigExploded";
 import Wordmark from "./Wordmark";
+import CopyButton from "./CopyButton";
 import { achievements, gear, avante, profile } from "../app/data";
 
 const mail = `mailto:${profile.email}?subject=Let%27s%20work%20together`;
@@ -67,6 +68,9 @@ function Panel({ id, close, eggs }) {
         <h2>Fractal Meshify C</h2>
         <p>A 5600X and a 2060 that has survived four years of 3am edits. It renders the overlays and the clips on the same machine that runs the stream.</p>
         <Rows rows={gear.PC} />
+        {/* The monitor is where a client asks what the rig is, so the answer is
+            one click away from the panel that shows it. */}
+        <CopyButton text={gear.PC.map(([key, value]) => `${key}: ${value}`).join("\n")} />
         <p className="room-temp" role="status">
           GPU {gpu} °C · fan {fan}% · {hour}:00 in Cebu
         </p>
@@ -364,6 +368,22 @@ export default function CreatorRoom() {
     ["chair", "Chair", "Where the edits happen."],
     ["plant", "Plant", "Somehow still alive."],
   ];
+
+  // The props answer 1–6 as well as a click: a room with this many props is a
+  // room where the keyboard should reach them. It types a digit in a field.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || pick) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      const item = props[Number(e.key) - 1];
+      if (!item) return;
+      e.preventDefault();
+      open(item[0], item[2], null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pick, props, open]);
 
   return (
     <div id="content" data-skip-target tabIndex={-1} className="room">

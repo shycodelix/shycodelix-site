@@ -45,6 +45,7 @@ import "./ReaderTokens.css";
 import "./ReaderPolish.css";
 import "./ReaderKinetic.css";
 import "./ReaderPalette.css";
+import "./ReaderRuler.css";
 import "./LabMonitor.css";
 import { profile, lookingFor, capabilities, roles, achievements, experience, photos, avante, avanteMail, sensitivity, sensitivityNote, gear, valorant } from "./data";
 

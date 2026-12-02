@@ -385,3 +385,16 @@
     transition: none;
   }
 }
+
+
+/* A reader who asks for more contrast gets it without a second record: the
+   hairline rules become the ink, and the soft copy becomes the ink, on whichever
+   surface is already chosen. It is the one display preference the reader adopts
+   rather than stores. */
+@media (prefers-contrast: more) {
+  .page.rd {
+    --rd-line: var(--rd-ink);
+    --rd-ink-soft: var(--rd-ink);
+    --rd-edge: var(--rd-ink);
+  }
+}

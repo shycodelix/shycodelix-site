@@ -161,6 +161,29 @@ export default function Nav() {
     if (lenis) lenis.scrollTo("#" + next, { duration: READER_MOTION.navigation.aboutScroll });
   }
 
+  // The rail moves one destination at a time. [ and ] do the same from anywhere
+  // on the page, which is the pair a reader's left hand reaches for without
+  // leaving the copy. Inside a field it types a bracket, as it should.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      const step = event.key === "]" ? 1 : event.key === "[" ? -1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      const order = READER_TABS.map((item) => item.id);
+      const from = order.indexOf(tab);
+      const next = order[((from < 0 ? 0 : from) + step + order.length) % order.length];
+      setTab(next);
+      setReaderTab(next);
+      lock.current = { tab: next, until: performance.now() + LOCK_MS };
+      if (lenis) lenis.scrollTo("#" + next, { duration: READER_MOTION.navigation.aboutScroll });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lenis, tab]);
+
   return (
     <>
       <div className="rd-progress" aria-hidden="true"><i ref={bar} /></div>

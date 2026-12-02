@@ -6,6 +6,7 @@ import { profile, avante, lookingFor } from "../data";
 export const metadata = {
   title: "Links",
   description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
+  alternates: { canonical: "/links" },
 };
 
 const ext = { target: "_blank", rel: "noreferrer" };

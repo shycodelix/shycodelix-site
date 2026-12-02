@@ -18,6 +18,7 @@ export const SAVERS = [
   ["stars", "Starfield"],
   ["logo", "Bouncing logo"],
   ["matrix", "Matrix rain"],
+  ["mystify", "Mystify"],
 ];
 
 const LABEL = Object.fromEntries(SAVERS);
@@ -36,6 +37,17 @@ function paint(ctx, art, x, y, scale) {
 
 export default function Screensaver({ mode = "stars", onExit }) {
   const canvas = useRef(null);
+  const root = useRef(null);
+
+  // An overlay takes the keyboard with it and gives it back.
+  useEffect(() => {
+    const from = document.activeElement;
+    const el = root.current;
+    if (el) el.focus({ preventScroll: true });
+    return () => {
+      if (from && from.isConnected) from.focus({ preventScroll: true });
+    };
+  }, []);
 
   // Any key or a click ends it, as a real screen saver would. Capture, and stop
   // the event: the desktop's own shortcuts (Esc closing a window, F1, the Konami
@@ -93,6 +105,15 @@ export default function Screensaver({ mode = "stars", onExit }) {
       }));
     } else if (mode === "logo") {
       world = { x: w / 2, y: h / 2, vx: 150, vy: 112 };
+    } else if (mode === "mystify") {
+      // Four lines, each with its own bounce, and a trail behind each one.
+      world = [0, 1, 2, 3].map(() => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() < 0.5 ? -1 : 1) * (90 + Math.random() * 120),
+        vy: (Math.random() < 0.5 ? -1 : 1) * (80 + Math.random() * 110),
+        trail: [],
+      }));
     } else {
       const cell = 20;
       world = Array.from({ length: Math.ceil(w / cell) + 1 }, (_, i) => ({
@@ -162,6 +183,32 @@ export default function Screensaver({ mode = "stars", onExit }) {
         ctx.fillStyle = "rgba(207, 224, 247, 0.08)";
         ctx.fillRect(box.x - 6, box.y - 6, side + 12, side + 12);
         paint(ctx, mascot, box.x, box.y, 4);
+      } else if (mode === "mystify") {
+        world.forEach((line, i) => {
+          line.x += line.vx * dt;
+          line.y += line.vy * dt;
+          if (line.x < 0 || line.x > w) line.vx *= -1;
+          if (line.y < 0 || line.y > h) line.vy *= -1;
+          line.x = Math.max(0, Math.min(w, line.x));
+          line.y = Math.max(0, Math.min(h, line.y));
+          line.trail.unshift({ x: line.x, y: line.y });
+          if (line.trail.length > 48) line.trail.pop();
+
+          const hue = Math.round((i * 64 + now * 0.02) % 360);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = `hsla(${hue}, 82%, 62%, 0.6)`;
+          // Two polylines: the trail, and the same trail reflected, which is
+          // the whole of the trick and older than this desktop.
+          [1, -1].forEach((side) => {
+            ctx.beginPath();
+            line.trail.forEach((point, index) => {
+              const x = side === 1 ? point.x : w - point.x;
+              if (index === 0) ctx.moveTo(x, point.y);
+              else ctx.lineTo(x, point.y);
+            });
+            ctx.stroke();
+          });
+        });
       } else {
         const cell = 20;
         ctx.font = "13px monospace";
@@ -190,6 +237,8 @@ export default function Screensaver({ mode = "stars", onExit }) {
   return (
     <div
       className="px-saver"
+      ref={root}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={`${LABEL[mode] || "Screen saver"}`}

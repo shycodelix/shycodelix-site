@@ -1863,3 +1863,24 @@ html.has-cursor .px-cursor { display: none !important; }
   letter-spacing: 0.03em;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ---------- More contrast, when the visitor asks for it ----------
+   The shell is a 2001 machine and the joke is that it is hard to read, which is
+   not the same as unreadable: a visitor who asks the OS for more contrast gets
+   a brighter face, darker rules and thicker chrome, on the surface they chose. */
+@media (prefers-contrast: more) {
+  .desk[data-pixel="8bit"] {
+    --px-line: #0a0714;
+    --px-face: #fffdf5;
+    --px-face-2: #ffffff;
+  }
+  .desk[data-pixel="8bit"] .wbar,
+  .desk[data-pixel="8bit"] .win,
+  .desk[data-pixel="8bit"] .ico,
+  .desk[data-pixel="8bit"] .bubble,
+  .desk[data-pixel="8bit"] .toast {
+    border-width: 3px;
+  }
+  .desk[data-pixel="8bit"] .task { border-top-width: 3px; }
+}

@@ -23,6 +23,23 @@ function clearPointer(event) {
   event.currentTarget.style.removeProperty("--pull-y");
 }
 
+// Reading time is the one number a case study can offer before it is opened:
+// counted from the copy the page already carries, at 240 words a minute.
+function readingOf(cs) {
+  const words = [cs.standfirst, ...(cs.sections || []).flatMap((section) => [section.h, ...(section.p || [])])]
+    .join(" ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / 240));
+}
+
+// The year is the one dated thing the record has, and it is already written.
+function yearOf(cs) {
+  const year = (cs.meta || []).find(([label]) => label === "Year");
+  return year ? year[1] : "";
+}
+
 export default function CaseStudyList({ className = "cs-index" }) {
   const [active, setActive] = useState("All work");
   const studies = caseStudyOrder.map((slug) => caseStudies[slug]).filter(Boolean);
@@ -79,6 +96,10 @@ export default function CaseStudyList({ className = "cs-index" }) {
                   {cs.meta.slice(0, 2).map(([label, value]) => (
                     <span key={label}>{label}: {value}</span>
                   ))}
+                  <span>
+                    {readingOf(cs)} min read
+                    {yearOf(cs) && !cs.meta.slice(0, 2).some(([label]) => label === "Year") ? ` · ${yearOf(cs)}` : ""}
+                  </span>
                 </span>
                 <span className="rd-study-tags">
                   {(cs.tags || cs.disciplines || []).map((tag) => <span key={tag}>{tag}</span>)}

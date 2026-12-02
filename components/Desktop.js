@@ -900,6 +900,16 @@ export default function Desktop() {
         beep(600);
         activate(target.id);
       }
+      // Ctrl+F4 closes the focused window, the way it closed an MDI child. It is
+      // Ctrl+F4 and not Ctrl+W because every browser keeps Ctrl+W for its own
+      // tab: a shortcut the browser eats is not a shortcut the shell has.
+      if (e.ctrlKey && !e.altKey && e.key === "F4") {
+        const focused = document.activeElement && document.activeElement.closest(".win");
+        const winId = focused ? focused.getAttribute("data-win") : null;
+        if (!winId) return;
+        e.preventDefault();
+        close(winId);
+      }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -996,6 +1006,14 @@ export default function Desktop() {
       onClick={(e) => {
         if (!e.target.closest(".start,.startbtn")) setStartOpen(false);
         if (!e.target.closest(".tray")) setTrayOpen(false);
+      }}
+      onDoubleClick={(e) => {
+        // Double-clicking the wallpaper minimises every window, the gesture XP
+        // had before "Show desktop" was a corner. Nothing is closed, so the
+        // taskbar is the way back, exactly as it was.
+        if (!e.target.closest(".wall")) return;
+        setWins((ws) => ws.map((w) => (w.out ? w : { ...w, hid: true })));
+        say("Show desktop. Every window is on the taskbar.");
       }}
       ref={deskRef}
     >

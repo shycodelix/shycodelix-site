@@ -60,3 +60,31 @@ jobs:
       - run: node scripts/contrast-audit.mjs
       - run: node scripts/zone-text-contrast.mjs
       - run: node scripts/caption-contrast.mjs
+
+
+  motion:
+    name: Motion contract
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out
+      - run: npx playwright install --with-deps chromium
+      - name: Serve the export
+        run: |
+          node scripts/serve-static.mjs out &
+          for _ in $(seq 1 40); do
+            curl -sf -o /dev/null http://127.0.0.1:3001/ && break
+            sleep 0.25
+          done
+      # The reader never reduces its motion, and the desktop never boots under
+      # reduced motion. Both are decisions with no test; this is the test.
+      - run: node scripts/motion-contract.mjs

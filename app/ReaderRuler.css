@@ -1,0 +1,30 @@
+/* ---------------------------------------------------------------------------
+   The reading ruler
+
+   A hairline under the pointer for a reader following one long line down a page.
+   It is fixed to the viewport and follows the hand rather than the scroll, so it
+   never has to be recomputed by the page's own motion. It takes no pointer, and
+   it carries no text, so it says nothing a screen reader has to hear.
+   --------------------------------------------------------------------------- */
+
+.page.rd .rd-ruler {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  height: 2rem;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in oklab, var(--rd-accent) 8%, transparent)
+  );
+  border-bottom: 1px solid color-mix(in oklab, var(--rd-accent) 56%, transparent);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* A printed sheet has no pointer, so it has no ruler. */
+@media print {
+  .page.rd .rd-ruler { display: none; }
+}

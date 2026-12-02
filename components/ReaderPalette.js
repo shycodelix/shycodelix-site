@@ -55,7 +55,7 @@ export default function ReaderPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [display, setDisplay] = useState({ theme: "light", size: "default", field: "full", sound: false });
+  const [display, setDisplay] = useState({ theme: "light", size: "default", field: "full", sound: false, ruler: false });
   // The destination the reader was last on, so the palette can offer the way back.
   const [here, setHere] = useState("");
   const input = useRef(null);
@@ -77,6 +77,7 @@ export default function ReaderPalette() {
       size: root?.getAttribute("data-size") || "default",
       field: root?.getAttribute("data-rd-field") || "full",
       sound: root?.getAttribute("data-rd-sound") === "on",
+      ruler: root?.getAttribute("data-rd-ruler") === "on",
     });
     setQuery("");
     setActive(0);
@@ -179,6 +180,12 @@ export default function ReaderPalette() {
       label: display.sound ? "Interface sound off" : "Interface sound on",
       hint: "Ticks on the controls",
       run: () => apply({ sound: !display.sound }),
+    });
+    list.push({
+      id: "ruler",
+      label: display.ruler ? "Reading ruler off" : "Reading ruler on",
+      hint: "A line under the pointer",
+      run: () => apply({ ruler: !display.ruler }),
     });
     ELSEWHERE.forEach(([href, label]) => {
       list.push({
