@@ -19,10 +19,12 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) (canonical) and the
 - Branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`, nothing uncommitted, nothing open on GitHub: no branch, no pull request.
 - The last work on `main`: "Link the handover notes from the README and the site's own study" (this file and its two links), then the pass that made the worker's test land — the URL-to-file mapping, `npm test`, `lib/ask.js` and the terminal that uses it — then the work index (`lib/work.js`, its test, the trail back, the `BreadcrumbList`), the two browser-job fixes, the search and its filter counts, and the last pass: the share cards for the four studies without one and for `/work`, `og-sync --write`, the `cards.yml` workflow, the `BreadcrumbList` on `/os` and `/links`, the `ItemList` on `/work`, and Dependabot.
 
-## Two things that are generated, not written
+## Two things that are generated, and what is still red
 
-- **The share cards.** `public/og/*.png` is build output committed, and `scripts/og-sync.mjs` verifies (default) or generates (`--write`). `.github/workflows/cards.yml` redraws and commits them on a push that touches a card source. A card whose copy changed and is not regenerated is caught by `og-sync` before a deploy, not by CI.
-- **The export.** `out/` and `.next/` are never committed; `check-export.mjs` reads `out/` and is CI's only check on the decoded page.
+- **The share cards.** `public/og/*.png` is build output committed, and `scripts/og-sync.mjs` verifies (default) or generates (`--write`); the set lives in `lib/cards.js`, and `.github/workflows/cards.yml` redraws and commits it on a push that touches a card source. `scripts/test-cards.mjs` holds the three places a card lives together.
+- **The export.** `out/` and `.next/` are never committed; `check-export.mjs` reads `out/` and checks chunks, dead links, one `<h1>` per page, a `BreadcrumbList` beside every study's `Article`, and now every `<img src>` and `srcset` candidate.
+
+**Still red as of `240ed5c`:** one test, `a colour prints as every form it is asked for` — named by `scripts/test.mjs`, which repeats failures after the summary. It is now four tests (`HEX`/`RGB`, `HSL`, `OKLCH`, `CMYK`), so the next run names the form rather than the family. Fix that one assertion before anything else; the contrast and motion jobs are skipped while the build is red.
 
 ## What the first run of the worker's test found
 

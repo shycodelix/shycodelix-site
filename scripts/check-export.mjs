@@ -23,6 +23,10 @@ const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
 const LINK = /href="(\/[^"#?]*)(?:[#?][^"]*)?"/g;
 const HEADING = /<h1[\s>]/g;
+// A picture is a file like a chunk: an `<img>` that asks for a path the export
+// has not got is a hole in the page, and only the export can see it.
+const IMAGE = /<img\b[^>]*\ssrc="([^"]+)"/g;
+const SRCSET = /<img\b[^>]*\ssrcset="([^"]+)"/g;
 
 // A route is served as a file: `/` is index.html, `/work/avante/` is a folder
 // with its own index, and a plain file such as `/resume.pdf` is itself.
@@ -59,6 +63,7 @@ const missingChunks = new Map();
 const deadLinks = new Map();
 const doubleHeadings = new Map();
 const missingStructured = new Map();
+const missingImages = new Map();
 
 for (const page of pages) {
   const html = await readFile(page, "utf8");
@@ -79,15 +84,34 @@ for (const page of pages) {
   const headings = [...html.matchAll(HEADING)].length;
   if (headings > 1) doubleHeadings.set(at, headings);
 
-  // Every case study page carries its Article structured data; a page that lost
-  // it is a page a crawler reads as prose, with no headline and no year.
+  // A picture the export asks for and does not have is a hole in the page; a
+  // srcset is checked one candidate at a time, because the browser picks one.
+  for (const match of html.matchAll(IMAGE)) {
+    const src = match[1];
+    if (!src.startsWith("/")) continue;
+    if (existsSync(join(ROOT, src.replace(/^\//, "")))) continue;
+    if (!missingImages.has(at)) missingImages.set(at, []);
+    missingImages.get(at).push(src);
+  }
+  for (const match of html.matchAll(SRCSET)) {
+    for (const candidate of match[1].split(",")) {
+      const url = candidate.trim().split(/\s+/)[0];
+      if (!url || !url.startsWith("/")) continue;
+      if (existsSync(join(ROOT, url.replace(/^\//, "")))) continue;
+      if (!missingImages.has(at)) missingImages.set(at, []);
+      missingImages.get(at).push(url);
+    }
+  }
+
+  // Every case study page carries its Article structured data, and the trail a
+  // crawler follows beside it; a page that lost one is a page read as prose.
   if (
     at.startsWith("work/") &&
     at !== "work/index.html" &&
-    !at.includes("/opengraph-image") &&
-    !html.includes("application/ld+json")
+    !at.includes("/opengraph-image")
   ) {
-    missingStructured.set(at, "application/ld+json");
+    if (!html.includes("application/ld+json")) missingStructured.set(at, "application/ld+json");
+    else if (!html.includes("BreadcrumbList")) missingStructured.set(at, "BreadcrumbList");
   }
 }
 
@@ -113,8 +137,8 @@ if (existsSync(sitemapFile)) {
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size) {
-  console.log(`${pages.length} pages: every chunk, stylesheet, internal link and sitemap entry resolves, one heading each, and every case study carries its Article.`);
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size) {
+  console.log(`${pages.length} pages: every chunk, stylesheet, internal link, picture and sitemap entry resolves, one heading each, and every case study carries its Article and its breadcrumb.`);
   process.exit(0);
 }
 
@@ -140,8 +164,16 @@ if (doubleHeadings.size) {
 }
 
 if (missingStructured.size) {
-  console.error("These case studies have no Article structured data:");
-  for (const page of missingStructured.keys()) console.error(`  ${page}`);
+  console.error("These case studies have no Article structured data, or no breadcrumb beside it:");
+  for (const [page, what] of missingStructured) console.error(`  ${page}: ${what}`);
+}
+
+if (missingImages.size) {
+  console.error("These pages ask for a picture that is not in the export:");
+  for (const [page, refs] of missingImages) {
+    console.error(`  ${page}`);
+    refs.forEach((ref) => console.error(`    missing ${ref}`));
+  }
 }
 
 process.exit(1);

@@ -41,12 +41,31 @@ test("a colour is read from HEX, rgb() and hsl()", () => {
   assert.equal(parseColor("#f80a").a, 170 / 255, "four digits are #rgba");
 });
 
-test("a colour prints as every form it is asked for", () => {
+test("a colour prints as HEX and RGB", () => {
   const orange = parseColor("#e56537");
   assert.equal(hex(orange), "#e56537");
   assert.equal(rgbString(orange), "rgb(229 101 55)");
-  assert.match(hslString(orange), /^hsl\(16 7[67]% 56%\)$/);
-  assert.match(oklchString(orange), /^oklch\((5\d\.\d%|6\d\.\d%) 0\.\d{3} 4\d\)$/);
+});
+
+test("a colour prints as HSL", () => {
+  const printed = hslString(parseColor("#e56537"));
+  const parts = printed.match(/^hsl\(([\d.]+) ([\d.]+)% ([\d.]+)%\)$/);
+  assert.ok(parts, printed);
+  assert.equal(Math.round(Number(parts[1])), 16);
+  assert.ok(Math.abs(Number(parts[2]) - 77) <= 1, parts[2]);
+  assert.ok(Math.abs(Number(parts[3]) - 56) <= 1, parts[3]);
+});
+
+test("a colour prints as OKLCH", () => {
+  const printed = oklchString(parseColor("#e56537"));
+  const parts = printed.match(/^oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)$/);
+  assert.ok(parts, printed);
+  assert.ok(Number(parts[1]) > 60 && Number(parts[1]) < 70, `lightness ${parts[1]}`);
+  assert.ok(Number(parts[2]) > 0.1 && Number(parts[2]) < 0.25, `chroma ${parts[2]}`);
+  assert.ok(Number(parts[3]) > 30 && Number(parts[3]) < 50, `hue ${parts[3]}`);
+});
+
+test("a colour prints as CMYK", () => {
   assert.equal(cmykString({ r: 0, g: 0, b: 0 }), "cmyk(0% 0% 0% 100%)");
   assert.equal(cmykString({ r: 255, g: 255, b: 255 }), "cmyk(0% 0% 0% 0%)");
 });

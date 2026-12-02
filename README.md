@@ -215,3 +215,13 @@ Two measurement rules the audit needs, and both are about not believing a number
 - **`RASTER.TXT`** — ordered (4×4 Bayer) or Floyd–Steinberg dithering, pixelation by averaging blocks, the same four simulations per pixel, a crop to `16:9` / `4:5` / `1:1` / `9:16`, and a PNG download. The image never leaves the tab.
 - **`STUDIO.TXT`** — a line diff from a longest common subsequence, a markdown scratchpad with a live page beside it, a type scale in `px` and `rem` with two leadings, the paper sizes in millimetres and at 96dpi, and a timecode across `24/25/30/60fps`.
 - **Still clean by folder.** Nothing in `TOOLS/` is a fake dialog, a prank or a screamer, and the eight tools that had a window of their own keep it, so a tool window is still a tool window.
+
+
+
+## The cards, checked, and the failures said twice
+
+- **One list for the cards.** `lib/cards.js` holds the slug each page points at and the route that draws it; `scripts/og-sync.mjs` generates from it. `scripts/test-cards.mjs` checks the three places a card lives — the source in `app/work`, the page's `/og/<slug>.png`, and the committed PNG's first eight bytes — so a card cannot be drawn and never served, or served and never drawn.
+- **A failure is named at the end.** `npm test` runs `scripts/test.mjs`, which runs the five suites and repeats every failing test's name after the summary. `node --test` prints a failure where it happens, which in a CI log is above the tail — the only part read from here. The contrast audit prints its failures the same way, worst last.
+- **The export checks its pictures.** `scripts/check-export.mjs` now resolves every `<img src>` and every `srcset` candidate, and fails a case study that lost its `BreadcrumbList` beside its `Article`.
+- **A date is when the copy changed.** `next.config.mjs` reads the newest mtime of `app/data.js`, `app/videos.js`, `app/reader.js` and `app/work/case-studies.js` at build time and inlines it as `CONTENT_STAMP`, which every study's `dateModified` uses.
+- **The colour forms are tested one at a time.** `HEX`/`RGB`, `HSL`, `OKLCH` and `CMYK` are four tests rather than one, so a rounding difference names the form it is in instead of the whole family.

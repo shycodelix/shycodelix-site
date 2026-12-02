@@ -16,20 +16,14 @@
 //   npm run build && node scripts/og-sync.mjs --write
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { CARDS as cards } from "../lib/cards.js";
 
 // Must stay in sync with the Worker regex: /^\/og\/[a-z0-9-]+?\.png$/.
 const SLUG = /^[a-z0-9-]+$/;
 
-const cards = {
-  ti11: "work/ti11",
-  "vcl-ph": "work/vcl-ph",
-  avante: "work/avante",
-  "red-bull-wings-cup": "work/red-bull-wings-cup",
-  "pubg-mobile": "work/pubg-mobile",
-  lilith: "work/lilith",
-  "shycodelix-site": "work/shycodelix-site",
-  work: "work",
-};
+// The set lives in `lib/cards.js`: the page that points at a card, the route
+// that draws it and the committed PNG are checked against that one list by
+// `scripts/test-cards.mjs`, so the three cannot drift apart.
 
 const write = process.argv.includes("--write");
 
