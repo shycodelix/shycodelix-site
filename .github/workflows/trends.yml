@@ -8,6 +8,11 @@ name: Trends brief
 #
 # Nothing here blocks a deploy: a brief that fails is a brief that failed, not a
 # site that is broken.
+#
+# The one push that starts it is a push that changes this file: a change to the
+# brief runner is tested by the brief runner. The run's own commit is pushed with
+# the workflow token, and GitHub never starts a second run from that, so it cannot
+# loop. A push to the site does not touch this file and does not start it.
 
 on:
   workflow_dispatch:
@@ -23,6 +28,9 @@ on:
   schedule:
     # The first of the month, 06:00 UTC: the window the engine reads is thirty days.
     - cron: "0 6 1 * *"
+  push:
+    paths:
+      - ".github/workflows/trends.yml"
 
 permissions:
   contents: write
