@@ -56,12 +56,20 @@ function Panel({ id, close, eggs }) {
   }
 
   if (id === "rig") {
+    // The rig gets warmer and the fan gets louder as the day goes on, which is
+    // the least the room can do: it is 62% through a render at 11pm.
+    const hour = eggs.clock ? eggs.clock.getHours() : new Date().getHours();
+    const gpu = 38 + Math.round(hour * 0.8);
+    const fan = Math.min(96, 28 + hour * 3);
     return (
       <div className="room-panel-in">
         <p className="room-kicker">Gaming rig</p>
         <h2>Fractal Meshify C</h2>
         <p>A 5600X and a 2060 that has survived four years of 3am edits. It renders the overlays and the clips on the same machine that runs the stream.</p>
         <Rows rows={gear.PC} />
+        <p className="room-temp" role="status">
+          GPU {gpu} °C · fan {fan}% · {hour}:00 in Cebu
+        </p>
         <Link className="room-cta" href="/os/desktop">Boot the old OS &rarr;</Link>
       </div>
     );

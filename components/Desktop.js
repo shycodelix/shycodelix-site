@@ -29,6 +29,7 @@ import TouchGrass from "./TouchGrass";
 import Tools from "./Tools";
 import Games from "./Games";
 import Memes from "./Memes";
+import Cheats from "./Cheats";
 import ToolJson from "./ToolJson";
 import ToolImage from "./ToolImage";
 import ToolText from "./ToolText";
@@ -349,6 +350,7 @@ const DEFS = {
   tooldata: { title: "DATA.TXT", icon: "doc", w: 620, body: ToolData },
   tooldev: { title: "DEV.TXT", icon: "gear", w: 620, body: ToolDev },
   toolmoney: { title: "MONEY.XLS", icon: "sheet", w: 560, body: ToolMoney },
+  godmode: { title: "GOD_MODE.SYS", icon: "gear", w: 560, body: Cheats },
   lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: BusyBody },
   readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
@@ -530,6 +532,13 @@ export default function Desktop() {
   const [cleared, setCleared] = useState("");
   const [trayOpen, setTrayOpen] = useState(false);
   const [time, setTime] = useState("");
+  // The clock reads the time until it is pressed, then the date: XP put a
+  // calendar behind the same corner, and a dead clock is a clock you stop
+  // reading. It is the same corner either way.
+  const [stamp, setStamp] = useState("");
+  const [clockMode, setClockMode] = useState(0);
+  // Where a dragged window would land, so the drop is never a surprise.
+  const [zone, setZone] = useState("");
   const [night, setNight] = useState(false);
   const [toast, setToast] = useState("");
   const [conf, setConf] = useState([]);
@@ -549,6 +558,7 @@ export default function Desktop() {
   const lastTrigger = useRef(null);
   const startRef = useRef(null);
   const menuRef = useRef(null);
+  const firstChime = useRef(true);
 
   // Keyboard focus lives on the window frame, so screen readers announce the dialog
   // before the user tabs into its controls.
@@ -597,6 +607,9 @@ export default function Desktop() {
       if (CRTS.includes(crtStored)) setCrt(crtStored);
       const typeStored = localStorage.getItem("shycodelix.type");
       if (TYPE_SIZES.includes(typeStored)) setTypeSize(typeStored);
+      // The mute survives a reload like the wallpaper does: an OS that forgot
+      // it was muted would chime at whoever opens it.
+      if (localStorage.getItem("shycodelix.sound") === "on") setSound(true);
     } catch {}
   }, []);
 
@@ -605,8 +618,9 @@ export default function Desktop() {
       localStorage.setItem("shycodelix.wallpaper", wallpaper);
       localStorage.setItem("shycodelix.crt", crt);
       localStorage.setItem("shycodelix.type", typeSize);
+      localStorage.setItem("shycodelix.sound", sound ? "on" : "off");
     } catch {}
-  }, [wallpaper, crt, typeSize]);
+  }, [wallpaper, crt, typeSize, sound]);
 
   const beep = useCallback((f = 520) => {
     if (!sound) return;
@@ -726,9 +740,12 @@ export default function Desktop() {
     setConf(Array.from({ length: 48 }, () => ({ l: Math.random() * 100, d: Math.random(), c: cols[Math.floor(Math.random() * 4)] })));
     setGod(true);
     unlock("god");
+    // The code turns the shell rainbow; the window explains what else exists,
+    // because a cheat nobody can name again is a cheat used once.
+    open("godmode");
     say("GOD MODE / 8-BIT OVERDRIVE. +30 lives. Cheat code accepted.");
     setTimeout(() => setConf([]), 3800);
-  }, [say]);
+  }, [open, say]);
 
   // A game clearing a level is its own moment: one pixel banner and confetti,
   // without the rainbow border that belongs to the Konami code. The games call
@@ -775,6 +792,7 @@ export default function Desktop() {
     const tick = () => {
       const now = new Date();
       setTime(now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+      setStamp(now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }));
       setNight(now.getHours() < 6 || now.getHours() >= 19);
     };
     tick();
@@ -783,6 +801,12 @@ export default function Desktop() {
   }, []);
 
   useEffect(() => {
+    // The mute is remembered, so a reload with sound on must not chime twice:
+    // the boot chime is the one that plays on the way in.
+    if (firstChime.current) {
+      firstChime.current = false;
+      return;
+    }
     if (sound) chime();
   }, [sound, chime]);
 
@@ -919,11 +943,16 @@ export default function Desktop() {
       x: Math.max(-40, Math.min(window.innerWidth - 80, e.clientX - d.dx)),
       y: Math.max(0, Math.min(maxY, e.clientY - d.dy)),
     });
+    // The same rule the drop uses, read while dragging: a window that snaps
+    // says where it will land before it lands there.
+    const next = e.clientY <= 4 ? "max" : e.clientX <= 16 ? "l" : e.clientX >= window.innerWidth - 16 ? "r" : "";
+    setZone((current) => (current === next ? current : next));
   }
 
   function endDrag(e) {
     const d = drag.current;
     drag.current = null;
+    setZone("");
     if (!d) return;
     if (e.clientY <= 4) { patch(d.id, { max: true, snap: null }); return; }
     if (e.clientX <= 16) { patch(d.id, { snap: "l", max: false }); return; }
@@ -971,6 +1000,7 @@ export default function Desktop() {
       ref={deskRef}
     >
       <Wallpaper night={night} variant={wallpaper} innerRef={wall} />
+      {zone && <div className="snap-zone" data-zone={zone} aria-hidden="true" />}
       <h1 className="sr-only">shycodelix — streamer, editor and content creator</h1>
 
       {[[8, 5, 90, 0], [22, 3, 130, -40], [40, 6, 160, -90], [62, 4, 110, -20], [76, 3, 140, -60]].map(([t, s, d, dl], i) => (
@@ -1145,7 +1175,14 @@ export default function Desktop() {
               {WALLPAPER_LABEL[wallpaper]}
             </button>
           </div>
-          <span title="Time to touch grass">{time}</span>
+          <button
+            type="button"
+            className="clock"
+            title={clockMode === 0 ? "Press for the date" : "Press for the time"}
+            onClick={() => { setClockMode((mode) => (mode + 1) % 2); beep(520); }}
+          >
+            {clockMode === 0 ? time : stamp}
+          </button>
         </div>
       </footer>
 

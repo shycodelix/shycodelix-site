@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Sprite from "./Sprite";
 import { icons } from "../app/sprites";
 
@@ -29,9 +29,31 @@ const LIST = [
   ["toolmoney", "MONEY.XLS", "A margin and an invoice, tax after discount.", "sheet", "Dev & business"],
 ];
 
+const RECENT_KEY = "shycodelix.tools.v1";
+
 export default function Tools({ open }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("All");
+  const [recent, setRecent] = useState([]);
+
+  // A workbench remembers what was last on it: three ids, not the tools.
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+      if (Array.isArray(stored)) setRecent(stored.filter((id) => LIST.some(([item]) => item === id)).slice(0, 3));
+    } catch {}
+  }, []);
+
+  const nameOf = (id) => LIST.find(([item]) => item === id)?.[1] || id;
+
+  const visit = (id) => {
+    setRecent((current) => {
+      const next = [id, ...current.filter((item) => item !== id)].slice(0, 3);
+      try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+    open(id);
+  };
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -82,10 +104,19 @@ export default function Tools({ open }) {
         ))}
       </div>
 
+      {recent.length > 0 && (
+        <div className="tools-recent" aria-label="Recent tools">
+          <span className="tools-recent-label">Recent</span>
+          {recent.map((id) => (
+            <button key={id} type="button" className="px-btn" onClick={() => visit(id)}>{nameOf(id)}</button>
+          ))}
+        </div>
+      )}
+
       <ul className="tools-list">
         {items.map(([id, name, note, icon, category]) => (
           <li key={id}>
-            <button type="button" className="tools-item" onClick={() => open(id)}>
+            <button type="button" className="tools-item" onClick={() => visit(id)}>
               <span className="tools-icon" aria-hidden="true"><Sprite art={icons[icon]} size={22} /></span>
               <b>{name}</b>
               <em>{note}</em>

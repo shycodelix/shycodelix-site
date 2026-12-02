@@ -68,6 +68,11 @@ export function syncReaderTab(tab) {
   if (tab && READER_TABS.some((item) => item.id === tab)) activeTab = tab;
   const host = root();
   if (host) host.setAttribute("data-rd-tab", activeTab);
+  // The palette offers the way back, so the destination is kept for the visit
+  // rather than the browsing session: a returning reader starts at the top.
+  try {
+    if (typeof window !== "undefined") window.sessionStorage.setItem("rd-here", activeTab);
+  } catch {}
   return activeTab;
 }
 

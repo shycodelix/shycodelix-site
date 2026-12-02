@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TOTAL, foundCount, unlock } from "./achievements";
+import { READER_TABS } from "./readerTabs";
 
 /* ---------------------------------------------------------------------------
    The reader's command palette.
@@ -55,6 +56,8 @@ export default function ReaderPalette() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [display, setDisplay] = useState({ theme: "light", size: "default", field: "full", sound: false });
+  // The destination the reader was last on, so the palette can offer the way back.
+  const [here, setHere] = useState("");
   const input = useRef(null);
   const list = useRef(null);
 
@@ -78,6 +81,7 @@ export default function ReaderPalette() {
     setQuery("");
     setActive(0);
     setOpen(true);
+    try { setHere(sessionStorage.getItem("rd-here") || ""); } catch { setHere(""); }
   }, []);
 
   useEffect(() => {
@@ -134,6 +138,17 @@ export default function ReaderPalette() {
 
   const items = useMemo(() => {
     const list = [];
+    // The way back is the first thing offered, because a reader who has scrolled
+    // to the credits is looking for the section they came from.
+    if (here) {
+      const target = READER_TABS.find((tab) => tab.id === here);
+      list.push({
+        id: "resume",
+        label: "Back to where you stopped",
+        hint: target ? target.hint : here,
+        run: () => jump(here),
+      });
+    }
     SECTIONS.forEach(([id, label]) => {
       list.push({ id: `go-${id}`, label, hint: "Jump to section", run: () => jump(id) });
     });
@@ -173,10 +188,20 @@ export default function ReaderPalette() {
         run: () => router.push(href),
       });
     });
+    // A link that can be pasted is the one thing a palette is good for besides
+    // jumping: the other is a clipboard.
+    list.push({
+      id: "share",
+      label: "Copy a link to this page",
+      hint: "Clipboard",
+      run: () => {
+        try { navigator.clipboard.writeText(window.location.href); } catch {}
+      },
+    });
     const q = query.trim().toLowerCase();
     if (!q) return list;
     return list.filter((item) => `${item.label} ${item.hint}`.toLowerCase().includes(q));
-  }, [query, display, router]);
+  }, [here, query, display, router]);
 
   const index = Math.min(active, Math.max(0, items.length - 1));
 

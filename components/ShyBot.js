@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Sprite from "./Sprite";
 import { bot } from "../app/sprites";
+import { subscribe } from "./achievements";
 
 /* ---------------------------------------------------------------------------
    ShyBot.exe — the desktop buddy.
@@ -60,6 +61,21 @@ export default function ShyBot({ active, god }) {
   useEffect(() => {
     if (god) setLine("GOD MODE. The pixels obey you now.");
   }, [god]);
+
+  // A secret is the one thing the buddy has never commented on: the log knows
+  // the find, and the corner is where the news lands.
+  useEffect(() => {
+    let timer = 0;
+    const stop = subscribe((def) => {
+      setLine(`“${def.title}”. Nobody was watching, and the log noticed.`);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setLine(IDLE[0]), 6000);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, []);
 
   useEffect(() => {
     if (dismissed) return undefined;

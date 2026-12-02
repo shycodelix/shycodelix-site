@@ -1799,3 +1799,67 @@ html.has-cursor .px-cursor { display: none !important; }
   color: #eafbee;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ---------- Where a dragged window will land ----------
+   The drop rule, read while dragging. It is fixed to the viewport because the
+   desk is the viewport, and it sits under every window so it previews rather
+   than covers. The transition is two steps: a preview does not glide. */
+.snap-zone {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+  border: 3px dashed rgba(18, 11, 30, 0.4);
+  background: rgba(207, 224, 247, 0.22);
+  transition: inset 0.12s steps(2, end), width 0.12s steps(2, end);
+}
+.snap-zone[data-zone="l"] { top: 0; bottom: 0; left: 0; width: 50%; }
+.snap-zone[data-zone="r"] { top: 0; right: 0; bottom: 0; width: 50%; }
+.snap-zone[data-zone="max"] { inset: 0; width: auto; }
+
+/* ---------- The clock in the tray ----------
+   It was a span. It is a button now, because it opens the date, and a button
+   that looks like the span it replaced is the only honest way to do that in a
+   tray. */
+.desk[data-pixel="8bit"] .task .clock {
+  padding: 0.15rem 0.35rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.desk[data-pixel="8bit"] .task .clock:focus-visible {
+  outline: 3px solid var(--px-ink);
+  outline-offset: 2px;
+}
+
+/* ---------- The workbench: what was last on it ---------- */
+.tools-recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.tools-recent-label {
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.7rem * var(--px-type));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #454034;
+}
+
+/* ---------- The rig, told by the hour ----------
+   The room is a dark room, so the readout is a glow on it: the temperature
+   climbs with the clock because the render is due at 3am. */
+.room-temp {
+  margin: 0.45rem 0 0.55rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid rgba(122, 202, 255, 0.32);
+  background: rgba(10, 20, 34, 0.55);
+  color: #bfe6ff;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}

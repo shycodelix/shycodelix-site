@@ -126,6 +126,8 @@ export default function Profile() {
             <b>{item.index}</b> {item.label}
           </a>
         ))}
+        {/* A printed sheet has no URL bar, so the sheet says where it came from. */}
+        <span className="rd-print-here">shy-jble.freemilk.app</span>
       </nav>
 
       {/* The corner dock overlays the opening viewport without consuming space;

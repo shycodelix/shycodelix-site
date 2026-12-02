@@ -117,7 +117,12 @@ export default function ReaderTheme() {
 
   useEffect(() => {
     const stored = readDisplay();
-    if (!stored) return;
+    if (!stored) {
+      // A dark OS gets the dark surface on the first visit only. From then on
+      // the record is the visitor's, and the effect below writes it.
+      if (window.matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark");
+      return;
+    }
     if (stored.theme) setTheme(stored.theme);
     setSize(stored.size);
     setField(stored.field);
