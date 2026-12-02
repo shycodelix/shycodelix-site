@@ -942,30 +942,6 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .scores-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 
-/* ---------- The night runner's dashboard ----------
-   The race is read while driving, so its numbers are neon on black and its
-   values hold one width. The combo is lit only while it is held. */
-.desk[data-pixel="8bit"] .racer-hud {
-  background: #07070f;
-  border: 2px solid var(--px-line);
-  color: #eafbee;
-}
-.desk[data-pixel="8bit"] .racer-hud small {
-  color: var(--px-cyan);
-  font-family: var(--font-micro), monospace;
-  font-size: calc(0.7rem * var(--px-type));
-  letter-spacing: 0.08em;
-}
-.desk[data-pixel="8bit"] .racer-hud b {
-  color: var(--px-green);
-  font-family: var(--font-pixel), monospace;
-  font-size: calc(0.58rem * var(--px-type));
-  font-variant-numeric: tabular-nums;
-}
-.desk[data-pixel="8bit"] .racer-hud span[data-combo="on"] b {
-  color: var(--px-amber);
-  text-shadow: 0 0 6px rgba(255, 215, 106, 0.6);
-}
 
 /* ---------- Touch: the same games, thumb-sized ---------- */
 @media (pointer: coarse) {

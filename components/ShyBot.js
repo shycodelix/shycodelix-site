@@ -26,7 +26,6 @@ const REACT = {
   breakout: "Brick breaker: the paddle is the only thing you control.",
   winamp: "This track is synthesised. So is the lag anthem.",
   mines: "Minesweeper: right click is a lifestyle.",
-  racer: "Night run. Drift for boost, brake before the truck.",
   term: "cmd.exe is real. Type 'help' and see for yourself.",
   specs: "Those specs run the stream. Barely.",
   notavirus: "That is definitely not a virus. Definitely.",

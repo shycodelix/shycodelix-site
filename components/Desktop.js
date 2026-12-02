@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import Racer from "./Racer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Sprite from "./Sprite";
 import PixelImg from "./PixelImg";
@@ -313,7 +312,6 @@ const DEFS = {
   bin: { title: "Recycle Bin", icon: "bin", w: 380, body: BinBody },
   error: { title: "Error", icon: "danger", w: 360, body: ErrorBody },
   clippy: { title: "Clippy.exe", icon: "doc", w: 390, body: ClippyBody },
-  racer: { title: "NIGHT_RUN.EXE", icon: "play", w: 660, body: Racer },
   snake: { title: "SNAKE_032.EXE", icon: "snake", w: 470, body: Snake },
   breakout: { title: "BRICK_BREAKER.EXE", icon: "brick", w: 540, body: Breakout },
   winamp: { title: "WINAMP_8BIT.EXE", icon: "wave", w: 440, body: Winamp8 },
@@ -351,7 +349,7 @@ function TaskManagerBody({ close, wins = [] }) {
 }
 
 // The rig first: what I stream with, and what comes out of it.
-const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "grass", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links", "racer"];
+const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "grass", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links"];
 const START_ONLY = ["work", "wins", "setup", "specs", "scores", "achievements", "readme", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks", "saver", "lookbusy"];
 
 // A returning visitor's desktop is where they left it: the same windows in the

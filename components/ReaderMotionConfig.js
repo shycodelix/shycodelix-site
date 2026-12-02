@@ -11,8 +11,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
    stamped data-rd-motion="full" for as long as it is mounted, and the reader's
    own CSS re-asserts the marquee, the drawn mark and the reveal transitions
    under that flag, so an inherited prefers-reduced-motion rule cannot flatten
-   the page. Other surfaces — the desktop, the racer, the creator room — keep
-   their own behaviour untouched.
+   the page. Other surfaces — the desktop and the creator room — keep their
+   own behaviour untouched.
 
    The field switch (data-rd-field, set by ReaderTheme) is the one motion choice
    the reader makes. Scrubbed timelines read their travel values through

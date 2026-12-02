@@ -434,10 +434,6 @@ export default function Profile() {
               <b>Windows XP desktop</b>
               <span>Open the nested desktop directly.</span>
             </Link>
-            <Link href="/racer" prefetch={false}>
-              <b>Shy Racing</b>
-              <span>A standalone playable road racer, with keyboard and touch controls.</span>
-            </Link>
           </div>
           <a className="rd-kit" href="/os">
             <img src="/kit/scene-starting.webp" alt="Starting scene from the Pixels-3 stream overlay pack" width={1200} height={675} loading="lazy" />

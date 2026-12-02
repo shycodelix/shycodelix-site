@@ -15,7 +15,6 @@ const DEFS = [
   { id: "god", title: "8-BIT OVERDRIVE", note: "Found the Konami code and turned the shell rainbow." },
   { id: "readme", title: "Read the manual", note: "Opened README.TXT, the file you were supposed to open first." },
   { id: "rig", title: "Know the machine", note: "Opened PC_SPECS.SYS and looked at the rig." },
-  { id: "racer", title: "Night driver", note: "Opened NIGHT_RUN.EXE." },
   { id: "snake", title: "Still hungry", note: "Opened SNAKE_032.EXE." },
   { id: "bricks", title: "Wall breaker", note: "Opened BRICK_BREAKER.EXE." },
   { id: "tetris", title: "Block party", note: "Opened TETRIS_8BIT.EXE." },
@@ -37,7 +36,6 @@ export const TOTAL = DEFS.length;
 const WINDOW_FOR = {
   specs: "rig",
   readme: "readme",
-  racer: "racer",
   snake: "snake",
   breakout: "bricks",
   tetris: "tetris",

@@ -10,8 +10,8 @@ import { all, subscribe } from "./achievements";
    an achievement is otherwise only a small pixel banner moving on screen, which
    a screen reader would not hear at all.
 
-   The count is read once, at the unlock, so the banner can say which of the
-   sixteen this was without a storage read on every render.
+   The count is read once, at the unlock, so the banner can say which one this
+   was without a storage read on every render.
    --------------------------------------------------------------------------- */
 
 export default function AchievementToast() {
