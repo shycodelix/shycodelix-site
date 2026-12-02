@@ -67,6 +67,9 @@ jobs:
       # Each sweep exits non-zero on a failure, so a regression in the reader's
       # legibility fails the push instead of shipping and waiting to be noticed.
       - run: node scripts/contrast-audit.mjs
+      # The higher-contrast tokens are declared in the sheets; this sweep is
+      # what proves they are actually more contrasted, not just different.
+      - run: node scripts/contrast-audit.mjs --contrast-more
       - run: node scripts/zone-text-contrast.mjs
       - run: node scripts/caption-contrast.mjs
 

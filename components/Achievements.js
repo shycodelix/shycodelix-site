@@ -24,6 +24,8 @@ function when(iso) {
 export default function Achievements({ beep }) {
   // null until the record has been read.
   const [items, setItems] = useState(null);
+  // all / found / locked: a list this long is read in passes.
+  const [filter, setFilter] = useState("all");
 
   useEffect(() => {
     setItems(all());
@@ -31,6 +33,9 @@ export default function Achievements({ beep }) {
   }, [beep]);
 
   const found = items ? items.filter((item) => item.at).length : 0;
+  const shown = items
+    ? items.filter((item) => (filter === "all" ? true : filter === "found" ? !!item.at : !item.at))
+    : [];
 
   return (
     <div className="px-game achievements">
@@ -44,6 +49,20 @@ export default function Achievements({ beep }) {
         <p className="px-help">Reading the record&hellip;</p>
       ) : (
         <>
+          <div className="px-modes" role="group" aria-label="Filter achievements">
+            {[["all", "All"], ["found", "Found"], ["locked", "Locked"]].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`px-chip ${filter === key ? "on" : ""}`}
+                aria-pressed={filter === key}
+                onClick={() => { setFilter(key); beep(520); }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           {found === 0 && (
             <p className="px-help">
               Nothing found yet: every secret is still a ??? above, and the first
@@ -51,20 +70,26 @@ export default function Achievements({ beep }) {
             </p>
           )}
 
-          <ol className="achievements-list">
-            {items.map((item, i) => (
-              <li key={item.id} data-found={item.at ? "true" : "false"}>
-                <span className="achievements-num" aria-hidden="true">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <div>
-                  <b>{item.at ? item.title : "???"}</b>
-                  <em>{item.at ? item.note : "Hidden until found."}</em>
-                </div>
-                <span className="achievements-when">{when(item.at)}</span>
-              </li>
-            ))}
-          </ol>
+          {shown.length === 0 ? (
+            <p className="px-help">
+              {filter === "found" ? "Nothing found yet — the Locked list is where the hunt is." : "Everything is found. There is nothing left to chase."}
+            </p>
+          ) : (
+            <ol className="achievements-list">
+              {shown.map((item, i) => (
+                <li key={item.id} data-found={item.at ? "true" : "false"}>
+                  <span className="achievements-num" aria-hidden="true">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <div>
+                    <b>{item.at ? item.title : "???"}</b>
+                    <em>{item.at ? item.note : "Hidden until found."}</em>
+                  </div>
+                  <span className="achievements-when">{when(item.at)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
         </>
       )}
 

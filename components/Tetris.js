@@ -44,6 +44,8 @@ function fresh() {
   return {
     board: Array.from({ length: ROWS * COLS }, () => 0),
     piece: null,
+    hold: null,
+    canHold: true,
     score: 0,
     lines: 0,
     level: 1,
@@ -64,12 +66,22 @@ function spawn(state) {
     y: 0,
   };
   state.next = KEYS[Math.floor(Math.random() * KEYS.length)];
+  // A fresh piece may be held once, until the next one lands.
+  state.canHold = true;
   if (blocked(state.board, piece.cells, piece.x, piece.y)) {
     state.piece = piece;
     return false;
   }
   state.piece = piece;
   return true;
+}
+
+// Where the piece would land if it were dropped: the ghost is the promise the
+// hard drop keeps, drawn so a player never loses a piece to a guess.
+function ghostY(state) {
+  let y = state.piece.y;
+  while (!blocked(state.board, state.piece.cells, state.piece.x, y + 1)) y += 1;
+  return y;
 }
 
 function blocked(board, cells, px, py) {
@@ -157,6 +169,23 @@ function paint(ctx, state) {
         block(state.piece.x + x, by, state.piece.tone);
       });
     });
+    // The ghost: an outline where the piece rests if it were dropped now.
+    const gy = ghostY(state);
+    if (gy > state.piece.y) {
+      ctx.save();
+      ctx.strokeStyle = state.piece.tone;
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = 2;
+      state.piece.cells.forEach((row, y) => {
+        row.forEach((cell, x) => {
+          if (!cell) return;
+          const by = gy + y;
+          if (by < 0 || by === state.piece.y + y) return;
+          ctx.strokeRect(state.piece.x * CELL + x * CELL + 2, by * CELL + 2, CELL - 4, CELL - 4);
+        });
+      });
+      ctx.restore();
+    }
   }
 
   ctx.strokeStyle = "rgba(127, 209, 255, 0.3)";
@@ -176,6 +205,7 @@ export default function Tetris({ sound, beep, say, celebrate }) {
   const [status, setStatus] = useState("ready");
   const [hud, setHud] = useState({ score: 0, lines: 0, level: 1 });
   const [best, setBest] = useState(0);
+  const [holdKey, setHoldKey] = useState("");
 
   useEffect(() => {
     try {
@@ -200,6 +230,7 @@ export default function Tetris({ sound, beep, say, celebrate }) {
     spawn(state);
     game.current = state;
     setHud({ score: 0, lines: 0, level: 1 });
+    setHoldKey("");
     setStatus("running");
     beep(660);
     play("level");
@@ -267,8 +298,14 @@ export default function Tetris({ sound, beep, say, celebrate }) {
 
     const frame = (now) => {
       raf = 0;
-      if (document.hidden) return;
-      if (paused.current) {
+      // Keep the loop alive when the tab is hidden or another window covers
+      // the board: skipping the schedule here is how a game used to freeze
+      // forever after a switch. The step below is what gets paused.
+      if (document.hidden) { raf = requestAnimationFrame(frame); return; }
+      // A game behind another window is a paused game: the keyboard cannot
+      // reach it, so the pieces should not fall where nobody can see them.
+      if (now - topAt > 400) { top = isTopWindow(canvas); topAt = now; }
+      if (!top || paused.current) {
         raf = requestAnimationFrame(frame);
         return;
       }
@@ -279,6 +316,8 @@ export default function Tetris({ sound, beep, say, celebrate }) {
       if (state.running) raf = requestAnimationFrame(frame);
     };
 
+    let top = true;
+    let topAt = 0;
     paint(ctx, state);
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -334,6 +373,34 @@ export default function Tetris({ sound, beep, say, celebrate }) {
         setStatus("over");
       }
     };
+    // Hold parks the falling piece and brings back the parked one: one swap
+    // per piece, the rule every Tetris since the Game Boy kept.
+    const holdPiece = () => {
+      const state = game.current;
+      if (!state.running || !state.piece || !state.canHold) return;
+      const current = state.piece.key;
+      if (state.hold) {
+        const shape = SHAPES[state.hold];
+        const piece = {
+          key: state.hold,
+          tone: shape.tone,
+          cells: shape.cells.map((row) => row.slice()),
+          x: Math.floor((COLS - shape.cells[0].length) / 2),
+          y: 0,
+        };
+        // If the piece coming back cannot fit, the swap is refused: refusing
+        // is kinder than ending the game on a keyboard shortcut.
+        if (blocked(state.board, piece.cells, piece.x, piece.y)) return;
+        state.hold = current;
+        state.piece = piece;
+      } else {
+        state.hold = current;
+        state.piece = null;
+      }
+      state.canHold = false;
+      setHoldKey(state.hold || "");
+      play("click");
+    };
 
     const onKey = (event) => {
       if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select")) return;
@@ -343,10 +410,11 @@ export default function Tetris({ sound, beep, say, celebrate }) {
       if (key === "ArrowRight" || key.toLowerCase() === "d") { event.preventDefault(); move(1); return; }
       if (key === "ArrowDown" || key.toLowerCase() === "s") { event.preventDefault(); down(); return; }
       if (key === "ArrowUp" || key.toLowerCase() === "w") { event.preventDefault(); rotatePiece(); return; }
+      if (key.toLowerCase() === "c") { event.preventDefault(); holdPiece(); return; }
       if (key === " ") { event.preventDefault(); drop(); }
     };
 
-    actions.current = { move, rotate: rotatePiece, down, drop };
+    actions.current = { move, rotate: rotatePiece, down, drop, hold: holdPiece };
 
     window.addEventListener("keydown", onKey);
     return () => {
@@ -362,6 +430,7 @@ export default function Tetris({ sound, beep, say, celebrate }) {
         <span><small>Lines</small><b>{hud.lines}</b></span>
         <span><small>Level</small><b>{hud.level}</b></span>
         <span><small>Best</small><b>{best}</b></span>
+        <span><small>Hold</small><b>{holdKey || "—"}</b></span>
       </div>
 
       <div className="px-modes">
@@ -406,10 +475,11 @@ export default function Tetris({ sound, beep, say, celebrate }) {
         <button type="button" aria-label="Rotate" onPointerDown={() => actions.current.rotate?.()}>⟳</button>
         <button type="button" aria-label="Move right" onPointerDown={() => actions.current.move?.(1)}>▶</button>
         <button type="button" aria-label="Soft drop" onPointerDown={() => actions.current.down?.()}>▼</button>
+        <button type="button" aria-label="Hold piece" onPointerDown={() => actions.current.hold?.()}>⇄</button>
         <button type="button" className="tet-drop" onClick={() => actions.current.drop?.()}>Hard drop</button>
       </div>
 
-      <p className="px-help">Arrows or WASD to move · up rotates · space drops the block. Ten lines is a level.</p>
+      <p className="px-help">Arrows or WASD to move · up rotates · space drops · C holds the piece. Ten lines is a level.</p>
       <p className="sr-only" role="status" aria-live="polite">{announce}</p>
     </div>
   );

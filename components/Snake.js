@@ -48,9 +48,10 @@ function spawnFood(state) {
   state.food = { x: 0, y: 0, kind: 0 };
 }
 
-function fresh(mode) {
+function fresh(mode, wrap) {
   const state = {
     mode,
+    wrap: !!wrap,
     snake: [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }],
     dir: { x: 1, y: 0 },
     queue: [],
@@ -154,6 +155,8 @@ export default function Snake({ sound, beep, say, celebrate }) {
   const audio = useRef(null);
   const swipe = useRef(null);
   const [mode, setMode] = useState("normal");
+  // Wrap mode: the board has no walls, and the snake comes out the other side.
+  const [wrap, setWrap] = useState(false);
   const [status, setStatus] = useState("ready");
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
@@ -195,12 +198,12 @@ export default function Snake({ sound, beep, say, celebrate }) {
     setAnnounce(`Game over. ${final} points, best ${Math.max(final, best)}.`);
   }, [play, say, celebrate, best]);
 
-  const start = useCallback((nextMode = mode) => {
-    game.current = fresh(nextMode);
+  const start = useCallback((nextMode = mode, nextWrap = wrap) => {
+    game.current = fresh(nextMode, nextWrap);
     setScore(0);
     setStatus("running");
     play("level");
-  }, [mode, play]);
+  }, [mode, wrap, play]);
 
   const turn = useCallback((dir) => {
     const state = game.current;
@@ -225,10 +228,17 @@ export default function Snake({ sound, beep, say, celebrate }) {
 
     let raf = 0;
     let last = 0;
+    // The window on top is re-read at most every 400 ms: a covered game is a
+    // paused game, and the check is too heavy to pay every frame.
+    let top = true;
+    let topAt = 0;
 
     const frame = (now) => {
       raf = 0;
-      if (document.hidden) return;
+      // Keep the loop alive while hidden; the stepping below is what pauses.
+      if (document.hidden) { raf = requestAnimationFrame(frame); return; }
+      if (now - topAt > 400) { top = isTopWindow(canvas); topAt = now; }
+      if (!top) { raf = requestAnimationFrame(frame); return; }
       const state = game.current;
       const dt = last ? Math.min(now - last, 90) : 0;
       last = now;
@@ -242,8 +252,15 @@ export default function Snake({ sound, beep, say, celebrate }) {
         }
         const head = { x: state.snake[0].x + state.dir.x, y: state.snake[0].y + state.dir.y };
         if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS) {
-          finish();
-          break;
+          // Wrap mode is the wall-less half of the game: the board becomes a
+          // torus, and the score keeps the mode's honest step rate.
+          if (state.wrap) {
+            head.x = (head.x + COLS) % COLS;
+            head.y = (head.y + ROWS) % ROWS;
+          } else {
+            finish();
+            break;
+          }
         }
         const eating = head.x === state.food.x && head.y === state.food.y;
         const body = state.snake.slice();
@@ -334,7 +351,7 @@ export default function Snake({ sound, beep, say, celebrate }) {
             aria-pressed={mode === key}
             onClick={() => {
               setMode(key);
-              game.current = fresh(key);
+              game.current = fresh(key, wrap);
               setScore(0);
               setStatus("ready");
               beep(520);
@@ -343,6 +360,22 @@ export default function Snake({ sound, beep, say, celebrate }) {
             {value.label}
           </button>
         ))}
+        <button
+          type="button"
+          className={`px-chip ${wrap ? "on" : ""}`}
+          aria-pressed={wrap}
+          onClick={() => {
+            const next = !wrap;
+            setWrap(next);
+            game.current.wrap = next;
+            game.current = fresh(mode, next);
+            setScore(0);
+            setStatus("ready");
+            beep(480);
+          }}
+        >
+          Wrap walls
+        </button>
         <button
           type="button"
           className="px-btn"
@@ -404,7 +437,7 @@ export default function Snake({ sound, beep, say, celebrate }) {
       </div>
 
       <p className="px-help">
-        Arrows or WASD · swipe on the board on a phone · space pauses. Snacks: can +1, burger +2, star +3.
+        Arrows or WASD · swipe on the board on a phone · space pauses · Wrap walls takes the walls off. Snacks: can +1, burger +2, star +3.
       </p>
       <p className="sr-only" role="status" aria-live="polite">{announce}</p>
     </div>

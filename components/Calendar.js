@@ -67,7 +67,7 @@ export default function Calendar() {
       </div>
 
       <table className="cal-grid">
-        <caption className="sr-only">{LONG[month]} {year}, with the days that have a clip marked</caption>
+        <caption className="sr-only">{LONG[month]} {year} — the month&rsquo;s edits are listed below</caption>
         <thead>
           <tr>{WEEK.map((day, i) => <th key={i} scope="col" aria-label={day}>{day}</th>)}</tr>
         </thead>

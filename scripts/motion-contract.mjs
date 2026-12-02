@@ -73,6 +73,27 @@ try {
   const back = await keys.evaluate(() => document.activeElement.classList.contains("startbtn"));
   check("closing the boss key gives focus back", back);
 
+  // The bin is the one undo on the desk, so it gets the one flow a visitor
+  // would regret losing: open a window, close it, restore it from the bin.
+  await keys.click('.ico:has-text("about_me.txt")');
+  await keys.waitForTimeout(500);
+  await keys.click('.win[data-win="about"] button[aria-label="Close"]');
+  await keys.waitForTimeout(500);
+  const gone = await keys.evaluate(() => !document.querySelector('.win[data-win="about"]'));
+  await keys.click(".startbtn");
+  await keys.waitForTimeout(300);
+  await keys.click('.start button:has-text("Recycle Bin")');
+  await keys.waitForTimeout(400);
+  const listed = await keys.evaluate(() => !!document.querySelector('.win[data-win="bin"]'));
+  await keys.click('.win[data-win="bin"] button:has-text("Restore")');
+  await keys.waitForTimeout(500);
+  const returned = await keys.evaluate(() => !!document.querySelector('.win[data-win="about"]'));
+  check(
+    "a closed window returns from the bin",
+    gone && listed && returned,
+    `closed:${gone} listed:${listed} restored:${returned}`,
+  );
+
   // The work filter is a place: a shared `?discipline=` link must actually
   // filter the list, not just arrive at it.
   const work = await browser.newPage();

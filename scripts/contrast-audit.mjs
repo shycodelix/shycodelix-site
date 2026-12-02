@@ -27,6 +27,9 @@ const URL = argv.find((a) => a.startsWith("http")) || "http://127.0.0.1:3001/";
 const WIDTH = Number(arg("width", 1440));
 const HEIGHT = WIDTH < 600 ? 844 : 900;
 const REDUCED = argv.includes("--reduced");
+// `prefers-contrast: more` swaps the tokens rather than the layout, so the
+// sweep is the same walk under one more media query.
+const MORE = argv.includes("--contrast-more");
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -39,6 +42,7 @@ const LARGE = 3;
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
 if (REDUCED) await page.emulateMedia({ reducedMotion: "reduce" });
+if (MORE) await page.emulateMedia({ contrast: "more" });
 const consoleErrors = [];
 page.on("pageerror", (e) => consoleErrors.push(e.message));
 page.on("console", (m) => {
@@ -291,7 +295,7 @@ for (const theme of THEMES) {
 }
 
 console.log(
-  `\n${total} elements checked at ${WIDTH}px${REDUCED ? " with reduced motion" : ""} across ${THEMES.length} surfaces; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
+  `\n${total} elements checked at ${WIDTH}px${REDUCED ? " with reduced motion" : ""}${MORE ? " with prefers-contrast: more" : ""} across ${THEMES.length} surfaces; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
 );
 if (failures.length) {
   // Worst last, and capped: a CI log is read from its tail, so the forty worst

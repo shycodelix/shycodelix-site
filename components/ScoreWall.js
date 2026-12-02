@@ -68,6 +68,17 @@ export default function ScoreWall({ say, beep }) {
     say("Scores cleared. The records are honest again.");
   };
 
+  // One game's record, not the whole wall: a bad run in one game should not
+  // cost the records of the other three.
+  const clearSection = (section) => {
+    section.rows.forEach(([, key]) => {
+      try { localStorage.removeItem(key); } catch {}
+    });
+    read();
+    beep(240);
+    say(`${section.title} cleared. The record is honest again.`);
+  };
+
   return (
     <div className="px-game scores">
       <div className="specs-head">
@@ -79,7 +90,10 @@ export default function ScoreWall({ say, beep }) {
       <div className="scores-grid">
         {SECTIONS.map((section) => (
           <section key={section.title}>
-            <p className="px-label">{section.title}</p>
+            <p className="px-label">
+              {section.title}
+              <button type="button" className="scores-clear" onClick={() => clearSection(section)}>Clear</button>
+            </p>
             <dl className="scores-rows">
               {section.rows.map(([label, key]) => (
                 <div key={key}>

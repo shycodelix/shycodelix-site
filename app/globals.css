@@ -360,10 +360,16 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .win.max .wbody { flex: 1; max-height: none; }
 .win.snap-l { left: 0 !important; top: 0 !important; width: 50% !important; height: calc(100% - 3.1rem) !important; }
 .win.snap-r { left: 50% !important; top: 0 !important; width: 50% !important; height: calc(100% - 3.1rem) !important; }
+/* The four corners are quarters: half the desk across, half of it down. */
+.win.snap-qtl { left: 0 !important; top: 0 !important; width: 50% !important; height: calc(50% - 1.55rem) !important; }
+.win.snap-qtr { left: auto !important; right: 0 !important; top: 0 !important; width: 50% !important; height: calc(50% - 1.55rem) !important; }
+.win.snap-qbl { left: 0 !important; top: calc(50% - 1.55rem) !important; width: 50% !important; height: calc(50% - 1.55rem) !important; }
+.win.snap-qbr { left: auto !important; right: 0 !important; top: calc(50% - 1.55rem) !important; width: 50% !important; height: calc(50% - 1.55rem) !important; }
 @media (max-width: 700px) {
   .win { left: 0 !important; top: 0 !important; width: 100% !important; height: calc(100% - 3.1rem); }
   .win .wbody { flex: 1; max-height: none; }
   .win.snap-l, .win.snap-r { width: 100% !important; left: 0 !important; height: calc(100% - 3.1rem) !important; }
+  .win.snap-qtl, .win.snap-qtr, .win.snap-qbl, .win.snap-qbr { width: 100% !important; left: 0 !important; right: auto !important; height: calc(100% - 3.1rem) !important; }
 }
 
 /* window contents */

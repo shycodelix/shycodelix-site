@@ -1517,6 +1517,50 @@ html.has-cursor .px-cursor { display: none !important; }
   color: #454034;
 }
 
+/* ---------- The Start menu's search ----------
+   A menu with thirty entries is searched, not scanned: the field narrows the
+   list as it is typed, Enter opens the first match, Esc empties the field. */
+.desk[data-pixel="8bit"] .start .start-search {
+  width: calc(100% - 1.2rem);
+  margin: 0.1rem 0.6rem 0.45rem;
+  padding: 0.28rem 0.45rem;
+  border: 2px solid var(--px-ink);
+  background: #fffdf8;
+  color: #16111f;
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.72rem * var(--px-type));
+}
+.desk[data-pixel="8bit"] .start .start-search:focus-visible {
+  outline: 3px solid var(--px-tang);
+  outline-offset: 1px;
+}
+.desk[data-pixel="8bit"] .start .start-empty {
+  margin: 0.2rem 0.6rem;
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.72rem * var(--px-type));
+  color: #454034;
+}
+
+/* ---------- Per-section clear on the score wall ---------- */
+.scores-clear {
+  margin-left: 0.4rem;
+  padding: 0.06rem 0.32rem;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.6rem * var(--px-type));
+  cursor: pointer;
+}
+.scores-clear:hover { background: var(--px-amber); }
+
+/* ---------- A window with a set height scrolls inside its frame ---------- */
+.desk[data-pixel="8bit"] .win.sized .wbody {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+}
+
 
 /* ---------- TOOLS/: the practical folder ----------
    Clean and legible by contract: no fake dialog, no prank, no overlay. The
@@ -1816,6 +1860,12 @@ html.has-cursor .px-cursor { display: none !important; }
 .snap-zone[data-zone="l"] { top: 0; bottom: 0; left: 0; width: 50%; }
 .snap-zone[data-zone="r"] { top: 0; right: 0; bottom: 0; width: 50%; }
 .snap-zone[data-zone="max"] { inset: 0; width: auto; }
+/* The four corners are quarters: half the desk across, half of it down.
+   The bottom ones sit above the taskbar, the top ones below the top bar. */
+.snap-zone[data-zone="q-tl"] { top: 0; left: 0; width: 50%; height: calc(50% - 1.55rem); }
+.snap-zone[data-zone="q-tr"] { top: 0; right: 0; width: 50%; height: calc(50% - 1.55rem); }
+.snap-zone[data-zone="q-bl"] { bottom: 3.1rem; left: 0; width: 50%; height: calc(50% - 1.55rem); }
+.snap-zone[data-zone="q-br"] { bottom: 3.1rem; right: 0; width: 50%; height: calc(50% - 1.55rem); }
 
 /* ---------- The clock in the tray ----------
    It was a span. It is a button now, because it opens the date, and a button
@@ -1981,17 +2031,27 @@ html.has-cursor .px-cursor { display: none !important; }
   color: #454034;
   font-variant-numeric: tabular-nums;
 }
+/* The CPU reading is the same kind of honest: open windows plus whatever busy
+   program is on top. It breathes every few seconds, the way a meter does. */
+.tray-cpu {
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.72rem * var(--px-type));
+  letter-spacing: 0.04em;
+  color: #454034;
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- The window grip ----------
-   A window can be widened, never narrowed: the grip is a single edge, and it
-   shows where to pull rather than a border on all four sides that cannot. */
+   A window can be grown, never narrowed: the grip is a single edge, and it
+   shows where to pull rather than a border on all four sides that cannot.
+   Pulling down grows the height as well as pulling right grows the width. */
 .win-grow {
   position: absolute;
   top: 2rem;
   right: -5px;
   bottom: 0.4rem;
   width: 10px;
-  cursor: ew-resize;
+  cursor: nwse-resize;
   touch-action: none;
 }
 .win-grow::after {

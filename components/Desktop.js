@@ -168,7 +168,7 @@ function ScheduleBody() {
   return <Rows rows={schedule.map((s) => [`${s.day} ${s.time}`, s.game])} />;
 }
 
-function BinBody({ say, bins = [], restore }) {
+function BinBody({ bins = [], restore, emptyBin }) {
   return (
     <div className="stack">
       <p>Contents:</p>
@@ -190,7 +190,8 @@ function BinBody({ say, bins = [], restore }) {
         <li>47 rejected thumbnails</li>
         <li>0 regrets</li>
       </ul>
-      <button type="button" className="btn" onClick={() => say("Emptying the bin is how the thumbnails escape. Absolutely not.")}>Empty Recycle Bin</button>
+      <button type="button" className="btn" onClick={() => emptyBin()}>Empty Recycle Bin</button>
+      <p className="note">Emptying really empties it: the windows above are gone for good, so restore first.</p>
     </div>
   );
 }
@@ -434,7 +435,7 @@ function loadLayout() {
         y: fit(w.y, vh - 120),
         z: i + 1,
         max: !!w.max,
-        snap: w.snap === "l" || w.snap === "r" ? w.snap : null,
+        snap: ["l", "r", "qtl", "qtr", "qbl", "qbr"].includes(w.snap) ? w.snap : null,
         hid: !!w.hid,
       }));
     return wins.length ? wins : null;
@@ -451,29 +452,35 @@ const BOOT_CHECKS = [
   "Stream stack ........... ready",
 ];
 
-function Boot({ onDone }) {
-  const [p, setP] = useState(0);
-  useEffect(() => {
-    // Ten steps of 120 ms plus the hold: a boot that is readable at a glance and
-    // still over in about a second and a half. Escape skips it entirely.
-    const t = setInterval(() => setP((v) => Math.min(100, v + 10)), 120);
-    return () => clearInterval(t);
-  }, []);
-  useEffect(() => {
-    if (p >= 100) {
-      const t = setTimeout(onDone, 340);
-      return () => clearTimeout(t);
-    }
-  }, [p, onDone]);
-  useEffect(() => {
-    const skip = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
+  // A skip is remembered for the session: the visitor who pressed Skip once has
+  // said what the boot is worth to them, and Ctrl+Alt+Del should not ask again.
+  function Boot({ onDone }) {
+    const skipBoot = () => {
+      try { sessionStorage.setItem("shycodelix.skipboot", "1"); } catch {}
       onDone();
     };
-    window.addEventListener("keydown", skip);
-    return () => window.removeEventListener("keydown", skip);
-  }, [onDone]);
+    const [p, setP] = useState(0);
+    useEffect(() => {
+      // Ten steps of 120 ms plus the hold: a boot that is readable at a glance and
+      // still over in about a second and a half. Escape skips it entirely.
+      const t = setInterval(() => setP((v) => Math.min(100, v + 10)), 120);
+      return () => clearInterval(t);
+    }, []);
+    useEffect(() => {
+      if (p >= 100) {
+        const t = setTimeout(onDone, 340);
+        return () => clearTimeout(t);
+      }
+    }, [p, onDone]);
+    useEffect(() => {
+      const skip = (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        skipBoot();
+      };
+      window.addEventListener("keydown", skip);
+      return () => window.removeEventListener("keydown", skip);
+    });
 
   const completed = Math.floor(p / 20);
   return (
@@ -492,7 +499,7 @@ function Boot({ onDone }) {
       <div className="bar" role="progressbar" aria-label="Startup progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p}>
         <i style={{ width: `${p}%` }} />
       </div>
-      <button className="boot-skip" type="button" onClick={onDone}>Skip boot · Esc</button>
+      <button className="boot-skip" type="button" onClick={skipBoot}>Skip boot · Esc</button>
     </div>
   );
 }
@@ -538,6 +545,8 @@ export default function Desktop() {
   }, []);
   const [wins, setWins] = useState([]);
   const [startOpen, setStartOpen] = useState(false);
+  // The Start menu's search: typed, filtered, and cleared when the menu closes.
+  const [startQuery, setStartQuery] = useState("");
   const [sound, setSound] = useState(false);
   const [crt, setCrt] = useState("soft");
   const [typeSize, setTypeSize] = useState("md");
@@ -546,6 +555,13 @@ export default function Desktop() {
   const [cleared, setCleared] = useState("");
   const [trayOpen, setTrayOpen] = useState(false);
   const [time, setTime] = useState("");
+  // The CPU readout breathes: a steady number looks broken, a random walk
+  // every few seconds looks like a machine under load.
+  const [jit, setJit] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setJit(Math.floor(Math.random() * 7)), 5000);
+    return () => clearInterval(t);
+  }, []);
   // The clock reads the time until it is pressed, then the date: XP put a
   // calendar behind the same corner, and a dead clock is a clock you stop
   // reading. It is the same corner either way.
@@ -766,6 +782,16 @@ export default function Desktop() {
     say.t = setTimeout(() => setToast(""), 3000);
   }, []);
 
+  // The one destructive button on the desk: emptied is emptied, which is what
+  // makes restoring the windows worth having first. It lives below `say`,
+  // because a dependency array is read where it is written, and `say` is not
+  // visible above this line.
+  const emptyBin = useCallback(() => {
+    setBin([]);
+    say("Bin emptied. The thumbnails escaped after all.");
+    beep(220);
+  }, [say, beep]);
+
   const party = useCallback(() => {
     const cols = ["#FF7A1A", "#CFE0F7", "#D9CFF7", "#D2AE37"];
     setConf(Array.from({ length: 48 }, () => ({ l: Math.random() * 100, d: Math.random(), c: cols[Math.floor(Math.random() * 4)] })));
@@ -810,7 +836,9 @@ export default function Desktop() {
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setPhase(reduce ? "ready" : "boot");
+    let skip = false;
+    try { skip = sessionStorage.getItem("shycodelix.skipboot") === "1"; } catch {}
+    setPhase(reduce || skip ? "ready" : "boot");
   }, []);
 
   const finishBoot = useCallback(() => {
@@ -872,7 +900,9 @@ export default function Desktop() {
     setBsod(false);
     setStartOpen(false);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setPhase(reduce ? "ready" : "boot");
+    let skip = false;
+    try { skip = sessionStorage.getItem("shycodelix.skipboot") === "1"; } catch {}
+    setPhase(reduce || skip ? "ready" : "boot");
   }, []);
 
   useEffect(() => {
@@ -993,8 +1023,14 @@ export default function Desktop() {
       y: Math.max(0, Math.min(maxY, e.clientY - d.dy)),
     });
     // The same rule the drop uses, read while dragging: a window that snaps
-    // says where it will land before it lands there.
-    const next = e.clientY <= 4 ? "max" : e.clientX <= 16 ? "l" : e.clientX >= window.innerWidth - 16 ? "r" : "";
+    // says where it will land before it lands there. Corners are quarters —
+    // half the desk across, half of it down — and they win over the edges
+    // they sit in, the way Aero Snap read them.
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const L = e.clientX <= 20, R = e.clientX >= vw - 20;
+    const T = e.clientY <= 6, B = e.clientY >= vh - 20;
+    const next = (T && L) ? "q-tl" : (T && R) ? "q-tr" : (B && L) ? "q-bl" : (B && R) ? "q-br"
+      : T ? "max" : L ? "l" : R ? "r" : "";
     setZone((current) => (current === next ? current : next));
   }
 
@@ -1003,43 +1039,67 @@ export default function Desktop() {
     drag.current = null;
     setZone("");
     if (!d) return;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const L = e.clientX <= 20, R = e.clientX >= vw - 20;
+    const T = e.clientY <= 6, B = e.clientY >= vh - 20;
+    if (T && L) { patch(d.id, { snap: "qtl", max: false }); return; }
+    if (T && R) { patch(d.id, { snap: "qtr", max: false }); return; }
+    if (B && L) { patch(d.id, { snap: "qbl", max: false }); return; }
+    if (B && R) { patch(d.id, { snap: "qbr", max: false }); return; }
     if (e.clientY <= 4) { patch(d.id, { max: true, snap: null }); return; }
     if (e.clientX <= 16) { patch(d.id, { snap: "l", max: false }); return; }
     if (e.clientX >= window.innerWidth - 16) { patch(d.id, { snap: "r", max: false }); return; }
     patch(d.id, { snap: null });
   }
 
-  // A window can be widened, never narrowed: every body in here was designed at
-  // its own width, and a window dragged narrower than that is a layout that
-  // falls apart rather than a window that resizes. Growing only is the honest
-  // half of resizing, and it is the half that cannot break a card.
+  // A window can be grown, never narrowed: every body in here was designed at
+  // its own width, and a window dragged smaller than that is a layout that
+  // falls apart rather than a window that resizes. The grip grows both ways —
+  // right for width, down for height — and a body with a set height scrolls
+  // inside it instead of overflowing the frame.
   function startGrow(e, w) {
     if (window.innerWidth < 700) return;
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    grow.current = { id: w.id, from: e.clientX, start: (w.size && w.size.w) || DEFS[w.id].w };
+    const el = winRefs.current[w.id];
+    grow.current = {
+      id: w.id,
+      fromX: e.clientX,
+      fromY: e.clientY,
+      startW: (w.size && w.size.w) || DEFS[w.id].w,
+      startH: (w.size && w.size.h) || (el ? el.offsetHeight : 0),
+    };
   }
 
   function moveGrow(e) {
     const g = grow.current;
     if (!g) return;
     const base = DEFS[g.id].w;
-    const width = Math.max(base, Math.min(window.innerWidth - 40, g.start + (e.clientX - g.from)));
-    patch(g.id, { size: { w: Math.round(width) } });
+    const width = Math.max(base, Math.min(window.innerWidth - 40, g.startW + (e.clientX - g.fromX)));
+    const height = Math.max(200, Math.min(window.innerHeight - 80, Math.round(g.startH + (e.clientY - g.fromY))));
+    patch(g.id, { size: { w: Math.round(width), h: height } });
   }
 
   function endGrow() {
     grow.current = null;
   }
 
-  // The keyboard half of the same grip: a window that can be widened by dragging
-  // can be widened with the keyboard, or the grip is a pointer-only control.
+  // The keyboard half of the same grip: a window that can be grown by dragging
+  // can be grown with the keyboard, or the grip is a pointer-only control.
+  // + and − widen; Shift+ and Shift− heighten.
   function widen(w, delta) {
     const base = DEFS[w.id].w;
     const current = (w.size && w.size.w) || base;
     const width = Math.max(base, Math.min(window.innerWidth - 40, current + delta));
-    patch(w.id, { size: { w: Math.round(width) } });
+    patch(w.id, { size: { w: Math.round(width), h: w.size && w.size.h ? w.size.h : undefined } });
+  }
+
+  function heighten(w, delta) {
+    const el = winRefs.current[w.id];
+    const current = (w.size && w.size.h) || (el ? el.offsetHeight : 320);
+    const height = Math.max(200, Math.min(window.innerHeight - 80, Math.round(current + delta)));
+    patch(w.id, { size: { w: (w.size && w.size.w) || DEFS[w.id].w, h: height } });
   }
 
   function parallax(e) {
@@ -1052,17 +1112,20 @@ export default function Desktop() {
   // The window on top, so the desktop buddy can react to what was just opened.
   const topWin = wins.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0]?.id || "";
   // The memory meter is the one honest readout on this desk: it is the windows
-  // that are open, not a number invented to look busy.
+  // that are open, not a number invented to look busy. The CPU reading is the
+  // same rule with one more real input — whether something busy is on top.
   const openCount = wins.filter((w) => !w.out && !w.hid).length;
   const ram = Math.min(97, 34 + openCount * 6);
-  const ctx = { open, close, say, party, celebrate, beep, wins, sound, boss: startBoss, saver: startSaver, bins: bin, restore };
+  const busyTop = ["snake", "breakout", "tetris", "mines", "term"].includes(topWin);
+  const cpu = Math.min(99, 5 + openCount * 4 + jit + (busyTop ? 21 : 0));
+  const ctx = { open, close, say, party, celebrate, beep, wins, sound, boss: startBoss, saver: startSaver, bins: bin, restore, emptyBin };
 
   // Esc from anywhere inside a window closes it; this keeps that true while focus is in the frame.
   const frameKeys = (e, w) => {
     if (e.key === "Escape") { e.stopPropagation(); close(w.id); return; }
     const step = e.shiftKey ? 64 : 16;
-    if (e.key === "+" || e.key === "=") { e.preventDefault(); widen(w, 32); }
-    else if (e.key === "-" || e.key === "_") { e.preventDefault(); widen(w, -32); }
+    if (e.key === "+" || e.key === "=") { e.preventDefault(); if (e.shiftKey) heighten(w, 32); else widen(w, 32); }
+    else if (e.key === "-" || e.key === "_") { e.preventDefault(); if (e.shiftKey) heighten(w, -32); else widen(w, -32); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); nudge(w.id, -step, 0); }
     else if (e.key === "ArrowRight") { e.preventDefault(); nudge(w.id, step, 0); }
     else if (e.key === "ArrowUp") { e.preventDefault(); nudge(w.id, 0, -step); }
@@ -1167,8 +1230,8 @@ export default function Desktop() {
         return (
           <div
             key={w.id}
-            className={`win ${w.id === "avante" ? "avante" : ""} ${w.id === "term" ? "termwin" : ""} ${w.max ? "max" : ""} ${w.snap === "l" ? "snap-l" : ""} ${w.snap === "r" ? "snap-r" : ""} ${w.hid ? "hid" : ""} ${w.min ? "min" : ""} ${w.out ? "out" : ""}`}
-            style={{ left: w.x, top: w.y, width: (w.size && w.size.w) || d.w, zIndex: w.z }}
+            className={`win ${w.id === "avante" ? "avante" : ""} ${w.id === "term" ? "termwin" : ""} ${w.max ? "max" : ""} ${w.snap === "l" ? "snap-l" : ""} ${w.snap === "r" ? "snap-r" : ""} ${w.snap === "qtl" ? "snap-qtl" : ""} ${w.snap === "qtr" ? "snap-qtr" : ""} ${w.snap === "qbl" ? "snap-qbl" : ""} ${w.snap === "qbr" ? "snap-qbr" : ""} ${w.size && w.size.h ? "sized" : ""} ${w.hid ? "hid" : ""} ${w.min ? "min" : ""} ${w.out ? "out" : ""}`}
+            style={{ left: w.x, top: w.y, width: (w.size && w.size.w) || d.w, height: w.size && w.size.h ? w.size.h : undefined, zIndex: w.z }}
             onPointerDown={() => focus(w.id)}
             role="dialog"
             aria-modal="false"
@@ -1182,7 +1245,7 @@ export default function Desktop() {
               tabIndex={0}
               role="group"
               aria-label={`${d.title} window — arrow keys move it, Esc closes it`}
-              title="Double-click to maximise · Arrows move · Shift+Arrows jump · + and − resize · Esc closes · Alt+Tab switches"
+              title="Double-click to maximise · Arrows move · Shift+Arrows jump · + and − resize · Shift with them heightens · Esc closes · Alt+Tab switches"
               onKeyDown={(e) => frameKeys(e, w)}
               onDoubleClick={(e) => {
                 // Every desktop since 1995 maximised a window on a title-bar
@@ -1219,7 +1282,13 @@ export default function Desktop() {
         );
       })}
 
-      {startOpen && (
+      {startOpen && (() => {
+        // The menu is searchable, the way a machine with a hundred programs is:
+        // type, see the list narrow, Enter opens the first match.
+        const q = startQuery.trim().toLowerCase();
+        const ids = [...ICON_IDS, ...START_ONLY];
+        const shown = q ? ids.filter((id) => DEFS[id].title.toLowerCase().includes(q)) : ids;
+        return (
         <div
           className="start"
           role="menu"
@@ -1227,7 +1296,9 @@ export default function Desktop() {
           onKeyDown={(e) => {
             // Typeahead: a menu that opens on a click and only walks with the
             // arrows is half a menu. One letter jumps to the first entry that
-            // starts with it, the way every menu since 1995 did.
+            // starts with it, the way every menu since 1995 did — but the
+            // search field is typing, not typeahead.
+            if (e.target instanceof HTMLInputElement) return;
             if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey) return;
             const items = [...e.currentTarget.querySelectorAll("button, a")];
             const hit = items.find((item) => item.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase()));
@@ -1236,9 +1307,28 @@ export default function Desktop() {
             hit.focus();
           }}
         >
-          {[...ICON_IDS, ...START_ONLY].map((id) => (
+          <input
+            className="start-search"
+            type="search"
+            placeholder="Search the programs…"
+            aria-label="Search the Start menu"
+            value={startQuery}
+            onChange={(e) => setStartQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                const first = shown[0];
+                if (first) open(first);
+              }
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                setStartQuery("");
+              }
+            }}
+          />
+          {shown.length ? shown.map((id) => (
             <button key={id} type="button" onClick={() => open(id)}><Sprite art={icons[DEFS[id].icon]} size={18} />{DEFS[id].title}</button>
-          ))}
+          )) : <p className="start-empty">No program named that.</p>}
           <p className="lab">Avante Esports</p>
           {avante.links.map((l) => <a key={l.href} href={l.href} {...ext}>{l.label}</a>)}
           <p className="lab">Elsewhere</p>
@@ -1251,7 +1341,8 @@ export default function Desktop() {
             Esc closes · Alt+Tab switches · Alt+1–9 jumps · F1 Clippy · F9 look busy
           </p>
         </div>
-      )}
+        );
+      })()}
 
       {bubble && (
         <div className="bubble" role="status">
@@ -1271,7 +1362,7 @@ export default function Desktop() {
           ref={startRef}
           aria-expanded={startOpen}
           aria-haspopup="menu"
-          onClick={() => { setStartOpen((v) => !v); beep(440); }}
+          onClick={() => { setStartOpen((v) => !v); setStartQuery(""); beep(440); }}
         >
           Start
         </button>
@@ -1311,8 +1402,10 @@ export default function Desktop() {
           <div className="tray-panel" id="tray-panel">
             <a className="mail" href={MAIL_WORK}>Hire me</a>
             {/* RAM follows the windows that are open, because that is the one
-                thing a machine's memory meter is honest about. */}
+                thing a machine's memory meter is honest about. CPU is the same
+                rule with the busy program on top folded in. */}
             <span className="tray-ram" title="Windows open, roughly">{ram}% RAM</span>
+            <span className="tray-cpu" title="Open windows plus whatever busy program is on top, roughly">{cpu}% CPU</span>
             <button type="button" onClick={() => { setSound((v) => !v); if (!sound) say("Sound on. Sorry in advance."); }} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
             <button
               type="button"

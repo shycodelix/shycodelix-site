@@ -270,10 +270,16 @@ export default function Breakout({ sound, beep, say, celebrate }) {
       play("bounce");
     };
 
+    // The window on top is re-read at most every 400 ms: a covered game is a
+    // paused game. And the schedule is kept while hidden, so the loop never
+    // dies on a tab switch.
+    let top = true;
+    let topAt = 0;
     const frame = (now) => {
       raf = 0;
-      if (document.hidden) return;
-      if (paused.current) {
+      if (document.hidden) { raf = requestAnimationFrame(frame); return; }
+      if (now - topAt > 400) { top = isTopWindow(canvas); topAt = now; }
+      if (!top || paused.current) {
         raf = requestAnimationFrame(frame);
         return;
       }
