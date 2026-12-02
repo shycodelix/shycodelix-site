@@ -1,52 +1,105 @@
 "use client";
+import { useMemo, useState } from "react";
 import Sprite from "./Sprite";
 import { icons } from "../app/sprites";
 
 /* ---------------------------------------------------------------------------
-   TOOLS/ — the folder on the desktop
+   TOOLS/ — the workbench
 
-   Four client-side utilities and nothing else: no sign-in, no request, no key,
-   and no file that leaves the tab. The folder is the boundary the parody apps
-   are kept outside of: a tool window never opens a fake error or a screamer
-   over another window, so what is open here is only what was asked for.
+   Eight utilities, one search box and three categories, because a folder of eight
+   is a folder you scroll rather than a folder you use. Everything below runs in
+   this tab: nothing is sent, nothing is saved after the window closes, and there
+   is no account.
+
+   The parody keeps its own folders (GAMES/, MEMES/), so nothing in here is a
+   fake dialog, a prank or a screamer, and nothing in here is opened from outside
+   this folder.
    --------------------------------------------------------------------------- */
 
+const GROUPS = ["All", "Design & media", "Code & text", "Dev & business"];
+
 const LIST = [
-  ["tooljson", "JSON.TXT", "Format, minify, validate and diff a block, locally.", "doc"],
-  ["toolimage", "IMAGE.TXT", "Resize and convert an image, and name a colour.", "monitor"],
-  ["tooltext", "CAPTION.TXT", "Case, counts and a clip stamp.", "doc"],
-  ["toolgen", "GENERATE.EXE", "A UUID, a password, a slug and a focus timer.", "gear"],
+  ["toolimage", "IMAGE.TXT", "Resize and convert an image, and name a colour.", "monitor", "Design & media"],
+  ["toolcolor", "COLOR.TXT", "A WCAG contrast ratio, a gradient and a shadow.", "star", "Design & media"],
+  ["tooljson", "JSON.TXT", "Format, minify, validate and diff a block.", "doc", "Code & text"],
+  ["tooldata", "DATA.TXT", "Base64, URL, JWT, CSV and a SHA-256.", "doc", "Code & text"],
+  ["tooltext", "CAPTION.TXT", "Case, counts and a clip stamp.", "doc", "Code & text"],
+  ["tooldev", "DEV.TXT", "A regex tester and a unit converter.", "gear", "Dev & business"],
+  ["toolgen", "GENERATE.EXE", "A UUID, a password, a slug and a focus timer.", "gear", "Dev & business"],
+  ["toolmoney", "MONEY.XLS", "A margin and an invoice, tax after discount.", "sheet", "Dev & business"],
 ];
 
 export default function Tools({ open }) {
+  const [query, setQuery] = useState("");
+  const [group, setGroup] = useState("All");
+
+  const items = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return LIST.filter(([id, name, note, icon, category]) => {
+      if (group !== "All" && category !== group) return false;
+      if (!q) return true;
+      return `${name} ${note} ${category}`.toLowerCase().includes(q);
+    });
+  }, [query, group]);
+
   return (
     <div className="px-game tools">
       <div className="specs-head">
         <span className="specs-led" aria-hidden="true" />
         <b>TOOLS</b>
-        <span>zero uploads</span>
+        <span>{items.length} of {LIST.length}</span>
       </div>
 
       <p className="tools-copy">
-        Four things that are useful on a Tuesday. Every one runs in this tab:
-        nothing is sent anywhere, nothing is saved when the window closes, and
-        there is no account.
+        Eight things that are useful on a Tuesday. Everything runs in this tab:
+        nothing is sent, nothing is saved when the window closes, and there is no
+        account.
       </p>
 
+      <label className="tool-label" htmlFor="tools-search">Search</label>
+      <input
+        id="tools-search"
+        className="tool-input"
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="contrast, base64, regex, invoice…"
+        autoComplete="off"
+        spellCheck="false"
+      />
+
+      <div className="tools-groups" role="group" aria-label="Tool categories">
+        {GROUPS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className="px-btn"
+            aria-pressed={group === name}
+            onClick={() => setGroup(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+
       <ul className="tools-list">
-        {LIST.map(([id, name, note, icon]) => (
+        {items.map(([id, name, note, icon, category]) => (
           <li key={id}>
             <button type="button" className="tools-item" onClick={() => open(id)}>
               <span className="tools-icon" aria-hidden="true"><Sprite art={icons[icon]} size={22} /></span>
               <b>{name}</b>
               <em>{note}</em>
+              <small className="tools-tag">{category}</small>
             </button>
           </li>
         ))}
+        {!items.length && (
+          <li className="tools-empty">Nothing matches “{query}”. Even the tools have limits.</li>
+        )}
       </ul>
 
       <p className="tools-note">
-        The games, the savers and the fake popups are not in this folder. They
+        The games, the savers and the fake popups are not in this folder: they
         keep their own windows, so a tool window stays a tool window.
       </p>
     </div>

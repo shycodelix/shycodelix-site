@@ -33,6 +33,10 @@ import ToolJson from "./ToolJson";
 import ToolImage from "./ToolImage";
 import ToolText from "./ToolText";
 import ToolGen from "./ToolGen";
+import ToolColor from "./ToolColor";
+import ToolData from "./ToolData";
+import ToolDev from "./ToolDev";
+import ToolMoney from "./ToolMoney";
 import { unlock, unlockWindow } from "./achievements";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
@@ -341,6 +345,10 @@ const DEFS = {
   toolimage: { title: "IMAGE.TXT", icon: "monitor", w: 600, body: ToolImage },
   tooltext: { title: "CAPTION.TXT", icon: "doc", w: 560, body: ToolText },
   toolgen: { title: "GENERATE.EXE", icon: "gear", w: 520, body: ToolGen },
+  toolcolor: { title: "COLOR.TXT", icon: "star", w: 540, body: ToolColor },
+  tooldata: { title: "DATA.TXT", icon: "doc", w: 620, body: ToolData },
+  tooldev: { title: "DEV.TXT", icon: "gear", w: 620, body: ToolDev },
+  toolmoney: { title: "MONEY.XLS", icon: "sheet", w: 560, body: ToolMoney },
   lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: BusyBody },
   readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },

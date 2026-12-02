@@ -1700,3 +1700,102 @@ html.has-cursor .px-cursor { display: none !important; }
 @media (max-width: 30rem) {
   .tool-field { flex: 1 1 100%; }
 }
+
+
+/* ---------- The workbench: eight tools, one search box ----------
+   A folder of eight is a folder you scroll, so the folder searches and groups
+   itself rather than listing everything twice. */
+.tools-groups { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.tools-tag {
+  grid-column: 1 / -1;
+  margin-left: 0.1rem;
+  font-family: var(--font-pixel), monospace;
+  font-size: calc(0.44rem * var(--px-type));
+  letter-spacing: 0.04em;
+  color: #454034;
+  text-transform: uppercase;
+}
+.tools-empty {
+  padding: 0.5rem 0.4rem;
+  border: 2px dashed var(--px-line);
+  color: #454034;
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.82rem * var(--px-type));
+  line-height: 1.55;
+}
+
+/* ---------- The tools themselves: values you can read at a glance ----------
+   A preview and a badge are the tool's answer, so they are the one place a
+   colour, a gradient or a ratio is written down for copying. */
+.tool-input-short { width: 5.5rem; }
+.tool-flags { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.tool-preview {
+  margin: 0;
+  padding: 0.7rem 0.6rem;
+  border: 2px solid var(--px-line);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: calc(0.95rem * var(--px-type));
+  line-height: 1.5;
+}
+.tool-badge {
+  padding: 0.25rem 0.5rem;
+  border: 2px solid var(--px-line);
+  background: #fbf7ea;
+  color: #16111f;
+  font-family: var(--font-pixel), monospace;
+  font-size: calc(0.62rem * var(--px-type));
+  font-variant-numeric: tabular-nums;
+}
+.tool-gradient {
+  height: 2.4rem;
+  border: 2px solid var(--px-line);
+}
+.tool-code {
+  display: block;
+  padding: 0.4rem 0.45rem;
+  border: 2px solid var(--px-line);
+  background: #fbf7ea;
+  color: #16111f;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: calc(0.78rem * var(--px-type));
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.tool-shadow-demo {
+  display: grid;
+  place-content: center;
+  min-height: 3.4rem;
+  border: 2px solid var(--px-line);
+  background: var(--px-face-2);
+  color: #16111f;
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.8rem * var(--px-type));
+}
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.35rem;
+  margin: 0;
+}
+.tool-grid > div {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.3rem 0.4rem;
+  border: 2px solid var(--px-line);
+  background: #0f0f18;
+}
+.tool-grid dt {
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.7rem * var(--px-type));
+  color: #9fc4e8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tool-grid dd {
+  margin: 0;
+  font-family: var(--font-pixel), monospace;
+  font-size: calc(0.58rem * var(--px-type));
+  color: #eafbee;
+  font-variant-numeric: tabular-nums;
+}
