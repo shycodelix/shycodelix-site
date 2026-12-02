@@ -7,7 +7,7 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) (canonical) and the
 ## Where it stopped
 
 - Branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`, nothing uncommitted, nothing open on GitHub: no branch, no pull request.
-- The last work on `main`: "Link the handover notes from the README and the site's own study" (this file and its two links), then the pass that made the worker's test land — the URL-to-file mapping, `npm test`, `lib/ask.js` and the terminal that uses it.
+- The last work on `main`: "Link the handover notes from the README and the site's own study" (this file and its two links), then the pass that made the worker's test land — the URL-to-file mapping, `npm test`, `lib/ask.js` and the terminal that uses it — then the work index: `lib/work.js`, its test, the trail back from a story, the `BreadcrumbList` and the contrast pass on that sheet.
 
 ## What the first run of the worker's test found
 
@@ -18,7 +18,7 @@ The test was written and then read against the source, and it would have died be
 3. **One assertion contradicted `offlineAnswer`.** It asked `how fast is the fastest car in Cebu` and expected the last-resort answer, but `cebu` takes the location branch first. The question has no keyword now, which is the case the test is actually for.
 4. **Node could not import either `.js` file.** `package.json` had no `"type"`, so a `.js` file with `export` in it is CommonJS to Node and the runner dies on `Unexpected token 'export'`. The repository is `"type": "module"` now, which every file in it already was. That is the only change in the pass whose risk reached beyond the tests, and the export build is what checked it.
 
-Neither test file has ever been run: there is no shell here. CI's first run of `npm test` is their first run at all.
+`npm test` has now run in CI: `Build the export` passed on `d239a2e`, and it runs the tests before the build, so the worker's and the terminal's suites are green there. `scripts/test-work.mjs` is newer than that run and has not been run anywhere.
 
 
 ## How anything gets verified from here
@@ -30,7 +30,7 @@ There is no shell on this device, so nothing below was ever run locally:
 - `github_checks` (`action: status`, `ref: main`) — the only place tests actually run: `ci.yml`'s `Build the export`, `Contrast sweeps` and `Motion contract`, and `trends.yml` on the 1st at 06:00 UTC.
 - `npm test`, `npm run build`, `npm run serve:out`, `npm run check:export`, `npm run check:contrast` are the same steps on a computer (the sweeps use a local Chrome where there is one). `npm test` is the only one of them that never needs a browser, so it is the one to run first on a computer.
 
-**Unconfirmed:** the results of the last several CI runs were never read. On `b932965` only the Vercel deploy appeared, still running, with no CI job listed. The two assertions in `scripts/motion-contract.mjs` that came with the robots/sitemap work — `robots.txt` as `text/plain`, `sitemap.xml` as XML naming `/work/shycodelix-site` — have therefore never been seen green, and `scripts/check-export.mjs`'s sitemap-resolution pass has not either. Read `action: status` on `main` before assuming any of it.
+**Unconfirmed:** on `d239a2e`, `Build the export` passed (55s, which is the run of `npm test`) and Vercel deployed; `Contrast sweeps` and `Motion contract` were still running when last read, so the two assertions in `scripts/motion-contract.mjs` that came with the robots/sitemap work — `robots.txt` as `text/plain`, `sitemap.xml` as XML naming `/work/shycodelix-site` — have never been seen green, and neither has `scripts/check-export.mjs`'s sitemap-resolution pass. The push after that (the work index) is unread. Read `action: status` on `main` before assuming any of it.
 
 ## Where things are
 
@@ -41,7 +41,8 @@ There is no shell on this device, so nothing below was ever run locally:
 - The three folders: `components/Tools.js` (eight workbench utilities), `components/Games.js`, `components/Memes.js`.
 - The worker: `sites-static/serve.js` — the URL-to-file mapping (`assetPathFor`), the `ASSETS` routing, the `/profile` 308, the `POST`-only `/api/shell`, the two lanes (keyed OpenAI, keyless Pollinations), `offlineAnswer`, `limit`. `app/api/shell/route.js` cannot exist in a static export; this file is that handler. `sites-worker.js`, `simple-worker.js` and the `wrangler*.jsonc` names are gitignored deploy debris — check which entry point is actually deployed before editing the worker, because `sites-static/wrangler.jsonc` names `serve.js` and the root `wrangler.jsonc` names `.open-next/worker.js`.
 - `lib/ask.js` — the terminal's model as a service: one POST to `/api/shell`, the fifteen-second clock, a caller's cancel folded into the same clock, a per-visit cache of twelve answers, and a status for every way it can fail (`ok`, `cached`, `blank`, `empty`, `timeout`, `offline`, `notWired`, `limited`, `server`, `malformed`). It never throws; `components/Terminal.js` prints `reply` or `message`, whichever came back.
-- Scripts: `check-export.mjs` (chunks resolve, one `<h1>` per page, sitemap entries resolve, `Article` on every study), `motion-contract.mjs` (the reduced-motion decisions, focus, accessible names), the three contrast sweeps, `serve-static.mjs` (the mirror's MIME map, `.txt` and `.xml` included), `test-worker.mjs` (the worker's routes, the mapping, the facts answer, the throttle) and `test-ask.mjs` (every status `lib/ask.js` can return, against a fake network).
+- `lib/work.js` — the work index's four decisions, all pure: the disciplines (read from the studies), which studies one shows, whether an address's `?discipline=` names a filter that exists, and the reading time and year a row offers. `app/work/CaseStudyList.js` holds only the chosen filter; the reader's work section uses the same component and the same module. An empty list is a state with a reset, and an unknown filter is dropped from the address.
+- Scripts: `check-export.mjs` (chunks resolve, one `<h1>` per page, sitemap entries resolve, `Article` on every study), `motion-contract.mjs` (the reduced-motion decisions, focus, accessible names), the three contrast sweeps, `serve-static.mjs` (the mirror's MIME map, `.txt` and `.xml` included), `test-worker.mjs` (the worker's routes, the mapping, the facts answer, the throttle), `test-ask.mjs` (every status `lib/ask.js` can return, against a fake network) and `test-work.mjs` (the index's four decisions).
 
 ## Rules that hold, and why
 
@@ -57,7 +58,9 @@ There is no shell on this device, so nothing below was ever run locally:
 
 ## Open ideas, in the order they were proposed
 
-None of these were started: `Article` `dateModified` from the last content change (needs a build stamp, not `node:fs` in a worker bundle); resizing window height; quarter-snap previews; a `Programs` submenu and a Start-menu search; an achievements filter; per-game score clearing; pausing a game whose window is not on top; Tetris hold and ghost; a Snake wrap mode; a keyboard paddle for brick breaker; a calendar that marks days with clips; a real "Empty" for the bin; remembering "skip boot" per session; a CPU meter in the tray; live JSON validation; an image aspect lock and presets; a multi-line invoice; file→Base64; a password-strength joke in the generator; an `opengraph-image` PNG assertion; a `<img src>` resolution check in `check-export`; a bin test in the motion contract; contrast sweeps for `prefers-contrast: more` and for the desktop menu; a First Load JS budget; `axe-core`; Dependabot; `BreadcrumbList`; a share card for `/work`.
+None of these were started: `Article` `dateModified` from the last content change (needs a build stamp, not `node:fs` in a worker bundle); resizing window height; quarter-snap previews; a `Programs` submenu and a Start-menu search; an achievements filter; per-game score clearing; pausing a game whose window is not on top; Tetris hold and ghost; a Snake wrap mode; a keyboard paddle for brick breaker; a calendar that marks days with clips; a real "Empty" for the bin; remembering "skip boot" per session; a CPU meter in the tray; live JSON validation; an image aspect lock and presets; a multi-line invoice; file→Base64; a password-strength joke in the generator; an `opengraph-image` PNG assertion; a `<img src>` resolution check in `check-export`; a bin test in the motion contract; contrast sweeps for `prefers-contrast: more` and for the desktop menu; a First Load JS budget; `axe-core`; Dependabot; a share card for `/work`.
+
+Done since the list was written: the worker's test and `assetPathFor`, the terminal's service and its test, the work index's module and its test, the trail back from a story, the `BreadcrumbList`, and `prefers-contrast: more` on the case-study sheet.
 
 ## Where this file is surfaced
 

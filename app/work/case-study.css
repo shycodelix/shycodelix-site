@@ -52,6 +52,12 @@
   text-decoration: none;
 }
 .cs-back:hover { color: var(--cs-accent); }
+.cs-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 1.4rem;
+}
 
 .cs-head { padding: clamp(2.4rem, 7vw, 6rem) 0 clamp(1.8rem, 4vw, 3rem); }
 .cs-title {
@@ -528,7 +534,9 @@
   padding: 0.32rem 0.7rem;
   border-radius: 999px;
   background: var(--cs-accent);
-  color: #fff;
+  /* Ink on the accent, not white on it: white at this size is a 3:1 badge, and
+     the label is the one thing on the card that has to be read. */
+  color: #1a1a18;
   font-size: 0.72rem;
   line-height: 1.25;
   pointer-events: none;
@@ -634,4 +642,49 @@
   .cs-next { transition: none; }
   .cs-next:hover,
   .cs-next:focus-visible { transform: none; }
+}
+
+
+
+/* ---------- An empty index ----------
+   A filter that shows nothing is a state, not a blank page: it says so and hands
+   back the reset, rather than leaving a visitor on an index with no stories. */
+.cs-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin: 0 0 1.2rem;
+  padding: 1rem 0;
+  border-block: 1px solid var(--cs-line);
+  color: var(--cs-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.cs-empty button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--cs-line);
+  background: transparent;
+  color: var(--cs-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.cs-empty button:hover { border-color: var(--cs-accent); color: var(--cs-accent); }
+
+/* ---------- More contrast on request ----------
+   The one surface that is a document rather than a joke adopts it: the hairlines
+   become rules and the soft copy becomes the ink, so a reader who asked for more
+   contrast gets it without a change of surface. */
+@media (prefers-contrast: more) {
+  .cs { --cs-line: rgba(26, 26, 24, 0.55); --cs-soft: #23221f; --cs-muted: #3a3833; }
+  .cs-meta dd,
+  .cs-index-details dd { font-weight: 700; }
+  .cs-stand,
+  .cs-index-stand,
+  .cs-index-details p { color: var(--cs-ink); }
+  .cs-index-go,
+  .cs-assets li a { text-decoration: underline; text-decoration-thickness: 2px; }
+  .cs-photo-grid figcaption { color: var(--cs-soft); }
 }

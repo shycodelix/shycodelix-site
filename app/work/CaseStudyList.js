@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { caseStudies, caseStudyOrder } from "./case-studies";
+import { ALL, disciplineFrom, filterNames, readingMinutes, visibleStudies, yearOf } from "../../lib/work";
 
 function trackPointer(event) {
   if (event.pointerType !== "mouse") return;
@@ -23,30 +24,15 @@ function clearPointer(event) {
   event.currentTarget.style.removeProperty("--pull-y");
 }
 
-// Reading time is the one number a case study can offer before it is opened:
-// counted from the copy the page already carries, at 240 words a minute.
-function readingOf(cs) {
-  const words = [cs.standfirst, ...(cs.sections || []).flatMap((section) => [section.h, ...(section.p || [])])]
-    .join(" ")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
-  return Math.max(1, Math.ceil(words / 240));
-}
-
-// The year is the one dated thing the record has, and it is already written.
-function yearOf(cs) {
-  const year = (cs.meta || []).find(([label]) => label === "Year");
-  return year ? year[1] : "";
-}
 
 export default function CaseStudyList({ className = "cs-index" }) {
-  const [active, setActive] = useState("All work");
+  const [active, setActive] = useState(ALL);
+  // The disciplines, the studies one shows and the two numbers a row offers are
+  // decided outside this component (`lib/work.js`), so the index holds one
+  // state of its own — the chosen filter — and the rest has a test.
   const studies = caseStudyOrder.map((slug) => caseStudies[slug]).filter(Boolean);
-  const filters = ["All work", ...new Set(studies.flatMap((study) => study.disciplines || []))];
-  const visible = active === "All work"
-    ? studies
-    : studies.filter((study) => study.disciplines?.includes(active));
+  const filters = filterNames(studies);
+  const visible = visibleStudies(studies, active);
 
   // The filter is a place, not a moment: a filtered index can be shared and
   // survives a reload. It is read from the address rather than from a hook, so
@@ -54,8 +40,17 @@ export default function CaseStudyList({ className = "cs-index" }) {
   // `replaceState` so a filter is not a history entry of its own.
   useEffect(() => {
     try {
-      const chosen = new URLSearchParams(window.location.search).get("discipline");
-      if (chosen && filters.includes(chosen)) setActive(chosen);
+      const chosen = disciplineFrom(window.location.search, filters);
+      if (chosen) {
+        setActive(chosen);
+      } else if (new URLSearchParams(window.location.search).has("discipline")) {
+        // An unknown `?discipline=` is not a filter: the list shows everything,
+        // and the address is rewritten so a copied link says what is actually on
+        // screen rather than pointing at a discipline that never existed.
+        const url = new URL(window.location.href);
+        url.searchParams.delete("discipline");
+        history.replaceState(null, "", url);
+      }
     } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -63,7 +58,7 @@ export default function CaseStudyList({ className = "cs-index" }) {
     setActive(filter);
     try {
       const url = new URL(window.location.href);
-      if (filter === "All work") url.searchParams.delete("discipline");
+      if (filter === ALL) url.searchParams.delete("discipline");
       else url.searchParams.set("discipline", filter);
       history.replaceState(null, "", url);
     } catch {}
@@ -84,6 +79,12 @@ export default function CaseStudyList({ className = "cs-index" }) {
         ))}
         <span className="rd-work-filter-count" aria-live="polite">{visible.length} {visible.length === 1 ? "story" : "stories"}</span>
       </div>
+      {visible.length === 0 && (
+        <p className="cs-empty">
+          No studies in {active} yet.{" "}
+          <button type="button" onClick={() => choose(ALL)}>Show all work</button>
+        </p>
+      )}
       <ol className={className}>
         {visible.map((cs) => (
           <li key={cs.slug}>
@@ -118,7 +119,7 @@ export default function CaseStudyList({ className = "cs-index" }) {
                     <span key={label}>{label}: {value}</span>
                   ))}
                   <span>
-                    {readingOf(cs)} min read
+                    {readingMinutes(cs)} min read
                     {yearOf(cs) && !cs.meta.slice(0, 2).some(([label]) => label === "Year") ? ` · ${yearOf(cs)}` : ""}
                   </span>
                 </span>

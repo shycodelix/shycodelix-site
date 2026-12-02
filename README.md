@@ -144,7 +144,7 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 `.github/workflows/ci.yml` runs on every push and pull request, in three jobs:
 
 - **Build the export** — `npm ci && npm test && npm run build`, then `scripts/check-export.mjs`, which reads every HTML file in `out` and fails if any `/_next/static/…` it references is missing. That is the one failure a build alone passes: the page arrives from one build and asks for a chunk from another, which is exactly how the Vercel mirror once showed Next's "Application error". The export is uploaded as an artifact (3 days).
-- **The two files with logic** — before the build, `npm test` runs Node's own runner over `scripts/test-worker.mjs` and `scripts/test-ask.mjs`: the worker's URL-to-file mapping, its two dynamic routes, the facts answer and the throttle in `sites-static/serve.js`, and every status `lib/ask.js` can hand the terminal (a cached repeat, a timeout, a refused network, a rate limit, a build without the route). Nothing else in the repository is a function worth a test, so nothing else has one.
+- **The three files with logic** — before the build, `npm test` runs Node's own runner over `scripts/test-worker.mjs`, `scripts/test-ask.mjs` and `scripts/test-work.mjs`: the worker's URL-to-file mapping, its two dynamic routes, the facts answer and the throttle in `sites-static/serve.js`, every status `lib/ask.js` can hand the terminal (a cached repeat, a timeout, a refused network, a rate limit, a build without the route), and the four decisions the work index makes (`lib/work.js`: the disciplines, which studies one shows, whether the address asked for a filter that exists, and the reading time and year a row offers). Nothing else in the repository is a function worth a test, so nothing else has one.
 - **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs` (the same folder-per-route URLs the static hosts serve), installs Playwright's Chromium, and runs the three sweeps: `contrast-audit`, `zone-text-contrast` and `caption-contrast`. Each exits non-zero on a failure, so a legibility regression fails the push.
 - **Motion contract** — the one decision with no other test: with `reducedMotion: "reduce"`, the reader must still keep `data-rd-motion="full"`, publish its Lenis handle and draw its field, and the desktop must skip its boot and still render. It also checks that the three overlays take focus and give it back, and that every control on the reader and the desktop has an accessible name. `scripts/motion-contract.mjs` visits both and fails when either flips.
 
@@ -159,3 +159,15 @@ npm run check:contrast
 ```
 
 The sweeps use a local Chrome if this machine has one (`CHROME_PATH` overrides the path), else the Chromium `npx playwright install chromium` puts in place — they used to hard-code one Windows path, so they only ever ran on that one machine.
+
+
+
+## The work index, and the trail back
+
+The index (`/work`) and the reader's own work section share one list (`app/work/CaseStudyList.js`), so a change to the filter is a change to both.
+
+- **One module decides, the component chooses.** `lib/work.js` holds the four decisions: which disciplines exist (read from the studies, never typed twice), which studies a discipline shows, whether an address's `?discipline=` names a filter that exists, and the two numbers a row offers — reading time from the copy at 240 words a minute, never below a minute, and the year the record already carries. All of it is pure, `scripts/test-work.mjs` covers it, and the component holds one state of its own: the chosen filter.
+- **A filter is a place, and the address has to agree with the screen.** A known discipline survives a reload and a copied link (`?discipline=Production`). An unknown one shows everything *and* is dropped from the address with `replaceState`, because a link that says `?discipline=Nope` and shows seven stories says two different things.
+- **A filter that shows nothing is a state, not a blank page.** `No studies in <discipline> yet.` with a `Show all work` button — it cannot happen while the disciplines are read from the studies, which is the point of reading them that way, but a data change that empties one should not look like a broken page.
+- **A story's top is a trail.** The case study header carries `← Reader mode` and `Work`, because a study opened from a shared link had no way back to the other six; the same trail is a `BreadcrumbList` in its structured data, beside the `Article`.
+- **The badge is ink on the accent.** White at 0.72rem on `--cs-accent` is roughly 3:1, so the label that has to be read is set in the ink instead, and `prefers-contrast: more` on this surface turns the hairlines into rules and the soft copy into the ink.

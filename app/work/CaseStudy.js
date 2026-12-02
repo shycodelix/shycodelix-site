@@ -30,15 +30,33 @@ export default function CaseStudy({ slug }) {
     publisher: { "@type": "Organization", name: "shycodelix", url: "https://shy-jble.freemilk.app/" },
     sameAs: ["https://github.com/shycodelix/shycodelix-site"],
   };
+  // The trail the page draws, said to a crawler too: reader → work → story.
+  // A study opened from a shared link is two clicks from the reader, and this
+  // is the shape that says so rather than leaving a crawler with one page.
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
+      { "@type": "ListItem", position: 2, name: "Work", item: "https://shy-jble.freemilk.app/work" },
+      { "@type": "ListItem", position: 3, name: cs.title, item: `https://shy-jble.freemilk.app/work/${cs.slug}` },
+    ],
+  };
 
   return (
     <div id="content" data-skip-target tabIndex={-1} className="cs">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
       <div className="cs-wrap">
-        <nav className="cs-top" aria-label="Case study">
-          <Link className="cs-back" href="/">
-            <span aria-hidden="true">←</span> Reader mode
-          </Link>
+        <nav className="cs-top" aria-label="Breadcrumb">
+          <div className="cs-trail">
+            <Link className="cs-back" href="/">
+              <span aria-hidden="true">←</span> Reader mode
+            </Link>
+            {/* The index was the one surface a story could not reach: opened
+                from a shared link, it had no way back to the other six. */}
+            <Link className="cs-back" href="/work">Work</Link>
+          </div>
           <span className="cs-mono">Case study · {cs.slug.toUpperCase()}</span>
         </nav>
 

@@ -18,7 +18,7 @@ export const metadata = {
     type: "article",
     locale: "en_PH",
   },
-  twitter: { card: "summary", title: "Work — case studies", description },
+  twitter: { card: "summary_large_image", title: "Work — case studies", description },
 };
 
 export default function Page() {
