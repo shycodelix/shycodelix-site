@@ -47,6 +47,16 @@ async function htmlFiles(dir) {
   return out;
 }
 
+async function cssFiles(dir) {
+  const out = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await cssFiles(full)));
+    else if (entry.name.endsWith(".css")) out.push(full);
+  }
+  return out;
+}
+
 const info = await stat(ROOT).catch(() => null);
 if (!info?.isDirectory()) {
   console.error(`No export at ${ROOT}. Run "npm run build" first.`);
@@ -137,8 +147,21 @@ if (existsSync(sitemapFile)) {
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size) {
-  console.log(`${pages.length} pages: every chunk, stylesheet, internal link, picture and sitemap entry resolves, one heading each, and every case study carries its Article and its breadcrumb.`);
+// More contrast on request is a promise the sheets make, and a `@media
+// (prefers-contrast: more)` block that a rebuild dropped is invisible until a
+// visitor asks for it. The sheets are the built ones, so this is the one check
+// that reads the CSS rather than a page.
+const declared = async () => {
+  const sheets = await cssFiles(ROOT);
+  if (!sheets.length) return true;
+  let all = "";
+  for (const file of sheets) all += await readFile(file, "utf8");
+  return /prefers-contrast\s*:\s*more/.test(all);
+};
+const moreContrast = await declared();
+
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && moreContrast) {
+  console.log(`${pages.length} pages: every chunk, stylesheet, internal link, picture and sitemap entry resolves, one heading each, every case study carries its Article and its breadcrumb, and the sheets answer prefers-contrast: more.`);
   process.exit(0);
 }
 
@@ -174,6 +197,10 @@ if (missingImages.size) {
     console.error(`  ${page}`);
     refs.forEach((ref) => console.error(`    missing ${ref}`));
   }
+}
+
+if (!moreContrast) {
+  console.error("No stylesheet in the export answers prefers-contrast: more, so a visitor who asked for it gets nothing.");
 }
 
 process.exit(1);
