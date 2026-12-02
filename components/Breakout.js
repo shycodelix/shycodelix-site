@@ -99,6 +99,12 @@ export default function Breakout({ sound, beep, say, celebrate }) {
   const game = useRef(fresh());
   const audio = useRef(null);
   const keys = useRef({ left: false, right: false });
+  // Pause is a ref, not a status: the loop keeps its frame but skips the step, so
+  // resuming does not rebuild the ball or the level. The state beside it is only
+  // for the button's label.
+  const paused = useRef(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [announce, setAnnounce] = useState("");
   const [status, setStatus] = useState("ready");
   const [hud, setHud] = useState({ score: 0, lives: 3, level: 1 });
   const [best, setBest] = useState(0);
@@ -161,6 +167,7 @@ export default function Breakout({ sound, beep, say, celebrate }) {
         return next;
       });
       say(`Brick breaker: ${final} points, ${state.level} ${state.level === 1 ? "level" : "levels"}.`);
+      setAnnounce(`Game over. ${final} points.`);
     };
 
     const step = (dt) => {
@@ -237,6 +244,7 @@ export default function Breakout({ sound, beep, say, celebrate }) {
         state.ball.vx = 0;
         state.ball.vy = 0;
         play("hit");
+        setAnnounce(`Life lost. ${state.lives} left.`);
       }
 
       if (state.bricks.every((brick) => !brick.alive)) {
@@ -249,6 +257,7 @@ export default function Breakout({ sound, beep, say, celebrate }) {
         play("level");
         if (celebrate) celebrate(`LEVEL CLEARED · LEVEL ${state.level}`);
         say(`Level ${state.level}. The wall rebuilt itself.`);
+        setAnnounce(`Level ${state.level}.`);
       }
     };
 
@@ -264,6 +273,10 @@ export default function Breakout({ sound, beep, say, celebrate }) {
     const frame = (now) => {
       raf = 0;
       if (document.hidden) return;
+      if (paused.current) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
       step(dt);
@@ -321,6 +334,23 @@ export default function Breakout({ sound, beep, say, celebrate }) {
         <span><small>Best</small><b>{best}</b></span>
       </div>
 
+      <div className="px-modes">
+        <button
+          type="button"
+          className="px-btn"
+          aria-pressed={isPaused}
+          disabled={status !== "running"}
+          onClick={() => {
+            const next = !paused.current;
+            paused.current = next;
+            setIsPaused(next);
+            setAnnounce(next ? "Paused." : "Playing.");
+          }}
+        >
+          {isPaused ? "Resume" : "Pause"}
+        </button>
+      </div>
+
       <div className="px-screen">
         <canvas
           ref={canvasRef}
@@ -347,6 +377,7 @@ export default function Breakout({ sound, beep, say, celebrate }) {
       </div>
 
       <p className="px-help">Arrow keys, mouse or the paddle buttons · space launches the ball · bricks on the top row take two hits.</p>
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
     </div>
   );
 }

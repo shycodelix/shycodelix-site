@@ -36,6 +36,8 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 - **LEVEL CLEARED** — a cleared level or a beaten record raises one pixel banner and confetti. The Konami code is the separate, louder one: it turns the whole shell rainbow.
 - **One keyboard, one game** — three arcade windows all listen for arrows, so each game answers only while its window is the one on top (`components/desktopFocus.js`).
 - **The tray on a phone** — Sound, Text, CRT and Wall fold behind one `Display` button below 700px and open in a panel above the clock; the clock never folds. Esc or a click outside closes it.
+- **Arcade accessibility** — a canvas is invisible to a screen reader, so each game also says what happened in a polite live region (score milestones, a life lost, a level cleared, a solved minefield, the final score) and has its own `Pause` / `Resume` button.
+- **Mobile budget** — the reader mounts roughly a dozen ScrollTriggers and a full-viewport grain pass. On a phone the field draws 26 streaks and 12 constellation nodes instead of 54 and 18, `ScrollTrigger` ignores the address-bar resize (`ignoreMobileResize`), and the canvas stops while the tab is hidden. The motion is unchanged; only the work behind it is.
 
 - **Avante.exe** — the organisation, what it does, how it works, and where it's going.
 - **Media Player** — 63 clips from the edits archive, grouped by month, played through Drive's preview embed. Nothing is bundled into the repo.

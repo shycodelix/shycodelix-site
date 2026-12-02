@@ -109,7 +109,11 @@ export default function ReaderField() {
     const target = { a: [...TAB_PALETTES.work.a], b: [...TAB_PALETTES.work.b] };
     const weights = { work: 1, about: 0, lab: 0 };
 
-    const streaks = Array.from({ length: 54 }, () => ({
+    // A phone draws fewer streaks and fewer constellation nodes. The field reads
+    // the same either way; this is the difference between a wash that moves and
+    // one that costs a frame budget it does not have.
+    const narrow = (window.innerWidth || 0) < 560;
+    const streaks = Array.from({ length: narrow ? 26 : 54 }, () => ({
       x: Math.random(),
       y: Math.random(),
       speed: 0.00014 + Math.random() * 0.00042,
@@ -118,7 +122,7 @@ export default function ReaderField() {
       weight: 0.35 + Math.random() * 0.65,
     }));
 
-    const nodes = Array.from({ length: 18 }, (_, i) => ({
+    const nodes = Array.from({ length: narrow ? 12 : 18 }, (_, i) => ({
       x: 0.1 + ((i * 0.6180339) % 1) * 0.8,
       y: 0.12 + ((i * 0.381966) % 1) * 0.76,
       phase: i * 0.83,

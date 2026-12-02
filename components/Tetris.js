@@ -168,6 +168,11 @@ export default function Tetris({ sound, beep, say, celebrate }) {
   const game = useRef(fresh());
   const audio = useRef(null);
   const actions = useRef({});
+  // Pause skips the step and keeps the frame, so a resume never rebuilds the
+  // board; the state is only the button's label.
+  const paused = useRef(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [announce, setAnnounce] = useState("");
   const [status, setStatus] = useState("ready");
   const [hud, setHud] = useState({ score: 0, lines: 0, level: 1 });
   const [best, setBest] = useState(0);
@@ -229,6 +234,7 @@ export default function Tetris({ sound, beep, say, celebrate }) {
         return current;
       });
       say(`Tetris: ${final} points, ${state.lines} lines. The blocks won.`);
+      setAnnounce(`Game over. ${final} points, ${state.lines} lines.`);
     };
 
     const step = (dt) => {
@@ -248,6 +254,7 @@ export default function Tetris({ sound, beep, say, celebrate }) {
           const cleared = lock(state);
           if (cleared) {
             play("level");
+            setAnnounce(`${cleared} ${cleared === 1 ? "line" : "lines"} cleared. ${state.score} points.`);
             if (cleared === 4 && celebrate) celebrate("TETRIS · FOUR LINES");
           } else {
             play("hit");
@@ -261,6 +268,10 @@ export default function Tetris({ sound, beep, say, celebrate }) {
     const frame = (now) => {
       raf = 0;
       if (document.hidden) return;
+      if (paused.current) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
       step(dt);
@@ -353,6 +364,23 @@ export default function Tetris({ sound, beep, say, celebrate }) {
         <span><small>Best</small><b>{best}</b></span>
       </div>
 
+      <div className="px-modes">
+        <button
+          type="button"
+          className="px-btn"
+          aria-pressed={isPaused}
+          disabled={status !== "running"}
+          onClick={() => {
+            const next = !paused.current;
+            paused.current = next;
+            setIsPaused(next);
+            setAnnounce(next ? "Paused." : "Playing.");
+          }}
+        >
+          {isPaused ? "Resume" : "Pause"}
+        </button>
+      </div>
+
       <div className="px-screen tet-screen">
         <canvas
           ref={canvasRef}
@@ -382,6 +410,7 @@ export default function Tetris({ sound, beep, say, celebrate }) {
       </div>
 
       <p className="px-help">Arrows or WASD to move · up rotates · space drops the block. Ten lines is a level.</p>
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
     </div>
   );
 }

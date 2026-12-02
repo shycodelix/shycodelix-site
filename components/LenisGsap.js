@@ -23,6 +23,10 @@ export default function LenisGsap() {
     if (!lenis) return;
 
     gsap.registerPlugin(ScrollTrigger);
+    // On a phone the address bar showing or hiding fires a resize, and every
+    // resize refreshes every trigger — a measurement storm in the middle of a
+    // scroll. Ignoring that one resize is the documented fix.
+    ScrollTrigger.config({ ignoreMobileResize: true });
 
     // gsap.ticker hands out seconds since the timeline started; Lenis wants ms.
     const tick = (time) => lenis.raf(time * 1000);

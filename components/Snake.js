@@ -157,6 +157,9 @@ export default function Snake({ sound, beep, say, celebrate }) {
   const [status, setStatus] = useState("ready");
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
+  // A canvas is invisible to a screen reader, so the game says what happened in
+  // words as well as pixels: milestones, pause and the final score.
+  const [announce, setAnnounce] = useState("");
 
   useEffect(() => {
     try {
@@ -189,7 +192,8 @@ export default function Snake({ sound, beep, say, celebrate }) {
       setBest(Math.max(stored, final));
     } catch {}
     say(`Snake: ${final} points. The wall was right there.`);
-  }, [play, say, celebrate]);
+    setAnnounce(`Game over. ${final} points, best ${Math.max(final, best)}.`);
+  }, [play, say, celebrate, best]);
 
   const start = useCallback((nextMode = mode) => {
     game.current = fresh(nextMode);
@@ -248,6 +252,7 @@ export default function Snake({ sound, beep, say, celebrate }) {
           state.score += food.score;
           state.grow += food.grow - 1;
           setScore(state.score);
+          if (state.score % 15 === 0) setAnnounce(`${state.score} points.`);
           if (sound) {
             if (!audio.current) audio.current = createEngine(0.35);
             audio.current?.tone({ freq: food.note, to: food.note * 1.5, dur: 0.09, gain: 0.05 });
@@ -338,6 +343,21 @@ export default function Snake({ sound, beep, say, celebrate }) {
             {value.label}
           </button>
         ))}
+        <button
+          type="button"
+          className="px-btn"
+          aria-pressed={status === "paused"}
+          onClick={() => {
+            setStatus((current) => {
+              const next = current === "running" ? "paused" : current === "paused" ? "running" : current;
+              setAnnounce(next === "paused" ? "Paused." : next === "running" ? "Playing." : "");
+              return next;
+            });
+          }}
+          disabled={status === "ready" || status === "over"}
+        >
+          {status === "paused" ? "Resume" : "Pause"}
+        </button>
       </div>
 
       <div className="px-screen">
@@ -358,8 +378,19 @@ export default function Snake({ sound, beep, say, celebrate }) {
               {status === "over" ? `Game over · ${score} points` : status === "paused" ? "Paused" : "SNAKE_032.EXE"}
             </p>
             <h3>{status === "over" ? "Skill issue." : status === "paused" ? "Take your time." : "Eat, grow, repeat."}</h3>
-            <button type="button" className="px-btn primary" onClick={() => start(mode)}>
-              {status === "over" ? "Run it again" : "Start game"}
+            <button
+              type="button"
+              className="px-btn primary"
+              onClick={() => {
+                if (status === "paused") {
+                  setStatus("running");
+                  setAnnounce("Playing.");
+                  return;
+                }
+                start(mode);
+              }}
+            >
+              {status === "over" ? "Run it again" : status === "paused" ? "Resume" : "Start game"}
             </button>
           </div>
         )}
@@ -375,6 +406,7 @@ export default function Snake({ sound, beep, say, celebrate }) {
       <p className="px-help">
         Arrows or WASD · swipe on the board on a phone · space pauses. Snacks: can +1, burger +2, star +3.
       </p>
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
     </div>
   );
 }

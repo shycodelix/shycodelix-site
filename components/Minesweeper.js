@@ -75,6 +75,7 @@ export default function Minesweeper({ celebrate, say, beep }) {
   const [time, setTime] = useState(0);
   const [best, setBest] = useState(0);
   const [worried, setWorried] = useState(false);
+  const [announce, setAnnounce] = useState("");
   const planted = useRef(false);
   const level = LEVELS[levelKey];
 
@@ -125,6 +126,7 @@ export default function Minesweeper({ celebrate, say, beep }) {
       setStatus("lost");
       beep(180);
       say("Skill issue. The mines were right there.");
+      setAnnounce("Mine hit. Board lost.");
       return;
     }
 
@@ -146,6 +148,7 @@ export default function Minesweeper({ celebrate, say, beep }) {
     if (next.every((cell) => cell.open || cell.mine)) {
       setStatus("won");
       if (celebrate) celebrate("LEVEL CLEARED · MINESWEEPER");
+      setAnnounce(`Board cleared in ${time} seconds.`);
       try {
         const stored = Number(localStorage.getItem(bestKey(levelKey))) || 0;
         const score = Math.max(1, time);
@@ -253,6 +256,7 @@ export default function Minesweeper({ celebrate, say, beep }) {
       </div>
 
       <p className="px-help">The first dig is always safe. No leaderboard, only pride.</p>
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
     </div>
   );
 }
