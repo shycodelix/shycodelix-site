@@ -22,6 +22,12 @@ const TYPES = {
   ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  // A crawler reads these two before any page, and Cloudflare and Vercel serve
+  // them with these types. A mirror that served them as a download would answer
+  // a crawler differently from the host it mirrors, which is the whole point of
+  // this server.
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",

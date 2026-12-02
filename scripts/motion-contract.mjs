@@ -34,9 +34,13 @@ try {
   // page, and neither is a page the sweeps ever open.
   const robots = await browser.request.get(`${base}/robots.txt`);
   check("robots.txt is served", robots.status() === 200, `got ${robots.status()}`);
+  const robotsType = robots.headers()["content-type"] || "";
+  check("robots.txt is served as text", robotsType.includes("text/plain"), robotsType);
   const sitemap = await browser.request.get(`${base}/sitemap.xml`);
   const xml = await sitemap.text();
   check("sitemap.xml is served", sitemap.status() === 200, `got ${sitemap.status()}`);
+  const sitemapType = sitemap.headers()["content-type"] || "";
+  check("sitemap.xml is served as XML", sitemapType.includes("xml"), sitemapType);
   check("the sitemap lists the case studies", xml.includes("/work/shycodelix-site"), "shycodelix-site is missing from the sitemap");
 
   const desktop = await browser.newPage({ reducedMotion: "reduce" });
