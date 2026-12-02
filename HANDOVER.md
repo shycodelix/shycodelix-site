@@ -6,31 +6,20 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) (canonical) and the
 
 ## Where it stopped
 
-- Branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`, working tree in step with `origin/main` as of the last fetch.
-- Last pushed commit at the time of writing: **`7e011af`** "Link the handover notes from the README and the site's own study" — the commit that added this file. Everything the README describes is in it; the site builds and exports from it.
-- Nothing is open on GitHub: no branch, no pull request.
+- Branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`, nothing uncommitted, nothing open on GitHub: no branch, no pull request.
+- The last work on `main`: "Link the handover notes from the README and the site's own study" (this file and its two links), then the pass that made the worker's test land — the URL-to-file mapping, `npm test`, `lib/ask.js` and the terminal that uses it.
 
-**Uncommitted, on purpose, in the working tree:**
+## What the first run of the worker's test found
 
-| File | What it is |
-| --- | --- |
-| `sites-static/serve.js` | one appended line, `export { offlineAnswer, limit };` |
-| `scripts/test-worker.mjs` | new: seven `node:test` tests for the worker (`/profile` 308, `POST`-only `/api/shell`, an asset served, a 404, two facts answers, the throttle) |
-| `.github/workflows/ci.yml` | one step in the `build` job: `node --test scripts/test-worker.mjs` |
+The test was written and then read against the source, and it would have died before its first assertion. Four reasons, all fixed:
 
-They are left uncommitted because **the test would fail on the first run**, for three separate reasons. None of the three is hard; all three were found after the code was written and none has been fixed.
+1. **`scripts/test-worker.mjs` was ignored by git.** `.gitignore` carried a bare `test-*`, which matches at any depth, so the file on disk would never reach the repository and CI would stop on `Cannot find module`. It is `/*test-*` now — the debris that line was for lives at the root.
+2. **`sites-static/serve.js` called `assetPathFor(pathname)` and nothing defined it** — in the default `fetch`, for every page and every chunk on the static mirror. As written, that worker throws for anything that is not `/api/shell` or `/profile`. The mapping is defined and exported now, and a test pins it: `/` → `/index.html`, a route with or without its slash → `<path>/index.html`, and anything with an extension in its last segment served as it is.
+3. **One assertion contradicted `offlineAnswer`.** It asked `how fast is the fastest car in Cebu` and expected the last-resort answer, but `cebu` takes the location branch first. The question has no keyword now, which is the case the test is actually for.
+4. **Node could not import either `.js` file.** `package.json` had no `"type"`, so a `.js` file with `export` in it is CommonJS to Node and the runner dies on `Unexpected token 'export'`. The repository is `"type": "module"` now, which every file in it already was. That is the only change in the pass whose risk reached beyond the tests, and the export build is what checked it.
 
-## Why that test cannot go in yet
+Neither test file has ever been run: there is no shell here. CI's first run of `npm test` is their first run at all.
 
-1. **`scripts/test-worker.mjs` is ignored by git.** `.gitignore` line 92 is `test-*`, a bare pattern, so it matches at any depth and swallows `scripts/test-worker.mjs`. The file is on disk and would never be in the repository, so on a fresh checkout CI's new step fails with `Cannot find module`. Fix in `.gitignore`: scope that debris line to the root (`/*test-*`) or add `!scripts/test-worker.mjs` after it. Nothing else at the root matches `test-*`, so scoping it costs nothing.
-
-2. **`sites-static/serve.js` calls `assetPathFor(pathname)` and nothing defines it.** Line 260, in the default `fetch`, for every asset request — which is every page and every chunk on the mirror. This is not new work: the function was never there, so as written the worker throws `ReferenceError: assetPathFor is not defined` for anything that is not `/api/shell` or `/profile`. Either the deployed worker is not this file (the deployment pieces are gitignored, see the `serve.js` note below) or the mirror is being served from a stale build. Whichever it is, `git grep assetPathFor` finds exactly one line: this call. Fix: define the mapping the export needs — `/` → `/index.html`, a path ending in `/` → `path + "index.html"`, a path with no extension → `path + ".html"`, anything else unchanged (`trailingSlash: true` in `next.config.mjs`, so directories are already `/dir/`).
-
-3. **One assertion in the test contradicts `offlineAnswer`.** The test "the facts answer never leaves a question unanswered" asks `how fast is the fastest car in Cebu` and expects `/offline/i`. `offlineAnswer` matches `cebu` to the location branch first and returns `FACTS[0]`, so that test fails. Fix: ask something with no keyword at all (`how fast is the fastest car in the world`), which is the case the test is actually for.
-
-The other four assertions were checked against the source and do hold: the 308 to `/`, the 405 with `allow: POST`, `/` served from `ASSETS` (`<h1>home</h1>`), `/nothing-here/` → 404, the three facts answers, and the throttle (eight asks pass for one address, the ninth does not, a second address is unaffected).
-
-To land it: fix those three, then `node --test scripts/test-worker.mjs` (not possible on the phone this was written on — it only runs in CI, or on a computer), then `publish_preview`, commit, push, and read the run (`action: status`, then `action: logs` with the job id if `Build the export` fails; the contrast and motion jobs are skipped whenever the build fails).
 
 ## How anything gets verified from here
 
@@ -39,7 +28,7 @@ There is no shell on this device, so nothing below was ever run locally:
 - `publish_preview` — the build check. It does not look at the page. A build that publishes can still be a blank page.
 - `Run` — the user's preview. Visual QA has been the user's throughout; do not loop on inspecting pages.
 - `github_checks` (`action: status`, `ref: main`) — the only place tests actually run: `ci.yml`'s `Build the export`, `Contrast sweeps` and `Motion contract`, and `trends.yml` on the 1st at 06:00 UTC.
-- `npm run build`, `npm run serve:out`, `npm run check:export`, `npm run check:contrast` are the same four steps on a computer (the sweeps use a local Chrome where there is one).
+- `npm test`, `npm run build`, `npm run serve:out`, `npm run check:export`, `npm run check:contrast` are the same steps on a computer (the sweeps use a local Chrome where there is one). `npm test` is the only one of them that never needs a browser, so it is the one to run first on a computer.
 
 **Unconfirmed:** the results of the last several CI runs were never read. On `b932965` only the Vercel deploy appeared, still running, with no CI job listed. The two assertions in `scripts/motion-contract.mjs` that came with the robots/sitemap work — `robots.txt` as `text/plain`, `sitemap.xml` as XML naming `/work/shycodelix-site` — have therefore never been seen green, and `scripts/check-export.mjs`'s sitemap-resolution pass has not either. Read `action: status` on `main` before assuming any of it.
 
@@ -50,8 +39,9 @@ There is no shell on this device, so nothing below was ever run locally:
 - Desktop: `components/Desktop.js` is the shell (windows `DEFS`, Start, tray, wallpaper, snap zones); every other `components/*.js` under it is one window or one prop; `app/pixel-os.css` is all of their styling.
 - Creator room: `components/CreatorRoom.js`, `app/creator-room.css`. The reader's `03 lab` shows its live monitor through `components/LabMonitor.js`, never the room itself.
 - The three folders: `components/Tools.js` (eight workbench utilities), `components/Games.js`, `components/Memes.js`.
-- The worker: `sites-static/serve.js` — the `ASSETS` routing, the `/profile` 308, the `POST`-only `/api/shell`, the two lanes (keyed OpenAI, keyless Pollinations), `offlineAnswer`, `limit`. `app/api/shell/route.js` cannot exist in a static export; this file is that handler. `sites-worker.js`, `simple-worker.js` and the `wrangler*.jsonc` names are gitignored deploy debris — the entry point that is actually deployed is worth confirming before editing the worker, because `wrangler.jsonc` here is a committed file and the debris names are not.
-- Scripts: `check-export.mjs` (chunks resolve, one `<h1>` per page, sitemap entries resolve, `Article` on every study), `motion-contract.mjs` (the reduced-motion decisions, focus, accessible names), the three contrast sweeps, `serve-static.mjs` (the mirror's MIME map, `.txt` and `.xml` included), and `test-worker.mjs` (uncommitted).
+- The worker: `sites-static/serve.js` — the URL-to-file mapping (`assetPathFor`), the `ASSETS` routing, the `/profile` 308, the `POST`-only `/api/shell`, the two lanes (keyed OpenAI, keyless Pollinations), `offlineAnswer`, `limit`. `app/api/shell/route.js` cannot exist in a static export; this file is that handler. `sites-worker.js`, `simple-worker.js` and the `wrangler*.jsonc` names are gitignored deploy debris — check which entry point is actually deployed before editing the worker, because `sites-static/wrangler.jsonc` names `serve.js` and the root `wrangler.jsonc` names `.open-next/worker.js`.
+- `lib/ask.js` — the terminal's model as a service: one POST to `/api/shell`, the fifteen-second clock, a caller's cancel folded into the same clock, a per-visit cache of twelve answers, and a status for every way it can fail (`ok`, `cached`, `blank`, `empty`, `timeout`, `offline`, `notWired`, `limited`, `server`, `malformed`). It never throws; `components/Terminal.js` prints `reply` or `message`, whichever came back.
+- Scripts: `check-export.mjs` (chunks resolve, one `<h1>` per page, sitemap entries resolve, `Article` on every study), `motion-contract.mjs` (the reduced-motion decisions, focus, accessible names), the three contrast sweeps, `serve-static.mjs` (the mirror's MIME map, `.txt` and `.xml` included), `test-worker.mjs` (the worker's routes, the mapping, the facts answer, the throttle) and `test-ask.mjs` (every status `lib/ask.js` can return, against a fake network).
 
 ## Rules that hold, and why
 

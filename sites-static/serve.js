@@ -227,6 +227,17 @@ function withCache(res, pathname, contentType) {
   return new Response(res.body, { status: res.status, headers });
 }
 
+// The export writes a folder per route (`out/os/index.html`) and a file per
+// asset (`out/_next/static/chunks/...js`), and `trailingSlash: true` means a
+// route is only ever reachable with its slash. The ASSETS binding answers the
+// path it is given, so a URL has to become the file that is actually on disk
+// before it is asked — otherwise every page but `/` is a 404.
+function assetPathFor(pathname) {
+  if (pathname.endsWith("/")) return pathname + "index.html";
+  const leaf = pathname.slice(pathname.lastIndexOf("/") + 1);
+  return leaf.includes(".") ? pathname : pathname + "/index.html";
+}
+
 async function fetchAsset(env, request, pathname) {
   const url = new URL(request.url);
   return env.ASSETS.fetch(
@@ -284,3 +295,10 @@ export default {
     });
   },
 };
+
+
+// The three pure pieces: the URL the export wrote, the facts answer every lane
+// falls back to, and the throttle that decides whether a lane is asked at all.
+// All three are testable without a network, which is why they are exported
+// here and nowhere else (`npm test`).
+export { assetPathFor, offlineAnswer, limit };

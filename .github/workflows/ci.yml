@@ -21,6 +21,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The two files with logic rather than markup: the worker's routes and
+      # the terminal's ask. Neither has a page that could fail for it, which
+      # is why they are tested here with Node's own runner.
+      - run: npm test
       - run: npm run build
       # A build on its own can be fine while the mirror is broken: the HTML and
       # the chunk it asks for can come from two different builds. This fails the

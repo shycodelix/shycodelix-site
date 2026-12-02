@@ -64,7 +64,7 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 - **A title bar maximises on a double-click**, like every desktop since 1995; the Start menu ends with the shell's keyboard shortcuts instead of leaving them in `aria-label`s.
 - **Avante.exe** — the organisation, what it does, how it works, and where it's going. The rig panel reads the hour: the GPU is warmer and the fan louder the later it gets, because the render is due at 3am. It can also copy the rig as text, since the monitor is where a client asks for it, and `1`–`6` open the first six props from the keyboard.
 - **Media Player** — 63 clips from the edits archive, grouped by month, played through Drive's preview embed. Nothing is bundled into the repo.
-- **cmd.exe** — a working terminal: `help`, `open avante`, `neofetch`, `sudo hire-me`, and history.
+- **cmd.exe** — a working terminal: `help`, `open avante`, `neofetch`, `sudo hire-me`, history, `Esc` to empty the line and Ctrl+L to clear the screen. `ask` goes through `lib/ask.js`, which owns the fifteen-second clock, a per-visit cache (↑ then Enter answers at once) and one sentence for each way the model can fail: not wired into the build, rate-limited, a server error, no network, too slow, or nothing returned. One question is in flight at a time, and the window's output is a live region, so a screen reader hears the answer it would have read.
 - **F1** — opens the hidden Clippy.exe helper. ShyBot.exe sits in the corner until dismissed. The desktop also has the Konami-code god mode, a recurring Windows Update alert, a quick POST boot screen with an optional chiptune chime, and Ctrl+Alt+Del, which still stops the machine.
 - **Task Manager** — open windows can be ended from the Start menu, or with Ctrl+Shift+Esc; Windows Update cannot.
 
@@ -90,10 +90,13 @@ Reader-only structure lives in `app/reader.js` (the page body), `components/Read
 ```bash
 npm install
 npm run dev     # http://localhost:3000
+npm test        # the worker and the terminal's ask, on Node's own runner
 npm run build
 ```
 
 Next.js 15 (App Router). Fonts: Press Start 2P, Silkscreen, Archivo, DM Sans, Outfit. No UI dependencies, no CSS framework — one global stylesheet plus the route-scoped reader one. Lenis is mounted only on the reader.
+
+The repository is `"type": "module"`, which every file in it already was: it is what lets Node import `lib/ask.js` and `sites-static/serve.js` in a test without a build step, and it is why `next.config.mjs` carries the extension. `lib/` holds the one module that is not a component and not a page — `lib/ask.js`, the terminal's model as a service.
 
 
 
@@ -117,8 +120,9 @@ Two libraries appear in briefs for this site and are **not** in it. The reasons 
 
 The Vercel mirror (`shycodelix.vercel.app`) is a **static export** (`output: "export"`, `trailingSlash: true`), so its HTML and chunks are built from `main` and served as files — unlike the Cloudflare host, which runs the app.
 
-Two consequences worth knowing:
+Three consequences worth knowing:
 
+- **A URL has to become the file that is on disk.** `sites-static/serve.js` maps it before it asks the `ASSETS` binding: a route is a folder (`/os` and `/os/` both mean `/os/index.html`) and anything with an extension in its last segment is a file, served as it is. The binding answers the path it is given, so skipping that step makes every page but `/` a 404 — which is what the worker's test now covers.
 - **A stale mirror shows Next's "Application error" screen** instead of the site. That screen means the HTML and the chunks being served disagree — normally a build from before the fix on `main`. Redeploy the Vercel project from `main`; a push to `main` is the usual trigger.
 - **A crash while hydrating now lands on the site's own dialog**, not a blank cream page: `app/global-error.js` (client, brings its own stylesheet since it replaces the root layout) and `app/error.js` (any other route) both render the XP file-window and offer a reload.
 
@@ -139,13 +143,15 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 
 `.github/workflows/ci.yml` runs on every push and pull request, in three jobs:
 
-- **Build the export** — `npm ci && npm run build`, then `scripts/check-export.mjs`, which reads every HTML file in `out` and fails if any `/_next/static/…` it references is missing. That is the one failure a build alone passes: the page arrives from one build and asks for a chunk from another, which is exactly how the Vercel mirror once showed Next's "Application error". The export is uploaded as an artifact (3 days).
+- **Build the export** — `npm ci && npm test && npm run build`, then `scripts/check-export.mjs`, which reads every HTML file in `out` and fails if any `/_next/static/…` it references is missing. That is the one failure a build alone passes: the page arrives from one build and asks for a chunk from another, which is exactly how the Vercel mirror once showed Next's "Application error". The export is uploaded as an artifact (3 days).
+- **The two files with logic** — before the build, `npm test` runs Node's own runner over `scripts/test-worker.mjs` and `scripts/test-ask.mjs`: the worker's URL-to-file mapping, its two dynamic routes, the facts answer and the throttle in `sites-static/serve.js`, and every status `lib/ask.js` can hand the terminal (a cached repeat, a timeout, a refused network, a rate limit, a build without the route). Nothing else in the repository is a function worth a test, so nothing else has one.
 - **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs` (the same folder-per-route URLs the static hosts serve), installs Playwright's Chromium, and runs the three sweeps: `contrast-audit`, `zone-text-contrast` and `caption-contrast`. Each exits non-zero on a failure, so a legibility regression fails the push.
 - **Motion contract** — the one decision with no other test: with `reducedMotion: "reduce"`, the reader must still keep `data-rd-motion="full"`, publish its Lenis handle and draw its field, and the desktop must skip its boot and still render. It also checks that the three overlays take focus and give it back, and that every control on the reader and the desktop has an accessible name. `scripts/motion-contract.mjs` visits both and fails when either flips.
 
-Locally, the same three steps:
+Locally, the same steps:
 
 ```bash
+npm test
 npm run build
 npm run serve:out      # http://127.0.0.1:3001/
 npm run check:export

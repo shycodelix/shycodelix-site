@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { askShell } from "../lib/ask";
 
 const HELP = [
   "help            this list",
@@ -13,7 +14,7 @@ const HELP = [
   "sudo hire-me    escalates to the mail client",
   "cat resume.txt  one line, no spoilers",
   "rm -rf /        really?",
-  "clear           wipes the screen",
+  "clear           wipes the screen; Esc empties the line",
   "exit            closes this window",
 ];
 
@@ -48,6 +49,10 @@ export default function Terminal({ open, close, say }) {
   const [hIndex, setHIndex] = useState(-1);
   const box = useRef(null);
   const input = useRef(null);
+  // One question at a time, held in a ref rather than read from the state
+  // above: the second Enter arrives before React has re-rendered this window,
+  // and the free lane behind the model answers about once a minute.
+  const asking = useRef(false);
 
   useEffect(() => {
     input.current?.focus();
@@ -61,43 +66,20 @@ export default function Terminal({ open, close, say }) {
     setLines((l) => [...l, ...rows.map((row) => (typeof row === "string" ? { k: "", t: row } : row))]);
 
   async function ask(question) {
-    const q = question.trim();
-    if (!q) {
-      push([{ k: "warn", t: "ask: what do you want to know? Try `ask who is this`." }]);
+    if (asking.current) {
+      push([{ k: "warn", t: "ask: still thinking about the last one." }]);
       return;
     }
+    asking.current = true;
     setBusy(true);
-    // A request with no timeout leaves the shell saying "thinking…" forever, and
-    // the one thing a real terminal never does is hang without saying so.
-    const stop = new AbortController();
-    const clock = setTimeout(() => stop.abort(), 15000);
     try {
-      const res = await fetch("/api/shell", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: q }),
-        signal: stop.signal,
-      });
-      if (res.status === 404) {
-        throw new Error("The model is not wired into this build. Everything else here still works.");
-      }
-      if (res.status === 429) {
-        throw new Error("The model is rate-limited. Even the shell gets a queue.");
-      }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const reason = typeof data?.error === "string" ? data.error : `request failed (${res.status})`;
-        throw new Error(reason);
-      }
-      if (typeof data?.reply !== "string" || !data.reply.trim()) throw new Error("The model returned nothing useful.");
-      push([{ k: "ok", t: data.reply.trim() }]);
-    } catch (err) {
-      const raw = err?.name === "AbortError"
-        ? "The model took longer than fifteen seconds. Try a shorter question."
-        : typeof err?.message === "string" && err.message !== "[object Object]" ? err.message : "";
-      push([{ k: "warn", t: raw || "The model didn't answer. Try again in a moment; everything else here still works." }]);
+      // The service owns the clock, the cache and every way this can fail:
+      // it answers with a reply or with one sentence saying what happened,
+      // and it never throws, so this window cannot be left hanging.
+      const out = await askShell(question);
+      push([{ k: out.reply ? "ok" : "warn", t: out.reply || out.message }]);
     } finally {
-      clearTimeout(clock);
+      asking.current = false;
       setBusy(false);
     }
   }
@@ -198,6 +180,15 @@ export default function Terminal({ open, close, say }) {
     if (e.key === "Enter") {
       run(value);
       setValue("");
+    } else if (e.key === "Escape") {
+      // Esc empties the line rather than closing the window, so a half-typed
+      // question is not a way to lose this one by accident.
+      setValue("");
+      setHIndex(-1);
+    } else if (e.ctrlKey && e.key.toLowerCase() === "l") {
+      // Ctrl+L is the one shortcut every shell has had since the 1970s.
+      e.preventDefault();
+      setLines([]);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       if (!history.length) return;
@@ -219,7 +210,7 @@ export default function Terminal({ open, close, say }) {
   }
 
   return (
-    <div className="term" ref={box}>
+    <div className="term" ref={box} role="log" aria-live="polite" aria-label="Terminal output">
       {lines.map((l, i) => (
         <p key={i} className={`term-line ${l.k ? `term-${l.k}` : ""}`}>{l.t}</p>
       ))}

@@ -89,7 +89,7 @@ support-freebuff-sites-verify.md
 opennextjs-*.tgz
 site.zip
 screenshot-*.png
-test-*
+/*test-*
 
 # Freebuff Sites deploy attempt artifacts (local, rebuildable - not part of the site)
 dist-freebuff/
