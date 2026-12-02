@@ -7,7 +7,7 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) (canonical) and the
 ## Where it stopped
 
 - Branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`, working tree in step with `origin/main` as of the last fetch.
-- Last pushed commit: **`b932965`** "Serve robots and the sitemap as the files they are". Everything in the README is in that commit; the site builds and exports from it.
+- Last pushed commit at the time of writing: **`7e011af`** "Link the handover notes from the README and the site's own study" — the commit that added this file. Everything the README describes is in it; the site builds and exports from it.
 - Nothing is open on GitHub: no branch, no pull request.
 
 **Uncommitted, on purpose, in the working tree:**
