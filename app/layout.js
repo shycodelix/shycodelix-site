@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import Cursor from "../components/Cursor";
 import Curtain from "../components/Curtain";
+import AchievementToast from "../components/AchievementToast";
 
 // Self-host every typeface so production builds never fetch Google Fonts.
 const display = localFont({ src: "./fonts/archivo-variable.ttf", weight: "100 900", variable: "--font-display", display: "swap" });
@@ -83,6 +84,10 @@ export default function RootLayout({ children }) {
         <a className="skip-link" href="#content">Skip to content</a>
         {children}
         <Curtain />
+        {/* One toast for the whole site: a secret found in the desktop or in
+            the reader is announced in the same place, and it is the live region
+            a screen reader hears. */}
+        <AchievementToast />
       </body>
     </html>
   );

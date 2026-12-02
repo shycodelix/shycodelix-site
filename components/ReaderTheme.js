@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { unlock } from "./achievements";
 
 const THEMES = {
   dark: {
@@ -275,7 +276,13 @@ export default function ReaderTheme() {
           aria-label="Quiet the background field"
           title="Quiet the background field"
           aria-pressed={field === "quiet"}
-          onClick={() => setField((v) => (v === "quiet" ? "full" : "quiet"))}
+          onClick={() => {
+            // Only the click that quiets it counts: the field is restored from
+            // the record on load, and a restored state is not something found.
+            const next = field === "quiet" ? "full" : "quiet";
+            if (next === "quiet") unlock("quiet");
+            setField(next);
+          }}
         >
           {field === "quiet" ? "Field off" : "Field on"}
         </button>
@@ -290,7 +297,11 @@ export default function ReaderTheme() {
           aria-label="Interface sound"
           title="Interface sound: a tick on the controls"
           aria-pressed={sound}
-          onClick={() => setSound((on) => !on)}
+          onClick={() => {
+            // Told once, when it is turned on, never when it is restored.
+            if (!sound) unlock("sound");
+            setSound(!sound);
+          }}
         >
           {sound ? "Sound on" : "Sound off"}
         </button>

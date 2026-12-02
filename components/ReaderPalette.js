@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { unlock } from "./achievements";
 
 /* ---------------------------------------------------------------------------
    The reader's command palette.
@@ -65,6 +66,9 @@ export default function ReaderPalette() {
   }, []);
 
   const openPalette = useCallback(() => {
+    // Opening it is the whole point of the secret: the palette is the way to
+    // everything the rail does not carry, and finding it is worth a line.
+    unlock("palette");
     const root = document.querySelector(".page.rd");
     setDisplay({
       theme: root?.getAttribute("data-rd-theme") || "light",

@@ -1,0 +1,92 @@
+/* ---------------------------------------------------------------------------
+   The secrets.
+
+   One persistent record of what has been found, in this browser and nothing
+   else. Every unlock is written once with its date, and anyone who is listening
+   is told — the desktop's toast, the reader's, and the window that lists them all.
+
+   No hooks live here: it is a plain module so the desktop and the reader can both
+   import it, and so a secret found in one place shows up in the other.
+   --------------------------------------------------------------------------- */
+
+const KEY = "shycodelix.achievements.v1";
+
+const DEFS = [
+  { id: "god", title: "8-BIT OVERDRIVE", note: "Found the Konami code and turned the shell rainbow." },
+  { id: "readme", title: "Read the manual", note: "Opened README.TXT, the file you were supposed to open first." },
+  { id: "rig", title: "Know the machine", note: "Opened PC_SPECS.SYS and looked at the rig." },
+  { id: "racer", title: "Night driver", note: "Opened NIGHT_RUN.EXE." },
+  { id: "snake", title: "Still hungry", note: "Opened SNAKE_032.EXE." },
+  { id: "bricks", title: "Wall breaker", note: "Opened BRICK_BREAKER.EXE." },
+  { id: "tetris", title: "Block party", note: "Opened TETRIS_8BIT.EXE." },
+  { id: "mines", title: "Swept", note: "Opened MINESWEEPER_XP.EXE." },
+  { id: "winamp", title: "It really whips", note: "Opened WINAMP_8BIT.EXE." },
+  { id: "virus", title: "Definitely not", note: "Opened NOT_A_VIRUS.EXE. It was a virus." },
+  { id: "palette", title: "Found the map", note: "Used the reader's command palette." },
+  { id: "quiet", title: "Stillness", note: "Quieted the reader's background field." },
+  { id: "sound", title: "Heard it", note: "Turned the reader's interface sound on." },
+];
+
+// A window id that is a secret. Everything else in the Start menu is content.
+const WINDOW_FOR = {
+  specs: "rig",
+  readme: "readme",
+  racer: "racer",
+  snake: "snake",
+  breakout: "bricks",
+  tetris: "tetris",
+  mines: "mines",
+  winamp: "winamp",
+  notavirus: "virus",
+};
+
+const listeners = new Set();
+let state = null;
+
+function read() {
+  if (state) return state;
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY) || "{}");
+    state = stored && typeof stored === "object" ? stored : {};
+  } catch {
+    state = {};
+  }
+  return state;
+}
+
+/** Every secret, found or not, in the order they are listed. */
+export function all() {
+  const found = read();
+  return DEFS.map((def) => ({ ...def, at: found[def.id] || null }));
+}
+
+/** How many have been found. */
+export function foundCount() {
+  const found = read();
+  return DEFS.filter((def) => found[def.id]).length;
+}
+
+/** Listen for a newly found secret. Returns an unsubscribe. */
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** Find a secret. Finding one twice is not a second find, and does not tell. */
+export function unlock(id) {
+  const def = DEFS.find((item) => item.id === id);
+  if (!def) return;
+  const found = read();
+  if (found[id]) return;
+  found[id] = new Date().toISOString();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(found));
+  } catch {}
+  listeners.forEach((fn) => fn(def));
+}
+
+/** A window that was opened may be a secret; everything else is just content. */
+export function unlockWindow(id) {
+  const secret = WINDOW_FOR[id];
+  if (secret) unlock(secret);
+}

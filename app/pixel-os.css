@@ -1298,3 +1298,85 @@ html.has-cursor .px-cursor { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .desk[data-pixel="8bit"] .start { animation: none; }
 }
+
+
+/* ---------- ACHIEVEMENTS.EXE: the list of secrets ----------
+   A secret not yet found is listed as `???` rather than left out, so the count
+   is a number to chase instead of a wall of blanks. A hidden row is dimmed, not
+   hidden: dimming is the only cue the list has for "not yet", so it is the one
+   thing that has to survive on the light window surface. */
+.achievements-list {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.achievements-list li {
+  display: grid;
+  grid-template-columns: 1.9rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.34rem 0;
+  border-bottom: 1px dashed rgba(18, 11, 30, 0.18);
+}
+.achievements-list li[data-found="false"] { opacity: 0.56; }
+.achievements-num {
+  font-family: var(--font-pixel), monospace;
+  font-size: 0.4rem;
+  color: #8a8578;
+}
+.achievements-list b { display: block; }
+.achievements-when {
+  font-family: var(--font-micro), monospace;
+  font-size: 0.68rem;
+  color: #6a6456;
+  white-space: nowrap;
+}
+/* The number and the date are labels, so they ride the one type scale. */
+.desk[data-pixel="8bit"] .achievements-num { font-size: calc(0.4rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .achievements-when { font-size: calc(0.72rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .achievements .px-help { margin-top: 0.55rem; }
+
+/* ---------- A secret, found anywhere ----------
+   Mounted once in the root layout, so it is deliberately not scoped to the
+   desktop: a secret found in the reader is announced in the reader. It floats
+   above the desk's taskbar and its badges, and it never takes the pointer. */
+.px-achievement {
+  position: fixed;
+  left: 50%;
+  bottom: calc(4.4rem + env(safe-area-inset-bottom));
+  z-index: 1000;
+  display: grid;
+  gap: 0.12rem;
+  width: min(21rem, calc(100vw - 1.6rem));
+  padding: 0.55rem 0.7rem;
+  border: 3px solid #120b1e;
+  background: #efe9d8;
+  color: #120b1e;
+  box-shadow: 4px 4px 0 #120b1e;
+  font-family: var(--font-micro), monospace;
+  opacity: 0;
+  transform: translate(-50%, 1.4rem);
+  transition: opacity 0.22s steps(3, end), transform 0.22s steps(3, end);
+  pointer-events: none;
+}
+.px-achievement[data-on="true"] { opacity: 1; transform: translate(-50%, 0); }
+.px-achievement-kicker {
+  font-family: var(--font-pixel), monospace;
+  font-size: 0.44rem;
+  letter-spacing: 0.06em;
+  color: #8a6420;
+}
+.px-achievement b { font-size: 0.9rem; }
+.px-achievement em {
+  font-style: normal;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: #454034;
+}
+
+/* The toast steps in, which is motion; under reduced motion it just appears. */
+@media (prefers-reduced-motion: reduce) {
+  .px-achievement { transition: none; transform: translate(-50%, 0); }
+}

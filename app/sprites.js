@@ -222,6 +222,17 @@ k.kkkkkk.k`,
 ..kbbbbk..
 kkbbbbbbkk
 kkbbbbbbkk`,
+  tower: `
+kkkkkkkkkk
+kbbbbbbbbk
+kbkkbbbbbk
+kbbbbbbbbk
+kbkkbbbbbk
+kbbbbbbbbk
+kbkkkkkkbk
+kbbbbbbbbk
+kkkkkkkkkk
+.knnnnnnk.`,
   danger: `
 ....kk....
 ....kk....

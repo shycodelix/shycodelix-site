@@ -23,6 +23,8 @@ import ShyBot from "./ShyBot";
 import Tetris from "./Tetris";
 import ScoreWall from "./ScoreWall";
 import PixelCursor from "./PixelCursor";
+import Achievements from "./Achievements";
+import { unlock, unlockWindow } from "./achievements";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
 
@@ -277,6 +279,8 @@ const DEFS = {
   notavirus: { title: "NOT_A_VIRUS.EXE", icon: "virus", w: 450, body: NotAVirus },
   tetris: { title: "TETRIS_8BIT.EXE", icon: "block", w: 430, body: Tetris },
   scores: { title: "HIGH_SCORES.EXE", icon: "trophy", w: 470, body: ScoreWall },
+  achievements: { title: "ACHIEVEMENTS.EXE", icon: "trophy", w: 520, body: Achievements },
+  pc: { title: "My PC", icon: "tower", w: 560, body: PcSpecs },
   readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
 };
@@ -302,8 +306,8 @@ function TaskManagerBody({ close, wins = [] }) {
 }
 
 // The rig first: what I stream with, and what comes out of it.
-const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links", "racer"];
-const START_ONLY = ["work", "wins", "setup", "specs", "scores", "readme", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks"];
+const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "snake", "breakout", "tetris", "winamp", "photos", "avante", "links", "racer"];
+const START_ONLY = ["work", "wins", "setup", "specs", "scores", "achievements", "readme", "notavirus", "term", "notepad", "mines", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
 // same spots, in the same stacking order. A saved spot can be off-screen on a
@@ -563,6 +567,8 @@ export default function Desktop() {
     setStartOpen(false); setTrayOpen(false); beep(660);
     const def = DEFS[id];
     if (!def) return;
+    // Some of the windows are themselves a secret, so opening one records it.
+    unlockWindow(id);
     const from = document.activeElement;
     if (from && from !== document.body && !from.closest(".win")) lastTrigger.current = from;
     // Focus the window once it mounts, whether it was opened by mouse or keyboard.
@@ -644,6 +650,7 @@ export default function Desktop() {
     const cols = ["#FF7A1A", "#CFE0F7", "#D9CFF7", "#D2AE37"];
     setConf(Array.from({ length: 48 }, () => ({ l: Math.random() * 100, d: Math.random(), c: cols[Math.floor(Math.random() * 4)] })));
     setGod(true);
+    unlock("god");
     say("GOD MODE / 8-BIT OVERDRIVE. +30 lives. Cheat code accepted.");
     setTimeout(() => setConf([]), 3800);
   }, [say]);
