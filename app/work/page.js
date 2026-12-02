@@ -1,10 +1,27 @@
 import Link from "next/link";
 import CaseStudyList from "./CaseStudyList";
-import { caseStudyOrder } from "./case-studies";
+import { caseStudies, caseStudyOrder } from "./case-studies";
 import "./case-study.css";
 
 const description =
   "Selected case studies across live events, esports operations and creator campaigns: Red Bull Wings Cup, PUBG Mobile Esports, lilith, BOOM Esports, shycodelix-site and Avante.";
+
+// The index is a collection, not a story: an ItemList says what it holds, in the
+// order the page shows it, rather than an Article that pretends to be one.
+const list = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name: "Selected work",
+  description,
+  url: "https://shy-jble.freemilk.app/work",
+  numberOfItems: caseStudyOrder.length,
+  itemListElement: caseStudyOrder.map((slug, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name: caseStudies[slug]?.title || slug,
+    url: `https://shy-jble.freemilk.app/work/${slug}`,
+  })),
+};
 
 export const metadata = {
   title: "Work",
@@ -17,13 +34,15 @@ export const metadata = {
     siteName: "shycodelix",
     type: "article",
     locale: "en_PH",
+    images: [{ url: "/og/work.png", width: 1200, height: 630, alt: "Selected work — seven case studies in reading order" }],
   },
-  twitter: { card: "summary_large_image", title: "Work — case studies", description },
+  twitter: { card: "summary_large_image", title: "Work — case studies", description, images: ["/og/work.png"] },
 };
 
 export default function Page() {
   return (
     <div id="content" data-skip-target tabIndex={-1} className="cs">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(list) }} />
       <div className="cs-wrap">
         <nav className="cs-top" aria-label="Work">
           <Link className="cs-back" href="/">

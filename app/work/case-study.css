@@ -730,3 +730,32 @@
   font-family: var(--font-micro), monospace;
   font-size: 0.68rem;
 }
+
+
+
+/* A row says which words matched, a filter says how many stories it holds, and
+   the search can be cleared without reaching for the keyboard. */
+.cs-index-title mark {
+  padding: 0 0.05em;
+  background: color-mix(in oklab, var(--cs-accent) 22%, transparent);
+  color: inherit;
+}
+.cs .rd-work-filter button { display: inline-flex; align-items: center; gap: 0.32rem; }
+.cs .rd-work-filter-n {
+  color: var(--cs-muted);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.65rem;
+  line-height: 1;
+}
+.cs .rd-work-filter button[aria-pressed="true"] .rd-work-filter-n { color: var(--cs-paper); }
+.cs .rd-work-search-clear {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--cs-line);
+  background: transparent;
+  color: var(--cs-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.cs .rd-work-search-clear:hover { border-color: var(--cs-accent); color: var(--cs-accent); }

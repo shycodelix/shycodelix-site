@@ -1,9 +1,10 @@
 import { ImageResponse } from "next/og";
 
 /* One share card per case study, drawn with the case study palette so a link in
-   Discord or X looks like the page it opens. Kept in one place because the three
-   cards differ only in copy. */
-export function caseStudyCard({ label, kicker, title, stat, statLabel, meta }) {
+   Discord or X looks like the page it opens. Kept in one place because the cards
+   differ only in copy: a card for the index overrides the eyebrow and the foot
+   rather than growing a second drawing. */
+export function caseStudyCard({ label, kicker, title, stat, statLabel, meta, eyebrow, foot }) {
   return new ImageResponse(
     (
       <div
@@ -28,7 +29,7 @@ export function caseStudyCard({ label, kicker, title, stat, statLabel, meta }) {
             color: "#8a82a8",
           }}
         >
-          <div style={{ display: "flex" }}>Case study / {label}</div>
+          <div style={{ display: "flex" }}>{eyebrow || `Case study / ${label}`}</div>
           <div style={{ display: "flex" }}>shycodelix</div>
         </div>
 
@@ -77,7 +78,7 @@ export function caseStudyCard({ label, kicker, title, stat, statLabel, meta }) {
           }}
         >
           <div style={{ display: "flex" }}>Esports operations / content / Philippines</div>
-          <div style={{ display: "flex", color: "#f3ecf7" }}>Read the case study</div>
+          <div style={{ display: "flex", color: "#f3ecf7" }}>{foot || "Read the case study"}</div>
         </div>
       </div>
     ),

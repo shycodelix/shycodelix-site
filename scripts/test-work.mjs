@@ -11,7 +11,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ALL, disciplineFrom, filterNames, normalizeQuery, readingMinutes, searched, visibleStudies, yearOf } from "../lib/work.js";
+import { ALL, countOf, disciplineFrom, filterNames, matchParts, normalizeQuery, readingMinutes, searched, visibleStudies, yearOf } from "../lib/work.js";
 
 const studies = [
   {
@@ -87,7 +87,7 @@ test("an empty search is not a filter", () => {
 
 test("every word has to appear somewhere in the record", () => {
   assert.deepEqual(searched(studies, "prod").map((s) => s.slug), ["a", "b"]);
-  assert.deepEqual(searched(studies, "production ops").map((s) => s.slug), ["a"]);
+  assert.deepEqual(searched(studies, "operations production").map((s) => s.slug), ["a"]);
   assert.deepEqual(searched(studies, "2026").map((s) => s.slug), ["a"]);
   assert.deepEqual(searched(studies, "2024").map((s) => s.slug), ["c"]);
 });
@@ -106,4 +106,29 @@ test("a search narrows a discipline rather than replacing it", () => {
   const inProduction = visibleStudies(studies, "Production");
   assert.deepEqual(searched(inProduction, "four").map((s) => s.slug), ["b"]);
   assert.deepEqual(searched(inProduction, "2024"), [], "the year is on a study outside the filter");
+});
+
+
+test("a filter says how many stories it holds before it is chosen", () => {
+  assert.equal(countOf(studies, ALL), 3);
+  assert.equal(countOf(studies, "Production"), 2);
+  assert.equal(countOf(studies, "Operations"), 1);
+  assert.equal(countOf(studies, "Nothing"), 0);
+});
+
+test("a row can say which words matched", () => {
+  const parts = matchParts("Red Bull Wings Cup", "wings");
+  assert.deepEqual(parts.map((p) => p.text), ["Red Bull ", "Wings", " Cup"]);
+  assert.deepEqual(parts.map((p) => p.match), [false, true, false]);
+  assert.equal(parts.map((p) => p.text).join(""), "Red Bull Wings Cup", "the copy is untouched");
+});
+
+test("a search with no words does not mark anything", () => {
+  assert.deepEqual(matchParts("Production", "  "), [{ text: "Production", match: false }]);
+  assert.deepEqual(matchParts("", "work"), []);
+});
+
+test("a character a pattern would read as syntax is a character", () => {
+  assert.deepEqual(matchParts("a+b (ops)", "a+b").map((p) => p.match), [true]);
+  assert.deepEqual(matchParts("a+b (ops)", "(").map((p) => p.match), [true]);
 });

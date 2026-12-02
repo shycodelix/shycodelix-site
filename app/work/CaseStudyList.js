@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { caseStudies, caseStudyOrder } from "./case-studies";
-import { ALL, disciplineFrom, filterNames, readingMinutes, searched, visibleStudies, yearOf } from "../../lib/work";
+import { ALL, countOf, disciplineFrom, filterNames, matchParts, readingMinutes, searched, visibleStudies, yearOf } from "../../lib/work";
 
 function trackPointer(event) {
   if (event.pointerType !== "mouse") return;
@@ -35,6 +35,8 @@ export default function CaseStudyList({ className = "cs-index" }) {
   const filters = filterNames(studies);
   const visible = searched(visibleStudies(studies, active), query);
   const field = useRef(null);
+  const filterGroup = useRef(null);
+  const writeClock = useRef(null);
 
   // The filter and the search are places, not moments: a filtered index can be
   // shared and survives a reload. They are read from the address rather than
@@ -43,7 +45,14 @@ export default function CaseStudyList({ className = "cs-index" }) {
   useEffect(() => {
     try {
       const typed = new URLSearchParams(window.location.search).get("q");
-      if (typed) setQuery(typed);
+      if (typed) {
+        setQuery(typed);
+      } else {
+        // The search outlives the page for this visit: a story's `Work` link
+        // comes back to the index, and it should come back to the same search.
+        const kept = sessionStorage.getItem("rd-work-q");
+        if (kept) setQuery(kept);
+      }
       const chosen = disciplineFrom(window.location.search, filters);
       if (chosen) {
         setActive(chosen);
@@ -68,14 +77,22 @@ export default function CaseStudyList({ className = "cs-index" }) {
     } catch {}
   };
 
+  // The field answers as it is typed, but the address is written at the pace a
+  // visitor types rather than once per keystroke, and the search is kept for the
+  // visit so a story's `Work` link comes back to it.
   const search = (value) => {
     setQuery(value);
-    try {
-      const url = new URL(window.location.href);
-      if (value.trim()) url.searchParams.set("q", value.trim());
-      else url.searchParams.delete("q");
-      history.replaceState(null, "", url);
-    } catch {}
+    clearTimeout(writeClock.current);
+    writeClock.current = setTimeout(() => {
+      try {
+        const url = new URL(window.location.href);
+        if (value.trim()) url.searchParams.set("q", value.trim());
+        else url.searchParams.delete("q");
+        history.replaceState(null, "", url);
+        if (value.trim()) sessionStorage.setItem("rd-work-q", value.trim());
+        else sessionStorage.removeItem("rd-work-q");
+      } catch {}
+    }, 240);
   };
 
   // `/` reaches the field the way every search box on a page does, and only when
@@ -91,6 +108,22 @@ export default function CaseStudyList({ className = "cs-index" }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // The disciplines are one control with one tab stop: the arrows move between
+  // them the way a radio group does, rather than asking for eight tab presses.
+  const onFilterKey = (event) => {
+    const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const at = filters.indexOf(active);
+    const next = event.key === "Home"
+      ? filters[0]
+      : event.key === "End"
+        ? filters[filters.length - 1]
+        : filters[(at + (event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1) + filters.length) % filters.length];
+    choose(next);
+    filterGroup.current?.querySelectorAll("button")[filters.indexOf(next)]?.focus();
+  };
 
   return (
     <>
@@ -111,19 +144,38 @@ export default function CaseStudyList({ className = "cs-index" }) {
           autoComplete="off"
         />
         <kbd aria-hidden="true">/</kbd>
+        {query && (
+          <button type="button" className="rd-work-search-clear" onClick={() => search("")}>
+            Clear
+          </button>
+        )}
       </div>
-      <div className="rd-work-filter" role="group" aria-label="Filter work by discipline">
+      <div
+        className="rd-work-filter"
+        role="group"
+        aria-label="Filter work by discipline"
+        ref={filterGroup}
+        onKeyDown={onFilterKey}
+      >
         {filters.map((filter) => (
           <button
             type="button"
             key={filter}
+            data-filter={filter}
+            tabIndex={active === filter ? 0 : -1}
             aria-pressed={active === filter}
+            aria-label={`${filter} — ${countOf(studies, filter)} ${countOf(studies, filter) === 1 ? "story" : "stories"}`}
             onClick={() => choose(filter)}
           >
             {filter}
+            <span className="rd-work-filter-n" aria-hidden="true">{countOf(studies, filter)}</span>
           </button>
         ))}
-        <span className="rd-work-filter-count" aria-live="polite">{visible.length} {visible.length === 1 ? "story" : "stories"}</span>
+        <span className="rd-work-filter-count" aria-live="polite">
+          {visible.length === studies.length
+            ? `${visible.length} ${visible.length === 1 ? "story" : "stories"}`
+            : `${visible.length} of ${studies.length} stories`}
+        </span>
       </div>
       {visible.length === 0 && (
         <p className="cs-empty">
@@ -158,7 +210,12 @@ export default function CaseStudyList({ className = "cs-index" }) {
               </span>
               <span className="cs-index-in">
                 <span className="cs-index-kicker">{cs.kicker}</span>
-                <span className="cs-index-title">{cs.title}</span>
+                <span className="cs-index-title">
+                  {/* The row says why it matched, not only that it did. */}
+                  {matchParts(cs.title, query).map((part, i) =>
+                    part.match ? <mark key={i}>{part.text}</mark> : part.text
+                  )}
+                </span>
                 <span className="cs-index-stand">{cs.standfirst}</span>
                 <span className="cs-index-meta cs-mono">
                   {cs.meta.slice(0, 2).map(([label, value]) => (

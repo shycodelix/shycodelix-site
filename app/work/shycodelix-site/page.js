@@ -9,7 +9,21 @@ export const metadata = {
   title,
   description,
   alternates: { canonical: path },
-  openGraph: { title: `${title} — case study`, description, url: path, siteName: "shycodelix", type: "article", locale: "en_PH" },
+  openGraph: {
+    title: `${title} — case study`,
+    description,
+    url: path,
+    siteName: "shycodelix",
+    type: "article",
+    locale: "en_PH",
+    images: [{ url: "/og/shycodelix-site.png", width: 1200, height: 630, alt: "shycodelix-site — one portfolio in two voices, checked by its own CI on every push" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${title} — case study`,
+    description,
+    images: ["/og/shycodelix-site.png"],
+  },
 };
 
 export default function Page() {

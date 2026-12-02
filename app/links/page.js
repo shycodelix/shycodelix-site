@@ -13,11 +13,23 @@ const ext = { target: "_blank", rel: "noreferrer" };
 const L = (g) => profile.links.filter((l) => l.group === g);
 const mail = `mailto:${profile.email}`;
 
+// The link page is the shortest address for this person, and this says so to a
+// crawler: one stop from the reader, in the same shape as every study's trail.
+const breadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
+    { "@type": "ListItem", position: 2, name: "Links", item: "https://shy-jble.freemilk.app/links" },
+  ],
+};
+
 export default function Links() {
   const tip = L("support").find((l) => l.label === "Tip me");
 
   return (
     <main id="content" data-skip-target tabIndex={-1} className="lb">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
       <div className="lb-card">
         <div className="lb-top">
           <span className="lb-chip">{profile.status}</span>

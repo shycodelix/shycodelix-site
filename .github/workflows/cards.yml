@@ -1,0 +1,51 @@
+name: Share cards
+
+# The cards are drawn by app/work/**/opengraph-image.js during `next build`, and
+# what the pages point at is public/og/<slug>.png, committed so every host serves
+# the same PNG. A card whose copy changed therefore needs a build, and this is the
+# build: a push that touches a card redraws the set and commits what changed.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/work/**/opengraph-image.js"
+      - "app/work/og-card.js"
+      - "scripts/og-sync.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cards-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cards:
+    name: Redraw the cards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # --write is the generator: the verify mode is what a local run does, and it
+      # would fail here on a card that no committed PNG matches yet.
+      - run: node scripts/og-sync.mjs --write
+      - name: Commit what changed
+        run: |
+          if [ -z "$(git status --porcelain public/og)" ]; then
+            echo "cards: nothing changed"
+            exit 0
+          fi
+          git config user.name shycodelix
+          git config user.email shycodelix@users.noreply.github.com
+          git add public/og
+          git commit -m "Redraw the share card that changed"
+          git push
+      # A push made with the workflow token does not start a workflow, so this is
+      # not a loop: the cards commit, and CI does not re-run for it.
+      - run: rm -rf out .next

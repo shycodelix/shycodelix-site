@@ -8,15 +8,30 @@
 // (isPublicPngCard), so a card that is not here can never be served and a served
 // card that is missing from public/og is caught here before deploy.
 //
-// After changing a card's copy or layout, regenerate and verify before committing:
-//   npm run build && node scripts/og-sync.mjs
+// `node scripts/og-sync.mjs` verifies (the default, what a local run does):
+// every committed card must match the fresh build output byte for byte.
+// `node scripts/og-sync.mjs --write` generates: the cards the build wrote are
+// copied in, which is how the cards workflow commits a new one from a runner.
+// After changing a card's copy or layout:
+//   npm run build && node scripts/og-sync.mjs --write
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 // Must stay in sync with the Worker regex: /^\/og\/[a-z0-9-]+?\.png$/.
 const SLUG = /^[a-z0-9-]+$/;
 
-const cards = { ti11: "work/ti11", "vcl-ph": "work/vcl-ph", avante: "work/avante" };
+const cards = {
+  ti11: "work/ti11",
+  "vcl-ph": "work/vcl-ph",
+  avante: "work/avante",
+  "red-bull-wings-cup": "work/red-bull-wings-cup",
+  "pubg-mobile": "work/pubg-mobile",
+  lilith: "work/lilith",
+  "shycodelix-site": "work/shycodelix-site",
+  work: "work",
+};
+
+const write = process.argv.includes("--write");
 
 // Validate the slug set against the serving regex before doing anything else, so an
 // invalid slug never reaches copy time and never reaches the Worker.
@@ -29,12 +44,14 @@ for (const name of Object.keys(cards)) {
 }
 
 // In the normal "regenerate" flow (npm run build && node scripts/og-sync.mjs) the
-// script is also the stale-card check: it fails if a committed card is missing from
-// the fresh build output, or if a committed card differs byte-for-byte from that
-// output. That catches both "forgot to commit the regeneration" and "a rebuild made
-// the committed PNG stale" before anything is deployed.
+// script is also the stale-card check: it fails if a committed card is missing
+// from the fresh build output, or if a committed card differs byte-for-byte from
+// that output. That catches both "forgot to commit the regeneration" and "a
+// rebuild made the committed PNG stale" before anything is deployed. With
+// --write it does the opposite: it copies what the build wrote, which is what
+// the cards workflow does on a runner.
 const dir = "public/og";
-if (existsSync(dir)) {
+if (!write && existsSync(dir)) {
   for (const name of Object.keys(cards)) {
     const committed = `${dir}/${name}.png`;
     const buildOut = `out/${cards[name]}/opengraph-image`;

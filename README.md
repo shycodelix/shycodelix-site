@@ -191,3 +191,13 @@ Two measurement rules the audit needs, and both are about not believing a number
 
 - **Measure in place.** A scroll-linked reveal leaves most of a page at 0.12 opacity, so the audit walks the page a screen at a time and judges each element from the step where it is on screen. Measuring the whole document at one scroll position reported every reveal as 1.0–1.4:1.
 - **A gradient is not a colour.** A scrim (`linear-gradient(rgba(0,0,0,0.6), transparent)`) is invisible to a background walk, so copy over one is measured against the page and looks like fiction. Any band that paints text over a gradient keeps a solid `background-color` behind it — `.rd-inter` does — and masked text (`background-clip: text`) is skipped rather than measured as transparent.
+
+
+
+## Share cards, and the jobs around the CI
+
+- **One card per surface, eight of them.** `app/work/<slug>/opengraph-image.js` draws each card from `app/work/og-card.js`, and every page points its `openGraph.images` and `twitter.images` at `/og/<slug>.png` — the card the pages actually point at, because Next's own route is extensionless and a share network wants a known extension. The index has its own card (`/og/work.png`) and overrides the card's eyebrow and foot rather than growing a second drawing. `public/_headers` and `vercel.json` give `/og/*.png` a day's cache, and `sites-static/serve.js` serves it with an explicit `image/png`.
+- **The cards are generated, not drawn by hand.** `node scripts/og-sync.mjs` is the guard: every committed card must match a fresh build byte for byte, so a card whose copy changed and was not regenerated fails before a deploy. `node scripts/og-sync.mjs --write` is the generator. `.github/workflows/cards.yml` runs the generator on a push that touches any card source — it builds, redraws, and commits `public/og/*.png` itself, so the phone never has to produce a PNG. A push made with the workflow token does not start a workflow, so the cards commit does not loop.
+- **`ci.yml` is not for a note.** Its push is ignored when the commit touches only markdown or `trends/`: a docs push used to cancel the run that was still testing the last code change, which is how both browser jobs went unread.
+- **A dependency bump is a review, not a surprise.** `.github/dependabot.yml` asks weekly for npm (three pull requests at a time, a Next or React major held back, because a major is a migration) and monthly for the actions.
+- **The trail is structured data too.** `/os` and `/links` carry a `BreadcrumbList` like every study, and `/work` carries an `ItemList` rather than an `Article` — the index is a collection of seven stories, not one of them.
