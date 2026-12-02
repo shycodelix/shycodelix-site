@@ -3,6 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
+    # A note or a trends brief is not the site: a docs push should not cancel
+    # the run that is still testing the last code change.
+    paths-ignore:
+      - "**.md"
+      - "trends/**"
   pull_request:
   workflow_dispatch:
 

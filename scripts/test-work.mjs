@@ -11,7 +11,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ALL, disciplineFrom, filterNames, readingMinutes, visibleStudies, yearOf } from "../lib/work.js";
+import { ALL, disciplineFrom, filterNames, normalizeQuery, readingMinutes, searched, visibleStudies, yearOf } from "../lib/work.js";
 
 const studies = [
   {
@@ -71,4 +71,39 @@ test("the year is the dated record, or nothing", () => {
   assert.equal(yearOf(studies[1]), "");
   assert.equal(yearOf({}), "");
   assert.equal(yearOf({ meta: [["Role", "Everything"]] }), "");
+});
+
+
+test("a query is normalised before it is matched", () => {
+  assert.equal(normalizeQuery("  Production   Ops "), "production ops");
+  assert.equal(normalizeQuery(""), "");
+  assert.equal(normalizeQuery(null), "");
+});
+
+test("an empty search is not a filter", () => {
+  assert.deepEqual(searched(studies, "   ").map((s) => s.slug), ["a", "b", "c"]);
+  assert.deepEqual(searched(studies, "").map((s) => s.slug), ["a", "b", "c"]);
+});
+
+test("every word has to appear somewhere in the record", () => {
+  assert.deepEqual(searched(studies, "prod").map((s) => s.slug), ["a", "b"]);
+  assert.deepEqual(searched(studies, "production ops").map((s) => s.slug), ["a"]);
+  assert.deepEqual(searched(studies, "2026").map((s) => s.slug), ["a"]);
+  assert.deepEqual(searched(studies, "2024").map((s) => s.slug), ["c"]);
+});
+
+test("the words in the title, the kicker and the standfirst all count", () => {
+  assert.deepEqual(searched(studies, "four").map((s) => s.slug), ["b"]);
+  assert.deepEqual(searched(studies, "one two").map((s) => s.slug), ["a"]);
+});
+
+test("a search that matches nothing is empty, not an error", () => {
+  assert.deepEqual(searched(studies, "dota"), []);
+  assert.deepEqual(searched([], "anything"), []);
+});
+
+test("a search narrows a discipline rather than replacing it", () => {
+  const inProduction = visibleStudies(studies, "Production");
+  assert.deepEqual(searched(inProduction, "four").map((s) => s.slug), ["b"]);
+  assert.deepEqual(searched(inProduction, "2024"), [], "the year is on a study outside the filter");
 });

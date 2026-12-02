@@ -171,6 +171,9 @@ The index (`/work`) and the reader's own work section share one list (`app/work/
 - **A filter that shows nothing is a state, not a blank page.** `No studies in <discipline> yet.` with a `Show all work` button — it cannot happen while the disciplines are read from the studies, which is the point of reading them that way, but a data change that empties one should not look like a broken page.
 - **A story's top is a trail.** The case study header carries `← Reader mode` and `Work`, because a study opened from a shared link had no way back to the other six; the same trail is a `BreadcrumbList` in its structured data, beside the `Article`.
 - **The badge is ink on the accent.** White at 0.72rem on `--cs-accent` is roughly 3:1, so the label that has to be read is set in the ink instead, and `prefers-contrast: more` on this surface turns the hairlines into rules and the soft copy into the ink.
+- **A search is a filter, and a place.** `?q=` is normalised once (case and runs of space are not what a visitor meant), every word has to appear somewhere in the record — title, kicker, standfirst, disciplines, tags and the meta — and it narrows the discipline rather than replacing it. `/` reaches the field, `Esc` clears it, and an empty result says so with a reset instead of an empty page. Like the discipline, it is read from and written to the address with `replaceState`, so a search can be shared and survives a reload.
+- **A note is not the site.** `ci.yml` ignores pushes that touch only markdown or `trends/`: a docs commit used to cancel the run that was still testing the last code change, which is how the browser jobs went unread twice.
+
 
 
 

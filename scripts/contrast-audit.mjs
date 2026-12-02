@@ -283,19 +283,21 @@ console.log(
   `\n${total} elements checked at ${WIDTH}px${REDUCED ? " with reduced motion" : ""} across ${THEMES.length} surfaces; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
 );
 if (failures.length) {
-  // Worst last, and one line per element: a CI log is read from its tail, so
-  // the order here decides which failures are the ones actually seen.
+  // Worst last, and capped: a CI log is read from its tail, so the forty worst
+  // are the ones worth the space it takes to print them.
   console.log("\nFailures, worst last:");
   const seen = new Set();
-  failures
+  const unique = failures
     .filter((f) => {
       const key = `${f.theme}|${f.sel}|${f.text}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     })
-    .sort((a, b) => b.cr - a.cr)
-    .forEach((f) => console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}"`));
+    .sort((a, b) => b.cr - a.cr);
+  const shown = unique.slice(-40);
+  if (unique.length > shown.length) console.log(`  (${unique.length - shown.length} better failures above the cut)`);
+  for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}"`);
 }
 await browser.close();
 process.exit(failures.length ? 1 : 0);

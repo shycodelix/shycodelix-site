@@ -17,7 +17,7 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) (canonical) and the
 ## Where it stopped
 
 - Branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`, nothing uncommitted, nothing open on GitHub: no branch, no pull request.
-- The last work on `main`: "Link the handover notes from the README and the site's own study" (this file and its two links), then the pass that made the worker's test land — the URL-to-file mapping, `npm test`, `lib/ask.js` and the terminal that uses it — then the work index: `lib/work.js`, its test, the trail back from a story, the `BreadcrumbList` and the contrast pass on that sheet.
+- The last work on `main`: "Link the handover notes from the README and the site's own study" (this file and its two links), then the pass that made the worker's test land — the URL-to-file mapping, `npm test`, `lib/ask.js` and the terminal that uses it — then the work index (`lib/work.js`, its test, the trail back, the `BreadcrumbList`), the two browser-job fixes, and the search on the index (`searched`, `?q=`, `/`).
 
 ## What the first run of the worker's test found
 
