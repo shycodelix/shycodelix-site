@@ -29,7 +29,11 @@ const FRAMES = Number(arg("frames", 2));
 const THEME = arg("theme", "dark");
 const THEME_LABEL = THEME[0].toUpperCase() + THEME.slice(1) + " reading surface";
 const ZONES = ["summary", "work", "verified", "experience", "skills", "career", "setup", "contact"];
-const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+import { existsSync } from "node:fs";
+// A local Chrome when this machine has one, otherwise the browser Playwright
+// installed — the hard-coded path only ever worked on one Windows machine.
+const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const executablePath = existsSync(CHROME) ? CHROME : undefined;
 
 const lin = (k) => {
   k /= 255;
@@ -42,7 +46,7 @@ const ratio = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
 await page.goto("http://127.0.0.1:3001/", { waitUntil: "load", timeout: 45000 });
 await page.waitForTimeout(1800);

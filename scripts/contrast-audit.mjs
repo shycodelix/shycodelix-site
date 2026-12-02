@@ -27,12 +27,16 @@ const URL = argv.find((a) => a.startsWith("http")) || "http://127.0.0.1:3001/";
 const WIDTH = Number(arg("width", 1440));
 const HEIGHT = WIDTH < 600 ? 844 : 900;
 const REDUCED = argv.includes("--reduced");
-const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+import { existsSync } from "node:fs";
+// A local Chrome when this machine has one, otherwise the browser Playwright
+// installed — the hard-coded path only ever worked on one Windows machine.
+const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const executablePath = existsSync(CHROME) ? CHROME : undefined;
 const THEMES = ["dark", "sepia", "light"];
 const NORMAL = 4.5;
 const LARGE = 3;
 
-const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
 if (REDUCED) await page.emulateMedia({ reducedMotion: "reduce" });
 const consoleErrors = [];

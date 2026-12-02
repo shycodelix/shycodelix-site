@@ -100,3 +100,23 @@ Two consequences worth knowing:
 - **A crash while hydrating now lands on the site's own dialog**, not a blank cream page: `app/global-error.js` (client, brings its own stylesheet since it replaces the root layout) and `app/error.js` (any other route) both render the XP file-window and offer a reload.
 
 Hooks rule that this bit me once and is worth keeping: an effect's **dependency array is read during render, before anything declared below it exists**. Putting a `const` from further down the component in that array is a `ReferenceError: Cannot access 'x' before initialization` at module evaluation, which takes the whole route down on the static build. Depend only on state and props declared above the effect; read derived values inside the effect body instead.
+
+
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request, in two jobs:
+
+- **Build the export** — `npm ci && npm run build`, then `scripts/check-export.mjs`, which reads every HTML file in `out` and fails if any `/_next/static/…` it references is missing. That is the one failure a build alone passes: the page arrives from one build and asks for a chunk from another, which is exactly how the Vercel mirror once showed Next's "Application error". The export is uploaded as an artifact (3 days).
+- **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs` (the same folder-per-route URLs the static hosts serve), installs Playwright's Chromium, and runs the three sweeps: `contrast-audit`, `zone-text-contrast` and `caption-contrast`. Each exits non-zero on a failure, so a legibility regression fails the push.
+
+Locally, the same three steps:
+
+```bash
+npm run build
+npm run serve:out      # http://127.0.0.1:3001/
+npm run check:export
+npm run check:contrast
+```
+
+The sweeps use a local Chrome if this machine has one (`CHROME_PATH` overrides the path), else the Chromium `npx playwright install chromium` puts in place — they used to hard-code one Windows path, so they only ever ran on that one machine.

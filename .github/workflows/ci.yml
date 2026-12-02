@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the export
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # A build on its own can be fine while the mirror is broken: the HTML and
+      # the chunk it asks for can come from two different builds. This fails the
+      # push when any page in the export asks for a file the export has not got.
+      - run: node scripts/check-export.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: out
+          retention-days: 3
+
+  contrast:
+    name: Contrast sweeps
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out
+      - run: npx playwright install --with-deps chromium
+      - name: Serve the export
+        run: |
+          node scripts/serve-static.mjs out &
+          for _ in $(seq 1 40); do
+            curl -sf -o /dev/null http://127.0.0.1:3001/ && break
+            sleep 0.25
+          done
+      # Each sweep exits non-zero on a failure, so a regression in the reader's
+      # legibility fails the push instead of shipping and waiting to be noticed.
+      - run: node scripts/contrast-audit.mjs
+      - run: node scripts/zone-text-contrast.mjs
+      - run: node scripts/caption-contrast.mjs
