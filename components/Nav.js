@@ -106,13 +106,30 @@ export default function Nav() {
     };
   }, [tab]);
 
-  // A soft light follows the hand along the rail; nothing else moves.
+  // A soft light follows the hand along the rail, and the three destinations
+  // lean with it. They lean together, on the row: pulling one tab on its own
+  // would slide it out from under the indicator, which is placed from the layout
+  // box and not from the transform.
   function spotlight(event) {
     if (event.pointerType !== "mouse") return;
     const host = rail.current;
     if (!host) return;
     const box = host.getBoundingClientRect();
     host.style.setProperty("--rd-rail-mx", `${(((event.clientX - box.left) / box.width) * 100).toFixed(1)}%`);
+    const row = tabs.current;
+    const rowBox = row?.getBoundingClientRect();
+    if (!row || !rowBox?.width || !rowBox.height) return;
+    const nx = (event.clientX - (rowBox.left + rowBox.width / 2)) / (rowBox.width / 2);
+    const ny = (event.clientY - (rowBox.top + rowBox.height / 2)) / (rowBox.height / 2);
+    const clamp = (n) => Math.max(-1, Math.min(1, n));
+    row.style.setProperty("--rd-rail-pull-x", `${(clamp(nx) * 5).toFixed(2)}px`);
+    row.style.setProperty("--rd-rail-pull-y", `${(clamp(ny) * 2.5).toFixed(2)}px`);
+  }
+
+  function rest() {
+    const row = tabs.current;
+    row?.style.removeProperty("--rd-rail-pull-x");
+    row?.style.removeProperty("--rd-rail-pull-y");
   }
 
   const hint = READER_TABS.find((item) => item.id === tab)?.hint || "";
@@ -144,6 +161,7 @@ export default function Nav() {
         data-tab={tab}
         aria-label="Primary navigation"
         onPointerMove={spotlight}
+        onPointerLeave={rest}
       >
         <a className="rd-rail-mark" href="#content" aria-label="shycodelix — top of the reader">
           shy<span aria-hidden="true">*</span>

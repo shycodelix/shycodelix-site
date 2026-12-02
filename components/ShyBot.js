@@ -32,6 +32,9 @@ const REACT = {
   notavirus: "That is definitely not a virus. Definitely.",
   kit: "The stream kit is on. Try not to clip the dead air.",
   avante: "Avante Esports: production with a rate card.",
+  error: "Task failed successfully. That one is on you.",
+  welcome: "You clicked the note. Bold.",
+  setup: "You changed a sensitivity. Bold, but bold.",
 };
 
 export default function ShyBot({ active, god }) {
