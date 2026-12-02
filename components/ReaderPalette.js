@@ -109,8 +109,10 @@ export default function ReaderPalette() {
 
   // The arrows move the selection, so the selection has to stay in the window:
   // a filtered list is taller than the panel more often than not. The row is
-  // found from the list itself, so this effect never reads state that is
-  // declared below it.
+  // found from the list itself, and this depends on the two pieces of state the
+  // list is built from — never on `items` or `index`, which are declared
+  // below it. Reading either in this array is a temporal-dead-zone error on
+  // load, which took the whole reader down on the static build.
   useEffect(() => {
     if (!open) return;
     const host = list.current;
@@ -118,7 +120,7 @@ export default function ReaderPalette() {
     const rows = host.querySelectorAll("button");
     const row = rows[Math.min(active, Math.max(0, rows.length - 1))];
     row?.scrollIntoView({ block: "nearest" });
-  }, [active, open, items]);
+  }, [active, open, query, display]);
 
   const apply = (patch) => window.dispatchEvent(new CustomEvent("rd:display", { detail: patch }));
 

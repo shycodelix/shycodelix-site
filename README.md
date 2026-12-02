@@ -85,3 +85,16 @@ Two libraries appear in briefs for this site and are **not** in it. The reasons 
 
 - **Tailwind** earns its place if a genuinely new surface is built with no tokens of its own (a dashboard, an admin, twenty-plus new screens), or if several people unfamiliar with the existing layers start writing UI here. Then Tailwind would run *alongside* the existing sheets for that one surface, never replacing them.
 - **Framer Motion** earns its place if a feature needs enter **and** exit of list items — a filtered work index whose rows animate out, a lightbox with an exit, a route transition with `AnimatePresence`. Then add `motion` (the smaller package, not `framer-motion`) for that component alone, and keep every scroll-linked layer on the one GSAP clock.
+
+
+
+## The static mirrors
+
+The Vercel mirror (`shycodelix.vercel.app`) is a **static export** (`output: "export"`, `trailingSlash: true`), so its HTML and chunks are built from `main` and served as files — unlike the Cloudflare host, which runs the app.
+
+Two consequences worth knowing:
+
+- **A stale mirror shows Next's "Application error" screen** instead of the site. That screen means the HTML and the chunks being served disagree — normally a build from before the fix on `main`. Redeploy the Vercel project from `main`; a push to `main` is the usual trigger.
+- **A crash while hydrating now lands on the site's own dialog**, not a blank cream page: `app/global-error.js` (client, brings its own stylesheet since it replaces the root layout) and `app/error.js` (any other route) both render the XP file-window and offer a reload.
+
+Hooks rule that this bit me once and is worth keeping: an effect's **dependency array is read during render, before anything declared below it exists**. Putting a `const` from further down the component in that array is a `ReferenceError: Cannot access 'x' before initialization` at module evaluation, which takes the whole route down on the static build. Depend only on state and props declared above the effect; read derived values inside the effect body instead.
