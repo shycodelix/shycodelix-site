@@ -13,7 +13,7 @@ export default function NotFound() {
           <span>Shycodelix.exe — Application Error</span>
         </div>
         <div className="lost-body">
-          <p className="lost-title">This page escaped the taskbar.</p>
+          <h1 className="lost-title">This page escaped the taskbar.</h1>
           <p className="note">
             Either the link is wrong, or I deleted the file and forgot to tell anyone. Both are plausible.
           </p>

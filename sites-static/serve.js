@@ -247,6 +247,16 @@ export default {
       return json({ error: "Method not allowed." }, 405, { allow: "POST" });
     }
 
+    // A static export carries no redirects, so the one route next.config.js
+    // still declares for old résumé links is done here. On the host that runs
+    // the app the config's own redirect answers first; this is the mirror.
+    if (pathname === "/profile" || pathname === "/profile/") {
+      return new Response(null, {
+        status: 308,
+        headers: { location: new URL("/", url.origin).href, "cache-control": HTML_CACHE },
+      });
+    }
+
     const res = await fetchAsset(env, request, assetPathFor(pathname));
     if (res.ok) {
       return withCache(

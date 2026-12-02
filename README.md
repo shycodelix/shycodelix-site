@@ -14,8 +14,8 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 | `/os` | **The lab.** The creator room: desk props, a live monitor running the Pixels-3 scenes with the PNGTuber rig, a canned chat rail, and a playable aim trainer. The monitor boots the desktop. |
 | `/os/desktop` | **The OS.** An 8-bit pixel desktop: square window chrome, stepped animations, three CRT settings, three wallpapers, a chiptune soundboard with a taskbar mute, a pixel cursor, Snake, brick breaker, Tetris, a pixel Winamp of synthesised loops, a hardware-monitor window, a local high-score wall, a log of the secrets, four savers, a boss key that covers the desk, the ShyBot desktop buddy and a joke virus window. Shows the POST boot sequence on launch unless reduced motion is enabled, and has a share card of its own. |
 | `/links` | **Links page.** Streams (Twitch / TikTok / Kick / YouTube), socials, Avante, tips, verified profiles. Built to be pasted in a bio. |
-| `/profile` | 308 redirect to `/`, so older résumé links keep working. |
-| `/not-found` | The 404, as an XP error dialog. |
+| `/profile` | 308 redirect to `/`, so older résumé links keep working: from `next.config.mjs` on the host that runs the app, and from `sites-static/serve.js` on the static mirror, which carries no redirects of its own. |
+| `/not-found` | The 404, as an XP error dialog, with one heading so a screen reader has the page it landed on. |
 
 ## Windows on the desktop (`/os`)
 

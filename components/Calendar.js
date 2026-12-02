@@ -59,6 +59,11 @@ export default function Calendar() {
         <button type="button" className="px-btn" aria-label="Next month" onClick={() => step(1)}>
           &rsaquo;
         </button>
+        {/* Browsing back a year is the one way to lose today: the way back is
+            the one thing the two arrows cannot offer, so it gets a button. */}
+        <button type="button" className="px-btn" onClick={() => setCursor(new Date())} disabled={isThisMonth}>
+          Today
+        </button>
       </div>
 
       <table className="cal-grid">
