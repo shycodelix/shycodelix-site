@@ -1,5 +1,23 @@
 /** @type {import('next').NextConfig} */
+import { statSync } from "node:fs";
+
+// The last content change, read from the files the content lives in when the
+// site is built, rather than from the moment of the build: a page that says it
+// changed today when nothing did is a page a crawler stops trusting. It is an
+// environment value, so the static export carries it as a string.
+function contentStamp() {
+  const files = ["app/data.js", "app/videos.js", "app/reader.js", "app/work/case-studies.js"];
+  let newest = 0;
+  for (const file of files) {
+    try {
+      newest = Math.max(newest, statSync(file).mtimeMs);
+    } catch {}
+  }
+  return new Date(newest || Date.now()).toISOString();
+}
+
 const nextConfig = {
+  env: { CONTENT_STAMP: contentStamp() },
   // The reader became the front door; keep old résumé links working.
   async redirects() {
     return [{ source: "/profile", destination: "/", permanent: true }];

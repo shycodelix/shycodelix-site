@@ -26,7 +26,9 @@ export default function CaseStudy({ slug }) {
     author: { "@type": "Person", name: "shycodelix", url: "https://shy-jble.freemilk.app/" },
     about: cs.tags || [],
     datePublished: (cs.meta.find(([label]) => label === "Year") || [])[1] || "2026",
-    dateModified: new Date().toISOString(),
+    // When the copy last changed, not when this page was built: the stamp is
+    // read from the content files by `next.config.mjs` at build time.
+    dateModified: process.env.CONTENT_STAMP || new Date().toISOString(),
     publisher: { "@type": "Organization", name: "shycodelix", url: "https://shy-jble.freemilk.app/" },
     sameAs: ["https://github.com/shycodelix/shycodelix-site"],
   };
