@@ -65,7 +65,7 @@ export default function CaseStudyList({ className = "cs-index" }) {
         history.replaceState(null, "", url);
       }
     } catch {}
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const choose = (filter) => {
     setActive(filter);
