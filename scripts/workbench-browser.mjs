@@ -1,0 +1,205 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const base = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
+const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
+const context = await browser.newContext({ reducedMotion: "reduce", acceptDownloads: true });
+const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
+const pageErrors = [];
+page.on("pageerror", (error) => pageErrors.push(error.message));
+
+function wavFile() {
+  const rate = 8000;
+  const samples = rate;
+  const wav = Buffer.alloc(44 + samples * 2);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i += 1) wav.writeInt16LE(Math.round(Math.sin((i / rate) * Math.PI * 440 * 2) * 8000), 44 + i * 2);
+  return wav;
+}
+
+async function paste(text) {
+  await page.evaluate((value) => {
+    const target = document.querySelector(".tools-smart");
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", value);
+    target.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
+  }, text);
+}
+
+async function waitForValue(selector, value) {
+  await page.waitForFunction(({ target, expected }) => document.querySelector(target)?.value === expected, { target: selector, expected: value });
+}
+
+async function videoFile() {
+  return page.evaluate(async () => {
+    if (!HTMLCanvasElement.prototype.captureStream || typeof MediaRecorder !== "function") return null;
+    const mime = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+    if (!mime) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 36;
+    const context = canvas.getContext("2d");
+    const audioContext = new AudioContext();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const destination = audioContext.createMediaStreamDestination();
+    gain.gain.value = 0.05;
+    oscillator.frequency.value = 440;
+    oscillator.connect(gain).connect(destination);
+    oscillator.start();
+    await audioContext.resume();
+    const videoStream = canvas.captureStream(12);
+    const audioTracks = destination.stream.getAudioTracks();
+    const stream = new MediaStream([...videoStream.getVideoTracks(), ...audioTracks]);
+    const recorder = new MediaRecorder(stream, { mimeType: mime });
+    const chunks = [];
+    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
+    recorder.start();
+    for (let frame = 0; frame < 18; frame += 1) {
+      context.fillStyle = frame % 2 ? "#39d353" : "#1f6bd0";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      await new Promise((resolve) => setTimeout(resolve, 55));
+    }
+    recorder.stop();
+    await stopped;
+    oscillator.stop();
+    stream.getTracks().forEach((track) => track.stop());
+    await audioContext.close();
+    const blob = new Blob(chunks, { type: recorder.mimeType || mime });
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    return { type: blob.type, base64: dataUrl.split(",")[1], audioTracks: audioTracks.length };
+  });
+}
+
+try {
+  await page.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
+  await page.locator(".desk[data-pixel='8bit']").waitFor();
+  await page.getByRole("button", { name: "TOOLS" }).click({ force: true });
+  const tools = page.locator('.win[data-win="tools"]');
+  await tools.locator(".tools-smart").waitFor();
+
+  await paste('{"from":"paste"}');
+  const json = page.locator("#tool-json-in");
+  await waitForValue("#tool-json-in", '{"from":"paste"}');
+  assert.equal(await json.inputValue(), '{"from":"paste"}', "pasted JSON reaches JSON.TXT");
+  await page.locator('.win[data-win="tooljson"] button[aria-label="Close"]').click();
+  await page.locator('.win[data-win="tooljson"]').waitFor({ state: "detached" });
+
+  await paste("#28a8ef");
+  const colour = page.locator("#wb-colour");
+  await waitForValue("#wb-colour", "#28a8ef");
+  assert.equal(await colour.inputValue(), "#28a8ef", "pasted colour reaches COLOUR.TXT");
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  await paste("https://example.com/work");
+  await waitForValue("#cd-text", "https://example.com/work");
+  assert.equal(await page.locator("#cd-text").inputValue(), "https://example.com/work", "pasted URL reaches the QR tool");
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  await paste("00:01:02:03");
+  await waitForValue("#wb-clock", "00:01:02:03");
+  assert.equal(await page.locator("#wb-clock").inputValue(), "00:01:02:03", "pasted timecode reaches STUDIO.TXT");
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  await paste("A pasted note");
+  await waitForValue("#wb-draft", "A pasted note");
+  assert.equal(await page.locator("#wb-draft").inputValue(), "A pasted note", "plain text reaches the scratchpad");
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("A local note") });
+  await waitForValue("#wb-draft", "A local note");
+  assert.equal(await page.locator("#wb-draft").inputValue(), "A local note", "a text file reaches the scratchpad");
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  const pdf = Buffer.from("%PDF-1.4\n1 0 obj << /Type /Page /Parent 2 0 R >>\n2 0 obj << /Type /Pages /Count 1 >>\n%%EOF");
+  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: pdf });
+  await page.getByText("1 page object found in scan.pdf.").waitFor();
+  const pdfInfo = await page.locator(".wb-kv").innerText();
+  assert.match(pdfInfo, /Version\s+1\.4/);
+  assert.match(pdfInfo, /Pages\s+1/);
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/7WQAAAAASUVORK5CYII=", "base64");
+  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "pixel.png", mimeType: "image/png", buffer: png });
+  await page.getByText(/1×1 ·/).waitFor();
+  assert.equal(await page.locator(".wb-head b").innerText(), "PIXELS.EXE", "a dropped image opens the image lab");
+  await page.getByRole("button", { name: "ASCII", exact: true }).click();
+  await page.getByRole("button", { name: "Generate ASCII art" }).click();
+  await page.locator("#px-ascii-out").waitFor();
+  assert.ok((await page.locator("#px-ascii-out").inputValue()).length > 0, "the image can be read as ASCII");
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "tone.wav", mimeType: "audio/wav", buffer: wavFile() });
+  await page.getByText(/240 bars of 1\.00s/).waitFor();
+  assert.equal(await page.locator(".wb-head b").innerText(), "MEDIA.EXE", "a dropped audio file opens the media lab");
+  await page.getByRole("button", { name: "Trim", exact: true }).click();
+  await page.getByText("1.00s read").waitFor();
+  await page.locator("#tr-start").fill("0.1");
+  await page.locator("#tr-end").fill("0.6");
+  const audioDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Trim and download a WAV" }).click();
+  const audioDownload = await audioDownloadPromise;
+  const wavPath = await audioDownload.path();
+  assert.ok(wavPath, "the trimmed WAV download completed");
+  const wav = await readFile(wavPath);
+  assert.equal(wav.toString("ascii", 0, 4), "RIFF");
+  assert.equal(wav.toString("ascii", 8, 12), "WAVE");
+  assert.ok(Math.abs(wav.readUInt32LE(40) / wav.readUInt32LE(28) - 0.5) < 0.01, "the WAV contains the requested half-second trim");
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  const video = await videoFile();
+  assert.ok(video, "Chromium can create a tiny video fixture for the export check");
+  assert.ok(video.audioTracks > 0, "the video fixture includes audio so mute can be verified");
+  await tools.locator('.tools-smart input[type="file"]').setInputFiles({
+    name: "test-clip.webm",
+    mimeType: video.type,
+    buffer: Buffer.from(video.base64, "base64"),
+  });
+  await page.locator("#vd-end").waitFor();
+  await page.locator("#vd-start").fill("0.1");
+  await page.locator("#vd-end").fill("0.65");
+  await page.locator("#vd-mute").check();
+  await page.getByRole("button", { name: "Export video clip" }).click();
+  await page.getByRole("button", { name: /Download trimmed clip/ }).waitFor({ timeout: 15000 });
+  const output = page.locator('video[aria-label="Trimmed video preview"]');
+  await output.waitFor();
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video[aria-label="Trimmed video preview"]');
+    return video && Number.isFinite(video.duration) && video.duration > 0;
+  }, { timeout: 10000 });
+  const outputDuration = await output.evaluate((element) => element.duration);
+  assert.ok(outputDuration > 0.3 && outputDuration < 0.9, `the exported video is trimmed to the requested range (${outputDuration}s)`);
+  const outputAudioTracks = await output.evaluate(async (element) => {
+    const stream = element.captureStream();
+    element.muted = true;
+    await element.play();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const count = stream.getAudioTracks().length;
+    stream.getTracks().forEach((track) => track.stop());
+    element.pause();
+    return count;
+  });
+  assert.equal(outputAudioTracks, 0, "the muted export has no audio track");
+  assert.deepEqual(pageErrors, [], `no uncaught browser errors: ${pageErrors.join("; ")}`);
+  console.log("Workbench browser flows passed: paste and file routing, image/ASCII, WAV trimming and muted video export.");
+} finally {
+  await browser.close();
+}

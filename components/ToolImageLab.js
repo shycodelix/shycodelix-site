@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { alphaBounds, bytes as humanBytes, fitBox } from "../lib/nerd";
+import { alphaBounds, asciiArt, bytes as humanBytes, fitBox } from "../lib/nerd";
 import { nameFor, saveBlob } from "../lib/save";
+import FileDrop from "./FileDrop";
+import { mediaType } from "../lib/tools";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — PIXELS.EXE
@@ -17,14 +19,15 @@ import { nameFor, saveBlob } from "../lib/save";
 
 const FORMATS = [
   ["image/webp", "WebP", "webp"],
+  ["image/avif", "AVIF", "avif"],
   ["image/jpeg", "JPEG", "jpg"],
   ["image/png", "PNG", "png"],
 ];
 
-const TABS = ["Compress", "Trim", "Favicon", "Data URI"];
+const TABS = ["Compress", "Trim", "ASCII", "Favicon", "Data URI"];
 const FAVICONS = [16, 32, 48, 180, 192, 512];
 
-export default function ToolImageLab({ onBack }) {
+export default function ToolImageLab({ onBack, initialPayload }) {
   const [tab, setTab] = useState("Compress");
   const [meta, setMeta] = useState(null);
   const [format, setFormat] = useState("image/webp");
@@ -36,11 +39,12 @@ export default function ToolImageLab({ onBack }) {
   const [out, setOut] = useState(null);
   const [icons, setIcons] = useState([]);
   const [dataUri, setDataUri] = useState("");
+  const [ascii, setAscii] = useState("");
+  const [asciiWidth, setAsciiWidth] = useState("96");
   const [note, setNote] = useState("");
 
   const image = useRef(null);
   const canvas = useRef(null);
-  const input = useRef(null);
   const fileName = useRef("image");
   const urls = useRef([]);
 
@@ -53,10 +57,9 @@ export default function ToolImageLab({ onBack }) {
     urls.current.forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
-  function pick(event) {
-    const picked = event.target.files?.[0];
+  function pick(picked) {
     if (!picked) return;
-    if (!picked.type.startsWith("image/")) {
+    if (!mediaType(picked).startsWith("image/")) {
       setNote("That is not an image. A picture is what this window reads.");
       return;
     }
@@ -70,11 +73,16 @@ export default function ToolImageLab({ onBack }) {
       setOut(null);
       setIcons([]);
       setDataUri("");
+      setAscii("");
       setNote(`${element.naturalWidth}×${element.naturalHeight} · ${humanBytes(picked.size)}, read in this tab`);
     };
     element.onerror = () => setNote("The browser cannot decode that file.");
     element.src = url;
   }
+
+  useEffect(() => {
+    if (initialPayload?.file) pick(initialPayload.file);
+  }, [initialPayload?.token]);
 
   // The two fields stay in step while the lock is on: a width writes the height
   // it implies, so the box can never stretch the picture.
@@ -164,12 +172,14 @@ export default function ToolImageLab({ onBack }) {
     const target = draw();
     if (!target) return;
     const blob = await encode(target);
-    if (!blob) {
-      setNote("The browser cannot write that format. PNG always works.");
+    if (!blob || blob.type !== format) {
+      const label = (FORMATS.find(([type]) => type === format) || ["", "that format"])[1];
+      setNote(`This browser cannot encode ${label}. Choose WebP, JPEG or PNG instead.`);
       return;
     }
     if (out?.url) URL.revokeObjectURL(out.url);
-    setOut({ url: remember(URL.createObjectURL(blob)), size: blob.size, w: target.width, h: target.height, blob });
+    const extension = (FORMATS.find(([type]) => type === blob.type) || ["", "", "png"])[2];
+    setOut({ url: remember(URL.createObjectURL(blob)), size: blob.size, w: target.width, h: target.height, blob, extension });
     setNote(`${target.width}×${target.height} · ${humanBytes(blob.size)} · ${trim ? "trimmed, " : ""}made in this tab`);
   }
 
@@ -177,14 +187,31 @@ export default function ToolImageLab({ onBack }) {
     const target = draw();
     if (!target) return;
     const blob = await encode(target);
-    if (!blob) {
-      setNote("The browser cannot write that format.");
+    if (!blob || blob.type !== format) {
+      setNote("This browser cannot encode that format. Choose WebP, JPEG or PNG instead.");
       return;
     }
     const reader = new FileReader();
     reader.onload = () => setDataUri(String(reader.result || ""));
     reader.onerror = () => setNote("The browser would not read the blob back.");
     reader.readAsDataURL(blob);
+  }
+
+  function makeAscii() {
+    const element = image.current;
+    if (!element) {
+      setNote("Choose an image first.");
+      return;
+    }
+    const columns = Math.max(20, Math.min(160, Number(asciiWidth) || 96));
+    const rows = Math.max(1, Math.min(160, Math.round((columns * element.naturalHeight) / element.naturalWidth / 2)));
+    const sample = document.createElement("canvas");
+    sample.width = columns;
+    sample.height = rows;
+    const context = sample.getContext("2d", { willReadFrequently: true });
+    context.drawImage(element, 0, 0, columns, rows);
+    setAscii(asciiArt(context.getImageData(0, 0, columns, rows).data, columns, rows));
+    setNote(`${columns} columns · ${rows} rows of ASCII, drawn in this tab`);
   }
 
   async function makeIcons() {
@@ -227,11 +254,15 @@ export default function ToolImageLab({ onBack }) {
         <span>nothing leaves this tab</span>
       </div>
 
-      <div className="wb-row">
-        <button type="button" className="px-btn" onClick={() => input.current?.click()}>Choose an image</button>
-        <input ref={input} type="file" accept="image/*" className="wb-hidden" onChange={pick} aria-label="Choose a local image" />
-        {meta && <span className="wb-note">{meta.w} × {meta.h} · {humanBytes(meta.size)} · {meta.type}</span>}
-      </div>
+      <FileDrop
+        title="Image input"
+        description="Image formats · up to 100 MiB"
+        buttonLabel="Choose an image"
+        inputLabel="Choose a local image"
+        accept={["image/*"]}
+        onFiles={(files) => pick(files[0])}
+      />
+      {meta && <span className="wb-note">{meta.w} × {meta.h} · {humanBytes(meta.size)} · {meta.type}</span>}
 
       <div className="wb-row" role="group" aria-label="Pixels tabs">
         {TABS.map((name) => (
@@ -276,7 +307,7 @@ export default function ToolImageLab({ onBack }) {
           <div className="wb-row">
             <button type="button" className="px-btn" onClick={run}>Make the file</button>
             {out && (
-              <button type="button" className="px-btn" onClick={() => saveBlob(out.blob, nameFor(fileName.current, (FORMATS.find(([value]) => value === format) || [])[2] || "png"))}>
+              <button type="button" className="px-btn" onClick={() => saveBlob(out.blob, nameFor(fileName.current, out.extension))}>
                 Download {out.w} × {out.h} · {humanBytes(out.size)}
               </button>
             )}
@@ -301,6 +332,20 @@ export default function ToolImageLab({ onBack }) {
             The trim reads the alpha channel to find the box the picture actually lives in, then
             draws only that. A JPEG has no alpha, so it is its own box and trims to itself.
           </p>
+        </>
+      )}
+
+      {tab === "ASCII" && (
+        <>
+          <div className="wb-row">
+            <label className="tool-label" htmlFor="px-ascii-width" style={{ flex: "0 0 auto" }}>Columns</label>
+            <input id="px-ascii-width" className="tool-input tool-input-short" type="number" min="20" max="160" value={asciiWidth} onChange={(event) => setAsciiWidth(event.target.value)} />
+            <button type="button" className="px-btn" onClick={makeAscii}>Generate ASCII art</button>
+            {ascii && <button type="button" className="px-btn" onClick={() => saveBlob(new Blob([ascii], { type: "text/plain;charset=utf-8" }), nameFor(fileName.current, "txt"))}>Download text</button>}
+            {ascii && <button type="button" className="px-btn" onClick={() => copy(ascii, "ASCII art copied.")}>Copy</button>}
+          </div>
+          {ascii && <textarea id="px-ascii-out" className="tool-area wb-ascii" value={ascii} readOnly rows={Math.min(24, ascii.split("\n").length)} spellCheck="false" aria-label="ASCII image art" />}
+          <p className="wb-note">Dark pixels use denser characters. The source stays local.</p>
         </>
       )}
 

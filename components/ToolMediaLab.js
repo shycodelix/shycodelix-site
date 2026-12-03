@@ -4,6 +4,8 @@ import { bytes as humanBytes } from "../lib/nerd";
 import { FORMATS, parseSubs } from "../lib/subs";
 import { encodeWav, normalise, trimSamples } from "../lib/wav";
 import { nameFor, saveBlob } from "../lib/save";
+import { mediaType } from "../lib/tools";
+import FileDrop from "./FileDrop";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — MEDIA.EXE
@@ -14,9 +16,8 @@ import { nameFor, saveBlob } from "../lib/save";
    straight answer about what the file is.
 
    The audio is decoded by the browser's own decoder and the trim is written as
-   16-bit WAV, which is the one format a browser can write without an encoder.
-   This window still does not re-encode video: muting or cutting a track without
-   an muxer is a promise a browser cannot keep, so it does not make it.
+   16-bit WAV. Video trim and mute capture the local player into MediaRecorder;
+   support varies by browser, and the original file is never changed.
    --------------------------------------------------------------------------- */
 
 const TABS = ["Waveform", "Frame", "Trim", "Record", "Subs", "Info"];
@@ -39,7 +40,7 @@ function peaksOf(data, bars = BARS) {
   return values;
 }
 
-export default function ToolMediaLab({ onBack }) {
+export default function ToolMediaLab({ onBack, initialPayload }) {
   const [tab, setTab] = useState("Waveform");
   const [kind, setKind] = useState("");
   const [url, setUrl] = useState("");
@@ -53,15 +54,19 @@ export default function ToolMediaLab({ onBack }) {
   const [recording, setRecording] = useState(null);
   const [subsText, setSubsText] = useState("");
   const [subsTarget, setSubsTarget] = useState("vtt");
+  const [videoCut, setVideoCut] = useState({ start: "0", end: "", mute: false });
+  const [videoOutput, setVideoOutput] = useState(null);
+  const [videoExporting, setVideoExporting] = useState(false);
 
   const wave = useRef(null);
   const video = useRef(null);
   const stillCanvas = useRef(null);
-  const input = useRef(null);
   const urls = useRef([]);
   const audioData = useRef(null);
   const fileName = useRef("recording");
   const recorder = useRef(null);
+  const videoRecorder = useRef(null);
+  const videoStream = useRef(null);
 
   // Every blob this window made goes when the window does. A per-render
   // cleanup would revoke the file still on screen, which is exactly the kind of
@@ -74,6 +79,11 @@ export default function ToolMediaLab({ onBack }) {
   useEffect(() => () => {
     urls.current.forEach((value) => URL.revokeObjectURL(value));
     recorder.current?.stream?.getTracks?.().forEach((track) => track.stop());
+    const encoding = videoRecorder.current;
+    videoRecorder.current = null;
+    if (encoding?.state !== "inactive") encoding?.stop();
+    videoStream.current?.getTracks().forEach((track) => track.stop());
+    videoStream.current = null;
   }, []);
 
   function paintWave(values) {
@@ -132,11 +142,11 @@ export default function ToolMediaLab({ onBack }) {
     }
   }
 
-  function read(event) {
-    const picked = event.target.files?.[0];
+  function read(picked) {
     if (!picked) return;
-    const isAudio = picked.type.startsWith("audio/");
-    const isVideo = picked.type.startsWith("video/");
+    const type = mediaType(picked);
+    const isAudio = type.startsWith("audio/");
+    const isVideo = type.startsWith("video/");
     if (!isAudio && !isVideo) {
       setNote("That is neither audio nor video. This window reads a recording.");
       return;
@@ -145,12 +155,20 @@ export default function ToolMediaLab({ onBack }) {
     audioData.current = null;
     if (url) URL.revokeObjectURL(url);
     setStill(null);
+    setVideoOutput(null);
+    setVideoCut({ start: "0", end: "", mute: false });
     setInfo({ kind: isAudio ? "audio" : "video", duration: 0 });
     setKind(isAudio ? "audio" : "video");
+    setTab(isAudio ? "Waveform" : "Frame");
     setUrl(remember(URL.createObjectURL(picked)));
     setNote(`${picked.name} · ${humanBytes(picked.size)}${isAudio ? "" : " · waiting for the video's own header"}`);
     if (isAudio) readAudio(picked);
   }
+
+  useEffect(() => {
+    if (!initialPayload?.file || !["audio", "video"].includes(initialPayload.kind)) return;
+    read(initialPayload.file);
+  }, [initialPayload?.token]);
 
   function grab() {
     const element = video.current;
@@ -245,6 +263,130 @@ export default function ToolMediaLab({ onBack }) {
     setLive(false);
   }
 
+  function stopVideoExport() {
+    const made = videoRecorder.current;
+    if (!made || made.state === "inactive") return;
+    made.stop();
+    video.current?.pause();
+  }
+
+  async function exportVideo() {
+    const element = video.current;
+    if (!element || !Number.isFinite(element.duration)) {
+      setNote("Choose a playable video first.");
+      return;
+    }
+    const start = Number(videoCut.start);
+    const end = videoCut.end === "" ? element.duration : Number(videoCut.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > element.duration || start >= end) {
+      setNote(`Choose a start and end inside the ${element.duration.toFixed(2)}s video; the start must come first.`);
+      return;
+    }
+    if (!element.captureStream && !element.mozCaptureStream) {
+      setNote("This browser cannot capture a local video for export. Try a current desktop browser.");
+      return;
+    }
+    if (typeof window.MediaRecorder !== "function" || !window.MediaRecorder.isTypeSupported) {
+      setNote("This browser has no supported video recorder, so it cannot export a trimmed clip.");
+      return;
+    }
+    const mime = [
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4",
+    ].find((type) => window.MediaRecorder.isTypeSupported(type));
+    if (!mime) {
+      setNote("This browser cannot encode a video format it can export. No file was changed.");
+      return;
+    }
+
+    element.pause();
+    if (Math.abs(element.currentTime - start) > 0.02) {
+      try {
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("The video did not seek to the chosen start.")), 5000);
+          const done = () => { clearTimeout(timer); resolve(); };
+          element.addEventListener("seeked", done, { once: true });
+          element.currentTime = start;
+        });
+      } catch (error) {
+        setNote(String(error?.message || error));
+        return;
+      }
+    }
+
+    let captured;
+    let stream;
+    try {
+      const capture = element.captureStream || element.mozCaptureStream;
+      captured = capture.call(element);
+      const videoTracks = captured.getVideoTracks();
+      if (!videoTracks.length) throw new Error("The browser did not provide a video track.");
+      if (videoCut.mute) {
+        captured.getAudioTracks().forEach((track) => track.stop());
+        stream = new MediaStream(videoTracks);
+      } else stream = captured;
+    } catch (error) {
+      captured?.getTracks().forEach((track) => track.stop());
+      stream?.getTracks().forEach((track) => track.stop());
+      setNote(`The browser could not capture this video: ${String(error?.message || error)}`);
+      return;
+    }
+
+    const chunks = [];
+    let made;
+    try {
+      made = new window.MediaRecorder(stream, { mimeType: mime });
+    } catch (error) {
+      stream.getTracks().forEach((track) => track.stop());
+      setNote(`The browser refused its video recorder: ${String(error?.message || error)}`);
+      return;
+    }
+    made.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    made.onstop = () => {
+      if (videoRecorder.current !== made) return;
+      videoRecorder.current = null;
+      videoStream.current = null;
+      stream.getTracks().forEach((track) => track.stop());
+      setVideoExporting(false);
+      const blob = new Blob(chunks, { type: made.mimeType || mime });
+      if (!blob.size) {
+        setNote("The browser stopped before it wrote any video. Try a longer clip.");
+        return;
+      }
+      setVideoOutput({ blob, url: remember(URL.createObjectURL(blob)), size: blob.size, type: blob.type });
+      setNote(`${(element.currentTime - start).toFixed(2)}s · ${humanBytes(blob.size)} · ${blob.type} written in this tab.`);
+    };
+    made.onerror = () => {
+      if (videoRecorder.current !== made) return;
+      videoRecorder.current = null;
+      videoStream.current = null;
+      stream.getTracks().forEach((track) => track.stop());
+      setVideoExporting(false);
+      setNote("The browser stopped the video export. The original file is unchanged; try a shorter clip.");
+    };
+    videoRecorder.current = made;
+    videoStream.current = stream;
+    setVideoOutput(null);
+    try {
+      made.start(250);
+      setVideoExporting(true);
+      await element.play();
+      setNote(`Exporting ${start.toFixed(2)}–${end.toFixed(2)}s${videoCut.mute ? " without audio" : " with audio"}…`);
+    } catch {
+      videoRecorder.current = null;
+      videoStream.current = null;
+      made.onstop = null;
+      made.ondataavailable = null;
+      if (made.state !== "inactive") made.stop();
+      stream.getTracks().forEach((track) => track.stop());
+      setVideoExporting(false);
+      setNote("Playback was blocked, so no clip was exported. Press Export again after starting the video once.");
+    }
+  }
+
   const subs = useMemo(() => {
     if (!subsText.trim()) return { empty: true };
     try {
@@ -267,8 +409,14 @@ export default function ToolMediaLab({ onBack }) {
       </div>
 
       <div className="wb-row">
-        <button type="button" className="px-btn" onClick={() => input.current?.click()}>Choose audio or video</button>
-        <input ref={input} type="file" accept="audio/*,video/*" className="wb-hidden" onChange={read} aria-label="Choose a local recording" />
+        <FileDrop
+          title="Audio or video input"
+          description="Choose a local audio or video file · up to 100 MiB"
+          buttonLabel="Choose audio or video"
+          inputLabel="Choose a local recording"
+          accept={["audio/*", "video/*"]}
+          onFiles={(files) => read(files[0])}
+        />
         {busy && <span className="wb-note">Reading the file…</span>}
       </div>
 
@@ -299,8 +447,15 @@ export default function ToolMediaLab({ onBack }) {
               height: element.videoHeight,
             });
             setAt(String(Math.min(1, Math.max(0, (element.duration || 1) / 2)).toFixed(2)));
+            setVideoCut((current) => ({ ...current, start: "0", end: element.duration.toFixed(2) }));
           }}
           onSeeked={paintStill}
+          onTimeUpdate={(event) => {
+            const end = Number(videoCut.end);
+            if (videoRecorder.current && Number.isFinite(end) && event.currentTarget.currentTime >= end) stopVideoExport();
+          }}
+          onEnded={stopVideoExport}
+          onError={() => setNote("The browser could not play this video. Try another local format.")}
         />
       )}
 
@@ -358,7 +513,38 @@ export default function ToolMediaLab({ onBack }) {
         </>
       )}
 
-      {tab === "Trim" && (
+      {tab === "Trim" && kind === "video" && (
+        <>
+          <p className="wb-note">Trim and export uses the browser's local video capture and encoder. Support varies by browser; the original stays untouched.</p>
+          <div className="wb-grid2">
+            <div>
+              <label className="tool-label" htmlFor="vd-start">From (seconds)</label>
+              <input id="vd-start" className="tool-input" type="number" min="0" step="0.01" value={videoCut.start} onChange={(event) => setVideoCut((current) => ({ ...current, start: event.target.value }))} />
+            </div>
+            <div>
+              <label className="tool-label" htmlFor="vd-end">To (seconds)</label>
+              <input id="vd-end" className="tool-input" type="number" min="0" step="0.01" value={videoCut.end} onChange={(event) => setVideoCut((current) => ({ ...current, end: event.target.value }))} />
+            </div>
+          </div>
+          <label className="tool-label" htmlFor="vd-mute">
+            <input id="vd-mute" type="checkbox" checked={videoCut.mute} onChange={(event) => setVideoCut((current) => ({ ...current, mute: event.target.checked }))} /> Remove audio from the export
+          </label>
+          <div className="wb-row">
+            <button type="button" className="px-btn" onClick={exportVideo} disabled={videoExporting}>Export video clip</button>
+            <button type="button" className="px-btn" onClick={stopVideoExport} disabled={!videoExporting}>Finish clip</button>
+          </div>
+          {videoOutput && (
+            <>
+              <video controls playsInline src={videoOutput.url} className="wb-video" aria-label="Trimmed video preview" />
+              <button type="button" className="px-btn" onClick={() => saveBlob(videoOutput.blob, nameFor(fileName.current, videoOutput.type.includes("mp4") ? "mp4" : "webm"))}>
+                Download trimmed clip · {humanBytes(videoOutput.size)}
+              </button>
+            </>
+          )}
+        </>
+      )}
+
+      {tab === "Trim" && kind !== "video" && (
         <>
           <div className="wb-grid3">
             <div>

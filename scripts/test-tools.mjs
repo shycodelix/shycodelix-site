@@ -26,7 +26,7 @@ import {
   tailwindScale,
   tints,
 } from "../lib/color.js";
-import { GROUPS, TOOLS, WORKFLOWS, luckyTool, routePayload, searchTools } from "../lib/tools.js";
+import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, routePayload, searchTools } from "../lib/tools.js";
 
 test("a colour is read from HEX, rgb() and hsl()", () => {
   assert.deepEqual(parseColor("#f80"), { r: 255, g: 136, b: 0, a: 1 });
@@ -162,12 +162,24 @@ test("a paste is routed to the tool that reads it", () => {
   assert.equal(routePayload({ text: "01:32:05:12" }).id, "studio");
   assert.equal(routePayload({ text: "https://avante.gg" }).id, "codelab");
   assert.equal(routePayload({ text: "just some words" }).id, "studio");
+  assert.equal(routePayload({ text: "#e56537" }).kind, "color");
+  assert.equal(routePayload({ text: '{"a":1}' }).kind, "json");
+  assert.equal(routePayload({ text: "01:32:05" }).kind, "timecode");
+  assert.equal(routePayload({ text: "https://avante.gg" }).kind, "url");
   assert.equal(routePayload({ text: "" }), null);
 });
 
 test("a drop is routed by what it is, and says so when it is neither", () => {
+  assert.equal(mediaType({ name: "photo.AVIF", type: "" }), "image/avif");
+  assert.equal(mediaType({ name: "photo.png", type: "image/webp" }), "image/webp", "a declared MIME type wins over the extension");
+  assert.equal(mediaType({ name: "clip.mkv", type: "application/octet-stream" }), "video/x-matroska", "a generic type falls back to the extension");
+  assert.equal(routePayload({ files: [{ name: "clip.MP4", type: "" }] }).kind, "video");
+  assert.equal(routePayload({ files: [{ name: "scan.pdf", type: "" }] }).kind, "pdf");
+  assert.equal(routePayload({ files: [{ name: "notes.md", type: "" }] }).kind, "file-text");
   assert.equal(routePayload({ files: [{ type: "image/png" }] }).id, "imagelab");
+  assert.equal(routePayload({ files: [{ type: "image/png" }] }).kind, "image");
   assert.equal(routePayload({ files: [{ type: "text/plain" }] }).id, "studio");
+  assert.equal(routePayload({ files: [{ type: "text/plain" }] }).kind, "file-text");
   assert.equal(routePayload({ files: [{ type: "application/json" }] }).id, "studio");
   assert.equal(routePayload({ files: [{ type: "audio/wav" }] }).id, "medialab");
   assert.equal(routePayload({ files: [{ type: "video/mp4" }] }).id, "medialab");

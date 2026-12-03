@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { jsonCheck } from "../lib/nerd";
 
 /* ---------------------------------------------------------------------------
@@ -47,13 +47,21 @@ function diffLines(leftText, rightText) {
   return rows;
 }
 
-export default function ToolJson({ say }) {
-  const [text, setText] = useState("");
+export default function ToolJson({ say, handoff }) {
+  const [text, setText] = useState(handoff?.text || "");
   const [other, setOther] = useState("");
   const [output, setOutput] = useState("");
   const [error, setError] = useState("");
   const [compare, setCompare] = useState(false);
   const [copied, setCopied] = useState("");
+
+  useEffect(() => {
+    if (!handoff?.token) return;
+    setText(handoff.text || "");
+    setOutput("");
+    setError("");
+    setOther("");
+  }, [handoff?.token]);
 
   const diff = useMemo(() => (compare ? diffLines(text, other) : []), [compare, text, other]);
   const added = diff.filter((row) => row.sign === "+").length;

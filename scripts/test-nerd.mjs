@@ -13,6 +13,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   alphaBounds,
+  asciiArt,
   braille,
   bytes,
   caesar,
@@ -138,6 +139,17 @@ test("bytes and pictures are measured the way a person reads them", () => {
   assert.deepEqual(alphaBounds(new Uint8ClampedArray(4 * 4 * 4), 4, 4), { x: 0, y: 0, width: 4, height: 4 });
 });
 
+test("ASCII art follows pixel brightness and treats transparency as white", () => {
+  const pixels = new Uint8ClampedArray([
+    0, 0, 0, 255,
+    255, 255, 255, 255,
+    0, 0, 0, 0,
+  ]);
+  assert.equal(asciiArt(pixels, 3, 1), "@  ");
+  assert.throws(() => asciiArt(new Uint8ClampedArray(0), 1, 1), /sample is incomplete/);
+  assert.throws(() => asciiArt(new Uint8ClampedArray(4), 1, 1, "x"), /two brightness/);
+});
+
 test("a picture is fitted inside a box, or made to fill it", () => {
   const fitted = fitBox(200, 100, 100, 100, true);
   assert.equal(fitted.width, 100);
@@ -196,8 +208,8 @@ test("JSON is read as it is typed, with a line to go to", () => {
   const broken = jsonCheck('{\n  "a": 1,\n  "b": ,\n  "c": 2\n}');
   assert.equal(broken.state, "bad");
   assert.ok(broken.message.length > 0);
-  assert.ok(broken.line >= 1, "a position becomes a line");
-  assert.ok(broken.column >= 1, "and a column");
+  assert.equal(broken.line, 3, "a runtime without position details still gets the bad line");
+  assert.equal(broken.column, 8, "the fallback points to the unexpected comma");
 });
 
 test("a password is a score, its entropy and the reasons for both", () => {

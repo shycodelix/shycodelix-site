@@ -27,6 +27,16 @@ const HEADING = /<h1[\s>]/g;
 // has not got is a hole in the page, and only the export can see it.
 const IMAGE = /<img\b[^>]*\ssrc="([^"]+)"/g;
 const SRCSET = /<img\b[^>]*\ssrcset="([^"]+)"/g;
+const META_OR_LINK = /<(?:meta|link)\b[^>]*>/gi;
+const CANONICAL_HOST = "https://shy-jble.freemilk.app";
+
+function attribute(tag, name) {
+  return tag.match(new RegExp(`\\b${name}="([^"]*)"`, "i"))?.[1] || "";
+}
+
+function tagsFor(html, name, value) {
+  return [...html.matchAll(META_OR_LINK)].map(([tag]) => tag).filter((tag) => attribute(tag, name) === value);
+}
 
 // A route is served as a file: `/` is index.html, `/work/avante/` is a folder
 // with its own index, and a plain file such as `/resume.pdf` is itself.
@@ -74,6 +84,7 @@ const deadLinks = new Map();
 const doubleHeadings = new Map();
 const missingStructured = new Map();
 const missingImages = new Map();
+const badMetadata = new Map();
 
 for (const page of pages) {
   const html = await readFile(page, "utf8");
@@ -93,6 +104,34 @@ for (const page of pages) {
 
   const headings = [...html.matchAll(HEADING)].length;
   if (headings > 1) doubleHeadings.set(at, headings);
+
+  const metadataIssues = [];
+  const titles = [...html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)];
+  if (titles.length !== 1 || !titles[0][1].trim()) metadataIssues.push("one non-empty title");
+  const descriptions = tagsFor(html, "name", "description");
+  if (descriptions.length !== 1 || !attribute(descriptions[0] || "", "content").trim()) {
+    metadataIssues.push("one non-empty meta description");
+  }
+  const isNotFound = /(?:^|\/)(?:404|not-found)\.html$/i.test(at);
+  if (!isNotFound) {
+    const canonicals = tagsFor(html, "rel", "canonical");
+    if (canonicals.length !== 1) metadataIssues.push("one canonical link");
+    else {
+      try {
+        const canonical = new URL(attribute(canonicals[0], "href"));
+        if (canonical.protocol !== "https:" || canonical.host !== new URL(CANONICAL_HOST).host) {
+          metadataIssues.push(`canonical on ${CANONICAL_HOST}`);
+        }
+      } catch {
+        metadataIssues.push("an absolute HTTPS canonical link");
+      }
+    }
+    for (const [name, value] of [["property", "og:title"], ["property", "og:description"], ["property", "og:url"], ["name", "twitter:card"]]) {
+      const matches = tagsFor(html, name, value);
+      if (matches.length !== 1 || !attribute(matches[0] || "", "content").trim()) metadataIssues.push(`one non-empty ${value}`);
+    }
+  }
+  if (metadataIssues.length) badMetadata.set(at, metadataIssues);
 
   // A picture the export asks for and does not have is a hole in the page; a
   // srcset is checked one candidate at a time, because the browser picks one.
@@ -186,8 +225,8 @@ const declared = async () => {
 };
 const moreContrast = await declared();
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !overBudget.length && moreContrast) {
-  console.log(`${pages.length} pages: every chunk, stylesheet, internal link, picture and sitemap entry resolves, one heading each, every case study carries its Article and its breadcrumb, the sheets answer prefers-contrast: more, and first-load JavaScript stays inside ${Math.round(BUDGET / 1024)} kB (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB).`);
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badMetadata.size && !overBudget.length && moreContrast) {
+  console.log(`${pages.length} pages: chunks, links, pictures and sitemap entries resolve; page metadata is present; headings and case-study data are valid; contrast and JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB).`);
   process.exit(0);
 }
 
@@ -197,6 +236,11 @@ if (missingChunks.size) {
     console.error(`  ${page}`);
     refs.forEach((ref) => console.error(`    missing ${ref}`));
   }
+}
+
+if (badMetadata.size) {
+  console.error("These exported pages have missing, duplicate or invalid metadata:");
+  for (const [page, issues] of badMetadata) console.error(`  ${page}: ${issues.join(", ")}`);
 }
 
 if (deadLinks.size) {

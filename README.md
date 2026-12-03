@@ -40,7 +40,7 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 - **SCREEN_SAVER.SYS** — four savers on one full-viewport canvas: flying toasters, a starfield, the logo bouncing off the edges, and rain of characters. Any key or a click wakes it, and nothing is downloaded.
 - **LOOK_BUSY.XLS** — F9 covers the desk with a quarterly forecast nobody asked for. F9 again, Esc or Tab returns; every other key is swallowed while it is up, so a stray press never fires a shortcut behind it.
 - **The lab is a doorway** — `03 lab` stays inside the reader and links to the creator room and the desktop rather than inlining them: the room is a full-viewport surface with its own scroll model and keyboard contract, so it keeps its own route (`app/reader.js`, `components/CreatorRoom.js`).
-- **TOOLS** — the folder that is useful on a Tuesday, and nothing else. It opens as a searchable workbench with three categories, and each tool is a window of its own: `IMAGE.TXT` (resize and convert through the browser's own decoder, plus a `HEX` / `RGB` / `HSL` name), `COLOR.TXT` (a WCAG contrast ratio, a gradient and a shadow), `JSON.TXT` (format, minify, validate and a line diff), `DATA.TXT` (Base64, URL, JWT, CSV, JSON to CSV and a SHA-256), `CAPTION.TXT` (cases, counts and a `hh:mm:ss,mmm` clip stamp), `DEV.TXT` (a regex tester and a unit converter), `GENERATE.EXE` (a UUID, a password from `crypto`, a slug and a focus timer) and `MONEY.XLS` (margin and an invoice, with the discount before the tax). Every one runs in the tab: no upload, no key, no account, and `Work.exe` has a shortcut to the folder.
+- **TOOLS** — the local workbench, with eight categories, six workflows, nine in-folder panels and the eight original windowed tools. It routes pasted text and local image, audio, video, PDF and text files to the tool that reads them; nothing is uploaded, and `Work.exe` has a shortcut to the folder. The tools are documented below.
 - **Tools stay tools** — the practical folder is kept apart from the parody: `TOOLS/` never opens a fake dialog, a meme popup or a screensaver over another window, while `NOT_A_VIRUS.EXE`, `LOOK_BUSY.XLS`, `SCREEN_SAVER.SYS` and the games keep their own windows and their own folders. A tool window has no shake, no scanline gag and no fake error state; the joke lives elsewhere.
 - **LEVEL CLEARED** — a cleared level or a beaten record raises one pixel banner and confetti. The Konami code is the separate, louder one: it turns the whole shell rainbow.
 - **One keyboard, one game** — three arcade windows all listen for arrows, so each game answers only while its window is the one on top (`components/desktopFocus.js`) — and each one pauses its pieces, ball or snake while another window covers it, re-reading the stack at most every 400 ms.
@@ -93,7 +93,7 @@ Reader-only structure lives in `app/reader.js` (the page body), `components/Read
 ```bash
 npm install
 npm run dev     # http://localhost:3000
-npm test        # the worker and the terminal's ask, on Node's own runner
+npm test        # six Node test suites
 npm run build
 ```
 
@@ -144,12 +144,15 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request, in three jobs:
+`.github/workflows/ci.yml` runs for code pushes, pull requests and manual dispatch, in five jobs (docs-only and `trends/` pushes do not cancel a code run):
 
-- **Build the export** — `npm ci && npm test && npm run build`, then `scripts/check-export.mjs`, which reads every HTML file in `out` and fails if any `/_next/static/…` it references is missing. That is the one failure a build alone passes: the page arrives from one build and asks for a chunk from another, which is exactly how the Vercel mirror once showed Next's "Application error". The export is uploaded as an artifact (3 days).
-- **The three files with logic** — before the build, `npm test` runs Node's own runner over `scripts/test-worker.mjs`, `scripts/test-ask.mjs` and `scripts/test-work.mjs`: the worker's URL-to-file mapping, its two dynamic routes, the facts answer and the throttle in `sites-static/serve.js`, every status `lib/ask.js` can hand the terminal (a cached repeat, a timeout, a refused network, a rate limit, a build without the route), and the four decisions the work index makes (`lib/work.js`: the disciplines, which studies one shows, whether the address asked for a filter that exists, and the reading time and year a row offers). Nothing else in the repository is a function worth a test, so nothing else has one.
-- **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs` (the same folder-per-route URLs the static hosts serve), installs Playwright's Chromium, and runs the sweeps: `contrast-audit` (three surfaces), `contrast-audit --contrast-more` (the same walk under `prefers-contrast: more`, so the higher-contrast tokens are proved to be more contrasted, not just different), `zone-text-contrast` and `caption-contrast`. Each exits non-zero on a failure, so a legibility regression fails the push.
-- **Motion contract** — the one decision with no other test: with `reducedMotion: "reduce"`, the reader must still keep `data-rd-motion="full"`, publish its Lenis handle and draw its field, and the desktop must skip its boot and still render. It also checks that the three overlays take focus and give it back, that a window closed and restored leaves and re-enters the bin, and that every control on the reader and the desktop has an accessible name. `scripts/motion-contract.mjs` visits both and fails when either flips.
+- **Build the export** — `npm ci && npm test && npm run build`, then `scripts/check-export.mjs`. The six Node test suites cover the static worker, terminal ask service, work index, workbench routing and colour math, browser-independent utility logic, and share-card registry. The export check validates assets and links, one `<h1>` per page, structured data, metadata, contrast support and JavaScript budgets. The export is uploaded as an artifact (3 days).
+- **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs`, installs Playwright's Chromium, and runs the contrast audits for the default and higher-contrast surfaces, zone text and captions.
+- **Motion contract** — with `reducedMotion: "reduce"`, checks the reader's motion contract and the desktop's reduced-motion behavior, overlays and focus return, the recycle-bin flow, and accessible names.
+- **Accessibility** — installs axe-core in CI only, serves the same export, and checks its landmarks, names, roles and form labels.
+- **Workbench browser flows** — opens the exported desktop in Chromium and exercises pasted JSON and colour routing, image-to-ASCII generation, audio handoff, and trimmed/muted video export using a browser-generated fixture.
+
+The browser jobs use the same static export artifact as the build; no external service or uploaded test media is involved.
 
 Locally, the same steps:
 
@@ -161,7 +164,7 @@ npm run check:export
 npm run check:contrast
 ```
 
-The sweeps use a local Chrome if this machine has one (`CHROME_PATH` overrides the path), else the Chromium `npx playwright install chromium` puts in place — they used to hard-code one Windows path, so they only ever ran on that one machine.
+The sweeps use a local Chrome if this machine has one (`CHROME_PATH` overrides the path), else the Chromium `npx playwright install chromium` puts in place. The workbench browser suite also needs Chromium and the export served at `127.0.0.1:3001`; run `node scripts/workbench-browser.mjs` against that server.
 
 
 
@@ -211,14 +214,17 @@ Two measurement rules the audit needs, and both are about not believing a number
 
 ## The workbench, in one window
 
-`TOOLS/` is a folder of tools rather than a list to scroll, and three of them open inside the folder instead of claiming a window of their own:
+`TOOLS/` is a folder of tools rather than a list to scroll. Nine panels open inside it; the eight original tools keep their own windows:
 
 - **One registry.** `lib/tools.js` holds an id, a group, the words a visitor would look for it by, and whether it opens a panel or its own window — so a new tool is one entry there, and the search, the lucky button and the smart surface all read the same list. `scripts/test-tools.mjs` covers it.
-- **A search, a lucky button, seven categories and three workflows.** `/` reaches the search, `Esc` clears it or closes a panel; the lucky button always opens a tool from the whole folder, never from what is filtered; a workflow is a named chain (`Paste image → dither → download`) that opens the tool it names.
-- **A smart surface.** Drop an image, or paste a colour, JSON, a timecode or a URL onto the workbench, and it opens the tool for it — `routePayload` decides, and something it cannot use is one sentence rather than an error. Audio and video are named as the next tools, not pretended.
-- **`COLOUR.TXT`** — one colour in `HEX`, `RGB`, `HSL`, `OKLCH` and `CMYK`, its tints and shades, a generated Tailwind scale (`50–950`), the contrast ratio and grade against a second colour, the four colour-blindness simulations, and a palette read from a local image. `lib/color.js` holds every conversion, so the canvas only draws.
+- **A search, a lucky button, eight categories and six workflows.** `/` reaches the search, `Esc` clears it or closes a panel; the lucky button always opens a tool from the whole folder, never from what is filtered; a workflow is a named chain (`Paste image → dither → download`) that opens the tool it names.
+- **A smart surface.** Drop or choose a file, or paste a colour, JSON, timecode, URL or plain text; the workbench routes it to the tool that reads it. Images, audio, video, PDFs and text use MIME types with extension fallback. Unsupported files get a clear message, and text files over 10 MiB are refused before reading.
+- **`COLOUR.TXT`** — one colour in `HEX`, `RGB`, `HSL`, `OKLCH` and `CMYK`, its tints and shades, a generated scale, contrast against a second colour, four colour-blindness simulations, and a palette read from a local image. `lib/color.js` holds every conversion, so the canvas only draws.
+- **`PIXELS.EXE`** — resize and convert, trim transparent edges, add a watermark, make a favicon set or data URI, and turn an image into downloadable ASCII art. The browser decodes and encodes the local file.
 - **`RASTER.TXT`** — ordered (4×4 Bayer) or Floyd–Steinberg dithering, pixelation by averaging blocks, the same four simulations per pixel, a crop to `16:9` / `4:5` / `1:1` / `9:16`, and a PNG download. The image never leaves the tab.
-- **`STUDIO.TXT`** — a line diff from a longest common subsequence, a markdown scratchpad with a live page beside it, a type scale in `px` and `rem` with two leadings, the paper sizes in millimetres and at 96dpi, and a timecode across `24/25/30/60fps`.
+- **`MEDIA.EXE`** — draw audio as a waveform, grab a video still, trim audio to WAV, record the microphone or screen, convert subtitles, and trim or mute a video through local `captureStream` / `MediaRecorder` when supported. The original file is untouched; support depends on the browser.
+- **`PAGES.PDF`** — make a PDF from up to 20 local images or inspect a PDF's version and page count; files stay in the tab.
+- **`STUDIO.TXT`** — a line diff from a longest common subsequence, a markdown scratchpad with a live page beside it, a type scale in `px` and `rem` with two leadings, paper sizes in millimetres and at 96dpi, and a timecode across `24/25/30/60fps`. Pasted text, timecodes and text files arrive in the matching view.
 - **Still clean by folder.** Nothing in `TOOLS/` is a fake dialog, a prank or a screamer, and the eight tools that had a window of their own keep it, so a tool window is still a tool window.
 
 
@@ -226,7 +232,7 @@ Two measurement rules the audit needs, and both are about not believing a number
 ## The cards, checked, and the failures said twice
 
 - **One list for the cards.** `lib/cards.js` holds the slug each page points at and the route that draws it; `scripts/og-sync.mjs` generates from it. `scripts/test-cards.mjs` checks the three places a card lives — the source in `app/work`, the page's `/og/<slug>.png`, and the committed PNG's first eight bytes — so a card cannot be drawn and never served, or served and never drawn.
-- **A failure is named at the end.** `npm test` runs `scripts/test.mjs`, which runs the five suites and repeats every failing test's name after the summary. `node --test` prints a failure where it happens, which in a CI log is above the tail — the only part read from here. The contrast audit prints its failures the same way, worst last.
-- **The export checks its pictures, and its contrast.** `scripts/check-export.mjs` resolves every `<img src>` and every `srcset` candidate, fails a case study that lost its `BreadcrumbList` beside its `Article`, and reads the built stylesheets for `prefers-contrast: more` — a promise that a rebuild can drop without any page changing.
+- **A failure is named at the end.** `npm test` runs `scripts/test.mjs`, which runs the six suites and repeats every failing test's name after the summary. `node --test` prints a failure where it happens, which in a CI log is above the tail — the only part read from here. The contrast audit prints its failures the same way, worst last.
+- **The export checks its pages and pictures.** `scripts/check-export.mjs` resolves every `<img src>` and `srcset` candidate, validates titles, descriptions, canonicals, Open Graph and Twitter metadata, fails a case study that lost its `BreadcrumbList` beside its `Article`, and reads the built stylesheets for `prefers-contrast: more` — a promise a rebuild can drop without any page changing.
 - **A date is when the copy changed.** `next.config.mjs` reads the newest mtime of `app/data.js`, `app/videos.js`, `app/reader.js` and `app/work/case-studies.js` at build time and inlines it as `CONTENT_STAMP`, which every study's `dateModified` uses.
 - **The colour forms are tested one at a time.** `HEX`/`RGB`, `HSL`, `OKLCH` and `CMYK` are four tests rather than one, so a rounding difference names the form it is in instead of the whole family.

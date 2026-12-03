@@ -689,7 +689,7 @@ export default function Desktop() {
   // mouse click; keyboard visitors still get it landed on so the first-run
   // greeting is reachable. The "Skip" button on the boot screen is a button,
   // so it keeps its own focus when clicked.
-  const open = useCallback((id) => {
+  const open = useCallback((id, handoff = null) => {
     setStartOpen(false); setTrayOpen(false); beep(660);
     const def = DEFS[id];
     if (!def) return;
@@ -701,14 +701,14 @@ export default function Desktop() {
     if (id !== "welcome") pendingFocus.current = id;
     setWins((ws) => {
       const zi = ++z.current;
-      if (ws.some((w) => w.id === id)) return ws.map((w) => (w.id === id ? { ...w, hid: false, min: false, out: false, z: zi } : w));
+      if (ws.some((w) => w.id === id)) return ws.map((w) => (w.id === id ? { ...w, handoff, hid: false, min: false, out: false, z: zi } : w));
       const vw = window.innerWidth, vh = window.innerHeight;
       const ww = Math.min(def.w, vw - 16);
       const n = ws.length % 6;
       const base = vw > 900 ? 240 : 8;
       const x = Math.max(8, Math.min(base + n * 34, vw - ww - 8));
       const y = Math.max(44, Math.min(52 + n * 26, vh - 220));
-      return [...ws, { id, z: zi, hid: false, min: false, out: false, max: false, snap: null, x, y }];
+      return [...ws, { id, handoff, z: zi, hid: false, min: false, out: false, max: false, snap: null, x, y }];
     });
   }, [beep]);
 
@@ -1266,7 +1266,7 @@ export default function Desktop() {
                 <button type="button" className="x" aria-label="Close" onClick={() => close(w.id)}>&times;</button>
               </div>
             </div>
-            <div className="wbody" data-lenis-prevent><Body {...ctx} /></div>
+            <div className="wbody" data-lenis-prevent><Body {...ctx} handoff={w.handoff} /></div>
             {/* Growing only: the grip is on the right edge because that is the
                 edge that cannot break a body designed at this width. */}
             <span

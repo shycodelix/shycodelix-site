@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — STUDIO.TXT
@@ -102,7 +102,7 @@ function scaleOf(base, ratio) {
   });
 }
 
-export default function ToolStudio({ onBack }) {
+export default function ToolStudio({ onBack, initialPayload }) {
   const [tab, setTab] = useState("Diff");
   const [left, setLeft] = useState("the first thing\nthe second thing");
   const [right, setRight] = useState("the first thing\nthe second thing, edited\none more thing");
@@ -112,6 +112,30 @@ export default function ToolStudio({ onBack }) {
   const [ratio, setRatio] = useState(1.25);
   const [clock, setClock] = useState("01:32:05:12");
   const [fps, setFps] = useState(30);
+
+  useEffect(() => {
+    if (!initialPayload) return;
+    let active = true;
+    if (initialPayload.kind === "timecode" && initialPayload.text) {
+      setClock(initialPayload.text);
+      setTab("Timecode");
+      setNote("Pasted timecode is ready to inspect.");
+    } else if (initialPayload.file) {
+      initialPayload.file.text().then((text) => {
+        if (!active) return;
+        setDraft(text);
+        setTab("Markdown");
+        setNote(`${initialPayload.file.name} loaded into the scratchpad.`);
+      }).catch(() => {
+        if (active) setNote("This browser could not read the text file. Choose it again to retry.");
+      });
+    } else if (initialPayload.text) {
+      setDraft(initialPayload.text);
+      setTab("Markdown");
+      setNote("Pasted text is ready in the scratchpad.");
+    }
+    return () => { active = false; };
+  }, [initialPayload?.token]);
 
   const diff = useMemo(() => diffLines(left, right), [left, right]);
   const preview = useMemo(() => blocks(draft), [draft]);

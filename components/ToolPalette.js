@@ -1,5 +1,7 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import FileDrop from "./FileDrop";
+import { mediaType } from "../lib/tools";
 import {
   cmykString,
   contrast,
@@ -51,21 +53,23 @@ function Swatch({ color, label }) {
   );
 }
 
-export default function ToolPalette({ onBack }) {
+export default function ToolPalette({ onBack, initialPayload }) {
   const [text, setText] = useState("#e56537");
   const [other, setOther] = useState("#1a1a18");
   const [palette, setPalette] = useState([]);
   const [note, setNote] = useState("");
-  const file = useRef(null);
+
+  useEffect(() => {
+    if (initialPayload?.kind === "color" && initialPayload.text) setText(initialPayload.text);
+  }, [initialPayload?.token]);
 
   const color = useMemo(() => parseColor(text) || parseColor("#e56537"), [text]);
   const second = useMemo(() => parseColor(other) || parseColor("#1a1a18"), [other]);
   const ratio = contrast(color, second);
 
-  function readImage(event) {
-    const picked = event.target.files?.[0];
+  function readImage(picked) {
     if (!picked) return;
-    if (!picked.type.startsWith("image/")) {
+    if (!mediaType(picked).startsWith("image/")) {
       setNote("That is not an image. A palette comes from a picture.");
       return;
     }
@@ -109,8 +113,14 @@ export default function ToolPalette({ onBack }) {
           spellCheck="false"
           autoComplete="off"
         />
-        <button type="button" className="px-btn" onClick={() => file.current?.click()}>Palette from image</button>
-        <input ref={file} type="file" accept="image/*" className="wb-hidden" onChange={readImage} aria-label="Read a palette from an image" />
+        <FileDrop
+          title="Image palette"
+          description="Image formats · up to 100 MiB"
+          buttonLabel="Choose an image"
+          inputLabel="Read a palette from an image"
+          accept={["image/*"]}
+          onFiles={(files) => readImage(files[0])}
+        />
       </div>
 
       <div className="wb-preview" style={{ background: hex(color) }} aria-label={`Preview of ${hex(color)}`} />

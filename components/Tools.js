@@ -11,8 +11,9 @@ import ToolDevLab from "./ToolDevLab";
 import ToolLetters from "./ToolLetters";
 import ToolPdfLab from "./ToolPdfLab";
 import ToolCodeLab from "./ToolCodeLab";
+import FileDrop from "./FileDrop";
 import { unlock } from "./achievements";
-import { GROUPS, TOOLS, WORKFLOWS, luckyTool, routePayload, searchTools } from "../lib/tools";
+import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, routePayload, searchTools } from "../lib/tools";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — the workbench
@@ -58,9 +59,23 @@ export default function Tools({ open }) {
   const [group, setGroup] = useState("All");
   const [recent, setRecent] = useState([]);
   const [panel, setPanel] = useState(null);
+  const [incoming, setIncoming] = useState(null);
   const [note, setNote] = useState("");
   const field = useRef(null);
   const listRef = useRef(null);
+  const handoffCounter = useRef(0);
+
+  useEffect(() => {
+    const preventFileNavigation = (event) => {
+      if (event.dataTransfer?.types?.includes("Files")) event.preventDefault();
+    };
+    window.addEventListener("dragover", preventFileNavigation);
+    window.addEventListener("drop", preventFileNavigation);
+    return () => {
+      window.removeEventListener("dragover", preventFileNavigation);
+      window.removeEventListener("drop", preventFileNavigation);
+    };
+  }, []);
 
   // A workbench remembers what was last on it: three ids, not the tools.
   useEffect(() => {
@@ -73,7 +88,7 @@ export default function Tools({ open }) {
   const items = useMemo(() => searchTools(TOOLS, query, group), [query, group]);
   const nameOf = (id) => TOOLS.find((tool) => tool.id === id)?.name || id;
 
-  const visit = (id) => {
+  const visit = (id, handoff = null) => {
     const tool = TOOLS.find((item) => item.id === id);
     if (!tool) {
       setNote("That tool is not in this folder.");
@@ -86,8 +101,9 @@ export default function Tools({ open }) {
     });
     if (tool.panel && PANELS[id]) {
       unlock("tools");
+      setIncoming(handoff);
       setPanel(id);
-    } else open(id);
+    } else open(id, handoff);
   };
 
   // Smart drop and paste: the folder reads what it is given and opens the tool
@@ -95,12 +111,27 @@ export default function Tools({ open }) {
   // cannot use is a sentence, not an error.
   const route = (payload) => {
     const routed = routePayload(payload);
-    if (!routed) {
-      setNote("Nothing to read in that. Try a colour, JSON, a timecode, an image, audio, video or a PDF.");
+    if (!routed?.id) {
+      setNote(routed?.label || "Nothing to read in that. Try a colour, JSON, a timecode, an image, audio, video or a PDF.");
       return;
     }
+    const file = payload.files?.[0] || null;
+    const type = file ? mediaType(file) : "";
+    if (file && (type.startsWith("text/") || type === "application/json") && file.size > 10 * 1024 * 1024) {
+      setNote("Text files over 10 MiB are too large for the in-tab scratchpad.");
+      return;
+    }
+    const handoff = { ...routed, file, text: file ? "" : String(payload.text || ""), token: ++handoffCounter.current };
     setNote(routed.label);
-    if (routed.id) visit(routed.id);
+    visit(routed.id, handoff);
+  };
+
+  const paste = (event) => {
+    const files = [...(event.clipboardData?.files || [])];
+    const text = event.clipboardData?.getData("text/plain") || "";
+    if (!files.length && !text) return;
+    event.preventDefault();
+    route({ files, text });
   };
 
   // "/" or Cmd/Ctrl+K reaches the search, and Esc closes a panel — the two keys
@@ -138,7 +169,7 @@ export default function Tools({ open }) {
   }
 
   const Panel = panel ? PANELS[panel] : null;
-  if (Panel) return <Panel onBack={() => setPanel(null)} />;
+  if (Panel) return <Panel onBack={() => setPanel(null)} initialPayload={incoming} />;
 
   return (
     <div className="px-game tools">
@@ -154,24 +185,17 @@ export default function Tools({ open }) {
         there is no account.
       </p>
 
-      <div
+      <FileDrop
         className="tools-smart"
+        title="Smart handoff"
+        description="Drop or paste a colour, JSON, timecode or link; choose image, audio, video, PDF or text files."
+        buttonLabel="Choose a file"
+        accept={["image/*", "audio/*", "video/*", "application/pdf", "text/*", "application/json"]}
+        aria-label="Smart file drop and paste"
         tabIndex={0}
-        role="group"
-        aria-label="Smart drop and paste"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          route({ files: [...(event.dataTransfer?.files || [])], text: event.dataTransfer?.getData("text") || "" });
-        }}
-        onPaste={(event) => {
-          event.preventDefault();
-          route({ text: event.clipboardData?.getData("text") || "" });
-        }}
-      >
-        <b>Smart drop and paste</b>
-        <span>Drop an image, a sound, a video or a PDF, or paste a colour, JSON, a timecode or a URL. The folder opens the tool for it.</span>
-      </div>
+        onPaste={paste}
+        onFiles={(files) => route({ files, text: "" })}
+      />
 
       <div className="wb-row">
         <label className="tool-label" htmlFor="tools-search" style={{ flex: "0 0 auto" }}>Search</label>

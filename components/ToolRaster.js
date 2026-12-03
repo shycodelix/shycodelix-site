@@ -1,6 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
 import { simulate } from "../lib/color";
+import FileDrop from "./FileDrop";
+import { mediaType } from "../lib/tools";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — RASTER.TXT
@@ -132,7 +134,6 @@ export default function ToolRaster({ onBack }) {
   const [ready, setReady] = useState(false);
   const canvas = useRef(null);
   const source = useRef(null);
-  const file = useRef(null);
 
   const set = (key) => (event) => setSettings((current) => ({ ...current, [key]: event.target.value }));
 
@@ -151,10 +152,9 @@ export default function ToolRaster({ onBack }) {
     setReady(true);
   }
 
-  function read(event) {
-    const picked = event.target.files?.[0];
+  function read(picked) {
     if (!picked) return;
-    if (!picked.type.startsWith("image/")) {
+    if (!mediaType(picked).startsWith("image/")) {
       setNote("That is not an image. A raster tool works on a picture.");
       return;
     }
@@ -202,8 +202,14 @@ export default function ToolRaster({ onBack }) {
       </div>
 
       <div className="wb-row">
-        <button type="button" className="px-btn" onClick={() => file.current?.click()}>Choose an image</button>
-        <input ref={file} type="file" accept="image/*" className="wb-hidden" onChange={read} aria-label="Choose a local image" />
+        <FileDrop
+          title="Image input"
+          description="Image formats · up to 100 MiB"
+          buttonLabel="Choose an image"
+          inputLabel="Choose a local image"
+          accept={["image/*"]}
+          onFiles={(files) => read(files[0])}
+        />
         <button type="button" className="px-btn" onClick={paint}>Draw it again</button>
         <button type="button" className="px-btn" onClick={download}>Download the PNG</button>
       </div>

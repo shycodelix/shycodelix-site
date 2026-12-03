@@ -2258,3 +2258,44 @@ html.has-cursor .px-cursor { display: none !important; }
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+
+
+/* ---------- Shared file picker and drop target ---------- */
+.desk[data-pixel="8bit"] .wb-drop {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.55rem;
+  border: 2px dashed var(--px-line);
+  background: #efece0;
+  color: var(--px-ink);
+}
+.desk[data-pixel="8bit"] .wb-drop > p { margin: 0; }
+.desk[data-pixel="8bit"] .wb-drop > b {
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.8rem * var(--px-type));
+}
+.desk[data-pixel="8bit"] .wb-drop-prompt { font-size: calc(0.82rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .wb-drop .drop-touch { display: none; }
+.desk[data-pixel="8bit"] .wb-drop[data-state="over"] {
+  border-style: solid;
+  border-color: #145a1d;
+  background: #e9f7ea;
+}
+.desk[data-pixel="8bit"] .wb-drop[data-state="rejected"] {
+  border-color: #a8371f;
+  background: #fdece6;
+}
+.desk[data-pixel="8bit"] .wb-drop:focus-visible {
+  outline: 3px solid var(--px-tang);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .desk[data-pixel="8bit"] .wb-drop .drop-drag { display: none; }
+  .desk[data-pixel="8bit"] .wb-drop .drop-touch { display: inline; }
+  .desk[data-pixel="8bit"] .wb-drop .px-btn { min-height: 44px; }
+}

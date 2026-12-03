@@ -23,12 +23,19 @@ const TABS = ["QR", "EAN-13"];
 
 const bytesOf = (text) => new TextEncoder().encode(String(text ?? "")).length;
 
-export default function ToolCodeLab({ onBack }) {
+export default function ToolCodeLab({ onBack, initialPayload }) {
   const [tab, setTab] = useState("QR");
   const [text, setText] = useState("https://shycodelix.vercel.app");
   const [scale, setScale] = useState("6");
   const [digits, setDigits] = useState("4006381333931");
   const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (initialPayload?.kind !== "url" || !initialPayload.text) return;
+    setText(initialPayload.text);
+    setTab("QR");
+    setNote("Pasted link is ready as a QR code.");
+  }, [initialPayload?.token]);
 
   const qrCanvas = useRef(null);
   const barCanvas = useRef(null);

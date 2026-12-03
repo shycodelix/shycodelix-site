@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { bytes as humanBytes } from "../lib/nerd";
 import { imagesToPdf, pdfInfo } from "../lib/pdf";
 import { saveBlob } from "../lib/save";
+import FileDrop from "./FileDrop";
+import { mediaType } from "../lib/tools";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — PAGES.PDF
@@ -33,7 +35,7 @@ function loadImage(url) {
   });
 }
 
-export default function ToolPdfLab({ onBack }) {
+export default function ToolPdfLab({ onBack, initialPayload }) {
   const [tab, setTab] = useState("Images to PDF");
   const [pages, setPages] = useState([]);
   const [size, setSize] = useState("a4");
@@ -43,8 +45,6 @@ export default function ToolPdfLab({ onBack }) {
   const [info, setInfo] = useState(null);
   const [note, setNote] = useState("");
 
-  const picker = useRef(null);
-  const reader = useRef(null);
   const urls = useRef([]);
 
   // Unmount, not every render: the pages in the stack are the same objects the
@@ -54,8 +54,8 @@ export default function ToolPdfLab({ onBack }) {
     urls.current.forEach((value) => URL.revokeObjectURL(value));
   }, []);
 
-  async function add(event) {
-    const chosen = [...(event.target.files || [])].filter((file) => file.type.startsWith("image/"));
+  async function add(files) {
+    const chosen = [...(files || [])].filter((file) => mediaType(file).startsWith("image/"));
     if (!chosen.length) {
       setNote("Those are not images. A PDF is made of pictures here.");
       return;
@@ -112,8 +112,7 @@ export default function ToolPdfLab({ onBack }) {
     }
   }
 
-  async function inspect(event) {
-    const file = event.target.files?.[0];
+  async function inspect(file) {
     if (!file) return;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -125,6 +124,12 @@ export default function ToolPdfLab({ onBack }) {
       setNote(String(error?.message || error));
     }
   }
+
+  useEffect(() => {
+    if (!initialPayload?.file || initialPayload.kind !== "pdf") return;
+    setTab("Inspect");
+    void inspect(initialPayload.file);
+  }, [initialPayload?.token]);
 
   return (
     <div className="wb">
@@ -145,8 +150,18 @@ export default function ToolPdfLab({ onBack }) {
       {tab === "Images to PDF" && (
         <>
           <div className="wb-row">
-            <button type="button" className="px-btn" onClick={() => picker.current?.click()}>Add images</button>
-            <input ref={picker} type="file" accept="image/*" multiple className="wb-hidden" onChange={add} aria-label="Add local images" />
+            <FileDrop
+              title="Images for the PDF"
+              description="Up to 20 images · 100 MiB total"
+              buttonLabel="Add images"
+              inputLabel="Add local images"
+              accept={["image/*"]}
+              multiple
+              maxFiles={20}
+              maxBytes={100 * 1024 * 1024}
+              maxTotalBytes={100 * 1024 * 1024}
+              onFiles={add}
+            />
             {pages.length > 0 && <button type="button" className="px-btn" onClick={() => setPages([])}>Clear the stack</button>}
           </div>
 
@@ -203,10 +218,14 @@ export default function ToolPdfLab({ onBack }) {
 
       {tab === "Inspect" && (
         <>
-          <div className="wb-row">
-            <button type="button" className="px-btn" onClick={() => reader.current?.click()}>Choose a PDF</button>
-            <input ref={reader} type="file" accept="application/pdf,.pdf" className="wb-hidden" onChange={inspect} aria-label="Choose a local PDF" />
-          </div>
+          <FileDrop
+            title="PDF input"
+            description="PDF · up to 100 MiB"
+            buttonLabel="Choose a PDF"
+            inputLabel="Choose a local PDF"
+            accept={["application/pdf", ".pdf"]}
+            onFiles={(files) => inspect(files[0])}
+          />
           {info ? (
             <dl className="wb-kv">
               <div><dt>File</dt><dd>{info.name}</dd></div>
