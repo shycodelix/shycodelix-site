@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { all } from "./achievements";
+import { all } from "./achievementStore";
 
 /* ---------------------------------------------------------------------------
    ACHIEVEMENTS.EXE

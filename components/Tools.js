@@ -12,7 +12,7 @@ import ToolLetters from "./ToolLetters";
 import ToolPdfLab from "./ToolPdfLab";
 import ToolCodeLab from "./ToolCodeLab";
 import FileDrop from "./FileDrop";
-import { unlock } from "./achievements";
+import { unlock } from "./achievementStore";
 import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, routePayload, searchTools } from "../lib/tools";
 import { isStringArray, readStoredJson, writeStoredJson } from "../lib/storage";
 

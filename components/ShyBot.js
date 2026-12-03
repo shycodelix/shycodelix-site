@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Sprite from "./Sprite";
 import { bot } from "../app/sprites";
-import { subscribe } from "./achievements";
+import { subscribe } from "./achievementStore";
 
 /* ---------------------------------------------------------------------------
    ShyBot.exe — the desktop buddy.

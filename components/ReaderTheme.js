@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { unlock } from "./achievements";
+import { unlock } from "./achievementStore";
 
 const THEMES = {
   dark: {

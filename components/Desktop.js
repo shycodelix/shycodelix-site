@@ -39,7 +39,7 @@ import ToolColor from "./ToolColor";
 import ToolData from "./ToolData";
 import ToolDev from "./ToolDev";
 import ToolMoney from "./ToolMoney";
-import { unlock, unlockWindow } from "./achievements";
+import { unlock, unlockWindow } from "./achievementStore";
 import { isDesktopLayout, readStoredJson, writeStoredJson } from "../lib/storage";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";

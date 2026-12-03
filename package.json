@@ -7,7 +7,7 @@
     "build": "next build",
     "test": "node scripts/test.mjs",
     "lint": "npx --yes eslint@9.39.2 .",
-    "typecheck": "tsc --project tsconfig.json",
+    "typecheck": "tsc --project tsconfig.check.json",
     "dev": "next dev",
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",

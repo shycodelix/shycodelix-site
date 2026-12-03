@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TOTAL, foundCount, unlock } from "./achievements";
+import { TOTAL, foundCount, unlock } from "./achievementStore";
 import { READER_TABS } from "./readerTabs";
 
 /* ---------------------------------------------------------------------------
