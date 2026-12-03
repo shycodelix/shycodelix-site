@@ -160,7 +160,7 @@ test("a paste is routed to the tool that reads it", () => {
   assert.equal(routePayload({ text: '{"a":1}' }).id, "tooljson");
   assert.equal(routePayload({ text: "01:32:05" }).id, "studio");
   assert.equal(routePayload({ text: "01:32:05:12" }).id, "studio");
-  assert.equal(routePayload({ text: "https://avante.gg" }).id, "tooldata");
+  assert.equal(routePayload({ text: "https://avante.gg" }).id, "codelab");
   assert.equal(routePayload({ text: "just some words" }).id, "studio");
   assert.equal(routePayload({ text: "" }), null);
 });
@@ -178,7 +178,7 @@ test("a drop is routed by what it is, and says so when it is neither", () => {
 });
 
 test("a workflow is a name a visitor reads and a chain they can guess", () => {
-  assert.equal(WORKFLOWS.length, 5);
+  assert.equal(WORKFLOWS.length, 6);
   for (const [id, name, note] of WORKFLOWS) {
     assert.match(id, /^workflow-[a-z]+$/);
     assert.ok(name.length > 10 && note.length > 10, `${id} says what it does`);
@@ -186,7 +186,7 @@ test("a workflow is a name a visitor reads and a chain they can guess", () => {
 });
 
 test("every panel a tool promises is one the workbench can mount", () => {
-  const PANEL_IDS = ["atlas", "raster", "studio", "imagelab", "medialab", "devlab", "letters", "pdflab"];
+  const PANEL_IDS = ["atlas", "raster", "studio", "imagelab", "medialab", "devlab", "codelab", "letters", "pdflab"];
   for (const tool of TOOLS.filter((item) => item.panel)) {
     assert.ok(PANEL_IDS.includes(tool.id), `${tool.id} has a panel component`);
   }

@@ -406,7 +406,7 @@ test("a trim is the samples between two times, with the fades asked for", () => 
   const out = trimSamples(Float32Array.of(1, 1, 1, 1), 4, { fadeOut: 0.5 });
   assert.deepEqual([...out], [1, 1, 1, 0], "a fade out ends at nothing");
 
-  assert.equal(peakOf(Float32Array.of(0.2, -0.6, 0.1)), 0.6);
+  assert.ok(Math.abs(peakOf(Float32Array.of(0.2, -0.6, 0.1)) - 0.6) < 1e-6);
   const level = normalise(Float32Array.of(0.5, -0.25));
   assert.ok(Math.abs(level[0] - 0.98) < 1e-6);
   assert.ok(Math.abs(level[1] + 0.49) < 1e-6);
