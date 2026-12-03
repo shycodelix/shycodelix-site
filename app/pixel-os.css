@@ -2213,3 +2213,48 @@ html.has-cursor .px-cursor { display: none !important; }
 /* A value that is the tool's answer, at a reading size rather than a caption. */
 .wb-table td code { font-size: calc(0.76rem * var(--px-type)); overflow-wrap: anywhere; }
 .wb-stage canvas { max-width: 100%; height: auto; }
+
+
+/* ---------- A password read as it is typed, and JSON read as it is written ----------
+   Two answers the older windows used to give only when a button was pressed.
+   The meter is four blocks rather than a gradient: a score you can count. */
+.tool-meter {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.45rem;
+  background: #efece0;
+  border: 2px solid var(--px-line);
+}
+.tool-meter-bars {
+  display: grid;
+  gap: 0.2rem;
+  grid-template-columns: repeat(4, 1fr);
+}
+.tool-meter-bars span {
+  height: 0.5rem;
+  border: 2px solid var(--px-ink);
+  background: #f4f1e4;
+}
+.tool-meter-bars span[data-on="true"] { background: #7a1c12; }
+.tool-meter[data-score="2"] .tool-meter-bars span[data-on="true"] { background: #8a4310; }
+.tool-meter[data-score="3"] .tool-meter-bars span[data-on="true"] { background: #2f6b3c; }
+.tool-meter[data-score="4"] .tool-meter-bars span[data-on="true"] { background: #145a1d; }
+.tool-meter .tool-meta { color: #16111f; }
+
+/* The same frame as a failure, saying the other thing. */
+.tool-ok {
+  margin: 0;
+  padding: 0.35rem 0.45rem;
+  border: 2px solid #2f6b3c;
+  background: #e9f7ea;
+  color: #145a1d;
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.8rem * var(--px-type));
+  line-height: 1.5;
+}
+
+/* A button that cannot be pressed yet says so rather than doing nothing. */
+.wb .px-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

@@ -10,6 +10,7 @@ import ToolMediaLab from "./ToolMediaLab";
 import ToolDevLab from "./ToolDevLab";
 import ToolLetters from "./ToolLetters";
 import ToolPdfLab from "./ToolPdfLab";
+import ToolCodeLab from "./ToolCodeLab";
 import { unlock } from "./achievements";
 import { GROUPS, TOOLS, WORKFLOWS, luckyTool, routePayload, searchTools } from "../lib/tools";
 
@@ -35,6 +36,7 @@ const PANELS = {
   devlab: ToolDevLab,
   letters: ToolLetters,
   pdflab: ToolPdfLab,
+  codelab: ToolCodeLab,
 };
 
 const ART = { Colour: "star", Images: "monitor", Text: "doc", Media: "player", Dev: "gear", PDF: "doc", Workflows: "gear" };
@@ -45,6 +47,7 @@ const CHAINS = {
   "workflow-type": () => "studio",
   "workflow-strip": () => "imagelab",
   "workflow-frame": () => "medialab",
+  "workflow-qr": () => "codelab",
 };
 
 

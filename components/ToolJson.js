@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { jsonCheck } from "../lib/nerd";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — JSON.TXT
@@ -58,6 +59,11 @@ export default function ToolJson({ say }) {
   const added = diff.filter((row) => row.sign === "+").length;
   const removed = diff.filter((row) => row.sign === "-").length;
 
+  // Validity is read as the block is written, not when a button is pressed: a
+  // brace that closes the wrong object is worth knowing about before formatting.
+  const live = useMemo(() => jsonCheck(text), [text]);
+  const otherLive = useMemo(() => (compare ? jsonCheck(other) : null), [compare, other]);
+
   const run = (mode) => {
     setError("");
     setCopied("");
@@ -108,6 +114,14 @@ export default function ToolJson({ say }) {
         {text.length} characters · {text ? text.split("\n").length : 0} lines
       </p>
 
+      {live.state !== "empty" && (
+        <p className={live.state === "ok" ? "tool-ok" : "tool-error"} role="status">
+          {live.state === "ok"
+            ? "Valid JSON, read as you type."
+            : `${live.message}${live.line ? ` · line ${live.line}, column ${live.column}` : ""}`}
+        </p>
+      )}
+
       <div className="tool-row">
         <button type="button" className="px-btn primary" onClick={() => run("format")}>Format</button>
         <button type="button" className="px-btn" onClick={() => run("min")}>Minify</button>
@@ -138,7 +152,10 @@ export default function ToolJson({ say }) {
             spellCheck="false"
             rows={6}
           />
-          <p className="tool-meta">{added} added · {removed} removed</p>
+          <p className="tool-meta">
+            {added} added · {removed} removed
+            {otherLive && otherLive.state === "bad" ? " · the second block is not JSON" : ""}
+          </p>
           <ol className="tool-diff-list">
             {diff.map((row, i) => (
               <li key={i} data-sign={row.sign}>

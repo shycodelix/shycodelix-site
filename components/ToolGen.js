@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { passwordStrength } from "../lib/nerd";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — GENERATE.EXE
@@ -49,6 +50,21 @@ function clock(seconds) {
   return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
 }
 
+// Four bars, and the reasons underneath: a score on its own is a mood, so the
+// line under it says which bits or which habit earned it.
+function Meter({ result }) {
+  return (
+    <div className="tool-meter" data-score={result.score}>
+      <div className="tool-meter-bars" aria-hidden="true">
+        {[0, 1, 2, 3].map((index) => <span key={index} data-on={index < result.score} />)}
+      </div>
+      <p className="tool-meta">{result.label} · {result.bits} bits · {result.classes} kinds of character</p>
+      <p className="tool-note">{result.notes[0]}</p>
+      <p className="tool-note">{result.quip}</p>
+    </div>
+  );
+}
+
 export default function ToolGen({ say, beep }) {
   const [uuidValue, setUuidValue] = useState("");
   const [password, setPassword] = useState("");
@@ -59,6 +75,7 @@ export default function ToolGen({ say, beep }) {
   const [left, setLeft] = useState(0);
   const [phase, setPhase] = useState("idle");
   const [copied, setCopied] = useState("");
+  const [check, setCheck] = useState("");
   const bar = useRef(null);
 
   const total = Math.max(1, Math.round((Number(minutes) || 25) * 60));
@@ -105,6 +122,9 @@ export default function ToolGen({ say, beep }) {
     use.digits ? POOLS.digits : "",
     use.symbols ? POOLS.symbols : "",
   ].join("");
+
+  const strength = passwordStrength(password);
+  const checked = passwordStrength(check);
 
   return (
     <div className="px-game tool">
@@ -157,6 +177,21 @@ export default function ToolGen({ say, beep }) {
             {copied === "password" ? "Copied" : password}
           </button>
         )}
+        {password && <Meter result={strength} />}
+      </div>
+
+      <div className="tool-block">
+        <label className="tool-label" htmlFor="tool-gen-check">Check a password you already have</label>
+        <input
+          id="tool-gen-check"
+          className="tool-input"
+          value={check}
+          onChange={(event) => setCheck(event.target.value)}
+          placeholder="Type one you were about to reuse"
+          spellCheck="false"
+          autoComplete="off"
+        />
+        {check && <Meter result={checked} />}
       </div>
 
       <div className="tool-block">
