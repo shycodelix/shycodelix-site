@@ -11,5 +11,5 @@
     "moduleResolution": "Bundler",
     "types": []
   },
-  "files": ["lib/storage.js"]
+  "files": ["lib/storage.js", "lib/tools.js"]
 }
