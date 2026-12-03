@@ -1058,9 +1058,19 @@
    invisible to a contrast check: it keeps a solid base colour behind it, so the
    band looks the same and its ratio is not measured against the page. */
 .page.rd .rd-inter { background-color: #0f0e0c; }
-/* The kit card paints its label over a gradient too, and a gradient is invisible
-   to a contrast check: the same solid base keeps both the picture and the ratio. */
-.page.rd .rd-kit { background-color: #0f0e0c; }
+/* The kit card is a dark field inside a light page, and a field that paints its
+   own surface has to paint its own ink with it: the accent-filled card it
+   replaced kept the on-accent ink, which on this base is 1.07:1 — a heading
+   nobody can read. Both the base and the label are declared here, so the card
+   is legible on every reading surface. */
+.page.rd .rd-kit {
+  background-color: #0f0e0c;
+  color: #f6f3ea;
+}
+.page.rd .rd-kit .rd-kit-body em,
+.page.rd .rd-kit .rd-kit-body > span {
+  color: #d7d2c6;
+}
 
 /* The reader controls live in the document flow, never over a title or result. */
 .page.rd .rd-theme-hud {

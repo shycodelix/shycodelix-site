@@ -22,6 +22,11 @@
   --rd-outline-glow: var(--rd-halo-soft, rgba(18, 18, 17, 0.32));
   --rd-nav-height: calc(3.4rem + env(safe-area-inset-top, 0px));
   --rd-tab-ink: var(--rd-accent);
+  /* The bright accent is a mark and a rule; where it is a label it has to be the
+     text-safe one. The older sheets reach for `--tang` for both, so inside the
+     reader it carries the readable accent: a hover that changes a link to an
+     orange it cannot be read in is a hover that fails AA. */
+  --tang: var(--rd-accent-ink, var(--rd-accent));
 }
 
 /* Each destination has its own ink, and the whole reader picks it up: the rail's
@@ -223,8 +228,22 @@
 }
 
 /* The Lab stays a dark room, but paints only a wash so the field still moves
-   behind it. */
+   behind it. Because it paints its own dark surface it declares its own ink:
+   inheriting the page's dark ink onto that wash is how a section ends up with
+   #555 text on near-black and a 1.4:1 label nobody reads. One block, every
+   reading surface — the room is dark in all three by design. */
 .page.rd #lab {
+  --rd-paper: #141412;
+  --rd-paper2: #1c1c19;
+  --rd-ink: #f6f3ea;
+  --rd-ink-soft: #d3cfc4;
+  --rd-text: #f6f3ea;
+  --rd-text-soft: #d3cfc4;
+  --rd-line: rgba(246, 243, 234, 0.2);
+  --rd-dusk: #c9c4b8;
+  --rd-accent: #ff8a5c;
+  --rd-accent-ink: #ffb28f;
+  --rd-on-accent: #14120f;
   --rd-outline-color: rgba(8, 8, 8, 0.72);
   --rd-outline-glow: rgba(0, 0, 0, 0.52);
   background: color-mix(in oklab, #111 42%, transparent);

@@ -147,6 +147,32 @@ if (existsSync(sitemapFile)) {
   }
 }
 
+// A page's first-load JavaScript is what its own HTML asks the browser to fetch
+// before it can paint: every chunk it names, once. That is the number the
+// build's report prints, summed from the export instead of trusted from a log
+// nobody keeps. The budget is the reader's measured 196 kB with room to grow;
+// the ceiling is what no page should ever reach by accident.
+const SCRIPT = /<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
+const BUDGET = 280 * 1024;
+const CEILING = 700 * 1024;
+const weights = [];
+for (const page of pages) {
+  const html = await readFile(page, "utf8");
+  const seen = new Set();
+  let total = 0;
+  for (const [, ref] of html.matchAll(SCRIPT)) {
+    if (seen.has(ref)) continue;
+    seen.add(ref);
+    const file = join(ROOT, ref);
+    if (!existsSync(file)) continue;
+    total += (await stat(file)).size;
+  }
+  weights.push({ page: page.slice(ROOT.length + 1), total });
+}
+weights.sort((a, b) => b.total - a.total);
+const heaviest = weights[0];
+const overBudget = weights.filter((entry) => entry.total > CEILING || (entry.page === "index.html" && entry.total > BUDGET));
+
 // More contrast on request is a promise the sheets make, and a `@media
 // (prefers-contrast: more)` block that a rebuild dropped is invisible until a
 // visitor asks for it. The sheets are the built ones, so this is the one check
@@ -160,8 +186,8 @@ const declared = async () => {
 };
 const moreContrast = await declared();
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && moreContrast) {
-  console.log(`${pages.length} pages: every chunk, stylesheet, internal link, picture and sitemap entry resolves, one heading each, every case study carries its Article and its breadcrumb, and the sheets answer prefers-contrast: more.`);
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !overBudget.length && moreContrast) {
+  console.log(`${pages.length} pages: every chunk, stylesheet, internal link, picture and sitemap entry resolves, one heading each, every case study carries its Article and its breadcrumb, the sheets answer prefers-contrast: more, and first-load JavaScript stays inside ${Math.round(BUDGET / 1024)} kB (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB).`);
   process.exit(0);
 }
 
@@ -201,6 +227,12 @@ if (missingImages.size) {
 
 if (!moreContrast) {
   console.error("No stylesheet in the export answers prefers-contrast: more, so a visitor who asked for it gets nothing.");
+}
+
+if (overBudget.length) {
+  console.error(`These pages ship more first-load JavaScript than the budget allows (${Math.round(BUDGET / 1024)} kB for the reader, ${Math.round(CEILING / 1024)} kB for any page):`);
+  for (const entry of overBudget) console.error(`  ${entry.page}: ${Math.round(entry.total / 1024)} kB`);
+  console.error(`  the heaviest page is ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB`);
 }
 
 process.exit(1);

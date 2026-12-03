@@ -11,6 +11,7 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "serve:out": "node scripts/serve-static.mjs out",
     "check:export": "node scripts/check-export.mjs out",
+    "check:a11y": "node scripts/a11y-audit.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",

@@ -533,10 +533,13 @@
   display: inline-flex;
   padding: 0.32rem 0.7rem;
   border-radius: 999px;
-  background: var(--cs-accent);
-  /* Ink on the accent, not white on it: white at this size is a 3:1 badge, and
-     the label is the one thing on the card that has to be read. */
-  color: #1a1a18;
+  /* The badge sits on a photograph, so it carries its own field rather than
+     trusting the picture behind it: a pill whose ink is picked from the card's
+     accent is 3.24:1 on half the accents this site uses. Near-black with a light
+     label is legible on every card, and the accent stays a decorative edge. */
+  background: #14120f;
+  color: #fffdf7;
+  border-left: 3px solid var(--cs-accent);
   font-size: 0.72rem;
   line-height: 1.25;
   pointer-events: none;

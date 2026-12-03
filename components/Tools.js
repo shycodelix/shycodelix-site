@@ -60,6 +60,7 @@ export default function Tools({ open }) {
   const [panel, setPanel] = useState(null);
   const [note, setNote] = useState("");
   const field = useRef(null);
+  const listRef = useRef(null);
 
   // A workbench remembers what was last on it: three ids, not the tools.
   useEffect(() => {
@@ -103,7 +104,9 @@ export default function Tools({ open }) {
   };
 
   // "/" or Cmd/Ctrl+K reaches the search, and Esc closes a panel — the two keys
-  // the reader's palette and this work index both keep.
+  // the reader's palette and this work index both keep. The list itself moves
+  // with the arrows rather than only with Tab, because a folder of fourteen is
+  // a list to walk, and Tab through fourteen stops is fourteen presses.
   useEffect(() => {
     const onKey = (event) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName || "");
@@ -117,6 +120,22 @@ export default function Tools({ open }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [panel]);
+
+  function walk(event) {
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (!step && event.key !== "Home" && event.key !== "End") return;
+    const buttons = [...(listRef.current?.querySelectorAll("button") || [])];
+    if (!buttons.length) return;
+    const at = buttons.indexOf(document.activeElement);
+    if (at < 0 && event.target === event.currentTarget) return;
+    event.preventDefault();
+    const next = event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? buttons.length - 1
+        : (Math.max(0, at) + step + buttons.length) % buttons.length;
+    buttons[next]?.focus();
+  }
 
   const Panel = panel ? PANELS[panel] : null;
   if (Panel) return <Panel onBack={() => setPanel(null)} />;
@@ -216,7 +235,7 @@ export default function Tools({ open }) {
         </div>
       ) : null}
 
-      <ul className="tools-list">
+      <ul className="tools-list" ref={listRef} onKeyDown={walk} aria-label="Tools">
         {items.map((tool) => (
           <li key={tool.id}>
             <button type="button" className="tools-item" onClick={() => visit(tool.id)}>

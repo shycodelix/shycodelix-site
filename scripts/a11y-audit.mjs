@@ -1,0 +1,149 @@
+/**
+ * Accessibility sweep, with axe-core.
+ *
+ * The contrast sweeps judge colour and the motion contract judges movement;
+ * neither reads the accessibility tree. This one does: landmarks, names,
+ * roles, form labels, heading order, `aria-*` that contradicts what is on
+ * screen — the failures a screen reader meets before a colour does.
+ *
+ * It walks the four surfaces that are their own layout (the reader, the work
+ * index, a case study, the desktop) and then opens the TOOLS window on the
+ * desktop, because a folder of fourteen tools is where a label gets dropped.
+ *
+ * axe-core is not a dependency of this site — it is a check that runs in CI, so
+ * it is installed there and resolved here at run time:
+ *
+ *   npm install --no-save axe-core@4.14.1
+ *   npm run build && node scripts/serve-static.mjs out &
+ *   node scripts/a11y-audit.mjs
+ *
+ * `color-contrast` is switched off deliberately: axe cannot composite text over
+ * a photograph, and this site's reader is most of its text. That rule has three
+ * sweeps of its own and they measure the composited page.
+ *
+ * A `critical` violation fails the run. `serious` ones are printed and counted;
+ * pass `--strict` to fail on those too.
+ */
+import { chromium } from "playwright";
+import { createRequire } from "node:module";
+import { readFile } from "node:fs/promises";
+
+const require = createRequire(import.meta.url);
+const BASE = (process.argv.find((a) => a.startsWith("http")) || "http://127.0.0.1:3001").replace(/\/$/, "");
+const STRICT = process.argv.includes("--strict");
+
+let source;
+try {
+  source = await readFile(require.resolve("axe-core/axe.min.js"), "utf8");
+} catch {
+  console.error(
+    "axe-core is not installed. It is a check rather than something the site ships:\n"
+    + "  npm install --no-save axe-core@4.14.1",
+  );
+  process.exit(1);
+}
+
+const ROUTES = [
+  ["/", "the reader"],
+  ["/work/", "the work index"],
+  ["/work/avante/", "a case study"],
+  ["/os/desktop/", "the desktop"],
+];
+
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
+
+// One audit, as a function the page can call. Returning plain objects keeps
+// the result small enough to cross the bridge without a serialisation cliff.
+const RUN = ([tags]) => window.axe.run(document, {
+  runOnly: { type: "tag", values: tags },
+  rules: { "color-contrast": { enabled: false } },
+}).then((results) => ({
+  violations: results.violations.map((v) => ({
+    id: v.id,
+    impact: v.impact,
+    help: v.help,
+    helpUrl: v.helpUrl,
+    nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")),
+    count: v.nodes.length,
+  })),
+  incomplete: results.incomplete.length,
+  passes: results.passes.length,
+}));
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+
+const consoleErrors = [];
+page.on("pageerror", (error) => consoleErrors.push(error.message));
+page.on("console", (message) => {
+  if (message.type() === "error") consoleErrors.push(message.text());
+});
+
+const failures = [];
+let surfaces = 0;
+let incompleteTotal = 0;
+let passes = 0;
+
+async function audit(where) {
+  await page.addScriptTag({ content: source });
+  const results = await page.evaluate(RUN, [TAGS]);
+  surfaces += 1;
+  incompleteTotal += results.incomplete;
+  passes += results.passes;
+
+  const worst = results.violations.filter((v) => v.impact === "critical" || (STRICT && v.impact === "serious"));
+  failures.push(...worst.map((v) => ({ where, ...v })));
+
+  const serious = results.violations.filter((v) => v.impact === "serious").length;
+  const other = results.violations.length - serious - worst.length;
+  console.log(
+    `  ${where}: ${results.violations.length} violation(s)`
+    + ` (${results.violations.filter((v) => v.impact === "critical").length} critical, ${serious} serious, ${other} moderate/minor)`
+    + `, ${results.incomplete} needing a human, ${results.passes} rules passed`,
+  );
+
+  for (const violation of results.violations) {
+    const mark = violation.impact === "critical" ? "FAIL" : "note";
+    console.log(`    ${mark} [${violation.impact}] ${violation.id} — ${violation.help} (${violation.count} node${violation.count === 1 ? "" : "s"})`);
+    for (const node of violation.nodes) console.log(`         ${node}`);
+  }
+}
+
+for (const [path, name] of ROUTES) {
+  console.log(`\n${name} (${path})`);
+  await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 45000 });
+  await page.waitForTimeout(1400);
+  await audit(name);
+}
+
+// The folder of tools is a window inside the desktop, and the desktop opens it
+// from an icon rather than a route. A desktop that has lost the icon is not an
+// accessibility failure, so a miss is said out loud and skipped.
+console.log("\nthe TOOLS window (/os/desktop/)");
+const icon = page.locator("button, a").filter({ hasText: /^\s*TOOLS\s*$/i }).first();
+if (await icon.count()) {
+  await icon.click({ force: true }).catch(() => {});
+  await page.waitForTimeout(900);
+  await audit("the TOOLS window");
+} else {
+  console.log("  the TOOLS icon was not found on the desktop; skipped");
+}
+
+await browser.close();
+
+console.log(
+  `\n${surfaces} surfaces at 1440px: ${passes} rules passed, ${incompleteTotal} items axe could not judge, `
+  + `${failures.length} failing violation(s)${STRICT ? " (strict: serious counts)" : " (critical counts)"}. `
+  + `${consoleErrors.length} console error(s).`,
+);
+
+if (failures.length) {
+  console.log("\nFailures:");
+  for (const failure of failures) {
+    console.log(`  ${failure.where}: ${failure.id} (${failure.impact}) — ${failure.help}`);
+    for (const node of failure.nodes) console.log(`    ${node}`);
+    console.log(`    ${failure.helpUrl}`);
+  }
+}
+
+process.exit(failures.length ? 1 : 0);
