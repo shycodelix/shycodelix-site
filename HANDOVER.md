@@ -4,9 +4,10 @@
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
 - Implementation commit `ee545f7` (`Harden storage and exported-site checks`), lint fix `fa4a5b6` (`fix: remove unsupported lint suppressions`), routing types `9c6c351` (`feat: type workbench routing contracts`), and build-configuration fix `19dc665` (`fix: isolate typecheck config from Next build`) are pushed to `main`.
-- GitHub Actions is still running for `19dc665`; the Build the export job is 144049653079. No verification pass is claimed yet.
-- The latest `publish_preview` attempt failed in the image build at `node:22-slim` and returned no actionable source error. Do not describe the preview as updated.
-- Manual visual and device QA remains unverified; leave it to the user.
+- The reader motion pass fixed the property fights that read as glitching: the destination beat no longer animates `transform` (it masked what GSAP scrubs), the hero entrance reveals the photograph inside each frame instead of writing the scrub's `y`/`opacity`, and the brand strip no longer transitions a value it retargets every frame. The beat's timing is now one token (`READER_MOTION.kinetic`) published to CSS.
+- Added `npm run check:content` (a build-time check of the content modules: photo paths, share cards, Drive ids, section ids, case-study order), the footer's content stamp, and `GET /api/health` in `sites-static/serve.js`.
+- `check-export` was already failing on `main` before this pass; its 404 detection now understands the folder form, the JavaScript budget measures gzip instead of raw bytes (the unit its own comment describes), and the links page declares its share card again.
+- Manual visual and device QA remains with the user; CI has not yet run for this pass.
 
 ## Completed
 
@@ -22,10 +23,10 @@
 
 ## Verification
 
-- The latest pushed implementation commit is awaiting CI. Gates include lint, strict storage/routing typecheck, seven Node test suites, static export plus `check-export`, contrast sweeps, motion contract, strict accessibility audit and Chromium workbench flows.
-- An earlier build failed because Next interpreted the narrow root typecheck config as a full app TypeScript setup; `19dc665` moves it to `tsconfig.check.json`. The current build must confirm that fix.
-- The latest preview publish failed at the builder image step without an actionable log. No manual visual inspection was performed.
-- After the CI result is available, record its final status and run URL here. If CI fails, read the failed job log, fix the cause, then commit and push the fix.
+- This pass, locally: `npm run lint`, `npm run typecheck`, `npm run check:content`, `npm test`, `npm run build` and `node scripts/check-export.mjs` all pass.
+- The reader was exercised in a browser against the static export: the oversized title's computed transform tracks scroll while the beat runs (`rd-beating` active, `rdKinetic` applying to the section heading), the hero line keeps its own `rhClip` reveal, the strip's transform has no transition, and the console has no errors.
+- Playwright's Chromium cannot launch in this workspace (missing system GLib libraries, and `install-deps` needs root), so the CI motion/contrast/a11y suites were not run here; the browser check above used the chat's cloud browser instead.
+- After the CI result is available, record its final status and run URL here.
 
 ## Follow-up roadmap
 

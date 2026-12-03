@@ -328,3 +328,29 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* ---------- Provenance in the foot ----------
+   The freshness line sits in the footer's own voice: the same mono size and the
+   same soft ink as the links beside it, with one small dot for the eye. It is
+   one line that wraps rather than a chip, so it never competes with the name. */
+.page.rd .rd-freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  color: var(--rd-text-soft);
+  font-family: var(--font-grotesk), var(--font-micro), monospace;
+  font-size: 0.78rem;
+}
+.page.rd .rd-freshness i {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+.page.rd .rd-freshness time {
+  border-bottom: 1px dotted currentColor;
+  color: var(--rd-text);
+}

@@ -238,6 +238,30 @@ function assetPathFor(pathname) {
   return leaf.includes(".") ? pathname : pathname + "/index.html";
 }
 
+/* GET /api/health — the deployed surface answering for itself.
+   A static export carries no route handlers, so the export's health check lives
+   with the one piece of server code it does ship. It asks its own ASSETS binding
+   for the two files every visit needs, so "ok" means this deployment can serve
+   the site, not that a string was hard-coded. `no-store` comes from json(), so a
+   monitor never reads a cached verdict. */
+async function health(env, request) {
+  const [home, sitemap] = await Promise.all([
+    fetchAsset(env, request, "/index.html"),
+    fetchAsset(env, request, "/sitemap.xml"),
+  ]);
+  const ok = home.ok && sitemap.ok;
+  return json(
+    {
+      status: ok ? "ok" : "degraded",
+      site: "shycodelix",
+      build: "static-export",
+      checks: { home: home.status, sitemap: sitemap.status },
+      checkedAt: new Date().toISOString(),
+    },
+    ok ? 200 : 503
+  );
+}
+
 async function fetchAsset(env, request, pathname) {
   const url = new URL(request.url);
   return env.ASSETS.fetch(
@@ -256,6 +280,11 @@ export default {
     if (pathname === "/api/shell") {
       if (request.method === "POST") return shell(request, env);
       return json({ error: "Method not allowed." }, 405, { allow: "POST" });
+    }
+
+    if (pathname === "/api/health") {
+      if (request.method === "GET" || request.method === "HEAD") return health(env, request);
+      return json({ error: "Method not allowed." }, 405, { allow: "GET, HEAD" });
     }
 
     // A static export carries no redirects, so the one route next.config.js

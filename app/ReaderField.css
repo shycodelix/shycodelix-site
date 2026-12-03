@@ -93,11 +93,16 @@
 }
 
 /* ---------- Brand strip: the marquee leans with the scroll ---------- */
+/* No transition here. ReaderTicker retargets these two properties on every
+   animation frame, and a 140ms transition can never finish on a value that
+   moves each frame: it chases the pointer instead of following it, which reads
+   as the strip smearing and lagging behind the page. The drift is already
+   eased in pointerDrift, once for every consumer, so the CSS has nothing left
+   to smooth. */
 .page.rd .rd-strip {
   display: flex;
   width: max-content;
   transform: translate3d(var(--rd-strip-x, 0px), 0, 0) skewX(var(--rd-strip-skew, 0deg));
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
 }
 .page.rd .rd-ticker:hover .rd-track {
@@ -174,9 +179,6 @@
   }
   .page.rd[data-rd-motion="full"] .reveal {
     transition: opacity 0.6s var(--d), transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d);
-  }
-  .page.rd[data-rd-motion="full"] .rd-strip {
-    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 

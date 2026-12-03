@@ -18,6 +18,7 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
 
 const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
@@ -123,7 +124,9 @@ for (const page of pages) {
   if (descriptions.length !== 1 || !attribute(descriptions[0] || "", "content").trim()) {
     metadataIssues.push("one non-empty meta description");
   }
-  const isNotFound = /(?:^|\/)(?:404|not-found)\.html$/i.test(at);
+  // `trailingSlash: true` writes the not-found route as 404/index.html as well
+  // as 404.html; both are the same page and neither carries a canonical.
+  const isNotFound = /(?:^|\/)(?:404|not-found)(?:\/index)?\.html$/i.test(at);
   if (!isNotFound) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));
@@ -228,8 +231,11 @@ if (existsSync(sitemapFile)) {
 // A page's first-load JavaScript is what its own HTML asks the browser to fetch
 // before it can paint: every chunk it names, once. That is the number the
 // build's report prints, summed from the export instead of trusted from a log
-// nobody keeps. The budget is the reader's measured 196 kB with room to grow;
-// the ceiling is what no page should ever reach by accident.
+// nobody keeps. It is measured compressed, because that is what the browser
+// downloads and what the build report counts; summing the raw files compared
+// two different units and flagged every page the moment that was noticed.
+// The budget is the reader's measured 196 kB with room to grow; the ceiling is
+// what no page should ever reach by accident.
 const SCRIPT = /<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
 const BUDGET = 280 * 1024;
 const CEILING = 700 * 1024;
@@ -243,7 +249,7 @@ for (const page of pages) {
     seen.add(ref);
     const file = join(ROOT, ref);
     if (!existsSync(file)) continue;
-    total += (await stat(file)).size;
+    total += gzipSync(await readFile(file), { level: 9 }).length;
   }
   weights.push({ page: page.slice(ROOT.length + 1), total });
 }

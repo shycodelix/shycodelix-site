@@ -33,6 +33,33 @@ try {
   });
   check("the reader's field canvas is drawn", field);
 
+  // The oversized section titles are a scrubbed GSAP `x`. A CSS animation that
+  // animated `transform` with a fill mode outranks that inline style and pinned
+  // the title at its start — the reader's most visible glitch. This reads the
+  // computed transform at two destinations, so a title that stops tracking the
+  // scroll fails the push instead of waiting to be noticed.
+  const titleX = () =>
+    reader.evaluate(() => {
+      const el = document.querySelector(".rd-motion-title-text");
+      if (!el) return null;
+      const value = getComputedStyle(el).transform;
+      if (!value || value === "none") return 0;
+      const parts = value.match(/matrix(?:3d)?\(([^)]+)\)/)?.[1]?.split(",").map(Number);
+      if (!parts) return null;
+      return parts.length === 6 ? parts[4] : parts[12];
+    });
+  await reader.evaluate(() => window.__rdScrollTo?.("work"));
+  await reader.waitForTimeout(1200);
+  const titleStart = await titleX();
+  await reader.evaluate(() => window.__rdScrollTo?.("lab"));
+  await reader.waitForTimeout(2600);
+  const titleEnd = await titleX();
+  check(
+    "the oversized title tracks the scroll",
+    typeof titleStart === "number" && typeof titleEnd === "number" && Math.abs(titleEnd - titleStart) > 4,
+    `at work:${titleStart} at lab:${titleEnd}`
+  );
+
   // robots.txt and sitemap.xml are the two files a crawler reads before any
   // page, and neither is a page the sweeps ever open.
   const robots = await api.get("/robots.txt");

@@ -33,6 +33,7 @@ import ReaderMotionTitle from "../components/ReaderMotionTitle";
 import MotionSprites from "../components/MotionSprites";
 import ReaderStatement from "../components/ReaderStatement";
 import ReaderFooterMark from "../components/ReaderFooterMark";
+import Freshness from "../components/Freshness";
 import { READER_TABS, sectionIndex, sectionLabel } from "../components/readerTabs";
 import Wordmark from "../components/Wordmark";
 import "./v2-reader.css";
@@ -490,6 +491,10 @@ export default function Profile() {
       <footer className="rd-foot">
         <p>Gamer tag: {profile.tag} · reader mode of shycodelix OS</p>
         <p><Link href="/links">Links</Link> · <Link href="/os">My room</Link> · <a href={profile.source} target="_blank" rel="noreferrer">Konect</a></p>
+        {/* Provenance, not decoration: the stamp is the newest content file's
+            mtime, so this says when the record last changed rather than when
+            the page was built. */}
+        <Freshness />
         {/* Decorative: the name is already the document heading. */}
         <ReaderFooterMark />
       </footer>

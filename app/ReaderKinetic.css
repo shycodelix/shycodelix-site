@@ -7,27 +7,35 @@
    restart the same animation rather than define a second one.
    ========================================================================== */
 
+/* Clip only. GSAP's scrubbed timelines own `transform` on the section headings
+   and on the oversized marquee titles, and a CSS animation outranks an inline
+   style for as long as its fill mode holds — which was forever with `both`.
+   That is what made the marquee snap back to its start and the heading jump out
+   of its scroll offset on every beat. A mask is the whole beat anyway, so the
+   headings keep their one owner for transform. */
 @keyframes rdKinetic {
   from {
     clip-path: inset(0 0 100% 0);
-    transform: translateY(0.55em);
   }
   to {
     clip-path: inset(0 0 0 0);
-    transform: none;
   }
 }
 
+/* The hero is not beaten. Its headline has a one-shot line reveal (rhClip) and
+   its identification row arrives with the page; a beat fired on the first frame
+   replaced that reveal, and every later beat replayed it. The beat is for the
+   sections a destination change moves to, which are below the fold. */
 .page.rd.rd-beating .rd-sec > h2,
 .page.rd.rd-beating .rd-motion-title-text,
 .page.rd.rd-beating .rd-work-filter,
 .page.rd.rd-beating .rd-case-index > li,
 .page.rd.rd-beating .rd-cap-row,
 .page.rd.rd-beating .rd-lab-links > a,
-.page.rd.rd-beating .rd-contact-lead,
-.page.rd.rd-beating .rd-hero-copy .rh-line,
-.page.rd.rd-beating .rd-hero-ident {
-  animation: rdKinetic 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.page.rd.rd-beating .rd-contact-lead {
+  /* ReaderKinetic writes these from READER_MOTION.kinetic; the fallbacks are
+     the same numbers, for the frame before the effect runs. */
+  animation: rdKinetic var(--rd-beat-duration, 620ms) var(--rd-beat-ease, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
 }
 
 /* The stagger is the rhythm: the heading lands, then the records under it. */
@@ -160,7 +168,7 @@
 }
 
 .page.rd.rd-beating .rd-sec {
-  animation: rdSectionWipe 760ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: rdSectionWipe var(--rd-beat-wipe, 760ms) cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* The plate under the rail lands first and the rest follow it down the page, so
