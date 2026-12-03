@@ -148,7 +148,7 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 
 `.github/workflows/ci.yml` runs for code pushes, pull requests and manual dispatch, in five jobs (docs-only and `trends/` pushes do not cancel a code run):
 
-- **Build the export** — `npm ci`, lint, incremental strict typecheck for validated storage contracts, seven Node test suites, then `npm run build` and `scripts/check-export.mjs`. The seven Node test suites cover the static worker, terminal ask service, work index, workbench routing and colour math, browser-independent utility logic, share-card registry, and persistence schemas. The export check validates assets and links, one `<h1>` per page, structured data, metadata, contrast support and JavaScript budgets. The export is uploaded as an artifact (3 days).
+- **Build the export** — `npm ci`, lint, incremental strict typecheck for validated storage and workbench-routing contracts, seven Node test suites, then `npm run build` and `scripts/check-export.mjs`. The seven Node test suites cover the static worker, terminal ask service, work index, workbench routing and colour math, browser-independent utility logic, share-card registry, and persistence schemas. The export check validates assets and links, one `<h1>` per page, structured data, metadata, contrast support and JavaScript budgets. The export is uploaded as an artifact (3 days).
 - **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs`, installs Playwright's Chromium, and runs the contrast audits for the default and higher-contrast surfaces, zone text and captions.
 - **Motion contract** — with `reducedMotion: "reduce"`, checks the reader's motion contract and the desktop's reduced-motion behavior, overlays and focus return, the recycle-bin flow, and accessible names.
 - **Accessibility** — installs axe-core in CI only, serves the same export, and checks landmarks, names, roles and labels at 320, 375, 768, 1024 and 1440px; serious and critical violations fail.
@@ -166,7 +166,7 @@ npm run check:export
 npm run check:contrast
 ```
 
-`npm run lint` uses the pinned ESLint CLI with the repository's core-rule config; `npm run typecheck` checks the JSDoc-typed storage boundary in strict mode. The sweeps use a local Chrome if this machine has one (`CHROME_PATH` overrides the path), else the Chromium `npx playwright install chromium` puts in place. The workbench browser suite also needs Chromium and the export served at `127.0.0.1:3001`; run `node scripts/workbench-browser.mjs` against that server.
+`npm run lint` uses the pinned ESLint CLI with the repository's core-rule config; `npm run typecheck` checks the JSDoc-typed storage and workbench-routing boundaries in strict mode. The sweeps use a local Chrome if this machine has one (`CHROME_PATH` overrides the path), else the Chromium `npx playwright install chromium` puts in place. The workbench browser suite also needs Chromium and the export served at `127.0.0.1:3001`; run `node scripts/workbench-browser.mjs` against that server.
 
 
 
