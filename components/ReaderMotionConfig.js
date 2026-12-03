@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { READER_MOTION } from "./readerMotion";
 
 /* ---------------------------------------------------------------------------
    Reader motion is never reduced.
@@ -25,14 +26,17 @@ export default function ReaderMotionConfig() {
   useEffect(() => {
     const root = document.querySelector(".page.rd");
     if (!root) return;
-    root.setAttribute("data-rd-motion", "full");
+    // The policy is a token, not a hard-coded attribute: `never` here is what
+    // "Reader Mode does not honour reduced motion" means in practice.
+    const flag = READER_MOTION.reducedMotion === "never" ? "full" : "auto";
+    root.setAttribute("data-rd-motion", flag);
 
     // The mode curtain lives in the root layout, outside .page.rd, and the
     // reader shares case-study.css with the standalone work index. The document
     // root carries the same flag so both can keep their reduced-motion
     // fallbacks off the reader without losing them on every other surface.
     const html = document.documentElement;
-    html.setAttribute("data-rd-motion", "full");
+    html.setAttribute("data-rd-motion", flag);
 
     gsap.registerPlugin(ScrollTrigger);
     let frame = 0;

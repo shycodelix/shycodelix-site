@@ -30,6 +30,7 @@ import ReaderScrollChoreo from "../components/ReaderScrollChoreo";
 import ReaderSectionScrub from "../components/ReaderSectionScrub";
 import ReaderHeroMotion from "../components/ReaderHeroMotion";
 import ReaderMotionTitle from "../components/ReaderMotionTitle";
+import MotionSprites from "../components/MotionSprites";
 import ReaderStatement from "../components/ReaderStatement";
 import ReaderFooterMark from "../components/ReaderFooterMark";
 import { READER_TABS, sectionIndex, sectionLabel } from "../components/readerTabs";
@@ -47,6 +48,7 @@ import "./ReaderPolish.css";
 import "./ReaderKinetic.css";
 import "./ReaderPalette.css";
 import "./ReaderRuler.css";
+import "./ReaderSprites.css";
 import "./LabMonitor.css";
 import { profile, lookingFor, capabilities, roles, achievements, experience, photos, avante, avanteMail, sensitivity, sensitivityNote, gear, valorant } from "./data";
 import { clips } from "./videos";
@@ -432,6 +434,9 @@ export default function Profile() {
         <h2 className="sr-only">Lab</h2>
         <ReaderMotionTitle text="lab" />
         <div className="rd-col">
+          {/* The lab's own field: pixels driven by the 03 record in
+              components/readerMotion.js, not a second copy of the hero's canvas. */}
+          <MotionSprites section="lab" className="rd-motion-strip" />
           <p className="rd-lab-copy">
             A hands-on side of the portfolio: stream scenes, a talking model, live chat and an aim trainer in a working creator room. The monitor opens its own Windows XP-style desktop.
           </p>

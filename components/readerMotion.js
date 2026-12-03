@@ -1,4 +1,13 @@
+/**
+ * The reader's motion tokens, in one place.
+ *
+ * `reducedMotion` is the reader's contract: Reader Mode does not honour the OS
+ * request to flatten itself, because the page is the motion. Everything else
+ * on the site keeps its own fallbacks. ReaderMotionConfig reads this value
+ * rather than repeating it, so the promise is one line to change.
+ */
 export const READER_MOTION = {
+  reducedMotion: "never",
   navigation: {
     aboutScroll: 1.6,
   },
@@ -55,3 +64,42 @@ export const READER_MOTION = {
     blockDuration: 0.45,
   },
 };
+
+
+/* ---------------------------------------------------------------------------
+   The three destinations, with the motion and the pixel field each one owns.
+
+   This is the single config the numbered sections are built from: `01 work`,
+   `02 about`, `03 lab` are numbered here and nowhere else, and each carries the
+   colours and the rhythm its canvas draws with. A new section is a record in
+   this object, not a component.
+   --------------------------------------------------------------------------- */
+
+export const READER_SECTION_MOTION = {
+  work: {
+    id: "work",
+    index: "01",
+    label: "work",
+    hint: "selected work",
+    field: { accent: "#ff4a00", mote: "#ff8a5c", dust: "#5a3524", density: 24, speed: 0.7, beat: 260 },
+  },
+  about: {
+    id: "about",
+    index: "02",
+    label: "about",
+    hint: "the record",
+    field: { accent: "#2f6fae", mote: "#9fc4e8", dust: "#2b3a4a", density: 28, speed: 0.55, beat: 220 },
+  },
+  lab: {
+    id: "lab",
+    index: "03",
+    label: "lab",
+    hint: "the lab",
+    field: { accent: "#3fbf7f", mote: "#8ef7b0", dust: "#24402f", density: 34, speed: 1, beat: 180 },
+  },
+};
+
+/** The motion a section draws with, falling back to the first destination. */
+export function motionForSection(id) {
+  return READER_SECTION_MOTION[id] || READER_SECTION_MOTION.work;
+}

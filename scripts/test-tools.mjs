@@ -166,18 +166,31 @@ test("a paste is routed to the tool that reads it", () => {
 });
 
 test("a drop is routed by what it is, and says so when it is neither", () => {
-  assert.equal(routePayload({ files: [{ type: "image/png" }] }).id, "raster");
+  assert.equal(routePayload({ files: [{ type: "image/png" }] }).id, "imagelab");
   assert.equal(routePayload({ files: [{ type: "text/plain" }] }).id, "studio");
   assert.equal(routePayload({ files: [{ type: "application/json" }] }).id, "studio");
-  const audio = routePayload({ files: [{ type: "audio/wav" }] });
-  assert.equal(audio.id, null);
-  assert.match(audio.label, /next tools/);
+  assert.equal(routePayload({ files: [{ type: "audio/wav" }] }).id, "medialab");
+  assert.equal(routePayload({ files: [{ type: "video/mp4" }] }).id, "medialab");
+  assert.equal(routePayload({ files: [{ type: "application/pdf" }] }).id, "pdflab");
+  const other = routePayload({ files: [{ type: "application/zip" }] });
+  assert.equal(other.id, null);
+  assert.match(other.label, /not one the folder reads yet/);
 });
 
 test("a workflow is a name a visitor reads and a chain they can guess", () => {
-  assert.equal(WORKFLOWS.length, 3);
+  assert.equal(WORKFLOWS.length, 5);
   for (const [id, name, note] of WORKFLOWS) {
     assert.match(id, /^workflow-[a-z]+$/);
     assert.ok(name.length > 10 && note.length > 10, `${id} says what it does`);
+  }
+});
+
+test("every panel a tool promises is one the workbench can mount", () => {
+  const PANEL_IDS = ["atlas", "raster", "studio", "imagelab", "medialab", "devlab", "letters", "pdflab"];
+  for (const tool of TOOLS.filter((item) => item.panel)) {
+    assert.ok(PANEL_IDS.includes(tool.id), `${tool.id} has a panel component`);
+  }
+  for (const id of PANEL_IDS) {
+    assert.ok(TOOLS.some((tool) => tool.id === id && tool.panel), `${id} is in the registry`);
   }
 });

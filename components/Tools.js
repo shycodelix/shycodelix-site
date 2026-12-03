@@ -5,12 +5,18 @@ import { icons } from "../app/sprites";
 import ToolPalette from "./ToolPalette";
 import ToolRaster from "./ToolRaster";
 import ToolStudio from "./ToolStudio";
+import ToolImageLab from "./ToolImageLab";
+import ToolMediaLab from "./ToolMediaLab";
+import ToolDevLab from "./ToolDevLab";
+import ToolLetters from "./ToolLetters";
+import ToolPdfLab from "./ToolPdfLab";
+import { unlock } from "./achievements";
 import { GROUPS, TOOLS, WORKFLOWS, luckyTool, routePayload, searchTools } from "../lib/tools";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — the workbench
 
-   A folder of tools rather than a list to scroll: one search, seven categories,
+   A folder of tools rather than a list to scroll: one search, eight categories,
    a lucky button and a surface that reads what is dropped on it or pasted into
    it and opens the tool for it. A panel opens inside this window; the eight
    tools that had a window of their own keep it.
@@ -20,15 +26,27 @@ import { GROUPS, TOOLS, WORKFLOWS, luckyTool, routePayload, searchTools } from "
    (GAMES/, MEMES/), so nothing in here is a fake dialog, a prank or a screamer.
    --------------------------------------------------------------------------- */
 
-const PANELS = { atlas: ToolPalette, raster: ToolRaster, studio: ToolStudio };
+const PANELS = {
+  atlas: ToolPalette,
+  raster: ToolRaster,
+  studio: ToolStudio,
+  imagelab: ToolImageLab,
+  medialab: ToolMediaLab,
+  devlab: ToolDevLab,
+  letters: ToolLetters,
+  pdflab: ToolPdfLab,
+};
 
-const ART = { Colour: "star", Images: "monitor", Text: "doc", Media: "player", Dev: "gear", Workflows: "gear" };
+const ART = { Colour: "star", Images: "monitor", Text: "doc", Media: "player", Dev: "gear", PDF: "doc", Workflows: "gear" };
 
 const CHAINS = {
   "workflow-dither": () => "raster",
   "workflow-palette": () => "atlas",
   "workflow-type": () => "studio",
+  "workflow-strip": () => "imagelab",
+  "workflow-frame": () => "medialab",
 };
+
 
 const RECENT_KEY = "shycodelix.tools.v1";
 
@@ -62,8 +80,10 @@ export default function Tools({ open }) {
       try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch {}
       return next;
     });
-    if (tool.panel && PANELS[id]) setPanel(id);
-    else open(id);
+    if (tool.panel && PANELS[id]) {
+      unlock("tools");
+      setPanel(id);
+    } else open(id);
   };
 
   // Smart drop and paste: the folder reads what it is given and opens the tool
@@ -72,7 +92,7 @@ export default function Tools({ open }) {
   const route = (payload) => {
     const routed = routePayload(payload);
     if (!routed) {
-      setNote("Nothing to read in that. Try a colour, JSON, a timecode or an image.");
+      setNote("Nothing to read in that. Try a colour, JSON, a timecode, an image, audio, video or a PDF.");
       return;
     }
     setNote(routed.label);
@@ -107,9 +127,9 @@ export default function Tools({ open }) {
       </div>
 
       <p className="tools-copy">
-        Useful on a Tuesday, and only useful: a colour, an image, a type scale
-        and a clock. Everything runs in this tab — nothing is sent, nothing is
-        saved when the window closes, and there is no account.
+        A colour, an image, a waveform, a cipher and a page. Everything runs in
+        this tab — nothing is sent, nothing is saved when the window closes, and
+        there is no account.
       </p>
 
       <div
@@ -128,7 +148,7 @@ export default function Tools({ open }) {
         }}
       >
         <b>Smart drop and paste</b>
-        <span>Drop an image, or paste a colour, JSON, a timecode or a URL. The folder opens the tool for it.</span>
+        <span>Drop an image, a sound, a video or a PDF, or paste a colour, JSON, a timecode or a URL. The folder opens the tool for it.</span>
       </div>
 
       <div className="wb-row">

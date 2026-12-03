@@ -1,0 +1,232 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { bytes as humanBytes } from "../lib/nerd";
+import { imagesToPdf, pdfInfo } from "../lib/pdf";
+import { saveBlob } from "../lib/save";
+
+/* ---------------------------------------------------------------------------
+   TOOLS/ — PAGES.PDF
+
+   Two directions and no upload. A stack of local images becomes one PDF, with
+   each picture fitted to its own page; a PDF somebody already has is read for
+   its version and its page count.
+
+   The writer is in `lib/pdf.js`: it embeds each picture as the JPEG it already
+   is, so nothing is re-compressed twice and no library is needed to write the
+   four objects a page is.
+   --------------------------------------------------------------------------- */
+
+const TABS = ["Images to PDF", "Inspect"];
+
+const SIZES = [
+  ["a4", "A4 · 210 × 297 mm"],
+  ["letter", "Letter · 8.5 × 11 in"],
+  ["fit", "The picture's own size"],
+];
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const element = new Image();
+    element.onload = () => resolve(element);
+    element.onerror = () => reject(new Error("That image could not be decoded."));
+    element.src = url;
+  });
+}
+
+export default function ToolPdfLab({ onBack }) {
+  const [tab, setTab] = useState("Images to PDF");
+  const [pages, setPages] = useState([]);
+  const [size, setSize] = useState("a4");
+  const [margin, setMargin] = useState("24");
+  const [busy, setBusy] = useState(false);
+  const [built, setBuilt] = useState(null);
+  const [info, setInfo] = useState(null);
+  const [note, setNote] = useState("");
+
+  const picker = useRef(null);
+  const reader = useRef(null);
+  const urls = useRef([]);
+
+  // Unmount, not every render: the pages in the stack are the same objects the
+  // new array carries over, so a dependency on `pages` would revoke the
+  // thumbnails that are still on screen.
+  useEffect(() => () => {
+    urls.current.forEach((value) => URL.revokeObjectURL(value));
+  }, []);
+
+  async function add(event) {
+    const chosen = [...(event.target.files || [])].filter((file) => file.type.startsWith("image/"));
+    if (!chosen.length) {
+      setNote("Those are not images. A PDF is made of pictures here.");
+      return;
+    }
+    try {
+      const made = [];
+      for (const file of chosen) {
+        const url = URL.createObjectURL(file);
+        urls.current.push(url);
+        const element = await loadImage(url);
+        made.push({ id: `${file.name}-${file.size}-${made.length}`, name: file.name, url, w: element.naturalWidth, h: element.naturalHeight, bytes: file.size });
+      }
+      setPages((current) => [...current, ...made]);
+      setBuilt(null);
+      setNote(`${made.length} page${made.length === 1 ? "" : "s"} added. ${pages.length + made.length} in the stack.`);
+    } catch (error) {
+      setNote(String(error?.message || error));
+    }
+  }
+
+  async function build() {
+    if (!pages.length) {
+      setNote("Add at least one picture first.");
+      return;
+    }
+    setBusy(true);
+    setNote("Laying the pages out…");
+    try {
+      const drawn = [];
+      for (const page of pages) {
+        const element = await loadImage(page.url);
+        const scale = Math.min(1, 2000 / Math.max(element.naturalWidth, element.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(element.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(element.naturalHeight * scale));
+        const context = canvas.getContext("2d");
+        // A JPEG has no alpha, so a transparent PNG would otherwise come out
+        // black on the page: the white goes on first.
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(element, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+        if (!blob) throw new Error("The browser would not encode that page.");
+        drawn.push({ width: canvas.width, height: canvas.height, data: new Uint8Array(await blob.arrayBuffer()) });
+      }
+      const bytesOut = imagesToPdf(drawn, { size, margin: Number(margin) || 0 });
+      const blob = new Blob([bytesOut], { type: "application/pdf" });
+      setBuilt({ blob, bytes: blob.size, count: drawn.length, first: drawn[0] });
+      setNote(`${drawn.length} page${drawn.length === 1 ? "" : "s"} · ${humanBytes(blob.size)} · written in this tab`);
+    } catch (error) {
+      setNote(String(error?.message || error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function inspect(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const found = pdfInfo(bytes);
+      setInfo({ ...found, name: file.name });
+      setNote(`${found.pages} page object${found.pages === 1 ? "" : "s"} found in ${file.name}.`);
+    } catch (error) {
+      setInfo(null);
+      setNote(String(error?.message || error));
+    }
+  }
+
+  return (
+    <div className="wb">
+      <div className="wb-head">
+        <button type="button" className="px-btn" onClick={onBack}>← Folders</button>
+        <b>PAGES.PDF</b>
+        <span>nothing leaves this tab</span>
+      </div>
+
+      <div className="wb-row" role="group" aria-label="PDF tabs">
+        {TABS.map((name) => (
+          <button key={name} type="button" className="px-btn" aria-pressed={tab === name} onClick={() => setTab(name)}>
+            {name}
+          </button>
+        ))}
+      </div>
+
+      {tab === "Images to PDF" && (
+        <>
+          <div className="wb-row">
+            <button type="button" className="px-btn" onClick={() => picker.current?.click()}>Add images</button>
+            <input ref={picker} type="file" accept="image/*" multiple className="wb-hidden" onChange={add} aria-label="Add local images" />
+            {pages.length > 0 && <button type="button" className="px-btn" onClick={() => setPages([])}>Clear the stack</button>}
+          </div>
+
+          {pages.length > 0 && (
+            <ul className="wb-thumbs">
+              {pages.map((page) => (
+                <li key={page.id}>
+                  <img src={page.url} alt={page.name} />
+                  <code>{page.w}×{page.h}</code>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="wb-grid2">
+            <div>
+              <label className="tool-label" htmlFor="pf-size">Page</label>
+              <select id="pf-size" className="tool-input" value={size} onChange={(event) => setSize(event.target.value)}>
+                {SIZES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="tool-label" htmlFor="pf-margin">Margin, in points {size === "fit" ? "(ignored)" : ""}</label>
+              <input id="pf-margin" className="tool-input" value={margin} onChange={(event) => setMargin(event.target.value)} inputMode="numeric" />
+            </div>
+          </div>
+
+          <div className="wb-row">
+            <button type="button" className="px-btn" onClick={build} disabled={busy}>
+              {busy ? "Building…" : "Build the PDF"}
+            </button>
+            {built && (
+              <button type="button" className="px-btn" onClick={() => saveBlob(built.blob, "workbench.pdf")}>
+                Download · {humanBytes(built.bytes)}
+              </button>
+            )}
+          </div>
+
+          {built && (
+            <dl className="wb-kv">
+              <div><dt>Pages</dt><dd>{built.count}</dd></div>
+              <div><dt>First page</dt><dd>{built.first.width} × {built.first.height}</dd></div>
+              <div><dt>File</dt><dd>{humanBytes(built.bytes)}</dd></div>
+            </dl>
+          )}
+
+          <p className="wb-note">
+            Each picture is re-encoded once at up to 2000 pixels, then embedded as the JPEG it
+            became. A4 and Letter fit the picture inside the margin; the last option makes the
+            page the picture's own size.
+          </p>
+        </>
+      )}
+
+      {tab === "Inspect" && (
+        <>
+          <div className="wb-row">
+            <button type="button" className="px-btn" onClick={() => reader.current?.click()}>Choose a PDF</button>
+            <input ref={reader} type="file" accept="application/pdf,.pdf" className="wb-hidden" onChange={inspect} aria-label="Choose a local PDF" />
+          </div>
+          {info ? (
+            <dl className="wb-kv">
+              <div><dt>File</dt><dd>{info.name}</dd></div>
+              <div><dt>Version</dt><dd>{info.version}</dd></div>
+              <div><dt>Pages</dt><dd>{info.pages}</dd></div>
+              <div><dt>Declared count</dt><dd>{info.count}</dd></div>
+              <div><dt>Encrypted</dt><dd>{info.encrypted ? "yes" : "no"}</dd></div>
+              <div><dt>Size</dt><dd>{humanBytes(info.size)}</dd></div>
+            </dl>
+          ) : (
+            <p className="wb-note">A page count is read from the file's own page objects. Nothing is rendered and nothing is uploaded.</p>
+          )}
+          <p className="wb-note">
+            A count is a header's claim until the pages are rendered, so an encrypted or repaired
+            file can disagree with itself. Both numbers are shown when they do.
+          </p>
+        </>
+      )}
+
+      {note && <p className="wb-note" role="status">{note}</p>}
+    </div>
+  );
+}

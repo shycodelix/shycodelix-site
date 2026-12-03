@@ -1,0 +1,23 @@
+/* ---------------------------------------------------------------------------
+   The 03 field.
+   A strip of pixels above the lab's copy, drawn by `components/MotionSprites.js`
+   from the section's own record in `readerMotion.js`. It is decorative, so it
+   is hidden from assistive technology and has no text of its own.
+   --------------------------------------------------------------------------- */
+
+.rd-motion-strip {
+  display: block;
+  width: 100%;
+  height: 5.5rem;
+  margin: 0 0 1.1rem;
+  border: 1px solid currentColor;
+  background: #0b0912;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 640px) {
+  .rd-motion-strip {
+    height: 4rem;
+    margin-bottom: 0.8rem;
+  }
+}
