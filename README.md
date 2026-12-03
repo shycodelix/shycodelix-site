@@ -96,7 +96,8 @@ npm run dev     # http://localhost:3000
 npm test        # seven Node test suites
 npm run lint
 npm run typecheck
-npm run build
+npm run build   # prebuild writes public/content.json (generated, not committed)
+npm run verify  # lint, types, content, tests, build and the export check in one go
 ```
 
 Next.js 15 (App Router). Fonts: Press Start 2P, Silkscreen, Archivo, DM Sans, Outfit. No UI dependencies, no CSS framework — one global stylesheet plus the route-scoped reader one. Lenis is mounted only on the reader.
@@ -238,3 +239,10 @@ Two measurement rules the audit needs, and both are about not believing a number
 - **The export checks its pages and pictures.** `scripts/check-export.mjs` resolves every `<img src>` and `srcset` candidate, validates titles, descriptions, canonicals, Open Graph and Twitter metadata, fails a case study that lost its `BreadcrumbList` beside its `Article`, and reads the built stylesheets for `prefers-contrast: more` — a promise a rebuild can drop without any page changing.
 - **A date is when the copy changed.** `next.config.mjs` reads the newest mtime of `app/data.js`, `app/videos.js`, `app/reader.js` and `app/work/case-studies.js` at build time and inlines it as `CONTENT_STAMP`, which every study's `dateModified` uses.
 - **The colour forms are tested one at a time.** `HEX`/`RGB`, `HSL`, `OKLCH` and `CMYK` are four tests rather than one, so a rounding difference names the form it is in instead of the whole family.
+
+## Motion ownership, and how a change is checked
+
+- **One owner per property.** GSAP's scrubbed timelines own `transform` on the section headings and the oversized marquee titles. Anything else that wants to move something animates a property GSAP is not writing — the destination beat is a `clip-path` mask, the hero entrance reveals the photograph inside each frame, and the brand strip transitions nothing it retargets every frame. A CSS animation outranks an inline style for as long as its fill mode holds, so a keyframe that writes `transform` pins the scrub at its start; that was the reader's worst glitch, and it is invisible in a diff. `scripts/check-export.mjs` reads the built sheets and fails when `rdKinetic`, `rdSectionWipe` or `rdBrandIn` names a transform.
+- **One number, one place.** Every duration, stagger and easing the reader uses is a token in `components/readerMotion.js`. `ReaderKinetic` publishes the beat's timing onto the page root as custom properties so the CSS and the JS throttle cannot drift apart; `ReaderHero`'s type shuffle and `LabMonitor`'s three clocks read their own blocks from the same file.
+- **Late and lazy by default.** The lab's canvas is a split chunk, fetched when the lab is within a screen and a half; the lab monitor's clocks only run while the card is on screen; the desktop's screen saver parks on a hidden tab and draws one frame under reduced motion; the headline shuffle paints at 30fps rather than at the display's rate.
+- **`npm run verify`** is the whole gate in one command: lint, typecheck, `check:content`, the suites, the build (which writes `public/content.json`) and `check:export`. The export check now holds each route to its own JavaScript budget (`280 kB` for the reader, `360 kB` default, `460 kB` for the desktop, all compressed), requires a skip target and a breadcrumb trail on every page below the root, and validates the per-route share cards.

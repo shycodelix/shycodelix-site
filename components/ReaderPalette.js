@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TOTAL, foundCount, unlock } from "./achievementStore";
+import { pushEscape } from "./escStack";
 import { READER_TABS } from "./readerTabs";
 
 /* ---------------------------------------------------------------------------
@@ -88,20 +89,22 @@ export default function ReaderPalette() {
   useEffect(() => {
     const onKey = (event) => {
       const combo = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
-      if (combo) {
-        event.preventDefault();
-        if (open) close();
-        else openPalette();
-        return;
-      }
-      if (event.key === "Escape" && open) {
-        event.preventDefault();
-        close();
-      }
+      if (!combo) return;
+      event.preventDefault();
+      if (open) close();
+      else openPalette();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [close, open, openPalette]);
+
+  // Escape closes the palette and only the palette: the key goes to the layer on
+  // top of the stack, so opening this over the HUD and pressing Escape does not
+  // close both at once.
+  useEffect(() => {
+    if (!open) return undefined;
+    return pushEscape(() => close());
+  }, [close, open]);
 
   useEffect(() => {
     const openEvent = () => openPalette();
@@ -145,6 +148,7 @@ export default function ReaderPalette() {
       const target = READER_TABS.find((tab) => tab.id === here);
       list.push({
         id: "resume",
+        group: "Where you stopped",
         label: "Back to where you stopped",
         hint: target ? target.hint : here,
         run: () => jump(here),
@@ -153,6 +157,7 @@ export default function ReaderPalette() {
       // they are reading is the one they mean.
       list.push({
         id: "here-link",
+        group: "Where you stopped",
         label: "Copy a link to this section",
         hint: `#${here}`,
         run: () => {
@@ -164,11 +169,12 @@ export default function ReaderPalette() {
       });
     }
     SECTIONS.forEach(([id, label]) => {
-      list.push({ id: `go-${id}`, label, hint: "Jump to section", run: () => jump(id) });
+      list.push({ id: `go-${id}`, group: "Jump to", label, hint: "Jump to section", run: () => jump(id) });
     });
     SURFACES.forEach(([key, label]) => {
       list.push({
         id: `theme-${key}`,
+        group: "Reading surface",
         label: `${label} surface`,
         hint: display.theme === key ? "Current" : "Reading surface",
         run: () => apply({ theme: key }),
@@ -177,6 +183,7 @@ export default function ReaderPalette() {
     SIZES.forEach(([key, label]) => {
       list.push({
         id: `size-${key}`,
+        group: "Text size",
         label: `${label} text`,
         hint: display.size === key ? "Current" : "Text size",
         run: () => apply({ size: key }),
@@ -184,18 +191,21 @@ export default function ReaderPalette() {
     });
     list.push({
       id: "field",
+      group: "Display",
       label: display.field === "quiet" ? "Full background field" : "Quiet background field",
       hint: "Animated ground",
       run: () => apply({ field: display.field === "quiet" ? "full" : "quiet" }),
     });
     list.push({
       id: "sound",
+      group: "Display",
       label: display.sound ? "Interface sound off" : "Interface sound on",
       hint: "Ticks on the controls",
       run: () => apply({ sound: !display.sound }),
     });
     list.push({
       id: "ruler",
+      group: "Display",
       label: display.ruler ? "Reading ruler off" : "Reading ruler on",
       hint: "A line under the pointer",
       run: () => apply({ ruler: !display.ruler }),
@@ -203,6 +213,7 @@ export default function ReaderPalette() {
     ELSEWHERE.forEach(([href, label]) => {
       list.push({
         id: `elsewhere-${href}`,
+        group: "Elsewhere",
         label,
         hint: href,
         run: () => router.push(href),
@@ -212,6 +223,7 @@ export default function ReaderPalette() {
     // jumping: the other is a clipboard.
     list.push({
       id: "share",
+      group: "Clipboard",
       label: "Copy a link to this page",
       hint: "Clipboard",
       run: () => {
@@ -235,6 +247,17 @@ export default function ReaderPalette() {
   }, [here, query, display, router]);
 
   const index = Math.min(active, Math.max(0, items.length - 1));
+
+  // The list is long enough that a flat run of rows reads as one category. The
+  // group heads are drawn between runs of the same `group`, and because they are
+  // list items rather than buttons the arrow keys still step only through the
+  // things that can be run.
+  const groups = [];
+  items.forEach((item, i) => {
+    const last = groups[groups.length - 1];
+    if (!last || last.name !== item.group) groups.push({ name: item.group, rows: [] });
+    groups[groups.length - 1].rows.push([i, item]);
+  });
 
   // How many have been found, read once per opening. The
   // desktop is the only other place that lists them, so without this a reader
@@ -285,18 +308,23 @@ export default function ReaderPalette() {
           spellCheck="false"
         />
         <ul className="rd-palette-list" ref={list}>
-          {items.map((item, i) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                data-active={i === index ? "true" : "false"}
-                onPointerEnter={() => setActive(i)}
-                onClick={() => run(item)}
-              >
-                <span>{item.label}</span>
-                <em>{item.hint}</em>
-              </button>
-            </li>
+          {groups.map((group) => (
+            <Fragment key={group.name}>
+              <li className="rd-palette-group" aria-hidden="true">{group.name}</li>
+              {group.rows.map(([i, item]) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    data-active={i === index ? "true" : "false"}
+                    onPointerEnter={() => setActive(i)}
+                    onClick={() => run(item)}
+                  >
+                    <span>{item.label}</span>
+                    <em>{item.hint}</em>
+                  </button>
+                </li>
+              ))}
+            </Fragment>
           ))}
           {!items.length && <li className="rd-palette-empty">Nothing matches “{query}”.</li>}
         </ul>

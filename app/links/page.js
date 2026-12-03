@@ -17,13 +17,13 @@ export const metadata = {
     url: "/links",
     siteName: "shycodelix",
     type: "website",
-    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "shycodelix — links" }],
+    images: [{ url: "/og/links.png", width: 1200, height: 630, alt: "shycodelix — every link in one place" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Links — shycodelix",
     description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
-    images: ["/opengraph-image.png"],
+    images: ["/og/links.png"],
   },
 };
 

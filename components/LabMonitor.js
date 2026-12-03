@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { READER_MOTION } from "./readerMotion";
 
 /* ---------------------------------------------------------------------------
    THE MONITOR, IN THE LAB
@@ -30,32 +31,55 @@ const CHAT = [
   ["gg_no_re", "aim trainer high score attempt"],
 ];
 
+const LAB = READER_MOTION.lab;
+
 export default function LabMonitor() {
   const [scene, setScene] = useState(0);
   const [chat, setChat] = useState(0);
   const [talking, setTalking] = useState(false);
+  const host = useRef(null);
+  // The card is the last thing in the reader, so its clocks start when it comes
+  // near the viewport and stop when it leaves: a monitor nobody is looking at
+  // should not be advancing scenes on a phone.
+  const [live, setLive] = useState(false);
 
-  // Three clocks, and none of them run while the tab is hidden: a monitor nobody
-  // is looking at should not be redrawing itself on a phone.
   useEffect(() => {
+    const element = host.current;
+    if (!element) return undefined;
+    if (!("IntersectionObserver" in window)) {
+      setLive(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setLive(entry.isIntersecting),
+      { rootMargin: `${LAB.nearPx}px` }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // Three clocks, and none of them run while the card is off screen or the tab
+  // is hidden: a monitor nobody is looking at should not be redrawing itself.
+  useEffect(() => {
+    if (!live) return undefined;
     let voice = 0;
     const cut = window.setInterval(() => {
       if (document.hidden) return;
       setScene((i) => (i + 1) % SCENES.length);
-    }, 5200);
+    }, LAB.sceneMs);
     const talk = window.setInterval(() => {
       if (document.hidden) return;
       setChat((i) => (i + 1) % CHAT.length);
       setTalking(true);
       clearTimeout(voice);
-      voice = window.setTimeout(() => setTalking(false), 1400);
-    }, 3400);
+      voice = window.setTimeout(() => setTalking(false), LAB.talkMs);
+    }, LAB.chatMs);
     return () => {
       clearInterval(cut);
       clearInterval(talk);
       clearTimeout(voice);
     };
-  }, []);
+  }, [live]);
 
   const now = SCENES[scene];
   const line = CHAT[chat];
@@ -63,6 +87,7 @@ export default function LabMonitor() {
   return (
     <div
       className="rd-lab-monitor"
+      ref={host}
       role="group"
       aria-label="The creator room's monitor, previewed live"
     >

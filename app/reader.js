@@ -18,6 +18,7 @@ import ReaderDisciplines from "../components/ReaderDisciplines";
 import ReaderMotionConfig from "../components/ReaderMotionConfig";
 import ReaderKinetic from "../components/ReaderKinetic";
 import ReaderPalette from "../components/ReaderPalette";
+import ReaderAnnouncer from "../components/ReaderAnnouncer";
 import LabMonitor from "../components/LabMonitor";
 import PrintDate from "../components/PrintDate";
 import ReaderSfx from "../components/ReaderSfx";
@@ -30,7 +31,7 @@ import ReaderScrollChoreo from "../components/ReaderScrollChoreo";
 import ReaderSectionScrub from "../components/ReaderSectionScrub";
 import ReaderHeroMotion from "../components/ReaderHeroMotion";
 import ReaderMotionTitle from "../components/ReaderMotionTitle";
-import MotionSprites from "../components/MotionSprites";
+import ReaderLabField from "../components/ReaderLabField";
 import ReaderStatement from "../components/ReaderStatement";
 import ReaderFooterMark from "../components/ReaderFooterMark";
 import Freshness from "../components/Freshness";
@@ -123,6 +124,7 @@ export default function Profile() {
       <ReaderKinetic />
       <ReaderSfx />
       <ReaderPalette />
+      <ReaderAnnouncer />
       <h1 className="sr-only">shycodelix — operations, production, content</h1>
 
       {/* The rail is hidden on paper, so the printed CV states its index here
@@ -437,7 +439,7 @@ export default function Profile() {
         <div className="rd-col">
           {/* The lab's own field: pixels driven by the 03 record in
               components/readerMotion.js, not a second copy of the hero's canvas. */}
-          <MotionSprites section="lab" className="rd-motion-strip" />
+          <ReaderLabField section="lab" className="rd-motion-strip" />
           <p className="rd-lab-copy">
             A hands-on side of the portfolio: stream scenes, a talking model, live chat and an aim trainer in a working creator room. The monitor opens its own Windows XP-style desktop.
           </p>

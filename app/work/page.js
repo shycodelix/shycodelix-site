@@ -23,6 +23,16 @@ const list = {
   })),
 };
 
+// The index is one stop from the reader, and says so the way every study does.
+const breadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
+    { "@type": "ListItem", position: 2, name: "Work", item: "https://shy-jble.freemilk.app/work" },
+  ],
+};
+
 export const metadata = {
   title: "Work",
   description,
@@ -43,6 +53,7 @@ export default function Page() {
   return (
     <div id="content" data-skip-target tabIndex={-1} className="cs">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(list) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
       <div className="cs-wrap">
         <nav className="cs-top" aria-label="Work">
           <Link className="cs-back" href="/">

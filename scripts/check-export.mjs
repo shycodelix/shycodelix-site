@@ -97,6 +97,7 @@ const doubleHeadings = new Map();
 const missingStructured = new Map();
 const missingImages = new Map();
 const badMetadata = new Map();
+const missingSkip = new Map();
 
 for (const page of pages) {
   const html = await readFile(page, "utf8");
@@ -194,15 +195,23 @@ for (const page of pages) {
     }
   }
 
-  // Every case study page carries its Article structured data, and the trail a
-  // crawler follows beside it; a page that lost one is a page read as prose.
-  if (
-    at.startsWith("work/") &&
-    at !== "work/index.html" &&
-    !at.includes("/opengraph-image")
-  ) {
-    if (!html.includes("application/ld+json")) missingStructured.set(at, "application/ld+json");
-    else if (!html.includes("BreadcrumbList")) missingStructured.set(at, "BreadcrumbList");
+  // Every page below the root is a stop on a trail, and every case study is an
+  // article: a crawler reads the trail from the page, not from the rail. A page
+  // that lost one is a page read as prose.
+  const deep = !isNotFound && at !== "index.html" && !at.includes("/opengraph-image");
+  if (deep) {
+    if (at.startsWith("work/") && at !== "work/index.html" && !html.includes("application/ld+json")) {
+      missingStructured.set(at, "application/ld+json");
+    } else if (!html.includes("BreadcrumbList")) {
+      missingStructured.set(at, "BreadcrumbList");
+    }
+  }
+
+  // The skip link points at `/`'s `#content`, and every surface has to carry
+  // that target for the first tab stop to land anywhere. A page missing it is a
+  // keyboard visitor tabbing through the whole nav.
+  if (!isNotFound && (!/data-skip-target/.test(html) || !/id="content"/.test(html))) {
+    missingSkip.set(at, !/id="content"/.test(html) ? "id=\"content\"" : "data-skip-target");
   }
 }
 
@@ -237,8 +246,19 @@ if (existsSync(sitemapFile)) {
 // The budget is the reader's measured 196 kB with room to grow; the ceiling is
 // what no page should ever reach by accident.
 const SCRIPT = /<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
-const BUDGET = 280 * 1024;
-const CEILING = 700 * 1024;
+// Per route, not one number for the whole site. The reader is the page every
+// visitor loads, so it is held tightest; the room and the desktop are game and
+// window stacks and get the room they need. A route that is not listed gets the
+// default, so a new page is measured the day it appears instead of never.
+const BUDGETS = {
+  "index.html": 280,
+  "work/index.html": 360,
+  "links/index.html": 300,
+  "os/index.html": 420,
+  "os/desktop/index.html": 460,
+};
+const DEFAULT_BUDGET = 360;
+const CEILING = 700;
 const weights = [];
 for (const page of pages) {
   const html = await readFile(page, "utf8");
@@ -253,9 +273,12 @@ for (const page of pages) {
   }
   weights.push({ page: page.slice(ROOT.length + 1), total });
 }
+const budgetOf = (page) => Math.min(BUDGETS[page] || DEFAULT_BUDGET, CEILING);
 weights.sort((a, b) => b.total - a.total);
 const heaviest = weights[0];
-const overBudget = weights.filter((entry) => entry.total > CEILING || (entry.page === "index.html" && entry.total > BUDGET));
+const overBudget = weights
+  .filter((entry) => entry.total > budgetOf(entry.page) * 1024)
+  .map((entry) => ({ ...entry, budget: budgetOf(entry.page) }));
 
 // More contrast on request is a promise the sheets make, and a `@media
 // (prefers-contrast: more)` block that a rebuild dropped is invisible until a
@@ -270,8 +293,42 @@ const declared = async () => {
 };
 const moreContrast = await declared();
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badMetadata.size && !overBudget.length && moreContrast) {
-  console.log(`${pages.length} pages: chunks, links, pictures and sitemap entries resolve; page metadata is present; headings and case-study data are valid; contrast and JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB).`);
+// The reader's beat is a mask, never a transform. GSAP owns transform on the
+// scrubbed headings and the oversized marquee titles, and a CSS animation
+// outranks an inline style for as long as its fill mode holds. Three keyframes
+// share elements with that scrub; none of them may name transform (or
+// translate/rotate/scale). This is the check for the glitch nobody can see in a
+// diff: it reads the built sheets, not the source.
+const SCRUBBED = ["rdKinetic", "rdSectionWipe", "rdBrandIn"];
+function keyframeBody(css, name) {
+  const at = css.indexOf(`@keyframes ${name}`);
+  if (at < 0) return null;
+  const open = css.indexOf("{", at);
+  let depth = 0;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === "{") depth += 1;
+    else if (css[i] === "}") {
+      depth -= 1;
+      if (!depth) return css.slice(open + 1, i);
+    }
+  }
+  return css.slice(open + 1);
+}
+const ownership = [];
+{
+  let all = "";
+  for (const file of await cssFiles(ROOT)) all += await readFile(file, "utf8");
+  for (const name of SCRUBBED) {
+    const body = keyframeBody(all, name);
+    if (body === null) ownership.push(`@keyframes ${name} is not in the built sheets`);
+    else if (/(^|[\s;{])(?:transform|translate|rotate|scale)\s*:/.test(body)) {
+      ownership.push(`@keyframes ${name} writes a transform, which the scrub owns`);
+    }
+  }
+}
+
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && moreContrast) {
+  console.log(`${pages.length} pages: chunks, links, pictures and sitemap entries resolve; page metadata, breadcrumbs and skip targets are present; headings and case-study data are valid; the beat keyframes leave transform alone; contrast and the per-route JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB of ${budgetOf(heaviest.page)} kB).`);
   process.exit(0);
 }
 
@@ -318,10 +375,22 @@ if (!moreContrast) {
   console.error("No stylesheet in the export answers prefers-contrast: more, so a visitor who asked for it gets nothing.");
 }
 
+if (missingSkip.size) {
+  console.error("These pages have no skip target, so the first tab stop goes nowhere:");
+  for (const [page, what] of missingSkip) console.error(`  ${page}: missing ${what}`);
+}
+
+if (ownership.length) {
+  console.error("The reader's beat keyframes must leave transform to the scroll:");
+  for (const problem of ownership) console.error(`  ${problem}`);
+}
+
 if (overBudget.length) {
-  console.error(`These pages ship more first-load JavaScript than the budget allows (${Math.round(BUDGET / 1024)} kB for the reader, ${Math.round(CEILING / 1024)} kB for any page):`);
-  for (const entry of overBudget) console.error(`  ${entry.page}: ${Math.round(entry.total / 1024)} kB`);
-  console.error(`  the heaviest page is ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB`);
+  console.error("These pages ship more first-load JavaScript than their own budget allows:");
+  for (const entry of overBudget) {
+    console.error(`  ${entry.page}: ${Math.round(entry.total / 1024)} kB, budget ${entry.budget} kB`);
+  }
+  console.error(`  the heaviest page is ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB of ${budgetOf(heaviest.page)} kB`);
 }
 
 process.exit(1);

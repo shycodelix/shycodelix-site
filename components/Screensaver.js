@@ -124,8 +124,14 @@ export default function Screensaver({ mode = "stars", onExit }) {
       }));
     }
 
+    // Under reduced motion the saver draws its first frame and parks: the joke
+    // is the window, not the movement. A hidden tab parks it for the same
+    // reason — no one is looking at the screen it is animating for.
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     const draw = (now) => {
-      raf = requestAnimationFrame(draw);
+      if (!reduce) raf = requestAnimationFrame(draw);
+      if (document.hidden) return;
       const dt = Math.min((now - last) / 1000, 0.05) || 0.016;
       last = now;
 

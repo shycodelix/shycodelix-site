@@ -245,9 +245,10 @@ function assetPathFor(pathname) {
    the site, not that a string was hard-coded. `no-store` comes from json(), so a
    monitor never reads a cached verdict. */
 async function health(env, request) {
-  const [home, sitemap] = await Promise.all([
+  const [home, sitemap, snapshot] = await Promise.all([
     fetchAsset(env, request, "/index.html"),
     fetchAsset(env, request, "/sitemap.xml"),
+    fetchAsset(env, request, "/content.json"),
   ]);
   const ok = home.ok && sitemap.ok;
   return json(
@@ -256,6 +257,11 @@ async function health(env, request) {
       site: "shycodelix",
       build: "static-export",
       checks: { home: home.status, sitemap: sitemap.status },
+      // The generated archive snapshot (`scripts/content-feed.mjs`) is reported,
+      // not required: an export built before the feed existed still serves every
+      // page, and a health check that fails on an optional file is one a monitor
+      // learns to ignore. A deployment is only current when both are present.
+      snapshot: snapshot.ok ? "present" : "missing",
       checkedAt: new Date().toISOString(),
     },
     ok ? 200 : 503

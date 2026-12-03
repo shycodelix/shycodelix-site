@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import LiveMonitor from "./LiveMonitor";
+import { pushEscape } from "./escStack";
 import RigExploded from "./RigExploded";
 import Wordmark from "./Wordmark";
 import CopyButton from "./CopyButton";
@@ -359,14 +360,8 @@ export default function CreatorRoom() {
   // returns focus to the control that opened it. It only runs while a panel is
   // open, so it never touches the skip link or the rest of the page.
   useEffect(() => {
-    if (!pick) return;
-    const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      closePick();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    if (!pick) return undefined;
+    return pushEscape(() => closePick());
   }, [pick]);
 
   const props = [

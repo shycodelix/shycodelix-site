@@ -98,6 +98,18 @@
 }
 .rd-palette-list button[data-active="true"] em { color: var(--rd-text); }
 
+/* The group head is a label, not a row: it is not a button, so the arrow keys
+   step past it and it is hidden from the list's option count. */
+.rd-palette-group {
+  padding: 0.55rem 0.7rem 0.2rem;
+  color: var(--rd-ink-soft);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.rd-palette-list li + .rd-palette-group { padding-top: 0.7rem; }
+
 .rd-palette-empty {
   padding: 0.8rem 0.7rem;
   color: var(--rd-ink-soft);

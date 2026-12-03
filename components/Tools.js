@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Sprite from "./Sprite";
 import { icons } from "../app/sprites";
 import ToolPalette from "./ToolPalette";
+import { pushEscape } from "./escStack";
 import ToolRaster from "./ToolRaster";
 import ToolStudio from "./ToolStudio";
 import ToolImageLab from "./ToolImageLab";
@@ -145,10 +146,16 @@ export default function Tools({ open }) {
         event.preventDefault();
         field.current?.focus();
       }
-      if (event.key === "Escape" && panel) setPanel(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // A panel takes the top of the Escape stack, so a key press closes the panel
+  // and nothing behind it.
+  useEffect(() => {
+    if (!panel) return undefined;
+    return pushEscape(() => setPanel(null));
   }, [panel]);
 
   function walk(event) {

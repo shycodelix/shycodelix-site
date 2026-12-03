@@ -14,24 +14,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { registerHooks } from "node:module";
-
-// The content modules are written for the bundler, so they import each other
-// without extensions (`../videos`). Node's ESM resolver is stricter, and rather
-// than keep a second import style in the repository for the sake of a check,
-// this resolves the bundler's form the way the bundler does.
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try {
-      return nextResolve(specifier, context);
-    } catch (error) {
-      if (specifier.startsWith(".") && !/\.[cm]?[jt]s$/.test(specifier)) {
-        return nextResolve(`${specifier}.js`, context);
-      }
-      throw error;
-    }
-  },
-});
+// Resolves the bundler's extensionless imports; shared with scripts/content-feed.mjs.
+import "./import-shim.mjs";
 
 const { profile, achievements, photos, experience, avante } = await import("../app/data.js");
 const { clips } = await import("../app/videos.js");

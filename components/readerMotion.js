@@ -17,6 +17,10 @@ export const READER_MOTION = {
   },
   hero: {
     pointer: { duration: 0.6, ease: "power3.out", perspective: 1300, tiltX: 3, tiltY: 4 },
+    /* The headline's one-shot type shuffle. `fps` is a cap, not a target: the
+       glyphs settle at `stepMs`, and painting that at the display's rate was a
+       full re-render of the hero headline on every frame for no visible gain. */
+    type: { stepMs: 15, glyphMs: 40, fps: 30 },
     // The entrance reveals the photograph inside each frame, not the frame: the
     // scrub below owns every frame's transform and opacity, and two tweens on
     // the same property is a visible fight, not a flourish.
@@ -76,6 +80,15 @@ export const READER_MOTION = {
     durationMs: 620,
     wipeMs: 760,
     ease: "cubic-bezier(0.16, 1, 0.3, 1)",
+  },
+  /* The lab monitor's three clocks: the scene cut, the chat line, and how long
+     the model keeps talking after one. LabMonitor runs them only while the card
+     is on screen, so these are the whole schedule rather than a hint. */
+  lab: {
+    sceneMs: 5200,
+    chatMs: 3400,
+    talkMs: 1400,
+    nearPx: 300,
   },
 };
 

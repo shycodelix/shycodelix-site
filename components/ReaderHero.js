@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { READER_MOTION } from "./readerMotion";
 
 const KIN = "cubic-bezier(0.16, 1, 0.3, 1)";
 
@@ -37,16 +38,18 @@ function parseHeadline(raw) {
 }
 
 // Stand-in glyphs for the one-shot type shuffle. Each character settles at its
-// own 15ms mark; until then it shows one of these instead of itself.
+// own mark (`READER_MOTION.hero.type.stepMs`); until then it shows one of these
+// instead of itself.
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=/<>";
-const STEP_MS = 15;
+const TYPE = READER_MOTION.hero.type;
+const STEP_MS = TYPE.stepMs;
 
 function scramble(text, start, tick) {
   let out = "";
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (tick >= (start + i) * STEP_MS || !/[A-Za-z0-9]/.test(ch)) out += ch;
-    else out += GLYPHS[(Math.floor(tick / 40) * 31 + (start + i) * 17) % GLYPHS.length];
+    else out += GLYPHS[(Math.floor(tick / TYPE.glyphMs) * 31 + (start + i) * 17) % GLYPHS.length];
   }
   return out;
 }
@@ -101,6 +104,8 @@ export default function ReaderHero({ headline, subtitle, byline }) {
     const total = segments.flat().reduce((n, s) => n + (s.t === "inline" ? 0 : s.v.length), 0);
     const end = total * STEP_MS;
     const t0 = performance.now();
+    const frameMs = 1000 / Math.max(1, TYPE.fps);
+    let painted = -frameMs;
     let raf;
     const loop = (now) => {
       const e = now - t0;
@@ -108,7 +113,12 @@ export default function ReaderHero({ headline, subtitle, byline }) {
         setTick(null);
         return;
       }
-      setTick(e);
+      // A texture, not a frame meter: the shuffle used to re-render the whole
+      // headline at the display's refresh rate to settle a glyph every 15ms.
+      if (e - painted >= frameMs) {
+        painted = e;
+        setTick(e);
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);

@@ -21,6 +21,8 @@ const PAGES = new Map([
   ["/index.html", "<h1>home</h1>"],
   ["/os/index.html", "<h1>lab</h1>"],
   ["/os/desktop/index.html", "<h1>desktop</h1>"],
+  ["/sitemap.xml", "<urlset></urlset>"],
+  ["/content.json", '{"site":"shycodelix"}'],
 ]);
 
 const env = {
@@ -57,6 +59,40 @@ test("the shell endpoint answers only a POST", async () => {
   const res = await call("/api/shell");
   assert.equal(res.status, 405);
   assert.equal(res.headers.get("allow"), "POST");
+});
+
+test("health answers from the files it can actually serve", async () => {
+  const res = await call("/api/health");
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.status, "ok");
+  assert.deepEqual(body.checks, { home: 200, sitemap: 200 });
+  assert.equal(body.snapshot, "present");
+  // A monitor must never read a cached verdict.
+  assert.match(res.headers.get("cache-control"), /no-store/);
+});
+
+test("health is degraded when the export cannot answer for itself", async () => {
+  const broken = { ASSETS: { fetch: async (request) => {
+    const path = new URL(request.url).pathname;
+    return path === "/index.html"
+      ? new Response("<h1>home</h1>", { status: 200 })
+      : new Response("Not found", { status: 404 });
+  } } };
+  const res = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/health"), broken);
+  assert.equal(res.status, 503);
+  const body = await res.json();
+  assert.equal(body.status, "degraded");
+  assert.equal(body.checks.sitemap, 404);
+  assert.equal(body.snapshot, "missing");
+});
+
+test("health answers HEAD and refuses anything else", async () => {
+  const head = await call("/api/health", { method: "HEAD" });
+  assert.equal(head.status, 200);
+  const post = await call("/api/health", { method: "POST" });
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get("allow"), "GET, HEAD");
 });
 
 test("a route is served whether or not it ends in a slash", async () => {
