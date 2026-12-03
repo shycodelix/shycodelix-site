@@ -7,6 +7,18 @@ export const metadata = {
   title: "Links",
   description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
   alternates: { canonical: "/links" },
+  openGraph: {
+    title: "Links — shycodelix",
+    description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
+    url: "/links",
+    siteName: "shycodelix",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Links — shycodelix",
+    description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
+  },
 };
 
 const ext = { target: "_blank", rel: "noreferrer" };

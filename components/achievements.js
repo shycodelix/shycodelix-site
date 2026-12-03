@@ -9,6 +9,8 @@
    import it, and so a secret found in one place shows up in the other.
    --------------------------------------------------------------------------- */
 
+import { readStoredJson, writeStoredJson } from "../lib/storage";
+
 const KEY = "shycodelix.achievements.v1";
 
 const DEFS = [
@@ -53,17 +55,18 @@ const WINDOW_FOR = {
   toolgen: "tools",
 };
 
+const isAchievementRecord = (value) => value !== null
+  && typeof value === "object"
+  && !Array.isArray(value)
+  && Object.entries(value).every(([id, at]) => DEFS.some((def) => def.id === id)
+    && typeof at === "string" && Number.isFinite(Date.parse(at)));
+
 const listeners = new Set();
 let state = null;
 
 function read() {
   if (state) return state;
-  try {
-    const stored = JSON.parse(localStorage.getItem(KEY) || "{}");
-    state = stored && typeof stored === "object" ? stored : {};
-  } catch {
-    state = {};
-  }
+  state = readStoredJson(KEY, {}, isAchievementRecord);
   return state;
 }
 
@@ -92,9 +95,7 @@ export function unlock(id) {
   const found = read();
   if (found[id]) return;
   found[id] = new Date().toISOString();
-  try {
-    localStorage.setItem(KEY, JSON.stringify(found));
-  } catch {}
+  writeStoredJson(KEY, found, isAchievementRecord);
   listeners.forEach((fn) => fn(def));
 }
 

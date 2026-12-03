@@ -47,6 +47,17 @@ function targetsOf(href) {
   return [join(ROOT, path, "index.html"), join(ROOT, `${path}.html`), join(ROOT, path)];
 }
 
+function pagePath(file) {
+  if (file === "index.html") return "/";
+  const path = file.replace(/\/index\.html$/, "").replace(/\.html$/, "");
+  return `/${path}`.replace(/\/{2,}/g, "/");
+}
+
+function normalizedPath(path) {
+  const clean = `/${path.split("/").filter(Boolean).join("/")}`;
+  return clean || "/";
+}
+
 async function htmlFiles(dir) {
   const out = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -115,20 +126,48 @@ for (const page of pages) {
   const isNotFound = /(?:^|\/)(?:404|not-found)\.html$/i.test(at);
   if (!isNotFound) {
     const canonicals = tagsFor(html, "rel", "canonical");
+    const expected = normalizedPath(pagePath(at));
     if (canonicals.length !== 1) metadataIssues.push("one canonical link");
     else {
       try {
         const canonical = new URL(attribute(canonicals[0], "href"));
         if (canonical.protocol !== "https:" || canonical.host !== new URL(CANONICAL_HOST).host) {
           metadataIssues.push(`canonical on ${CANONICAL_HOST}`);
+        } else if (normalizedPath(canonical.pathname) !== expected || canonical.search || canonical.hash) {
+          metadataIssues.push(`canonical path ${expected}`);
         }
       } catch {
         metadataIssues.push("an absolute HTTPS canonical link");
       }
     }
-    for (const [name, value] of [["property", "og:title"], ["property", "og:description"], ["property", "og:url"], ["name", "twitter:card"]]) {
+    for (const [name, value] of [
+      ["property", "og:title"], ["property", "og:description"], ["property", "og:url"], ["property", "og:image"],
+      ["name", "twitter:card"], ["name", "twitter:title"], ["name", "twitter:description"], ["name", "twitter:image"],
+    ]) {
       const matches = tagsFor(html, name, value);
       if (matches.length !== 1 || !attribute(matches[0] || "", "content").trim()) metadataIssues.push(`one non-empty ${value}`);
+      if (value === "og:url" && matches.length === 1) {
+        try {
+          const shared = new URL(attribute(matches[0], "content"));
+          if (shared.protocol !== "https:" || shared.host !== new URL(CANONICAL_HOST).host || normalizedPath(shared.pathname) !== expected) {
+            metadataIssues.push(`Open Graph URL path ${expected}`);
+          }
+        } catch {
+          metadataIssues.push("an absolute HTTPS Open Graph URL");
+        }
+      }
+      if (["og:image", "twitter:image"].includes(value) && matches.length === 1) {
+        try {
+          const image = new URL(attribute(matches[0], "content"), CANONICAL_HOST);
+          if (image.protocol !== "https:") metadataIssues.push(`HTTPS ${value}`);
+          else if (image.host === new URL(CANONICAL_HOST).host && !existsSync(join(ROOT, image.pathname.replace(/^\//, "")))) {
+            if (!missingImages.has(at)) missingImages.set(at, []);
+            missingImages.get(at).push(`${value}: ${image.pathname}`);
+          }
+        } catch {
+          metadataIssues.push(`valid ${value} URL`);
+        }
+      }
     }
   }
   if (metadataIssues.length) badMetadata.set(at, metadataIssues);

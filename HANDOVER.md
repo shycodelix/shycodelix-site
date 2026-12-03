@@ -1,38 +1,37 @@
 # Handover
 
-## Current state
+## Current checkpoint
 
-This note replaces the old handover status, which described CI failures and roadmap items that have since changed. The workbench roadmap is implemented in the working tree but is not yet verified in GitHub Actions.
+- Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
+- The pushed base is `259a478` (`Add local workbench media and handoff flows`). Its CI failed the ASCII brightness/transparency test; the brightness mapping is corrected in the current working tree and still needs CI verification.
+- Current work is uncommitted. `publish_preview` was attempted once; the image build failed at `node:22-slim` without an actionable build log. Do not describe the current preview as updated.
+- Manual visual and device QA has not been done. Do not inspect the preview unless asked.
 
-- Repository: `shycodelix-site`; branch `main`; remote `origin` is `https://github.com/shycodelix/shycodelix-site`.
-- Base commit: `6b9a47b` (`fix: align CI with the current tool set`). Current changes are uncommitted and have not been pushed.
-- The base commit's latest CI failed the JSON-position test (85 passed, 1 failed); current edits add a fallback scanner and exact line/column coverage, still awaiting CI.
-- `publish_preview` succeeded for the current site changes at `https://shy-jble--preview.freemilk.app`. It is a build result, not visual or functional QA.
-- Leave visual and manual functional QA to the user; do not repeatedly inspect the preview.
+## Completed in this working tree
 
-## Implemented in this working tree
+- Local file selection/drop, validation and feedback; paste and file handoff across text, JSON, colour, URL, timecode, image, audio, video and PDF tools.
+- Image workflows include verified AVIF output and ASCII-art generation. Audio trim exports WAV; supported browsers can trim/mute video with preview, download and stream cleanup. Source files remain unchanged.
+- Fixed ASCII brightness ordering and transparent-pixel whitespace output; browser-independent tests cover the regression.
+- Added guarded JSON storage helpers for recent tools, desktop layout and achievements, with tests for malformed, unavailable and throwing storage.
+- Added a strict TypeScript check scoped to the JSDoc storage boundary and a pinned ESLint CLI/core-rule config without adding a site runtime dependency.
+- Expanded CI checks for exported canonical/Open Graph/Twitter metadata and local social images; added route-specific metadata for Links and Desktop.
+- Accessibility CI audits reader, work index, case study, desktop and TOOLS at 320, 375, 768, 1024 and 1440px, including reflow, serious/critical axe findings and browser console errors.
+- Browser coverage exercises paste/file handoff and generated image/audio/video fixtures. No external service or uploaded test media is used.
 
-- Shared `components/FileDrop.js` for local picker/drop handling, supported-type checks, size/count limits, rejection feedback, and touch-appropriate copy.
-- Smart paste/file handoff in `components/Tools.js`, `components/Desktop.js`, `components/ToolJson.js`, `components/ToolCodeLab.js`, `components/ToolStudio.js`, `components/ToolImageLab.js`, `components/ToolMediaLab.js`, and `components/ToolPdfLab.js`.
-- MIME and extension fallback routing in `lib/tools.js`; paste routes cover colour, JSON, URL, timecode and plain text. File routes cover images, audio, video, PDF and text, including common formats with empty or generic MIME types.
-- Image workflow updates in `components/ToolImageLab.js`: AVIF encoder verification, ASCII-art output, image handoff and shared file picker. Shared pickers and MIME fallback also reach `components/ToolImage.js`, `components/ToolPalette.js`, `components/ToolRaster.js` and `components/ToolPdfLab.js`.
-- Video trim/mute export in `components/ToolMediaLab.js` using browser `captureStream` and `MediaRecorder` where supported; includes bounds checks, progress/stop, preview/download and failure feedback.
-- `lib/nerd.js` adds `asciiArt` and a JSON error-position fallback; `scripts/test-nerd.mjs` and `scripts/test-tools.mjs` cover these utilities and routing.
-- `scripts/workbench-browser.mjs` exercises pasted JSON/colour/URL/timecode/text, text/PDF/image/audio/video file handoff, ASCII output, audio trim and muted video export with generated fixtures. `.github/workflows/ci.yml` now runs it as the fifth CI job.
-- `scripts/check-export.mjs` checks page title/description, canonical host, Open Graph and Twitter metadata in the export.
-- `README.md` describes the current workbench and CI. This file is an updated checkpoint; replace its pending verification with the final CI result and commit once checks pass.
+## Verification and release
 
-## Verification and next actions
+- The last pushed commit's failed test was `ASCII art follows pixel brightness and treats transparency as white` (86 passed, 1 failed). The corrected mapping and all other current edits are unverified until pushed CI completes.
+- Workflow gates: lint, strict storage typecheck, seven Node test suites, static export plus `check-export`, contrast sweeps, motion contract, strict accessibility audit and Chromium workbench flows.
+- Commit and push the reviewed implementation to run GitHub Actions. Read failed job logs and fix failures before reporting a pass. Record the successful commit and CI URL here after all required jobs pass.
+- Preview publish did not succeed; the image builder returned only a generic `node:22-slim` failure. CI is the useful next build signal. Manual QA remains for the user.
 
-1. Commit and push the current implementation so GitHub Actions can run it. This is necessary because the repository has no local test/build runner in this environment.
-2. Check the pushed commit with `github_checks`. The workflow runs six Node test suites, the static export build and metadata checks, contrast sweeps, motion contract, accessibility audit and the new workbench browser flows.
-3. If any check fails, read its log, fix the cause, commit and push the fix, then check that run. Do not claim tests passed until all required jobs pass.
-4. After checks pass, replace this pending status with the tested commit and run URL, then make and push a docs-only handover update. CI ignores markdown-only pushes.
-5. Do not publish or inspect the preview again unless a code fix requires a new build; visual/functional QA remains with the user.
+## Follow-up roadmap
 
-## Constraints
+- Manual QA: desktop and touch devices, especially paste/file permissions, local media conversion, and video codec/capture support across browsers.
+- Type coverage: extend beyond `lib/storage.js` incrementally where the JS boundaries have stable contracts; avoid a wholesale migration.
+- Resilience: add targeted tests for storage migration and quota/privacy-mode cases if future persistence features expand.
+- Accessibility and SEO: resolve any issues the strict CI audits surface; review search/social previews on the live host after deployment.
 
-- Keep the existing Next.js static-export stack. No runtime dependency or API key was added; `axe-core@4.14.1` remains installed only in CI using `npm install --no-save`.
-- Browser video encoding varies by browser. The source is never changed, and unsupported capture/encoding reports a user-facing error.
-- There is no `DESIGN.md`, lint script or typecheck script. TypeScript migration, linting and typechecking were not part of this work.
-- Commit and push were requested if checks pass; never commit secrets. The work should remain uncommitted until the verification/push sequence is completed.
+## Scope
+
+The existing JavaScript Next.js static-export stack is retained. TypeScript is limited to checking the storage boundary; ESLint is invoked as a pinned CLI, and `axe-core` remains CI-only. No secrets or runtime service dependencies were added.

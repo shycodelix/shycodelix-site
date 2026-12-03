@@ -40,6 +40,7 @@ import ToolData from "./ToolData";
 import ToolDev from "./ToolDev";
 import ToolMoney from "./ToolMoney";
 import { unlock, unlockWindow } from "./achievements";
+import { isDesktopLayout, readStoredJson, writeStoredJson } from "../lib/storage";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
 
@@ -420,28 +421,25 @@ const TYPE_SIZES = ["md", "lg", "sm"];
 const TYPE_LABEL = { md: "Text M", lg: "Text L", sm: "Text S" };
 
 function loadLayout() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY))?.wins;
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const fit = (v, span) => Math.max(0, Math.min(span, Number(v) || 0));
-    const wins = (Array.isArray(saved) ? saved : [])
-      // A "task failed successfully" pop-up is not decor, and the welcome note is
-      // a first-run artefact — restoring it would reopen a stale greeting forever
-      // while the code promises it appears once per session.
-      .filter((w) => DEFS[w.id] && w.id !== "error" && w.id !== "welcome")
-      .map((w, i) => ({
-        id: w.id,
-        x: fit(w.x, vw - 96), // never further right than 96px of title bar in view
-        y: fit(w.y, vh - 120),
-        z: i + 1,
-        max: !!w.max,
-        snap: ["l", "r", "qtl", "qtr", "qbl", "qbr"].includes(w.snap) ? w.snap : null,
-        hid: !!w.hid,
-      }));
-    return wins.length ? wins : null;
-  } catch {
-    return null;
-  }
+  const saved = readStoredJson(LAYOUT_KEY, null, isDesktopLayout)?.wins;
+  if (!saved) return null;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const fit = (v, span) => Math.max(0, Math.min(span, Number(v) || 0));
+  const wins = saved
+    // A "task failed successfully" pop-up is not decor, and the welcome note is
+    // a first-run artefact — restoring it would reopen a stale greeting forever
+    // while the code promises it appears once per session.
+    .filter((w) => DEFS[w.id] && w.id !== "error" && w.id !== "welcome")
+    .map((w, i) => ({
+      id: w.id,
+      x: fit(w.x, vw - 96), // never further right than 96px of title bar in view
+      y: fit(w.y, vh - 120),
+      z: i + 1,
+      max: !!w.max,
+      snap: ["l", "r", "qtl", "qtr", "qbl", "qbr"].includes(w.snap) ? w.snap : null,
+      hid: !!w.hid,
+    }));
+  return wins.length ? wins : null;
 }
 
 const BOOT_CHECKS = [
@@ -621,14 +619,12 @@ export default function Desktop() {
   useEffect(() => {
     if (phase !== "ready") return;
     const t = setTimeout(() => {
-      try {
-        localStorage.setItem(LAYOUT_KEY, JSON.stringify({
-          wins: wins
-            .filter((w) => w.id !== "welcome")
-            .sort((a, b) => a.z - b.z)
-            .map(({ id, x, y, max, snap, hid }) => ({ id, x, y, max, snap, hid })),
-        }));
-      } catch {}
+      writeStoredJson(LAYOUT_KEY, {
+        wins: wins
+          .filter((w) => w.id !== "welcome")
+          .sort((a, b) => a.z - b.z)
+          .map(({ id, x, y, max, snap, hid }) => ({ id, x, y, max, snap, hid })),
+      }, isDesktopLayout);
     }, 250);
     return () => clearTimeout(t);
   }, [phase, wins]);

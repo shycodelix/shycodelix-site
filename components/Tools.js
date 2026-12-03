@@ -14,6 +14,7 @@ import ToolCodeLab from "./ToolCodeLab";
 import FileDrop from "./FileDrop";
 import { unlock } from "./achievements";
 import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, routePayload, searchTools } from "../lib/tools";
+import { isStringArray, readStoredJson, writeStoredJson } from "../lib/storage";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — the workbench
@@ -79,10 +80,8 @@ export default function Tools({ open }) {
 
   // A workbench remembers what was last on it: three ids, not the tools.
   useEffect(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-      if (Array.isArray(stored)) setRecent(stored.filter((id) => TOOLS.some((tool) => tool.id === id)).slice(0, 3));
-    } catch {}
+    const stored = readStoredJson(RECENT_KEY, [], isStringArray);
+    setRecent(stored.filter((id) => TOOLS.some((tool) => tool.id === id)).slice(0, 3));
   }, []);
 
   const items = useMemo(() => searchTools(TOOLS, query, group), [query, group]);
@@ -96,7 +95,7 @@ export default function Tools({ open }) {
     }
     setRecent((current) => {
       const next = [id, ...current.filter((item) => item !== id)].slice(0, 3);
-      try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch {}
+      writeStoredJson(RECENT_KEY, next, isStringArray);
       return next;
     });
     if (tool.panel && PANELS[id]) {

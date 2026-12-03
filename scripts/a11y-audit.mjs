@@ -49,6 +49,13 @@ const ROUTES = [
   ["/work/avante/", "a case study"],
   ["/os/desktop/", "the desktop"],
 ];
+const VIEWPORTS = [
+  { width: 320, height: 800 },
+  { width: 375, height: 812 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
 
@@ -109,30 +116,68 @@ async function audit(where) {
   }
 }
 
+async function checkReflow(where) {
+  const widths = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+  }));
+  const widest = Math.max(widths.document, widths.body);
+  if (widest <= widths.viewport + 1) return;
+  failures.push({
+    where,
+    id: "horizontal-overflow",
+    impact: "serious",
+    help: `Content overflows ${widths.viewport}px viewport to ${widest}px`,
+    helpUrl: "",
+    nodes: ["html", "body"],
+    count: 1,
+  });
+}
+
 for (const [path, name] of ROUTES) {
-  console.log(`\n${name} (${path})`);
-  await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 45000 });
-  await page.waitForTimeout(1400);
-  await audit(name);
+  for (const viewport of VIEWPORTS) {
+    const where = `${name} at ${viewport.width}×${viewport.height}`;
+    console.log(`\n${where} (${path})`);
+    await page.setViewportSize(viewport);
+    await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 45000 });
+    await page.waitForTimeout(path === "/os/desktop/" ? 2100 : 1400);
+    await audit(where);
+    await checkReflow(where);
+  }
 }
 
 // The folder of tools is a window inside the desktop, and the desktop opens it
-// from an icon rather than a route. A desktop that has lost the icon is not an
-// accessibility failure, so a miss is said out loud and skipped.
-console.log("\nthe TOOLS window (/os/desktop/)");
-const icon = page.locator("button, a").filter({ hasText: /^\s*TOOLS\s*$/i }).first();
-if (await icon.count()) {
-  await icon.click({ force: true }).catch(() => {});
-  await page.waitForTimeout(900);
-  await audit("the TOOLS window");
-} else {
-  console.log("  the TOOLS icon was not found on the desktop; skipped");
+// from an icon rather than a route. Audit it at the same widths as its host.
+for (const viewport of VIEWPORTS) {
+  const where = `the TOOLS window at ${viewport.width}×${viewport.height}`;
+  console.log(`\n${where} (/os/desktop/)`);
+  await page.setViewportSize(viewport);
+  await page.goto(`${BASE}/os/desktop/`, { waitUntil: "load", timeout: 45000 });
+  await page.waitForTimeout(2100);
+  const icon = page.locator("button, a").filter({ hasText: /^\s*TOOLS\s*$/i }).first();
+  if (await icon.count()) {
+    await icon.click({ force: true }).catch(() => {});
+    await page.waitForTimeout(900);
+    await audit(where);
+    await checkReflow(where);
+  } else {
+    failures.push({
+      where,
+      id: "surface-not-audited",
+      impact: "serious",
+      help: "The desktop did not expose the TOOLS window for the accessibility audit.",
+      helpUrl: "",
+      nodes: [],
+      count: 0,
+    });
+  }
 }
 
 await browser.close();
 
 console.log(
-  `\n${surfaces} surfaces at 1440px: ${passes} rules passed, ${incompleteTotal} items axe could not judge, `
+  `\n${surfaces} surfaces across 320–1440px: ${passes} rules passed, ${incompleteTotal} items axe could not judge, `
   + `${failures.length} failing violation(s)${STRICT ? " (strict: serious counts)" : " (critical counts)"}. `
   + `${consoleErrors.length} console error(s).`,
 );
@@ -146,4 +191,5 @@ if (failures.length) {
   }
 }
 
-process.exit(failures.length ? 1 : 0);
+if (consoleErrors.length) console.error(`\nBrowser console errors:\n  ${consoleErrors.join("\n  ")}`);
+process.exit(failures.length || consoleErrors.length ? 1 : 0);
