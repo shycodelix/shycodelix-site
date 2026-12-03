@@ -3,9 +3,9 @@
 ## Current checkpoint
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
-- Implementation commit `ee545f7` (`Harden storage and exported-site checks`) is pushed to `main`.
-- GitHub Actions is still running for `ee545f7`; the Build the export job is 144028410839. No verification pass is claimed yet.
-- `publish_preview` failed in the image build at `node:22-slim` and returned no actionable source error. Do not describe the preview as updated.
+- Implementation commit `ee545f7` (`Harden storage and exported-site checks`) and lint fix `fa4a5b6` (`fix: remove unsupported lint suppressions`) are pushed to `main`.
+- GitHub Actions is still running for `fa4a5b6`; the Build the export job is 144042865220. No verification pass is claimed yet.
+- The latest `publish_preview` attempt failed in the image build at `node:22-slim` and returned no actionable source error. Do not describe the preview as updated.
 - Manual visual and device QA remains unverified; leave it to the user.
 
 ## Completed
