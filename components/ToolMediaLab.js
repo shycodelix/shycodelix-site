@@ -6,6 +6,7 @@ import { encodeWav, normalise, trimSamples } from "../lib/wav";
 import { nameFor, saveBlob } from "../lib/save";
 import { mediaType } from "../lib/tools";
 import FileDrop from "./FileDrop";
+import { audioPeaks, audioWav } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — MEDIA.EXE
@@ -125,7 +126,12 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
       // The samples stay for the trim, which is why they are kept rather than
       // reduced to peaks: a waveform is a drawing, a trim is the audio itself.
       audioData.current = { channels, rate: audio.sampleRate, duration: audio.duration };
-      const values = peaksOf(channels[0]);
+      // The engine reduces the samples to one bar each. It gets a copy: the
+      // original array is what the trim exports, and a transferred buffer would
+      // arrive on the other side and leave this one detached.
+      const values = await audioPeaks(Float32Array.from(channels[0]), BARS)
+        .then((out) => Array.from(out.peaks).slice(0, -1))
+        .catch(() => peaksOf(channels[0]));
       setInfo({
         kind: "audio",
         duration: audio.duration,
@@ -205,7 +211,7 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
 
   // A trim is slicing the samples that are already decoded, so it costs one
   // copy and no encoder: fades are a gain ramp, the level pass is one divide.
-  function writeWav() {
+  async function writeWav() {
     const data = audioData.current;
     if (!data) {
       setNote("Choose an audio file first — the trim reads the samples the decoder already gave it.");
@@ -219,7 +225,13 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
         fadeOut: Number(trim.fadeOut) || 0,
       }));
       const shaped = trim.level ? cut.map((channel) => normalise(channel)) : cut;
-      const wav = encodeWav(shaped, data.rate);
+      // `trim_wav` writes a mono file by design, so a stereo trim keeps the
+      // writer in `lib/wav.js` rather than silently dropping a channel.
+      const wav = shaped.length === 1
+        ? await audioWav(shaped[0], data.rate, 0, 0, 0, 0)
+          .then((out) => out.wav)
+          .catch(() => encodeWav(shaped, data.rate))
+        : encodeWav(shaped, data.rate);
       saveBlob(new Blob([wav], { type: "audio/wav" }), nameFor(fileName.current, "wav"));
       setNote(`${(shaped[0].length / data.rate).toFixed(2)}s written as 16-bit WAV at ${data.rate} Hz.`);
     } catch (error) {

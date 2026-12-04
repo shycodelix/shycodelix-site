@@ -38,6 +38,7 @@ test("a reply comes back trimmed, from one POST", async () => {
   assert.equal(out.status, "ok");
   assert.equal(out.reply, "shycodelix.");
   assert.equal(out.message, "");
+  assert.ok(Number.isFinite(out.cachedAt));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "/api/shell");
   assert.equal(calls[0].init.method, "POST");
@@ -54,6 +55,22 @@ test("the same question is answered from the cache", async () => {
   assert.equal(again.status, "cached");
   assert.equal(again.reply, "shycodelix.");
   assert.equal(calls.length, 1, "the second ask never left the browser");
+});
+
+test("facts and last-known-good replies keep their source visible", async () => {
+  clearAnswers();
+  const fact = await askShell("who is this", { fetchImpl: async () => json({ reply: "On record.", source: "facts" }) });
+  assert.equal(fact.status, "facts");
+  assert.equal(fact.reply, "On record.");
+
+  clearAnswers();
+  const cachedAt = 1760000000000;
+  const stale = await askShell("who is this", { fetchImpl: async () => json({ reply: "Earlier answer.", source: "cache", cachedAt }) });
+  assert.equal(stale.status, "lastKnownGood");
+  assert.equal(stale.cachedAt, cachedAt);
+  const repeated = await askShell("who is this", { fetchImpl: async () => { throw new Error("must use the local cache"); } });
+  assert.equal(repeated.status, "cached");
+  assert.equal(repeated.cachedAt, cachedAt);
 });
 
 test("a blank question is not a request", async () => {

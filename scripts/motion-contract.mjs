@@ -10,7 +10,13 @@ import { chromium, request } from "playwright";
 
 const base = process.env.BASE || "http://127.0.0.1:3001";
 const checks = [];
-const check = (name, ok, detail = "") => checks.push({ name, ok, detail });
+// Every check is printed the moment it is decided: a script that throws before
+// the summary has always printed nothing, and a log that ends on a timeout says
+// only that the button was missing.
+const check = (name, ok, detail = "") => {
+  checks.push({ name, ok, detail });
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok || !detail ? "" : ` (${detail})`}`);
+};
 
 const browser = await chromium.launch();
 // The API client is a request context of its own, not `browser.request` — that
@@ -85,8 +91,27 @@ try {
   // give it back: a focus that stays behind a full-screen overlay is a tab
   // order with a hole in it.
   const keys = await browser.newPage({ reducedMotion: "no-preference" });
+  const keyErrors = [];
+  const keyConsole = [];
+  keys.on("pageerror", (error) => keyErrors.push(error.message));
+  keys.on("console", (message) => {
+    if (message.type() === "error") keyConsole.push(message.text());
+  });
   await keys.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
   await keys.waitForTimeout(2400);
+  // A desktop that does not render is not a motion question, so it fails here
+  // with whatever the page said rather than as a locator timeout thirty
+  // seconds later, which says only that the button was missing. The boot
+  // boundary records its own failure on the window, so a boot that crashed is
+  // named instead of guessed at.
+  const started = await keys.waitForSelector(".startbtn", { timeout: 10000 }).then(() => true).catch(() => false);
+  const bootNote = started ? "" : await keys.evaluate(() => window.__shyBootError || "").catch(() => "");
+  check(
+    "the desktop leaves the boot screen and its taskbar is there",
+    started,
+    [...keyErrors, ...keyConsole, bootNote].filter(Boolean).join(" | ") || "none",
+  );
+  if (!started) throw new Error(`The desktop did not render: ${[...keyErrors, ...keyConsole, bootNote].filter(Boolean).join(" | ") || "no page error"}`);
   // Focused, not clicked: a click on the Start button opens its menu, and the
   // question here is only whether the overlay hands the keyboard back to
   // whatever had it before.
@@ -145,11 +170,7 @@ try {
   await browser.close();
 }
 
-let failed = 0;
-for (const item of checks) {
-  console.log(`${item.ok ? "ok  " : "FAIL"} ${item.name}${item.ok || !item.detail ? "" : ` (${item.detail})`}`);
-  if (!item.ok) failed += 1;
-}
+const failed = checks.filter((item) => !item.ok).length;
 if (failed) {
   console.error(`${failed} motion check${failed === 1 ? "" : "s"} failed`);
   process.exit(1);

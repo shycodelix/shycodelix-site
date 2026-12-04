@@ -965,3 +965,62 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+
+
+/* ==========================================================================
+   RoomWalk — the lab walked in first person. The canvas is 320×200
+   nearest-neighbour upscaled, so the pixels stay pixels at every size.
+   ========================================================================== */
+.rw { position: fixed; inset: 0; z-index: 60; display: grid; background: #05060a; }
+.rw-view { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; cursor: crosshair; }
+.rw-reticle {
+  position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+  transform: translate(-50%, -50%); border: 2px solid rgba(255, 253, 247, 0.85);
+  border-radius: 50%; pointer-events: none;
+}
+.rw-hint {
+  position: absolute; top: 0.7rem; left: 0.8rem; margin: 0;
+  font-family: var(--font-micro), monospace; font-size: 0.66rem; letter-spacing: 0.06em;
+  color: #cfd6e4; background: rgba(5, 6, 10, 0.78); padding: 0.3rem 0.5rem;
+  border: 1px solid rgba(207, 214, 228, 0.35);
+}
+.rw-prompt {
+  position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); margin: 0;
+  display: flex; gap: 0.5rem; align-items: baseline; max-width: calc(100% - 2rem);
+  font-family: var(--font-pixel), monospace; font-size: 0.72rem; line-height: 1.6;
+  color: #fffdf7; background: #14120f; border: 2px solid #fffdf7; padding: 0.55rem 0.8rem;
+}
+.rw-prompt b { color: #ffd76a; flex: none; }
+.rw-note {
+  position: absolute; top: 0.7rem; left: 50%; transform: translateX(-50%); margin: 0;
+  font-family: var(--font-micro), monospace; font-size: 0.72rem; color: #14120f;
+  background: #ffd76a; border: 2px solid #14120f; padding: 0.35rem 0.6rem;
+  max-width: calc(100% - 2rem);
+}
+.rw-dialog {
+  position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%);
+  width: min(34rem, calc(100% - 2rem)); background: #f6f0df; color: #1a160c;
+  border: 3px solid #14120f; box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.6);
+  padding: 0.8rem 1rem; display: grid; gap: 0.5rem;
+}
+.rw-dialog p { margin: 0; font-size: 0.95rem; line-height: 1.5; min-height: 3em; }
+.rw-caret { color: #b9552f; }
+.rw-dialog button {
+  justify-self: end; font-family: var(--font-micro), monospace;
+  border: 2px solid #14120f; background: #f6f0df; color: #1a160c;
+  padding: 0.35rem 0.7rem; cursor: pointer;
+}
+.rw-touch { position: absolute; right: 0.8rem; bottom: 0.8rem; display: grid; gap: 0.4rem; justify-items: end; }
+.rw-walk, .rw-back, .rw-esc {
+  font-family: var(--font-micro), monospace; font-size: 0.72rem;
+  background: rgba(20, 18, 15, 0.88); color: #fffdf7; border: 2px solid #fffdf7;
+  padding: 0.5rem 0.7rem; cursor: pointer;
+}
+.rw-walk { position: absolute; left: 0.8rem; bottom: 0.8rem; min-height: 44px; min-width: 44px; }
+.rw-esc { position: absolute; top: 0.7rem; right: 0.8rem; }
+@media (min-width: 48rem) { .rw-walk { display: none; } }
+.rw-back:focus-visible, .rw-esc:focus-visible, .rw-walk:focus-visible, .rw-dialog button:focus-visible {
+  outline: 2px solid #ffd76a; outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) { .rw-caret { animation: none; } }

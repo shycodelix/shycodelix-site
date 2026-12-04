@@ -1,0 +1,100 @@
+name: WASM engine
+
+# The crate is built here rather than on the phone the site is written on, and
+# the two files the page needs are committed. A push that only touches the crate
+# rebuilds it; the commit this workflow makes does not start it again, because a
+# push made with the workflow token does not trigger workflows.
+on:
+  push:
+    paths:
+      - "crates/**"
+      - ".github/workflows/wasm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wasm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build shy-wasm-tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/shy-wasm-tools/target
+          key: wasm-${{ hashFiles('crates/shy-wasm-tools/Cargo.toml') }}
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      # A workflow tweak or a note under crates/ does not move the crate, and
+      # the four-minute build would rebuild a module that already matches. The
+      # stamp answers "does it already match" as an exit code; node is on the
+      # runner image, so the check runs before anything is installed.
+      - id: fresh
+        run: |
+          if node scripts/check-wasm.mjs --fresh; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      # The operations have tests of their own, run natively: the block average,
+      # the dither bounds, the trim box, the WAV header. A wasm build that
+      # compiles and a module that is wrong are different failures.
+      - name: Test the operations
+        if: steps.fresh.outputs.skip != 'true'
+        run: cargo test --manifest-path crates/shy-wasm-tools/Cargo.toml --release
+      - name: Build the module
+        if: steps.fresh.outputs.skip != 'true'
+        run: |
+          wasm-pack build crates/shy-wasm-tools --target web --release \
+            --out-dir ../../public/wasm --out-name shy_wasm_tools
+          # wasm-pack also writes a package.json, a .gitignore and a README into
+          # the out dir. The page needs the glue and the module, not a package.
+          rm -f public/wasm/package.json public/wasm/.gitignore public/wasm/README.md
+      # The bundled binaryen that ships with wasm-pack's toolchain predates bulk
+      # memory, so wasm-opt is pinned instead: version_123, verified by SHA-256,
+      # and asked for the same features the module was built with. A flag the
+      # module does not use fails here, on a runner, not silently on a page.
+      - name: Install Binaryen (pinned version_123)
+        if: steps.fresh.outputs.skip != 'true'
+        run: |
+          curl -fsSL -o binaryen.tar.gz https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-linux.tar.gz
+          echo "e959f2170af4c20c552e9de3a0253704d6a9d2766e8fdb88e4d6ac4bae9388fe  binaryen.tar.gz" | sha256sum -c -
+          tar -xzf binaryen.tar.gz
+          echo "$PWD/binaryen-version_123/bin" >> "$GITHUB_PATH"
+      - name: Optimise the module
+        if: steps.fresh.outputs.skip != 'true'
+        run: |
+          wasm-opt public/wasm/shy_wasm_tools_bg.wasm \
+            --enable-bulk-memory --enable-nontrapping-float-to-int \
+            --enable-sign-ext --enable-mutable-globals -O3 \
+            -o public/wasm/shy_wasm_tools_bg.wasm
+      - name: Stamp the artifact
+        if: steps.fresh.outputs.skip != 'true'
+        run: node scripts/check-wasm.mjs --stamp
+      - name: Report the size
+        if: steps.fresh.outputs.skip != 'true'
+        run: ls -l public/wasm && du -h public/wasm/shy_wasm_tools_bg.wasm
+      - name: Commit the built engine
+        if: steps.fresh.outputs.skip != 'true'
+        run: |
+          git config user.name "wasm engine"
+          git config user.email "actions@users.noreply.github.com"
+          git add public/wasm
+          if git diff --cached --quiet; then
+            echo "The committed module already matches this crate."
+            exit 0
+          fi
+          git commit -m "build: rebuild the wasm engine"
+          git push

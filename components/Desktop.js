@@ -1,49 +1,57 @@
 "use client";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Sprite from "./Sprite";
 import PixelImg from "./PixelImg";
 import CopyButton from "./CopyButton";
 import Wallpaper from "./Wallpaper";
-import Terminal from "./Terminal";
-import Minesweeper from "./Minesweeper";
-import Player from "./Player";
-import Photos from "./Photos";
-import Notepad from "./Notepad";
-import StreamKit from "./StreamKit";
-import AvanteStudy from "./AvanteStudy";
 import Wordmark from "./Wordmark";
-import Snake from "./Snake";
-import Breakout from "./Breakout";
-import Winamp8 from "./Winamp8";
-import PcSpecs from "./PcSpecs";
-import NotAVirus from "./NotAVirus";
-import ShyBot from "./ShyBot";
-import Tetris from "./Tetris";
-import ScoreWall from "./ScoreWall";
 import PixelCursor from "./PixelCursor";
-import Achievements from "./Achievements";
 import BossKey from "./BossKey";
-import Screensaver, { SAVERS } from "./Screensaver";
-import TouchGrass from "./TouchGrass";
-import Tools from "./Tools";
-import Games from "./Games";
-import Memes from "./Memes";
-import Freemilk from "./Freemilk";
-import Cheats from "./Cheats";
-import Calendar from "./Calendar";
-import ToolJson from "./ToolJson";
-import ToolImage from "./ToolImage";
-import ToolText from "./ToolText";
-import ToolGen from "./ToolGen";
-import ToolColor from "./ToolColor";
-import ToolData from "./ToolData";
-import ToolDev from "./ToolDev";
-import ToolMoney from "./ToolMoney";
+import BootBoundary from "./BootBoundary";
+import { SAVERS } from "./savers";
 import { unlock, unlockWindow } from "./achievementStore";
 import { isDesktopLayout, readStoredJson, writeStoredJson } from "../lib/storage";
+import { panelFrom } from "../lib/tools";
+import { engineState } from "../lib/wasm/client";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
+
+const WindowLoading = () => <p className="note" role="status">Loading window…</p>;
+const Terminal = dynamic(() => import("./Terminal"), { loading: WindowLoading });
+const Minesweeper = dynamic(() => import("./Minesweeper"), { loading: WindowLoading });
+const Player = dynamic(() => import("./Player"), { loading: WindowLoading });
+const Photos = dynamic(() => import("./Photos"), { loading: WindowLoading });
+const Notepad = dynamic(() => import("./Notepad"), { loading: WindowLoading });
+const StreamKit = dynamic(() => import("./StreamKit"), { loading: WindowLoading });
+const AvanteStudy = dynamic(() => import("./AvanteStudy"), { loading: WindowLoading });
+const Snake = dynamic(() => import("./Snake"), { loading: WindowLoading });
+const Breakout = dynamic(() => import("./Breakout"), { loading: WindowLoading });
+const Winamp8 = dynamic(() => import("./Winamp8"), { loading: WindowLoading });
+const SkullMug = dynamic(() => import("./SkullMug"), { loading: WindowLoading });
+const PcSpecs = dynamic(() => import("./PcSpecs"), { loading: WindowLoading });
+const NotAVirus = dynamic(() => import("./NotAVirus"), { loading: WindowLoading });
+const ShyBot = dynamic(() => import("./ShyBot"), { loading: WindowLoading });
+const Tetris = dynamic(() => import("./Tetris"), { loading: WindowLoading });
+const ScoreWall = dynamic(() => import("./ScoreWall"), { loading: WindowLoading });
+const Achievements = dynamic(() => import("./Achievements"), { loading: WindowLoading });
+const Screensaver = dynamic(() => import("./Screensaver"), { loading: WindowLoading });
+const TouchGrass = dynamic(() => import("./TouchGrass"), { loading: WindowLoading });
+const Tools = dynamic(() => import("./Tools"), { loading: WindowLoading });
+const Freemilk = dynamic(() => import("./Freemilk"), { loading: WindowLoading });
+const Games = dynamic(() => import("./Games"), { loading: WindowLoading });
+const Memes = dynamic(() => import("./Memes"), { loading: WindowLoading });
+const Cheats = dynamic(() => import("./Cheats"), { loading: WindowLoading });
+const Calendar = dynamic(() => import("./Calendar"), { loading: WindowLoading });
+const ToolJson = dynamic(() => import("./ToolJson"), { loading: WindowLoading });
+const ToolImage = dynamic(() => import("./ToolImage"), { loading: WindowLoading });
+const ToolText = dynamic(() => import("./ToolText"), { loading: WindowLoading });
+const ToolGen = dynamic(() => import("./ToolGen"), { loading: WindowLoading });
+const ToolColor = dynamic(() => import("./ToolColor"), { loading: WindowLoading });
+const ToolData = dynamic(() => import("./ToolData"), { loading: WindowLoading });
+const ToolDev = dynamic(() => import("./ToolDev"), { loading: WindowLoading });
+const ToolMoney = dynamic(() => import("./ToolMoney"), { loading: WindowLoading });
 
 const ext = { target: "_blank", rel: "noreferrer" };
 const L = (g) => profile.links.filter((l) => l.group === g);
@@ -176,11 +184,18 @@ function BinBody({ bins = [], restore, emptyBin }) {
       <p>Contents:</p>
       {bins.length ? (
         <ul className="plain">
-          {bins.map((id) => (
-            <li key={id}>
-              <b>{DEFS[id]?.title || id}</b>
-              <button type="button" className="btn" onClick={() => restore(id)}>Restore</button>
-            </li>
+          {bins.map((entry) => (
+            entry.kind === "task" ? (
+              <li key={`task-${entry.op}-${entry.at}`}>
+                <b>A stopped run · {entry.op}</b>
+                <button type="button" className="btn" onClick={() => restore(entry)}>Reopen the tool</button>
+              </li>
+            ) : (
+              <li key={entry.id}>
+                <b>{DEFS[entry.id]?.title || entry.id}</b>
+                <button type="button" className="btn" onClick={() => restore(entry)}>Restore</button>
+              </li>
+            )
           ))}
         </ul>
       ) : (
@@ -347,6 +362,7 @@ const DEFS = {
   snake: { title: "SNAKE_032.EXE", icon: "snake", w: 470, body: Snake },
   breakout: { title: "BRICK_BREAKER.EXE", icon: "brick", w: 540, body: Breakout },
   winamp: { title: "WINAMP_8BIT.EXE", icon: "wave", w: 440, body: Winamp8 },
+  skullmug: { title: "SKULLMUG_TV.EXE", icon: "skull", w: 520, body: SkullMug },
   specs: { title: "PC_SPECS.SYS", icon: "chip", w: 560, body: PcSpecs },
   notavirus: { title: "NOT_A_VIRUS.EXE", icon: "virus", w: 450, body: NotAVirus },
   tetris: { title: "TETRIS_8BIT.EXE", icon: "block", w: 430, body: Tetris },
@@ -372,6 +388,20 @@ const DEFS = {
   lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: BusyBody },
   readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
+};
+
+// The tool window each operation belongs to, so the bin can put a stopped run
+// back where it happened.
+const OP_PANEL = {
+  "image.pipeline": "raster",
+  "image.trim": "imagelab",
+  "image.palette": "raster",
+  "text.diff": "studio",
+  "audio.peaks": "medialab",
+  "audio.wav": "medialab",
+  "audio.vtt": "medialab",
+  "pdf.pages": "pdflab",
+  "pdf.images": "pdflab",
 };
 
 function TaskManagerBody({ close, wins = [] }) {
@@ -416,11 +446,22 @@ const WALLPAPER_LABEL = { bliss: "Wall: hills", grid: "Wall: grid", midnight: "W
 const CRTS = ["soft", "hard", "off"];
 const CRT_LABEL = { soft: "CRT soft", hard: "CRT hard", off: "CRT off" };
 
+// The wallpaper's lean with the pointer has three depths, because a desktop
+// that drifts as the cursor moves is a look, not a law: the tray carries none,
+// some, full.
+const SWAYS = ["off", "subtle", "full"];
+const SWAY_LABEL = { off: "Sway: none", subtle: "Sway: some", full: "Sway: full" };
+
 // How big the OS sets its own text. One multiplier in the stylesheet, so this
 // switch reaches every reading size at once — the windows, the taskbar, the
 // games' readouts and the dialogs.
 const TYPE_SIZES = ["md", "lg", "sm"];
 const TYPE_LABEL = { md: "Text M", lg: "Text L", sm: "Text S" };
+
+// The TOOLS tab is the only window whose work runs somewhere else, so its tab
+// says which engine answered: appended to the name rather than replacing it,
+// because a title that changes under the pointer is a title that moves the tab.
+const ENGINE_TAG = { wasm: " · Rust", worker: " · JS", main: " · JS fallback" };
 
 function loadLayout() {
   const saved = readStoredJson(LAYOUT_KEY, null, isDesktopLayout)?.wins;
@@ -535,6 +576,16 @@ export default function Desktop() {
   const [phase, setPhase] = useState("check");
   const deskRef = useRef(null);
   const [entering, setEntering] = useState(false);
+  const [engine, setEngine] = useState(() => engineState().engine);
+
+  // The badge in the folder and the tab in the taskbar are two readings of one
+  // fact, so both listen to the same event rather than one of them guessing.
+  useEffect(() => {
+    const update = (event) => setEngine(event.detail?.engine || engineState().engine);
+    window.addEventListener("shy:engine", update);
+    setEngine(engineState().engine);
+    return () => window.removeEventListener("shy:engine", update);
+  }, []);
 
   useEffect(() => {
     // Brief screen-wide enter so the jump from the creator room reads as
@@ -552,6 +603,9 @@ export default function Desktop() {
   const [typeSize, setTypeSize] = useState("md");
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
+  // The wallpaper's drift with the pointer: full is what the desk has always
+  // done, so the default keeps it, and the tray can take it down a step or off.
+  const [sway, setSway] = useState("full");
   const [cleared, setCleared] = useState("");
   const [trayOpen, setTrayOpen] = useState(false);
   const [time, setTime] = useState("");
@@ -580,9 +634,10 @@ export default function Desktop() {
   // Two overlays, not windows: the boss key and a screen saver cover the desk.
   const [boss, setBoss] = useState(false);
   const [saver, setSaver] = useState(null);
-  // Windows that were closed, newest last: the bin is the only list on the
-  // desktop that a visitor can undo, because a close is the only thing they
-  // will regret.
+  // The bin's entries: a closed window (undoable by reopening it) and a run the
+  // ceiling or the visitor stopped (undoable by landing back on the tool). A
+  // task's work is not kept — the engine's buffers are gone — but the place it
+  // happened is one click away.
   const [bin, setBin] = useState([]);
   const z = useRef(10);
   const drag = useRef(null);
@@ -642,6 +697,8 @@ export default function Desktop() {
       if (CRTS.includes(crtStored)) setCrt(crtStored);
       const typeStored = localStorage.getItem("shycodelix.type");
       if (TYPE_SIZES.includes(typeStored)) setTypeSize(typeStored);
+      const swayStored = localStorage.getItem("shycodelix.sway");
+      if (SWAYS.includes(swayStored)) setSway(swayStored);
       // The mute survives a reload like the wallpaper does: an OS that forgot
       // it was muted would chime at whoever opens it.
       if (localStorage.getItem("shycodelix.sound") === "on") setSound(true);
@@ -653,9 +710,10 @@ export default function Desktop() {
       localStorage.setItem("shycodelix.wallpaper", wallpaper);
       localStorage.setItem("shycodelix.crt", crt);
       localStorage.setItem("shycodelix.type", typeSize);
+      localStorage.setItem("shycodelix.sway", sway);
       localStorage.setItem("shycodelix.sound", sound ? "on" : "off");
     } catch {}
-  }, [wallpaper, crt, typeSize, sound]);
+  }, [wallpaper, crt, typeSize, sway, sound]);
 
   const beep = useCallback((f = 520) => {
     if (!sound) return;
@@ -710,11 +768,28 @@ export default function Desktop() {
     });
   }, [beep]);
 
+  // A link into the folder is a request, and it wins over the layout that was
+  // saved: `?win=tools&tool=raster` opens TOOLS/ on that panel. A link can also
+  // name any window the desk has — the walked room's props and a shared
+  // address land on the same place: `?win=specs` is PC_SPECS.SYS. The two
+  // windows that are states rather than places stay out of it. It sits after
+  // `open` on purpose: a hook that names a `const` declared later in this body
+  // reads it in its temporal dead zone, and the desk never rendered at all.
+  useEffect(() => {
+    const panel = panelFrom(window.location.search);
+    if (panel) {
+      open("tools", { panel, token: 0 });
+      return;
+    }
+    const win = new URLSearchParams(window.location.search).get("win");
+    if (win && DEFS[win] && win !== "welcome" && win !== "error" && win !== "bin") open(win);
+  }, [open]);
+
   const close = useCallback((id) => {
     beep(330);
     // A close is the one thing a visitor can undo, so it is the one thing the
     // bin keeps: the bin itself is not collected, or it would eat the bin.
-    setBin((list) => (id === "bin" || list.includes(id) ? list : [...list, id]));
+    setBin((list) => (id === "bin" || list.some((entry) => entry.kind === "win" && entry.id === id) ? list : [...list, { kind: "win", id }]));
     patch(id, { out: true });
     setTimeout(() => {
       setWins((ws) => ws.filter((w) => w.id !== id));
@@ -724,13 +799,6 @@ export default function Desktop() {
       else if (lastTrigger.current && lastTrigger.current.isConnected) { lastTrigger.current.focus({ preventScroll: true }); lastTrigger.current = null; }
     }, 140);
   }, [beep, patch]);
-
-  // Restoring is the same thing as opening it again: the window was closed a
-  // moment ago, and the bin should not be a second window manager.
-  const restore = useCallback((id) => {
-    setBin((list) => list.filter((item) => item !== id));
-    open(id);
-  }, [open]);
 
   const focus = useCallback((id) => patch(id, { z: ++z.current }), [patch]);
 
@@ -789,6 +857,38 @@ export default function Desktop() {
     say("Bin emptied. The thumbnails escaped after all.");
     beep(220);
   }, [say, beep]);
+
+  // Restoring is the same thing as opening it again: the window was closed a
+  // moment ago, and the bin should not be a second window manager. A stopped
+  // run reopens the tool the run belonged to, on the panel that owns the op.
+  // It lives below `say`, because a dependency array is read where it is
+  // written, and `say` is not visible above this line.
+  const restore = useCallback((entry) => {
+    setBin((list) => list.filter((item) => item !== entry));
+    if (entry?.kind === "task") {
+      open("tools", { panel: OP_PANEL[entry.op] || null, token: 0 });
+      say("The stopped run is not kept; the tool is back open.");
+      return;
+    }
+    open(entry?.id ?? entry);
+  }, [open, say]);
+
+  // A run the ceiling or the visitor stopped is the one thing that had no
+  // undo: it lands in the bin as an entry that reopens the tool it ran in.
+  useEffect(() => {
+    const stopped = (event) => {
+      const op = event.detail?.op;
+      if (!op) return;
+      setBin((list) => [...list, { kind: "task", op, at: Date.now() }]);
+      say("A stopped run is in the Recycle Bin.");
+    };
+    window.addEventListener("shy:task-stopped", stopped);
+    window.addEventListener("shy:task-timeout", stopped);
+    return () => {
+      window.removeEventListener("shy:task-stopped", stopped);
+      window.removeEventListener("shy:task-timeout", stopped);
+    };
+  }, [say]);
 
   const party = useCallback(() => {
     const cols = ["#FF7A1A", "#CFE0F7", "#D9CFF7", "#D2AE37"];
@@ -1102,8 +1202,16 @@ export default function Desktop() {
 
   function parallax(e) {
     if (!wall.current) return;
-    const nx = (e.clientX / window.innerWidth - 0.5) * -16;
-    const ny = (e.clientY / window.innerHeight - 0.5) * -10;
+    // The tray's setting scales how far the wallpaper leans: full is what the
+    // desk has always done, some is a step down, and off resets the wall so a
+    // switched-off sway does not leave the last lean in place.
+    const depth = sway === "off" ? 0 : sway === "subtle" ? 0.4 : 1;
+    if (!depth) {
+      wall.current.style.transform = "";
+      return;
+    }
+    const nx = (e.clientX / window.innerWidth - 0.5) * -16 * depth;
+    const ny = (e.clientY / window.innerHeight - 0.5) * -10 * depth;
     wall.current.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
   }
 
@@ -1138,6 +1246,7 @@ export default function Desktop() {
       className={`desk ${entering ? "entering" : ""}`}
       data-pixel="8bit"
       data-crt={crt}
+      data-sway={sway}
       data-px-type={typeSize}
       data-god={god ? "on" : "off"}
       data-lenis-prevent
@@ -1365,24 +1474,27 @@ export default function Desktop() {
           Start
         </button>
         <div className="tabs">
-          {wins.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              aria-current={!w.hid ? "true" : undefined}
-              aria-label={w.hid ? `Show ${DEFS[w.id].title}` : `${DEFS[w.id].title} — press to minimise`}
-              onClick={() => (w.hid ? (patch(w.id, { hid: false, min: false }), activate(w.id)) : patch(w.id, { hid: true }))}
-              onAuxClick={(e) => {
-                // Middle-click closes a tab in a browser; the taskbar is the
-                // one part of this desk that imitates one.
-                if (e.button !== 1) return;
-                e.preventDefault();
-                close(w.id);
-              }}
-            >
-              {DEFS[w.id].title}
-            </button>
-          ))}
+          {wins.map((w) => {
+            const title = `${DEFS[w.id].title}${w.id === "tools" ? ENGINE_TAG[engine] || "" : ""}`;
+            return (
+              <button
+                key={w.id}
+                type="button"
+                aria-current={!w.hid ? "true" : undefined}
+                aria-label={w.hid ? `Show ${title}` : `${title} — press to minimise`}
+                onClick={() => (w.hid ? (patch(w.id, { hid: false, min: false }), activate(w.id)) : patch(w.id, { hid: true }))}
+                onAuxClick={(e) => {
+                  // Middle-click closes a tab in a browser; the taskbar is the
+                  // one part of this desk that imitates one.
+                  if (e.button !== 1) return;
+                  e.preventDefault();
+                  close(w.id);
+                }}
+              >
+                {title}
+              </button>
+            );
+          })}
         </div>
         <div className="tray" data-open={trayOpen ? "true" : "false"}>
           {/* Six controls and a clock do not fit a thumb-width bar, so below
@@ -1430,6 +1542,17 @@ export default function Desktop() {
             <button
               type="button"
               onClick={() => {
+                setSway((current) => SWAYS[(SWAYS.indexOf(current) + 1) % SWAYS.length]);
+                beep(480);
+              }}
+              aria-pressed={sway !== "full"}
+              title="The wallpaper's lean with the pointer: none, some, full"
+            >
+              {SWAY_LABEL[sway]}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 setWallpaper((current) => WALLPAPERS[(WALLPAPERS.indexOf(current) + 1) % WALLPAPERS.length]);
                 beep(600);
               }}
@@ -1472,7 +1595,14 @@ export default function Desktop() {
       {bsod && <Bsod onRestart={restart} />}
       {boss && <BossKey onClose={() => setBoss(false)} />}
       {saver && <Screensaver mode={saver} onExit={() => setSaver(null)} />}
-      {phase === "boot" && <Boot onDone={finishBoot} />}
+      {/* The boot is a splash, so its own failure skips it instead of replacing
+          the desk with the route's error page. */}
+      <BootBoundary
+        onSkip={finishBoot}
+        onFailed={() => say("The startup screen was skipped this time, not booted.")}
+      >
+        {phase === "boot" && <Boot onDone={finishBoot} />}
+      </BootBoundary>
       <div className="crt" aria-hidden="true" />
     </div>
   );

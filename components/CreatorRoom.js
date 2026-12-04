@@ -51,7 +51,7 @@ function Panel({ id, close, eggs }) {
         </p>
         <p className="room-note">
           Monitor boots the old OS. The tower shows what is inside the case. Everything is a
-          button; nothing here is a render.
+          button; nothing here is a render. <Link href="/os?mode=room">Walk the room instead →</Link>
         </p>
       </div>
     );

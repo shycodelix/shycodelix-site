@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { mascot, PAL } from "../app/sprites";
+import { SAVERS } from "./savers";
 
 /* ---------------------------------------------------------------------------
    SCREEN_SAVER.SYS
@@ -12,14 +13,6 @@ import { mascot, PAL } from "../app/sprites";
    Nothing is a video and nothing is downloaded: the toasters are rectangles on
    the one clock, and the logo is the same pixel face the boot screen uses.
    --------------------------------------------------------------------------- */
-
-export const SAVERS = [
-  ["toasters", "Flying toasters"],
-  ["stars", "Starfield"],
-  ["logo", "Bouncing logo"],
-  ["matrix", "Matrix rain"],
-  ["mystify", "Mystify"],
-];
 
 const LABEL = Object.fromEntries(SAVERS);
 const GLYPHS = "01SHYCDELIX*+";

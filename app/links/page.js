@@ -9,8 +9,6 @@ export const metadata = {
   alternates: { canonical: "/links" },
   // A page-level `openGraph` replaces the layout's object rather than extending
   // it, so a page that names its own title and URL also has to name the card.
-  // Without these two the one page built to be pasted into a message had no
-  // picture in the preview.
   openGraph: {
     title: "Links — shycodelix",
     description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",

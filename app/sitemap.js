@@ -9,8 +9,7 @@ export const dynamic = "force-static";
 export default function sitemap() {
   // The newest content edit, not the moment of the build: `CONTENT_STAMP` is the
   // same value the reader prints under its footer, computed in next.config.mjs
-  // from the content modules' mtimes. A sitemap that says "changed today" on
-  // every deploy tells a crawler nothing.
+  // from the content modules' mtimes. Fall back safely if it is unset or invalid.
   const stamp = new Date(process.env.CONTENT_STAMP || "");
   const now = Number.isNaN(stamp.getTime()) ? new Date() : stamp;
   const routes = [

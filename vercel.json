@@ -5,6 +5,27 @@
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400, immutable" }
       ]
+    },
+    {
+      "source": "/feed.xml",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=3600" },
+        { "key": "Content-Type", "value": "application/rss+xml; charset=utf-8" }
+      ]
+    },
+    {
+      "source": "/feed.json",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=3600" },
+        { "key": "Content-Type", "value": "application/feed+json; charset=utf-8" }
+      ]
+    },
+    {
+      "source": "/wasm/shy_wasm_tools_bg.wasm",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" },
+        { "key": "Content-Type", "value": "application/wasm" }
+      ]
     }
   ]
 }

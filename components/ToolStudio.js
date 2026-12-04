@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { engineLabel, textDiff } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — STUDIO.TXT
@@ -107,6 +108,8 @@ export default function ToolStudio({ onBack, initialPayload }) {
   const [left, setLeft] = useState("the first thing\nthe second thing");
   const [right, setRight] = useState("the first thing\nthe second thing, edited\none more thing");
   const [note, setNote] = useState("");
+  const [sideBySide, setSideBySide] = useState(false);
+  const [copied, setCopied] = useState(null);
   const [draft, setDraft] = useState("# A scratchpad\n\nWrite in **this pane** and the page on the right keeps up.\n\n- no account\n- no upload\n- nothing saved");
   const [base, setBase] = useState(16);
   const [ratio, setRatio] = useState(1.25);
@@ -137,7 +140,59 @@ export default function ToolStudio({ onBack, initialPayload }) {
     return () => { active = false; };
   }, [initialPayload?.token]);
 
-  const diff = useMemo(() => diffLines(left, right), [left, right]);
+  // A diff is quadratic: the table below is instant for a screenful, and a
+  // 20,000-line config would freeze the window. Past a threshold the work goes
+  // to the engine, and the local table is not built at all, because building it
+  // is the thing that would stall the tab while the worker answers.
+  const LARGE = 12000;
+  const large = left.length + right.length >= LARGE;
+  const localDiff = useMemo(() => (large ? [] : diffLines(left, right)), [large, left, right]);
+  const [heavy, setHeavy] = useState(null);
+
+  useEffect(() => {
+    if (!large) {
+      setHeavy(null);
+      return undefined;
+    }
+    const control = new AbortController();
+    setHeavy({ rows: [], ms: 0, engine: "pending" });
+    textDiff(left, right, { signal: control.signal })
+      .then((out) => setHeavy({ rows: out.rows || [], ms: out.ms, engine: out.engine }))
+      .catch((error) => {
+        // A cancel is this effect cleaning up, not a failure to report.
+        if (error?.message === "Cancelled.") return;
+        setHeavy(null);
+      });
+    return () => control.abort();
+  }, [large, left, right]);
+
+  const diff = heavy?.rows?.length ? heavy.rows : localDiff;
+  // Side by side: the same rows, paired into a left and a right column, with a
+  // gap where the other side has nothing. The engine's rows are unchanged.
+  const paired = useMemo(() => {
+    const left = [];
+    const right = [];
+    for (const row of diff) {
+      if (row.kind === "same") { left.push(row); right.push(row); }
+      else if (row.kind === "del") { left.push(row); right.push(null); }
+      else { left.push(null); right.push(row); }
+    }
+    return left.map((l, i) => [l, right[i]]);
+  }, [diff]);
+
+  async function copyDiff() {
+    const text = diff
+      .map((row) => (row.kind === "add" ? `+ ${row.text}` : row.kind === "del" ? `- ${row.text}` : `  ${row.text}`))
+      .join("\n");
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
   const preview = useMemo(() => blocks(draft), [draft]);
   const scale = useMemo(() => scaleOf(Number(base) || 16, Number(ratio)), [base, ratio]);
   const time = useMemo(() => timecodeOf(clock, Number(fps)), [clock, fps]);
@@ -170,6 +225,29 @@ export default function ToolStudio({ onBack, initialPayload }) {
               <textarea id="wb-right" className="tool-input wb-area" value={right} onChange={(event) => setRight(event.target.value)} />
             </div>
           </div>
+          <div className="wb-row" role="group" aria-label="Diff display">
+            <button type="button" className="px-btn" aria-pressed={sideBySide} onClick={() => setSideBySide((v) => !v)}>Side by side</button>
+            <button type="button" className="px-btn" onClick={copyDiff}>
+              {copied === true ? "Copied" : copied === false ? "Copy failed" : "Copy the diff"}
+            </button>
+            {copied === false && <span className="wb-note" role="status">This browser refused the clipboard.</span>}
+          </div>
+          {sideBySide ? (
+            <div className="wb-diff wb-diff-cols" role="group" aria-label="The line diff, side by side">
+              {paired.map(([l, r], i) => (
+                <span className="wb-diff-pair" key={i}>
+                  <p className={`wb-diff-line wb-${l ? l.kind : "gap"}`}>
+                    <span aria-hidden="true">{l && l.kind === "del" ? "−" : " "}</span>
+                    {l ? l.text || " " : " "}
+                  </p>
+                  <p className={`wb-diff-line wb-${r ? r.kind : "gap"}`}>
+                    <span aria-hidden="true">{r && r.kind === "add" ? "+" : " "}</span>
+                    {r ? r.text || " " : " "}
+                  </p>
+                </span>
+              ))}
+            </div>
+          ) : (
           <div className="wb-diff" role="group" aria-label="The line diff">
             {diff.map((row, i) => (
               <p key={i} className={`wb-diff-line wb-${row.kind}`}>
@@ -178,7 +256,12 @@ export default function ToolStudio({ onBack, initialPayload }) {
               </p>
             ))}
           </div>
-          <p className="wb-note">{diff.filter((row) => row.kind !== "same").length} changed lines of {diff.length}.</p>
+          )}
+          <p className="wb-note">
+            {diff.filter((row) => row.kind !== "same").length} changed lines of {diff.length}.
+            {heavy?.engine === "pending" && " Reading the comparison off the main thread…"}
+            {heavy?.ms > 0 && ` Processed in ${heavy.ms}ms · ${engineLabel(heavy.engine)}`}
+          </p>
         </>
       )}
 

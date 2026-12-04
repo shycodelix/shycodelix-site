@@ -106,9 +106,11 @@
   --rd-ink: #292824;
   --rd-ink-soft: #5f5b53;
   --rd-dusk: #777268;
-  --rd-tang: #b9552f;
+  /* The sepia accent as a hover text colour was 3.8:1 on the surface; the
+     darker value clears AA and the identity (warm red-brown) stays. */
+  --rd-tang: #9d4526;
   --rd-line: rgba(41, 40, 36, 0.18);
-  --rd-accent: #b9552f;
+  --rd-accent: #9d4526;
   --rd-reader-bg: #e9e5dc;
   --rd-text: #292824;
   --rd-text-soft: #5f5b53;
@@ -647,8 +649,12 @@
   padding: 0.3rem 0;
   transition: color 0.15s, border-color 0.15s;
 }
+/* The accent ink reads at 2.07:1 on the hero's warm wash and 1.73:1 in sepia,
+   where the two action links sit; the sheet's own ink is legible on every band
+   and every surface, and the accent stays on the underline, where it is a line
+   and not a word. */
 .rd-link:hover {
-  color: var(--rd-accent-ink, var(--rd-accent));
+  color: var(--rd-ink);
   border-color: var(--rd-accent);
 }
 

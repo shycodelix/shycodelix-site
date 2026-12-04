@@ -1048,6 +1048,115 @@ html.has-cursor .px-cursor { display: none !important; }
   font-family: var(--font-micro), monospace;
   font-size: calc(0.82rem * var(--px-type));
 }
+/* The TOOLS tab names the window and the engine that answered it: a 9rem cap
+   turns "TOOLS · JS fallback" into "TOOLS · J…", which ellipses away the one
+   thing the tab was given to say. It gets the width its two halves need, and
+   the bar scrolls when there is no room rather than lying about the engine. */
+.desk[data-pixel="8bit"] .tabs button { max-width: 12rem; }
+
+/* ---------- SKULLMUG_TV.EXE ----------
+   A first-person look at a low-poly skull with a mug for a head, in a small
+   room: faceted silhouettes, a Dutch angle, scanlines and nearest-neighbour
+   edges. Everything is drawn in CSS, so it costs no bytes of canvas and no
+   module of its own; the dialogue is text and stays readable at AA. */
+.sm-stage {
+  display: grid;
+  place-items: center;
+  min-height: 15rem;
+  padding: 0.8rem;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    radial-gradient(circle at 50% 62%, #2b2b24 0 45%, #14140f 100%);
+  border: 2px solid var(--px-ink);
+}
+.sm-angle { transform: rotate(-4deg) perspective(28rem) rotateX(6deg); }
+/* The PS1 camera breathes: a stepped two-pixel bob on the stage while the
+   dialogue types, never on the text itself, and gone when the visitor asked
+   for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .sm-angle { animation: sm-bob 2.4s steps(4, end) infinite; }
+}
+@keyframes sm-bob {
+  0%, 50%, 100% { transform: rotate(-4deg) perspective(28rem) rotateX(6deg); }
+  25% { transform: rotate(-4deg) perspective(28rem) rotateX(7deg) translateY(-2px); }
+  75% { transform: rotate(-4deg) perspective(28rem) rotateX(5deg) translateY(2px); }
+}
+.sm-tv { position: relative; width: 16rem; height: 13rem; }
+.sm-room {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 4.2rem;
+  background: linear-gradient(#2f2f26, #191913);
+  clip-path: polygon(0 26%, 16% 0, 84% 0, 100% 26%, 100% 100%, 0 100%);
+  border: 2px solid #000;
+}
+/* 41 polygons, give or take: a skull is a box with two holes and too much
+   confidence. */
+.sm-skull {
+  position: absolute;
+  left: 50%;
+  bottom: 3.4rem;
+  width: 6.4rem;
+  height: 7.2rem;
+  margin-left: -3.2rem;
+  background:
+    radial-gradient(circle at 34% 44%, #0b0b08 0 0.42rem, transparent 0.44rem),
+    radial-gradient(circle at 66% 44%, #0b0b08 0 0.42rem, transparent 0.44rem),
+    linear-gradient(100deg, #e6e2d2 0 52%, #b9b4a4 52% 100%);
+  clip-path: polygon(22% 0, 78% 0, 100% 26%, 92% 78%, 66% 100%, 34% 100%, 8% 78%, 0 26%);
+  border: 2px solid #000;
+  image-rendering: pixelated;
+}
+.sm-mug {
+  position: absolute;
+  left: 50%;
+  bottom: 8.9rem;
+  width: 3.4rem;
+  height: 3.2rem;
+  margin-left: 0.5rem;
+  background: linear-gradient(90deg, #cfc9b8 0 68%, #8f8a7a 68% 100%);
+  clip-path: polygon(0 12%, 72% 0, 72% 100%, 0 88%, 0 12%);
+  border: 2px solid #000;
+}
+.sm-mug::after {
+  content: "";
+  position: absolute;
+  top: 0.7rem;
+  right: -0.9rem;
+  width: 1.1rem;
+  height: 1.5rem;
+  border: 2px solid #000;
+  border-left: 0;
+  border-radius: 0 0.6rem 0.6rem 0;
+}
+.sm-box {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.65rem 0.8rem;
+  background: #14120f;
+  border: 2px solid #000;
+  box-shadow: inset 0 0 0 2px #f4f2ec;
+}
+.sm-box b {
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.68rem * var(--px-type));
+  letter-spacing: 0.08em;
+  color: #ffd9a0;
+}
+.sm-box p {
+  margin: 0;
+  min-height: 3.4em;
+  font-size: calc(0.86rem * var(--px-type));
+  line-height: 1.5;
+  color: #f6f3ea;
+}
+.sm-caret { color: #ffd9a0; }
+.sm-stickers { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.sm-stickers .px-btn[aria-pressed="true"] { background: var(--px-amber); color: var(--px-ink); }
+@media (prefers-reduced-motion: reduce) {
+  .sm-angle { transform: none; }
+}
 .desk[data-pixel="8bit"] .tabs button { font-size: calc(0.8rem * var(--px-type)); }
 .desk[data-pixel="8bit"] .tray a,
 .desk[data-pixel="8bit"] .tray button,
@@ -2128,6 +2237,89 @@ html.has-cursor .px-cursor { display: none !important; }
 .wb-swatch code, .wb-sim code { font-size: calc(0.66rem * var(--px-type)); }
 .wb-stage { display: grid; place-items: center; gap: 0.4rem; padding: 0.5rem; background: #efece0; border: 2px solid var(--px-line); }
 .wb-stage canvas { max-width: 100%; height: auto; image-rendering: pixelated; border: 2px solid var(--px-ink); }
+/* Source over result: one cell, two canvases, and a divider that is the only
+   thing saying which is which. The labels sit outside the picture so a label
+   never covers the pixel it is describing. */
+.wb-compare {
+  position: relative;
+  display: grid;
+  width: 100%;
+  background: #efece0;
+  border: 2px solid var(--px-ink);
+}
+.wb-stage .wb-compare canvas { grid-area: 1 / 1; width: 100%; height: 100%; max-width: none; border: 0; }
+.wb-divider { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--px-ink); }
+.wb-compare-labels {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.66rem * var(--px-type));
+  letter-spacing: 0.05em;
+  color: #454034;
+}
+.wb-compare-range { width: 100%; }
+/* The strip is honest: with a number from the engine the bar is that wide, and
+   with none it slides, because a call inside WebAssembly cannot report and a
+   guess at 60% is worse than saying "working". */
+.wb-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.wb-progress i {
+  position: relative;
+  flex: 1 1 10rem;
+  min-width: 6rem;
+  height: 0.55rem;
+  overflow: hidden;
+  background: #d9d4c4;
+  border: 2px solid var(--px-ink);
+}
+.wb-progress i::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: var(--px-amber);
+  animation: wb-progress-slide 1.2s linear infinite;
+}
+.wb-progress i[style]::before {
+  width: calc(var(--wb-progress, 0) * 1%);
+  background: var(--px-ink);
+  animation: none;
+}
+.wb-progress span { font-family: var(--font-micro), monospace; font-size: calc(0.72rem * var(--px-type)); letter-spacing: 0.04em; }
+@keyframes wb-progress-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* Doubled root text must not push the desk off a 320px phone (the
+   accessibility audit's 200% reflow check): a window never grows past the
+   screen, its title wraps instead of shoving the buttons out, and the
+   taskbar's sections shrink instead of pushing the bar wide. */
+.desk[data-pixel="8bit"] .win { max-width: 100%; }
+.desk[data-pixel="8bit"] .wbar span { overflow-wrap: anywhere; white-space: normal; }
+.desk[data-pixel="8bit"] .task { min-width: 0; }
+.desk[data-pixel="8bit"] .task .tabs,
+.desk[data-pixel="8bit"] .task .tray { min-width: 0; }
+
+/* The diff's side-by-side reading: the same rows, paired into two columns,
+   with the empty side transparent rather than a coloured gap. */
+.desk[data-pixel="8bit"] .wb-diff-cols { display: grid; }
+.desk[data-pixel="8bit"] .wb-diff-pair { display: grid; grid-template-columns: 1fr 1fr; }
+.desk[data-pixel="8bit"] .wb-diff-line.wb-gap { color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .wb-progress i:not([style])::before { width: 100%; animation: none; }
+}
+/* STUDIO.TXT's side-by-side diff pairs the before and after lines. On a
+   thumb-width window two columns are one word wide each, so the pair stacks:
+   the after line under the before line is still a comparison, and two broken
+   columns are not. The added line keeps its own edge when it stacks, because
+   the only other thing saying "added" is the glyph. */
+.wb-diff-cols { display: grid; gap: 0.3rem; }
+.wb-diff-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.3rem; align-items: start; }
+.wb-diff-pair .wb-diff-line { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 34rem) {
+  .wb-diff-pair { grid-template-columns: minmax(0, 1fr); }
+  .wb-diff-pair .wb-add { border-left: 3px solid #0d5427; }
+  .wb-diff-pair .wb-del { border-left: 3px solid #7a1c12; }
+}
 .wb-table { width: 100%; border-collapse: collapse; font-size: calc(0.78rem * var(--px-type)); }
 .wb-table th, .wb-table td { padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--px-line); text-align: left; }
 .wb-table thead th { font-family: var(--font-micro), monospace; font-size: calc(0.7rem * var(--px-type)); letter-spacing: 0.04em; }
@@ -2298,6 +2490,84 @@ html.has-cursor .px-cursor { display: none !important; }
   .desk[data-pixel="8bit"] .wb-drop .drop-drag { display: none; }
   .desk[data-pixel="8bit"] .wb-drop .drop-touch { display: inline; }
   .desk[data-pixel="8bit"] .wb-drop .px-btn { min-height: 44px; }
+}
+
+
+/* ---------------------------------------------------------------------------
+   The workbench engine badge.
+
+   TOOLS/ asks a worker to do the pixel work; this says what answered. It is a
+   status, not a control, so it is set in the micro face and never moves: the
+   green edge is the only difference between the Rust module and the JS path.
+   --------------------------------------------------------------------------- */
+.tools-engine {
+  margin-inline-start: auto;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--px-line, rgba(30, 22, 51, 0.35));
+  background: var(--px-face-2, #f4f1e8);
+  color: var(--px-ink, #1e1633);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tools-engine:hover,
+.tools-engine:focus-visible {
+  border-color: var(--px-ink, #1e1633);
+}
+/* The explanation is a block the folder draws under its header, not a popover
+   over the scroller the tool list lives in. */
+.tools-engine-panel {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.45rem 0 0.6rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--px-line, rgba(30, 22, 51, 0.35));
+  background: var(--px-face-2, #f4f1e8);
+  color: var(--px-ink, #1e1633);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.tools-engine-panel p { margin: 0; }
+.tools-engine-title {
+  font-family: var(--font-micro), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+}
+.tools-engine-note { color: var(--px-dim, #4a4366); }
+.tools-engine-actions { display: flex; justify-content: flex-end; }
+/* A run in flight: a hairline that says work is happening, and the seconds it
+   has taken. No invented percentage — the worker has one answer, not ten. */
+.wb-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.72rem;
+  color: var(--px-dim, #4a4366);
+}
+.wb-progress i {
+  inline-size: 2.2rem;
+  block-size: 2px;
+  background: linear-gradient(90deg, transparent, var(--px-ink, #1e1633), transparent);
+  animation: wb-progress-run 1.1s linear infinite;
+}
+@keyframes wb-progress-run {
+  from { background-position-x: -2.2rem; }
+  to { background-position-x: 2.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-progress i { animation: none; background: var(--px-ink, #1e1633); inline-size: 100%; }
+}
+.tools-engine[data-engine="wasm"] {
+  border-color: #2f7d32;
+  color: #245c26;
+}
+.tools-engine[data-engine="starting…"],
+.tools-engine[data-engine="unknown"] {
+  opacity: 0.7;
 }
 
 /* ---------- FREEMILK_AI.EXE: the chat window ----------

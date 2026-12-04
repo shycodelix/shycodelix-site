@@ -38,6 +38,9 @@ const TYPES = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".ttf": "font/ttf",
+  // WebAssembly.instantiateStreaming refuses anything that is not this type,
+  // which is how the workbench's engine loads in a browser but not here.
+  ".wasm": "application/wasm",
   ".pdf": "application/pdf",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
@@ -57,7 +60,13 @@ function candidates(urlPath) {
 }
 
 const server = createServer(async (req, res) => {
-  for (const file of candidates(new URL(req.url, "http://localhost").pathname)) {
+  const url = new URL(req.url, "http://localhost");
+  if (url.pathname === "/profile" || url.pathname === "/profile/") {
+    res.writeHead(308, { Location: `/${url.search}` });
+    res.end();
+    return;
+  }
+  for (const file of candidates(url.pathname)) {
     try {
       const info = await stat(file);
       if (!info.isFile()) continue;
@@ -74,6 +83,6 @@ const server = createServer(async (req, res) => {
   res.end(`Not found: ${req.url}`);
 });
 
-server.listen(PORT, "127.0.0.1", () => {
-  console.log(`serving ${ROOT} at http://127.0.0.1:${PORT}/`);
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`serving ${ROOT} on port ${PORT}`);
 });

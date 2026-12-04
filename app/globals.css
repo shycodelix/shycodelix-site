@@ -532,6 +532,20 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .lost-title { font-family: var(--font-pixel), monospace; font-size: 0.85rem; line-height: 1.6; }
 .lost-code { font-family: var(--font-micro), monospace; font-size: 0.75rem; color: var(--dusk); background: #fff; border: 1px solid var(--line); padding: 0.35rem 0.5rem; }
 .lost-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+/* A 404 is a detour, not a wall: the dialog offers the surfaces and three
+   stories rather than one button back to the front door. */
+.lost-hint { margin: 0.15rem 0 0; font-size: 0.75rem; color: var(--dusk); }
+.lost-list { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.lost-list a {
+  display: block;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+.lost-list a:hover, .lost-list a:focus-visible { border-color: var(--tang); }
 
 @media (prefers-reduced-motion: reduce) {
   .ch, .track, .cloud, .conf, .eq i, .win { animation: none; }
@@ -565,7 +579,10 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .lb-cta b { font-size: 0.95rem; }
 .lb-cta span { font-size: 0.78rem; color: var(--dusk); }
 .lb-lab { font-family: var(--font-micro), monospace; font-size: 0.68rem; color: var(--dusk); margin-top: 0.3rem; }
-.lb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.lb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+/* Doubled root text must not push the card off a 320px phone: the buttons'
+   labels and the footer's one unbreakable address are allowed to break. */
+.lb-grid .lb-btn, .lb-foot a { overflow-wrap: anywhere; }
 .lb-btn { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.6rem 0.5rem; font: 700 0.9rem var(--font-body), sans-serif; color: var(--ink); background: linear-gradient(#FFFDF8, #E9E5D6); border: 1px solid var(--xp-edge); border-radius: 4px; box-shadow: inset 1px 1px 0 #fff; text-decoration: none; }
 .lb-btn:hover { filter: brightness(1.04); }
 .lb-btn.live { background: linear-gradient(#FFA45C, #EE6A0B); border-color: #B34B00; }

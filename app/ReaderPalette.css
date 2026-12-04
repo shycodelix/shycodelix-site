@@ -9,7 +9,8 @@
 .rd-palette {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 3000;
+  overscroll-behavior: contain;
   display: grid;
   align-items: start;
   justify-items: center;
@@ -32,10 +33,10 @@
   display: flex;
   flex-direction: column;
   width: min(34rem, 100%);
-  max-height: min(72vh, 34rem);
-  border: 1px solid var(--rd-line);
-  background: color-mix(in oklab, var(--rd-paper2, #fff) 96%, transparent);
-  color: var(--rd-text);
+  max-height: min(72dvh, 34rem);
+  border: 1px solid var(--rd-line, var(--line));
+  background: color-mix(in oklab, var(--rd-paper2, var(--paper-2)) 96%, transparent);
+  color: var(--rd-text, var(--ink));
   box-shadow: 0 30px 80px rgba(8, 8, 8, 0.4);
   animation: rdPaletteIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
   overflow: hidden;
@@ -49,20 +50,18 @@
   width: 100%;
   padding: 0.95rem 1rem;
   border: 0;
-  border-bottom: 1px solid var(--rd-line);
+  border-bottom: 1px solid var(--rd-line, var(--line));
   background: transparent;
   color: inherit;
   font-family: var(--font-grotesk), var(--font-body), sans-serif;
   font-size: 1rem;
   line-height: 1.3;
-  outline: none;
 }
 .rd-palette-panel input::placeholder { color: var(--rd-ink-soft); }
 
 .rd-palette-list {
   margin: 0;
   padding: 0.3rem;
-  list-style: none;
   display: grid;
   gap: 2px;
   overflow: auto;
@@ -74,6 +73,7 @@
   justify-content: space-between;
   gap: 1rem;
   width: 100%;
+  min-height: 44px;
   padding: 0.5rem 0.7rem;
   border: 0;
   background: transparent;
@@ -85,7 +85,7 @@
 }
 .rd-palette-list button em {
   flex: 0 0 auto;
-  color: var(--rd-ink-soft);
+  color: var(--rd-ink-soft, var(--dusk));
   font-family: var(--font-micro), monospace;
   font-style: normal;
   font-size: 0.64rem;
@@ -94,9 +94,9 @@
 }
 .rd-palette-list button[data-active="true"],
 .rd-palette-list button:hover {
-  background: color-mix(in oklab, var(--rd-tab-ink, var(--rd-accent)) 18%, transparent);
+  background: color-mix(in oklab, var(--rd-tab-ink, var(--rd-accent, var(--tang))) 18%, transparent);
 }
-.rd-palette-list button[data-active="true"] em { color: var(--rd-text); }
+.rd-palette-list button[data-active="true"] em { color: var(--rd-text, var(--ink)); }
 
 /* The group head is a label, not a row: it is not a button, so the arrow keys
    step past it and it is hidden from the list's option count. */
@@ -108,24 +108,42 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
-.rd-palette-list li + .rd-palette-group { padding-top: 0.7rem; }
+.rd-palette-list button + .rd-palette-group { padding-top: 0.7rem; }
 
 .rd-palette-empty {
+  margin: 0.3rem 0;
   padding: 0.8rem 0.7rem;
-  color: var(--rd-ink-soft);
+  color: var(--rd-ink-soft, var(--dusk));
   font-size: 0.9rem;
 }
 
 .rd-palette-foot {
   margin: 0;
   padding: 0.55rem 0.9rem;
-  border-top: 1px solid var(--rd-line);
-  color: var(--rd-ink-soft);
+  border-top: 1px solid var(--rd-line, var(--line));
+  color: var(--rd-ink-soft, var(--dusk));
   font-family: var(--font-micro), monospace;
   font-size: 0.62rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
+.rd-palette-close {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--rd-line, var(--line));
+  background: transparent;
+  color: var(--rd-text, var(--ink));
+  font: inherit;
+  cursor: pointer;
+}
+.rd-palette-close:hover { background: var(--paper-2); }
+.rd-palette-feedback { text-transform: none; letter-spacing: normal; }
 
 @media (max-width: 34rem) {
   .rd-palette { padding: 0; align-items: stretch; }
@@ -139,4 +157,9 @@
 
 @media print {
   .rd-palette { display: none !important; }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .rd-palette-panel { animation: none; }
 }

@@ -1,0 +1,675 @@
+{
+  "site": "shycodelix",
+  "canonical": "https://shy-jble.freemilk.app",
+  "contentStamp": "2026-12-04T17:23:54.717Z",
+  "person": {
+    "name": "shycodelix",
+    "tag": "shycodelix",
+    "email": "shycodelix@gmail.com",
+    "status": "Open to work",
+    "country": "Philippines",
+    "bio": "Esports operations manager, content producer and founder of Avante Esports.",
+    "source": "https://konect.gg/shycodelix"
+  },
+  "lookingFor": {
+    "role": "Video editing · Team management · Events production · Social media · Marketing",
+    "type": "Full-time or contract",
+    "place": "Cebu, Philippines · remote-friendly",
+    "start": "Available now",
+    "note": "Also taking on production, tournament operations and content retainers through Avante Esports.",
+    "roles": [
+      {
+        "k": "Video editing",
+        "v": "Short-form at volume for PUBG Mobile Esports through VNG and Tencent, plus the Avante edits archive."
+      },
+      {
+        "k": "Team management",
+        "v": "Assistant manager of a Dota 2 squad through The International 2022; team manager of a 20-person customer service floor."
+      },
+      {
+        "k": "Events production",
+        "v": "Tournament marshalling at CONQuest and Campus ACES; production operations at regional conventions."
+      },
+      {
+        "k": "Social media & marketing",
+        "v": "Led social, brand and campaign work for Abaddon and Polaris Esports, and now for Avante."
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "k": "Team & programme operations",
+      "v": "Roster management, player welfare, contracts and logistics. Ran a Dota 2 squad through The International, plus boots-on-the-ground tournament marshalling at CONQuest and Campus ACES.",
+      "services": [
+        "Roster management",
+        "Player welfare",
+        "Team logistics",
+        "Tournament operations"
+      ]
+    },
+    {
+      "k": "Production & content",
+      "v": "Short-form editing at volume, show packaging and production direction. Broadcast graphics come from our creative director; I run the pipeline and the deliverable.",
+      "services": [
+        "Short-form editing",
+        "Show packaging",
+        "Production direction",
+        "Deliverable management"
+      ]
+    },
+    {
+      "k": "Brand, social & community",
+      "v": "Social strategy, campaign planning, community management and the unglamorous work of answering DMs. Grew and ran social for two esports organisations, and built Avante's visual system.",
+      "services": [
+        "Social strategy",
+        "Campaign planning",
+        "Community management",
+        "Visual systems"
+      ]
+    },
+    {
+      "k": "Customer-facing leadership",
+      "v": "Nine years across Amazon, IntouchCX and Alorica, up to team manager: metric coaching, onboarding, escalations and employee engagement.",
+      "services": [
+        "Metric coaching",
+        "Manager onboarding",
+        "Escalation handling",
+        "Employee engagement"
+      ]
+    }
+  ],
+  "achievements": [
+    {
+      "place": "1st",
+      "event": "VCL Philippines: Split 2 — Open Qualifiers",
+      "role": "Operations Director",
+      "team": "Abaddon Esports",
+      "date": "Mar 2023",
+      "note": "First team to qualify for the regular season."
+    },
+    {
+      "place": "9–12th",
+      "event": "The International 2022 — Dota 2",
+      "role": "Assistant Manager",
+      "team": "BOOM Esports",
+      "date": "Oct 2022",
+      "note": "Ran squad logistics, visas and travel for the SEA champions through TI11 in Singapore. $378,612 result."
+    },
+    {
+      "place": "6th",
+      "event": "VCL Philippines: Split 1 — Regular Season",
+      "role": "Operations Director",
+      "team": "Abaddon Esports",
+      "date": "Feb 2023",
+      "note": "Qualified for playoffs, then rebuilt the roster for the next split."
+    },
+    {
+      "place": "1st",
+      "event": "GAMERS GALAXY: Dubai 2022 — Dota 2",
+      "role": "Assistant Manager (joined Aug 2022)",
+      "team": "BOOM Esports",
+      "date": "Mar 2022",
+      "note": "A Tier 1 title for the squad I went on to manage later that season."
+    }
+  ],
+  "experience": [
+    {
+      "role": "Founder & CEO",
+      "org": "Avante Esports",
+      "period": "Aug 2026 – now",
+      "type": "Founder",
+      "place": "Cebu City",
+      "desc": "Rebooted the org I founded in 2020 after its Lootbox Agency chapter. Building a Filipino esports media and production outfit: production direction, tournament operations, a creator/editor pool, an editorial desk and community events."
+    },
+    {
+      "role": "Team Manager",
+      "org": "Alorica",
+      "period": "Nov 2025 – Aug 2026",
+      "type": "Full-time",
+      "place": "Cebu City",
+      "desc": "Managed daily performance and service quality for the DoorDash account. Coached agents using metric analysis, onboarded incoming managers and ran employee engagement and recognition programs."
+    },
+    {
+      "role": "Subject Matter Expert",
+      "org": "IntouchCX Philippines",
+      "period": "Apr 2024 – Oct 2025",
+      "type": "Full-time",
+      "place": "Cebu City",
+      "desc": "Floor support and email resolution for the Whatnot live shopping marketplace, covering buyer-seller operations, escalations and real-time agent guidance."
+    },
+    {
+      "role": "Video Editor",
+      "org": "VNG Corporation",
+      "period": "Mar 2023 – Mar 2024",
+      "type": "Part-time",
+      "place": "Remote",
+      "desc": "Edited short-form TikTok, Reels and YouTube Shorts content for PUBG Mobile Esports with Tencent Games and VNG."
+    },
+    {
+      "role": "Senior Marshal",
+      "org": "AcadArena",
+      "period": "Jun 2023 – Present",
+      "type": "Freelance",
+      "place": "Remote",
+      "desc": "Event marshal in the Play Team pool for tournaments such as the Alliance Games at CONQuest 2023 and the monthly Campus ACES, handling participants, rule enforcement and floor support."
+    },
+    {
+      "role": "Operations Director & Head of Socials",
+      "org": "Abaddon Esports / Liz Avenue Management OPC",
+      "period": "Dec 2022 – Apr 2023",
+      "type": "Full-time",
+      "place": "Cebu City",
+      "desc": "Executive support to the CEO, ran daily operations and rosters, and led social media, marketing and content."
+    },
+    {
+      "role": "Assistant Manager",
+      "org": "BOOM Esports",
+      "period": "Aug 2022 – Jan 2023",
+      "type": "Full-time",
+      "place": "Pampanga",
+      "desc": "Assistant Dota 2 team manager handling logistics, reporting, visas and international travel, and organized bootcamps ahead of The International 2022."
+    },
+    {
+      "role": "Chief Operating Officer",
+      "org": "Lionne Esports",
+      "period": "Jun 2022 – Aug 2022",
+      "type": "Full-time",
+      "place": "Mandaue City",
+      "desc": "Ran daily operations and team logistics, and linked players with marketing, content and service partners."
+    },
+    {
+      "role": "Social Media Manager",
+      "org": "Polaris Esports",
+      "period": "Jan 2022 – Apr 2022",
+      "type": "Full-time",
+      "place": "Cebu City",
+      "desc": "Led brand strategy and social campaigns to grow audience engagement and share team results."
+    },
+    {
+      "role": "Taxi Dispatching Specialist",
+      "org": "Nooga Taxi",
+      "period": "Jan 2021 – Jun 2022",
+      "type": "Part-time",
+      "place": "Remote",
+      "desc": "Remote dispatcher for Chattanooga, TN, coordinating fleets, routes and ride requests."
+    },
+    {
+      "role": "Production Assistant",
+      "org": "UNITY Productions",
+      "period": "Nov 2019 – Present",
+      "type": "Freelance",
+      "place": "Cebu City",
+      "desc": "Moved from esports event marshaling to leading production operations at regional conventions like ARCHcon 2019."
+    },
+    {
+      "role": "Customer Service Associate (L2)",
+      "org": "Amazon Operation Services Philippines",
+      "period": "Oct 2018 – Feb 2022",
+      "type": "Full-time",
+      "place": "Cebu City",
+      "desc": "Phone, chat and email support for Amazon UK, including Tier 2 delivery escalations and order management."
+    },
+    {
+      "role": "Local Store Marketing Associate",
+      "org": "McDonald's Philippines (Golden Arches Development Corp.)",
+      "period": "Oct 2017 – Apr 2018",
+      "type": "Full-time",
+      "place": "Cebu City",
+      "desc": "Ran store promotions and booked events such as birthday parties and corporate functions."
+    },
+    {
+      "role": "Technical Support",
+      "org": "Gazoop Dispatch Solutions",
+      "period": "Jun 2017 – Sep 2018",
+      "type": "Part-time",
+      "place": "Remote",
+      "desc": "Non-voice email and live chat support for dispatch software users."
+    },
+    {
+      "role": "Assistant Secretary",
+      "org": "Bertulfo-Piasidad Law Firm",
+      "period": "Sep 2014 – May 2015",
+      "type": "Part-time",
+      "place": "Cebu City",
+      "desc": "Handled calls, schedules, meeting minutes and notary and filing work for legal staff."
+    }
+  ],
+  "avante": {
+    "tagline": "Filipino esports media and production, built to move forward.",
+    "role": "Founder & CEO",
+    "motto": "Cebu-born. Esports-driven. Always moving forward.",
+    "facts": [
+      [
+        "Founded",
+        "2020, Cebu"
+      ],
+      [
+        "Rebooted",
+        "August 2026"
+      ],
+      [
+        "Run by",
+        "shycodelix, Founder & CEO"
+      ],
+      [
+        "Creative direction",
+        "In-house"
+      ],
+      [
+        "Focus",
+        "Esports media & production"
+      ],
+      [
+        "Working with",
+        "Brands, teams, tournament organisers"
+      ]
+    ],
+    "links": [
+      {
+        "label": "Facebook",
+        "href": "https://www.facebook.com/avanteesports.gg"
+      },
+      {
+        "label": "Instagram",
+        "href": "https://www.instagram.com/avanteesports.gg/"
+      },
+      {
+        "label": "TikTok",
+        "href": "https://www.tiktok.com/@avanteesports.gg"
+      },
+      {
+        "label": "Threads",
+        "href": "https://www.threads.com/@avanteesports.gg"
+      },
+      {
+        "label": "Discord",
+        "href": "https://discord.gg/YjEVdVfAjc"
+      }
+    ]
+  },
+  "work": [
+    {
+      "slug": "red-bull-wings-cup",
+      "title": "A campus qualifier, built to run",
+      "summary": "League operations, event logistics and live floor production for the Red Bull Wings Cup 2026 university qualifier at the University of Cebu, with event credits to Mineski Philippines, Red Bull and Webmasters Esports.",
+      "disciplines": [
+        "Operations",
+        "Production"
+      ],
+      "url": "https://shy-jble.freemilk.app/work/red-bull-wings-cup"
+    },
+    {
+      "slug": "pubg-mobile",
+      "title": "Short-form for the global feed",
+      "summary": "Edited short-form video for PUBG Mobile Esports from March 2023 to March 2024, across TikTok, Reels and Shorts, working with Tencent Games and VNG Corporation.",
+      "disciplines": [
+        "Editing",
+        "Brand & social"
+      ],
+      "url": "https://shy-jble.freemilk.app/work/pubg-mobile"
+    },
+    {
+      "slug": "lilith",
+      "title": "Creator edits, in her voice",
+      "summary": "Personality-led short-form editing for streamer and creator lilith, moving between cosplay, stream highlights, gameplay and warm-up moments without forcing them into one format.",
+      "disciplines": [
+        "Editing",
+        "Creator work"
+      ],
+      "url": "https://shy-jble.freemilk.app/work/lilith"
+    },
+    {
+      "slug": "ti11",
+      "title": "The International 2022",
+      "summary": "Nine to twelfth in Singapore, with a squad that had already taken a Tier 1 title that season. My job was everything around the game: the paperwork, the planes, the bootcamp, and the hundred small things that let five players think about nothing but Dota.",
+      "disciplines": [
+        "Operations"
+      ],
+      "url": "https://shy-jble.freemilk.app/work/ti11"
+    },
+    {
+      "slug": "shycodelix-site",
+      "title": "The portfolio is the case study",
+      "summary": "One person's site in two voices: an editorial reader and an 8-bit desktop, on one hand-written sheet of tokens, with the export, the contrast and the motion contract checked on every push.",
+      "disciplines": [
+        "Production"
+      ],
+      "url": "https://shy-jble.freemilk.app/work/shycodelix-site"
+    },
+    {
+      "slug": "vcl-ph",
+      "title": "VCL Philippines",
+      "summary": "A first-place Open Qualifier finish, then a playoff run, on a roster I helped rebuild mid-season. Operations on one screen, socials on the other, and a brand system holding both together.",
+      "disciplines": [
+        "Operations",
+        "Brand & social"
+      ],
+      "url": "https://shy-jble.freemilk.app/work/vcl-ph"
+    },
+    {
+      "slug": "avante",
+      "title": "Avante, twice",
+      "summary": "Founded in Cebu in 2020, absorbed into The Lootbox Agency in 2022, quiet through 2023, rebooted in August 2026 as a media and production outfit. This is the short version of a long idea.",
+      "disciplines": [
+        "Production",
+        "Brand & social"
+      ],
+      "url": "https://shy-jble.freemilk.app/work/avante"
+    }
+  ],
+  "archive": {
+    "count": 62,
+    "clips": [
+      {
+        "id": "1MCjZxJyeKW3cSbnHoyLskv3tGVbniNzS",
+        "title": "Send this to the friend who always keeps it 100 with you",
+        "month": "Nov 2026"
+      },
+      {
+        "id": "143Wz2lOIP_cQcVG116pZi_2HDLhioLq9",
+        "title": "Sub count",
+        "month": "Nov 2026"
+      },
+      {
+        "id": "172Jsn_Z6HDUMAhUqs8f6YCSRwP65Zjep",
+        "title": "The green flags of a man who's completely locked in",
+        "month": "Nov 2026"
+      },
+      {
+        "id": "1uNyzO4ASH9HGXQ-ZiidYD-TUOAqU4pUN",
+        "title": "The hidden emotional cost of putting everyone else first for years",
+        "month": "Nov 2026"
+      },
+      {
+        "id": "1-f9EDqCVkauz8eezeOAnNgM-cJS8rrhS",
+        "title": "The moment you realize your hobby is actually your entire life",
+        "month": "Nov 2026"
+      },
+      {
+        "id": "1I_UdIp6nXoV7V46hCrrnWSWjnoZIUyHV",
+        "title": "The real reason you feel completely unqualified for your calling",
+        "month": "Nov 2026"
+      },
+      {
+        "id": "1S3UqARGjVekshebBqEEnbs0Dnt_ldbV8",
+        "title": "When life treats you like Ferrari treats Charles",
+        "month": "Nov 2026"
+      },
+      {
+        "id": "1S79C5_pH5QVXsLQpA_6txUWR54kf0tMd",
+        "title": "When people call it genius but you're just winging it",
+        "month": "Nov 2026"
+      },
+      {
+        "id": "17COuAe7QgvvplEtlvFUHO58ocv473pcD",
+        "title": "The feeling of building something people actually show up for",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1jlr7V4DF7lfKOaBJl09uHZ0lVqYDD-rB",
+        "title": "It's cringe until someone says you inspired them to start",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "14IMtfl4weKZo2wpdKBhwHe8BuvGkhSIe",
+        "title": "Doing everything I said I would — and impressing myself",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1IW92O5svu37H-AFrjjx_14upLCR2ITCl",
+        "title": "Keep going — someone up there isn't ready for you to quit",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1ErhcrJSpszVxOcpULOf34HIw6In8yj0j",
+        "title": "Stop chasing what God is removing from your life",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "12OspDxiu980qATMp8b8R-BGGoULUFgwO",
+        "title": "It's cringe until it makes someone start",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1j1koVFVAlv45Uy8DX-Tk3tKAvIvcp_Cv",
+        "title": "Text me even when you're not okay — I'll always make room",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1NCu8xLaYK-bPUoWeW48tyzPnqnz3MxT3",
+        "title": "One day I'll have everything I wanted — until then, thank God for today",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1kPUAMqQhLBiYxVsnJvqxl2cboKog0kjA",
+        "title": "Goals getting bigger, circle getting smaller",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1NjGuYfYwcAFDo6Ka5PKhLb3bBVResYgx",
+        "title": "Two wheels and nothing left to prove",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1Rlxl74L2tbTD5FMCoyZJHai8CVdAZuVv",
+        "title": "Why I stopped sitting at that table",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1dAeHJV5OC2VATomhvF3TA_VlDtwf-eEc",
+        "title": "Small talk bores me — give me the 2am conversation",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1nPVXq3F4JVnpt3WMHCQWp22DoIT6Odbv",
+        "title": "Be ready for what happens when you start working on your dream life",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1gmsqsQ-uKdvrOoKuTRHUelOnt8Bz30Kg",
+        "title": "Two wheels, same road, zero proof needed",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1xmZicwF0gLQgwhC8NBu_2LuMRwqE1Y_y",
+        "title": "And for my final trick",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "14re74UelydqHQLx093a6IRd-Q6d_TTar",
+        "title": "I really did everything I said I would",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1CBnRc44w_FqBJYokyLdFT7E4PY91pH_0",
+        "title": "My life has never felt more like mine",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1CvEBq0W-C9L73B2bVXT823dtWTLytO_S",
+        "title": "Best gambling video ever",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1Y3Qw6ed21gvGfF3kRbtPg4OGIvdgDlrI",
+        "title": "Btw the fastest",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "12lP5ijbt0ljAQ3rEwq-EJZQpla5VNo7J",
+        "title": "Thank God for one more day to go after it",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1XjjvKecDs46fXrb2gJmLpENFj6uH7VtY",
+        "title": "You can't hate what shaped you and love who you are",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1qmiM7Rgh25hdeqEDbSu-nEpqWnLIws54",
+        "title": "Today is the youngest you'll ever be — so start today",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1-4wwyA_VjPtI4_oE87Vv_BV-_QouWROv",
+        "title": "Do crackheads say",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1LA20_8ViUq85tv-GSypYP9fvhRlQMLPr",
+        "title": "Driving while scattering",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1m_6XavtnIXppWPixNmp9_vnudm0AZoEM",
+        "title": "Somebody up there still isn't ready for you to quit",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1UrI6-drBJEuudu1uLgyz6vjzYfFZOMCa",
+        "title": "The multipurpose friend pitch: coffee, camping, light kidnapping",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1EA0HgTwzW936OfHFssBBGdu-09o-jUA-",
+        "title": "Sometimes you have to risk",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1RS7-E6ESlNqoqlNkK05OdPnSzmk-XKE0",
+        "title": "Stuntman",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1ilKuY8g5ePdAFWZ8O8lQuxdUCef39DEQ",
+        "title": "Suffer by choice",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1XyUT7Bsp7z2ZOtGZquypYnIqiQwdTJM4",
+        "title": "Took the E off emotion and been on the go ever since",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1NHnhi0o7mfbr3PztlBaTnCfyP2Fqc2w5",
+        "title": "Trying is cool",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1l7Ohd7MeSIO5o0eHXsfhIoKT3XFpRUfG",
+        "title": "Verstappen glitch",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1vrB9rXg5z1PC1a-HGzudlMCAJGSCMcuO",
+        "title": "Wangan tripalovski",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "17UUv17TkZCMkh-irtSs5QwTeKJEIuGOF",
+        "title": "What are your strengths",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "10632mmZ0n17FnVKPldQx0NGcr8rCDg9p",
+        "title": "You think dora knew",
+        "month": "Oct 2026"
+      },
+      {
+        "id": "1LI5aj2vgG8ZC5vXY9VMEXQkWlo02bmts",
+        "title": "A day in a life",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1RJkLBOjKIu8R7VH7l7hkVzPphr-ZPTmc",
+        "title": "Baby baby boy",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1y7P50Jv1hcVhxBihTDNarOKuuudMpE7R",
+        "title": "Birthday mo ba ngayon pre",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1q8YJmhxKM3Z_rNcRe0xVu_Wrr7R85iYW",
+        "title": "Copy of Bootcamp Tour Reels",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1UUt8h5rIHzzybi6_EnEn1xAJLG1WZ405",
+        "title": "Copy of Bootcamp Tour Tiktok",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1U-nSj0FLmFBFsbWvmaOX9GZFb7uE6RfD",
+        "title": "Copy of discord server",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "173yh5K_8cirGz7CeazaCXR5dGaYFHlYB",
+        "title": "Copy of REVISED VOD",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1Aw2OqYSm2gulXi7iKebEmwFDeyPhw659",
+        "title": "Copy of sleeper build",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1_8-6A46ZkhHnDk9t6exgF5b3hG8C8Amk",
+        "title": "Copy of start over",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1GBFU-hLQeLCKQJBF8hTL4rvNi8a8g619",
+        "title": "Had a fun gaming night",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1bVeQuA0nCDL8QYGIGUssw0B6Q6OmETwJ",
+        "title": "Isubo",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1f5pFKpn5aZ31dB3OJqCbJSySU8jbBKCz",
+        "title": "KAT - First Draft (8/26)",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1ISrAwAg7GqUvb9FNR4-kD7EzEjUHNqJn",
+        "title": "KAT - Short 1",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1e_6gqdKTu5FQWg4U1XW3LCE8IvLp0LN8",
+        "title": "Shyco-shorts-CS2",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1Ky_1QFYouj_H08YR0UKsBqNwLLwS7cBB",
+        "title": "Throw gun",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "11UeghLqbRvVT6L2FelOcFxc9rRmW7aFD",
+        "title": "Tilted",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1qOi__279UrKejN1ub_nl6rSdBXs1YIYP",
+        "title": "Wtf just happened",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1FyLFLjSxKVb500I5MuIQzl6DGh9iIJv3",
+        "title": "XERI - Final Draft (Uploaded already to Shycodelix YT)",
+        "month": "Sep 2026"
+      },
+      {
+        "id": "1FHgxul3m_9zPtlrZ6k6KNQR7Iryig9vN",
+        "title": "XERI - First Draft (8/28) [Subtitles Not Done]",
+        "month": "Sep 2026"
+      }
+    ]
+  }
+}

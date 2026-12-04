@@ -1,4 +1,4 @@
-import CreatorRoom from "../../components/CreatorRoom";
+import RoomGate from "../../components/RoomGate";
 import "../creator-room.css";
 
 export const metadata = {
@@ -39,7 +39,7 @@ export default function Lab() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
-      <CreatorRoom />
+      <RoomGate />
     </>
   );
 }

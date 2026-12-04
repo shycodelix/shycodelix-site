@@ -26,20 +26,32 @@ export const metadata = {
 
 // The desktop is the third stop in the trail the room's rail draws: reader,
 // creator room, desktop. A crawler reads it from the page, not from the rail.
-const breadcrumb = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
-    { "@type": "ListItem", position: 2, name: "Creator room", item: "https://shy-jble.freemilk.app/os" },
-    { "@type": "ListItem", position: 3, name: "Desktop", item: "https://shy-jble.freemilk.app/os/desktop" },
-  ],
-};
+const structuredData = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "shycodelix OS",
+    description: "An interactive 8-bit desktop with local tools, games and a terminal.",
+    applicationCategory: "EntertainmentApplication",
+    operatingSystem: "Any",
+    browserRequirements: "JavaScript enabled",
+    url: "https://shy-jble.freemilk.app/os/desktop",
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
+      { "@type": "ListItem", position: 2, name: "Creator room", item: "https://shy-jble.freemilk.app/os" },
+      { "@type": "ListItem", position: 3, name: "Desktop", item: "https://shy-jble.freemilk.app/os/desktop" },
+    ],
+  },
+];
 
 export default function OldDesktop() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <Desktop />
     </>
   );

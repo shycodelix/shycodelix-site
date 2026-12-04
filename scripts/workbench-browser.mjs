@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 
 const base = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
 const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 const context = await browser.newContext({ reducedMotion: "reduce", acceptDownloads: true });
 const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
 const pageErrors = [];
+const pageConsole = [];
 page.on("pageerror", (error) => pageErrors.push(error.message));
+page.on("console", (message) => {
+  // A boundary-swallowed crash is invisible to pageerror alone: React logs the
+  // thrown error through console.error in some paths, and a tool's own failure
+  // sentence may be the only thing the window printed.
+  if (message.type() === "error") pageConsole.push(message.text());
+});
 
 function wavFile() {
   const rate = 8000;
@@ -40,6 +47,13 @@ async function paste(text) {
 
 async function waitForValue(selector, value) {
   await page.waitForFunction(({ target, expected }) => document.querySelector(target)?.value === expected, { target: selector, expected: value });
+}
+
+async function dismissWelcome(target) {
+  const welcome = target.locator('.win[data-win="welcome"]');
+  await welcome.waitFor({ timeout: 15000 });
+  await welcome.getByRole("button", { name: "Just looking around" }).click();
+  await welcome.waitFor({ state: "detached" });
 }
 
 async function videoFile() {
@@ -89,10 +103,54 @@ async function videoFile() {
   });
 }
 
+async function crossBrowserSmoke(engine, name, oversizedText) {
+  const runner = await engine.launch({ headless: true });
+  try {
+    const context = await runner.newContext({ reducedMotion: "reduce" });
+    const smoke = await context.newPage({ viewport: { width: 1280, height: 900 } });
+    const errors = [];
+    smoke.on("pageerror", (error) => errors.push(error.message));
+    await smoke.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
+    await smoke.locator(".desk[data-pixel='8bit']").waitFor();
+    await dismissWelcome(smoke);
+    await smoke.getByRole("button", { name: "TOOLS" }).click();
+    await smoke.locator('.win[data-win="tools"] .tools-smart').waitFor();
+
+    const picker = () => smoke.locator('.win[data-win="tools"] .tools-smart input[type="file"]');
+    await picker().setInputFiles({ name: "archive.zip", mimeType: "application/zip", buffer: Buffer.from([0x50, 0x4b, 0x03, 0x04]) });
+    await smoke.getByText(/That file is not one the folder reads yet/).waitFor();
+
+    await picker().setInputFiles({ name: "large.txt", mimeType: "text/plain", buffer: oversizedText });
+    await smoke.getByText(/Text files over 10 MiB are too large/).waitFor();
+
+    // A generic MIME type must use the extension map, then the successful
+    // handoff proves both errors left the picker usable.
+    await picker().setInputFiles({ name: "settings.json", mimeType: "application/octet-stream", buffer: Buffer.from('{"fallback":true}') });
+    await waitForValue("#wb-draft", '{"fallback":true}');
+    await smoke.getByRole("button", { name: /Folders/ }).click();
+    await smoke.locator('.win[data-win="tools"] .tools-smart').waitFor();
+    await picker().setInputFiles({ name: "second-handoff.md", mimeType: "application/octet-stream", buffer: Buffer.from("Second handoff kept the new text.") });
+    await waitForValue("#wb-draft", "Second handoff kept the new text.");
+    assert.deepEqual(errors, [], `${name} has no uncaught browser errors: ${errors.join("; ")}`);
+    console.log(`${name} workbench smoke passed: unsupported/oversized rejection, extension MIME fallback, recovery and repeated handoffs.`);
+    await context.close();
+  } finally {
+    await runner.close();
+  }
+}
+
+async function crossBrowserSmokeSuite() {
+  const oversizedText = Buffer.alloc(10 * 1024 * 1024 + 1, 97);
+  for (const [name, engine] of [["Chromium", chromium], ["Firefox", firefox], ["WebKit", webkit]]) {
+    await crossBrowserSmoke(engine, name, oversizedText);
+  }
+}
+
 try {
   await page.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
   await page.locator(".desk[data-pixel='8bit']").waitFor();
-  await page.getByRole("button", { name: "TOOLS" }).click({ force: true });
+  await dismissWelcome(page);
+  await page.getByRole("button", { name: "TOOLS" }).click();
   const tools = page.locator('.win[data-win="tools"]');
   await tools.locator(".tools-smart").waitFor();
 
@@ -147,6 +205,55 @@ try {
   assert.ok((await page.locator("#px-ascii-out").inputValue()).length > 0, "the image can be read as ASCII");
   await page.getByRole("button", { name: /Folders/ }).click();
 
+  // RASTER.TXT: the divider is the only place the source and the result meet,
+  // so it is dragged rather than trusted — the clip moves with it.
+  await page.locator("#tools-search").fill("dither");
+  await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "RASTER.TXT" }).click();
+  await page.locator("#wb-compare").waitFor();
+  assert.equal(await page.locator("#wb-compare").isDisabled(), true, "the divider waits for a picture");
+  await page.locator('.win[data-win="tools"] input[type="file"]').setInputFiles({ name: "pixel.png", mimeType: "image/png", buffer: png });
+  await page.waitForFunction(() => !document.querySelector("#wb-compare")?.disabled, undefined, { timeout: 20000 });
+  await page.locator("#wb-compare").fill("40");
+  const clip = await page.locator(".wb-compare canvas").nth(1).evaluate((element) => element.style.clipPath);
+  assert.match(clip, /inset\(0 60% 0 0\)/, `the divider moved the source (${clip})`);
+  await page.getByText(/Processed in \d+ms ·/).waitFor();
+
+  // The tab that names the window says where its work ran: appended to TOOLS,
+  // from the same event the badge in the folder reads.
+  await page.waitForFunction(
+    () => [...document.querySelectorAll(".task .tabs button")].some((button) => /^TOOLS · (Rust|JS)/.test(button.textContent.trim())),
+    undefined,
+    { timeout: 20000 }
+  );
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  // PAGES.PDF: the writer is the engine's, and the file it made is read back by
+  // the reader — a round trip through the bytes a visitor would download.
+  await page.locator("#tools-search").fill("pdf");
+  await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "PAGES.PDF" }).click();
+  await page.getByRole("button", { name: "Build the PDF" }).waitFor();
+  await page.locator('.win[data-win="tools"] input[type="file"]').setInputFiles([
+    { name: "first.png", mimeType: "image/png", buffer: png },
+    { name: "second.png", mimeType: "image/png", buffer: png },
+  ]);
+  await page.getByText(/2 pages added\./).waitFor();
+  const pdfDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Build the PDF" }).click();
+  const pdfButton = page.getByRole("button", { name: /^Download ·/ });
+  await pdfButton.waitFor({ timeout: 30000 });
+  await pdfButton.click();
+  const pdfDownload = await pdfDownloadPromise;
+  const pdfPath = await pdfDownload.path();
+  assert.ok(pdfPath, "the PDF download completed");
+  const built = await readFile(pdfPath);
+  assert.equal(built.toString("ascii", 0, 5), "%PDF-", "the download is a PDF");
+  assert.equal(built.toString("latin1").split("/Type /Page ").length - 1, 2, "one page a picture");
+  await page.getByRole("button", { name: /Folders/ }).click();
+  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "built.pdf", mimeType: "application/pdf", buffer: built });
+  await page.getByText("2 page objects found in built.pdf.").waitFor();
+  assert.equal(await page.locator(".wb-head b").innerText(), "PAGES.PDF", "the built file is opened by the same tool");
+  await page.getByRole("button", { name: /Folders/ }).click();
+
   await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "tone.wav", mimeType: "audio/wav", buffer: wavFile() });
   await page.getByText(/240 bars of 1\.00s/).waitFor();
   assert.equal(await page.locator(".wb-head b").innerText(), "MEDIA.EXE", "a dropped audio file opens the media lab");
@@ -198,8 +305,78 @@ try {
     return count;
   });
   assert.equal(outputAudioTracks, 0, "the muted export has no audio track");
+
+  // A link into the folder opens the panel it names, and the list afterwards is
+  // not a panel in the address.
+  // A link into the folder opens the panel it names; the address then follows
+  // the panel, and a reload keeps both — an address that names a panel has to
+  // be a place a visitor can send, not a moment that is already over.
+  await page.goto(`${base}/os/desktop/?win=tools&tool=raster`, { waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="tools"] .wb-head b').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('.win[data-win="tools"] .wb-head b').innerText(), "RASTER.TXT", "the link opens the panel it names");
+  await page.getByRole("button", { name: /Folders/ }).click();
+  await page.waitForFunction(() => !window.location.search.includes("tool="), undefined, { timeout: 10000 });
+  assert.ok(!page.url().includes("tool="), `the list leaves no panel in the address (${page.url()})`);
+
+  await page.goto(`${base}/os/desktop/?win=tools&tool=raster`, { waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="tools"] .wb-head b').waitFor({ timeout: 20000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="tools"] .wb-head b').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('.win[data-win="tools"] .wb-head b').innerText(), "RASTER.TXT", "a reload keeps the panel the address names");
+  assert.ok(page.url().includes("tool=raster"), `the address still names the panel (${page.url()})`);
+  await page.getByRole("button", { name: /Folders/ }).click();
+  await page.waitForFunction(() => !window.location.search.includes("tool="), undefined, { timeout: 10000 });
+
+  // The panel and the engine panel are two runs through one client: the folder
+  // finished one, and a sample from the badge is the second. Both have to
+  // answer, and the sample says which engine answered it.
+  await page.locator(".tools-engine").click();
+  await page.getByRole("button", { name: "Run a sample" }).click();
+  await page.getByText(/One sample: \d+ms/).waitFor({ timeout: 30000 });
+  const sample = await page.locator(".tools-engine-title").innerText();
+  assert.match(sample, /Rust|JS/, `the engine panel names the engine (${sample})`);
+  await page.getByRole("button", { name: "Close" }).click();
+
+  // A thumb-width bar with three tabs is the one width where the folder could
+  // scroll sideways instead of wrapping: 320px is where that would show.
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "TOOLS" }).click({ force: true });
+  await page.locator('.win[data-win="tools"] .tools-smart').waitFor();
+  const sideways = await page.evaluate(() => {
+    const el = document.querySelector('.win[data-win="tools"]');
+    return el ? el.scrollWidth - el.clientWidth : -1;
+  });
+  assert.ok(sideways <= 1, `the folder does not scroll sideways on a thumb (${sideways}px)`);
+
+  // STUDIO.TXT's side-by-side diff on the same thumb: two columns of one word
+  // each is not a comparison, so the pair has to stack into one column. The
+  // computed track count is what says which of the two it is.
+  await page.goto(`${base}/os/desktop/?win=tools&tool=studio`, { waitUntil: "domcontentloaded" });
+  await page.locator(".win[data-win='tools'] #wb-left").waitFor({ timeout: 20000 });
+  await page.locator("#wb-left").fill("one\ntwo");
+  await page.locator("#wb-right").fill("one\nTWO");
+  await page.getByRole("button", { name: "Side by side" }).click();
+  const tracks = () =>
+    page.evaluate(() => {
+      const el = document.querySelector(".wb-diff-pair");
+      if (!el) return -1;
+      return getComputedStyle(el).gridTemplateColumns.split(" ").length;
+    });
+  assert.equal(await tracks(), 1, "a paired diff stacks into one column on a thumb");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  assert.equal(await tracks(), 2, "a paired diff is two columns on a desk");
+
+  await crossBrowserSmokeSuite();
   assert.deepEqual(pageErrors, [], `no uncaught browser errors: ${pageErrors.join("; ")}`);
-  console.log("Workbench browser flows passed: paste and file routing, image/ASCII, WAV trimming and muted video export.");
+  console.log("Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming and muted video export.");
+} catch (error) {
+  // A failure two hundred lines in is a step, not a cause: the page's own
+  // errors are what say why, and the log tail is the only part that is read.
+  console.error(`Workbench browser flows failed: ${error?.message || error}`);
+  console.error(`Page errors: ${pageErrors.join(" | ") || "none"}`);
+  console.error(`Console errors: ${pageConsole.join(" | ") || "none"}`);
+  throw error;
 } finally {
   await browser.close();
 }

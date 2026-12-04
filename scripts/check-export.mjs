@@ -17,8 +17,8 @@
  */
 import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
+import { join, resolve } from "node:path";
 
 const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
@@ -59,6 +59,26 @@ function normalizedPath(path) {
   return clean || "/";
 }
 
+function requiredStructuredTypes(route) {
+  if (route === "/") return ["Person"];
+  if (route === "/links" || route === "/os") return ["BreadcrumbList"];
+  if (route === "/work") return ["ItemList", "BreadcrumbList"];
+  if (route === "/os/desktop") return ["WebApplication", "BreadcrumbList"];
+  if (route.startsWith("/work/")) return ["Article", "BreadcrumbList"];
+  return [];
+}
+
+function collectStructuredTypes(value, types) {
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectStructuredTypes(item, types));
+  } else if (value && typeof value === "object") {
+    const type = value["@type"];
+    if (typeof type === "string") types.add(type);
+    else if (Array.isArray(type)) type.forEach((item) => types.add(item));
+    if (value["@graph"]) collectStructuredTypes(value["@graph"], types);
+  }
+}
+
 async function htmlFiles(dir) {
   const out = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -79,6 +99,25 @@ async function cssFiles(dir) {
   return out;
 }
 
+const shareCardCache = new Map();
+async function shareCardIssue(pathname) {
+  if (!pathname.toLowerCase().endsWith(".png")) return "";
+  if (!shareCardCache.has(pathname)) {
+    const file = join(ROOT, pathname.replace(/^\//, ""));
+    const result = (async () => {
+      const bytes = await readFile(file).catch(() => null);
+      if (!bytes) return "";
+      const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+      if (bytes.length < 24 || !bytes.subarray(0, 8).equals(png)) return "not a PNG";
+      const width = bytes.readUInt32BE(16);
+      const height = bytes.readUInt32BE(20);
+      return width === 1200 && height === 630 ? "" : `${width}×${height}, expected 1200×630`;
+    })();
+    shareCardCache.set(pathname, result);
+  }
+  return shareCardCache.get(pathname);
+}
+
 const info = await stat(ROOT).catch(() => null);
 if (!info?.isDirectory()) {
   console.error(`No export at ${ROOT}. Run "npm run build" first.`);
@@ -96,6 +135,7 @@ const deadLinks = new Map();
 const doubleHeadings = new Map();
 const missingStructured = new Map();
 const missingImages = new Map();
+const badShareImages = new Map();
 const badMetadata = new Map();
 const missingSkip = new Map();
 
@@ -125,9 +165,11 @@ for (const page of pages) {
   if (descriptions.length !== 1 || !attribute(descriptions[0] || "", "content").trim()) {
     metadataIssues.push("one non-empty meta description");
   }
-  // `trailingSlash: true` writes the not-found route as 404/index.html as well
-  // as 404.html; both are the same page and neither carries a canonical.
-  const isNotFound = /(?:^|\/)(?:404|not-found)(?:\/index)?\.html$/i.test(at);
+  const route = normalizedPath(pagePath(at));
+  // `trailingSlash: true` may write this as a folder index or a .html file;
+  // neither not-found variant carries a canonical.
+  const isNotFound = /^\/(?:404|not-found)\/?$/i.test(route)
+    || /(?:^|\/)(?:404|not-found)(?:\/index)?\.html$/i.test(at);
   if (!isNotFound) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));
@@ -164,9 +206,18 @@ for (const page of pages) {
         try {
           const image = new URL(attribute(matches[0], "content"), CANONICAL_HOST);
           if (image.protocol !== "https:") metadataIssues.push(`HTTPS ${value}`);
-          else if (image.host === new URL(CANONICAL_HOST).host && !existsSync(join(ROOT, image.pathname.replace(/^\//, "")))) {
-            if (!missingImages.has(at)) missingImages.set(at, []);
-            missingImages.get(at).push(`${value}: ${image.pathname}`);
+          else if (image.host === new URL(CANONICAL_HOST).host) {
+            const file = join(ROOT, image.pathname.replace(/^\//, ""));
+            if (!existsSync(file)) {
+              if (!missingImages.has(at)) missingImages.set(at, []);
+              missingImages.get(at).push(`${value}: ${image.pathname}`);
+            } else {
+              const issue = await shareCardIssue(image.pathname);
+              if (issue) {
+                if (!badShareImages.has(at)) badShareImages.set(at, []);
+                badShareImages.get(at).push(`${value}: ${image.pathname} (${issue})`);
+              }
+            }
           }
         } catch {
           metadataIssues.push(`valid ${value} URL`);
@@ -195,24 +246,31 @@ for (const page of pages) {
     }
   }
 
-  // Every page below the root is a stop on a trail, and every case study is an
-  // article: a crawler reads the trail from the page, not from the rail. A page
-  // that lost one is a page read as prose.
-  const deep = !isNotFound && at !== "index.html" && !at.includes("/opengraph-image");
-  if (deep) {
-    if (at.startsWith("work/") && at !== "work/index.html" && !html.includes("application/ld+json")) {
-      missingStructured.set(at, "application/ld+json");
-    } else if (!html.includes("BreadcrumbList")) {
-      missingStructured.set(at, "BreadcrumbList");
+  const expectedTypes = requiredStructuredTypes(route);
+  const structuredIssues = [];
+  if (expectedTypes.length) {
+    const foundTypes = new Set();
+    let malformed = false;
+    for (const [, block] of html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+      try { collectStructuredTypes(JSON.parse(block), foundTypes); } catch { malformed = true; }
     }
+    const missing = expectedTypes.filter((type) => !foundTypes.has(type));
+    if (malformed) structuredIssues.push("valid JSON-LD");
+    structuredIssues.push(...missing);
   }
 
-  // The skip link points at `/`'s `#content`, and every surface has to carry
-  // that target for the first tab stop to land anywhere. A page missing it is a
-  // keyboard visitor tabbing through the whole nav.
+  // Every page below the root is a stop on a trail; the structured data check
+  // above additionally enforces the route-specific types where they are known.
+  const deep = !isNotFound && at !== "index.html" && !at.includes("/opengraph-image");
+  if (deep && !html.includes("BreadcrumbList")) structuredIssues.push("BreadcrumbList");
+  if (structuredIssues.length) missingStructured.set(at, [...new Set(structuredIssues)].join(", "));
+
+  // The skip link points at `#content`; every real page needs a target for the
+  // first keyboard stop to land somewhere useful.
   if (!isNotFound && (!/data-skip-target/.test(html) || !/id="content"/.test(html))) {
     missingSkip.set(at, !/id="content"/.test(html) ? "id=\"content\"" : "data-skip-target");
   }
+
 }
 
 // robots.txt and sitemap.xml are routes like any other now: an export that lost
@@ -237,6 +295,84 @@ if (existsSync(sitemapFile)) {
   }
 }
 
+// The feeds are written beside the pages by `scripts/content-feed.mjs` in
+// `prebuild`. A build that skipped the step still serves every page, so nothing
+// but this notices that the subscribe link now points at a 404. Both formats are
+// read, because they are generated from one record and must not drift apart.
+const badFeeds = [];
+{
+  const xml = await readFile(join(ROOT, "feed.xml"), "utf8").catch(() => "");
+  const json = await readFile(join(ROOT, "feed.json"), "utf8").catch(() => "");
+  if (!xml) badFeeds.push("feed.xml is missing — the build's prebuild step writes it");
+  if (!json) badFeeds.push("feed.json is missing — the build's prebuild step writes it");
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, body]) => body);
+  if (xml && !/^<\?xml version="1\.0" encoding="UTF-8"\?>/.test(xml.trim())) {
+    badFeeds.push("feed.xml does not open with an XML declaration");
+  }
+  if (xml && !/<rss\b[^>]*version="2\.0"/.test(xml)) badFeeds.push("feed.xml is not RSS 2.0");
+  if (xml && !items.length) badFeeds.push("feed.xml carries no stories");
+  let listed = 0;
+  if (json) {
+    try {
+      const parsed = JSON.parse(json);
+      listed = Array.isArray(parsed?.items) ? parsed.items.length : 0;
+      if (!/jsonfeed\.org\/version\/1\.1/.test(parsed?.version || "")) {
+        badFeeds.push("feed.json is not JSON Feed 1.1");
+      }
+    } catch {
+      badFeeds.push("feed.json is not valid JSON");
+    }
+  }
+  if (json && listed !== items.length) {
+    badFeeds.push(`feed.json lists ${listed} stories and feed.xml lists ${items.length}`);
+  }
+  for (const body of items) {
+    const link = body.match(/<link>([^<]+)<\/link>/)?.[1] || "";
+    if (!link) {
+      badFeeds.push("an item in feed.xml has no link");
+      continue;
+    }
+    const path = link.replace(/^https?:\/\/[^/]+/, "") || "/";
+    if (!targetsOf(path).some((file) => existsSync(file))) {
+      badFeeds.push(`feed.xml links ${link}, which the export has not got`);
+    }
+  }
+}
+
+// The workbench's engine is a worker and the two modules it imports, plus the
+// optional WebAssembly module the WASM workflow commits. A missing worker costs
+// speed and says so in the badge; a worker that imports a file the export has
+// not got is a dead button, and nothing else in a build notices.
+const toolEngine = [];
+{
+  const workerFile = join(ROOT, "tools/tools.worker.js");
+  if (!existsSync(workerFile)) {
+    toolEngine.push("tools/tools.worker.js is missing — TOOLS/ would fall back to the main thread");
+  } else {
+    const source = await readFile(workerFile, "utf8");
+    if (!/self\.onmessage/.test(source)) toolEngine.push("tools/tools.worker.js has no message handler");
+    for (const [, ref] of source.matchAll(/from "\.\/([^"]+)"/g)) {
+      if (!existsSync(join(ROOT, "tools", ref))) {
+        toolEngine.push(`tools/tools.worker.js imports tools/${ref}, which is not in the export`);
+      }
+    }
+    const glue = source.match(/import\("\.\.\/wasm\/([^"]+)"\)/);
+    if (glue) {
+      const module = join(ROOT, "wasm", glue[1].replace(/\.js$/, "_bg.wasm"));
+      const loader = join(ROOT, "wasm", glue[1]);
+      if (existsSync(loader) !== existsSync(module)) {
+        toolEngine.push("the wasm glue and its .wasm must ship together, or neither");
+      } else if (existsSync(module)) {
+        const head = await readFile(module);
+        const magic = Buffer.from([0x00, 0x61, 0x73, 0x6d]);
+        if (head.length < 8 || !head.subarray(0, 4).equals(magic)) {
+          toolEngine.push("the committed wasm module is not a WebAssembly binary");
+        }
+      }
+    }
+  }
+}
+
 // A page's first-load JavaScript is what its own HTML asks the browser to fetch
 // before it can paint: every chunk it names, once. That is the number the
 // build's report prints, summed from the export instead of trusted from a log
@@ -246,10 +382,9 @@ if (existsSync(sitemapFile)) {
 // The budget is the reader's measured 196 kB with room to grow; the ceiling is
 // what no page should ever reach by accident.
 const SCRIPT = /<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
-// Per route, not one number for the whole site. The reader is the page every
-// visitor loads, so it is held tightest; the room and the desktop are game and
-// window stacks and get the room they need. A route that is not listed gets the
-// default, so a new page is measured the day it appears instead of never.
+const STYLE = /<link\b[^>]*\bhref="(\/_next\/static\/[^\"]+\.css)"/g;
+// Route budgets keep the reader tight while allowing the interactive desktop
+// room. Unlisted routes use the default and are still measured.
 const BUDGETS = {
   "index.html": 280,
   "work/index.html": 360,
@@ -263,15 +398,16 @@ const weights = [];
 for (const page of pages) {
   const html = await readFile(page, "utf8");
   const seen = new Set();
+  const styles = new Set([...html.matchAll(STYLE)].map(([, ref]) => ref));
   let total = 0;
   for (const [, ref] of html.matchAll(SCRIPT)) {
     if (seen.has(ref)) continue;
     seen.add(ref);
     const file = join(ROOT, ref);
     if (!existsSync(file)) continue;
-    total += gzipSync(await readFile(file), { level: 9 }).length;
+    total += gzipSync(await readFile(file)).byteLength;
   }
-  weights.push({ page: page.slice(ROOT.length + 1), total });
+  weights.push({ page: page.slice(ROOT.length + 1), jsCount: seen.size, cssCount: styles.size, total });
 }
 const budgetOf = (page) => Math.min(BUDGETS[page] || DEFAULT_BUDGET, CEILING);
 weights.sort((a, b) => b.total - a.total);
@@ -279,6 +415,10 @@ const heaviest = weights[0];
 const overBudget = weights
   .filter((entry) => entry.total > budgetOf(entry.page) * 1024)
   .map((entry) => ({ ...entry, budget: budgetOf(entry.page) }));
+console.log("Asset report (unique route files; JavaScript estimate uses gzip):");
+for (const entry of [...weights].sort((a, b) => a.page.localeCompare(b.page))) {
+  console.log(`  ${entry.page}: ${entry.jsCount} JS, ${entry.cssCount} CSS; ${Math.round(entry.total / 1024)} KiB JS gzip`);
+}
 
 // More contrast on request is a promise the sheets make, and a `@media
 // (prefers-contrast: more)` block that a rebuild dropped is invisible until a
@@ -292,6 +432,7 @@ const declared = async () => {
   return /prefers-contrast\s*:\s*more/.test(all);
 };
 const moreContrast = await declared();
+
 
 // The reader's beat is a mask, never a transform. GSAP owns transform on the
 // scrubbed headings and the oversized marquee titles, and a CSS animation
@@ -327,8 +468,8 @@ const ownership = [];
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && moreContrast) {
-  console.log(`${pages.length} pages: chunks, links, pictures and sitemap entries resolve; page metadata, breadcrumbs and skip targets are present; headings and case-study data are valid; the beat keyframes leave transform alone; contrast and the per-route JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB of ${budgetOf(heaviest.page)} kB).`);
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
+  console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data, sitemap entries, both feeds and the tool engine resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
   process.exit(0);
 }
 
@@ -359,7 +500,7 @@ if (doubleHeadings.size) {
 }
 
 if (missingStructured.size) {
-  console.error("These case studies have no Article structured data, or no breadcrumb beside it:");
+  console.error("These routes have malformed or missing required structured data:");
   for (const [page, what] of missingStructured) console.error(`  ${page}: ${what}`);
 }
 
@@ -369,6 +510,24 @@ if (missingImages.size) {
     console.error(`  ${page}`);
     refs.forEach((ref) => console.error(`    missing ${ref}`));
   }
+}
+
+if (badShareImages.size) {
+  console.error("These local share cards are not 1200×630 PNGs:");
+  for (const [page, refs] of badShareImages) {
+    console.error(`  ${page}`);
+    refs.forEach((ref) => console.error(`    ${ref}`));
+  }
+}
+
+if (toolEngine.length) {
+  console.error("The workbench's compute engine is not shippable:");
+  for (const problem of toolEngine) console.error(`  ${problem}`);
+}
+
+if (badFeeds.length) {
+  console.error("The generated feeds are missing, unreadable or disagree with the pages:");
+  for (const problem of badFeeds) console.error(`  ${problem}`);
 }
 
 if (!moreContrast) {

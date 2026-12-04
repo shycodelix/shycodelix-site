@@ -3,48 +3,39 @@
 ## Current checkpoint
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
-- Implementation commit `ee545f7` (`Harden storage and exported-site checks`), lint fix `fa4a5b6` (`fix: remove unsupported lint suppressions`), routing types `9c6c351` (`feat: type workbench routing contracts`), and build-configuration fix `19dc665` (`fix: isolate typecheck config from Next build`) are pushed to `main`.
-- The reader motion pass is `f7e40e0` (`fix: give the reader's motion one owner per property`), pushed to `main`.
-- The roadmap pass added the per-route work below: a generated `public/content.json` feed (`scripts/content-feed.mjs`, run from `prebuild`), a shared `scripts/import-shim.mjs`, `GET /api/health` reporting the archive snapshot with tests in `scripts/test-worker.mjs`, per-route JavaScript budgets, skip-target and breadcrumb requirements and the beat-keyframe ownership check in `scripts/check-export.mjs`, share cards for `/links`, `/os` and `/os/desktop`, `CONTENT_STAMP` in the sitemap, a reader destination live region, a shared Escape stack (`components/escStack.js`), a lazily fetched lab canvas and on-screen-gated lab monitor, a 30fps-capped headline shuffle, and `npm run verify`.
-- The reader motion pass fixed the property fights that read as glitching: the destination beat no longer animates `transform` (it masked what GSAP scrubs), the hero entrance reveals the photograph inside each frame instead of writing the scrub's `y`/`opacity`, and the brand strip no longer transitions a value it retargets every frame. The beat's timing is now one token (`READER_MOTION.kinetic`) published to CSS.
-- Added `npm run check:content` (a build-time check of the content modules: photo paths, share cards, Drive ids, section ids, case-study order), the footer's content stamp, and `GET /api/health` in `sites-static/serve.js`.
-- `check-export` was already failing on `main` before this pass; its 404 detection now understands the folder form, the JavaScript budget measures gzip instead of raw bytes (the unit its own comment describes), and the links page declares its share card again.
-- Manual visual and device QA remains with the user; CI has not yet run for this pass.
+- **The desktop's total failure was named and fixed.** The deep-link effect's dependency array read `open` — declared sixty lines later in the same body — so every render of the shell threw `ReferenceError: Cannot access ... before initialization` and the route's error page replaced the desk in every real browser. The Motion contract's new diagnostics named it; the effect now lives below `open`, and the same trap was caught a second time before it shipped (`restore` names `say` and lives below it). `components/BootBoundary.js` is the splash's safety net and now says through `onFailed` that the startup screen was skipped rather than booted.
+- The workbench is one client with two worker slots, a queue and per-slot cancellation, one sentence for Stop, the 25 s ceiling and `reset()`; `scripts/test-wasm.mjs` holds it to that contract in Node. The card and window tools route by MIME with extension fallback, and the folder, RASTER.TXT and STUDIO.TXT are reachable through deep links that the address follows (`panelFrom`, `panelLink`).
+- The engine is optional throughout: no worker, no wasm module and no `fetch` all degrade to the same operations in the same tab.
+- Every push since `7d36580` carries `[skip ci]`, so no CI run and no WASM rebuild has happened for the last four commits. The crate is unchanged since `3b467dc`, so the committed artifact still matches it; the unused `image` dependency waits for a push that is not skipped.
 
-- The FREEMILK pass added a free-model rotation (`lib/llm/router.js`: pool, round-robin within a tier, a cooldown circuit with exponential backoff, a six-second hop clock, RTK-style compression, validation), the personas and their offline answers (`lib/llm/bots.js`), `POST /api/chat` and `GET /api/llm/health` in `sites-static/serve.js` with the terminal's `/api/shell` moved onto the same rotation, and `FREEMILK_AI.EXE` on the desktop (`components/Freemilk.js`, `.fmk` styles in `app/pixel-os.css`) with its four `@handle` personas, RTK toggle, route badge row and sponsored-tool chip. `sites-static.manifest.json` now lists the two `lib/llm` modules, because the worker imports them.
+- The FREEMILK pass added a free-model rotation (`lib/llm/router.js`: pool, round-robin within a tier, a cooldown circuit with exponential backoff, a six-second hop clock, RTK-style compression, validation), the personas and their offline answers (`lib/llm/bots.js`), `POST /api/chat` and `GET /api/llm/health` beside the shell in `sites-static/serve.js`, and `FREEMILK_AI.EXE` on the desktop (`components/Freemilk.js`, `.fmk` styles in `app/pixel-os.css`) with its five `@handle` personas, RTK toggle, route badge row and sponsored-tool chip. `sites-static.manifest.json` lists the two `lib/llm` modules, because the worker imports them.
 - The rotation is covered by `scripts/test-llm.mjs` (17 tests): a 429 rotates mid-request, a cooling lane is skipped without a request, a hop that never answers is abandoned at its clock, a pinned lane is asked alone, compression reports its saving, the body is validated before anything is sent, and both routes answer when no lane can be reached.
 
-### Deliberately not built
+## Included in this revision
 
-- **`/api/revalidate`.** The site is `output: "export"`: there is no ISR, no revalidation cache and no runtime secret store to authenticate a hook against. A route that answered 200 without invalidating anything would be a stub pretending to be a feature; the honest version needs a host with ISR or an on-demand builder, so it waits for that host.
+- `crates/shy-wasm-tools`: pixel pipeline, trim box, palette, line diff (`similar`), waveform peaks, WAV trim/fade, `SRT`→`VTT`, PDF page count and header check (`lopdf`), `images_to_pdf` (JPEG passthrough as `DCTDecode`, its own object tree and xref), `abi_version()`. `tests/ops.rs` is a native test of the numbers, including a two-page round trip through `lopdf`.
+- The WASM workflow ran: `cargo test` passed, `wasm-pack` wrote the module, the pinned Binaryen (`version_123`, checked by SHA-256) optimised it with `-O3` and the module's four features — 348642 bytes became 318176 — and the artifact plus `public/wasm/build.json` were committed. `npm run check:wasm` validates the pair, the eleven exports, the default binding, the binary, the 342 kB budget and the stamp; it is part of `verify` and of CI's build job.
+- `RASTER.TXT` shows the source over the result with a draggable divider, offers Stop, draws a bar only from a progress number the engine reported, counts the seconds, and falls back with a retry when the browser has no worker. STUDIO.TXT's paired diff stacks below 34rem and keeps its edges. The reader's hovered links take the sheet's ink.
+- The bin holds entries, not ids — a closed window or a run ended by Stop or the ceiling — and a task's Restore reopens the tool that owns the operation. PIXELS.EXE says which read produced its trim box, and the engine panel's sample line is a `role="status"`.
+- The contrast sweep prints the measured fg/bg and the ancestor chain, and is down from 25 failures to one pair of hovered `rd-link`s, now given the sheet's ink. The a11y audit reaches the folder and RASTER through the deep links. The workbench flow checks the divider, the engine tag, a two-page PDF round trip, a deep link both ways (the address clears on "← Folders" and survives a reload), the folder at 320px, and the Studio pair's computed tracks.
+- This repository keeps the JavaScript Next.js static-export stack, its existing dependencies and the editorial/8-bit identity. No runtime npm dependency, CMS or API key was added; the Rust crates are build-time only. Manual visual, device and screen-reader QA remains for the user.
 
-## Completed
+## Deliberately not built
 
-- Local file selection/drop, validation and feedback; paste and file handoff across text, JSON, colour, URL, timecode, image, audio, video and PDF tools.
-- Image workflows include verified AVIF output and ASCII-art generation. Audio trim exports WAV; supported browsers can trim/mute video with preview, download and stream cleanup. Source files remain unchanged.
-- Corrected ASCII brightness ordering and transparent-pixel whitespace output; browser-independent tests cover the regression.
-- Added guarded JSON storage helpers for recent tools, desktop layout and achievements, with tests for malformed, unavailable and throwing storage.
-- Added strict TypeScript checking for the JSDoc storage and workbench-routing boundaries in `tsconfig.check.json`, keeping Next.js from treating the partial check as app-wide TypeScript; ESLint remains a pinned CLI without a site runtime dependency.
-- Renamed the achievement store module to avoid a case-only collision with the `Achievements` UI component, and removed a CSS compatibility warning from the case-study gallery.
-- Expanded CI checks for exported canonical/Open Graph/Twitter metadata and local social images; added route-specific metadata for Links and Desktop.
-- Accessibility CI audits reader, work index, case study, desktop and TOOLS at 320, 375, 768, 1024 and 1440px, including reflow, serious/critical axe findings and browser console errors.
-- Browser coverage exercises paste/file handoff and generated image/audio/video fixtures. No external service or uploaded test media is used.
+- **`/api/revalidate`.** The static export has no ISR or runtime secret store. A route that returned 200 without invalidating anything would be a stub.
+- **A service worker.** An app-shell cache over per-build chunk names is the stale-HTML/stale-chunk problem `check-export` exists to catch.
+- **A PDF parser for a file somebody else wrote.** `lopdf` counts its pages; nothing repairs or rewrites one, and `PAGES.PDF` reads and never edits.
+- **`wasm-pack` 0.15.1.** Pinning it needs the release's SHA-256 beside the download; 0.13.1 is the only version a runner has proven, and a build tool changed blind breaks the one path that produces the artifact.
 
 ## Verification
 
-- This pass, locally: `npm run lint`, `npm run typecheck`, `npm run check:content`, `npm test` (94 tests), `npm run build` and `node scripts/check-export.mjs` all pass. The export check reports 14 pages, the beat keyframes leaving `transform` alone, and the heaviest route at 332 kB of its 460 kB budget (`os/desktop`); the reader's first-load JavaScript is 199 kB.
-- The reader was exercised in a browser against the static export: the oversized title's computed transform tracks scroll while the beat runs (`rd-beating` active, `rdKinetic` applying to the section heading), the hero line keeps its own `rhClip` reveal, the strip's transform has no transition, and the console has no errors.
-- Playwright's Chromium cannot launch in this workspace (missing system GLib libraries, and `install-deps` needs root), so the CI motion/contrast/a11y suites were not run here; the browser check above used the chat's cloud browser instead.
-- After the CI result is available, record its final status and run URL here.
-
-## Follow-up roadmap
-
-- Manual QA: desktop and touch devices; the palette's grouped list and the Escape stack (one overlay at a time); paste/file permissions; local media conversion; video codec and capture support across browsers.
-- `/api/revalidate` when the site is hosted somewhere that has ISR; until then `public/content.json` and `GET /api/health` are the machine-readable surface.
-- Type coverage: extend beyond `lib/storage.js` and `lib/tools.js` to stable media-handoff boundaries; avoid a wholesale migration.
-- Resilience: add targeted storage migration, quota and privacy-mode tests if persistence behavior expands.
-- Accessibility and SEO: address any strict CI findings, then verify search and social previews on the live host after deployment.
+- CI, by commit: lint, typecheck, `check:content`, `check:wasm` (eleven exports, budget from the stamp), the nine Node suites, `npm run build` and `check:export` passed on `7fec692` and `ab244ff`; the WASM job passed on `c53d4f8` and committed `3b467dc`.
+- Browser jobs: on `ab244ff` Motion failed (the boot crash above) and Contrast failed with 25 elements below AA. Both causes were fixed in the passes that followed; no run has read the fixes, because every push since `7d36580` carries `[skip ci]`.
+- The FreeMilk preview build succeeded after each pass, including the last (`49ba43e`), so every touched module compiles and the export is produced.
+- Not verified from here: the workbench flow (divider, engine tag, PDF round trip, the address both ways, 320px folder and Studio pair), the accessibility findings, the contrast sweep, the two `npm run bench:wasm` numbers, the live SEO check, and manual visual, device and screen-reader QA.
 
 ## Scope
 
-The existing JavaScript Next.js static-export stack is retained. TypeScript checks the storage and workbench-routing boundaries; ESLint is invoked as a pinned CLI, and `axe-core` remains CI-only. No secrets or runtime service dependencies were added.
+- Content changes ship through a build and deploy; do not add a no-op `/api/revalidate` endpoint.
+- The live SEO check is opt-in and uses Node's standard library; it is not part of CI.
+- The engine stays optional: deleting `public/wasm/` must leave a working TOOLS/ folder, and a browser without workers must leave a working one too.

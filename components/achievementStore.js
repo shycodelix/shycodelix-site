@@ -23,7 +23,7 @@ const DEFS = [
   { id: "mines", title: "Swept", note: "Opened MINESWEEPER_XP.EXE." },
   { id: "winamp", title: "It really whips", note: "Opened WINAMP_8BIT.EXE." },
   { id: "virus", title: "Definitely not", note: "Opened NOT_A_VIRUS.EXE. It was a virus." },
-  { id: "palette", title: "Found the map", note: "Used the reader's command palette." },
+  { id: "palette", title: "Found the map", note: "Used the site command palette." },
   { id: "quiet", title: "Stillness", note: "Quieted the reader's background field." },
   { id: "sound", title: "Heard it", note: "Turned the reader's interface sound on." },
   { id: "boss", title: "Look busy", note: "Opened LOOK_BUSY.XLS with F9, and nobody asked." },

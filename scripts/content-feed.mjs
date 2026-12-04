@@ -62,6 +62,7 @@ const feed = {
     return {
       slug,
       title: study?.title || slug,
+      summary: study?.standfirst || "",
       disciplines: study?.disciplines || [],
       url: `https://shy-jble.freemilk.app/work/${slug}`,
     };
@@ -77,6 +78,72 @@ const feed = {
 mkdirSync("public", { recursive: true });
 writeFileSync("public/content.json", `${JSON.stringify(feed, null, 2)}\n`);
 
+/* ---- The same record as a feed ---------------------------------------------
+   Two formats, one order: RSS 2.0 for the readers that still ask for it, and
+   JSON Feed for the ones that would rather have the object. Both are written
+   here rather than kept by hand, so a new case study is one line in
+   `caseStudyOrder` and appears in all three files. Both are gitignored: the
+   build writes them, and the repository carries the records, not the copies.
+   ---------------------------------------------------------------------------- */
+const CANONICAL = feed.canonical;
+const DESCRIPTION =
+  "Case studies in event operations, esports production and creator campaigns, in reading order.";
+const escapeXml = (value) =>
+  String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+const rfc822 = (iso) => new Date(Date.parse(iso) || Date.now()).toUTCString();
+
+const rss = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>shycodelix — selected work</title>
+    <link>${CANONICAL}/work</link>
+    <description>${escapeXml(DESCRIPTION)}</description>
+    <language>en-ph</language>
+    <lastBuildDate>${rfc822(feed.contentStamp)}</lastBuildDate>
+    <atom:link href="${CANONICAL}/feed.xml" rel="self" type="application/rss+xml" />
+${feed.work
+  .map(
+    (study) => `    <item>
+      <title>${escapeXml(study.title)}</title>
+      <link>${escapeXml(study.url)}</link>
+      <guid isPermaLink="true">${escapeXml(study.url)}</guid>
+      <pubDate>${rfc822(feed.contentStamp)}</pubDate>
+      <description>${escapeXml(study.summary)}</description>${study.disciplines
+        .map((name) => `\n      <category>${escapeXml(name)}</category>`)
+        .join("")}
+    </item>`
+  )
+  .join("\n")}
+  </channel>
+</rss>
+`;
+
+const jsonFeed = {
+  version: "https://jsonfeed.org/version/1.1",
+  title: "shycodelix — selected work",
+  home_page_url: `${CANONICAL}/work`,
+  feed_url: `${CANONICAL}/feed.json`,
+  description: DESCRIPTION,
+  language: "en-PH",
+  items: feed.work.map((study) => ({
+    id: study.url,
+    url: study.url,
+    title: study.title,
+    summary: study.summary,
+    date_modified: feed.contentStamp,
+    tags: study.disciplines,
+  })),
+};
+
+writeFileSync("public/feed.xml", rss);
+writeFileSync("public/feed.json", `${JSON.stringify(jsonFeed, null, 2)}\n`);
+
 console.log(
-  `content feed: public/content.json (${feed.work.length} case studies, ${feed.archive.count} clips, stamp ${feed.contentStamp})`
+  `content feed: public/content.json, public/feed.xml and public/feed.json ` +
+  `(${feed.work.length} case studies, ${feed.archive.count} clips, stamp ${feed.contentStamp})`
 );

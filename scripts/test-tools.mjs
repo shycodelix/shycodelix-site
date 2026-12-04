@@ -26,7 +26,7 @@ import {
   tailwindScale,
   tints,
 } from "../lib/color.js";
-import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, routePayload, searchTools } from "../lib/tools.js";
+import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, panelFrom, panelLink, routePayload, searchTools } from "../lib/tools.js";
 
 test("a colour is read from HEX, rgb() and hsl()", () => {
   assert.deepEqual(parseColor("#f80"), { r: 255, g: 136, b: 0, a: 1 });
@@ -197,6 +197,34 @@ test("a workflow is a name a visitor reads and a chain they can guess", () => {
   }
 });
 
+test("a deep link names a panel the folder can mount, or names nothing", () => {
+  assert.equal(panelFrom("?win=tools&tool=raster"), "raster");
+  assert.equal(panelFrom("?win=tools&tool=pdflab&x=1"), "pdflab");
+  assert.equal(panelFrom("?tool=raster"), null, "a panel without the window is not a link into it");
+  assert.equal(panelFrom("?win=tools&tool=toolimage"), null, "a window is not a panel");
+  assert.equal(panelFrom("?win=tools&tool=nope"), null);
+  assert.equal(panelFrom("?win=work&tool=raster"), null, "another window is another place");
+  assert.equal(panelFrom("?win=tools&tool="), null);
+  assert.equal(panelFrom(""), null);
+});
+
+test("the address names the panel, and the list names none", () => {
+  assert.equal(panelLink("", "raster"), "?win=tools&tool=raster");
+  assert.equal(panelLink("?win=tools&tool=raster", "pdflab"), "?win=tools&tool=pdflab");
+  assert.equal(panelLink("?win=tools&tool=raster", null), "", "the list is not a place in the address");
+  assert.equal(panelLink("?discipline=Production", null), "?discipline=Production", "another parameter is kept");
+});
+
+test("the address a panel writes is the panel a link reads", () => {
+  // The pair is one contract written twice: an address the writer produces has
+  // to be one the reader opens, or a copied link goes somewhere else.
+  for (const tool of TOOLS.filter((item) => item.panel)) {
+    assert.equal(panelFrom(panelLink("", tool.id)), tool.id, `${tool.id} survives the pair`);
+  }
+  assert.equal(panelFrom(panelLink("?q=two", null)), null, "the list is no panel either way");
+  assert.equal(panelFrom(panelLink("?win=tools&tool=raster", null)), null, "closing a panel leaves no panel behind");
+});
+
 test("every panel a tool promises is one the workbench can mount", () => {
   const PANEL_IDS = ["atlas", "raster", "studio", "imagelab", "medialab", "devlab", "codelab", "letters", "pdflab"];
   for (const tool of TOOLS.filter((item) => item.panel)) {
@@ -205,4 +233,29 @@ test("every panel a tool promises is one the workbench can mount", () => {
   for (const id of PANEL_IDS) {
     assert.ok(TOOLS.some((tool) => tool.id === id && tool.panel), `${id} is in the registry`);
   }
+});
+
+
+import { pipeline, pipelineProgress } from "../public/tools/engines.js";
+
+test("the banded Floyd–Steinberg answers byte for byte like one pass", () => {
+  // 37 × 71: taller than one 64-row band, so the banded pass really is two
+  // bands, and the width is one nothing in the maths treats specially.
+  const width = 37;
+  const height = 71;
+  const make = () => {
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < rgba.length; i += 4) {
+      rgba[i] = (i * 3) % 256;
+      rgba[i + 1] = (i * 7) % 256;
+      rgba[i + 2] = (i * 13) % 256;
+      rgba[i + 3] = 255;
+    }
+    return rgba;
+  };
+  const one = pipeline(make(), width, height, { dither: 2 });
+  let reported = 0;
+  const banded = pipelineProgress(make(), width, height, { dither: 2 }, (value) => { reported = value; });
+  assert.deepEqual([...banded], [...one], "the banded dither changed a pixel");
+  assert.equal(reported, 100, "the banded dither never reported completion");
 });

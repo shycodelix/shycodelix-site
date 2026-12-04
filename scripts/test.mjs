@@ -10,7 +10,7 @@
  */
 import { spawn } from "node:child_process";
 
-const SUITES = ["test-worker", "test-llm", "test-ask", "test-work", "test-tools", "test-nerd", "test-cards", "test-storage"].map((name) => `scripts/${name}.mjs`);
+const SUITES = ["test-worker", "test-llm", "test-ask", "test-work", "test-tools", "test-nerd", "test-cards", "test-feed", "test-wasm", "test-storage"].map((name) => `scripts/${name}.mjs`);
 
 const child = spawn(process.execPath, ["--test", ...SUITES], { stdio: ["ignore", "pipe", "pipe"] });
 let seen = "";
@@ -25,16 +25,28 @@ child.stderr.on("data", (chunk) => {
 });
 
 child.on("close", (code) => {
-  const failed = seen
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith("not ok "))
-    .map((line) => line.replace(/^not ok \d+ - /, ""));
+  // One block a failing test, diagnostics and all. `node --test` prints a
+  // failure where it happened, which in a CI log is above the tail — and the
+  // tail is the only part read from here. Repeating the name alone says a test
+  // failed and not why, which is the problem this file exists to solve.
+  const blocks = seen
+    .split(/\n(?=not ok \d+ - )/)
+    .filter((block) => block.startsWith("not ok "));
 
   if (code) {
     console.log("\nFailed, said again at the end so the tail of the log carries them:");
-    if (failed.length) for (const name of failed) console.log(`  ${name}`);
-    else console.log(`  exit ${code} — the runner said nothing about which test, see above`);
+    if (!blocks.length) {
+      console.log(`  exit ${code} — the runner said nothing about which test, see above`);
+    }
+    for (const block of blocks) {
+      const lines = block.split("\n");
+      console.log(`  ${lines[0].replace(/^not ok \d+ - /, "")}`);
+      for (const line of lines.slice(1)) {
+        if (/^\s{2,}(error|code|expected|actual|operator|location):/.test(line)) {
+          console.log(`    ${line.trim()}`);
+        }
+      }
+    }
   }
 
   process.exit(code || 0);

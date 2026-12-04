@@ -30,6 +30,12 @@ const REDUCED = argv.includes("--reduced");
 // `prefers-contrast: more` swaps the tokens rather than the layout, so the
 // sweep is the same walk under one more media query.
 const MORE = argv.includes("--contrast-more");
+// The desk is a second root for the same collector, not a second sweep: the
+// workbench's own text (.wb-progress, the engine panel, the taskbar's tab)
+// held to AA in the three CRT settings, reached the way a link reaches the
+// folder.
+const DESK = argv.includes("--desk");
+const ROOT = DESK ? '.desk[data-pixel="8bit"]' : ".page.rd";
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -49,7 +55,9 @@ page.on("console", (m) => {
   if (m.type() === "error") consoleErrors.push(m.text());
 });
 
-await page.goto(URL, { waitUntil: "load", timeout: 45000 });
+// RASTER is the panel whose chrome the sweep is for, so the desk walk opens
+// the folder on it and everything .wb-* is mounted.
+await page.goto(DESK ? `${URL}/os/desktop/?win=tools&tool=raster` : URL, { waitUntil: "load", timeout: 45000 });
 await page.waitForTimeout(1600);
 
 // Walk the whole document once so scroll-reveal content has settled at its
@@ -66,9 +74,9 @@ await page.waitForTimeout(1200);
 
 /** Collect every text element with its composited colour, background, opacity and size. */
 const collect = () =>
-  page.evaluate(() => {
-    const root = document.querySelector(".page.rd");
-    if (!root) return { error: "no .page.rd" };
+  page.evaluate((selector) => {
+    const root = document.querySelector(selector);
+    if (!root) return { error: `no ${selector}` };
     const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
     const rows = [];
     let overMedia = 0;
@@ -77,6 +85,16 @@ const collect = () =>
     const describe = (el) => {
       const cls = String(el.className || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".");
       return el.tagName.toLowerCase() + (cls ? "." + cls : "");
+    };
+    // Where a merged row came from: the same selector and text can appear in
+    // two sections, and the dedupe keeps the first, so the tail list has to
+    // name the ancestors or a "span" cannot be traced to its band.
+    const chainOf = (el) => {
+      const parts = [];
+      for (let n = el.parentElement; n && n !== document.body && parts.length < 4; n = n.parentElement) {
+        parts.push(describe(n));
+      }
+      return parts.join(" < ");
     };
 
     for (const el of root.querySelectorAll("*")) {
@@ -150,6 +168,7 @@ const collect = () =>
       rows.push({
         sel: describe(el),
         parent: describe(el.parentElement || el),
+        chain: chainOf(el),
         text: own.replace(/\s+/g, " ").slice(0, 26),
         fg: cs.color,
         fgRgb: fg,
@@ -187,8 +206,19 @@ const failures = [];
 // first dozen are named inline.
 let hoverQuiet = 0;
 
-for (const theme of THEMES) {
-  await page.locator(`.rd-theme-chip[aria-label="${theme[0].toUpperCase() + theme.slice(1)} reading surface"]`).click({ force: true });
+const SURFACES = DESK ? ["off", "soft", "hard"] : THEMES;
+for (const theme of SURFACES) {
+  // The desk's three settings are an attribute on the shell, set here the way
+  // the Display tray sets it, so one walk covers the scanlines without a
+  // second script.
+  if (DESK) {
+    await page.evaluate(
+      (value) => document.querySelector('.desk[data-pixel="8bit"]')?.setAttribute("data-crt", value),
+      theme,
+    );
+  } else {
+    await page.locator(`.rd-theme-chip[aria-label="${theme[0].toUpperCase() + theme.slice(1)} reading surface"]`).click({ force: true });
+  }
   await page.waitForTimeout(600);
 
   // Park the pointer so no element is measured mid-:hover.
@@ -237,7 +267,7 @@ for (const theme of THEMES) {
   const seen = new Set();
   const hovered = await page.evaluate(() => {
     const out = [];
-    for (const el of document.querySelectorAll(".page.rd a, .page.rd button, .page.rd summary, .page.rd [role='button']")) {
+    for (const el of document.querySelectorAll(`${ROOT} a, ${ROOT} button, ${ROOT} summary, ${ROOT} [role='button']`)) {
       if (el.closest("[aria-hidden='true'], details:not([open])")) continue;
       let eff = 1;
       for (let n = el; n; n = n.parentElement) eff *= +getComputedStyle(n).opacity;
@@ -274,6 +304,14 @@ for (const theme of THEMES) {
       return {
         sel: node.tagName.toLowerCase() + (node.className ? "." + String(node.className).trim().split(/\s+/).slice(0, 2).join(".") : ""),
         text: (node.textContent || "").replace(/\s+/g, " ").trim().slice(0, 26),
+        chain: (() => {
+          const parts = [];
+          for (let n = node.parentElement; n && n !== document.body && parts.length < 4; n = n.parentElement) {
+            const cls = String(n.className || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+            parts.push(n.tagName.toLowerCase() + (cls ? "." + cls : ""));
+          }
+          return parts.join(" < ");
+        })(),
         fg: cs.color, fgRgb: nums(cs.color).slice(0, 3), bg, opacity: +op.toFixed(3),
         size: parseFloat(cs.fontSize), weight: +cs.fontWeight, hover: true,
       };
@@ -295,7 +333,7 @@ for (const theme of THEMES) {
 }
 
 console.log(
-  `\n${total} elements checked at ${WIDTH}px${REDUCED ? " with reduced motion" : ""}${MORE ? " with prefers-contrast: more" : ""} across ${THEMES.length} surfaces; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
+  `\n${total} elements checked at ${WIDTH}px${REDUCED ? " with reduced motion" : ""}${MORE ? " with prefers-contrast: more" : ""} across ${DESK ? "the desk's three CRT settings" : `${THEMES.length} surfaces`}; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
 );
 if (failures.length) {
   // Worst last, and capped: a CI log is read from its tail, so the forty worst
@@ -312,7 +350,7 @@ if (failures.length) {
     .sort((a, b) => b.cr - a.cr);
   const shown = unique.slice(-40);
   if (unique.length > shown.length) console.log(`  (${unique.length - shown.length} better failures above the cut)`);
-  for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}"`);
+  for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}" fg ${f.fgRgb.join(",")} bg ${f.bg.map((v) => Math.round(v)).join(",")}${f.chain ? ` in ${f.chain}` : ""}`);
 }
 await browser.close();
 process.exit(failures.length ? 1 : 0);

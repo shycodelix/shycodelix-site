@@ -20,6 +20,8 @@ const IDLE = [
   "Ship the edit. The third revision is the first one again.",
   "A clip is just a highlight that survived the cut.",
   "Ctrl+Alt+Del is not a strategy, but it works.",
+  "Your memory card is corrupted. Emotionally.",
+  "41 polygons. One emotion. No refunds.",
 ];
 
 const REACT = {
@@ -30,6 +32,7 @@ const REACT = {
   term: "cmd.exe is real. Type 'help' and see for yourself.",
   specs: "Those specs run the stream. Barely.",
   notavirus: "That is definitely not a virus. Definitely.",
+  skullmug: "SKULLMUG_TV.EXE: seven seconds of deadpan, forever.",
   kit: "The stream kit is on. Try not to clip the dead air.",
   avante: "Avante Esports: production with a rate card.",
   error: "Task failed successfully. That one is on you.",
@@ -61,6 +64,16 @@ export default function ShyBot({ active, god }) {
   useEffect(() => {
     if (god) setLine("GOD MODE. The pixels obey you now.");
   }, [god]);
+
+  // The workbench offloads a file to a worker; the corner is where that is
+  // visible on this desktop, once, without a timer or a second animation loop.
+  useEffect(() => {
+    const onEngine = (event) => {
+      if (event.detail?.busy) setLine("Crunching pixels in the background. Leave the window open.");
+    };
+    window.addEventListener("shy:engine", onEngine);
+    return () => window.removeEventListener("shy:engine", onEngine);
+  }, []);
 
   // A secret is the one thing the buddy has never commented on: the log knows
   // the find, and the corner is where the news lands.

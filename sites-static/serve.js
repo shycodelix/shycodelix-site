@@ -1,26 +1,95 @@
 // Serve the Next.js static export (out/) from the Freebuff Sites ASSETS binding,
-// plus the routes an export cannot carry: `POST /api/chat` (FREEMILK_AI.EXE and
-// the terminal's `ask`), `GET /api/llm/health` (which free lane is ready) and
-// `GET /api/health` (whether this deployment can serve itself).
+// plus the routes an export cannot carry: `POST /api/shell` (cmd.exe's brain),
+// `POST /api/chat` (FREEMILK_AI.EXE), `GET /api/llm/health` (which free lane is
+// ready) and `GET /api/health` (whether this deployment can serve itself).
 //
-// The rotation lives in ../lib/llm/router.js and the personas in
+// The rotation behind /api/chat lives in ../lib/llm/router.js and the personas in
 // ../lib/llm/bots.js, because the browser falls back to the same personas when a
-// host has no worker at all. This file is the HTTP surface: it validates a body,
-// spends one lane, and says which lane answered.
+// host has no worker at all. The shell keeps its own two lanes and its answer
+// cache: a terminal question is not a conversation, and a cached line still
+// beats a hop.
 
 import { compressMessages, healthSnapshot, readChatBody, runChat } from "../lib/llm/router.js";
-import { factsAnswer, localReply, pickSponsor, systemFor } from "../lib/llm/bots.js";
+import { localReply, pickSponsor, systemFor } from "../lib/llm/bots.js";
 
 const HTML_CACHE = "public, max-age=0, must-revalidate";
 const ASSET_CACHE = "public, max-age=86400, immutable";
 
+// apiaifree refuses every request from Cloudflare's shared egress with a 403, so
+// it is gone. A keyed lane answers when a key is configured; otherwise the
+// keyless Pollinations lane tries, and it throttles to one reply every 45s per
+// shared address, so the facts answer is the real safety net.
+const KEY_ENDPOINT = "https://api.openai.com/v1/chat/completions";
+const KEY_MODEL = "gpt-4o-mini";
+const FALLBACK = "https://text.pollinations.ai/openai";
+const FALLBACK_MODEL = "openai-fast";
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_CALLS = 8;
-// A conversation is more turns than a bare terminal question, so it gets its own
+const MAX_BODY_BYTES = 8 * 1024;
+const MAX_QUESTION_CHARS = 400;
+const MAX_UPSTREAM_BYTES = 64 * 1024;
+const UPSTREAM_BUDGET_MS = 13_000;
+const LANE_TIMEOUT_MS = 9_000;
+const RETRY_DELAY_MS = 400;
+const CACHE_LIMIT = 50;
+const CACHE_TTL_MS = 15 * 60 * 1000;
+const hits = new Map();
+// A conversation is more turns than a terminal question, so it gets its own
 // bucket rather than spending the shell's eight.
 const MAX_CHATS = 20;
-const hits = new Map();
 const chats = new Map();
+const answers = new Map();
+
+// The single source of truth for what the assistant may claim. SYSTEM renders
+// these into the prompt and offlineAnswer() answers from the same entries, so
+// the model's facts and the fallback's facts can't drift apart.
+const FACTS = [
+  "Based in Cebu, Philippines. Open to full-time or contract work.",
+  "Skills: video editing, team management, events production, social media management, marketing, esports operations.",
+  "Founder and CEO of Avante Esports (founded 2020, absorbed into The Lootbox Agency 2022-2023, rebooted August 2026).",
+  "Was assistant manager of BOOM Esports' Dota 2 team through The International 2022, and Operations Director at Abaddon Esports.",
+  "Contact: shycodelix@gmail.com.",
+];
+
+const SYSTEM = `You are the assistant built into "shycodelix OS", a retro desktop portfolio for a Filipino esports operations manager and video editor who goes by shycodelix.
+
+Facts you may use:
+${FACTS.map((f) => "- " + f).join("\n")}
+
+Rules:
+- Never state a legal or full name. The person is only ever "shycodelix".
+- Keep replies under 55 words, plain text, no markdown, no emoji.
+- Dry, deadpan humour is welcome; corporate enthusiasm is not.
+- If asked something not covered above, say it is not on the system and point to email.
+- Never invent clients, numbers, awards or availability.`;
+
+// The anonymous lanes throttle hard (one reply every 45 seconds per address) and
+// occasionally refuse outright. Rather than fail the terminal, answer from the
+// same facts the model is given.
+function offlineAnswer(question) {
+  const t = question.toLowerCase();
+  const has = (...words) => words.some((w) => t.includes(w));
+
+  if (has("avante")) {
+    return FACTS[2];
+  }
+  if (has("boom", "dota", "international")) {
+    return FACTS[3];
+  }
+  if (has("contact", "email", "reach", "hire", "available", "availability")) {
+    return "shycodelix@gmail.com. Open to full-time or contract work; sudo hire-me opens the mail client.";
+  }
+  if (has("where", "based", "location", "city", "country", "cebu")) {
+    return FACTS[0];
+  }
+  if (has("skill", "do", "work", "job", "role", "edit", "manage", "service")) {
+    return FACTS[1].replace("Skills: ", "");
+  }
+  return "The model is offline right now. On record: " +
+    FACTS[0].split(".")[0] + "; " +
+    FACTS[1].replace("Skills: ", "").split(",").slice(0, 2).join(",") +
+    " and events. Email " + FACTS[4].split(": ")[1] + ".";
+}
 
 function json(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -31,21 +100,6 @@ function json(body, status = 200, headers = {}) {
       ...headers,
     },
   });
-}
-
-// The facts answer the terminal falls back to when every lane is cooling. It
-// lives with the personas now, so a reply and its fallback cannot disagree.
-const offlineAnswer = factsAnswer;
-
-// The address a bucket is keyed on. A Cloudflare request carries the first; the
-// rest are what a local worker or a proxy sets.
-function clientIp(request) {
-  return (
-    request.headers.get("cf-connecting-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "local"
-  );
 }
 
 function limit(ip) {
@@ -80,64 +134,243 @@ function chatLimit(ip) {
   return true;
 }
 
+const questionKey = (question) => String(question).trim().toLowerCase().replace(/\s+/g, " ");
+
+export function rememberAnswer(question, reply, cachedAt = Date.now()) {
+  const key = questionKey(question);
+  if (!key || !reply) return;
+  answers.delete(key);
+  answers.set(key, { reply, cachedAt });
+  while (answers.size > CACHE_LIMIT) answers.delete(answers.keys().next().value);
+}
+
+export function cachedAnswer(question, now = Date.now()) {
+  const key = questionKey(question);
+  const answer = answers.get(key);
+  if (!answer) return null;
+  if (now - answer.cachedAt > CACHE_TTL_MS) {
+    answers.delete(key);
+    return null;
+  }
+  answers.delete(key);
+  answers.set(key, answer);
+  return answer;
+}
+
+export function clearAnswerCache() {
+  answers.clear();
+}
+
 // The keyed lane is first when a key exists; the keyless lane is always last.
 // Only the keyless lane counts as "cooling down" — its 402/429 is a throttle,
 // not a reason to stop asking.
-async function readJson(request) {
+function lanesFor(env, messages) {
+  const lanes = [];
+  const key = env?.OPENAI_API_KEY;
+  if (key) {
+    lanes.push({
+      endpoint: env.OPENAI_BASE_URL || KEY_ENDPOINT,
+      keyed: true,
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${key}`,
+      },
+      body: {
+        model: env.SHELL_MODEL || KEY_MODEL,
+        temperature: 0.6,
+        max_tokens: 400,
+        messages,
+      },
+    });
+  }
+  lanes.push({
+    endpoint: FALLBACK,
+    keyed: false,
+    headers: { "content-type": "application/json" },
+    body: { model: FALLBACK_MODEL, temperature: 0.6, max_tokens: 180, messages },
+  });
+  return lanes;
+}
+
+async function readJsonBounded(response, maxBytes) {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new Error("response too large");
+  if (!response.body) throw new Error("response body missing");
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new Error("response too large");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+async function readRequestText(request) {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { error: "Request body is too large.", status: 413 };
+  if (!request.body) return { error: "Malformed request.", status: 400 };
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => {});
+      return { error: "Request body is too large.", status: 413 };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { text: new TextDecoder().decode(bytes) };
+}
+
+// One bounded request to a provider. Its JSON and answer shape are untrusted.
+async function ask(lane, timeoutMs) {
   try {
-    return { body: await request.json() };
-  } catch {
-    return { error: "Malformed request." };
+    const res = await fetch(lane.endpoint, {
+      method: "POST",
+      headers: lane.headers,
+      body: JSON.stringify(lane.body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (!res.ok) {
+      return { error: `${lane.endpoint} ${res.status}`, retry: res.status === 429 || res.status >= 500 };
+    }
+    if (!/^application\/json(?:\s*;|$)/i.test(res.headers.get("content-type") || "")) {
+      return { error: `${lane.endpoint} invalid content type`, retry: false };
+    }
+
+    const data = await readJsonBounded(res, MAX_UPSTREAM_BYTES);
+    const content = data && !Array.isArray(data) && Array.isArray(data.choices)
+      ? data.choices[0]?.message?.content
+      : null;
+    if (typeof content !== "string") return { error: `${lane.endpoint} invalid response`, retry: false };
+
+    const reply = content.replace(/```/g, "").trim().slice(0, 700);
+    return reply ? { reply } : { error: `${lane.endpoint} empty`, retry: false };
+  } catch (error) {
+    const retry = error?.name === "TimeoutError" || error?.name === "AbortError";
+    return { error: `${lane.endpoint} failed (${error?.name || "Error"})`, retry };
   }
 }
 
-/* POST /api/shell — cmd.exe's brain.
-
-   One bare question in, one line out. The rotation lives in runChat, so a
-   rate-limited free lane is skipped instead of stalling the terminal, and the
-   facts answer is the floor rather than an error card. */
 async function shell(request, env) {
-  if (!limit(clientIp(request))) {
-    return json({ error: "Too many questions. Try again in a few minutes." }, 429);
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") || "")) {
+    return json({ error: "Send the question as JSON." }, 415);
   }
 
-  const parsed = await readJson(request);
-  if (parsed.error) return json({ error: parsed.error }, 400);
+  const incoming = await readRequestText(request);
+  if (incoming.error) return json({ error: incoming.error }, incoming.status);
 
-  const question = String(parsed.body?.question || "").slice(0, 400).trim();
+  let body;
+  try { body = JSON.parse(incoming.text); } catch {
+    return json({ error: "Malformed request." }, 400);
+  }
+  if (!body || Array.isArray(body) || typeof body !== "object" || typeof body.question !== "string") {
+    return json({ error: "Question must be a string." }, 400);
+  }
+
+  const question = body.question.trim();
   if (!question) return json({ error: "Empty question." }, 400);
+  if ([...question].length > MAX_QUESTION_CHARS) {
+    return json({ error: `Question must be ${MAX_QUESTION_CHARS} characters or fewer.` }, 413);
+  }
 
-  const out = await runChat({
-    env,
-    messages: [
-      { role: "system", content: systemFor("freemilk") },
-      { role: "user", content: question },
-    ],
-    fallback: offlineAnswer,
-  });
+  const previous = cachedAnswer(question);
+  if (previous) return json({ reply: previous.reply, source: "cache", cachedAt: previous.cachedAt });
 
+  const ip =
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "local";
+  if (!limit(ip)) return json({ error: "Too many questions. Try again in a few minutes." }, 429);
+
+  const messages = [
+    { role: "system", content: SYSTEM },
+    { role: "user", content: question },
+  ];
+  const lanes = lanesFor(env, messages);
   const debug = request.headers.get("x-shell-debug") === "1";
-  return json({
-    reply: out.reply,
-    ...(debug ? { trace: out.attempts.map((attempt) => `${attempt.lane} ${attempt.status}`) } : {}),
-  });
+  const trace = [];
+  const deadline = Date.now() + UPSTREAM_BUDGET_MS;
+
+  for (const lane of lanes) {
+    for (let attempt = 0; attempt < (lane.keyed ? 2 : 1); attempt++) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      const started = Date.now();
+      const out = await ask(lane, Math.min(LANE_TIMEOUT_MS, remaining));
+      if (out.reply) {
+        const cachedAt = Date.now();
+        rememberAnswer(question, out.reply, cachedAt);
+        if (debug) trace.push(`${lane.endpoint} ok`);
+        return json({ reply: out.reply, source: "model", cachedAt, ...(debug ? { trace } : {}) });
+      }
+      if (debug) trace.push(out.error);
+      const canRetry = lane.keyed && attempt === 0 && out.retry
+        && Date.now() - started < 2000 && deadline - Date.now() > RETRY_DELAY_MS + 500;
+      if (!canRetry) break;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    }
+  }
+
+  // The isolate-local cache is a short-lived last-known answer; facts are the
+  // final fallback and never pretend to be a model response.
+  const lastGood = cachedAnswer(question);
+  if (lastGood) return json({ reply: lastGood.reply, source: "cache", cachedAt: lastGood.cachedAt, ...(debug ? { trace } : {}) });
+  return json({ reply: offlineAnswer(question), source: "facts", ...(debug ? { trace } : {}) });
 }
 
 /* POST /api/chat — FREEMILK_AI.EXE.
 
-   `{ bot, prompt | messages, rtk, pinned }` in; the reply, the lane that gave
-   it, how many hops it took, what compression saved and which dev tool the
-   answer earns as a chip out. A pinned lane is asked on its own; "auto" asks
-   the pool in rotation. */
+   `{ bot, prompt | messages, rtk, pinned }` in; the reply, the lane that gave it,
+   how many hops it took, what compression saved and which dev tool the answer
+   earns as a chip out. A pinned lane is asked on its own; "auto" asks the pool
+   in rotation. Nothing here throws: with no lane reachable the persona in
+   lib/llm/bots.js answers and the response says so. */
 async function chat(request, env) {
-  if (!chatLimit(clientIp(request))) {
+  const ip =
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "local";
+
+  if (!chatLimit(ip)) {
     return json({ error: "Too many messages. Try again in a few minutes." }, 429);
   }
 
-  const parsed = await readJson(request);
-  if (parsed.error) return json({ error: parsed.error }, 400);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Malformed request." }, 400);
+  }
 
-  const read = readChatBody(parsed.body);
+  const read = readChatBody(body);
   if (read.error) return json({ error: read.error }, 400);
 
   const raw = [{ role: "system", content: systemFor(read.bot) }, ...read.messages];
@@ -177,6 +410,19 @@ function llmHealth(env) {
 // with a long cache and an explicit image/png content type.
 function isPublicPngCard(pathname) {
   return /^\/og\/[a-z0-9-]+?\.png$/.test(pathname);
+}
+
+// The generated files are JSON and XML, and the binding guesses by extension.
+// A feed served as `application/octet-stream` is a download, not a subscription,
+// so the three machine-readable paths are named here the way Vercel names them.
+function machineType(pathname) {
+  if (pathname === "/feed.xml") return "application/rss+xml; charset=utf-8";
+  if (pathname === "/feed.json") return "application/feed+json; charset=utf-8";
+  if (pathname === "/content.json") return "application/json; charset=utf-8";
+  // The workbench's engine only compiles from this type; the binding would
+  // otherwise hand a browser `application/octet-stream` and it would refuse.
+  if (pathname.endsWith(".wasm")) return "application/wasm";
+  return undefined;
 }
 
 function withCache(res, pathname, contentType) {
@@ -243,7 +489,10 @@ async function fetchAsset(env, request, pathname) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const pathname = decodeURIComponent(url.pathname);
+    let pathname;
+    try { pathname = decodeURIComponent(url.pathname); } catch {
+      return json({ error: "Invalid URL path." }, 400);
+    }
 
     if (pathname === "/api/shell") {
       if (request.method === "POST") return shell(request, env);
@@ -280,7 +529,7 @@ export default {
       return withCache(
         res,
         pathname,
-        isPublicPngCard(pathname) ? "image/png" : undefined
+        isPublicPngCard(pathname) ? "image/png" : machineType(pathname)
       );
     }
 
@@ -306,6 +555,7 @@ export default {
 
 // The three pure pieces: the URL the export wrote, the facts answer every lane
 // falls back to, and the throttle that decides whether a lane is asked at all.
-// All three are testable without a network, which is why they are exported
-// here and nowhere else (`npm test`).
+// All three are testable without a network, which is why they are exported here
+// and nowhere else (`npm test`). The answer cache is exported where it is
+// declared, above, so it is not listed again here.
 export { assetPathFor, offlineAnswer, limit };

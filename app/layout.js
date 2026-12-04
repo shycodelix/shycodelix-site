@@ -3,6 +3,8 @@ import "./globals.css";
 import Cursor from "../components/Cursor";
 import Curtain from "../components/Curtain";
 import AchievementToast from "../components/AchievementToast";
+import ReaderPalette from "../components/ReaderPalette";
+import "./ReaderPalette.css";
 
 // Self-host every typeface so production builds never fetch Google Fonts.
 const display = localFont({ src: "./fonts/archivo-variable.ttf", weight: "100 900", variable: "--font-display", display: "swap" });
@@ -88,6 +90,7 @@ export default function RootLayout({ children }) {
             the reader is announced in the same place, and it is the live region
             a screen reader hears. */}
         <AchievementToast />
+        <ReaderPalette />
       </body>
     </html>
   );

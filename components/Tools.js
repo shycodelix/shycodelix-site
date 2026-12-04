@@ -13,8 +13,9 @@ import ToolLetters from "./ToolLetters";
 import ToolPdfLab from "./ToolPdfLab";
 import ToolCodeLab from "./ToolCodeLab";
 import FileDrop from "./FileDrop";
+import EngineBadge, { EnginePanel } from "./EngineBadge";
 import { unlock } from "./achievementStore";
-import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, routePayload, searchTools } from "../lib/tools";
+import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, panelLink, routePayload, searchTools } from "../lib/tools";
 import { isStringArray, readStoredJson, writeStoredJson } from "../lib/storage";
 
 /* ---------------------------------------------------------------------------
@@ -56,13 +57,14 @@ const CHAINS = {
 
 const RECENT_KEY = "shycodelix.tools.v1";
 
-export default function Tools({ open }) {
+export default function Tools({ open, handoff }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("All");
   const [recent, setRecent] = useState([]);
   const [panel, setPanel] = useState(null);
   const [incoming, setIncoming] = useState(null);
   const [note, setNote] = useState("");
+  const [engineOpen, setEngineOpen] = useState(false);
   const field = useRef(null);
   const listRef = useRef(null);
   const handoffCounter = useRef(0);
@@ -84,6 +86,27 @@ export default function Tools({ open }) {
     const stored = readStoredJson(RECENT_KEY, [], isStringArray);
     setRecent(stored.filter((id) => TOOLS.some((tool) => tool.id === id)).slice(0, 3));
   }, []);
+
+  // A link into the folder names a panel, so it wins over the list a visitor
+  // would otherwise land on: `?win=tools&tool=raster` arrives as a handoff, and
+  // the name is checked against the panels this window can actually mount.
+  useEffect(() => {
+    const named = handoff?.panel;
+    if (!named || !PANELS[named]) return;
+    unlock("tools");
+    setPanel(named);
+  }, [handoff?.panel]);
+
+  // The address is the panel, not the moment: a panel that opens is a place a
+  // visitor can send, so it is written with `replaceState` rather than pushed
+  // as another history entry to press Back through. Escape and Back both land
+  // here, because both of them set the panel to null.
+  useEffect(() => {
+    try {
+      const { pathname, search, hash } = window.location;
+      history.replaceState(null, "", `${pathname}${panelLink(search, panel)}${hash}`);
+    } catch {}
+  }, [panel]);
 
   const items = useMemo(() => searchTools(TOOLS, query, group), [query, group]);
   const nameOf = (id) => TOOLS.find((tool) => tool.id === id)?.name || id;
@@ -141,7 +164,7 @@ export default function Tools({ open }) {
   useEffect(() => {
     const onKey = (event) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName || "");
-      const find = event.key === "/" || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k");
+      const find = event.key === "/";
       if (find && !typing && !event.altKey) {
         event.preventDefault();
         field.current?.focus();
@@ -183,12 +206,17 @@ export default function Tools({ open }) {
         <span className="specs-led" aria-hidden="true" />
         <b>TOOLS</b>
         <span>{items.length} of {TOOLS.length}</span>
+        <EngineBadge open={engineOpen} onToggle={() => setEngineOpen((value) => !value)} />
       </div>
+
+      {engineOpen && <EnginePanel onClose={() => setEngineOpen(false)} />}
 
       <p className="tools-copy">
         A colour, an image, a waveform, a cipher and a page. Everything runs in
         this tab — nothing is sent, nothing is saved when the window closes, and
-        there is no account.
+        there is no account. <kbd>/</kbd> or <kbd>⌘K</kbd> finds a tool,
+        <kbd>R</kbd> re-runs a picture in RASTER.TXT, and <kbd>Esc</kbd> closes
+        a panel. The engine behind it is in <a href="https://github.com/shycodelix/shycodelix-site/blob/main/docs/engine.md">docs/engine.md</a>.
       </p>
 
       <FileDrop
