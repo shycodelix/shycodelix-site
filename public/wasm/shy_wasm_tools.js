@@ -45,6 +45,56 @@ export function diff_lines(before, after) {
 }
 
 /**
+ * Assemble JPEG images into a PDF. `size` is 0 for A4, 1 for Letter, or 2 for
+ * each image's own pixel dimensions at 72 dpi. Invalid parallel arrays return
+ * an empty buffer; the caller treats that as an engine error and uses its JS
+ * writer instead.
+ * @param {Uint8Array | number[]} data
+ * @param {Uint32Array | number[]} offsets
+ * @param {Uint32Array | number[]} lengths
+ * @param {Uint32Array | number[]} widths
+ * @param {Uint32Array | number[]} heights
+ * @param {number} size
+ * @param {number} margin
+ * @returns {Uint8Array}
+ */
+export function images_to_pdf(data, offsets, lengths, widths, heights, size, margin) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        const val6 = +size;
+        const val7 = +margin;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+        try {
+            ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(offsets, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArray32ToWasm0(lengths, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArray32ToWasm0(widths, wasm.__wbindgen_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArray32ToWasm0(heights, wasm.__wbindgen_export);
+            len4 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        wasm.images_to_pdf(retptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, val6, val7);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var v8 = getArrayU8FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export3(r0, r1 * 1, 1);
+        return v8;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
  * The most common colours, coarsened to 32 levels a channel, as flat
  * `[r, g, b, count, …]` quads, worst last.
  * @param {Uint8Array | number[]} rgba
@@ -304,6 +354,13 @@ function getUint8ArrayMemory0() {
         cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
     }
     return cachedUint8ArrayMemory0;
+}
+
+function passArray32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getUint32ArrayMemory0().set(arg, ptr / 4);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passArray8ToWasm0(arg, malloc) {
