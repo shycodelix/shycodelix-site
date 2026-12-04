@@ -136,15 +136,17 @@ test("the trim box is the tightest box with a visible pixel in it", () => {
 });
 
 test("a palette is ordered by how much of the picture it is, and skips clear pixels", () => {
-  const source = image(4, 1, (x) => (x === 0 ? [255, 255, 255, 255] : x === 1 ? [0, 0, 0, 255] : [0, 0, 0, 0]));
+  // One white pixel, two black ones, one clear: the clear one must not appear,
+  // and the black bucket is the one with two votes.
+  const source = image(4, 1, (x) => (x === 0 ? [255, 255, 255, 255] : x === 3 ? [0, 0, 0, 0] : [0, 0, 0, 255]));
   const colors = palette(source, 4);
   assert.equal(colors.length, 2, `expected two colours, got ${colors.length}`);
   const black = colors.find((color) => color.r === 0 && color.g === 0 && color.b === 0);
   const white = colors.find((color) => color.r === 224 && color.g === 224 && color.b === 224);
   assert.ok(black, "the black bucket is missing");
   assert.ok(white, "the white bucket is missing");
-  assert.equal(black.count, 2);
-  assert.equal(white.count, 1);
+  assert.equal(black.count, 2, `the black bucket counted ${black.count}`);
+  assert.equal(white.count, 1, `the white bucket counted ${white.count}`);
   assert.equal(colors.reduce((sum, color) => sum + color.count, 0), 3, "a transparent pixel was counted");
   assert.ok(colors[0].count >= colors[1].count, "the list is not ordered by count");
 });
