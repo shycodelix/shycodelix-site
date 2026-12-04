@@ -767,13 +767,20 @@ export default function Desktop() {
   }, [beep]);
 
   // A link into the folder is a request, and it wins over the layout that was
-  // saved: `?win=tools&tool=raster` opens TOOLS/ on that panel. Anything the
-  // folder does not have opens nothing, so the desk is where it was. It sits
-  // after `open` on purpose: a hook that names a `const` declared later in this
-  // body reads it in its temporal dead zone, and the desk never rendered at all.
+  // saved: `?win=tools&tool=raster` opens TOOLS/ on that panel. A link can also
+  // name any window the desk has — the walked room's props and a shared
+  // address land on the same place: `?win=specs` is PC_SPECS.SYS. The two
+  // windows that are states rather than places stay out of it. It sits after
+  // `open` on purpose: a hook that names a `const` declared later in this body
+  // reads it in its temporal dead zone, and the desk never rendered at all.
   useEffect(() => {
     const panel = panelFrom(window.location.search);
-    if (panel) open("tools", { panel, token: 0 });
+    if (panel) {
+      open("tools", { panel, token: 0 });
+      return;
+    }
+    const win = new URLSearchParams(window.location.search).get("win");
+    if (win && DEFS[win] && win !== "welcome" && win !== "error" && win !== "bin") open(win);
   }, [open]);
 
   const close = useCallback((id) => {

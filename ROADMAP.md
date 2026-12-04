@@ -82,8 +82,39 @@ that proves it. Nothing here adds a runtime npm dependency.
     one reachable `role="status"` is cheap.
 18. **The lint covers the new scripts.** `eslint.config.js` matches every
     `**/*.mjs`; what is missing is a run that says so.
+19. **The walked room, in a browser.** `components/RoomWalk.js` is a canvas
+    raycaster — WASD and the arrows walk, the pointer locks to look, [E] uses
+    the prop in front of you, Esc steps back to the flat room. A browser pass
+    should walk to the monitor and boot the OS, land on `?win=specs` and
+    `?win=skullmug`, ponder the mug through its five lines, and read the
+    locked door's joke.
+20. **The walked room, in the audit.** `scripts/a11y-audit.mjs` does not visit
+    `/os?mode=room`: at 320px it should check the canvas's name, the prompt's
+    `role="status"`, the dialogue's group and button, and that the walk
+    buttons are 44px.
+21. **The room's audio.** Footstep thuds and the mug's low-bit blips belong on
+    the site's Web Audio clock, behind the global mute; the room is silent for
+    now.
+22. **The room's deep link in the palette.** `⌘K` offers pages but not
+    `/os?mode=room`; add "Walk the room" beside Desktop in
+    `components/ReaderPalette.js`.
 
 ## Done in the passes this file records
+
+- The lab is walkable: `components/RoomWalk.js` is a first-person room — a
+  320×200 canvas raycaster upscaled nearest-neighbour, stepped at 20fps (12
+  under reduced motion), bounded by its own map, with a window onto the night
+  street and seven props that answer [E]. The monitor boots the OS, the tower
+  and the CRT and the arcade land on `?win=specs` / `?win=skullmug` /
+  `?win=games`, the mug talks in a PSX typewriter box, the mic jumps to
+  `/#about`, and the door is locked by the Touch Grass DLC. It mounts through
+  `components/RoomGate.js` behind `?mode=room` (lazy, never server-rendered),
+  the flat room links to it, and no dependency was added — the technique is
+  the era's own.
+- A link can name any window the desk has now: the deep link reads `?win=<id>`
+  beyond the tools folder (`components/Desktop.js`), which is how the room's
+  props land on PC_SPECS.SYS and SKULLMUG_TV.EXE. The welcome, error and bin
+  windows stay out of it.
 
 - The desk's sway has a setting: the Display tray cycles none, some and full
   (`components/Desktop.js`), the wallpaper's lean scales with it — full is
