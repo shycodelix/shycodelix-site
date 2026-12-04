@@ -25,14 +25,16 @@ const DIR = "public/wasm";
 const GLUE = `${DIR}/shy_wasm_tools.js`;
 const MODULE = `${DIR}/shy_wasm_tools_bg.wasm`;
 const STAMP = `${DIR}/build.json`;
-const BUDGET_KB = 900;
+// 340 kB measured after `images_to_pdf`, plus 10% headroom: growth should be a
+// decision, and a limit pulled out of the air is a limit nobody chose.
+const BUDGET_KB = 375;
 
 // The JS surface the worker calls. A glue file that lost one of these is a tool
 // that silently falls back, which is exactly the kind of failure that looks
 // like nothing.
 const EXPORTS = [
-  "abi_version", "diff_lines", "palette", "pdf_looks_valid", "pdf_pages",
-  "peaks", "pipeline", "srt_to_vtt", "trim_box", "trim_wav",
+  "abi_version", "diff_lines", "images_to_pdf", "palette", "pdf_looks_valid",
+  "pdf_pages", "peaks", "pipeline", "srt_to_vtt", "trim_box", "trim_wav",
 ];
 
 const WAsm_MAGIC = Buffer.from([0x00, 0x61, 0x73, 0x6d]);

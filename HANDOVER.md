@@ -12,8 +12,8 @@
 ## Included in this revision
 
 - `crates/shy-wasm-tools`: pixel pipeline, trim box, palette, line diff (`similar`), waveform peaks, WAV trim/fade, `SRT`→`VTT`, PDF page count and header check (`lopdf`), `images_to_pdf` (JPEG passthrough as `DCTDecode`, its own object tree and xref), `abi_version()`. `tests/ops.rs` is a native test of the numbers, run by `wasm.yml` before it builds, including a two-page round trip through `lopdf`.
-- `wasm.yml` ran: `cargo test` passed, the module built (310 kB) and the artifact plus `public/wasm/build.json` (a hash of the crate's sources) were committed. `wasm-opt` is off because the bundled binaryen predates bulk memory; the flags to re-enable it are beside the setting.
-- `npm run check:wasm` validates that artifact without a toolchain: the pair, the ten exports, the default binding, the binary and the stamp. It is part of `verify` and of CI's build job.
+- `wasm.yml` ran: `cargo test` passed, the module built (340 kB) and the artifact plus `public/wasm/build.json` (a hash of the crate's sources) were committed. `wasm-opt` is off because the bundled binaryen predates bulk memory; the flags to re-enable it are beside the setting.
+- `npm run check:wasm` validates that artifact without a toolchain: the pair, the eleven exports, the default binding, the binary, the 375 kB budget and the stamp. It is part of `verify` and of CI's build job.
 - The freshness label's day arithmetic is fixed: `24 * MINUTE` is twenty-four minutes, which is what turned five days into "10mo ago" in the palette and on `/work`.
 - The test runner repeats a failing test's assertion message at the end of the log, not only its name — the log tail is the only part read from here, and it has taken four rounds to see one message.
 
@@ -27,7 +27,7 @@
 
 - The FreeMilk preview build succeeded from these files after the last commit (`84f61bf`), so every touched module compiles and the export is produced.
 - CI, by commit: lint, typecheck, `check:content`, `check:wasm` and the nine Node suites pass as of `940615f`; the four browser jobs (Accessibility, Contrast, Motion contract, Workbench flows) were still running when that pass ended and have not been read for `84f61bf`.
-- The WASM engine job passed: `cargo test` ran natively on the crate, the 310 kB module was built, and `public/wasm` plus its source stamp were committed.
+- The WASM engine job passed: `cargo test` ran natively on the crate, the 340 kB module was built, and `public/wasm` plus its source stamp were committed. The first attempt failed: `images_to_pdf` shadowed the `u32` a pixel count needs, so the crate did not compile.
 - Not verified: anything that needs a browser — the worker's transfer path, the progress strip and Stop, the engine panel's sample and focus, the badge in the three CRT modes, the trim measured on load, the WAV from the engine — and manual visual, device and screen-reader QA. Nothing was opened in a browser.
 
 ## Scope

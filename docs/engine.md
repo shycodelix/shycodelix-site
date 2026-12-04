@@ -11,7 +11,7 @@ repository is written on, and the artifact is committed:
 
 - `public/wasm/shy_wasm_tools.js` — the glue (`__wbg_init` is its default
   binding; `import("../wasm/shy_wasm_tools.js")` from the worker is what loads it)
-- `public/wasm/shy_wasm_tools_bg.wasm` — the module, about 310 kB
+- `public/wasm/shy_wasm_tools_bg.wasm` — the module, about 341 kB
 - `public/wasm/build.json` — a hash of `Cargo.toml` and `src/*.rs`, written by the
   workflow after it builds. `npm run check:wasm` recomputes the hash, so a crate
   change that was never rebuilt fails rather than shipping the old engine.

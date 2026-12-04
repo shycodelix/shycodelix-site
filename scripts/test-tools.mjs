@@ -26,7 +26,7 @@ import {
   tailwindScale,
   tints,
 } from "../lib/color.js";
-import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, routePayload, searchTools } from "../lib/tools.js";
+import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, panelFrom, routePayload, searchTools } from "../lib/tools.js";
 
 test("a colour is read from HEX, rgb() and hsl()", () => {
   assert.deepEqual(parseColor("#f80"), { r: 255, g: 136, b: 0, a: 1 });
@@ -195,6 +195,17 @@ test("a workflow is a name a visitor reads and a chain they can guess", () => {
     assert.match(id, /^workflow-[a-z]+$/);
     assert.ok(name.length > 10 && note.length > 10, `${id} says what it does`);
   }
+});
+
+test("a deep link names a panel the folder can mount, or names nothing", () => {
+  assert.equal(panelFrom("?win=tools&tool=raster"), "raster");
+  assert.equal(panelFrom("?win=tools&tool=pdflab&x=1"), "pdflab");
+  assert.equal(panelFrom("?tool=raster"), null, "a panel without the window is not a link into it");
+  assert.equal(panelFrom("?win=tools&tool=toolimage"), null, "a window is not a panel");
+  assert.equal(panelFrom("?win=tools&tool=nope"), null);
+  assert.equal(panelFrom("?win=work&tool=raster"), null, "another window is another place");
+  assert.equal(panelFrom("?win=tools&tool="), null);
+  assert.equal(panelFrom(""), null);
 });
 
 test("every panel a tool promises is one the workbench can mount", () => {

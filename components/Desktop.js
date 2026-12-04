@@ -12,6 +12,7 @@ import BossKey from "./BossKey";
 import { SAVERS } from "./savers";
 import { unlock, unlockWindow } from "./achievementStore";
 import { isDesktopLayout, readStoredJson, writeStoredJson } from "../lib/storage";
+import { panelFrom } from "../lib/tools";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
 
@@ -618,6 +619,14 @@ export default function Desktop() {
     setWins(saved);
     try { sessionStorage.setItem("welcomed", "1"); } catch {}
   }, []);
+
+  // A link into the folder is a request, and it wins over the layout that was
+  // saved: `?win=tools&tool=raster` opens TOOLS/ on that panel. Anything the
+  // folder does not have opens nothing, so the desk is where it was.
+  useEffect(() => {
+    const panel = panelFrom(window.location.search);
+    if (panel) open("tools", { panel, token: 0 });
+  }, [open]);
 
   // Write the layout back on every change, after the drag or focus churn settles.
   useEffect(() => {

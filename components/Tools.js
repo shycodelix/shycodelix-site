@@ -57,7 +57,7 @@ const CHAINS = {
 
 const RECENT_KEY = "shycodelix.tools.v1";
 
-export default function Tools({ open }) {
+export default function Tools({ open, handoff }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("All");
   const [recent, setRecent] = useState([]);
@@ -86,6 +86,16 @@ export default function Tools({ open }) {
     const stored = readStoredJson(RECENT_KEY, [], isStringArray);
     setRecent(stored.filter((id) => TOOLS.some((tool) => tool.id === id)).slice(0, 3));
   }, []);
+
+  // A link into the folder names a panel, so it wins over the list a visitor
+  // would otherwise land on: `?win=tools&tool=raster` arrives as a handoff, and
+  // the name is checked against the panels this window can actually mount.
+  useEffect(() => {
+    const named = handoff?.panel;
+    if (!named || !PANELS[named]) return;
+    unlock("tools");
+    setPanel(named);
+  }, [handoff?.panel]);
 
   const items = useMemo(() => searchTools(TOOLS, query, group), [query, group]);
   const nameOf = (id) => TOOLS.find((tool) => tool.id === id)?.name || id;
