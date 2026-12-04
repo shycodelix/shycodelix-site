@@ -1554,7 +1554,10 @@ export default function Desktop() {
       {saver && <Screensaver mode={saver} onExit={() => setSaver(null)} />}
       {/* The boot is a splash, so its own failure skips it instead of replacing
           the desk with the route's error page. */}
-      <BootBoundary onSkip={finishBoot}>
+      <BootBoundary
+        onSkip={finishBoot}
+        onFailed={() => say("The startup screen was skipped this time, not booted.")}
+      >
         {phase === "boot" && <Boot onDone={finishBoot} />}
       </BootBoundary>
       <div className="crt" aria-hidden="true" />

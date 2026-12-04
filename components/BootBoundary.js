@@ -26,6 +26,10 @@ export default class BootBoundary extends Component {
     try { window.__shyBootError = message; } catch {}
     if (typeof console !== "undefined" && console.warn) console.warn("shycodelix OS boot skipped:", message);
     this.props.onSkip?.();
+    // The desk appears either way. The difference is worth one line to the
+    // visitor: a machine that skipped its startup screen is not a machine that
+    // booted, and the desktop says which one this was.
+    this.props.onFailed?.(message);
   }
 
   render() {

@@ -306,6 +306,18 @@ try {
   await page.getByRole("button", { name: /Folders/ }).click();
   await page.waitForFunction(() => !window.location.search.includes("tool="), undefined, { timeout: 10000 });
 
+  // A thumb-width bar with three tabs is the one width where the folder could
+  // scroll sideways instead of wrapping: 320px is where that would show.
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "TOOLS" }).click({ force: true });
+  await page.locator('.win[data-win="tools"] .tools-smart').waitFor();
+  const sideways = await page.evaluate(() => {
+    const el = document.querySelector('.win[data-win="tools"]');
+    return el ? el.scrollWidth - el.clientWidth : -1;
+  });
+  assert.ok(sideways <= 1, `the folder does not scroll sideways on a thumb (${sideways}px)`);
+
   await crossBrowserSmokeSuite();
   assert.deepEqual(pageErrors, [], `no uncaught browser errors: ${pageErrors.join("; ")}`);
   console.log("Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming and muted video export.");

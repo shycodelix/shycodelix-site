@@ -139,6 +139,23 @@ jobs:
       # the motion contract both read past.
       - run: node scripts/a11y-audit.mjs --strict
 
+  # Opt-in, and never on the required path: a benchmark on every push is noise,
+  # and a number nobody reads is not a check. A manual dispatch runs it and puts
+  # the two numbers in the log beside the engine that answered.
+  bench:
+    name: Engine benchmark
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/bench-wasm.mjs
+      - run: node scripts/bench-wasm.mjs --wasm
+
   workbench:
     name: Workbench browser flows
     needs: build

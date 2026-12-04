@@ -11,7 +11,7 @@ repository is written on, and the artifact is committed:
 
 - `public/wasm/shy_wasm_tools.js` — the glue (`__wbg_init` is its default
   binding; `import("../wasm/shy_wasm_tools.js")` from the worker is what loads it)
-- `public/wasm/shy_wasm_tools_bg.wasm` — the module, about 341 kB
+- `public/wasm/shy_wasm_tools_bg.wasm` — the module, 311 kB
 - `public/wasm/build.json` — a hash of `Cargo.toml` and `src/*.rs`, written by the
   workflow after it builds. `npm run check:wasm` recomputes the hash, so a crate
   change that was never rebuilt fails rather than shipping the old engine.
@@ -54,6 +54,17 @@ operations on this thread and the badge says `JS fallback`.
 `npm run check:wasm` needs no toolchain: it checks the pair, the exports, the
 default binding, the binary and the budget, and compares the stamp with the crate.
 `.github/workflows/wasm.yml` runs `cargo test` (the native tests of the
-operations), builds with `wasm-pack` and stamps what it built. `wasm-opt` is off:
-the Binaryen the installer provides predates the bulk-memory instructions Rust
-emits, and the flags to re-enable it are beside the setting in `Cargo.toml`.
+operations), builds with `wasm-pack` and stamps what it built. `wasm-pack`'s own
+optimiser is off: the Binaryen it installs predates bulk memory, so the workflow
+pins `version_123` by SHA-256 and runs `wasm-opt -O3` with
+`--enable-bulk-memory`, `--enable-nontrapping-float-to-int`, `--enable-sign-ext`
+and `--enable-mutable-globals` on the module after it is written. That took
+348642 bytes to 318176, and the stamp `scripts/check-wasm.mjs --stamp` writes
+now records the budget as the measured size plus 10% (342 kB), so growth is a
+decision rather than a limit nobody chose. `public/wasm/build.json` carries the
+same `budgetKb` for anyone reading the artifact alone.
+
+`scripts/bench-wasm.mjs` (`npm run bench:wasm`) runs one fixture through
+`public/tools/engines.js` and — with `--wasm` — through the committed module in
+Node via `initSync`, printing both a median and a ratio. "Accelerated" is then a
+number in a log, not a claim in a README.
