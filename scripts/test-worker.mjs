@@ -250,10 +250,11 @@ test("a chat request hands its circuit write to the runtime once, and only with 
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.mode, "local", "a pinned lane that does not exist falls back to the built-in responder");
-    assert.equal(waits.length, 1, "one write is scheduled per answered chat");
+    assert.equal(waits.length, 1, "one waitUntil covers both writes");
     await Promise.all(waits);
-    assert.equal(saved.length, 1);
-    assert.match(saved[0], /"lastOk"/);
+    assert.equal(saved.length, 2, "the circuit and the hop trace are both kept");
+    assert.ok(saved.some((body) => body.includes('"lastOk"')), "one is the rotation");
+    assert.ok(saved.some((body) => body.includes('"hops"')), "one is the trace");
 
     // No cache on the host: the request still answers, and nothing is scheduled.
     delete globalThis.caches;
@@ -261,9 +262,103 @@ test("a chat request hands its circuit write to the runtime once, and only with 
     const res2 = await post({ waitUntil: (promise) => quiet.push(promise) }, "198.51.100.71");
     assert.equal(res2.status, 200);
     assert.equal(quiet.length, 0);
-    assert.equal(saved.length, 1, "a cache that is not there is not written to");
+    assert.equal(saved.length, 2, "a cache that is not there is not written to");
   } finally {
     if (original === undefined) delete globalThis.caches;
     else globalThis.caches = original;
+  }
+});
+
+test("the shell retries a 5xx once and never retries a refusal", async () => {
+  const keyed = { ...env, OPENAI_API_KEY: "test-key" };
+  const originalFetch = globalThis.fetch;
+  const ask = (status, ip) => {
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
+      return new Response("no", { status });
+    };
+    return handler.fetch(new Request("https://shy-jble.freemilk.app/api/shell", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+      body: JSON.stringify({ question: `retry-${status}` }),
+    }), keyed);
+  };
+  let calls = [];
+  try {
+    clearAnswerCache();
+    const server = await ask(503, "198.51.100.80");
+    assert.equal(server.status, 200);
+    assert.equal(
+      calls.filter((url) => url.includes("api.openai.com")).length,
+      2,
+      "a 5xx from the keyed lane is worth one more try",
+    );
+
+    calls = [];
+    clearAnswerCache();
+    const refused = await ask(400, "198.51.100.81");
+    assert.equal(refused.status, 200);
+    assert.equal((await refused.json()).source, "facts");
+    assert.equal(
+      calls.filter((url) => url.includes("api.openai.com")).length,
+      1,
+      "a 400 will refuse again, so it is asked once",
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearAnswerCache();
+  }
+});
+
+test("a throttled chat still answers with the chip row's fields", async () => {
+  const post = () => handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.99" },
+    body: JSON.stringify({ bot: "freemilk", prompt: "hi", pinned: "no-such-lane" }),
+  }), env);
+  let last = null;
+  for (let i = 0; i < 21; i += 1) last = await post();
+  assert.equal(last.status, 429);
+  const body = await last.json();
+  assert.ok(body.error);
+  assert.ok(body.sponsor?.label, "the chip row still has a sponsor to show");
+  assert.ok(body.checkedAt, "and a timestamp for the badge");
+});
+
+test("the hop trace survives an isolate that was recycled", async () => {
+  const store = new Map();
+  const cache = {
+    put: async (url, response) => { store.set(String(url), await response.text()); },
+    match: async (url) => (store.has(String(url)) ? new Response(store.get(String(url))) : undefined),
+  };
+  const originalCaches = globalThis.caches;
+  const originalFetch = globalThis.fetch;
+  globalThis.caches = { default: cache };
+  globalThis.fetch = async () => new Response("nope", { status: 503 });
+  try {
+    // A second import is a second module instance: a new isolate with the same
+    // cache, which is the only way to test what a recycle actually keeps.
+    const first = await import("../sites-static/serve.js?isolate=1");
+    const waits = [];
+    await first.default.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.90" },
+      body: JSON.stringify({ bot: "freemilk", prompt: "hello", pinned: "pollinations" }),
+    }), env, { waitUntil: (promise) => waits.push(promise) });
+    await Promise.all(waits);
+    assert.ok(store.size >= 2, "the circuit and the trace are both written");
+
+    const second = await import("../sites-static/serve.js?isolate=2");
+    const res = await second.default.fetch(
+      new Request("https://shy-jble.freemilk.app/api/llm/health"),
+      env
+    );
+    const body = await res.json();
+    assert.ok(body.recent.length >= 1, "a recycled isolate still reports what happened");
+    assert.equal(body.recent[0].lane, "pollinations");
+    assert.equal(body.recent[0].status, 503);
+  } finally {
+    globalThis.caches = originalCaches;
+    globalThis.fetch = originalFetch;
   }
 });

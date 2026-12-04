@@ -36,12 +36,20 @@ const LOADERS = {
   notavirus: () => import("./NotAVirus"),
 };
 
+// Not a window, but the module every written window renders from: the desk asks
+// for it when a window opens, and the welcome note opens by itself on a first
+// visit. Warming it with the folders is what keeps that first note from being a
+// spinner on a slow link.
+const LOADERS_BY_MODULE = {
+  "desk:bodies": () => import("./desk/Bodies"),
+};
+
 const warmed = new Set();
 
 /** Ask for one window's chunk. Safe to call on every pointer event. */
 export function preloadWindow(id) {
   if (!id || warmed.has(id)) return;
-  const load = LOADERS[id];
+  const load = LOADERS[id] || LOADERS_BY_MODULE[id];
   if (!load) return;
   warmed.add(id);
   load().catch(() => warmed.delete(id));

@@ -18,7 +18,7 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 
 const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
@@ -395,6 +395,9 @@ const BUDGETS = {
 const DEFAULT_BUDGET = 360;
 const CEILING = 700;
 const weights = [];
+// Every chunk any page links, so the ones nobody links can be named as what
+// they are: the windows the app fetches when a visitor opens something.
+const linked = new Set();
 for (const page of pages) {
   const html = await readFile(page, "utf8");
   const seen = new Set();
@@ -414,6 +417,7 @@ for (const page of pages) {
   // say which file went over it, not only how much the route weighs. A chat
   // window that grows by a prompt file is one line here and an argument about
   // the number nowhere.
+  for (const [, ref] of html.matchAll(SCRIPT)) linked.add(ref);
   chunks.sort((a, b) => b.size - a.size);
   weights.push({
     page: page.slice(ROOT.length + 1),
@@ -447,6 +451,24 @@ console.log(`  ${heaviest.page} is carried by:`);
 for (const chunk of heaviest.chunks) {
   console.log(`    ${String(Math.round(chunk.size / 1024)).padStart(4)} KiB  ${chunk.name}`);
 }
+
+// First-load weight is not what a visitor pays: every dynamic window is a chunk
+// nothing on the first screen links. Those are counted and named separately, so
+// "271 KiB" is read as the desk's first paint and not as the whole desk.
+const chunkDir = join(ROOT, "_next/static/chunks");
+let deferred = { count: 0, bytes: 0 };
+if (existsSync(chunkDir)) {
+  const files = (await readdir(chunkDir, { recursive: true })).filter((file) => file.endsWith(".js"));
+  for (const file of files) {
+    const ref = `/_next/static/chunks/${file.split(sep).join("/")}`;
+    if (linked.has(ref)) continue;
+    deferred.count += 1;
+    deferred.bytes += gzipSync(await readFile(join(chunkDir, file))).byteLength;
+  }
+}
+console.log(
+  `  + ${deferred.count} lazy chunk${deferred.count === 1 ? "" : "s"} (${Math.round(deferred.bytes / 1024)} KiB gzip) no page links: the windows, folders and games the app fetches on demand`
+);
 
 // More contrast on request is a promise the sheets make, and a `@media
 // (prefers-contrast: more)` block that a rebuild dropped is invisible until a

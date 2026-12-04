@@ -24,6 +24,7 @@ const ROUTES = [
     body: `{"question": "are you available?"}`,
     answers: `{"reply": "…", "source": "model", "cachedAt": 1767225600000}`,
     note: "cmd.exe's brain. Cached per isolate for fifteen minutes; a provider that is down falls back to the facts, and `source` says which answered.",
+    fields: ["source:", "cachedAt"],
   },
   {
     method: "POST",
@@ -31,6 +32,7 @@ const ROUTES = [
     body: `{"bot": "freemilk", "prompt": "who are you?", "rtk": true, "pinned": "auto"}`,
     answers: `{"reply": "…", "route": {"id": "groq:…", "tier": 1}, "mode": "auto-rotate", "hops": 1, "tokensSaved": 38, "sponsor": {"label": "…"}}`,
     note: "FREEMILK_AI.EXE. `pinned` names one lane (the visitor's choice); `auto` rotates the pool. `hops` is how many lanes were actually asked.",
+    fields: ["tokensSaved", "attempts:", "sponsor:"],
   },
   {
     method: "GET",
@@ -38,6 +40,7 @@ const ROUTES = [
     body: "—",
     answers: `{"mode": "auto-rotate", "providers": [{"id": "…", "state": "ready", "ok": 12, "fail": 0}], "cooling": [], "recent": []}`,
     note: "Which lanes exist, which are cooling and for how long, what each has done, and the last twenty hops.",
+    fields: ["cooling", "recent:"],
   },
   {
     method: "GET",
@@ -45,6 +48,7 @@ const ROUTES = [
     body: "—",
     answers: `{"status": "ok", "checks": {"home": 200, "sitemap": 200}, "snapshot": "present", "llm": {"lanes": 1, "ready": 1}}`,
     note: "Can this deployment serve the site, and can it answer a question. 503 when the export cannot serve itself.",
+    fields: ["checks:", "snapshot:"],
   },
 ];
 
@@ -58,6 +62,15 @@ const problems = [];
 for (const route of ROUTES) {
   if (!worker.includes(`pathname === "${route.path}"`)) {
     problems.push(`${route.path} is documented here and not served by ${WORKER}`);
+  }
+  // A response shape nobody writes is the same failure as a route nobody
+  // serves, one field later. The check is per file rather than per handler, so
+  // it catches a field that was deleted outright, not one that moved between
+  // two routes.
+  for (const field of route.fields || []) {
+    if (!worker.includes(field)) {
+      problems.push(`${route.path} documents \`${field.replace(/:$/, "")}\`, which ${WORKER} never writes`);
+    }
   }
 }
 

@@ -236,6 +236,60 @@ for (const viewport of VIEWPORTS) {
   }
 }
 
+// The chat window is a live region on top of a live region: `role="log"` is
+// polite by default, and the status line announces the same reply. Two readers
+// for one sentence is worse than none, so the log is asked for `aria-live="off"`
+// here, at the width where the window is narrowest.
+{
+  const where = "FREEMILK_AI.EXE at 320×800";
+  console.log(`\n${where} (/os/desktop/?win=freemilk)`);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`${BASE}/os/desktop/?win=freemilk`, { waitUntil: "load", timeout: 45000 });
+  await page.waitForTimeout(2100);
+  if (await page.locator('.win[data-win="freemilk"]').count()) {
+    await audit(where);
+    await checkReflow(where);
+    const live = await page.evaluate(() => {
+      const log = document.querySelector(".fmk-log");
+      const speaking = [...document.querySelectorAll('[role="status"]')]
+        .filter((el) => el.getAttribute("aria-live") !== "off");
+      return { logLive: log ? log.getAttribute("aria-live") : null, speaking: speaking.length };
+    });
+    if (live.logLive !== "off") {
+      failures.push({
+        where,
+        id: "live-region-double",
+        impact: "serious",
+        help: `The chat log is ${live.logLive ? `aria-live="${live.logLive}"` : "a live region by role"} while a status line announces the same reply, so one answer is read twice.`,
+        helpUrl: "",
+        nodes: [".fmk-log"],
+        count: 1,
+      });
+    }
+    if (live.speaking < 1) {
+      failures.push({
+        where,
+        id: "live-region-silent",
+        impact: "serious",
+        help: "The chat log is silent and no polite status region is left, so a reply is announced to nobody.",
+        helpUrl: "",
+        nodes: [".fmk-log"],
+        count: 1,
+      });
+    }
+  } else {
+    failures.push({
+      where,
+      id: "surface-not-audited",
+      impact: "serious",
+      help: "The desktop did not open FREEMILK_AI.EXE from ?win=freemilk for the accessibility audit.",
+      helpUrl: "",
+      nodes: [],
+      count: 0,
+    });
+  }
+}
+
 await browser.close();
 
 console.log(

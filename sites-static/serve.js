@@ -59,6 +59,41 @@ const RECENT_HOPS = 20;
 const recent = [];
 let restored = null;
 
+// The hop trace outlives the isolate for the same reason the circuit does: an
+// isolate that is recycled in the middle of an outage would otherwise report a
+// healthy, empty history the moment a monitor asks what happened. It is a small
+// list, written after the answer is sent, and a cache that refuses costs nothing.
+const RECENT_URL = "https://shycodelix.invalid/llm/recent";
+
+async function restoreRecent(cache) {
+  if (!cache || typeof cache.match !== "function") return;
+  try {
+    const hit = await cache.match(RECENT_URL);
+    if (!hit) return;
+    const saved = await hit.json();
+    if (!Array.isArray(saved?.hops)) return;
+    for (const hop of saved.hops.slice(-RECENT_HOPS)) {
+      if (hop && typeof hop.lane === "string") recent.push(hop);
+    }
+    while (recent.length > RECENT_HOPS) recent.shift();
+  } catch {}
+}
+
+async function persistRecent(cache) {
+  if (!cache || typeof cache.put !== "function") return false;
+  try {
+    await cache.put(
+      RECENT_URL,
+      new Response(JSON.stringify({ hops: recent.slice(-RECENT_HOPS) }), {
+        headers: { "content-type": "application/json" },
+      })
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function cacheBucket() {
   try {
     return globalThis.caches?.default || null;
@@ -70,9 +105,24 @@ function cacheBucket() {
 function circuitFor() {
   if (restored === null) {
     const cache = cacheBucket();
-    restored = cache ? restoreCircuit(cache, CIRCUIT) : Promise.resolve(CIRCUIT);
+    restored = cache
+      ? (async () => {
+          await restoreCircuit(cache, CIRCUIT);
+          await restoreRecent(cache);
+          return CIRCUIT;
+        })()
+      : Promise.resolve(CIRCUIT);
   }
   return CIRCUIT;
+}
+
+/* The restore is a promise, so an endpoint that builds its answer from the
+   circuit must wait for it. Without this, the first request after a recycle
+   answers from a circuit and a trace that look empty — which is exactly the
+   report a monitor would read during an outage. */
+async function ready() {
+  circuitFor();
+  if (restored) await restored.catch(() => {});
 }
 
 function noteHop(attempt) {
@@ -395,6 +445,7 @@ async function shell(request, env) {
    in rotation. Nothing here throws: with no lane reachable the persona in
    lib/llm/bots.js answers and the response says so. */
 async function chat(request, env, ctx) {
+  await ready();
   const ip =
     request.headers.get("cf-connecting-ip") ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -402,7 +453,17 @@ async function chat(request, env, ctx) {
     "local";
 
   if (!chatLimit(ip)) {
-    return json({ error: "Too many messages. Try again in a few minutes." }, 429);
+    // A throttled visitor gets the same shape as an answered one, minus the
+    // reply: the window's chip row reads `sponsor` and `checkedAt` and would
+    // otherwise show an empty telemetry strip exactly when something happened.
+    return json(
+      {
+        error: "Too many messages. Try again in a few minutes.",
+        sponsor: pickSponsor(""),
+        checkedAt: new Date().toISOString(),
+      },
+      429
+    );
   }
 
   let body;
@@ -432,7 +493,7 @@ async function chat(request, env, ctx) {
   // absent, disabled or refusing writes costs nothing but the write.
   const cache = cacheBucket();
   if (cache) {
-    const write = persistCircuit(cache, circuit).catch(() => false);
+    const write = Promise.all([persistCircuit(cache, circuit), persistRecent(cache)]).catch(() => false);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(write);
   }
 
@@ -454,7 +515,8 @@ async function chat(request, env, ctx) {
 /* GET /api/llm/health — the pool answering about itself: which lanes exist,
    which are cooling and how long they have left. `no-store` comes from json(),
    so a badge never reads a stale route. */
-function llmHealth(env) {
+async function llmHealth(env) {
+  await ready();
   return json({
     status: "ok",
     site: "shycodelix",
@@ -515,6 +577,7 @@ async function health(env, request) {
   // this deployment serve the site, and can it answer a question. The pool is
   // read, not asked — a health check that spends a lane's quota is a health
   // check that causes the outage it reports.
+  await ready();
   const llm = healthSnapshot(env, circuitFor());
   const [home, sitemap, snapshot] = await Promise.all([
     fetchAsset(env, request, "/index.html"),

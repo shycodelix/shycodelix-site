@@ -35,10 +35,14 @@ const MORE = argv.includes("--contrast-more");
 // held to AA in the three CRT settings, reached the way a link reaches the
 // folder.
 const DESK = argv.includes("--desk");
+// The rail's cluster is the tightest text in the reader (a 0.6rem key chip, a
+// clock, a door), and at 320px it is the only navigation left. Narrowing the
+// sweep to it proves the small type holds AA at the width where it is smallest.
+const RAIL = argv.includes("--rail");
 // A <details> note is text only after the click that opens it, and a closed
 // one is skipped by the collector. This sweep makes that click first.
 const OPEN_DETAILS = argv.includes("--open-details");
-const ROOT = DESK ? '.desk[data-pixel="8bit"]' : ".page.rd";
+const ROOT = RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[data-pixel="8bit"]' : ".page.rd";
 // The desk walk opens TOOLS on RASTER, unless the caller already named the
 // window it wants (`?win=freemilk`); appending a path to a URL that carries a
 // query would ask for a route the export has not got.
@@ -374,5 +378,14 @@ if (failures.length) {
   if (unique.length > shown.length) console.log(`  (${unique.length - shown.length} better failures above the cut)`);
   for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}" fg ${f.fgRgb.join(",")} bg ${f.bg.map((v) => Math.round(v)).join(",")}${f.chain ? ` in ${f.chain}` : ""}`);
 }
+// A sweep that measured nothing is not a pass. The rail can be hidden by a
+// width rule, and a selector that matches nothing would otherwise report "0
+// failuress" for a cluster nobody looked at.
+if (RAIL && total < 2) {
+  console.log(`\nThe rail cluster was not measured: ${total} text element(s) found in ${ROOT} at ${WIDTH}px.`);
+  await browser.close();
+  process.exit(1);
+}
+
 await browser.close();
 process.exit(failures.length ? 1 : 0);

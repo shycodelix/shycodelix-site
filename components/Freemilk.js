@@ -230,7 +230,10 @@ export default function Freemilk({ say }) {
         {persona.name} · {persona.tag} · locked to {persona.scope}
       </p>
 
-      <div className="fmk-log" role="log" aria-live="polite" aria-label="Conversation" aria-busy={busy}>
+      {/* `role="log"` is already a polite live region, so an explicit
+          `aria-live` here would leave two live regions reading the same reply.
+          The one that speaks is the status line above; this one is the record. */}
+      <div className="fmk-log" role="log" aria-live="off" aria-label="Conversation" aria-busy={busy}>
         <p className="fmk-line fmk-bot">
           <b>{persona.handle}</b>
           <span>{openers(bot)}</span>
@@ -297,6 +300,7 @@ export default function Freemilk({ say }) {
         <span className="fmk-badge">{last ? `${last.hops} hop${last.hops === 1 ? "" : "s"}` : "0 hops"}</span>
         <span className="fmk-badge">{last ? `${last.tokensSaved} tokens saved` : "RTK idle"}</span>
         <span className="fmk-badge">{last ? `${rate(last.text || "", last.ms)} tok/s` : "—"}</span>
+        {pinned !== "auto" ? <span className="fmk-badge">pinned · {pinned}</span> : null}
       </div>
 
       <div className="fmk-controls">

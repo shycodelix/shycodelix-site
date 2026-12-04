@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLenis } from "lenis/react";
 import { useEffect, useRef, useState } from "react";
+import ReaderKeys from "./ReaderKeys";
 import ReaderStatus from "./ReaderStatus";
 import { publishLenisVelocityOnScrollTick } from "./scrollTick";
 import { READER_MOTION } from "./readerMotion";
@@ -273,6 +274,8 @@ export default function Nav() {
           </Link>
         </div>
       </nav>
+      {/* Four shortcuts and one place that lists them: ? opens it. */}
+      <ReaderKeys />
     </>
   );
 }

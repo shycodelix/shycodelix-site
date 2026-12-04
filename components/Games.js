@@ -1,5 +1,6 @@
 "use client";
 import Sprite from "./Sprite";
+import { preloadHandlers } from "./windowPreload";
 import { icons } from "../app/sprites";
 
 /* ---------------------------------------------------------------------------
@@ -36,7 +37,9 @@ export default function Games({ open }) {
       <ul className="tools-list">
         {LIST.map(([id, name, note, icon]) => (
           <li key={id}>
-            <button type="button" className="tools-item" onClick={() => open(id)}>
+            {/* The folder is one chunk; each game is another, and a hand on a
+                row asks for that game before the click does. */}
+            <button type="button" className="tools-item" onClick={() => open(id)} {...preloadHandlers(id)}>
               <span className="tools-icon" aria-hidden="true"><Sprite art={icons[icon]} size={22} /></span>
               <b>{name}</b>
               <em>{note}</em>

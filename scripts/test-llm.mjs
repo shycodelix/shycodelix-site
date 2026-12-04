@@ -500,3 +500,13 @@ test("a full pool's circuit still fits in one cache entry", async () => {
   assert.ok(bytes < 4096, `a ${pool.length}-lane circuit is ${bytes} bytes`);
   assert.match(saved, /"stats"/);
 });
+
+test("a lane's failure record decays when it answers", () => {
+  const circuit = createCircuit();
+  for (let i = 0; i < 4; i += 1) markFailure(circuit, "groq:x");
+  assert.equal(circuit.stats.get("groq:x").fail, 4);
+  markSuccess(circuit, "groq:x");
+  assert.deepEqual(circuit.stats.get("groq:x"), { ok: 1, fail: 2 });
+  markSuccess(circuit, "groq:x");
+  assert.equal(circuit.stats.get("groq:x").fail, 1, "one good answer halves the record, it does not erase it");
+});

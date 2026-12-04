@@ -109,6 +109,7 @@ const rss = `<?xml version="1.0" encoding="UTF-8"?>
     <link>${CANONICAL}/work</link>
     <description>${escapeXml(DESCRIPTION)}</description>
     <language>en-ph</language>
+${feed.assistants.map((assistant) => `    <category>${escapeXml(assistant.handle)}</category>`).join("\n")}
     <lastBuildDate>${rfc822(feed.contentStamp)}</lastBuildDate>
     <atom:link href="${CANONICAL}/feed.xml" rel="self" type="application/rss+xml" />
 ${feed.work

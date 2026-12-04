@@ -53,6 +53,9 @@ const structuredData = [
     isAccessibleForFree: true,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     url: "https://shy-jble.freemilk.app/os/desktop/?win=freemilk",
+    // The two tools are parts of the desk, not three separate things a crawler
+    // has to guess are related.
+    isPartOf: { "@type": "WebApplication", name: "shycodelix OS", url: "https://shy-jble.freemilk.app/os/desktop" },
   },
   {
     // The arcade is the desk's other free interactive thing, and the one a
@@ -69,6 +72,7 @@ const structuredData = [
     isAccessibleForFree: true,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     url: "https://shy-jble.freemilk.app/os/desktop/?win=snake",
+    isPartOf: { "@type": "WebApplication", name: "shycodelix OS", url: "https://shy-jble.freemilk.app/os/desktop" },
   },
   {
     "@context": "https://schema.org",

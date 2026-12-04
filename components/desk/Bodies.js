@@ -133,17 +133,17 @@ function ClipsBody() {
 function SetupBody() {
   return (
     <div className="stack">
-      {Object.entries(gear).map(([t, rows]) => <div key={t}><p className="lab">{t}</p><Rows rows={rows} /></div>)}
+      {Object.entries(gear).map(([t, rows]) => <div key={t}><p className="lab" role="heading" aria-level={3}>{t}</p><Rows rows={rows} /></div>)}
       <div>
-        <p className="lab">Sensitivity</p><Rows rows={sensitivity} />
+        <p className="lab" role="heading" aria-level={3}>Sensitivity</p><Rows rows={sensitivity} />
         <p className="note">{sensitivityNote.text} <a href={sensitivityNote.href} {...ext}>{sensitivityNote.label}</a>.</p>
       </div>
-      <div><p className="lab">Valorant mouse</p><Rows rows={valorant.mouse} /></div>
+      <div><p className="lab" role="heading" aria-level={3}>Valorant mouse</p><Rows rows={valorant.mouse} /></div>
       <details><summary className="lab">More Valorant settings</summary>
-        <p className="lab">Crosshair</p><Rows rows={valorant.crosshair} />
+        <p className="lab" role="heading" aria-level={3}>Crosshair</p><Rows rows={valorant.crosshair} />
         <code className="code">{valorant.crosshairCode}</code><CopyButton text={valorant.crosshairCode} />
-        <p className="lab">Keybinds</p><Rows rows={valorant.keybinds} />
-        <p className="lab">Minimap</p><Rows rows={valorant.map} />
+        <p className="lab" role="heading" aria-level={3}>Keybinds</p><Rows rows={valorant.keybinds} />
+        <p className="lab" role="heading" aria-level={3}>Minimap</p><Rows rows={valorant.map} />
       </details>
     </div>
   );

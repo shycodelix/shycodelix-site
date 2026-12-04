@@ -33,7 +33,7 @@ const PROPS = [
   { id: "tv", x: 13.0, y: 6.3, label: "TUNE SKULLMUG_TV.EXE", action: "memes", art: icons.block },
   { id: "arcade", x: 2.0, y: 6.3, label: "PLAY NIGHT_RUN.EXE", action: "games", art: icons.trophy },
   { id: "mic", x: 5.5, y: 6.3, label: "ABOUT THE STREAM", action: "about", art: icons.term },
-  { id: "door", x: 15.0, y: 3.5, label: "EXIT DOOR [LOCKED — TOUCH GRASS DLC]", action: "door", art: icons.danger },
+  { id: "door", x: 15.0, y: 3.5, label: "EXIT DOOR [TOUCH GRASS DLC INSTALLED]", action: "door", art: icons.danger },
 ];
 
 const LINES = [
@@ -256,9 +256,10 @@ export default function RoomWalk() {
     else if (prop.action === "games") router.push("/os/desktop/?win=snake");
     else if (prop.action === "about") router.push("/#about");
     else if (prop.action === "door") {
-      setNote("Locked. The DLC is grass; go touch some, then come back.");
-      clearTimeout(noteTimer.current);
-      noteTimer.current = setTimeout(() => setNote(""), 3200);
+      // The door used to promise grass and deliver a joke. The grass window is
+      // real, so the door opens it: a prop that names a reward should hand it
+      // over rather than describe it.
+      router.push("/os/desktop/?win=grass");
     } else if (prop.action === "ponder") {
       setDialogue({ at: 0, chars: 0 });
     }

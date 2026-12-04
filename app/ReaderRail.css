@@ -160,3 +160,88 @@
 @media print {
   .page.rd .rd-rail-actions { display: none; }
 }
+
+/* ---------- The shortcut sheet (?) ----------
+   Four shortcuts, one card. It is a modal because it takes the keyboard, so it
+   says so: role="dialog", a heading to land on, focus moved to the close button
+   and returned to whatever had it. The backdrop is the page's own ink at low
+   opacity rather than a new colour. */
+.page.rd .rd-keys {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.2rem;
+  background: color-mix(in srgb, var(--rd-ink) 55%, transparent);
+}
+.page.rd .rd-keys-card {
+  width: min(26rem, 100%);
+  padding: 1.2rem 1.3rem 1.1rem;
+  border: 1px solid var(--rd-ink);
+  border-radius: 10px;
+  background: var(--rd-paper, var(--rd-reader-bg, #fff));
+  color: var(--rd-ink);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--rd-ink) 70%, transparent);
+  animation: rdKeysIn 180ms var(--rd-motion-ease, ease-out) both;
+}
+@keyframes rdKeysIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.page.rd .rd-keys-card h2 {
+  margin: 0 0 0.8rem;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.66rem;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rd-ink-soft);
+}
+.page.rd .rd-keys-list {
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.55rem;
+}
+.page.rd .rd-keys-list > div {
+  display: grid;
+  grid-template-columns: 4.2rem 1fr;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.page.rd .rd-keys-list dt { margin: 0; }
+.page.rd .rd-keys-list dd {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.page.rd .rd-keys-list kbd {
+  display: inline-block;
+  padding: 0.12rem 0.34rem;
+  border: 1px solid var(--rd-ink);
+  border-radius: 4px;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.66rem;
+  white-space: nowrap;
+}
+.page.rd .rd-keys-card > button {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--rd-ink);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rd-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.page.rd .rd-keys-card > button:hover { background: var(--rd-ink); color: var(--rd-paper, #fff); }
+.page.rd .rd-keys-card > button:focus-visible { outline: 2px solid var(--rd-tab-ink); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .page.rd .rd-keys-card { animation: none; }
+}
+@media print {
+  .page.rd .rd-keys { display: none; }
+}

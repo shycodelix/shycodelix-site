@@ -2,6 +2,20 @@
 
 ## Current checkpoint
 
+The prose below is the history; this is the current state, so a handover does not start with forty paragraphs. Each row is a surface, its state, and the check that actually knows whether it is true.
+
+| Surface | State | Checked how |
+| --- | --- | --- |
+| Desk's written windows (`components/desk/Bodies.js`) | split out, fetched on first window open | `check:export` chunk split; cloud-browser: about_me.txt renders copy, no "Loading window…" |
+| Idle warm (`preloadIdle`, folder hover, game hover) | shipped | cloud-browser resource counts: hovering an icon fetches exactly one chunk |
+| `FREEMILK_AI.EXE` commands (`/bot`, `/rtk`, `/pin`, `/clear`) + one live region | shipped | cloud-browser: `/help`, `/bot clipfarm` logged and switched; log is `aria-live="off"` (a11y audit asserts it) |
+| Rotation record + persisted hops (`/api/llm/health`, `/api/health`) | shipped | `check:llm` (record, 4 KiB payload), `npm test` (waitUntil once, health llm block) |
+| Reader rail (`R`, `?` sheet, status from `profile.status`) | shipped | cloud-browser: `data-state="open"`, `R` navigates to `/os/`, `?` opens and Esc returns focus |
+| Room → desk door (`?from=room`, `.room-back`) | shipped | cloud-browser: door renders and links to `/os/` |
+| The four API contracts | generated, checked | `check:api` (paths + promised fields vs `sites-static/serve.js`) |
+| Contrast/a11y/motion/bench | CI only | Playwright cannot launch Chromium in this sandbox; the jobs run on push |
+
+
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
 - **The desktop's total failure was named and fixed.** The deep-link effect's dependency array read `open` — declared sixty lines later in the same body — so every render of the shell threw `ReferenceError: Cannot access ... before initialization` and the route's error page replaced the desk in every real browser. The Motion contract's new diagnostics named it; the effect now lives below `open`, and the same trap was caught a second time before it shipped (`restore` names `say` and lives below it). `components/BootBoundary.js` is the splash's safety net and now says through `onFailed` that the startup screen was skipped rather than booted.
 - The workbench is one client with two worker slots, a queue and per-slot cancellation, one sentence for Stop, the 25 s ceiling and `reset()`; `scripts/test-wasm.mjs` holds it to that contract in Node. The card and window tools route by MIME with extension fallback, and the folder, RASTER.TXT and STUDIO.TXT are reachable through deep links that the address follows (`panelFrom`, `panelLink`).

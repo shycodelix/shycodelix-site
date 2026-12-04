@@ -114,6 +114,10 @@ jobs:
       # 320px is where the rail drops the place name and keeps the clock, so it
       # is the tightest the cluster ever gets.
       - run: node scripts/contrast-audit.mjs --width=320
+      # The rail's own cluster, narrowed to it: a 0.6rem key chip and a clock are
+      # the smallest text in the reader, and a sweep that measured nothing there
+      # is not a pass (the script fails when the selector matches < 2 nodes).
+      - run: node scripts/contrast-audit.mjs --rail --width=320
       - run: node scripts/zone-text-contrast.mjs
       - run: node scripts/caption-contrast.mjs
 
@@ -217,6 +221,11 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
+      # The benchmark compiles the crate, so a manual dispatch needs a Rust
+      # toolchain the runner does not ship by default. Opt-in either way: a
+      # number nobody reads is not a check, so it stays off the required path.
+      - run: rustup update stable && rustup default stable
+      - run: cargo --version
       - run: node scripts/bench-wasm.mjs
       - run: node scripts/bench-wasm.mjs --wasm
 

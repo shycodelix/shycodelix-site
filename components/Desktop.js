@@ -306,7 +306,7 @@ export default function Desktop() {
   // The three folders are one chunk each, warmed when the browser is otherwise
   // idle: a visitor who never hovers an icon still gets the folder they are most
   // likely to open, and the desk's first paint is not held for it.
-  useEffect(() => preloadIdle(["tools", "games", "memes"]), []);
+  useEffect(() => preloadIdle(["desk:bodies", "tools", "games", "memes"]), []);
   const [wins, setWins] = useState([]);
   const [startOpen, setStartOpen] = useState(false);
   // The Start menu's search: typed, filtered, and cleared when the menu closes.
@@ -582,7 +582,7 @@ export default function Desktop() {
   const restore = useCallback((entry) => {
     setBin((list) => list.filter((item) => item !== entry));
     if (entry?.kind === "task") {
-      open("tools", { panel: OP_PANEL[entry.op] || null, token: 0 });
+      open("tools", { panel: entry.panel ?? OP_PANEL[entry.op] ?? null, token: 0 });
       say("The stopped run is not kept; the tool is back open.");
       return;
     }
@@ -595,7 +595,10 @@ export default function Desktop() {
     const stopped = (event) => {
       const op = event.detail?.op;
       if (!op) return;
-      setBin((list) => [...list, { kind: "task", op, at: Date.now() }]);
+      // The panel is remembered with the run: "Reopen the tool" that lands on
+      // the folder instead of the panel is a restore the visitor has to redo by
+      // hand. `panel` travels through `restore`.
+      setBin((list) => [...list, { kind: "task", op, at: Date.now(), panel: OP_PANEL[op] || null }]);
       say("A stopped run is in the Recycle Bin.");
     };
     window.addEventListener("shy:task-stopped", stopped);

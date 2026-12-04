@@ -220,6 +220,25 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 - Keys are optional repository secrets: `SCRAPECREATORS_API_KEY` (TikTok, Instagram), `X_BEARER_TOKEN` (X), and `LAST30DAYS_API_KEY` + `LAST30DAYS_API_BASE` (the hosted engine). Without any of them the engine uses its keyless floor (Hacker News, Polymarket, Reddit's public JSON, the keyless web). Browser cookies are never read: the workflow answers the skill's first-run gate with `FROM_BROWSER=off`.
 - A manual run is `Actions → Trends brief → Run workflow`. Locally, clone the skill on a computer and `python3 scripts/last30days.py "<topic>" --emit=compact`; the phone this repository is written on has no shell.
 
+## Which check owns which failure
+
+Six jobs run on every push, and a red run is only useful if it says what broke. This is the map from the job to the thing it is responsible for; every one of them is also runnable by hand with `npm run <script>`.
+
+| Check | Fails when | Owner of the code |
+| --- | --- | --- |
+| `npm run lint` | a file no longer parses the way the repo is written | any `.js` / `.jsx` |
+| `npm run typecheck` | a prop, a return shape or an import does not line up | `components/`, `lib/`, `app/` |
+| `npm run check:content` | a photo, share card, section id, case-study order or persona drifts from the record | `app/data.js`, `app/work/*`, `lib/llm/bots.js` |
+| `npm run check:api` | the README's four route contracts, the fields they promise, or the routes the worker answers disagree | `scripts/api-docs.mjs`, `sites-static/serve.js` |
+| `npm run check:wasm` | the committed engine artifact no longer matches its crate, its exports or its budget | `public/wasm/`, `crates/shy-wasm-tools` |
+| `npm run check:llm` | a hop stalls, a cooldown leaks, the trimmer drops the question, or a lane's record is lost | `lib/llm/router.js` |
+| `npm test` | the worker's routes, the storage schemas or the workbench utilities change behaviour | `sites-static/serve.js`, `lib/*` |
+| `npm run check:export` | the mirror asks for a file it has not got, a page is carried by one chunk, or a route's gzip budget is exceeded | the build output |
+| `node scripts/contrast-audit.mjs` | any text in the reader, the desk or the chat window is below AA, including at 320px, under `prefers-contrast: more` and with the sponsor note open | `app/*.css`, `components/**` |
+| `node scripts/a11y-audit.mjs --strict` | a landmark, name, role, form label, live region or 200%-text/reflow rule is broken | `components/**` |
+| `node scripts/motion-contract.mjs` | the reader reduces its motion, or the desktop boots under reduced motion | `components/readerMotion.js`, `Desktop.js` |
+| `node scripts/workbench-browser.mjs` | the workbench's divider, deep links, two-page PDF round trip or folder at 320px breaks | `components/Tool*`, `lib/tools.js` |
+
 ## CI
 
 `.github/workflows/ci.yml` runs for code pushes, pull requests and manual dispatch, in five jobs (docs-only and `trends/` pushes do not cancel a code run):
