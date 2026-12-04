@@ -14,7 +14,10 @@ repository is written on, and the artifact is committed:
 - `public/wasm/shy_wasm_tools_bg.wasm` — the module, 311 kB
 - `public/wasm/build.json` — a hash of `Cargo.toml` and `src/*.rs`, written by the
   workflow after it builds. `npm run check:wasm` recomputes the hash, so a crate
-  change that was never rebuilt fails rather than shipping the old engine.
+  change that was never rebuilt fails rather than shipping the old engine. The
+  stamp also carries the file count and the byte length, and the check derives
+  its budget from that length — 311 kB measured, 342 kB allowed — so the budget
+  is a number nobody guessed.
 
 `abi_version()` is 1 in both places it is written down: the crate exports it, and
 `public/tools/protocol.js` holds the number the worker compares against before
