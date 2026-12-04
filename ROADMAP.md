@@ -36,9 +36,10 @@ that proves it. Nothing here adds a runtime npm dependency.
 7. **The recent list and the badge.** `components/Tools.js`'s recent list and
    the engine badge both write to `localStorage` and listen to one event; a check
    that neither drifts after a reload is the cheap one.
-8. **The address after Back.** `panelLink` writes the panel into the address
-   and the workbench flow now asserts "← Folders" clears `tool=`. Confirm it in
-   the next run, and on a reload: a copied address should reopen the panel.
+8. **The address, confirmed.** `panelLink` writes the panel into the address
+   and the workbench flow asserts both ends: "← Folders" clears `tool=`, and a
+   reload keeps the panel the address names. The next run either passes it or
+   prints which of the two it found.
 9. **Live check, run.** `npm run check:seo:live -- https://shy-jble.freemilk.app`
    now holds the deployed engine to the stamp's byte length and
    `application/wasm`. It is opt-in; run it after a deployment.
@@ -93,9 +94,11 @@ that proves it. Nothing here adds a runtime npm dependency.
   JPEG bytes a canvas produced. The WASM workflow rebuilds the artifact for it.
 - The workbench flow runs two: the folder's picture and the engine panel's
   sample, both through one client, and asserts which engine answered.
-- The workbench flow checks the address after "← Folders"
-  (`scripts/workbench-browser.mjs`), and the folder at 320px does not scroll
-  sideways.
+- The workbench flow checks the address both ways
+  (`scripts/workbench-browser.mjs`): "← Folders" clears `tool=` from it, and a
+  reload keeps the panel the address names — an address that names a panel is a
+  place a visitor can send, not a moment already over. The folder at 320px does
+  not scroll sideways.
 - `wasm-opt` at last: the workflow pins Binaryen `version_123` by SHA-256 and
   runs `-O3` with `--enable-bulk-memory`, `--enable-nontrapping-float-to-int`,
   `--enable-sign-ext` and `--enable-mutable-globals`; 348642 bytes became

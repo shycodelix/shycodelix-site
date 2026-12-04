@@ -300,12 +300,24 @@ try {
 
   // A link into the folder opens the panel it names, and the list afterwards is
   // not a panel in the address.
+  // A link into the folder opens the panel it names; the address then follows
+  // the panel, and a reload keeps both — an address that names a panel has to
+  // be a place a visitor can send, not a moment that is already over.
   await page.goto(`${base}/os/desktop/?win=tools&tool=raster`, { waitUntil: "domcontentloaded" });
   await page.locator('.win[data-win="tools"] .wb-head b').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('.win[data-win="tools"] .wb-head b').innerText(), "RASTER.TXT", "the link opens the panel it names");
   await page.getByRole("button", { name: /Folders/ }).click();
   await page.waitForFunction(() => !window.location.search.includes("tool="), undefined, { timeout: 10000 });
   assert.ok(!page.url().includes("tool="), `the list leaves no panel in the address (${page.url()})`);
+
+  await page.goto(`${base}/os/desktop/?win=tools&tool=raster`, { waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="tools"] .wb-head b').waitFor({ timeout: 20000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="tools"] .wb-head b').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('.win[data-win="tools"] .wb-head b').innerText(), "RASTER.TXT", "a reload keeps the panel the address names");
+  assert.ok(page.url().includes("tool=raster"), `the address still names the panel (${page.url()})`);
+  await page.getByRole("button", { name: /Folders/ }).click();
+  await page.waitForFunction(() => !window.location.search.includes("tool="), undefined, { timeout: 10000 });
 
   // The panel and the engine panel are two runs through one client: the folder
   // finished one, and a sample from the badge is the second. Both have to
