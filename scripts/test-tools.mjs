@@ -215,6 +215,16 @@ test("the address names the panel, and the list names none", () => {
   assert.equal(panelLink("?discipline=Production", null), "?discipline=Production", "another parameter is kept");
 });
 
+test("the address a panel writes is the panel a link reads", () => {
+  // The pair is one contract written twice: an address the writer produces has
+  // to be one the reader opens, or a copied link goes somewhere else.
+  for (const tool of TOOLS.filter((item) => item.panel)) {
+    assert.equal(panelFrom(panelLink("", tool.id)), tool.id, `${tool.id} survives the pair`);
+  }
+  assert.equal(panelFrom(panelLink("?q=two", null)), null, "the list is no panel either way");
+  assert.equal(panelFrom(panelLink("?win=tools&tool=raster", null)), null, "closing a panel leaves no panel behind");
+});
+
 test("every panel a tool promises is one the workbench can mount", () => {
   const PANEL_IDS = ["atlas", "raster", "studio", "imagelab", "medialab", "devlab", "codelab", "letters", "pdflab"];
   for (const tool of TOOLS.filter((item) => item.panel)) {
