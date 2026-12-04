@@ -72,12 +72,72 @@ export default function Freemilk({ say }) {
     endRef.current?.scrollIntoView({ block: "nearest" });
   }, [log, last]);
 
+  /* A `/` line is a control for the window, not a message to a model: the
+     persona, the token saver and the route are all things a keyboard visitor
+     should not have to leave the composer to change. Returns true when the line
+     was a command; anything else falls through and is sent as a message. */
+  const runCommand = (text) => {
+    const [head, ...rest] = text.slice(1).split(/\s+/);
+    const name = (head || "").toLowerCase();
+    const arg = rest.join(" ").trim();
+    const note = (message) => setLog((rows) => [...rows, { role: "system", text: message }]);
+
+    if (name === "help") {
+      note("Commands: /bot <handle> · /rtk on|off · /pin auto|<lane> · /clear");
+      return true;
+    }
+    if (name === "clear") {
+      setLog([]);
+      setLast(null);
+      setAnnounce("Conversation cleared.");
+      return true;
+    }
+    if (name === "bot") {
+      const want = arg.replace(/^@/, "").toLowerCase();
+      const hit = BOTS.find((b) => b.id === want || b.handle.replace(/^@/, "").toLowerCase() === want);
+      if (!hit) {
+        note(`No persona called ${arg || "that"}. Try ${BOTS.map((b) => b.handle).join(", ")}.`);
+        return true;
+      }
+      switchBot(hit.id);
+      setAnnounce(`Now talking to ${hit.handle}.`);
+      return true;
+    }
+    if (name === "rtk") {
+      const on = !/^(off|no|0|false)$/i.test(arg);
+      setRtk(on);
+      note(`RTK token saver ${on ? "on" : "off"}.`);
+      return true;
+    }
+    if (name === "pin") {
+      if (!arg || /^auto$/i.test(arg)) {
+        setPinned("auto");
+        note("Route set to AUTO-ROTATE FREE.");
+        return true;
+      }
+      const lane = lanes.find((l) => l.id === arg || `${l.label} · ${l.model}` === arg);
+      if (!lane) {
+        note(`No lane called ${arg}. ${lanes.length ? `This host has ${lanes.map((l) => l.id).join(", ")}.` : "This host has no model lanes, so auto is the only route."}`);
+        return true;
+      }
+      setPinned(lane.id);
+      note(`Pinned to ${lane.label} · ${lane.model}.`);
+      return true;
+    }
+    note(`No command called /${name || ""}. /help lists them.`);
+    return true;
+  };
+
   const send = async (event) => {
     event?.preventDefault();
     const text = draft.trim();
     if (!text || busy) return;
 
     setDraft("");
+    if (text.startsWith("/")) {
+      runCommand(text);
+      return;
+    }
     setLog((rows) => [...rows, { role: "user", text }]);
     setBusy(true);
 
@@ -170,7 +230,7 @@ export default function Freemilk({ say }) {
         {persona.name} · {persona.tag} · locked to {persona.scope}
       </p>
 
-      <div className="fmk-log" role="log" aria-live="polite" aria-label="Conversation">
+      <div className="fmk-log" role="log" aria-live="polite" aria-label="Conversation" aria-busy={busy}>
         <p className="fmk-line fmk-bot">
           <b>{persona.handle}</b>
           <span>{openers(bot)}</span>
@@ -206,7 +266,7 @@ export default function Freemilk({ say }) {
         <div ref={endRef} />
       </div>
 
-      <form className="fmk-form" onSubmit={send}>
+      <form className="fmk-form" onSubmit={send} aria-busy={busy}>
         <label className="sr-only" htmlFor="fmk-input">Message {persona.handle}</label>
         <textarea
           id="fmk-input"
@@ -214,18 +274,23 @@ export default function Freemilk({ say }) {
           className="fmk-input"
           rows={2}
           value={draft}
-          placeholder={`Message ${persona.handle} — Enter sends, Shift+Enter breaks the line`}
+          placeholder={`Message ${persona.handle} — Enter sends, /help lists commands`}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) send(event);
           }}
         />
-        <button type="submit" className="btn primary" disabled={busy || !draft.trim()}>
+        <button
+          type="submit"
+          className="btn primary"
+          disabled={busy || !draft.trim()}
+          aria-describedby="fmk-tele"
+        >
           {busy ? "Routing…" : "Send"}
         </button>
       </form>
 
-      <div className="fmk-tele" role="status">
+      <div className="fmk-tele" id="fmk-tele" role="status">
         <span className="fmk-badge">{last?.label || "no route yet"}</span>
         <span className="fmk-badge">{last?.model || "—"}</span>
         <span className="fmk-badge">{last?.mode === "local" ? "no lane" : last?.mode || "auto-rotate free"}</span>

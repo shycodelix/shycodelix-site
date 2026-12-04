@@ -248,7 +248,9 @@ export default function RoomWalk() {
   const act = (prop) => {
     if (!prop) return;
     play("use");
-    if (prop.action === "boot") router.push("/os/desktop/");
+    // The desk is booted from the room, and the desk remembers the room it came
+    // from: `?from=room` is the door back, so walking in is not a one-way trip.
+    if (prop.action === "boot") router.push("/os/desktop/?from=room");
     else if (prop.action === "specs") router.push("/os/desktop/?win=specs");
     else if (prop.action === "memes") router.push("/os/desktop/?win=skullmug");
     else if (prop.action === "games") router.push("/os/desktop/?win=snake");

@@ -55,6 +55,22 @@ const structuredData = [
     url: "https://shy-jble.freemilk.app/os/desktop/?win=freemilk",
   },
   {
+    // The arcade is the desk's other free interactive thing, and the one a
+    // visitor is most likely to be sent a link to (`?win=snake` opens it), so it
+    // is described the same way the chat window is rather than left as prose.
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "SNAKE_032.EXE",
+    description:
+      "A pixel Snake played on the desk's own grid, with a high-score wall that stays in the browser and never leaves it.",
+    applicationCategory: "GameApplication",
+    operatingSystem: "Any",
+    browserRequirements: "JavaScript enabled",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    url: "https://shy-jble.freemilk.app/os/desktop/?win=snake",
+  },
+  {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [

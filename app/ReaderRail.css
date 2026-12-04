@@ -50,6 +50,12 @@
   color: var(--rd-ink);
   font-variant-numeric: tabular-nums;
 }
+/* The record, read from app/data.js. An open dot is the accent; a closed one is
+   the same weight in the sheet's warm ink, still breathing, because "busy" is a
+   state and not a failure. */
+.page.rd .rd-status[data-state="closed"] .rd-status-dot {
+  background: var(--rd-warn-ink, #b4530a);
+}
 .page.rd .rd-status-zone {
   color: var(--rd-ink-soft);
 }
@@ -115,6 +121,19 @@
 .page.rd .rd-rail-room:focus-visible {
   outline: 2px solid var(--rd-tab-ink);
   outline-offset: 3px;
+}
+/* The door's own key. R opens the room from anywhere in the reader, so the door
+   says so rather than keeping the shortcut in the documentation. */
+.page.rd .rd-rail-room-key {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.75;
 }
 
 /* The row is a navigation bar, not a dashboard: it drops what it cannot hold

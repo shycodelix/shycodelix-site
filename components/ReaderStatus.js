@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { profile } from "../app/data";
 
 /* ---------------------------------------------------------------------------
    The rail's status pill.
@@ -14,6 +15,11 @@ import { useEffect, useState } from "react";
    --------------------------------------------------------------------------- */
 
 const CEBU_OFFSET_MIN = 480; // UTC+8, no daylight saving to worry about
+
+/* The dot says what the record says. It is read from `app/data.js` — the same
+   string About.exe and the reader's cards print — so the pill cannot claim
+   availability the rest of the site has already withdrawn. */
+const UNAVAILABLE = /unavailable|not available|booked|closed|on hold|full/i;
 
 function cebuTime(now) {
   return new Date(now.getTime() + (now.getTimezoneOffset() + CEBU_OFFSET_MIN) * 60000);
@@ -35,13 +41,18 @@ export default function ReaderStatus() {
 
   const local = now ? cebuTime(now) : null;
   const clock = local ? `${pad(local.getHours())}:${pad(local.getMinutes())}` : "--:--";
+  const state = UNAVAILABLE.test(profile.status || "") ? "closed" : "open";
 
   return (
-    <p className="rd-status" title="Cebu time, UTC+8">
+    <p className="rd-status" data-state={state} title={`Cebu time, UTC+8 — ${profile.status}`}>
       <span className="rd-status-dot" aria-hidden="true" />
       <span className="rd-status-place">Mandaue, PH</span>
       <time className="rd-status-time" dateTime={local ? local.toISOString() : undefined}>{clock}</time>
       <span className="rd-status-zone">GMT+8</span>
+      {/* The colour of the dot is the only thing that changes with the record,
+          and colour alone is not a state, so the words are here for a reader
+          who never sees it. */}
+      <span className="sr-only">, {state === "closed" ? profile.status : "available for work"}</span>
     </p>
   );
 }

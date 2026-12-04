@@ -19,6 +19,28 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 | `/profile` | 308 redirect to `/`, so older résumé links keep working: from `next.config.mjs` on the host that runs the app, and from `sites-static/serve.js` on the static mirror, which carries no redirects of its own. |
 | `/not-found` | The 404, as an XP error dialog, with one heading so a screen reader has the page it landed on. |
 
+## The API the export cannot carry
+
+The export is static, so the four routes that need a server live in `sites-static/serve.js` and ship with the Worker that serves them. The table below is generated from `scripts/api-docs.mjs` and held to the README on every push (`npm run check:api`), which is also what proves each documented path is one the worker actually answers — a contract for a route nobody serves is a table about nothing.
+
+<!-- api:start -->
+
+| Method | Route | Body | Answers with |
+| --- | --- | --- | --- |
+| `POST` | `/api/shell` | `{"question": "are you available?"}` | `{"reply": "…", "source": "model", "cachedAt": 1767225600000}` |
+| `POST` | `/api/chat` | `{"bot": "freemilk", "prompt": "who are you?", "rtk": true, "pinned": "auto"}` | `{"reply": "…", "route": {"id": "groq:…", "tier": 1}, "mode": "auto-rotate", "hops": 1, "tokensSaved": 38, "sponsor": {"label": "…"}}` |
+| `GET` | `/api/llm/health` | `—` | `{"mode": "auto-rotate", "providers": [{"id": "…", "state": "ready", "ok": 12, "fail": 0}], "cooling": [], "recent": []}` |
+| `GET` | `/api/health` | `—` | `{"status": "ok", "checks": {"home": 200, "sitemap": 200}, "snapshot": "present", "llm": {"lanes": 1, "ready": 1}}` |
+
+- **`/api/shell`** — cmd.exe's brain. Cached per isolate for fifteen minutes; a provider that is down falls back to the facts, and `source` says which answered.
+- **`/api/chat`** — FREEMILK_AI.EXE. `pinned` names one lane (the visitor's choice); `auto` rotates the pool. `hops` is how many lanes were actually asked.
+- **`/api/llm/health`** — Which lanes exist, which are cooling and for how long, what each has done, and the last twenty hops.
+- **`/api/health`** — Can this deployment serve the site, and can it answer a question. 503 when the export cannot serve itself.
+
+<!-- api:end -->
+
+Every one of them answers `no-store`: a badge or a monitor must never read a cached verdict.
+
 ## Windows on the desktop (`/os`)
 
 `about_me.txt` · `stream_kit.exe` (OBS scenes, chat box, PNGTuber model) · `it_was_lag.mp4` · `Media Player` · `Stream.cal` · `definitely_not_homework` (photos, split into **Me** and **Team**) · `Avante.exe` · `Links.exe` · `TOOLS` · `GAMES` · `MEMES` · `My PC` on the desktop. The rest — `Work.exe`, `GG.exe`, `Setup.ini`, `PC_SPECS.SYS`, `README.TXT`, `cmd.exe`, Notepad, Task Manager, `(C:)`, `Do not open.exe`, Recycle Bin, and the `.EXE` toys — live in the Start menu, or inside one of the three folders.

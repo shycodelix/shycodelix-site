@@ -135,6 +135,13 @@ const jsonFeed = {
   feed_url: `${CANONICAL}/feed.json`,
   description: DESCRIPTION,
   language: "en-PH",
+  // The personas are the one part of the site that talks back, so the feed
+  // names them: JSON Feed's own `authors` block for a reader that follows the
+  // spec, and an extension key for one that wants the id and the scope each of
+  // them is locked to. Both are written from `BOTS`, so neither can list a
+  // persona the chat window has not got.
+  authors: feed.assistants.map((assistant) => ({ name: assistant.handle, url: CANONICAL + "/os/desktop/?win=freemilk" })),
+  assistants: feed.assistants.map(({ id, handle, scope }) => ({ id, handle, scope })),
   items: feed.work.map((study) => ({
     id: study.url,
     url: study.url,

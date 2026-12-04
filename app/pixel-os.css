@@ -2720,3 +2720,43 @@ html.has-cursor .px-cursor { display: none !important; }
 @media (pointer: coarse) {
   .desk[data-pixel="8bit"] .fmk-corner { min-height: 44px; min-width: 44px; }
 }
+
+/* ---------- The door back to the room ----------
+   The monitor in the creator room boots this desk, and a boot into a different
+   surface used to be a one-way trip: the only way back was the browser's own
+   back button, which on a static export lands wherever the history says. A visit
+   that carries ?from=room says so, and this is the way back, in the corner the
+   taskbar leaves empty. */
+.desk[data-pixel="8bit"] .room-back {
+  position: fixed;
+  left: 12px;
+  bottom: calc(3.1rem + 10px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 3px 10px;
+  border: 2px solid var(--px-ink);
+  background: var(--px-face);
+  color: var(--px-ink);
+  font: inherit;
+  font-size: calc(0.72rem * var(--px-type));
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--px-ink);
+  animation: pxWinIn 0.18s steps(3, end) both;
+}
+.desk[data-pixel="8bit"] .room-back:hover,
+.desk[data-pixel="8bit"] .room-back:focus-visible {
+  background: #fff6d8;
+}
+.desk[data-pixel="8bit"] .room-back:focus-visible {
+  outline: 3px solid var(--px-tang);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .desk[data-pixel="8bit"] .room-back { min-height: 44px; }
+}
+@media print {
+  .desk[data-pixel="8bit"] .room-back { display: none; }
+}

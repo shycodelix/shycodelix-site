@@ -3,12 +3,10 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Sprite from "./Sprite";
-import PixelImg from "./PixelImg";
-import CopyButton from "./CopyButton";
 import Wallpaper from "./Wallpaper";
 import Wordmark from "./Wordmark";
 import PixelCursor from "./PixelCursor";
-import { preloadHandlers } from "./windowPreload";
+import { preloadHandlers, preloadIdle } from "./windowPreload";
 import BossKey from "./BossKey";
 import BootBoundary from "./BootBoundary";
 import { SAVERS } from "./savers";
@@ -16,8 +14,8 @@ import { unlock, unlockWindow } from "./achievementStore";
 import { isDesktopLayout, readStoredJson, writeStoredJson } from "../lib/storage";
 import { panelFrom } from "../lib/tools";
 import { engineState } from "../lib/wasm/client";
-import { icons, mascot, fine, cloud } from "../app/sprites";
-import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
+import { icons, mascot, cloud } from "../app/sprites";
+import { profile } from "../app/data";
 
 const WindowLoading = () => <p className="note" role="status">Loading window…</p>;
 const Terminal = dynamic(() => import("./Terminal"), { loading: WindowLoading });
@@ -53,313 +51,36 @@ const ToolColor = dynamic(() => import("./ToolColor"), { loading: WindowLoading 
 const ToolData = dynamic(() => import("./ToolData"), { loading: WindowLoading });
 const ToolDev = dynamic(() => import("./ToolDev"), { loading: WindowLoading });
 const ToolMoney = dynamic(() => import("./ToolMoney"), { loading: WindowLoading });
+// The written windows (the CV copy, the setup tables, the README, the bin) are
+// one module the desk asks for when a window first opens, rather than bytes every
+// visit to /os/desktop pays for before an icon is clicked.
+const BodyFor = dynamic(() => import("./desk/Bodies"), { loading: WindowLoading });
 
 const ext = { target: "_blank", rel: "noreferrer" };
-const L = (g) => profile.links.filter((l) => l.group === g);
 const mail = `mailto:${profile.email}`;
 const MAIL_WORK = `mailto:${profile.email}?subject=Let%27s%20work%20together`;
 
-function Rows({ rows }) {
-  return <dl className="rows">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
-}
-
-function LinksBody({ open }) {
-  return (
-    <div className="stack">
-      <p className="flag">Open to work — <a href={MAIL_WORK}>email me</a></p>
-      <a className="btn primary" href={mail}>Email me</a>
-      <p className="lab">Live on all four, at the same time</p>
-      <div className="row2 stream">{L("stream").map((l) => <a key={l.href} className="btn" href={l.href} {...ext}>{l.label}</a>)}</div>
-      <p className="lab">Follow</p>
-      <div className="row2">{L("social").map((l) => <a key={l.href} className="btn" href={l.href} {...ext}>{l.label}</a>)}</div>
-      <p className="lab">Keep the lights on</p>
-      {L("support").map((l) => (
-        <a key={l.href} className="btn tip" href={l.href} {...ext}>
-          <b>{l.label}</b>
-          <small>One-off tips, no account needed. It funds the next edit.</small>
-        </a>
-      ))}
-      <div className="chips">{L("other").map((l) => <a key={l.href} href={l.href} {...ext}>{l.label}</a>)}</div>
-      <p className="lab">Verified profiles</p>
-      <div className="chips">{L("verified").map((l) => <a key={l.href} href={l.href} {...ext}>{l.label}</a>)}</div>
-      <p className="lab">My startup</p>
-      <button type="button" className="btn gold" onClick={() => open("avante")}>Avante Esports</button>
-      <a className="note" href="/links">Open the links page &rarr;</a>
-    </div>
-  );
-}
-
-function AboutBody() {
-  return (
-    <div className="about">
-      <div className="about-img"><PixelImg src="/photos/main.jpg" alt="Portrait of shycodelix" ar={0.8} /></div>
-      <div>
-        <p>Hi, I&rsquo;m <b>shycodelix</b>. I stream on four platforms, cut the clips afterwards, and build the overlays and the org that pay for the hardware. Nine years of day jobs in between, mostly leading customer-facing teams.</p>
-        <p className="chips"><span>{profile.status}</span><span>{profile.country}</span><span>{avante.role}, Avante Esports</span></p>
-        <p className="note">Hover the photo to un-pixelate me. Psst: the Konami code works here, <b>cmd.exe</b> is a real terminal with a model behind it, <b>notepad</b> actually saves, and Ctrl+Alt+Del is still Ctrl+Alt+Del.</p>
-      </div>
-    </div>
-  );
-}
-
-function WorkBody({ open }) {
-  return (
-    <div className="stack">
-      <ul className="plain">
-        {experience.map((j) => (
-          <li key={j.org + j.period}>
-            <b>{j.role}</b> · {j.org}
-            <small>{j.period} · {j.type} · {j.place}</small>
-            <p>{j.desc}</p>
-          </li>
-        ))}
-      </ul>
-      {/* The practical side of the desktop is one folder away from the work. */}
-      <button type="button" className="btn" onClick={() => open("tools")}>Open TOOLS/ &rarr;</button>
-    </div>
-  );
-}
-
-function WinsBody() {
-  return (
-    <ul className="plain">
-      {achievements.map((a) => (
-        <li key={a.event} className="win-row">
-          <span className="place pixel">{a.place}</span>
-          <div><a href={a.href} {...ext}>{a.event}</a><small>{a.team} · {a.note} · {a.date}</small></div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ClipsBody() {
-  const pick = (n) => profile.links.find((l) => l.label === n);
-  return (
-    <div className="stack">
-      <p>Clips and shorts live on Instagram. If it&rsquo;s laggy, it was the lag.</p>
-      <a className="btn primary" href={pick("Instagram").href} {...ext}>Watch on Instagram</a>
-      <div className="row2">{["TikTok", "YouTube", "Twitch", "Kick"].map((n) => <a key={n} className="btn" href={pick(n).href} {...ext}>{n}</a>)}</div>
-    </div>
-  );
-}
-
-function SetupBody() {
-  return (
-    <div className="stack">
-      {Object.entries(gear).map(([t, rows]) => <div key={t}><p className="lab">{t}</p><Rows rows={rows} /></div>)}
-      <div>
-        <p className="lab">Sensitivity</p><Rows rows={sensitivity} />
-        <p className="note">{sensitivityNote.text} <a href={sensitivityNote.href} {...ext}>{sensitivityNote.label}</a>.</p>
-      </div>
-      <div><p className="lab">Valorant mouse</p><Rows rows={valorant.mouse} /></div>
-      <details><summary className="lab">More Valorant settings</summary>
-        <p className="lab">Crosshair</p><Rows rows={valorant.crosshair} />
-        <code className="code">{valorant.crosshairCode}</code><CopyButton text={valorant.crosshairCode} />
-        <p className="lab">Keybinds</p><Rows rows={valorant.keybinds} />
-        <p className="lab">Minimap</p><Rows rows={valorant.map} />
-      </details>
-    </div>
-  );
-}
-
-function ScheduleBody() {
-  if (!schedule.length) {
-    return (
-      <div className="stack">
-        <div className="finebox">
-          <Sprite art={fine} size={128} />
-          <p className="pixel">This is fine.</p>
-        </div>
-        <p className="note">No stream schedule posted. I&rsquo;m still deciding, which is a schedule of sorts. Follow on Twitch or TikTok and you&rsquo;ll catch the next one live.</p>
-        <div className="row2">{L("stream").map((l) => <a key={l.href} className="btn" href={l.href} {...ext}>{l.label}</a>)}</div>
-      </div>
-    );
-  }
-  return <Rows rows={schedule.map((s) => [`${s.day} ${s.time}`, s.game])} />;
-}
-
-function BinBody({ bins = [], restore, emptyBin }) {
-  return (
-    <div className="stack">
-      <p>Contents:</p>
-      {bins.length ? (
-        <ul className="plain">
-          {bins.map((entry) => (
-            entry.kind === "task" ? (
-              <li key={`task-${entry.op}-${entry.at}`}>
-                <b>A stopped run · {entry.op}</b>
-                <button type="button" className="btn" onClick={() => restore(entry)}>Reopen the tool</button>
-              </li>
-            ) : (
-              <li key={entry.id}>
-                <b>{DEFS[entry.id]?.title || entry.id}</b>
-                <button type="button" className="btn" onClick={() => restore(entry)}>Restore</button>
-              </li>
-            )
-          ))}
-        </ul>
-      ) : (
-        <p className="note">Empty. Close a window and it lands here, where a mistake can be undone.</p>
-      )}
-      <ul className="plain">
-        <li>1 skill issue</li>
-        <li>3 ranked losses</li>
-        <li>47 rejected thumbnails</li>
-        <li>0 regrets</li>
-      </ul>
-      <button type="button" className="btn" onClick={() => emptyBin()}>Empty Recycle Bin</button>
-      <p className="note">Emptying really empties it: the windows above are gone for good, so restore first.</p>
-    </div>
-  );
-}
-
-function DriveBody({ say }) {
-  return (
-    <div className="drive">
-      <p className="lab">Local Disk (C:) — 98% full</p>
-      <div className="bar"><i style={{ width: "98%" }} /></div>
-      <ul className="plain">
-        <li>screenshots of my own crosshair<small>4.2 GB</small></li>
-        <li>thumbnails I swear I&apos;ll use<small>2.8 GB</small></li>
-        <li>VOD review clips I never watched<small>9.1 GB</small></li>
-        <li>folders named final / final2 / actually_final<small>600 MB</small></li>
-      </ul>
-      <button type="button" className="btn" onClick={() => say("Disk Cleanup cancelled. Those thumbnails are load-bearing.")}>Disk Cleanup</button>
-    </div>
-  );
-}
-
-function DontBody({ close }) {
-  return (
-    <div className="stack">
-      <p className="pixel px-note">I told you.</p>
-      <p className="note">Nothing in here. That was the entire joke. You are now part of it.</p>
-      <button type="button" className="btn primary" onClick={close}>Fine</button>
-    </div>
-  );
-}
-
-function WelcomeBody({ open, close }) {
-  return (
-    <div className="stack">
-      <p className="greet">Welcome to shycodelix OS.</p>
-      <p>
-        This is the streaming half of the site: the overlay pack I run every show on, the model I talk
-        through, the clips that come out the other end, and the desk it all sits on. Everything on this
-        desktop opens, including a real terminal.
-      </p>
-      <ul className="plain tight">
-        <li>stream_kit.exe — the OBS scenes, chat box and PNGTuber model</li>
-        <li>it_was_lag.mp4 — where the clips actually live</li>
-        <li>Work.exe — the day-job history, quietly in the Start menu</li>
-        <li>cmd.exe — type <b>help</b>, then <b>ask</b> it something</li>
-      </ul>
-      <div className="row2">
-        <button type="button" className="btn primary" onClick={() => { close(); open("kit"); }}>Open stream_kit.exe</button>
-        <a className="btn" href="/">Reader mode</a>
-      </div>
-      <button type="button" className="btn" onClick={close}>Just looking around</button>
-    </div>
-  );
-}
-
-function ErrorBody({ close }) {
-  return <div className="stack"><p className="pixel px-note">Task failed successfully.</p><button type="button" className="btn primary" onClick={close}>OK</button></div>;
-}
-
-function ClippyBody({ close, say }) {
-  return (
-    <div className="stack">
-      <p className="greet">It looks like you are building a portfolio.</p>
-      <p>Would you like help turning a finished project into a case study?</p>
-      <div className="row2">
-        <button type="button" className="btn primary" onClick={() => { say("Clippy found the project notes. They were under final-final."); close("clippy"); }}>Show me</button>
-        <button type="button" className="btn" onClick={() => close("clippy")}>Not now</button>
-      </div>
-    </div>
-  );
-}
-
-function ReadmeBody({ close }) {
-  return (
-    <div className="stack">
-      <p className="pixel px-note">README.TXT</p>
-      <p>
-        This is the file you were supposed to read first. The reader is the front
-        door, the creator room is the work behind it, and this desktop is the
-        eight-bit toy in between: pixel windows, synthesised sound and four games.
-      </p>
-      <ul className="plain tight">
-        <li>every sound is synthesised in the browser — nothing is downloaded</li>
-        <li>every score stays in this browser — nothing is uploaded</li>
-        <li>nothing in here is real, including the hardware monitor</li>
-      </ul>
-      <button type="button" className="btn primary" onClick={close}>Fine, I read it</button>
-    </div>
-  );
-}
-
-// The four savers are overlays rather than windows: they take the whole screen.
-function SaverBody({ saver }) {
-  return (
-    <div className="stack">
-      <p>Four savers, one canvas, and any key or click wakes the machine.</p>
-      <div className="saver-list">
-        {SAVERS.map(([mode, label]) => (
-          <button key={mode} type="button" className="btn" onClick={() => saver(mode)}>{label}</button>
-        ))}
-      </div>
-      <p className="note">
-        The whole viewport is the canvas. Nothing is downloaded, nothing runs
-        outside this tab, and the pointer is hidden the way the real thing hid it.
-      </p>
-    </div>
-  );
-}
-
-// The boss key covers the desk, so it is explained where it can be found.
-function BusyBody({ boss, say }) {
-  return (
-    <div className="stack">
-      <p className="pixel px-note">Quarterly forecast, FY26.</p>
-      <p>One key and the desk is a spreadsheet nobody has ever read. The numbers are invented.</p>
-      <button
-        type="button"
-        className="btn primary"
-        onClick={() => { boss(); say("Look busy. Nobody asked what is in column C."); }}
-      >
-        Look busy (F9)
-      </button>
-      <p className="note">
-        F9 again, Esc or Tab comes back. Every other key is swallowed while it
-        is up, so a stray press never fires a shortcut behind it.
-      </p>
-    </div>
-  );
-}
-
 const DEFS = {
-  links: { title: "Links.exe", icon: "link", w: 380, body: LinksBody },
+  links: { title: "Links.exe", icon: "link", w: 380, body: null },
   avante: { title: "Avante.exe", icon: "star", w: 660, body: AvanteStudy },
-  about: { title: "about_me.txt", icon: "doc", w: 540, body: AboutBody },
-  work: { title: "Work.exe", icon: "briefcase", w: 560, body: WorkBody },
-  wins: { title: "GG.exe", icon: "trophy", w: 480, body: WinsBody },
+  about: { title: "about_me.txt", icon: "doc", w: 540, body: null },
+  work: { title: "Work.exe", icon: "briefcase", w: 560, body: null },
+  wins: { title: "GG.exe", icon: "trophy", w: 480, body: null },
   photos: { title: "definitely_not_homework", icon: "folder", w: 660, body: Photos },
-  clips: { title: "it_was_lag.mp4", icon: "play", w: 420, body: ClipsBody },
+  clips: { title: "it_was_lag.mp4", icon: "play", w: 420, body: null },
   player: { title: "Media Player", icon: "play", w: 460, body: Player },
-  setup: { title: "Setup.ini", icon: "gear", w: 560, body: SetupBody },
-  schedule: { title: "Stream.cal", icon: "cal", w: 400, body: ScheduleBody },
+  setup: { title: "Setup.ini", icon: "gear", w: 560, body: null },
+  schedule: { title: "Stream.cal", icon: "cal", w: 400, body: null },
   term: { title: "cmd.exe", icon: "term", w: 500, body: Terminal },
   notepad: { title: "notepad.exe", icon: "doc", w: 540, body: Notepad },
   kit: { title: "stream_kit.exe", icon: "monitor", w: 720, body: StreamKit },
-  welcome: { title: "welcome.txt", icon: "doc", w: 470, body: WelcomeBody },
+  welcome: { title: "welcome.txt", icon: "doc", w: 470, body: null },
   mines: { title: "Minesweeper", icon: "mine", w: 360, body: Minesweeper },
-  drive: { title: "(C:)", icon: "disk", w: 420, body: DriveBody },
-  dont: { title: "Do not open.exe", icon: "danger", w: 360, body: DontBody },
-  bin: { title: "Recycle Bin", icon: "bin", w: 380, body: BinBody },
-  error: { title: "Error", icon: "danger", w: 360, body: ErrorBody },
-  clippy: { title: "Clippy.exe", icon: "doc", w: 390, body: ClippyBody },
+  drive: { title: "(C:)", icon: "disk", w: 420, body: null },
+  dont: { title: "Do not open.exe", icon: "danger", w: 360, body: null },
+  bin: { title: "Recycle Bin", icon: "bin", w: 380, body: null },
+  error: { title: "Error", icon: "danger", w: 360, body: null },
+  clippy: { title: "Clippy.exe", icon: "doc", w: 390, body: null },
   snake: { title: "SNAKE_032.EXE", icon: "snake", w: 470, body: Snake },
   breakout: { title: "BRICK_BREAKER.EXE", icon: "brick", w: 540, body: Breakout },
   winamp: { title: "WINAMP_8BIT.EXE", icon: "wave", w: 440, body: Winamp8 },
@@ -370,7 +91,7 @@ const DEFS = {
   scores: { title: "HIGH_SCORES.EXE", icon: "trophy", w: 470, body: ScoreWall },
   achievements: { title: "ACHIEVEMENTS.EXE", icon: "trophy", w: 520, body: Achievements },
   pc: { title: "My PC", icon: "tower", w: 560, body: PcSpecs },
-  saver: { title: "SCREEN_SAVER.SYS", icon: "saver", w: 460, body: SaverBody },
+  saver: { title: "SCREEN_SAVER.SYS", icon: "saver", w: 460, body: null },
   grass: { title: "TOUCH_GRASS.EXE", icon: "grass", w: 470, body: TouchGrass },
   tools: { title: "TOOLS", icon: "folder", w: 520, body: Tools },
   games: { title: "GAMES", icon: "folder", w: 520, body: Games },
@@ -386,13 +107,17 @@ const DEFS = {
   toolmoney: { title: "MONEY.XLS", icon: "sheet", w: 560, body: ToolMoney },
   godmode: { title: "GOD_MODE.SYS", icon: "gear", w: 560, body: Cheats },
   calendar: { title: "CALENDAR.EXE", icon: "cal", w: 520, body: Calendar },
-  lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: BusyBody },
-  readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
-  tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
+  lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: null },
+  readme: { title: "README.TXT", icon: "doc", w: 480, body: null },
+  tasks: { title: "Task Manager", icon: "gear", w: 460, body: null },
 };
 
 // The tool window each operation belongs to, so the bin can put a stopped run
-// back where it happened.
+// back where it happened.// The bin and Task Manager print a window's name, and both now live in the
+// module that must not import DEFS back. One map, handed through the props
+// every window already receives.
+const TITLES = Object.fromEntries(Object.entries(DEFS).map(([id, def]) => [id, def.title]));
+
 const OP_PANEL = {
   "image.pipeline": "raster",
   "image.trim": "imagelab",
@@ -404,26 +129,6 @@ const OP_PANEL = {
   "pdf.pages": "pdflab",
   "pdf.images": "pdflab",
 };
-
-function TaskManagerBody({ close, wins = [] }) {
-  const apps = wins.filter((w) => w.id !== "tasks" && !w.hid && !w.out);
-  return (
-    <div className="taskmgr">
-      <p className="lab">Applications · {apps.length} running</p>
-      {apps.length ? apps.map((w) => (
-        <div className="taskmgr-row" key={w.id}>
-          <b>{DEFS[w.id].title}</b>
-          <button type="button" className="btn" onClick={() => close(w.id)}>End task</button>
-        </div>
-      )) : <p className="note">No applications are running.</p>}
-      <div className="taskmgr-row taskmgr-update">
-        <span><b>Windows Update</b><small>Not responding · 3% CPU</small></span>
-        <button type="button" className="btn" disabled>End task</button>
-      </div>
-      <p className="note">Ctrl+Shift+Esc opens Task Manager. Some processes are immortal.</p>
-    </div>
-  );
-}
 
 // The rig first: what I stream with, and what comes out of it.
 // Three folders: the tools, the games and the memes. The arcade and the parody
@@ -577,6 +282,8 @@ export default function Desktop() {
   const [phase, setPhase] = useState("check");
   const deskRef = useRef(null);
   const [entering, setEntering] = useState(false);
+  // Arriving from the room's monitor boots the desk with a way back to it.
+  const [fromRoom, setFromRoom] = useState(false);
   const [engine, setEngine] = useState(() => engineState().engine);
 
   // The badge in the folder and the tab in the taskbar are two readings of one
@@ -595,6 +302,11 @@ export default function Desktop() {
     const t = setTimeout(() => setEntering(false), 520);
     return () => clearTimeout(t);
   }, []);
+
+  // The three folders are one chunk each, warmed when the browser is otherwise
+  // idle: a visitor who never hovers an icon still gets the folder they are most
+  // likely to open, and the desk's first paint is not held for it.
+  useEffect(() => preloadIdle(["tools", "games", "memes"]), []);
   const [wins, setWins] = useState([]);
   const [startOpen, setStartOpen] = useState(false);
   // The Start menu's search: typed, filtered, and cleared when the menu closes.
@@ -777,6 +489,9 @@ export default function Desktop() {
   // `open` on purpose: a hook that names a `const` declared later in this body
   // reads it in its temporal dead zone, and the desk never rendered at all.
   useEffect(() => {
+    // A visit from the room's monitor carries `?from=room`, so the desk can offer
+    // the door back to the room it was booted from rather than a dead end.
+    if (new URLSearchParams(window.location.search).get("from") === "room") setFromRoom(true);
     const panel = panelFrom(window.location.search);
     if (panel) {
       open("tools", { panel, token: 0 });
@@ -1225,7 +940,7 @@ export default function Desktop() {
   const ram = Math.min(97, 34 + openCount * 6);
   const busyTop = ["snake", "breakout", "tetris", "mines", "term"].includes(topWin);
   const cpu = Math.min(99, 5 + openCount * 4 + jit + (busyTop ? 21 : 0));
-  const ctx = { open, close, say, party, celebrate, beep, wins, sound, boss: startBoss, saver: startSaver, bins: bin, restore, emptyBin };
+  const ctx = { open, close, say, party, celebrate, beep, wins, sound, boss: startBoss, saver: startSaver, bins: bin, restore, emptyBin, titles: TITLES };
 
   // Esc from anywhere inside a window closes it; this keeps that true while focus is in the frame.
   const frameKeys = (e, w) => {
@@ -1323,6 +1038,10 @@ export default function Desktop() {
         </span>
       </header>
 
+      {fromRoom && (
+        <Link className="room-back" href="/os">← Back to the room</Link>
+      )}
+
       <div className="icons">
         {ICON_IDS.map((id) => (
           // A hand over the icon asks for the window's chunk before the click,
@@ -1376,7 +1095,9 @@ export default function Desktop() {
                 <button type="button" className="x" aria-label="Close" onClick={() => close(w.id)}>&times;</button>
               </div>
             </div>
-            <div className="wbody" data-lenis-prevent><Body {...ctx} handoff={w.handoff} /></div>
+            <div className="wbody" data-lenis-prevent>
+              {Body ? <Body {...ctx} handoff={w.handoff} /> : <BodyFor id={w.id} {...ctx} handoff={w.handoff} />}
+            </div>
             {/* Growing only: the grip is on the right edge because that is the
                 edge that cannot break a body designed at this width. */}
             <span

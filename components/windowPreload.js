@@ -54,3 +54,26 @@ export function preloadHandlers(id) {
     onFocus: () => preloadWindow(id),
   };
 }
+
+/**
+ * Warm a few windows when the browser has nothing better to do.
+ *
+ * Pointer-enter only helps the visitor who points at an icon. This covers the
+ * one who scrolls once and clicks a folder without ever hovering: the three
+ * folders are the windows a desk visit is most likely to open, so they are
+ * fetched at idle and not a moment earlier. Where `requestIdleCallback` is
+ * missing (Safari) the same work waits out a short timer instead.
+ *
+ * Returns a cancel function, so a desk that unmounts mid-wait does not fetch
+ * for a page the visitor has left.
+ */
+export function preloadIdle(ids = [], { timeout = 4000, delay = 1200 } = {}) {
+  if (typeof window === "undefined" || !ids.length) return () => {};
+  const run = () => ids.forEach(preloadWindow);
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(run, { timeout });
+    return () => window.cancelIdleCallback?.(id);
+  }
+  const id = setTimeout(run, delay);
+  return () => clearTimeout(id);
+}

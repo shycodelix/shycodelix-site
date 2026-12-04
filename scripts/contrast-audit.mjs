@@ -35,7 +35,14 @@ const MORE = argv.includes("--contrast-more");
 // held to AA in the three CRT settings, reached the way a link reaches the
 // folder.
 const DESK = argv.includes("--desk");
+// A <details> note is text only after the click that opens it, and a closed
+// one is skipped by the collector. This sweep makes that click first.
+const OPEN_DETAILS = argv.includes("--open-details");
 const ROOT = DESK ? '.desk[data-pixel="8bit"]' : ".page.rd";
+// The desk walk opens TOOLS on RASTER, unless the caller already named the
+// window it wants (`?win=freemilk`); appending a path to a URL that carries a
+// query would ask for a route the export has not got.
+const START = DESK ? (URL.includes("?") ? URL : `${URL}/os/desktop/?win=tools&tool=raster`) : URL;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -57,8 +64,23 @@ page.on("console", (m) => {
 
 // RASTER is the panel whose chrome the sweep is for, so the desk walk opens
 // the folder on it and everything .wb-* is mounted.
-await page.goto(DESK ? `${URL}/os/desktop/?win=tools&tool=raster` : URL, { waitUntil: "load", timeout: 45000 });
+await page.goto(START, { waitUntil: "load", timeout: 45000 });
 await page.waitForTimeout(1600);
+
+if (OPEN_DETAILS) {
+  // The chat window's sponsor chip is a summary and a paragraph that does not
+  // exist until it is opened. Type a message, send it, open the chip.
+  const input = page.locator("#fmk-input");
+  if (await input.count()) {
+    await input.fill("what are your skills");
+    await page.locator(".fmk-form button[type=submit]").click();
+    await page.waitForSelector(".fmk-sponsor summary", { timeout: 15000 }).catch(() => {});
+    await page.evaluate(() => {
+      document.querySelectorAll("details.fmk-sponsor").forEach((d) => { d.open = true; });
+    });
+    await page.waitForTimeout(250);
+  }
+}
 
 // Walk the whole document once so scroll-reveal content has settled at its
 // resting opacity; measuring mid-reveal reports everything as 1.00:1.

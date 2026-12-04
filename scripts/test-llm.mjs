@@ -17,6 +17,7 @@ import {
   createCircuit,
   coolingFor,
   markFailure,
+  markSuccess,
   persistCircuit,
   restoreCircuit,
   compressMessages,
@@ -424,4 +425,78 @@ test("the shell endpoint survives a pool that cannot answer", async () => {
   } finally {
     globalThis.fetch = real;
   }
+});
+
+/* ---- The budget, not the turn count --------------------------------------
+   Six short turns and six long ones are not the same request. The trimmer walks
+   back from the question while it fits, and the question itself is never the
+   thing it drops. */
+test("a conversation is trimmed by what it costs, not by how many turns it has", () => {
+  const turns = Array.from({ length: 6 }, (_, i) => ({
+    role: i % 2 ? "assistant" : "user",
+    content: "a".repeat(400), // 100 estimated tokens each
+  }));
+  const packed = compressMessages(turns, { budget: 250 });
+  // The system line and the trim marker are added around the kept turns.
+  const kept = packed.messages.filter((message) => message.role !== "system" && !/trimmed/.test(message.content));
+  assert.equal(kept.length, 2, "two 100-token turns fit a 250-token budget, a third does not");
+  assert.match(packed.messages.some((m) => /earlier turns trimmed: 4/.test(m.content)) ? "ok" : "", /ok/);
+
+  // Short turns are still capped by the turn count, and a lone oversized turn is
+  // kept whatever it costs: it is the question.
+  const short = Array.from({ length: 20 }, () => ({ role: "user", content: "hi" }));
+  assert.equal(
+    compressMessages(short).messages.filter((m) => m.role !== "system" && !/trimmed/.test(m.content)).length,
+    8,
+  );
+  const huge = compressMessages([{ role: "user", content: "z".repeat(9000) }], { budget: 10 });
+  assert.equal(huge.messages.filter((m) => m.role !== "system").length, 1);
+});
+
+/* ---- The circuit's own record -------------------------------------------
+   A lane that is up but has never answered is not the same as a lane that
+   answers every time, and the health snapshot is where that difference shows. */
+test("the circuit records what each lane has actually done", async () => {
+  const env = { GROQ_API_KEY: "k", OPENAI_API_KEY: "k" };
+  const pool = buildPool(env);
+  const groq = pool.find((lane) => lane.label === "Groq");
+  const openai = pool.find((lane) => lane.id.startsWith("openai:"));
+  const circuit = createCircuit();
+  markFailure(circuit, groq.id);
+  markFailure(circuit, groq.id);
+  markSuccess(circuit, openai.id);
+
+  // The record is per lane, and a lane that has failed twice and answered never
+  // is not the same lane as one that answers every time.
+  const health = healthSnapshot(env, circuit);
+  const g = health.providers.find((lane) => lane.id === groq.id);
+  const o = health.providers.find((lane) => lane.id === openai.id);
+  assert.deepEqual([g.ok, g.fail], [0, 2]);
+  assert.deepEqual([o.ok, o.fail], [1, 0]);
+
+  // ...and it survives a round trip through the cache.
+  let saved = null;
+  const cache = { put: async (_url, res) => { saved = await res.text(); }, match: async () => undefined };
+  assert.equal(await persistCircuit(cache, circuit), true);
+  const restoredCircuit = await restoreCircuit({ match: async () => new Response(saved) }, createCircuit());
+  assert.deepEqual(restoredCircuit.stats.get(groq.id), { ok: 0, fail: 2 });
+  assert.deepEqual(restoredCircuit.stats.get(openai.id), { ok: 1, fail: 0 });
+});
+
+test("a full pool's circuit still fits in one cache entry", async () => {
+  const env = {
+    NINEROUTER_BASE_URL: "http://127.0.0.1:20128/v1",
+    OPENAI_API_KEY: "k", OPENROUTER_API_KEY: "k", GROQ_API_KEY: "k",
+    GEMINI_API_KEY: "k", CEREBRAS_API_KEY: "k", HF_TOKEN: "k",
+  };
+  const circuit = createCircuit();
+  const pool = buildPool(env);
+  assert.ok(pool.length >= 10, `the pool should be full, got ${pool.length}`);
+  for (const lane of pool) markFailure(circuit, lane.id);
+  let saved = "";
+  const cache = { put: async (_url, res) => { saved = await res.text(); } };
+  assert.equal(await persistCircuit(cache, circuit), true);
+  const bytes = new TextEncoder().encode(saved).length;
+  assert.ok(bytes < 4096, `a ${pool.length}-lane circuit is ${bytes} bytes`);
+  assert.match(saved, /"stats"/);
 });

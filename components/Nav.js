@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLenis } from "lenis/react";
 import { useEffect, useRef, useState } from "react";
 import ReaderStatus from "./ReaderStatus";
@@ -27,6 +28,7 @@ export default function Nav() {
   const lock = useRef({ tab: "", until: 0 });
   const saved = useRef(0);
   const lenis = useLenis();
+  const router = useRouter();
 
   // Publish Lenis velocity for the atmosphere and pointer-responsive layers.
   // The reader scrolls vertically, so the shared drift bus carries [0, velocity].
@@ -190,12 +192,19 @@ export default function Nav() {
 
   // The rail moves one destination at a time. [ and ] do the same from anywhere
   // on the page, which is the pair a reader's left hand reaches for without
-  // leaving the copy. Inside a field it types a bracket, as it should.
+  // leaving the copy. R opens the room the rail's door points at, because a
+  // door a reader can only click is a door a keyboard cannot use. Inside a field
+  // these type their own characters, as they should.
   useEffect(() => {
     const onKey = (event) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (event.key === "r" || event.key === "R") {
+        event.preventDefault();
+        router.push("/os/");
+        return;
+      }
       const step = event.key === "]" ? 1 : event.key === "[" ? -1 : 0;
       if (!step) return;
       event.preventDefault();
@@ -209,7 +218,7 @@ export default function Nav() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lenis, tab]);
+  }, [lenis, tab, router]);
 
   return (
     <>
@@ -258,8 +267,9 @@ export default function Nav() {
           >
             <kbd aria-hidden="true">⌘</kbd>K
           </button>
-          <Link className="rd-rail-room" href="/os/" prefetch={false}>
+          <Link className="rd-rail-room" href="/os/" prefetch={false} title="Enter the 3D room — press R">
             Enter 3D room
+            <kbd className="rd-rail-room-key" aria-hidden="true">R</kbd>
           </Link>
         </div>
       </nav>

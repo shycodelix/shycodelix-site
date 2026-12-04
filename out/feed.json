@@ -5,6 +5,55 @@
   "feed_url": "https://shy-jble.freemilk.app/feed.json",
   "description": "Case studies in event operations, esports production and creator campaigns, in reading order.",
   "language": "en-PH",
+  "authors": [
+    {
+      "name": "@freemilk",
+      "url": "https://shy-jble.freemilk.app/os/desktop/?win=freemilk"
+    },
+    {
+      "name": "@shybot",
+      "url": "https://shy-jble.freemilk.app/os/desktop/?win=freemilk"
+    },
+    {
+      "name": "@xx_skull_mug_xx",
+      "url": "https://shy-jble.freemilk.app/os/desktop/?win=freemilk"
+    },
+    {
+      "name": "@avanteops",
+      "url": "https://shy-jble.freemilk.app/os/desktop/?win=freemilk"
+    },
+    {
+      "name": "@clipfarm",
+      "url": "https://shy-jble.freemilk.app/os/desktop/?win=freemilk"
+    }
+  ],
+  "assistants": [
+    {
+      "id": "freemilk",
+      "handle": "@freemilk",
+      "scope": "This site's public facts"
+    },
+    {
+      "id": "shybot",
+      "handle": "@shybot",
+      "scope": "The desktop, the desk, the edit"
+    },
+    {
+      "id": "skullmug",
+      "handle": "@xx_skull_mug_xx",
+      "scope": "MEMES/ and SKULLMUG_TV.EXE only"
+    },
+    {
+      "id": "avanteops",
+      "handle": "@avanteops",
+      "scope": "Rosters, run-of-show, broadcast"
+    },
+    {
+      "id": "clipfarm",
+      "handle": "@clipfarm",
+      "scope": "FFmpeg and shell snippets"
+    }
+  ],
   "items": [
     {
       "id": "https://shy-jble.freemilk.app/work/red-bull-wings-cup",

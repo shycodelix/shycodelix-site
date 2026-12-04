@@ -429,6 +429,15 @@ const heaviest = weights[0];
 const overBudget = weights
   .filter((entry) => entry.total > budgetOf(entry.page) * 1024)
   .map((entry) => ({ ...entry, budget: budgetOf(entry.page) }));
+// A route that is really one chunk with a framework attached is a route whose
+// code split failed, not a route that is lean. Judged only above a floor: a
+// 90 KiB page that is half polyfills is a small page, not a regression, and a
+// share of a total nobody minds paying is not a finding.
+const SHARE_LIMIT = 0.4;
+const SHARE_FLOOR = 180 * 1024;
+const carried = weights
+  .filter((entry) => entry.total >= SHARE_FLOOR && entry.chunks.length > 1 && entry.chunks[0].size / entry.total > SHARE_LIMIT)
+  .map((entry) => ({ ...entry, share: entry.chunks[0].size / entry.total }));
 console.log("Asset report (unique route files; JavaScript estimate uses gzip):");
 for (const entry of [...weights].sort((a, b) => a.page.localeCompare(b.page))) {
   console.log(`  ${entry.page}: ${entry.jsCount} JS, ${entry.cssCount} CSS; ${Math.round(entry.total / 1024)} KiB JS gzip`);
@@ -487,7 +496,7 @@ const ownership = [];
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
   console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data, sitemap entries, both feeds and the tool engine resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
   process.exit(0);
 }
@@ -561,6 +570,13 @@ if (missingSkip.size) {
 if (ownership.length) {
   console.error("The reader's beat keyframes must leave transform to the scroll:");
   for (const problem of ownership) console.error(`  ${problem}`);
+}
+
+if (carried.length) {
+  console.error("These pages are carried by one chunk, which is what a failed split looks like:");
+  for (const entry of carried) {
+    console.error(`  ${entry.page}: ${Math.round(entry.share * 100)}% of ${Math.round(entry.total / 1024)} KiB is ${entry.chunks[0].name}`);
+  }
 }
 
 if (overBudget.length) {

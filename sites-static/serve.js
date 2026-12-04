@@ -511,6 +511,11 @@ function assetPathFor(pathname) {
    the site, not that a string was hard-coded. `no-store` comes from json(), so a
    monitor never reads a cached verdict. */
 async function health(env, request) {
+  // The same endpoint answers the two questions a monitor actually has: can
+  // this deployment serve the site, and can it answer a question. The pool is
+  // read, not asked — a health check that spends a lane's quota is a health
+  // check that causes the outage it reports.
+  const llm = healthSnapshot(env, circuitFor());
   const [home, sitemap, snapshot] = await Promise.all([
     fetchAsset(env, request, "/index.html"),
     fetchAsset(env, request, "/sitemap.xml"),
@@ -528,6 +533,12 @@ async function health(env, request) {
       // page, and a health check that fails on an optional file is one a monitor
       // learns to ignore. A deployment is only current when both are present.
       snapshot: snapshot.ok ? "present" : "missing",
+      llm: {
+        lanes: llm.providers.length,
+        ready: llm.providers.filter((lane) => lane.state === "ready").length,
+        cooling: llm.cooling,
+        hops: [...recent].reverse().slice(0, 5),
+      },
       checkedAt: new Date().toISOString(),
     },
     ok ? 200 : 503

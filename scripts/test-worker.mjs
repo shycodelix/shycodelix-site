@@ -224,3 +224,46 @@ test("the isolate cache normalizes, expires and stays bounded", () => {
   assert.equal(cachedAnswer("q54", 3000).reply, "a54");
   clearAnswerCache();
 });
+
+test("health answers for the model pool as well as the files", async () => {
+  const res = await call("/api/health");
+  const body = await res.json();
+  assert.ok(body.llm, "the health check carries the pool's own state");
+  assert.ok(body.llm.lanes >= 1, "the keyless lane always exists");
+  assert.ok(Array.isArray(body.llm.cooling) && Array.isArray(body.llm.hops));
+});
+
+test("a chat request hands its circuit write to the runtime once, and only with a cache", async () => {
+  const saved = [];
+  const cache = { match: async () => undefined, put: async (_url, res) => { saved.push(await res.text()); } };
+  const original = globalThis.caches;
+  const post = (ctx, ip) => handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+    body: JSON.stringify({ bot: "freemilk", prompt: "hello there", pinned: "no-such-lane" }),
+  }), env, ctx);
+
+  try {
+    globalThis.caches = { default: cache };
+    const waits = [];
+    const res = await post({ waitUntil: (promise) => waits.push(promise) }, "198.51.100.70");
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.mode, "local", "a pinned lane that does not exist falls back to the built-in responder");
+    assert.equal(waits.length, 1, "one write is scheduled per answered chat");
+    await Promise.all(waits);
+    assert.equal(saved.length, 1);
+    assert.match(saved[0], /"lastOk"/);
+
+    // No cache on the host: the request still answers, and nothing is scheduled.
+    delete globalThis.caches;
+    const quiet = [];
+    const res2 = await post({ waitUntil: (promise) => quiet.push(promise) }, "198.51.100.71");
+    assert.equal(res2.status, 200);
+    assert.equal(quiet.length, 0);
+    assert.equal(saved.length, 1, "a cache that is not there is not written to");
+  } finally {
+    if (original === undefined) delete globalThis.caches;
+    else globalThis.caches = original;
+  }
+});
