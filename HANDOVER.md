@@ -3,7 +3,9 @@
 ## Current checkpoint
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
-- Local roadmap commit `113da32` is being integrated with upstream commits `f7e40e0` and `3b210ae`; the merge is not yet committed or pushed.
+- Roadmap commit `113da32` and upstream commits `f7e40e0` and `3b210ae` are integrated by merge commit `058f023`, pushed to `origin/main`.
+- Vercel reported invalid JSON in `package.json` on `058f023`; follow-up `21a8a30` adds the missing comma after `check:content` and is pushed to `origin/main`.
+- The FreeMilk preview built and published successfully from the current files: `https://shy-jble--preview.freemilk.app`.
 - Keep the JavaScript Next.js static-export stack, existing dependencies and editorial/8-bit identity. No runtime dependencies, CMS or API keys were added.
 - Manual visual, device and screen-reader QA remains for the user.
 
@@ -23,9 +25,9 @@
 
 ## Verification
 
-- The last previously pushed CI run, for `19dc665`, failed in `scripts/check-export.mjs` on 404 metadata handling and raw JavaScript budgets. The current changes address those findings and add the incoming route-specific budget checks; CI for this integrated revision is pending.
-- No tests, lint, typecheck, build, export check or browser suites have run on the integrated revision yet.
-- A previous preview publish failed at the `node:22-slim` build step. Do not claim the preview is current unless a later publish succeeds.
+- The Vercel deployment for `058f023` failed before dependency installation because `package.json` was invalid JSON. The single syntax issue was fixed in `21a8a30`.
+- The latest GitHub check lookup for `21a8a30` reports the Vercel production deployment as running; its result is not available yet.
+- The FreeMilk preview build succeeded. Local lint, typecheck, unit tests, export validation and browser CI results have not been reported for this revision.
 - Manual visual, device and screen-reader QA has not been performed.
 
 ## Existing completed work
