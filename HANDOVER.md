@@ -11,6 +11,9 @@
 - `check-export` was already failing on `main` before this pass; its 404 detection now understands the folder form, the JavaScript budget measures gzip instead of raw bytes (the unit its own comment describes), and the links page declares its share card again.
 - Manual visual and device QA remains with the user; CI has not yet run for this pass.
 
+- The FREEMILK pass added a free-model rotation (`lib/llm/router.js`: pool, round-robin within a tier, a cooldown circuit with exponential backoff, a six-second hop clock, RTK-style compression, validation), the personas and their offline answers (`lib/llm/bots.js`), `POST /api/chat` and `GET /api/llm/health` in `sites-static/serve.js` with the terminal's `/api/shell` moved onto the same rotation, and `FREEMILK_AI.EXE` on the desktop (`components/Freemilk.js`, `.fmk` styles in `app/pixel-os.css`) with its four `@handle` personas, RTK toggle, route badge row and sponsored-tool chip. `sites-static.manifest.json` now lists the two `lib/llm` modules, because the worker imports them.
+- The rotation is covered by `scripts/test-llm.mjs` (17 tests): a 429 rotates mid-request, a cooling lane is skipped without a request, a hop that never answers is abandoned at its clock, a pinned lane is asked alone, compression reports its saving, the body is validated before anything is sent, and both routes answer when no lane can be reached.
+
 ### Deliberately not built
 
 - **`/api/revalidate`.** The site is `output: "export"`: there is no ISR, no revalidation cache and no runtime secret store to authenticate a hook against. A route that answered 200 without invalidating anything would be a stub pretending to be a feature; the honest version needs a host with ISR or an on-demand builder, so it waits for that host.

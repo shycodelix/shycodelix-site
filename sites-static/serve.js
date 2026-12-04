@@ -1,76 +1,26 @@
 // Serve the Next.js static export (out/) from the Freebuff Sites ASSETS binding,
-// plus the one dynamic route the export can't carry: POST /api/shell, cmd.exe's brain.
+// plus the routes an export cannot carry: `POST /api/chat` (FREEMILK_AI.EXE and
+// the terminal's `ask`), `GET /api/llm/health` (which free lane is ready) and
+// `GET /api/health` (whether this deployment can serve itself).
 //
-// app/api/shell/route.js can't exist in a static export, so the same handler
-// lives here. A real key in OPENAI_API_KEY is used when it is set (an
-// OpenAI-compatible chat endpoint); the keyless Pollinations lane is the
-// fallback, and the facts answer covers everything else.
+// The rotation lives in ../lib/llm/router.js and the personas in
+// ../lib/llm/bots.js, because the browser falls back to the same personas when a
+// host has no worker at all. This file is the HTTP surface: it validates a body,
+// spends one lane, and says which lane answered.
+
+import { compressMessages, healthSnapshot, readChatBody, runChat } from "../lib/llm/router.js";
+import { factsAnswer, localReply, pickSponsor, systemFor } from "../lib/llm/bots.js";
 
 const HTML_CACHE = "public, max-age=0, must-revalidate";
 const ASSET_CACHE = "public, max-age=86400, immutable";
 
-// apiaifree refuses every request from Cloudflare's shared egress with a 403, so
-// it is gone. A keyed lane answers when a key is configured; otherwise the
-// keyless Pollinations lane tries, and it throttles to one reply every 45s per
-// shared address, so the facts answer is the real safety net.
-const KEY_ENDPOINT = "https://api.openai.com/v1/chat/completions";
-const KEY_MODEL = "gpt-4o-mini";
-const FALLBACK = "https://text.pollinations.ai/openai";
-const FALLBACK_MODEL = "openai-fast";
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_CALLS = 8;
+// A conversation is more turns than a bare terminal question, so it gets its own
+// bucket rather than spending the shell's eight.
+const MAX_CHATS = 20;
 const hits = new Map();
-
-// The single source of truth for what the assistant may claim. SYSTEM renders
-// these into the prompt and offlineAnswer() answers from the same entries, so
-// the model's facts and the fallback's facts can't drift apart.
-const FACTS = [
-  "Based in Cebu, Philippines. Open to full-time or contract work.",
-  "Skills: video editing, team management, events production, social media management, marketing, esports operations.",
-  "Founder and CEO of Avante Esports (founded 2020, absorbed into The Lootbox Agency 2022-2023, rebooted August 2026).",
-  "Was assistant manager of BOOM Esports' Dota 2 team through The International 2022, and Operations Director at Abaddon Esports.",
-  "Contact: shycodelix@gmail.com.",
-];
-
-const SYSTEM = `You are the assistant built into "shycodelix OS", a retro desktop portfolio for a Filipino esports operations manager and video editor who goes by shycodelix.
-
-Facts you may use:
-${FACTS.map((f) => "- " + f).join("\n")}
-
-Rules:
-- Never state a legal or full name. The person is only ever "shycodelix".
-- Keep replies under 55 words, plain text, no markdown, no emoji.
-- Dry, deadpan humour is welcome; corporate enthusiasm is not.
-- If asked something not covered above, say it is not on the system and point to email.
-- Never invent clients, numbers, awards or availability.`;
-
-// The anonymous lanes throttle hard (one reply every 45 seconds per address) and
-// occasionally refuse outright. Rather than fail the terminal, answer from the
-// same facts the model is given.
-function offlineAnswer(question) {
-  const t = question.toLowerCase();
-  const has = (...words) => words.some((w) => t.includes(w));
-
-  if (has("avante")) {
-    return FACTS[2];
-  }
-  if (has("boom", "dota", "international")) {
-    return FACTS[3];
-  }
-  if (has("contact", "email", "reach", "hire", "available", "availability")) {
-    return "shycodelix@gmail.com. Open to full-time or contract work; sudo hire-me opens the mail client.";
-  }
-  if (has("where", "based", "location", "city", "country", "cebu")) {
-    return FACTS[0];
-  }
-  if (has("skill", "do", "work", "job", "role", "edit", "manage", "service")) {
-    return FACTS[1].replace("Skills: ", "");
-  }
-  return "The model is offline right now. On record: " +
-    FACTS[0].split(".")[0] + "; " +
-    FACTS[1].replace("Skills: ", "").split(",").slice(0, 2).join(",") +
-    " and events. Email " + FACTS[4].split(": ")[1] + ".";
-}
+const chats = new Map();
 
 function json(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -81,6 +31,21 @@ function json(body, status = 200, headers = {}) {
       ...headers,
     },
   });
+}
+
+// The facts answer the terminal falls back to when every lane is cooling. It
+// lives with the personas now, so a reply and its fallback cannot disagree.
+const offlineAnswer = factsAnswer;
+
+// The address a bucket is keyed on. A Cloudflare request carries the first; the
+// rest are what a local worker or a proxy sets.
+function clientIp(request) {
+  return (
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "local"
+  );
 }
 
 function limit(ip) {
@@ -98,116 +63,113 @@ function limit(ip) {
   return true;
 }
 
+// A conversation is more turns than a terminal question, so it spends its own
+// bucket: twenty messages per address per window, in the same rolling shape.
+function chatLimit(ip) {
+  const now = Date.now();
+  const list = (chats.get(ip) || []).filter((t) => now - t < WINDOW_MS);
+  if (list.length >= MAX_CHATS) {
+    chats.set(ip, list);
+    return false;
+  }
+  list.push(now);
+  chats.set(ip, list);
+  if (chats.size > 500) {
+    for (const [k, v] of chats) if (!v.some((t) => now - t < WINDOW_MS)) chats.delete(k);
+  }
+  return true;
+}
+
 // The keyed lane is first when a key exists; the keyless lane is always last.
 // Only the keyless lane counts as "cooling down" — its 402/429 is a throttle,
 // not a reason to stop asking.
-function lanesFor(env, messages) {
-  const lanes = [];
-  const key = env?.OPENAI_API_KEY;
-  if (key) {
-    lanes.push({
-      endpoint: env.OPENAI_BASE_URL || KEY_ENDPOINT,
-      keyed: true,
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${key}`,
-      },
-      body: {
-        model: env.SHELL_MODEL || KEY_MODEL,
-        temperature: 0.6,
-        max_tokens: 400,
-        messages,
-      },
-    });
-  }
-  lanes.push({
-    endpoint: FALLBACK,
-    keyed: false,
-    headers: { "content-type": "application/json" },
-    body: { model: FALLBACK_MODEL, temperature: 0.6, max_tokens: 180, messages },
-  });
-  return lanes;
-}
-
-// One request to one lane. Returns the reply, or the failure worth tracing and
-// whether it is transient enough to be worth a second attempt.
-async function ask(lane) {
+async function readJson(request) {
   try {
-    const res = await fetch(lane.endpoint, {
-      method: "POST",
-      headers: lane.headers,
-      body: JSON.stringify(lane.body),
-      signal: AbortSignal.timeout(18000),
-    });
-
-    if (!res.ok) {
-      let text = "";
-      try { text = (await res.text()).slice(0, 200); } catch {}
-      return {
-        error: `${lane.endpoint} ${res.status} ${text}`,
-        retry: res.status === 429 || res.status >= 500,
-      };
-    }
-
-    let data;
-    try { data = await res.json(); } catch { data = {}; }
-    const reply = String(data?.choices?.[0]?.message?.content || "")
-      .replace(/```/g, "")
-      .trim()
-      .slice(0, 700);
-
-    return reply ? { reply } : { error: `${lane.endpoint} empty`, retry: false };
-  } catch (e) {
-    return { error: `${lane.endpoint} threw ${e?.name}: ${e?.message}`, retry: false };
+    return { body: await request.json() };
+  } catch {
+    return { error: "Malformed request." };
   }
 }
 
-async function shell(request, env) {
-  const ip =
-    request.headers.get("cf-connecting-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "local";
+/* POST /api/shell — cmd.exe's brain.
 
-  if (!limit(ip)) {
+   One bare question in, one line out. The rotation lives in runChat, so a
+   rate-limited free lane is skipped instead of stalling the terminal, and the
+   facts answer is the floor rather than an error card. */
+async function shell(request, env) {
+  if (!limit(clientIp(request))) {
     return json({ error: "Too many questions. Try again in a few minutes." }, 429);
   }
 
-  let question = "";
-  try {
-    const body = await request.json();
-    question = String(body?.question || "").slice(0, 400);
-  } catch {
-    return json({ error: "Malformed request." }, 400);
-  }
+  const parsed = await readJson(request);
+  if (parsed.error) return json({ error: parsed.error }, 400);
 
-  if (!question.trim()) return json({ error: "Empty question." }, 400);
+  const question = String(parsed.body?.question || "").slice(0, 400).trim();
+  if (!question) return json({ error: "Empty question." }, 400);
 
-  const messages = [
-    { role: "system", content: SYSTEM },
-    { role: "user", content: question.trim() },
-  ];
+  const out = await runChat({
+    env,
+    messages: [
+      { role: "system", content: systemFor("freemilk") },
+      { role: "user", content: question },
+    ],
+    fallback: offlineAnswer,
+  });
 
-  const lanes = lanesFor(env, messages);
   const debug = request.headers.get("x-shell-debug") === "1";
-  const trace = [];
+  return json({
+    reply: out.reply,
+    ...(debug ? { trace: out.attempts.map((attempt) => `${attempt.lane} ${attempt.status}`) } : {}),
+  });
+}
 
-  for (const lane of lanes) {
-    // A keyed lane's throttle or 5xx is worth one more try; a free lane's isn't.
-    for (let attempt = 0; attempt < (lane.keyed ? 2 : 1); attempt++) {
-      if (attempt) await new Promise((r) => setTimeout(r, 1500));
-      const out = await ask(lane);
-      if (out.reply) {
-        if (debug) trace.push(`${lane.endpoint} ok`);
-        return json({ reply: out.reply, ...(debug ? { trace } : {}) });
-      }
-      if (debug) trace.push(out.error);
-      if (!out.retry) break;
-    }
+/* POST /api/chat — FREEMILK_AI.EXE.
+
+   `{ bot, prompt | messages, rtk, pinned }` in; the reply, the lane that gave
+   it, how many hops it took, what compression saved and which dev tool the
+   answer earns as a chip out. A pinned lane is asked on its own; "auto" asks
+   the pool in rotation. */
+async function chat(request, env) {
+  if (!chatLimit(clientIp(request))) {
+    return json({ error: "Too many messages. Try again in a few minutes." }, 429);
   }
 
-  // Nothing answered: fall back to the facts, which need no network at all.
-  return json({ reply: offlineAnswer(question), ...(debug ? { trace } : {}) });
+  const parsed = await readJson(request);
+  if (parsed.error) return json({ error: parsed.error }, 400);
+
+  const read = readChatBody(parsed.body);
+  if (read.error) return json({ error: read.error }, 400);
+
+  const raw = [{ role: "system", content: systemFor(read.bot) }, ...read.messages];
+  const packed = read.rtk ? compressMessages(raw) : { messages: raw, tokensSaved: 0 };
+
+  const out = await runChat({
+    env,
+    messages: packed.messages,
+    pinned: read.pinned,
+    fallback: (question) => localReply(read.bot, question),
+  });
+
+  const question = [...read.messages].reverse().find((message) => message.role === "user")?.content || "";
+  return json({
+    reply: out.reply,
+    bot: read.bot,
+    route: out.route,
+    mode: out.mode,
+    hops: out.hops,
+    ms: out.ms,
+    tokensSaved: packed.tokensSaved,
+    attempts: out.attempts.map(({ lane, status, ms }) => ({ lane, status, ms })),
+    sponsor: pickSponsor(question),
+    checkedAt: new Date().toISOString(),
+  });
+}
+
+/* GET /api/llm/health — the pool answering about itself: which lanes exist,
+   which are cooling and how long they have left. `no-store` comes from json(),
+   so a badge never reads a stale route. */
+function llmHealth(env) {
+  return json({ status: "ok", site: "shycodelix", ...healthSnapshot(env) });
 }
 
 // The share cards live at /og/<slug>.png. Nothing in this static export generates
@@ -286,6 +248,16 @@ export default {
     if (pathname === "/api/shell") {
       if (request.method === "POST") return shell(request, env);
       return json({ error: "Method not allowed." }, 405, { allow: "POST" });
+    }
+
+    if (pathname === "/api/chat") {
+      if (request.method === "POST") return chat(request, env);
+      return json({ error: "Method not allowed." }, 405, { allow: "POST" });
+    }
+
+    if (pathname === "/api/llm/health") {
+      if (request.method === "GET" || request.method === "HEAD") return llmHealth(env);
+      return json({ error: "Method not allowed." }, 405, { allow: "GET, HEAD" });
     }
 
     if (pathname === "/api/health") {

@@ -71,6 +71,35 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 - **F1** — opens the hidden Clippy.exe helper. ShyBot.exe sits in the corner until dismissed. The desktop also has the Konami-code god mode, a recurring Windows Update alert, a quick POST boot screen with an optional chiptune chime, and Ctrl+Alt+Del, which still stops the machine.
 - **Task Manager** — open windows can be ended from the Start menu, or with Ctrl+Shift+Esc; Windows Update cannot.
 
+## FREEMILK_AI.EXE, and the free lanes
+
+`FREEMILK_AI.EXE` sits on the desktop between `My PC` and `TOOLS`. It is a chat window whose first job is to keep working: the reply is tried against a pool of free endpoints, a lane that refuses or goes quiet is put on cooldown, and with no key at all the built-in responder answers from the same facts a model would have been given.
+
+The rotation lives in `lib/llm/router.js` (pool, cooldown, RTK compression, one short clock per hop) and the personas in `lib/llm/bots.js` (their prompts and their offline answers). The browser imports the personas and the worker imports both, so a static deployment and a deployed worker say the same thing when nothing answers.
+
+| Route | What it is |
+| --- | --- |
+| `POST /api/chat` | `{ bot, prompt \| messages, rtk, pinned }` → `{ reply, route, mode, hops, ms, tokensSaved, attempts, sponsor }`. Twenty messages per address per ten minutes. |
+| `GET /api/llm/health` | The pool answering about itself: every lane that exists, which are cooling, how long they have left, and which one answered last. |
+| `POST /api/shell` | `cmd.exe`'s `ask`, on the same rotation and the same facts, one bare question in and one line out. |
+
+| Variable | Lane it turns on |
+| --- | --- |
+| `NINEROUTER_BASE_URL`, `NINEROUTER_MODEL`, `NINEROUTER_API_KEY` | A local [`9router`](https://github.com/decolua/9router) daemon, asked first (tier 0). Opt-in, because there is no localhost in a worker: unset means the lane does not exist rather than a six-second timeout on every reply. `NINEROUTER_AUTO=1` is the local dev shorthand for the default `http://localhost:20128/v1`. |
+| `OPENAI_API_KEY`, `SHELL_MODEL` | The keyed lane the terminal already used, kept as tier 1. |
+| `OPENROUTER_API_KEY` | Four `:free` models, rotated. |
+| `GROQ_API_KEY` | `llama-3.3-70b-versatile` and `qwen-qwq-32b`. |
+| `GEMINI_API_KEY` | `gemini-2.5-flash` through Google's OpenAI-compatible endpoint. |
+| `CEREBRAS_API_KEY` | `llama3.3-70b`. |
+| `HF_TOKEN` | `meta-llama/Llama-3.1-8B-Instruct` through the Hugging Face router. |
+| *(none)* | The keyless Pollinations lane, and behind it the built-in responder. This is what a keyless deployment runs on. |
+
+A lane that answers 429, a 5xx or nothing at all within six seconds is dropped for ninety seconds, doubling per repeat up to fifteen minutes, and the next healthy lane is asked in the same request — a throttled provider costs a hop, never a dead window. `RTK Token Saver` trims filler phrases, repeated lines, blank-line runs and turns older than eight exchanges before the request is sent, and the window shows what that saved.
+
+Keys are read from the deployment's environment and never from the repository. On the Sites deployment they belong in **Sites → Secrets**; on a local worker, `NINEROUTER_BASE_URL` is the only one needed to talk to a daemon on the same machine.
+
+The four personas are selectable with `@handle`: `@freemilk` (the facts), `@shybot` (the desk), `@xx_skull_mug_xx` (locked to `MEMES/` and `SKULLMUG_TV.EXE`, and it refuses tool questions outright), `@avanteops` (checklists) and `@clipfarm` (FFmpeg, one command per line). The `SPONSORED DEV TOOL` chip under a reply is matched to the topic of the question and is never a paywall: every answer here is free whatever the chip says.
+
 ## Editing content
 
 Everything hangs off `app/data.js`:

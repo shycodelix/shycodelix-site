@@ -2299,3 +2299,110 @@ html.has-cursor .px-cursor { display: none !important; }
   .desk[data-pixel="8bit"] .wb-drop .drop-touch { display: inline; }
   .desk[data-pixel="8bit"] .wb-drop .px-btn { min-height: 44px; }
 }
+
+/* ---------- FREEMILK_AI.EXE: the chat window ----------
+   The window is a log, a composer and one line of badges. The badges are the
+   point: which free lane answered, how many hops it took, what the RTK pass
+   saved. A keyless deployment reads "no lane / built-in responder" rather than
+   pretending a model was behind the reply. */
+.desk[data-pixel="8bit"] .fmk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: calc(0.86rem * var(--px-type));
+}
+.desk[data-pixel="8bit"] .fmk-bots { display: flex; flex-wrap: wrap; gap: 6px; }
+.desk[data-pixel="8bit"] .fmk-bots .btn {
+  font-size: calc(0.76rem * var(--px-type));
+  min-height: 32px;
+}
+.desk[data-pixel="8bit"] .fmk-scope { margin: 0; }
+.desk[data-pixel="8bit"] .fmk-log {
+  flex: 1 1 auto;
+  min-height: 148px;
+  max-height: 38vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 8px;
+  border: 2px solid var(--px-line);
+  background: var(--px-face-2);
+}
+.desk[data-pixel="8bit"] .fmk-line { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.desk[data-pixel="8bit"] .fmk-line b {
+  font-size: calc(0.7rem * var(--px-type));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--px-line);
+}
+.desk[data-pixel="8bit"] .fmk-user { border-left: 3px solid var(--px-tang); padding-left: 6px; }
+.desk[data-pixel="8bit"] .fmk-user b { color: #8a3d00; }
+.desk[data-pixel="8bit"] .fmk-system { color: #43395f; }
+.desk[data-pixel="8bit"] .fmk-system em { font-style: normal; }
+.desk[data-pixel="8bit"] .fmk-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.desk[data-pixel="8bit"] .fmk-note { color: #5a4a12; }
+.desk[data-pixel="8bit"] .fmk-sponsor {
+  margin-top: 4px;
+  border: 2px dashed var(--px-line);
+  background: #fffdf4;
+  padding: 4px 6px;
+}
+.desk[data-pixel="8bit"] .fmk-sponsor summary {
+  cursor: pointer;
+  font-size: calc(0.68rem * var(--px-type));
+  letter-spacing: 0.08em;
+  color: var(--px-line);
+}
+.desk[data-pixel="8bit"] .fmk-sponsor p { margin: 4px 0 0; font-size: calc(0.78rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .fmk-form { display: flex; gap: 6px; align-items: flex-end; }
+.desk[data-pixel="8bit"] .fmk-input {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 2px solid var(--px-line);
+  background: var(--px-face-2);
+  color: var(--px-ink);
+  font: inherit;
+  resize: vertical;
+}
+.desk[data-pixel="8bit"] .fmk-input:focus-visible { outline: 3px solid var(--px-tang); outline-offset: 2px; }
+.desk[data-pixel="8bit"] .fmk-tele { display: flex; flex-wrap: wrap; gap: 4px; }
+.desk[data-pixel="8bit"] .fmk-badge {
+  border: 2px solid var(--px-line);
+  background: var(--px-face-2);
+  padding: 1px 5px;
+  font-size: calc(0.68rem * var(--px-type));
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.desk[data-pixel="8bit"] .fmk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.desk[data-pixel="8bit"] .fmk-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: calc(0.76rem * var(--px-type));
+}
+.desk[data-pixel="8bit"] .fmk-toggle select {
+  border: 2px solid var(--px-line);
+  background: var(--px-face-2);
+  color: var(--px-ink);
+  font: inherit;
+  padding: 1px 3px;
+}
+.desk[data-pixel="8bit"] .fmk-why {
+  border-top: 2px solid var(--px-line);
+  padding-top: 5px;
+  font-size: calc(0.76rem * var(--px-type));
+}
+.desk[data-pixel="8bit"] .fmk-why summary { cursor: pointer; }
+.desk[data-pixel="8bit"] .fmk-why p { margin: 5px 0 0; }
+@media (pointer: coarse) {
+  .desk[data-pixel="8bit"] .fmk-bots .btn { min-height: 44px; }
+}

@@ -1,0 +1,259 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { BOTS, botById, estimateTokens, localReply, pickSponsor } from "../lib/llm/bots";
+
+/* ---------------------------------------------------------------------------
+   FREEMILK_AI.EXE — the desktop's chat window.
+
+   The model is optional; the window is not. A reply comes from `/api/chat`
+   when the host has the worker, and from the same personas in `lib/llm/bots.js`
+   when it does not, so a static deployment still answers and says which of the
+   two answered. Nothing here is decorative: the route badges, the hop count,
+   the tokens saved and the sponsor chip are all read from the reply.
+   --------------------------------------------------------------------------- */
+
+const OPENERS = {
+  freemilk: "Ask about the work, the record or the tools. With no model key on this host the built-in responder answers, and the route badge says so.",
+  shybot: "The buddy in the corner, now with a text box. Ask it about the desk, the edit or the render.",
+  skullmug: "The mug. It lives in MEMES/ and SKULLMUG_TV.EXE and will not discuss anything useful.",
+  avanteops: "Tournament ops: roster, run of show, broadcast, sponsor deliverables. It answers in checklists.",
+  clipfarm: "FFmpeg, quietly. Ask for a gif, a vertical cut, a thumbnail or a smaller file and get the command.",
+};
+
+function openers(bot) {
+  return OPENERS[bot] || OPENERS.freemilk;
+}
+
+// Tokens a second, which is the number a person actually judges a model by.
+function rate(reply, ms) {
+  if (!ms || ms < 1) return "—";
+  return (estimateTokens(reply) / (ms / 1000)).toFixed(1);
+}
+
+export default function Freemilk({ say }) {
+  const [bot, setBot] = useState("freemilk");
+  const [rtk, setRtk] = useState(true);
+  const [pinned, setPinned] = useState("auto");
+  const [lanes, setLanes] = useState([]);
+  const [log, setLog] = useState([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState(null);
+  const endRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const persona = botById(bot);
+
+  // Which lanes this deployment actually has. A static host answers 404 and the
+  // select stays on "auto", which is the honest state of a keyless build.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/llm/health");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!alive || !Array.isArray(data?.providers)) return;
+        setLanes(data.providers.filter((lane) => lane.tier < 2));
+      } catch {
+        // No worker here: the built-in responder is the whole pool.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [log, last]);
+
+  const send = async (event) => {
+    event?.preventDefault();
+    const text = draft.trim();
+    if (!text || busy) return;
+
+    setDraft("");
+    setLog((rows) => [...rows, { role: "user", text }]);
+    setBusy(true);
+
+    let payload = null;
+    let note = "";
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ bot, prompt: text, rtk, pinned }),
+      });
+      if (res.ok) payload = await res.json();
+      else if (res.status === 429) note = "This address hit the host's limit. The built-in responder answered instead.";
+      else note = `No model route on this host (${res.status}). The built-in responder answered.`;
+    } catch {
+      note = "No model route from here. The built-in responder answered.";
+    }
+
+    const reply = typeof payload?.reply === "string" && payload.reply.trim()
+      ? payload.reply.trim()
+      : localReply(bot, text);
+
+    setLog((rows) => [
+      ...rows,
+      {
+        role: "bot",
+        bot,
+        text: reply,
+        note: note || null,
+        sponsor: payload?.sponsor || pickSponsor(text),
+      },
+    ]);
+
+    setLast(
+      payload
+        ? {
+            label: payload.route?.label || "route",
+            model: payload.route?.model || "—",
+            mode: payload.mode,
+            hops: payload.hops,
+            tokensSaved: payload.tokensSaved,
+            ms: payload.ms,
+            text: reply,
+          }
+        : { label: "Built-in responder", model: "none", mode: "local", hops: 0, tokensSaved: 0, ms: 0, text: reply }
+    );
+
+    if (note && typeof say === "function") say("FREEMILK: no lane answered, so the built-in responder did.");
+    setBusy(false);
+    inputRef.current?.focus();
+  };
+
+  const switchBot = (next) => {
+    setBot(next);
+    setLog((rows) => [
+      ...rows,
+      { role: "system", text: `@${botById(next).handle.replace(/^@/, "")} · ${botById(next).scope}` },
+    ]);
+  };
+
+  return (
+    <div className="fmk">
+      <div className="specs-head">
+        <span className="specs-led" aria-hidden="true" />
+        <b>FREEMILK_AI.EXE</b>
+        <span>{lanes.length ? `${lanes.length} free lanes` : "built-in responder"}</span>
+      </div>
+
+      <div className="fmk-bots" role="group" aria-label="Assistant persona">
+        {BOTS.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            className={`btn ${entry.id === bot ? "primary" : ""}`}
+            aria-pressed={entry.id === bot}
+            onClick={() => switchBot(entry.id)}
+            title={entry.scope}
+          >
+            {entry.handle}
+          </button>
+        ))}
+      </div>
+
+      <p className="note fmk-scope">
+        {persona.name} · {persona.tag} · locked to {persona.scope}
+      </p>
+
+      <div className="fmk-log" role="log" aria-live="polite" aria-label="Conversation">
+        <p className="fmk-line fmk-bot">
+          <b>{persona.handle}</b>
+          <span>{openers(bot)}</span>
+        </p>
+        {log.map((row, i) => (
+          <div key={i} className={`fmk-line fmk-${row.role}`}>
+            {row.role === "system" ? (
+              <em>{row.text}</em>
+            ) : (
+              <>
+                <b>{row.role === "user" ? "you" : botById(row.bot).handle}</b>
+                <span className="fmk-text">{row.text}</span>
+                {row.note ? <small className="fmk-note">{row.note}</small> : null}
+                {row.sponsor ? (
+                  <details className="fmk-sponsor">
+                    <summary>SPONSORED DEV TOOL · {row.sponsor.label}</summary>
+                    <p>
+                      {row.sponsor.note}.{" "}
+                      <a href={row.sponsor.href} target="_blank" rel="noreferrer">
+                        {row.sponsor.href.replace(/^https:\/\//, "").replace(/\/$/, "")}
+                      </a>
+                    </p>
+                  </details>
+                ) : null}
+              </>
+            )}
+          </div>
+        ))}
+        <div ref={endRef} />
+      </div>
+
+      <form className="fmk-form" onSubmit={send}>
+        <label className="sr-only" htmlFor="fmk-input">Message {persona.handle}</label>
+        <textarea
+          id="fmk-input"
+          ref={inputRef}
+          className="fmk-input"
+          rows={2}
+          value={draft}
+          placeholder={`Message ${persona.handle} — Enter sends, Shift+Enter breaks the line`}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) send(event);
+          }}
+        />
+        <button type="submit" className="btn primary" disabled={busy || !draft.trim()}>
+          {busy ? "Routing…" : "Send"}
+        </button>
+      </form>
+
+      <div className="fmk-tele" role="status">
+        <span className="fmk-badge">{last?.label || "no route yet"}</span>
+        <span className="fmk-badge">{last?.model || "—"}</span>
+        <span className="fmk-badge">{last?.mode === "local" ? "no lane" : last?.mode || "auto-rotate free"}</span>
+        <span className="fmk-badge">{last ? `${last.hops} hop${last.hops === 1 ? "" : "s"}` : "0 hops"}</span>
+        <span className="fmk-badge">{last ? `${last.tokensSaved} tokens saved` : "RTK idle"}</span>
+        <span className="fmk-badge">{last ? `${rate(last.text || "", last.ms)} tok/s` : "—"}</span>
+      </div>
+
+      <div className="fmk-controls">
+        <label className="fmk-toggle">
+          <input type="checkbox" checked={rtk} onChange={(event) => setRtk(event.target.checked)} />
+          RTK token saver (-30% tokens)
+        </label>
+        <label className="fmk-toggle">
+          Route
+          <select
+            value={pinned}
+            onChange={(event) => setPinned(event.target.value)}
+            aria-label="Model route"
+          >
+            <option value="auto">AUTO-ROTATE FREE</option>
+            {lanes.map((lane) => (
+              <option key={lane.id} value={lane.id}>
+                {lane.label} · {lane.model}
+                {lane.state === "cooling" ? " (cooling)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <details className="fmk-why">
+        <summary>How 9Router + Freemilk keeps this free</summary>
+        <p>
+          Every reply is tried against a pool of free endpoints — a local 9Router daemon first,
+          then whichever hosted free tiers have a key — and a 429, a 5xx or a six-second silence
+          puts that lane on cooldown while the next one is asked in the same request. Nothing is
+          billed, nothing is gated, and with no key at all the built-in responder answers from
+          the same facts a model would be given.
+        </p>
+      </details>
+    </div>
+  );
+}

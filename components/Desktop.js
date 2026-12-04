@@ -29,6 +29,7 @@ import TouchGrass from "./TouchGrass";
 import Tools from "./Tools";
 import Games from "./Games";
 import Memes from "./Memes";
+import Freemilk from "./Freemilk";
 import Cheats from "./Cheats";
 import Calendar from "./Calendar";
 import ToolJson from "./ToolJson";
@@ -357,6 +358,7 @@ const DEFS = {
   tools: { title: "TOOLS", icon: "folder", w: 520, body: Tools },
   games: { title: "GAMES", icon: "folder", w: 520, body: Games },
   memes: { title: "MEMES", icon: "folder", w: 520, body: Memes },
+  freemilk: { title: "FREEMILK_AI.EXE", icon: "chip", w: 620, body: Freemilk },
   tooljson: { title: "JSON.TXT", icon: "doc", w: 620, body: ToolJson },
   toolimage: { title: "IMAGE.TXT", icon: "monitor", w: 600, body: ToolImage },
   tooltext: { title: "CAPTION.TXT", icon: "doc", w: 560, body: ToolText },
@@ -396,7 +398,7 @@ function TaskManagerBody({ close, wins = [] }) {
 // Three folders: the tools, the games and the memes. The arcade and the parody
 // are opened from inside their own folder, so the desktop says at a glance which
 // one is for working in.
-const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "tools", "games", "memes", "photos", "avante", "links"];
+const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "freemilk", "tools", "games", "memes", "photos", "avante", "links"];
 const START_ONLY = ["work", "wins", "setup", "specs", "readme", "term", "notepad", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
