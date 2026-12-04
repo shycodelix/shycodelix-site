@@ -193,7 +193,9 @@ export default function Tools({ open }) {
       <p className="tools-copy">
         A colour, an image, a waveform, a cipher and a page. Everything runs in
         this tab — nothing is sent, nothing is saved when the window closes, and
-        there is no account.
+        there is no account. <kbd>/</kbd> or <kbd>⌘K</kbd> finds a tool,
+        <kbd>R</kbd> re-runs a picture in RASTER.TXT, and <kbd>Esc</kbd> closes
+        a panel. The engine behind it is in <a href="https://github.com/shycodelix/shycodelix-site/blob/main/docs/engine.md">docs/engine.md</a>.
       </p>
 
       <FileDrop

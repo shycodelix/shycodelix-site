@@ -266,10 +266,11 @@ export default function ToolRaster({ onBack }) {
       <div className="wb-stage" aria-busy={busy || undefined}>
         <canvas ref={canvas} width="320" height="180" aria-label="The result of the raster tool" />
         {busy && (
-          <p className="wb-progress" role="status">
+          <div className="wb-progress">
             <i aria-hidden="true" />
-            Processing… {(elapsed / 1000).toFixed(1)}s
-          </p>
+            <span role="status">Processing… {(elapsed / 1000).toFixed(1)}s</span>
+            <button type="button" className="px-btn" onClick={() => control.current?.abort()}>Stop</button>
+          </div>
         )}
         {!ready && <p className="wb-note">A photograph, and three decisions. Nothing here is uploaded, and nothing is kept after the window closes.</p>}
       </div>

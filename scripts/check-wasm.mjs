@@ -106,10 +106,7 @@ if (existsSync(STAMP)) {
     problems.push("public/wasm/build.json is not valid JSON");
   }
 } else {
-  // The artifact predates the stamp. It cannot be checked for drift until the
-  // workflow writes one, and failing here would block every push on a file the
-  // phone cannot produce — so it says so and passes, once.
-  console.log("wasm engine: no build.json yet — the next WASM engine run stamps the artifact (drift unchecked until then)");
+  problems.push("public/wasm/build.json is missing — the workflow writes it beside the artifact");
 }
 
 if (problems.length) {
