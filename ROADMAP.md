@@ -6,65 +6,81 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The unused `image` crate.** `cargo test` prints `unused dependency
-   image` for `crates/shy-wasm-tools/Cargo.toml`: the PDF writer keeps the JPEG
-   bytes a browser's canvas produced, so nothing decodes a picture in Rust. Remove
-   it and take the smaller build; the removal triggers the WASM workflow, so it
-   lands with the next crate change rather than on its own.
-2. **The two `rd-link` hovers.** The sweep on `6c35400` prints the measured
-   fg/bg and the ancestor chain for the pair that still fails (light and sepia).
-   Read that line, then scope the readable accent to the band those two links sit
-   on in `app/ReaderReference.css`, the way the contact block was scoped.
-3. **Contrast for the new chrome.** `.wb-progress`, `.wb-compare`,
-   `.wb-compare-labels` and `.tools-engine-panel` need a desk mode in
-   `scripts/contrast-audit.mjs`: open TOOLS through the deep link, toggle the
-   three CRT settings and walk the workbench's own text.
-4. **Two slots, exercised.** `lib/wasm/client.js` keeps two worker slots; the
-   folder mounts one panel at a time, so a browser sees them only with a panel
-   and a window tool at once. `scripts/workbench-browser.mjs` can drop a picture
-   in `RASTER.TXT` and open `STUDIO.TXT` while it runs.
-5. **Read the workbench run.** The new flow (divider, engine tag, two-page PDF
-   round trip, deep link, 320px) has not passed yet: read the job's log on
-   `6c35400` and fix what it names.
-6. **Read the accessibility run.** It now reaches TOOLS/ and `RASTER.TXT`
-   through the deep links and audits RASTER at 320px. Read its findings: they
-   decide whether the divider, Stop and the boot's status line are named.
-7. **The boot's status line in the audit.** The desk now says "The startup
-   screen was skipped this time, not booted." through `say`; check it is a
-   `role="status"` a screen reader reaches, and that it is one line.
-8. **The address after Back.** `panelLink` writes the panel into the address;
-   a check that pressing "← Folders" clears `tool=` from the URL would prove
-   the pair, beyond the unit test in `scripts/test-tools.mjs`.
-9. **The live check, run.** `npm run check:seo:live -- https://shy-jble.freemilk.app`
+1. **The desk has no contrast sweep.** `scripts/contrast-audit.mjs` walks
+   `.page.rd` only. A `--desk` mode that opens `/os/desktop/`, goes into TOOLS
+   through the deep link, toggles the three CRT settings and walks the
+   workbench's own text would hold `.wb-progress`, `.wb-compare`,
+   `.wb-compare-labels` and `.tools-engine-panel` to AA. It is a second root
+   for the same collector, not a second sweep.
+2. **The a11y audit's new findings.** It now reaches TOOLS and `RASTER.TXT`
+   through the deep links and audits RASTER at 320px; read the next run's
+   findings — they decide whether the divider, Stop, the boot's status line and
+   the engine panel's dialog role are named.
+3. **The reflow checks.** The Links card's grid tracks and the email break, and
+   the desktop's windows, titles and taskbar at doubled root text. The next
+   Accessibility run either passes the two 200% checks or prints a width to
+   chase.
+4. **The clip names.** The clip buttons lost their paraphrasing `aria-label`
+   for a spoken "Play " prefix (`app/work/ClipGallery.js`); the next run should
+   clear `label-content-name-mismatch` on every case study with clips.
+5. **The diff at 320px.** `STUDIO.TXT`'s side-by-side toggle pairs the
+   engine's rows into two columns; on a thumb-width window two columns are one
+   word wide. A `320px` pass should check it wraps to one column instead.
+6. **A stopped run's cost.** `EnginePanel`'s `Last task` is the last run that
+   finished; after `reset()` it is cleared, but Stop does not clear it. A check
+   that a stopped run does not leave its time behind would make "a stopped run
+   costs nothing" a fact.
+7. **The recent list and the badge.** `components/Tools.js`'s recent list and
+   the engine badge both write to `localStorage` and listen to one event; a check
+   that neither drifts after a reload is the cheap one.
+8. **The address after Back.** `panelLink` writes the panel into the address
+   and the workbench flow now asserts "← Folders" clears `tool=`. Confirm it in
+   the next run, and on a reload: a copied address should reopen the panel.
+9. **Live check, run.** `npm run check:seo:live -- https://shy-jble.freemilk.app`
    now holds the deployed engine to the stamp's byte length and
    `application/wasm`. It is opt-in; run it after a deployment.
 10. **The bench's numbers.** `scripts/bench-wasm.mjs` exists and the manual
-    `bench` job in `ci.yml` runs it; the ratio has not been printed yet. Run
-    the dispatch, then record the two numbers in `docs/engine.md`.
-11. **`wasm-pack` 0.13.1 → 0.15.1.** The runner warns that a newer
-    `wasm-pack` exists. Pin 0.15.1 in `.github/workflows/wasm.yml`, rebuild,
-    and confirm the 311 kB module and the eleven exports are unchanged.
+    `bench` job in `ci.yml` runs it; the ratio has not been printed. Run the
+    dispatch, then record the two numbers in `docs/engine.md`.
+11. **`wasm-pack` 0.15.1.** The runner warns that a newer `wasm-pack` exists.
+    Pinning it needs the release's SHA-256 beside the download
+    (`.github/workflows/wasm.yml`), the way Binaryen is pinned. Not taken
+    because 0.13.1 is the only version a runner has proven here, and a build
+    tool changed blind breaks the one path that produces the artifact.
 12. **`strip = true` and the target features.** `wasm-pack` warns that
     `crates/shy-wasm-tools/Cargo.toml`'s `strip = true` hides the
-    `target_features` section it needs. The workflow's `wasm-opt` now does the
-    size work, so the strip can go; check the module does not grow by more than
-    the 342 kB budget.
-13. **The diff at 320px.** `STUDIO.TXT`'s side-by-side toggle pairs the
-    engine's rows into two columns; on a thumb-width window two columns are one
-    word wide. A `320px` pass should check it wraps to one column instead.
-14. **A stopped run's cost.** `EnginePanel`'s `Last task` is the last run that
-    finished; after `reset()` it is cleared. A check that Stop does not leave a
-    time behind would make "a stopped run costs nothing" a fact.
-15. **The files card and the folder.** `components/Tools.js`'s recent list and
-    the engine badge both write to `localStorage` and to the same event; a check
-    that neither drifts from the other after a reload is the cheap one.
-16. **The lint covers the new scripts.** `eslint.config.js` covers
-    `scripts/*.mjs`; `scripts/bench-wasm.mjs` and `scripts/contrast-audit.mjs`
-    are new code paths, so a lint of the scripts alone would catch an unused
-    import before a run does.
+    `target_features` section it notes. Keeping the strip is the decision: the
+    external `wasm-opt` does not remove names, so removing the strip would
+    grow the module past the 342 kB budget. Revisit only with a measured pair.
+13. **Prepared statements and the two slots.** `lib/wasm/client.js` keeps two
+    worker slots; `scripts/workbench-browser.mjs` now runs the folder's picture
+    and the engine panel's sample in one page, but they run one after the
+    other. Two *parallel* tools would need a slow fixture, which a browser
+    cannot make honest.
+14. **The reader's own small text.** The sweep's remaining failures are the
+    two hovered `.rd-link`s; `app/v2-reader.css` now gives a hovered link the
+    sheet's ink and keeps the accent on the underline. The next sweep either
+    passes or prints the pair that still fails.
+15. **The boot's status line in the audit.** The desk says "The startup screen
+    was skipped this time, not booted." through the toast; a check that it is
+    one `role="status"` line a screen reader reaches is cheap.
+16. **The lint covers the new scripts.** `eslint.config.js` covers every
+    `**/*.mjs`, so `scripts/bench-wasm.mjs` and `scripts/contrast-audit.mjs`
+    are already linted; what is missing is a run that says so (`npm run lint`).
 
 ## Done in the passes this file records
 
+- The reader's hovered links: `app/v2-reader.css` gives `.rd-link:hover` the
+  sheet's ink and leaves the accent on the underline, because the accent ink
+  read at 2.07:1 on the hero's warm wash and 1.73:1 in sepia.
+- The unused `image` crate is gone from `crates/shy-wasm-tools/Cargo.toml` —
+  `cargo test` printed `unused dependency image`, and the PDF writer keeps the
+  JPEG bytes a canvas produced. The WASM workflow rebuilds the artifact for it.
+- The workbench flow runs two: the folder's picture and the engine panel's
+  sample, both through one client, and asserts which engine answered.
+- The workbench flow checks the address after "← Folders"
+  (`scripts/workbench-browser.mjs`), and the folder at 320px does not scroll
+  sideways.
 - `wasm-opt` at last: the workflow pins Binaryen `version_123` by SHA-256 and
   runs `-O3` with `--enable-bulk-memory`, `--enable-nontrapping-float-to-int`,
   `--enable-sign-ext` and `--enable-mutable-globals`; 348642 bytes became
@@ -75,8 +91,6 @@ that proves it. Nothing here adds a runtime npm dependency.
   this time, not booted." through the toast a screen reader already reads.
 - The benchmark has a home: `.github/workflows/ci.yml`'s `bench` job runs on
   manual dispatch and prints the JavaScript path and the committed module.
-- The folder is checked at 320px: `scripts/workbench-browser.mjs` opens TOOLS on
-  a thumb-width page and asserts the window does not scroll sideways.
 - The workbench flow covers the writer and the divider: `scripts/workbench-browser.mjs`
   drags `RASTER.TXT`'s divider and reads the clip it moved, checks the
   taskbar's `· Rust` / `· JS`, builds two pages in `PAGES.PDF`, downloads the
@@ -96,7 +110,7 @@ that proves it. Nothing here adds a runtime npm dependency.
   bands on the warm surfaces borrow the dark surface's accent, the orange
   capabilities band takes near-black soft copy and numerals, the reader's
   case-index badge takes the near-black pill, and sepia's accent darkens to
-  #9d4526. 25 failures became 4, one pair of hovered links (item 2).
+  #9d4526. 25 failures became 4, one pair of hovered links (item 14).
 - Floyd–Steinberg reports progress without changing a pixel: the pipeline's
   geometry and dither are split in `public/tools/engines.js`, the grey plane is
   computed once, and the diffusion is yielded band by band inside one call —

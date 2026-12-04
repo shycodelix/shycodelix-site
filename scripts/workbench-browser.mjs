@@ -305,6 +305,17 @@ try {
   assert.equal(await page.locator('.win[data-win="tools"] .wb-head b').innerText(), "RASTER.TXT", "the link opens the panel it names");
   await page.getByRole("button", { name: /Folders/ }).click();
   await page.waitForFunction(() => !window.location.search.includes("tool="), undefined, { timeout: 10000 });
+  assert.ok(!page.url().includes("tool="), `the list leaves no panel in the address (${page.url()})`);
+
+  // The panel and the engine panel are two runs through one client: the folder
+  // finished one, and a sample from the badge is the second. Both have to
+  // answer, and the sample says which engine answered it.
+  await page.locator(".tools-engine").click();
+  await page.getByRole("button", { name: "Run a sample" }).click();
+  await page.getByText(/One sample: \d+ms/).waitFor({ timeout: 30000 });
+  const sample = await page.locator(".tools-engine-title").innerText();
+  assert.match(sample, /Rust|JS/, `the engine panel names the engine (${sample})`);
+  await page.getByRole("button", { name: "Close" }).click();
 
   // A thumb-width bar with three tabs is the one width where the folder could
   // scroll sideways instead of wrapping: 320px is where that would show.
