@@ -9,6 +9,7 @@ import Wallpaper from "./Wallpaper";
 import Wordmark from "./Wordmark";
 import PixelCursor from "./PixelCursor";
 import BossKey from "./BossKey";
+import BootBoundary from "./BootBoundary";
 import { SAVERS } from "./savers";
 import { unlock, unlockWindow } from "./achievementStore";
 import { isDesktopLayout, readStoredJson, writeStoredJson } from "../lib/storage";
@@ -1502,7 +1503,11 @@ export default function Desktop() {
       {bsod && <Bsod onRestart={restart} />}
       {boss && <BossKey onClose={() => setBoss(false)} />}
       {saver && <Screensaver mode={saver} onExit={() => setSaver(null)} />}
-      {phase === "boot" && <Boot onDone={finishBoot} />}
+      {/* The boot is a splash, so its own failure skips it instead of replacing
+          the desk with the route's error page. */}
+      <BootBoundary onSkip={finishBoot}>
+        {phase === "boot" && <Boot onDone={finishBoot} />}
+      </BootBoundary>
       <div className="crt" aria-hidden="true" />
     </div>
   );

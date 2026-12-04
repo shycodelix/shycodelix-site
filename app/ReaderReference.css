@@ -179,8 +179,12 @@
   z-index: 1;
   padding: 0.32rem 0.7rem;
   border-radius: 999px;
-  background: var(--rd-reference-orange);
-  color: var(--rd-on-accent, #111);
+  /* The light label on the orange pill was 3.3:1. The case-study sheet already
+     carries the near-black pill for the same reason; the reader's copy of the
+     badge takes it too, with the accent kept as the edge. */
+  background: #14120f;
+  color: #fffdf7;
+  border-left: 3px solid var(--rd-accent);
   font-size: 0.72rem;
   line-height: 1.25;
 }
@@ -265,13 +269,22 @@
   --rd-text: #111;
   --rd-text-soft: #25211e;
   --rd-ink: #111;
-  --rd-ink-soft: #333;
+  /* #333 was the paper value inherited by the section eyebrow; on this orange
+     band it is 3.75:1, and the band is one fixed colour on every surface. */
+  --rd-ink-soft: #111;
   --rd-accent: #145cff;
   --rd-accent-ink: #0747dc;
   position: relative;
   padding: clamp(3.5rem, 8vw, 7rem) clamp(1.2rem, 6vw, 5rem);
   border: 0;
   background: var(--rd-reference-orange);
+  color: #111;
+}
+/* The section numeral inside the band took --rd-accent-ink, which is tuned for
+   the paper surfaces and sat at 1.6:1 on the orange. Near-black reads on it. */
+.page.rd .rd-capabilities .rd-num,
+.page.rd .rd-capabilities .rd-num span,
+.page.rd .rd-capabilities .rd-num:hover span {
   color: #111;
 }
 .page.rd .rd-capabilities > h2 {
@@ -421,6 +434,28 @@
 .page.rd[data-rd-theme="sepia"] .rd-inter.rd-inter-dark,
 .page.rd[data-rd-theme="light"] .rd-inter.rd-inter-dark {
   background: color-mix(in oklab, #000 82%, transparent);
+}
+/* These bands are near-black on the warm surfaces too, so the accent tuned for
+   their paper is unreadable here: a hovered link in the contact block was dark
+   red on charcoal (1.7:1 sepia, 2.1:1 light). The dark surface's accent is the
+   one tuned for ink on black, so those panels borrow it. */
+.page.rd[data-rd-theme="sepia"] #avante,
+.page.rd[data-rd-theme="sepia"] #career,
+.page.rd[data-rd-theme="sepia"] #setup,
+.page.rd[data-rd-theme="sepia"] #lab,
+.page.rd[data-rd-theme="sepia"] .rd-contact,
+.page.rd[data-rd-theme="sepia"] .rd-foot,
+.page.rd[data-rd-theme="sepia"] .rd-inter.rd-inter-dark,
+.page.rd[data-rd-theme="light"] #avante,
+.page.rd[data-rd-theme="light"] #career,
+.page.rd[data-rd-theme="light"] #setup,
+.page.rd[data-rd-theme="light"] #lab,
+.page.rd[data-rd-theme="light"] .rd-contact,
+.page.rd[data-rd-theme="light"] .rd-foot,
+.page.rd[data-rd-theme="light"] .rd-inter.rd-inter-dark {
+  --rd-accent: #ef7042;
+  --rd-accent-ink: #ff9974;
+  --rd-tang: #ef7042;
 }
 .page.rd #avante {
   border-block: 1px solid rgba(255, 255, 255, 0.16);

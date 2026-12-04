@@ -4,10 +4,10 @@
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
 - The workbench has a Rust + WebAssembly engine (`crates/shy-wasm-tools`), a module worker, a shared protocol and JS fallback (`public/tools/`), a client (`lib/wasm/client.js`) and the folder's own status: an engine panel, a progress strip, `R`, a `PC_SPECS.SYS` Engine row, a ShyBot line, and the ABI number kept in two places.
-- `RASTER.TXT` and `STUDIO.TXT` use the engine; `MEDIA.EXE` draws its waveform from `audio.peaks` and writes its mono WAV through `audio.wav`; `PAGES.PDF` prints the parsed page count beside the declared one and now asks the engine to write a PDF before `lib/pdf.js`; `PIXELS.EXE` measures its trim box through `image.trim` when a picture loads, and the engine panel times one 64 × 64 sample both ways.
-- `RASTER.TXT` shows the source over the result with a divider between them, offers Stop beside `R`, and grows a real bar only from a progress number the engine sent — a Rust call cannot report, so that strip slides instead of guessing.
+- **The desktop's boot crashed at mount in production.** Every real browser landed on the route's error page instead of the desk under normal motion; CI never saw it because Chrome's headless shell reports `prefers-reduced-motion: reduce` by default, which skips the boot. Confirmed on the FreeMilk preview in a real browser. `components/BootBoundary.js` now contains the throw: the desk renders, the splash is skipped the way Skip skips it, and `window.__shyBootError` carries the message for `scripts/motion-contract.mjs` to name. The throwing line itself is still unknown — item 1 in `ROADMAP.md`.
+- The reader's four measured contrast mechanisms are fixed in `app/ReaderReference.css` and `app/v2-reader.css` (near-black bands borrow the dark accent, the orange capabilities band takes near-black copy and numerals, the reader's badge takes the near-black pill, sepia's accent darkens). The next Contrast sweep prints the ratios; traceable leftovers are item 2.
 - Keep the JavaScript Next.js static-export stack, existing dependencies and editorial/8-bit identity. No runtime npm dependency, CMS or API key was added; the Rust crates are build-time only.
-- Manual visual, device and screen-reader QA remains for the user. Nothing was opened in a browser.
+- Manual visual, device and screen-reader QA remains for the user.
 
 ## Included in this revision
 
@@ -25,10 +25,10 @@
 
 ## Verification
 
-- The FreeMilk preview build succeeded from these files after the last commit (`84f61bf`), so every touched module compiles and the export is produced.
-- CI, by commit: lint, typecheck, `check:content`, `check:wasm` (eleven exports, 375 kB), the nine Node suites, `npm run build` and `check:export` pass on `7fec692` and `ab244ff`. Two browser jobs fail on `ab244ff`: Contrast (25 elements below AA — the reader's `rd-sec-eyebrow`, its `rd-num`, `a.rd-link:hover` at 1.73–2.07 and `cs-index-badge` at 3.24) and Motion contract (`.startbtn` never appeared on `/os/desktop/` under `no-preference`, so the desktop did not render; the log shows a locator timeout and nothing about why). Workbench flows and Accessibility were still running when that pass ended.
-- The WASM engine job passed: `cargo test` ran natively on the crate, the 340 kB module was built, and `public/wasm` plus its source stamp were committed. The first attempt failed: `images_to_pdf` shadowed the `u32` a pixel count needs, so the crate did not compile.
-- Not verified: anything that needs a browser — the worker's transfer path, the progress strip and Stop, the engine panel's sample and focus, the badge in the three CRT modes, the trim measured on load, the WAV from the engine — and manual visual, device and screen-reader QA. Nothing was opened in a browser.
+- CI, by commit: lint, typecheck, `check:content`, `check:wasm` (eleven exports, 375 kB), the nine Node suites, `npm run build` and `check:export` pass on `7fec692`, `ab244ff` and `50b1ce9`. On `50b1ce9` all four browser jobs failed: Motion (the boot crash above), Contrast (25 elements below AA, mechanisms now fixed), Accessibility (the desktop's surfaces were the error boundary, so TOOLS was never audited; `label-content-name-mismatch` on the Avante study; 200% text overflow on Links and the desktop) and Workbench (the desk never rendered). All four are expected to change with this pass; the logs, and `ROADMAP.md` items 9, 16 and 17, say what is next.
+- The WASM engine job passed: `cargo test` ran natively, the 340 kB module was built, and `public/wasm` plus its source stamp were committed. `wasm-opt` is off because the bundled binaryen predates bulk memory; the flags to re-enable it are beside the setting.
+- The FreeMilk preview reproduced the boot crash before this pass; republish it before judging the desktop in a browser.
+- Not verified in a browser from here: the worker's transfer path, the progress strip and Stop, the engine panel's sample and focus, the trim measured on load, the WAV from the engine — and manual visual, device and screen-reader QA.
 
 ## Scope
 
