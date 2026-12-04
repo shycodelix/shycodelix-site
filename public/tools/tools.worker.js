@@ -51,10 +51,12 @@ function call(module, op, payload) {
       };
     case "image.trim":
       return {
-        box: module.trim_box(
-          new Uint8Array(payload.rgba.buffer, payload.rgba.byteOffset, payload.rgba.byteLength),
-          payload.width | 0,
-          payload.height | 0
+        box: Array.from(
+          module.trim_box(
+            new Uint8Array(payload.rgba.buffer, payload.rgba.byteOffset, payload.rgba.byteLength),
+            payload.width | 0,
+            payload.height | 0
+          )
         ),
       };
     case "image.palette": {

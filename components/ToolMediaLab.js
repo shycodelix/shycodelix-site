@@ -6,6 +6,7 @@ import { encodeWav, normalise, trimSamples } from "../lib/wav";
 import { nameFor, saveBlob } from "../lib/save";
 import { mediaType } from "../lib/tools";
 import FileDrop from "./FileDrop";
+import { audioPeaks } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — MEDIA.EXE
@@ -125,7 +126,12 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
       // The samples stay for the trim, which is why they are kept rather than
       // reduced to peaks: a waveform is a drawing, a trim is the audio itself.
       audioData.current = { channels, rate: audio.sampleRate, duration: audio.duration };
-      const values = peaksOf(channels[0]);
+      // The engine reduces the samples to one bar each. It gets a copy: the
+      // original array is what the trim exports, and a transferred buffer would
+      // arrive on the other side and leave this one detached.
+      const values = await audioPeaks(Float32Array.from(channels[0]), BARS)
+        .then((out) => Array.from(out.peaks).slice(0, -1))
+        .catch(() => peaksOf(channels[0]));
       setInfo({
         kind: "audio",
         duration: audio.duration,

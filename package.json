@@ -17,8 +17,9 @@
     "check:a11y": "node scripts/a11y-audit.mjs",
     "check:seo:live": "node scripts/check-seo-live.mjs",
     "check:content": "node scripts/check-content.mjs",
+    "check:wasm": "node scripts/check-wasm.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
-    "verify": "npm run lint && npm run typecheck && npm run check:content && npm test && npm run build && npm run check:export",
+    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:wasm && npm test && npm run build && npm run check:export",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"

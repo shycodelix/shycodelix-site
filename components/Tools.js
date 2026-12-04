@@ -13,7 +13,7 @@ import ToolLetters from "./ToolLetters";
 import ToolPdfLab from "./ToolPdfLab";
 import ToolCodeLab from "./ToolCodeLab";
 import FileDrop from "./FileDrop";
-import EngineBadge from "./EngineBadge";
+import EngineBadge, { EnginePanel } from "./EngineBadge";
 import { unlock } from "./achievementStore";
 import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, routePayload, searchTools } from "../lib/tools";
 import { isStringArray, readStoredJson, writeStoredJson } from "../lib/storage";
@@ -64,6 +64,7 @@ export default function Tools({ open }) {
   const [panel, setPanel] = useState(null);
   const [incoming, setIncoming] = useState(null);
   const [note, setNote] = useState("");
+  const [engineOpen, setEngineOpen] = useState(false);
   const field = useRef(null);
   const listRef = useRef(null);
   const handoffCounter = useRef(0);
@@ -184,8 +185,10 @@ export default function Tools({ open }) {
         <span className="specs-led" aria-hidden="true" />
         <b>TOOLS</b>
         <span>{items.length} of {TOOLS.length}</span>
-        <EngineBadge />
+        <EngineBadge open={engineOpen} onToggle={() => setEngineOpen((value) => !value)} />
       </div>
+
+      {engineOpen && <EnginePanel onClose={() => setEngineOpen(false)} />}
 
       <p className="tools-copy">
         A colour, an image, a waveform, a cipher and a page. Everything runs in

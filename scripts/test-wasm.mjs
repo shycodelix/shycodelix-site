@@ -225,3 +225,14 @@ test("the worker imports only files the export ships", () => {
   assert.ok(source.includes('import("../wasm/shy_wasm_tools.js")'), "the wasm module is loaded by relative path");
   assert.ok(!/from "https?:/.test(source), "a worker cannot wait on a network for its own imports");
 });
+
+test("the protocol and the crate agree on an ABI version", () => {
+  // A module whose argument list moved must never be called: the worker asks for
+  // the version before it calls anything, and this test is what keeps the two
+  // numbers from drifting apart in a diff nobody reads.
+  assert.equal(VERSION, 1);
+  const worker = readFileSync("public/tools/tools.worker.js", "utf8");
+  assert.ok(worker.includes("abi_version"), "the worker must check the module's ABI");
+  const rust = readFileSync("crates/shy-wasm-tools/src/lib.rs", "utf8");
+  assert.ok(/pub fn abi_version\(\) -> u32 \{\s*1\s*\}/.test(rust), "the crate's ABI version moved without the protocol");
+});

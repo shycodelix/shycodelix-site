@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import FileDrop from "./FileDrop";
 import { mediaType } from "../lib/tools";
-import { engineLabel, imagePipeline } from "../lib/wasm/client";
+import { engineLabel, engineState, imagePipeline, reset } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — RASTER.TXT
@@ -60,14 +60,51 @@ export default function ToolRaster({ onBack }) {
   const [note, setNote] = useState("");
   const [engineNote, setEngineNote] = useState("");
   const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [degraded, setDegraded] = useState(false);
   const canvas = useRef(null);
   const source = useRef(null);
   // A slower run must never paint over a newer one: the slider fires on every
   // release, and a worker answer can arrive after the next draw has started.
   const runId = useRef(0);
   const control = useRef(null);
+  const paintRef = useRef(null);
 
   useEffect(() => () => control.current?.abort(), []);
+
+  // The badge in the folder header is the long version of this; here it matters
+  // because this is the tool holding the file — and the only place that can
+  // offer the retry, since a dead worker has to be thrown away to start again.
+  useEffect(() => {
+    const update = (event) => setDegraded(event.detail?.engine === "main");
+    window.addEventListener("shy:engine", update);
+    setDegraded(engineState().engine === "main");
+    return () => window.removeEventListener("shy:engine", update);
+  }, []);
+
+  useEffect(() => {
+    if (!busy) return undefined;
+    const started = Date.now();
+    setElapsed(0);
+    const tick = setInterval(() => setElapsed(Date.now() - started), 100);
+    return () => clearInterval(tick);
+  }, [busy]);
+
+  // R is this tool's own key: run the picture again without reaching for the
+  // button. It stays out of a field's way, the way `/` does in the folder.
+  useEffect(() => {
+    const onKey = (event) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName || "");
+      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "r" || event.key === "R") {
+        event.preventDefault();
+        paintRef.current?.();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const set = (key) => (event) => setSettings((current) => ({ ...current, [key]: event.target.value }));
 
@@ -84,6 +121,7 @@ export default function ToolRaster({ onBack }) {
     const context = element.getContext("2d", { willReadFrequently: true });
     context.drawImage(sheet, 0, 0);
     setReady(true);
+    setBusy(true);
 
     const frame = context.getImageData(0, 0, sheet.width, sheet.height);
     try {
@@ -110,8 +148,14 @@ export default function ToolRaster({ onBack }) {
       if (token !== runId.current) return;
       if (error?.message === "Cancelled.") return;
       setNote(String(error?.message || "The raster engine could not finish this picture."));
+    } finally {
+      // Only the newest run owns the strip: an aborted one must not switch it
+      // off while the one that replaced it is still working.
+      if (token === runId.current) setBusy(false);
     }
   }
+
+  paintRef.current = paint;
 
   function read(picked) {
     if (!picked) return;
@@ -171,7 +215,7 @@ export default function ToolRaster({ onBack }) {
           accept={["image/*"]}
           onFiles={(files) => read(files[0])}
         />
-        <button type="button" className="px-btn" onClick={paint}>Draw it again</button>
+        <button type="button" className="px-btn" onClick={paint} title="Run the picture again (R)">Draw it again</button>
         <button type="button" className="px-btn" onClick={download}>Download the PNG</button>
       </div>
 
@@ -219,10 +263,32 @@ export default function ToolRaster({ onBack }) {
         </div>
       </div>
 
-      <div className="wb-stage">
+      <div className="wb-stage" aria-busy={busy || undefined}>
         <canvas ref={canvas} width="320" height="180" aria-label="The result of the raster tool" />
+        {busy && (
+          <p className="wb-progress" role="status">
+            <i aria-hidden="true" />
+            Processing… {(elapsed / 1000).toFixed(1)}s
+          </p>
+        )}
         {!ready && <p className="wb-note">A photograph, and three decisions. Nothing here is uploaded, and nothing is kept after the window closes.</p>}
       </div>
+
+      {degraded && (
+        <p className="wb-note" role="status">
+          This browser has no worker, so the picture was processed on this thread.{" "}
+          <button
+            type="button"
+            className="px-btn"
+            onClick={() => {
+              reset();
+              setDegraded(false);
+            }}
+          >
+            Try the worker again
+          </button>
+        </p>
+      )}
 
       {note && <p className="wb-note" role="status">{note}</p>}
       {engineNote && <p className="wb-note" role="status">{engineNote}</p>}

@@ -31,6 +31,10 @@ jobs:
       # The content boundary: photo paths, share cards, Drive ids, section ids
       # and case-study order, all checked before a build ships them.
       - run: npm run check:content
+      # The engine's artifact is committed, so it is checked without a Rust
+      # toolchain: the pair is a pair, the exports are all there, and the crate
+      # has not moved since the module was built.
+      - run: npm run check:wasm
       # Unit coverage includes the storage schemas and workbench utilities.
       - run: npm test
       - run: npm run build

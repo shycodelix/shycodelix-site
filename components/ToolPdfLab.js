@@ -5,6 +5,7 @@ import { imagesToPdf, pdfInfo } from "../lib/pdf";
 import { saveBlob } from "../lib/save";
 import FileDrop from "./FileDrop";
 import { mediaType } from "../lib/tools";
+import { pdfPages } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — PAGES.PDF
@@ -117,7 +118,12 @@ export default function ToolPdfLab({ onBack, initialPayload }) {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const found = pdfInfo(bytes);
-      setInfo({ ...found, name: file.name });
+      // Two numbers, on purpose: `lib/pdf.js` reads the page objects and the
+      // count the file declares, and the engine walks the object tree with a
+      // real parser. A file that disagrees with itself is worth seeing rather
+      // than picking one answer and hiding the other.
+      const parsed = await pdfPages(bytes.slice()).catch(() => null);
+      setInfo({ ...found, parsed: parsed ? parsed.pages : null, engine: parsed?.engine, name: file.name });
       setNote(`${found.pages} page object${found.pages === 1 ? "" : "s"} found in ${file.name}.`);
     } catch (error) {
       setInfo(null);
@@ -232,6 +238,12 @@ export default function ToolPdfLab({ onBack, initialPayload }) {
               <div><dt>Version</dt><dd>{info.version}</dd></div>
               <div><dt>Pages</dt><dd>{info.pages}</dd></div>
               <div><dt>Declared count</dt><dd>{info.count}</dd></div>
+              {info.parsed !== null && (
+                <div>
+                  <dt>Parsed</dt>
+                  <dd>{info.parsed || "unreadable"} · {info.engine === "wasm" ? "engine" : "engine, JS"}</dd>
+                </div>
+              )}
               <div><dt>Encrypted</dt><dd>{info.encrypted ? "yes" : "no"}</dd></div>
               <div><dt>Size</dt><dd>{humanBytes(info.size)}</dd></div>
             </dl>

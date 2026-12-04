@@ -13,3 +13,9 @@
   Cache-Control: public,max-age=3600
 /feed.json
   Cache-Control: public,max-age=3600
+
+# The workbench's wasm module: a browser only compiles it from this type, and
+# it changes only when the engine is rebuilt, so it is cached hard.
+/wasm/*.wasm
+  Cache-Control: public,max-age=31536000,immutable
+  Content-Type: application/wasm

@@ -37,6 +37,11 @@ jobs:
           key: wasm-${{ hashFiles('crates/shy-wasm-tools/Cargo.toml') }}
       - name: Install wasm-pack
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      # The operations have tests of their own, run natively: the block average,
+      # the dither bounds, the trim box, the WAV header. A wasm build that
+      # compiles and a module that is wrong are different failures.
+      - name: Test the operations
+        run: cargo test --manifest-path crates/shy-wasm-tools/Cargo.toml --release
       - name: Build the module
         run: |
           wasm-pack build crates/shy-wasm-tools --target web --release \
@@ -44,6 +49,8 @@ jobs:
           # wasm-pack also writes a package.json, a .gitignore and a README into
           # the out dir. The page needs the glue and the module, not a package.
           rm -f public/wasm/package.json public/wasm/.gitignore public/wasm/README.md
+      - name: Stamp the artifact
+        run: node scripts/check-wasm.mjs --stamp
       - name: Report the size
         run: ls -l public/wasm && du -h public/wasm/shy_wasm_tools_bg.wasm
       - name: Commit the built engine

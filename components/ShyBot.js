@@ -62,6 +62,16 @@ export default function ShyBot({ active, god }) {
     if (god) setLine("GOD MODE. The pixels obey you now.");
   }, [god]);
 
+  // The workbench offloads a file to a worker; the corner is where that is
+  // visible on this desktop, once, without a timer or a second animation loop.
+  useEffect(() => {
+    const onEngine = (event) => {
+      if (event.detail?.busy) setLine("Crunching pixels in the background. Leave the window open.");
+    };
+    window.addEventListener("shy:engine", onEngine);
+    return () => window.removeEventListener("shy:engine", onEngine);
+  }, []);
+
   // A secret is the one thing the buddy has never commented on: the log knows
   // the find, and the corner is where the news lands.
   useEffect(() => {
