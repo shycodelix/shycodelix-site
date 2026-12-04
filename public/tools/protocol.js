@@ -26,6 +26,7 @@ export const OPS = {
   "audio.wav": { transfer: ["samples"] },
   "audio.vtt": { transfer: [] },
   "pdf.pages": { transfer: ["bytes"] },
+  "pdf.images": { transfer: ["data"] },
 };
 
 export function isOp(op) {

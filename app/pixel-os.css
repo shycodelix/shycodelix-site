@@ -2128,6 +2128,60 @@ html.has-cursor .px-cursor { display: none !important; }
 .wb-swatch code, .wb-sim code { font-size: calc(0.66rem * var(--px-type)); }
 .wb-stage { display: grid; place-items: center; gap: 0.4rem; padding: 0.5rem; background: #efece0; border: 2px solid var(--px-line); }
 .wb-stage canvas { max-width: 100%; height: auto; image-rendering: pixelated; border: 2px solid var(--px-ink); }
+/* Source over result: one cell, two canvases, and a divider that is the only
+   thing saying which is which. The labels sit outside the picture so a label
+   never covers the pixel it is describing. */
+.wb-compare {
+  position: relative;
+  display: grid;
+  width: 100%;
+  background: #efece0;
+  border: 2px solid var(--px-ink);
+}
+.wb-stage .wb-compare canvas { grid-area: 1 / 1; width: 100%; height: 100%; max-width: none; border: 0; }
+.wb-divider { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--px-ink); }
+.wb-compare-labels {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-micro), monospace;
+  font-size: calc(0.66rem * var(--px-type));
+  letter-spacing: 0.05em;
+  color: #454034;
+}
+.wb-compare-range { width: 100%; }
+/* The strip is honest: with a number from the engine the bar is that wide, and
+   with none it slides, because a call inside WebAssembly cannot report and a
+   guess at 60% is worse than saying "working". */
+.wb-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.wb-progress i {
+  position: relative;
+  flex: 1 1 10rem;
+  min-width: 6rem;
+  height: 0.55rem;
+  overflow: hidden;
+  background: #d9d4c4;
+  border: 2px solid var(--px-ink);
+}
+.wb-progress i::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: var(--px-amber);
+  animation: wb-progress-slide 1.2s linear infinite;
+}
+.wb-progress i[style]::before {
+  width: calc(var(--wb-progress, 0) * 1%);
+  background: var(--px-ink);
+  animation: none;
+}
+.wb-progress span { font-family: var(--font-micro), monospace; font-size: calc(0.72rem * var(--px-type)); letter-spacing: 0.04em; }
+@keyframes wb-progress-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) {
+  .wb-progress i:not([style])::before { width: 100%; animation: none; }
+}
 .wb-table { width: 100%; border-collapse: collapse; font-size: calc(0.78rem * var(--px-type)); }
 .wb-table th, .wb-table td { padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--px-line); text-align: left; }
 .wb-table thead th { font-family: var(--font-micro), monospace; font-size: calc(0.7rem * var(--px-type)); letter-spacing: 0.04em; }

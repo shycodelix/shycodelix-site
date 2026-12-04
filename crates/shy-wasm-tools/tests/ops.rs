@@ -115,4 +115,25 @@ fn a_diff_reports_the_changed_line_once_each_way() {
     assert_eq!(rows[0], " one");
     assert!(rows.iter().any(|row| *row == "-two"));
     assert!(rows.iter().any(|row| *row == "+TWO"));
+}#[test]
+fn images_to_pdf_round_trips_through_lopdf_with_jpeg_passthrough() {
+    let jpeg = [0xff, 0xd8, 0x11, 0x22, 0xff, 0xd9];
+    let mut data = jpeg.to_vec();
+    let second_offset = data.len() as u32;
+    data.extend_from_slice(&jpeg);
+    let pdf = engine::images_to_pdf(
+        &data,
+        vec![0, second_offset],
+        vec![jpeg.len() as u32; 2],
+        vec![640, 800],
+        vec![480, 600],
+        0,
+        24.0,
+    );
+
+    let document = lopdf::Document::load_mem(&pdf).expect("the generated xref must parse");
+    assert_eq!(document.get_pages().len(), 2);
+    let text = String::from_utf8_lossy(&pdf);
+    assert_eq!(text.matches("/Filter /DCTDecode").count(), 2);
+    assert!(pdf.windows(jpeg.len()).filter(|window| *window == &jpeg[..]).count() >= 2);
 }

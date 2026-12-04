@@ -11,7 +11,7 @@
  * nothing reaches a server.
  */
 import { OPS, isOp, resultTransfers } from "./protocol.js";
-import { rowsFromText, runLocal } from "./engines.js";
+import { pipelineProgress, rowsFromText, runLocal } from "./engines.js";
 
 let wasm = null;
 
@@ -93,6 +93,19 @@ function call(module, op, payload) {
       const pages = module.pdf_pages(new Uint8Array(payload.bytes.buffer, payload.bytes.byteOffset, payload.bytes.byteLength));
       return { pages, valid: module.pdf_looks_valid(new Uint8Array(payload.bytes.buffer, payload.bytes.byteOffset, payload.bytes.byteLength)) };
     }
+    case "pdf.images": {
+      const pdf = module.images_to_pdf(
+        new Uint8Array(payload.data.buffer, payload.data.byteOffset, payload.data.byteLength),
+        new Uint32Array(payload.offsets),
+        new Uint32Array(payload.lengths),
+        new Uint32Array(payload.widths),
+        new Uint32Array(payload.heights),
+        payload.size | 0,
+        Number(payload.margin) || 0
+      );
+      if (!pdf.length) throw new Error("The Rust PDF writer rejected the image data.");
+      return { pdf };
+    }
     default:
       throw new Error(`Unknown tool operation: ${op}`);
   }
@@ -109,7 +122,11 @@ self.onmessage = async (event) => {
   const module = await ready;
   const started = performance.now();
   try {
-    const result = module ? call(module, op, payload) : runLocal(op, payload);
+    const result = module
+      ? call(module, op, payload)
+      : op === "image.pipeline"
+        ? { rgba: pipelineProgress(payload.rgba, payload.width, payload.height, payload, (value) => self.postMessage({ type: "progress", id, value })) }
+        : runLocal(op, payload);
     self.postMessage(
       {
         type: "done",

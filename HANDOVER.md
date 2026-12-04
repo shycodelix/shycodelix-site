@@ -4,13 +4,14 @@
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
 - The workbench has a Rust + WebAssembly engine (`crates/shy-wasm-tools`), a module worker, a shared protocol and JS fallback (`public/tools/`), a client (`lib/wasm/client.js`) and the folder's own status: an engine panel, a progress strip, `R`, a `PC_SPECS.SYS` Engine row, a ShyBot line, and the ABI number kept in two places.
-- `RASTER.TXT` and `STUDIO.TXT` use the engine; `MEDIA.EXE` draws its waveform from `audio.peaks` and writes its mono WAV through `audio.wav`; `PAGES.PDF` prints the parsed page count beside the declared one; `PIXELS.EXE` measures its trim box through `image.trim` when a picture loads, and the engine panel times one 64 × 64 sample both ways.
+- `RASTER.TXT` and `STUDIO.TXT` use the engine; `MEDIA.EXE` draws its waveform from `audio.peaks` and writes its mono WAV through `audio.wav`; `PAGES.PDF` prints the parsed page count beside the declared one and now asks the engine to write a PDF before `lib/pdf.js`; `PIXELS.EXE` measures its trim box through `image.trim` when a picture loads, and the engine panel times one 64 × 64 sample both ways.
+- `RASTER.TXT` shows the source over the result with a divider between them, offers Stop beside `R`, and grows a real bar only from a progress number the engine sent — a Rust call cannot report, so that strip slides instead of guessing.
 - Keep the JavaScript Next.js static-export stack, existing dependencies and editorial/8-bit identity. No runtime npm dependency, CMS or API key was added; the Rust crates are build-time only.
 - Manual visual, device and screen-reader QA remains for the user. Nothing was opened in a browser.
 
 ## Included in this revision
 
-- `crates/shy-wasm-tools`: pixel pipeline, trim box, palette, line diff (`similar`), waveform peaks, WAV trim/fade, `SRT`→`VTT`, PDF page count and header check (`lopdf`), `abi_version()`. `tests/ops.rs` is a native test of the numbers, run by `wasm.yml` before it builds.
+- `crates/shy-wasm-tools`: pixel pipeline, trim box, palette, line diff (`similar`), waveform peaks, WAV trim/fade, `SRT`→`VTT`, PDF page count and header check (`lopdf`), `images_to_pdf` (JPEG passthrough as `DCTDecode`, its own object tree and xref), `abi_version()`. `tests/ops.rs` is a native test of the numbers, run by `wasm.yml` before it builds, including a two-page round trip through `lopdf`.
 - `wasm.yml` ran: `cargo test` passed, the module built (310 kB) and the artifact plus `public/wasm/build.json` (a hash of the crate's sources) were committed. `wasm-opt` is off because the bundled binaryen predates bulk memory; the flags to re-enable it are beside the setting.
 - `npm run check:wasm` validates that artifact without a toolchain: the pair, the ten exports, the default binding, the binary and the stamp. It is part of `verify` and of CI's build job.
 - The freshness label's day arithmetic is fixed: `24 * MINUTE` is twenty-four minutes, which is what turned five days into "10mo ago" in the palette and on `/work`.
@@ -20,7 +21,7 @@
 
 - **`/api/revalidate`.** The static export has no ISR or runtime secret store. A route that returned 200 without invalidating anything would be a stub.
 - **A service worker.** An app-shell cache over per-build chunk names is the stale-HTML/stale-chunk problem `check-export` exists to catch.
-- **`images_to_pdf` in Rust.** PDF inspection is in the crate; assembly still uses `lib/pdf.js`. A hand-written PDF with no local test is a broken download waiting to happen, so it is on `ROADMAP.md` with the fixture that would prove it.
+- **A PDF parser for a file somebody else wrote.** `lopdf` counts its pages; nothing repairs or rewrites one, and `PAGES.PDF` reads and never edits.
 
 ## Verification
 

@@ -33,6 +33,7 @@ calling a function whose shape changed under it.
 | `audio.wav` | trim, fade and a 16-bit header | `MEDIA.EXE` (mono; stereo stays in `lib/wav.js`) |
 | `audio.vtt` | `SRT` → `VTT` | `MEDIA.EXE` |
 | `pdf.pages` | page count from the object tree (`lopdf`) | `PAGES.PDF` |
+| `pdf.images` | JPEG passthrough in pages, an object tree and an xref | `PAGES.PDF` (Rust only; `lib/pdf.js` when it declines) |
 
 ## The worker
 

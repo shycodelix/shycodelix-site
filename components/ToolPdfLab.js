@@ -5,7 +5,7 @@ import { imagesToPdf, pdfInfo } from "../lib/pdf";
 import { saveBlob } from "../lib/save";
 import FileDrop from "./FileDrop";
 import { mediaType } from "../lib/tools";
-import { pdfPages } from "../lib/wasm/client";
+import { pdfImages, pdfPages } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — PAGES.PDF
@@ -102,10 +102,41 @@ export default function ToolPdfLab({ onBack, initialPayload }) {
         if (!blob) throw new Error("The browser would not encode that page.");
         drawn.push({ width: canvas.width, height: canvas.height, data: new Uint8Array(await blob.arrayBuffer()) });
       }
-      const bytesOut = imagesToPdf(drawn, { size, margin: Number(margin) || 0 });
+      const data = new Uint8Array(drawn.reduce((total, page) => total + page.data.length, 0));
+      const offsets = new Uint32Array(drawn.length);
+      const lengths = new Uint32Array(drawn.length);
+      const widths = new Uint32Array(drawn.length);
+      const heights = new Uint32Array(drawn.length);
+      let at = 0;
+      drawn.forEach((page, index) => {
+        offsets[index] = at;
+        lengths[index] = page.data.length;
+        widths[index] = page.width;
+        heights[index] = page.height;
+        data.set(page.data, at);
+        at += page.data.length;
+      });
+      let bytesOut;
+      let writer = "JavaScript fallback";
+      try {
+        const result = await pdfImages({
+          data,
+          offsets,
+          lengths,
+          widths,
+          heights,
+          size: { a4: 0, letter: 1, fit: 2 }[size] ?? 0,
+          margin: Number(margin) || 0,
+        });
+        if (!result.pdf?.length) throw new Error("The Rust PDF writer returned no data.");
+        bytesOut = result.pdf;
+        writer = result.engine === "wasm" ? "Rust" : "JavaScript worker";
+      } catch {
+        bytesOut = imagesToPdf(drawn, { size, margin: Number(margin) || 0 });
+      }
       const blob = new Blob([bytesOut], { type: "application/pdf" });
       setBuilt({ blob, bytes: blob.size, count: drawn.length, first: drawn[0] });
-      setNote(`${drawn.length} page${drawn.length === 1 ? "" : "s"} · ${humanBytes(blob.size)} · written in this tab`);
+      setNote(`${drawn.length} page${drawn.length === 1 ? "" : "s"} · ${humanBytes(blob.size)} · ${writer} · written in this tab`);
     } catch (error) {
       setNote(String(error?.message || error));
     } finally {

@@ -113,7 +113,7 @@ export function EnginePanel({ onClose }) {
       <p className="tools-engine-note">
         Nothing leaves the tab: the engine works on the buffers the page already has.
       </p>
-      <p>
+      <p role="status">
         {sample
           ? sample.busy
             ? "Running a 64 × 64 sample both ways…"

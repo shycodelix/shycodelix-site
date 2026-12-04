@@ -116,6 +116,31 @@ export function pipeline(rgba, width, height, { block = 1, blind = 0, dither = 0
   return data;
 }
 
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+/** Full-width row chunks that preserve block and Bayer alignment. */
+export function pipelineStripeRows(height, { block = 1, dither = 0 } = {}) {
+  const step = Math.max(1, Math.round(Number(block) || 1));
+  if (!(step > 1 || dither === 1)) return 0;
+  const bayer = dither === 1 ? 4 : 1;
+  const alignment = (step * bayer) / gcd(step, bayer);
+  const rows = Math.max(alignment, Math.floor(64 / alignment) * alignment);
+  return height > rows ? rows : 0;
+}
+
+/** JS implementation of the worker's row stripes, also used to test parity. */
+export function pipelineProgress(rgba, width, height, settings = {}, onProgress = () => {}) {
+  const data = rgba instanceof Uint8ClampedArray ? rgba : new Uint8ClampedArray(rgba);
+  const rows = pipelineStripeRows(height, settings);
+  if (!rows) return pipeline(data, width, height, settings);
+  for (let y = 0; y < height; y += rows) {
+    const end = Math.min(height, y + rows);
+    pipeline(data.subarray(y * width * 4, end * width * 4), width, end - y, settings);
+    onProgress(Math.round((end / height) * 100));
+  }
+  return data;
+}
+
 export function trimBox(rgba, width, height) {
   if (!width || !height) return [];
   let x0 = width;
@@ -315,6 +340,12 @@ export function runLocal(op, payload = {}) {
       // that counts, and the UI says which engine answered.
       return { pages: valid ? 1 : 0, valid };
     }
+    case "pdf.images":
+      // Writing a PDF is Rust's job: an object tree and an xref table guessed
+      // at in JS would be a file that half the readers reject. An empty buffer
+      // is this path declining, and `PAGES.PDF` answers it by writing the PDF
+      // with `lib/pdf.js` instead.
+      return { pdf: new Uint8Array(0) };
     default:
       throw new Error(`Unknown tool operation: ${op}`);
   }
