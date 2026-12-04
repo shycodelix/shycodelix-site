@@ -89,7 +89,9 @@ if (glue) {
   for (const name of EXPORTS) {
     if (!glue.includes(`export function ${name}`)) problems.push(`the glue does not export ${name}`);
   }
-  if (!glue.includes("export default function")) problems.push("the glue has no default initialiser");
+  // wasm-bindgen writes `export { initSync, __wbg_init as default }`, so the
+  // initialiser is a default binding, not a default function declaration.
+  if (!/__wbg_init as default/.test(glue)) problems.push("the glue has no default initialiser");
 }
 
 if (existsSync(STAMP)) {
