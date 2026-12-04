@@ -38,6 +38,23 @@ const structuredData = [
     url: "https://shy-jble.freemilk.app/os/desktop",
   },
   {
+    // The chat window is the one piece of the desk that is a tool rather than a
+    // toy, so it says so where a crawler reads it: free, no account, and the
+    // address that opens it directly. `?win=freemilk` is the desk's own deep
+    // link, not a second route.
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "FREEMILK_AI.EXE",
+    description:
+      "A free chat window in shycodelix OS: five personas over a rotating pool of free model endpoints, with a built-in responder that answers when no lane is reachable.",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Any",
+    browserRequirements: "JavaScript enabled",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    url: "https://shy-jble.freemilk.app/os/desktop/?win=freemilk",
+  },
+  {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [

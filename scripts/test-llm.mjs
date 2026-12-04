@@ -17,12 +17,16 @@ import {
   createCircuit,
   coolingFor,
   markFailure,
+  persistCircuit,
+  restoreCircuit,
   compressMessages,
   readChatBody,
   runChat,
   healthSnapshot,
 } from "../lib/llm/router.js";
-import { BOTS, localReply, pickSponsor, systemFor } from "../lib/llm/bots.js";
+import { BOTS, localReply, pickSponsor } from "../lib/llm/bots.js";
+// The prompts are the worker's half, so they are imported from where they live.
+import { systemFor } from "../lib/llm/prompts.js";
 import handler from "../sites-static/serve.js";
 
 function reply(text) {
@@ -217,8 +221,11 @@ test("health says which lane is cooling and for how long", () => {
 test("a persona still answers when no lane does, and stays in its lane", () => {
   const mug = localReply("skullmug", "write me an ffmpeg command");
   assert.match(mug, /TOOLS\//);
-  assert.equal(BOTS.every((bot) => bot.system().length > 80), true);
+  // Every persona has a prompt, and the prompts say what the bot may not do.
+  assert.equal(BOTS.every((bot) => systemFor(bot.id).length > 80), true);
   assert.match(systemFor("skullmug"), /MEMES\//);
+  assert.match(systemFor("clipfarm"), /ffmpeg/);
+  assert.equal(systemFor("nobody"), systemFor("freemilk"), "an unknown id falls back to the default persona");
 
   const clip = localReply("clipfarm", "cut a gif from the vod");
   assert.match(clip, /ffmpeg -i IN\.mp4/);
@@ -230,6 +237,99 @@ test("a persona still answers when no lane does, and stays in its lane", () => {
 
   assert.match(localReply("freemilk", "where are you based"), /Cebu/);
   assert.equal(localReply("shybot", "should I keep editing").length > 10, true);
+});
+
+test("a 5xx, then a 200, is one rotation and not a dead request", async () => {
+  const circuit = createCircuit();
+  const calls = [];
+  const out = await runChat({
+    env: { GROQ_API_KEY: "test-groq" },
+    circuit,
+    messages: [{ role: "user", content: "ping" }],
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return calls.length === 1
+        ? new Response("upstream on fire", { status: 503 })
+        : reply("second lane");
+    },
+  });
+
+  assert.equal(out.reply, "second lane");
+  assert.deepEqual(out.attempts.map((attempt) => attempt.status), [503, 200]);
+  assert.ok(coolingFor(circuit, out.attempts[0].lane) > 0);
+});
+
+test("a provider that answers in Gemini's shape is still read", async () => {
+  const out = await runChat({
+    env: { GEMINI_API_KEY: "test-gemini" },
+    circuit: createCircuit(),
+    messages: [{ role: "user", content: "hi" }],
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({ candidates: [{ content: { parts: [{ text: "from gemini" }] } }] }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      ),
+  });
+
+  assert.equal(out.reply, "from gemini");
+  assert.equal(out.route.label, "Google AI Studio");
+});
+
+test("fifty requests over a flaky pool never wait more than two hop clocks", async () => {
+  const circuit = createCircuit();
+  let hops = 0;
+  let failNext = false;
+  const pool = { OPENROUTER_API_KEY: "k", GROQ_API_KEY: "k", GEMINI_API_KEY: "k" };
+  const fetchImpl = async () => {
+    hops += 1;
+    const bad = failNext;
+    failNext = false;
+    return bad ? new Response("quota", { status: 429 }) : reply("ok");
+  };
+
+  for (let i = 0; i < 50; i += 1) {
+    // A third of the requests meet a refusal on their first lane.
+    failNext = i % 3 === 0;
+    const before = hops;
+    const out = await runChat({
+      env: pool,
+      circuit,
+      now: Date.now() + i * 1000,
+      messages: [{ role: "user", content: `q${i}` }],
+      fetchImpl,
+      fallback: () => "facts",
+    });
+    assert.equal(typeof out.reply, "string");
+    assert.ok(hops - before <= 2, `request ${i} spent ${hops - before} hops`);
+  }
+});
+
+test("the pool is built once per set of values, and the circuit outlives an isolate", async () => {
+  const a = buildPool({ GROQ_API_KEY: "one" });
+  const b = buildPool({ GROQ_API_KEY: "one" });
+  const c = buildPool({ GROQ_API_KEY: "two" });
+  assert.equal(a, b, "the same env gives back the same pool");
+  assert.notEqual(a, c, "a different env rebuilds it");
+
+  const circuit = createCircuit();
+  markFailure(circuit, "groq:llama-3.3-70b-versatile", 5_000);
+  const store = new Map();
+  const cache = {
+    match: async (key) => store.get(key),
+    put: async (key, value) => store.set(key, value),
+  };
+
+  assert.equal(await persistCircuit(cache, circuit, 5_000), true);
+  const revived = createCircuit();
+  await restoreCircuit(cache, revived, 5_100);
+  assert.ok(coolingFor(revived, "groq:llama-3.3-70b-versatile", 5_100) > 0, "a cooldown survives the isolate");
+
+  // A cache that is not there, or refuses, must not break the circuit.
+  assert.equal(await persistCircuit(null, circuit), false);
+  const untouched = createCircuit();
+  const angry = { match: async () => { throw new Error("no"); } };
+  assert.equal(await restoreCircuit(angry, untouched, 5_100), untouched);
+  assert.equal(coolingFor(untouched, "groq:llama-3.3-70b-versatile", 5_100), 0);
 });
 
 test("the sponsor chip follows the topic", () => {

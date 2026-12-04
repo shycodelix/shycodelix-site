@@ -2676,3 +2676,47 @@ html.has-cursor .px-cursor { display: none !important; }
 @media (pointer: coarse) {
   .desk[data-pixel="8bit"] .fmk-bots .btn { min-height: 44px; }
 }
+
+/* ---------- FREEMILK, minimised: a door in the corner ----------
+   Closing or minimising the chat window does not end the conversation, and a
+   control that hides the only assistant on the desk without leaving a way back
+   is a control that loses work. This sits above the taskbar in the corner the
+   windows rarely reach, at thumb height on a phone. */
+.desk[data-pixel="8bit"] .fmk-corner {
+  position: fixed;
+  right: 12px;
+  bottom: calc(3.1rem + 10px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 3px 9px;
+  border: 2px solid var(--px-ink);
+  background: var(--px-face-2);
+  color: var(--px-ink);
+  font: inherit;
+  font-size: calc(0.72rem * var(--px-type));
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--px-ink);
+  animation: pxWinIn 0.18s steps(3, end) both;
+}
+.desk[data-pixel="8bit"] .fmk-corner em {
+  font-style: normal;
+  color: #4a3f63;
+  font-size: calc(0.64rem * var(--px-type));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.desk[data-pixel="8bit"] .fmk-corner:hover,
+.desk[data-pixel="8bit"] .fmk-corner:focus-visible {
+  background: #fff6d8;
+}
+.desk[data-pixel="8bit"] .fmk-corner:focus-visible {
+  outline: 3px solid var(--px-tang);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .desk[data-pixel="8bit"] .fmk-corner { min-height: 44px; min-width: 44px; }
+}

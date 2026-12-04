@@ -96,6 +96,30 @@ The rotation lives in `lib/llm/router.js` (pool, cooldown, RTK compression, one 
 
 A lane that answers 429, a 5xx or nothing at all within six seconds is dropped for ninety seconds, doubling per repeat up to fifteen minutes, and the next healthy lane is asked in the same request — a throttled provider costs a hop, never a dead window. `RTK Token Saver` trims filler phrases, repeated lines, blank-line runs and turns older than eight exchanges before the request is sent, and the window shows what that saved.
 
+### Running the tier-0 lane locally
+
+The local daemon is the quickest way to watch the rotation work, because it answers in milliseconds and can be stopped on purpose. It needs no Worker, no key and no deploy:
+
+1. Run [`decolua/9router`](https://github.com/decolua/9router) so it listens on `http://localhost:20128/v1`.
+2. Ask the router directly:
+
+```bash
+NINEROUTER_AUTO=1 node --input-type=module -e '
+  const { runChat } = await import("./lib/llm/router.js");
+  const out = await runChat({
+    env: process.env,
+    messages: [{ role: "user", content: "say hi" }],
+    fallback: () => "the built-in responder",
+  });
+  console.log(out.route, out.hops, out.mode);
+  console.log(out.reply);
+'
+```
+
+`route` should name `9Router local` at tier 0 with `hops: 1`. Stop the daemon and run it again: the hop is abandoned at its six-second clock, the lane goes on cooldown, and the reply comes back with `mode: "local"`, `route.tier: 2`. That second run is the behaviour every keyless deployment gets for free.
+
+`npm run check:llm` runs the rotation's own suite (rotation, cooldown, compression, personas, both routes) without a network, and it is part of `npm run verify` and of CI's build job.
+
 Keys are read from the deployment's environment and never from the repository. On the Sites deployment they belong in **Sites → Secrets**; on a local worker, `NINEROUTER_BASE_URL` is the only one needed to talk to a daemon on the same machine.
 
 The four personas are selectable with `@handle`: `@freemilk` (the facts), `@shybot` (the desk), `@xx_skull_mug_xx` (locked to `MEMES/` and `SKULLMUG_TV.EXE`, and it refuses tool questions outright), `@avanteops` (checklists) and `@clipfarm` (FFmpeg, one command per line). The `SPONSORED DEV TOOL` chip under a reply is matched to the topic of the question and is never a paywall: every answer here is free whatever the chip says.

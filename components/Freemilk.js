@@ -39,6 +39,10 @@ export default function Freemilk({ say }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState(null);
+  // An answer the visitor did not ask for by scrolling: the log is a log, and a
+  // screen reader reaching into it mid-conversation is worse than one sentence
+  // that says a reply landed.
+  const [announce, setAnnounce] = useState("");
   const endRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -106,6 +110,7 @@ export default function Freemilk({ say }) {
         sponsor: payload?.sponsor || pickSponsor(text),
       },
     ]);
+    setAnnounce(`${botById(bot).handle} replied. ${reply.slice(0, 140)}`);
 
     setLast(
       payload
@@ -142,6 +147,10 @@ export default function Freemilk({ say }) {
         <span>{lanes.length ? `${lanes.length} free lanes` : "built-in responder"}</span>
       </div>
 
+      {/* Polite, and separate from the log: the log is `aria-live` too, so a
+          long answer is read once here and not twice in place. */}
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
+
       <div className="fmk-bots" role="group" aria-label="Assistant persona">
         {BOTS.map((entry) => (
           <button
@@ -177,8 +186,12 @@ export default function Freemilk({ say }) {
                 {row.note ? <small className="fmk-note">{row.note}</small> : null}
                 {row.sponsor ? (
                   <details className="fmk-sponsor">
-                    <summary>SPONSORED DEV TOOL · {row.sponsor.label}</summary>
-                    <p>
+                    {/* The chip's label is short on purpose; the sentence that
+                        explains it is named here, so it is not a mystery link. */}
+                    <summary aria-describedby={`fmk-sponsor-note-${i}`}>
+                      SPONSORED DEV TOOL · {row.sponsor.label}
+                    </summary>
+                    <p id={`fmk-sponsor-note-${i}`}>
                       {row.sponsor.note}.{" "}
                       <a href={row.sponsor.href} target="_blank" rel="noreferrer">
                         {row.sponsor.href.replace(/^https:\/\//, "").replace(/\/$/, "")}

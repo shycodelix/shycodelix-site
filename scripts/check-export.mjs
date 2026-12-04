@@ -400,14 +400,28 @@ for (const page of pages) {
   const seen = new Set();
   const styles = new Set([...html.matchAll(STYLE)].map(([, ref]) => ref));
   let total = 0;
+  const chunks = [];
   for (const [, ref] of html.matchAll(SCRIPT)) {
     if (seen.has(ref)) continue;
     seen.add(ref);
     const file = join(ROOT, ref);
     if (!existsSync(file)) continue;
-    total += gzipSync(await readFile(file)).byteLength;
+    const size = gzipSync(await readFile(file)).byteLength;
+    total += size;
+    chunks.push({ name: ref.slice(ref.lastIndexOf("/") + 1), size });
   }
-  weights.push({ page: page.slice(ROOT.length + 1), jsCount: seen.size, cssCount: styles.size, total });
+  // The three heaviest chunks, named: a route that goes over its budget should
+  // say which file went over it, not only how much the route weighs. A chat
+  // window that grows by a prompt file is one line here and an argument about
+  // the number nowhere.
+  chunks.sort((a, b) => b.size - a.size);
+  weights.push({
+    page: page.slice(ROOT.length + 1),
+    jsCount: seen.size,
+    cssCount: styles.size,
+    total,
+    chunks: chunks.slice(0, 3),
+  });
 }
 const budgetOf = (page) => Math.min(BUDGETS[page] || DEFAULT_BUDGET, CEILING);
 weights.sort((a, b) => b.total - a.total);
@@ -418,6 +432,11 @@ const overBudget = weights
 console.log("Asset report (unique route files; JavaScript estimate uses gzip):");
 for (const entry of [...weights].sort((a, b) => a.page.localeCompare(b.page))) {
   console.log(`  ${entry.page}: ${entry.jsCount} JS, ${entry.cssCount} CSS; ${Math.round(entry.total / 1024)} KiB JS gzip`);
+}
+// The heaviest route's own largest files, so a budget regression names a chunk.
+console.log(`  ${heaviest.page} is carried by:`);
+for (const chunk of heaviest.chunks) {
+  console.log(`    ${String(Math.round(chunk.size / 1024)).padStart(4)} KiB  ${chunk.name}`);
 }
 
 // More contrast on request is a promise the sheets make, and a `@media

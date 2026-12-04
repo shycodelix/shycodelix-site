@@ -8,6 +8,7 @@ import CopyButton from "./CopyButton";
 import Wallpaper from "./Wallpaper";
 import Wordmark from "./Wordmark";
 import PixelCursor from "./PixelCursor";
+import { preloadHandlers } from "./windowPreload";
 import BossKey from "./BossKey";
 import BootBoundary from "./BootBoundary";
 import { SAVERS } from "./savers";
@@ -1324,7 +1325,9 @@ export default function Desktop() {
 
       <div className="icons">
         {ICON_IDS.map((id) => (
-          <button key={id} type="button" className="ico" onClick={() => open(id)}>
+          // A hand over the icon asks for the window's chunk before the click,
+          // so the click is a window rather than a spinner.
+          <button key={id} type="button" className="ico" onClick={() => open(id)} {...preloadHandlers(id)}>
             <Sprite art={icons[DEFS[id].icon]} size={42} /><span>{DEFS[id].title}</span>
           </button>
         ))}
@@ -1583,6 +1586,22 @@ export default function Desktop() {
       </footer>
 
       <PixelCursor />
+      {/* Minimised, the chat window leaves a door to itself in the corner the
+          taskbar keeps clear: the answer train does not stop because a window
+          was tidied away. */}
+      {wins.some((w) => w.id === "freemilk" && (w.hid || w.min)) && (
+        <button
+          type="button"
+          className="fmk-corner"
+          onClick={() => open("freemilk")}
+          title="Bring FREEMILK_AI.EXE back"
+          {...preloadHandlers("freemilk")}
+        >
+          <Sprite art={icons.chip} size={20} />
+          <span>FREEMILK_AI.EXE</span>
+          <em>in the corner</em>
+        </button>
+      )}
       <ShyBot active={topWin} god={god} />
       {cleared && <div className="px-cleared" role="status">{cleared}</div>}
       {god && (

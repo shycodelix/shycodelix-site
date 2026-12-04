@@ -19,6 +19,7 @@ import "./import-shim.mjs";
 const { profile, lookingFor, capabilities, achievements, experience, avante } = await import("../app/data.js");
 const { clips } = await import("../app/videos.js");
 const { caseStudies, caseStudyOrder } = await import("../app/work/case-studies.js");
+const { BOTS } = await import("../lib/llm/bots.js");
 
 // The same files, and the same rule, as `contentStamp()` in next.config.mjs: the
 // newest content edit, not the moment of the build.
@@ -67,6 +68,10 @@ const feed = {
       url: `https://shy-jble.freemilk.app/work/${slug}`,
     };
   }),
+  // The chat window's personas, as data. The archive and the window are written
+  // from one list, so neither can claim a bot the other has not got, and the
+  // scope each one is locked to travels with it.
+  assistants: BOTS.map(({ id, name, handle, tag, scope }) => ({ id, name, handle, tag, scope, free: true })),
   archive: {
     count: clips.length,
     // Newest first, the order the archive is kept in. The Drive id is the whole

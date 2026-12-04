@@ -37,6 +37,7 @@ import Freshness from "../components/Freshness";
 import { READER_TABS, sectionIndex, sectionLabel } from "../components/readerTabs";
 import Wordmark from "../components/Wordmark";
 import "./v2-reader.css";
+import "./ReaderRail.css";
 import "./work/case-study.css";
 import "./ReaderAmbient.css";
 import "./ReaderField.css";

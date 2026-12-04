@@ -9,8 +9,18 @@
 // cache: a terminal question is not a conversation, and a cached line still
 // beats a hop.
 
-import { compressMessages, healthSnapshot, readChatBody, runChat } from "../lib/llm/router.js";
-import { localReply, pickSponsor, systemFor } from "../lib/llm/bots.js";
+import {
+  compressMessages,
+  createCircuit,
+  healthSnapshot,
+  persistCircuit,
+  readChatBody,
+  restoreCircuit,
+  runChat,
+} from "../lib/llm/router.js";
+import { localReply, pickSponsor } from "../lib/llm/bots.js";
+// The prompts are the worker's half of the personas; the browser gets the rest.
+import { systemFor } from "../lib/llm/prompts.js";
 
 const HTML_CACHE = "public, max-age=0, must-revalidate";
 const ASSET_CACHE = "public, max-age=86400, immutable";
@@ -38,6 +48,38 @@ const hits = new Map();
 // bucket rather than spending the shell's eight.
 const MAX_CHATS = 20;
 const chats = new Map();
+
+// One rotation circuit per isolate, and the trace of its last hops. The circuit
+// is restored from the Worker cache on the first request (a cooldown that is
+// forgotten when the isolate is recycled is a hop spent rediscovering the same
+// 429); the trace is what `/api/llm/health` hands back so a badge can say what
+// actually happened rather than only what is ready now.
+const CIRCUIT = createCircuit();
+const RECENT_HOPS = 20;
+const recent = [];
+let restored = null;
+
+function cacheBucket() {
+  try {
+    return globalThis.caches?.default || null;
+  } catch {
+    return null;
+  }
+}
+
+function circuitFor() {
+  if (restored === null) {
+    const cache = cacheBucket();
+    restored = cache ? restoreCircuit(cache, CIRCUIT) : Promise.resolve(CIRCUIT);
+  }
+  return CIRCUIT;
+}
+
+function noteHop(attempt) {
+  if (!attempt) return;
+  recent.push({ lane: attempt.lane, status: attempt.status, ms: attempt.ms, at: new Date().toISOString() });
+  while (recent.length > RECENT_HOPS) recent.shift();
+}
 const answers = new Map();
 
 // The single source of truth for what the assistant may claim. SYSTEM renders
@@ -352,7 +394,7 @@ async function shell(request, env) {
    earns as a chip out. A pinned lane is asked on its own; "auto" asks the pool
    in rotation. Nothing here throws: with no lane reachable the persona in
    lib/llm/bots.js answers and the response says so. */
-async function chat(request, env) {
+async function chat(request, env, ctx) {
   const ip =
     request.headers.get("cf-connecting-ip") ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -376,12 +418,23 @@ async function chat(request, env) {
   const raw = [{ role: "system", content: systemFor(read.bot) }, ...read.messages];
   const packed = read.rtk ? compressMessages(raw) : { messages: raw, tokensSaved: 0 };
 
+  const circuit = circuitFor();
   const out = await runChat({
     env,
+    circuit,
     messages: packed.messages,
     pinned: read.pinned,
+    onAttempt: noteHop,
     fallback: (question) => localReply(read.bot, question),
   });
+
+  // The cooldown outlives this request, not this isolate. A cache that is
+  // absent, disabled or refusing writes costs nothing but the write.
+  const cache = cacheBucket();
+  if (cache) {
+    const write = persistCircuit(cache, circuit).catch(() => false);
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(write);
+  }
 
   const question = [...read.messages].reverse().find((message) => message.role === "user")?.content || "";
   return json({
@@ -402,7 +455,12 @@ async function chat(request, env) {
    which are cooling and how long they have left. `no-store` comes from json(),
    so a badge never reads a stale route. */
 function llmHealth(env) {
-  return json({ status: "ok", site: "shycodelix", ...healthSnapshot(env) });
+  return json({
+    status: "ok",
+    site: "shycodelix",
+    ...healthSnapshot(env, circuitFor()),
+    recent: [...recent].reverse(),
+  });
 }
 
 // The share cards live at /og/<slug>.png. Nothing in this static export generates
@@ -487,7 +545,7 @@ async function fetchAsset(env, request, pathname) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     let pathname;
     try { pathname = decodeURIComponent(url.pathname); } catch {
@@ -500,7 +558,7 @@ export default {
     }
 
     if (pathname === "/api/chat") {
-      if (request.method === "POST") return chat(request, env);
+      if (request.method === "POST") return chat(request, env, ctx);
       return json({ error: "Method not allowed." }, 405, { allow: "POST" });
     }
 

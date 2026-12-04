@@ -35,6 +35,10 @@ jobs:
       # toolchain: the pair is a pair, the exports are all there, and the crate
       # has not moved since the module was built.
       - run: npm run check:wasm
+      # The free-model rotation's contract, on its own and before the build: a
+      # hop that stalls, a cooldown that leaks or a body that skips validation is
+      # cheaper to name here than to find in a browser suite.
+      - run: npm run check:llm
       # Unit coverage includes the storage schemas and workbench utilities.
       - run: npm test
       - run: npm run build
@@ -80,6 +84,10 @@ jobs:
       # The desk is the same collector on a second root: the workbench's own
       # text held to AA in the three CRT settings.
       - run: node scripts/contrast-audit.mjs --desk
+      # The chat window is a window like any other, so it is reached the way a
+      # link reaches it and held to the same AA sweep: its badges, its notes and
+      # its sponsored-tool chip are all text on a desk surface.
+      - run: node scripts/contrast-audit.mjs --desk "http://127.0.0.1:3001/os/desktop/?win=freemilk"
       - run: node scripts/zone-text-contrast.mjs
       - run: node scripts/caption-contrast.mjs
 

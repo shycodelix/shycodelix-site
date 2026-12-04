@@ -1,7 +1,7 @@
 {
   "site": "shycodelix",
   "canonical": "https://shy-jble.freemilk.app",
-  "contentStamp": "2026-12-04T17:23:54.717Z",
+  "contentStamp": "2026-12-04T17:48:54.572Z",
   "person": {
     "name": "shycodelix",
     "tag": "shycodelix",
@@ -355,6 +355,48 @@
         "Brand & social"
       ],
       "url": "https://shy-jble.freemilk.app/work/avante"
+    }
+  ],
+  "assistants": [
+    {
+      "id": "freemilk",
+      "name": "FREEMILK_AI.EXE",
+      "handle": "@freemilk",
+      "tag": "the general one",
+      "scope": "This site's public facts",
+      "free": true
+    },
+    {
+      "id": "shybot",
+      "name": "ShyBot.exe",
+      "handle": "@shybot",
+      "tag": "the corner buddy",
+      "scope": "The desktop, the desk, the edit",
+      "free": true
+    },
+    {
+      "id": "skullmug",
+      "name": "SkullmugBot",
+      "handle": "@xx_skull_mug_xx",
+      "tag": "the oracle",
+      "scope": "MEMES/ and SKULLMUG_TV.EXE only",
+      "free": true
+    },
+    {
+      "id": "avanteops",
+      "name": "AvanteOpsBot",
+      "handle": "@avanteops",
+      "tag": "tournament ops",
+      "scope": "Rosters, run-of-show, broadcast",
+      "free": true
+    },
+    {
+      "id": "clipfarm",
+      "name": "ClipfarmBot",
+      "handle": "@clipfarm",
+      "tag": "ffmpeg, quietly",
+      "scope": "FFmpeg and shell snippets",
+      "free": true
     }
   ],
   "archive": {

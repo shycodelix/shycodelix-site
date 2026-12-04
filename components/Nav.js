@@ -1,6 +1,8 @@
 "use client";
+import Link from "next/link";
 import { useLenis } from "lenis/react";
 import { useEffect, useRef, useState } from "react";
+import ReaderStatus from "./ReaderStatus";
 import { publishLenisVelocityOnScrollTick } from "./scrollTick";
 import { READER_MOTION } from "./readerMotion";
 import { READER_TABS, setReaderTab, syncReaderTab, tabForSection } from "./readerTabs";
@@ -241,6 +243,25 @@ export default function Nav() {
         </div>
 
         <p className="rd-rail-hint" key={tab} aria-hidden="true">{hint}</p>
+
+        {/* The end of the row answers the two questions the rail's destinations
+            cannot: what time it is where the reply comes from, and how to get
+            into the room without scroll-hunting for it. */}
+        <div className="rd-rail-actions">
+          <ReaderStatus />
+          <button
+            type="button"
+            className="rd-rail-key"
+            onClick={() => window.dispatchEvent(new Event("rd:palette"))}
+            aria-label="Open the command palette"
+            title="Command palette"
+          >
+            <kbd aria-hidden="true">⌘</kbd>K
+          </button>
+          <Link className="rd-rail-room" href="/os/" prefetch={false}>
+            Enter 3D room
+          </Link>
+        </div>
       </nav>
     </>
   );
