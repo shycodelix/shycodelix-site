@@ -26,7 +26,7 @@ import {
   tailwindScale,
   tints,
 } from "../lib/color.js";
-import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, panelFrom, routePayload, searchTools } from "../lib/tools.js";
+import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, panelFrom, panelLink, routePayload, searchTools } from "../lib/tools.js";
 
 test("a colour is read from HEX, rgb() and hsl()", () => {
   assert.deepEqual(parseColor("#f80"), { r: 255, g: 136, b: 0, a: 1 });
@@ -206,6 +206,13 @@ test("a deep link names a panel the folder can mount, or names nothing", () => {
   assert.equal(panelFrom("?win=work&tool=raster"), null, "another window is another place");
   assert.equal(panelFrom("?win=tools&tool="), null);
   assert.equal(panelFrom(""), null);
+});
+
+test("the address names the panel, and the list names none", () => {
+  assert.equal(panelLink("", "raster"), "?win=tools&tool=raster");
+  assert.equal(panelLink("?win=tools&tool=raster", "pdflab"), "?win=tools&tool=pdflab");
+  assert.equal(panelLink("?win=tools&tool=raster", null), "", "the list is not a place in the address");
+  assert.equal(panelLink("?discipline=Production", null), "?discipline=Production", "another parameter is kept");
 });
 
 test("every panel a tool promises is one the workbench can mount", () => {

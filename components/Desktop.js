@@ -13,6 +13,7 @@ import { SAVERS } from "./savers";
 import { unlock, unlockWindow } from "./achievementStore";
 import { isDesktopLayout, readStoredJson, writeStoredJson } from "../lib/storage";
 import { panelFrom } from "../lib/tools";
+import { engineState } from "../lib/wasm/client";
 import { icons, mascot, fine, cloud } from "../app/sprites";
 import { profile, achievements, experience, sensitivity, sensitivityNote, gear, valorant, avante, schedule } from "../app/data";
 
@@ -425,6 +426,11 @@ const CRT_LABEL = { soft: "CRT soft", hard: "CRT hard", off: "CRT off" };
 const TYPE_SIZES = ["md", "lg", "sm"];
 const TYPE_LABEL = { md: "Text M", lg: "Text L", sm: "Text S" };
 
+// The TOOLS tab is the only window whose work runs somewhere else, so its tab
+// says which engine answered: appended to the name rather than replacing it,
+// because a title that changes under the pointer is a title that moves the tab.
+const ENGINE_TAG = { wasm: " · Rust", worker: " · JS", main: " · JS fallback" };
+
 function loadLayout() {
   const saved = readStoredJson(LAYOUT_KEY, null, isDesktopLayout)?.wins;
   if (!saved) return null;
@@ -538,6 +544,16 @@ export default function Desktop() {
   const [phase, setPhase] = useState("check");
   const deskRef = useRef(null);
   const [entering, setEntering] = useState(false);
+  const [engine, setEngine] = useState(() => engineState().engine);
+
+  // The badge in the folder and the tab in the taskbar are two readings of one
+  // fact, so both listen to the same event rather than one of them guessing.
+  useEffect(() => {
+    const update = (event) => setEngine(event.detail?.engine || engineState().engine);
+    window.addEventListener("shy:engine", update);
+    setEngine(engineState().engine);
+    return () => window.removeEventListener("shy:engine", update);
+  }, []);
 
   useEffect(() => {
     // Brief screen-wide enter so the jump from the creator room reads as
@@ -1376,24 +1392,27 @@ export default function Desktop() {
           Start
         </button>
         <div className="tabs">
-          {wins.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              aria-current={!w.hid ? "true" : undefined}
-              aria-label={w.hid ? `Show ${DEFS[w.id].title}` : `${DEFS[w.id].title} — press to minimise`}
-              onClick={() => (w.hid ? (patch(w.id, { hid: false, min: false }), activate(w.id)) : patch(w.id, { hid: true }))}
-              onAuxClick={(e) => {
-                // Middle-click closes a tab in a browser; the taskbar is the
-                // one part of this desk that imitates one.
-                if (e.button !== 1) return;
-                e.preventDefault();
-                close(w.id);
-              }}
-            >
-              {DEFS[w.id].title}
-            </button>
-          ))}
+          {wins.map((w) => {
+            const title = `${DEFS[w.id].title}${w.id === "tools" ? ENGINE_TAG[engine] || "" : ""}`;
+            return (
+              <button
+                key={w.id}
+                type="button"
+                aria-current={!w.hid ? "true" : undefined}
+                aria-label={w.hid ? `Show ${title}` : `${title} — press to minimise`}
+                onClick={() => (w.hid ? (patch(w.id, { hid: false, min: false }), activate(w.id)) : patch(w.id, { hid: true }))}
+                onAuxClick={(e) => {
+                  // Middle-click closes a tab in a browser; the taskbar is the
+                  // one part of this desk that imitates one.
+                  if (e.button !== 1) return;
+                  e.preventDefault();
+                  close(w.id);
+                }}
+              >
+                {title}
+              </button>
+            );
+          })}
         </div>
         <div className="tray" data-open={trayOpen ? "true" : "false"}>
           {/* Six controls and a clock do not fit a thumb-width bar, so below

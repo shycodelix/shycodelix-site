@@ -15,7 +15,7 @@ import ToolCodeLab from "./ToolCodeLab";
 import FileDrop from "./FileDrop";
 import EngineBadge, { EnginePanel } from "./EngineBadge";
 import { unlock } from "./achievementStore";
-import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, routePayload, searchTools } from "../lib/tools";
+import { GROUPS, TOOLS, WORKFLOWS, luckyTool, mediaType, panelLink, routePayload, searchTools } from "../lib/tools";
 import { isStringArray, readStoredJson, writeStoredJson } from "../lib/storage";
 
 /* ---------------------------------------------------------------------------
@@ -96,6 +96,17 @@ export default function Tools({ open, handoff }) {
     unlock("tools");
     setPanel(named);
   }, [handoff?.panel]);
+
+  // The address is the panel, not the moment: a panel that opens is a place a
+  // visitor can send, so it is written with `replaceState` rather than pushed
+  // as another history entry to press Back through. Escape and Back both land
+  // here, because both of them set the panel to null.
+  useEffect(() => {
+    try {
+      const { pathname, search, hash } = window.location;
+      history.replaceState(null, "", `${pathname}${panelLink(search, panel)}${hash}`);
+    } catch {}
+  }, [panel]);
 
   const items = useMemo(() => searchTools(TOOLS, query, group), [query, group]);
   const nameOf = (id) => TOOLS.find((tool) => tool.id === id)?.name || id;
