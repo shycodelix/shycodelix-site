@@ -444,6 +444,12 @@ const WALLPAPER_LABEL = { bliss: "Wall: hills", grid: "Wall: grid", midnight: "W
 const CRTS = ["soft", "hard", "off"];
 const CRT_LABEL = { soft: "CRT soft", hard: "CRT hard", off: "CRT off" };
 
+// The wallpaper's lean with the pointer has three depths, because a desktop
+// that drifts as the cursor moves is a look, not a law: the tray carries none,
+// some, full.
+const SWAYS = ["off", "subtle", "full"];
+const SWAY_LABEL = { off: "Sway: none", subtle: "Sway: some", full: "Sway: full" };
+
 // How big the OS sets its own text. One multiplier in the stylesheet, so this
 // switch reaches every reading size at once — the windows, the taskbar, the
 // games' readouts and the dialogs.
@@ -595,6 +601,9 @@ export default function Desktop() {
   const [typeSize, setTypeSize] = useState("md");
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
+  // The wallpaper's drift with the pointer: full is what the desk has always
+  // done, so the default keeps it, and the tray can take it down a step or off.
+  const [sway, setSway] = useState("full");
   const [cleared, setCleared] = useState("");
   const [trayOpen, setTrayOpen] = useState(false);
   const [time, setTime] = useState("");
@@ -686,6 +695,8 @@ export default function Desktop() {
       if (CRTS.includes(crtStored)) setCrt(crtStored);
       const typeStored = localStorage.getItem("shycodelix.type");
       if (TYPE_SIZES.includes(typeStored)) setTypeSize(typeStored);
+      const swayStored = localStorage.getItem("shycodelix.sway");
+      if (SWAYS.includes(swayStored)) setSway(swayStored);
       // The mute survives a reload like the wallpaper does: an OS that forgot
       // it was muted would chime at whoever opens it.
       if (localStorage.getItem("shycodelix.sound") === "on") setSound(true);
@@ -697,9 +708,10 @@ export default function Desktop() {
       localStorage.setItem("shycodelix.wallpaper", wallpaper);
       localStorage.setItem("shycodelix.crt", crt);
       localStorage.setItem("shycodelix.type", typeSize);
+      localStorage.setItem("shycodelix.sway", sway);
       localStorage.setItem("shycodelix.sound", sound ? "on" : "off");
     } catch {}
-  }, [wallpaper, crt, typeSize, sound]);
+  }, [wallpaper, crt, typeSize, sway, sound]);
 
   const beep = useCallback((f = 520) => {
     if (!sound) return;
@@ -1181,8 +1193,16 @@ export default function Desktop() {
 
   function parallax(e) {
     if (!wall.current) return;
-    const nx = (e.clientX / window.innerWidth - 0.5) * -16;
-    const ny = (e.clientY / window.innerHeight - 0.5) * -10;
+    // The tray's setting scales how far the wallpaper leans: full is what the
+    // desk has always done, some is a step down, and off resets the wall so a
+    // switched-off sway does not leave the last lean in place.
+    const depth = sway === "off" ? 0 : sway === "subtle" ? 0.4 : 1;
+    if (!depth) {
+      wall.current.style.transform = "";
+      return;
+    }
+    const nx = (e.clientX / window.innerWidth - 0.5) * -16 * depth;
+    const ny = (e.clientY / window.innerHeight - 0.5) * -10 * depth;
     wall.current.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
   }
 
@@ -1217,6 +1237,7 @@ export default function Desktop() {
       className={`desk ${entering ? "entering" : ""}`}
       data-pixel="8bit"
       data-crt={crt}
+      data-sway={sway}
       data-px-type={typeSize}
       data-god={god ? "on" : "off"}
       data-lenis-prevent
@@ -1508,6 +1529,17 @@ export default function Desktop() {
               title="Scanlines: soft, hard, off"
             >
               {CRT_LABEL[crt]}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSway((current) => SWAYS[(SWAYS.indexOf(current) + 1) % SWAYS.length]);
+                beep(480);
+              }}
+              aria-pressed={sway !== "full"}
+              title="The wallpaper's lean with the pointer: none, some, full"
+            >
+              {SWAY_LABEL[sway]}
             </button>
             <button
               type="button"

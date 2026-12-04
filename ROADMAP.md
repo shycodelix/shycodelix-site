@@ -9,12 +9,16 @@ that proves it. Nothing here adds a runtime npm dependency.
 0. **The stamp is older than its crate.** CI's build job failed on `6c499f5`
    with exactly the sentence this file warned about: the module was built from
    `291f70db…` and the crate is now `fb852dcb…`, because the push that removed
-   `image` carried `[skip ci]` and a skipped push starts no workflow. This
-   pass triggers the rebuild the honest way — a real doc update under
-   `crates/**` pushed without the skip, which starts the WASM workflow alone
-   (CI ignores a docs-only push by its own rule) so the artifact and the stamp
-   land before the next full run reads them. The lesson is now a rule: a crate
-   change never ships in a `[skip ci]` commit.
+   `image` carried `[skip ci]` and a skipped push starts no workflow. Two
+   attempts to start the rebuild from here: a real doc update under `crates/**`
+   pushed without the skip — which GitHub did not answer with a WASM run — and
+   this pass's change to `.github/workflows/wasm.yml` itself, which also makes
+   the workflow cheap to answer: `node scripts/check-wasm.mjs --fresh` skips
+   the four-minute build when the stamp already matches. The lesson stands: a
+   crate change never ships in a `[skip ci]` commit. If the workflow still does
+   not answer, the remaining starts are a manual dispatch of "WASM engine" or
+   merging Dependabot's open PR #3 (`actions/setup-node` 4 → 6, whose branch a
+   WASM run has already rebuilt) — both need the owner's hand.
 1. **The desk sweep's first run.** `scripts/contrast-audit.mjs --desk` is
    written: the same collector on a second root (`.desk[data-pixel="8bit"]`),
    opened on `?win=tools&tool=raster`, walked in the three CRT settings, and in
@@ -78,12 +82,19 @@ that proves it. Nothing here adds a runtime npm dependency.
     one reachable `role="status"` is cheap.
 18. **The lint covers the new scripts.** `eslint.config.js` matches every
     `**/*.mjs`; what is missing is a run that says so.
-19. **The desk's sway, with a setting.** The shell already sways its wallpaper
-    with the pointer (`components/Desktop.js`'s `parallax`); the PS1 framing
-    wants a user-facing intensity in the Display tray — none, subtle, full —
-    persisted the way the CRT setting is.
 
 ## Done in the passes this file records
+
+- The desk's sway has a setting: the Display tray cycles none, some and full
+  (`components/Desktop.js`), the wallpaper's lean scales with it — full is
+  what the desk has always done, so nobody's desktop changes under them — and
+  it survives a reload beside the CRT setting. `full` switching the drift off
+  resets the wall instead of leaving the last lean in place.
+- The WASM workflow can skip its own build: `scripts/check-wasm.mjs --fresh`
+  answers "does the stamp already match this crate" as an exit code, and
+  `.github/workflows/wasm.yml` gates the toolchain, the build, the optimiser
+  and the stamp behind it, so a workflow tweak no longer pays for a rebuild it
+  does not need.
 
 - The desk sweep is written: `scripts/contrast-audit.mjs --desk` walks the
   workbench's own text on a second root in the three CRT settings, and CI's

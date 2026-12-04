@@ -64,6 +64,19 @@ try {
   // A stamp that cannot be read is reported below, not thrown past the summary.
   stamp = { invalid: true };
 }
+
+// `--fresh` is the WASM workflow's early exit: "does the stamp already match
+// this crate", as an exit code, so a run can skip a rebuild of a module that
+// already matches. Nothing else reads it this way.
+if (process.argv.includes("--fresh")) {
+  const fresh = Boolean(stamp && !stamp.invalid && stamp.sources === hash);
+  console.log(
+    fresh
+      ? `wasm engine: the stamp already matches ${hash}`
+      : `wasm engine: stale — the stamp is ${stamp?.sources || "missing"}, the crate is ${hash}`,
+  );
+  process.exit(fresh ? 0 : 1);
+}
 // The budget is measured, not decreed: the workflow stamps the size it built
 // plus 10% headroom, and every later run holds the artifact to that number.
 const budgetKb = stamp?.budgetKb || BUDGET_KB;
