@@ -4,7 +4,7 @@
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
 - The workbench has a Rust + WebAssembly engine (`crates/shy-wasm-tools`), a module worker, a shared protocol and JS fallback (`public/tools/`), a client (`lib/wasm/client.js`) and the folder's own status: an engine panel, a progress strip, `R`, a `PC_SPECS.SYS` Engine row, a ShyBot line, and the ABI number kept in two places.
-- `RASTER.TXT` and `STUDIO.TXT` use the engine; `MEDIA.EXE` draws its waveform from `audio.peaks`; `PAGES.PDF` prints the parsed page count beside the declared one.
+- `RASTER.TXT` and `STUDIO.TXT` use the engine; `MEDIA.EXE` draws its waveform from `audio.peaks` and writes its mono WAV through `audio.wav`; `PAGES.PDF` prints the parsed page count beside the declared one; `PIXELS.EXE` measures its trim box through `image.trim` when a picture loads, and the engine panel times one 64 × 64 sample both ways.
 - Keep the JavaScript Next.js static-export stack, existing dependencies and editorial/8-bit identity. No runtime npm dependency, CMS or API key was added; the Rust crates are build-time only.
 - Manual visual, device and screen-reader QA remains for the user. Nothing was opened in a browser.
 
@@ -24,10 +24,10 @@
 
 ## Verification
 
-- The FreeMilk preview build succeeded from these files.
-- CI, by job and commit: lint, typecheck and `check:content` pass; `check:wasm` failed on a string my own script expected (`export default function` where wasm-bindgen writes `__wbg_init as default`), fixed in `8a3a512`; the Node suites failed on two of my test expectations and on the day arithmetic above, fixed in `05ee5ce` and `acd8dc0`.
-- The WASM engine job passed and committed `public/wasm` (310 kB + stamp) — so the crate compiles and its native tests pass on a runner, which is the only place they can.
-- Not verified: the run carrying the last fixes, anything that needs a browser (the worker transfer path, the progress strip, the engine panel, cancellation, the badge in the three CRT modes) and manual visual, device and screen-reader QA.
+- The FreeMilk preview build succeeded from these files after the last commit (`84f61bf`), so every touched module compiles and the export is produced.
+- CI, by commit: lint, typecheck, `check:content`, `check:wasm` and the nine Node suites pass as of `940615f`; the four browser jobs (Accessibility, Contrast, Motion contract, Workbench flows) were still running when that pass ended and have not been read for `84f61bf`.
+- The WASM engine job passed: `cargo test` ran natively on the crate, the 310 kB module was built, and `public/wasm` plus its source stamp were committed.
+- Not verified: anything that needs a browser — the worker's transfer path, the progress strip and Stop, the engine panel's sample and focus, the badge in the three CRT modes, the trim measured on load, the WAV from the engine — and manual visual, device and screen-reader QA. Nothing was opened in a browser.
 
 ## Scope
 
