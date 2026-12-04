@@ -85,8 +85,16 @@ try {
   // give it back: a focus that stays behind a full-screen overlay is a tab
   // order with a hole in it.
   const keys = await browser.newPage({ reducedMotion: "no-preference" });
+  const keyErrors = [];
+  keys.on("pageerror", (error) => keyErrors.push(error.message));
   await keys.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
   await keys.waitForTimeout(2400);
+  // A desktop that does not render is not a motion question, so it fails here
+  // with whatever the page said rather than as a locator timeout thirty
+  // seconds later, which says only that the button was missing.
+  const started = await keys.waitForSelector(".startbtn", { timeout: 10000 }).then(() => true).catch(() => false);
+  check("the desktop leaves the boot screen and its taskbar is there", started, `page errors: ${keyErrors.join(" | ") || "none"}`);
+  if (!started) throw new Error(`The desktop did not render: ${keyErrors.join(" | ") || "no page error"}`);
   // Focused, not clicked: a click on the Start button opens its menu, and the
   // question here is only whether the overlay hands the keyboard back to
   // whatever had it before.

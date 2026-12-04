@@ -190,6 +190,55 @@ try {
   assert.ok((await page.locator("#px-ascii-out").inputValue()).length > 0, "the image can be read as ASCII");
   await page.getByRole("button", { name: /Folders/ }).click();
 
+  // RASTER.TXT: the divider is the only place the source and the result meet,
+  // so it is dragged rather than trusted — the clip moves with it.
+  await page.locator("#tools-search").fill("dither");
+  await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "RASTER.TXT" }).click();
+  await page.locator("#wb-compare").waitFor();
+  assert.equal(await page.locator("#wb-compare").isDisabled(), true, "the divider waits for a picture");
+  await page.locator('.win[data-win="tools"] input[type="file"]').setInputFiles({ name: "pixel.png", mimeType: "image/png", buffer: png });
+  await page.waitForFunction(() => !document.querySelector("#wb-compare")?.disabled, undefined, { timeout: 20000 });
+  await page.locator("#wb-compare").fill("40");
+  const clip = await page.locator(".wb-compare canvas").nth(1).evaluate((element) => element.style.clipPath);
+  assert.match(clip, /inset\(0 60% 0 0\)/, `the divider moved the source (${clip})`);
+  await page.getByText(/Processed in \d+ms ·/).waitFor();
+
+  // The tab that names the window says where its work ran: appended to TOOLS,
+  // from the same event the badge in the folder reads.
+  await page.waitForFunction(
+    () => [...document.querySelectorAll(".task .tabs button")].some((button) => /^TOOLS · (Rust|JS)/.test(button.textContent.trim())),
+    undefined,
+    { timeout: 20000 }
+  );
+  await page.getByRole("button", { name: /Folders/ }).click();
+
+  // PAGES.PDF: the writer is the engine's, and the file it made is read back by
+  // the reader — a round trip through the bytes a visitor would download.
+  await page.locator("#tools-search").fill("pdf");
+  await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "PAGES.PDF" }).click();
+  await page.getByRole("button", { name: "Build the PDF" }).waitFor();
+  await page.locator('.win[data-win="tools"] input[type="file"]').setInputFiles([
+    { name: "first.png", mimeType: "image/png", buffer: png },
+    { name: "second.png", mimeType: "image/png", buffer: png },
+  ]);
+  await page.getByText(/2 pages added\./).waitFor();
+  const pdfDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Build the PDF" }).click();
+  const pdfButton = page.getByRole("button", { name: /^Download ·/ });
+  await pdfButton.waitFor({ timeout: 30000 });
+  await pdfButton.click();
+  const pdfDownload = await pdfDownloadPromise;
+  const pdfPath = await pdfDownload.path();
+  assert.ok(pdfPath, "the PDF download completed");
+  const built = await readFile(pdfPath);
+  assert.equal(built.toString("ascii", 0, 5), "%PDF-", "the download is a PDF");
+  assert.equal(built.toString("latin1").split("/Type /Page ").length - 1, 2, "one page a picture");
+  await page.getByRole("button", { name: /Folders/ }).click();
+  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "built.pdf", mimeType: "application/pdf", buffer: built });
+  await page.getByText("2 page objects found in built.pdf.").waitFor();
+  assert.equal(await page.locator(".wb-head b").innerText(), "PAGES.PDF", "the built file is opened by the same tool");
+  await page.getByRole("button", { name: /Folders/ }).click();
+
   await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "tone.wav", mimeType: "audio/wav", buffer: wavFile() });
   await page.getByText(/240 bars of 1\.00s/).waitFor();
   assert.equal(await page.locator(".wb-head b").innerText(), "MEDIA.EXE", "a dropped audio file opens the media lab");
@@ -241,9 +290,24 @@ try {
     return count;
   });
   assert.equal(outputAudioTracks, 0, "the muted export has no audio track");
+
+  // A link into the folder opens the panel it names, and the list afterwards is
+  // not a panel in the address.
+  await page.goto(`${base}/os/desktop/?win=tools&tool=raster`, { waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="tools"] .wb-head b').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('.win[data-win="tools"] .wb-head b').innerText(), "RASTER.TXT", "the link opens the panel it names");
+  await page.getByRole("button", { name: /Folders/ }).click();
+  await page.waitForFunction(() => !window.location.search.includes("tool="), undefined, { timeout: 10000 });
+
   await crossBrowserSmokeSuite();
   assert.deepEqual(pageErrors, [], `no uncaught browser errors: ${pageErrors.join("; ")}`);
-  console.log("Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, WAV trimming and muted video export.");
+  console.log("Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming and muted video export.");
+} catch (error) {
+  // A failure two hundred lines in is a step, not a cause: the page's own
+  // errors are what say why, and the log tail is the only part that is read.
+  console.error(`Workbench browser flows failed: ${error?.message || error}`);
+  console.error(`Page errors: ${pageErrors.join(" | ") || "none"}`);
+  throw error;
 } finally {
   await browser.close();
 }
