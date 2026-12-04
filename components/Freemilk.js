@@ -84,6 +84,13 @@ export default function Freemilk({ say }) {
 
     if (name === "help") {
       note("Commands: /bot <handle> · /rtk on|off · /pin auto|<lane> · /clear");
+      // /pin takes a lane id nobody can see until health resolves, so the ids
+      // are listed here once they are known rather than left to the select.
+      note(
+        lanes.length
+          ? `Lanes on this host: ${lanes.map((lane) => `${lane.id} (${lane.label})`).join(", ")}.`
+          : "This host reports no model lanes, so /pin has nothing to pin to.",
+      );
       return true;
     }
     if (name === "clear") {

@@ -2760,3 +2760,12 @@ html.has-cursor .px-cursor { display: none !important; }
 @media print {
   .desk[data-pixel="8bit"] .room-back { display: none; }
 }
+
+/* On a narrow desk the corner door and the corner chat tab meet in the middle:
+   320px of width cannot hold both side by side, so the room door climbs over
+   the chat tab instead of overlapping it. */
+@media (max-width: 420px) {
+  .desk[data-pixel="8bit"] .room-back {
+    bottom: calc(3.1rem + 10px + 52px + env(safe-area-inset-bottom, 0px));
+  }
+}
