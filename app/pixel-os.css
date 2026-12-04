@@ -1048,6 +1048,11 @@ html.has-cursor .px-cursor { display: none !important; }
   font-family: var(--font-micro), monospace;
   font-size: calc(0.82rem * var(--px-type));
 }
+/* The TOOLS tab names the window and the engine that answered it: a 9rem cap
+   turns "TOOLS · JS fallback" into "TOOLS · J…", which ellipses away the one
+   thing the tab was given to say. It gets the width its two halves need, and
+   the bar scrolls when there is no room rather than lying about the engine. */
+.desk[data-pixel="8bit"] .tabs button { max-width: 12rem; }
 .desk[data-pixel="8bit"] .tabs button { font-size: calc(0.8rem * var(--px-type)); }
 .desk[data-pixel="8bit"] .tray a,
 .desk[data-pixel="8bit"] .tray button,

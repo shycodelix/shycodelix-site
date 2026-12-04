@@ -36,10 +36,12 @@ that proves it. Nothing here adds a runtime npm dependency.
 7. **The recent list and the badge.** `components/Tools.js`'s recent list and
    the engine badge both write to `localStorage` and listen to one event; a check
    that neither drifts after a reload is the cheap one.
-8. **The address, confirmed.** `panelLink` writes the panel into the address
-   and the workbench flow asserts both ends: "← Folders" clears `tool=`, and a
-   reload keeps the panel the address names. The next run either passes it or
-   prints which of the two it found.
+8. **The tab's width, confirmed.** `app/pixel-os.css` gives the taskbar's tab
+   12rem instead of 9, because a 9rem cap turned "TOOLS · JS fallback" into
+   "TOOLS · J…" and the engine was the one thing the tab was given to say. A
+   360px pass of `scripts/workbench-browser.mjs` should check the tag is whole
+   and the bar scrolls instead of ellipsing; the next run either passes it or
+   prints what it measured.
 9. **Live check, run.** `npm run check:seo:live -- https://shy-jble.freemilk.app`
    now holds the deployed engine to the stamp's byte length and
    `application/wasm`. It is opt-in; run it after a deployment.
