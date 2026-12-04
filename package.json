@@ -16,7 +16,7 @@
     "check:export": "node scripts/check-export.mjs out",
     "check:a11y": "node scripts/a11y-audit.mjs",
     "check:seo:live": "node scripts/check-seo-live.mjs",
-    "check:content": "node scripts/check-content.mjs"
+    "check:content": "node scripts/check-content.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
     "verify": "npm run lint && npm run typecheck && npm run check:content && npm test && npm run build && npm run check:export",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
