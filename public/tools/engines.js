@@ -26,10 +26,8 @@ const BLIND = {
 
 const clampByte = (value) => (value < 0 ? 0 : value > 255 ? 255 : Math.round(value));
 
-export function pipeline(rgba, width, height, { block = 1, blind = 0, dither = 0 } = {}) {
-  const data = rgba instanceof Uint8ClampedArray ? rgba : new Uint8ClampedArray(rgba);
-  if (!width || !height || data.length < width * height * 4) return data;
-
+/** Block averaging and the colour-blindness matrices, without the dither. */
+function pipelineGeometry(data, width, height, { block = 1, blind = 0 } = {}) {
   const step = Math.max(1, Math.round(block));
   if (step > 1) {
     for (let y = 0; y < height; y += step) {
@@ -80,21 +78,20 @@ export function pipeline(rgba, width, height, { block = 1, blind = 0, dither = 0
       }
     }
   }
+}
 
-  if (dither === 1) {
-    for (let y = 0; y < height; y += 1) {
+/** The dither, over rows [y0, y1) of a grey plane the caller owns. */
+function ditherRows(data, width, height, mode, y0, y1, grey) {
+  if (mode === 1) {
+    for (let y = y0; y < y1; y += 1) {
       for (let x = 0; x < width; x += 1) {
         const i = (y * width + x) * 4;
         const threshold = BAYER[y % 4][x % 4] * 255;
         for (let c = 0; c < 3; c += 1) data[i + c] = data[i + c] > threshold ? 255 : 0;
       }
     }
-  } else if (dither === 2) {
-    const grey = new Float32Array(width * height);
-    for (let i = 0; i < width * height; i += 1) {
-      grey[i] = data[i * 4] * 0.2126 + data[i * 4 + 1] * 0.7152 + data[i * 4 + 2] * 0.0722;
-    }
-    for (let y = 0; y < height; y += 1) {
+  } else if (mode === 2) {
+    for (let y = y0; y < y1; y += 1) {
       for (let x = 0; x < width; x += 1) {
         const at = y * width + x;
         const old = grey[at];
@@ -112,6 +109,25 @@ export function pipeline(rgba, width, height, { block = 1, blind = 0, dither = 0
       }
     }
   }
+}
+
+function greyPlane(data, width, height) {
+  const grey = new Float32Array(width * height);
+  for (let i = 0; i < grey.length; i += 1) {
+    grey[i] = data[i * 4] * 0.2126 + data[i * 4 + 1] * 0.7152 + data[i * 4 + 2] * 0.0722;
+  }
+  return grey;
+}
+
+export function pipeline(rgba, width, height, settings = {}) {
+  const data = rgba instanceof Uint8ClampedArray ? rgba : new Uint8ClampedArray(rgba);
+  if (!width || !height || data.length < width * height * 4) return data;
+
+  const { dither = 0 } = settings;
+  pipelineGeometry(data, width, height, settings);
+  if (dither === 1 || dither === 2) {
+    ditherRows(data, width, height, dither, 0, height, dither === 2 ? greyPlane(data, width, height) : null);
+  }
 
   return data;
 }
@@ -128,14 +144,37 @@ export function pipelineStripeRows(height, { block = 1, dither = 0 } = {}) {
   return height > rows ? rows : 0;
 }
 
+/** How many rows one progress band of the error-diffusing dither gets. */
+export function pipelineBandRows(height) {
+  return height > 64 ? 64 : 0;
+}
+
 /** JS implementation of the worker's row stripes, also used to test parity. */
 export function pipelineProgress(rgba, width, height, settings = {}, onProgress = () => {}) {
   const data = rgba instanceof Uint8ClampedArray ? rgba : new Uint8ClampedArray(rgba);
   const rows = pipelineStripeRows(height, settings);
-  if (!rows) return pipeline(data, width, height, settings);
-  for (let y = 0; y < height; y += rows) {
-    const end = Math.min(height, y + rows);
-    pipeline(data.subarray(y * width * 4, end * width * 4), width, end - y, settings);
+  if (rows) {
+    for (let y = 0; y < height; y += rows) {
+      const end = Math.min(height, y + rows);
+      pipeline(data.subarray(y * width * 4, end * width * 4), width, end - y, settings);
+      onProgress(Math.round((end / height) * 100));
+    }
+    return data;
+  }
+  // Floyd–Steinberg's error crosses rows, so it cannot be striped without
+  // changing the picture. It is yielded band by band inside one call instead:
+  // the geometry runs first, the grey plane is computed once over the whole
+  // image, and the diffusion keeps its order — the bytes come out the same as
+  // one pass, and the bar can finally be honest about this dither.
+  const band = settings.dither === 2 && width && height && data.length >= width * height * 4
+    ? pipelineBandRows(height)
+    : 0;
+  if (!band) return pipeline(data, width, height, settings);
+  pipelineGeometry(data, width, height, settings);
+  const grey = greyPlane(data, width, height);
+  for (let y = 0; y < height; y += band) {
+    const end = Math.min(height, y + band);
+    ditherRows(data, width, height, 2, y, end, grey);
     onProgress(Math.round((end / height) * 100));
   }
   return data;

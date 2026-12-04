@@ -81,7 +81,14 @@ export default function ToolRaster({ onBack }) {
   // because this is the tool holding the file — and the only place that can
   // offer the retry, since a dead worker has to be thrown away to start again.
   useEffect(() => {
-    const update = (event) => setDegraded(event.detail?.engine === "main");
+    const update = (event) => {
+      setDegraded(event.detail?.engine === "main");
+      // reset() ends the run and clears the client's record; the engine
+      // panel's "Last task" line follows it, so this tool's own timing must
+      // not survive it either — that was the one reading left claiming a run
+      // was still done.
+      if (event.detail?.engine === "unknown" && !event.detail?.last) setEngineNote("");
+    };
     window.addEventListener("shy:engine", update);
     setDegraded(engineState().engine === "main");
     return () => window.removeEventListener("shy:engine", update);

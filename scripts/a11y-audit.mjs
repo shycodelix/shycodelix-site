@@ -186,18 +186,16 @@ for (const [path, name] of ROUTES) {
   }
 }
 
-// The folder of tools is a window inside the desktop, and the desktop opens it
-// from an icon rather than a route. Audit it at the same widths as its host.
+// The folder of tools is a window inside the desktop, and a link opens it by
+// name now, so the audit arrives the way a link does — `?win=tools` — instead
+// of hunting for an icon whose text the desk may not have rendered.
 for (const viewport of VIEWPORTS) {
   const where = `the TOOLS window at ${viewport.width}×${viewport.height}`;
-  console.log(`\n${where} (/os/desktop/)`);
+  console.log(`\n${where} (/os/desktop/?win=tools)`);
   await page.setViewportSize(viewport);
-  await page.goto(`${BASE}/os/desktop/`, { waitUntil: "load", timeout: 45000 });
+  await page.goto(`${BASE}/os/desktop/?win=tools`, { waitUntil: "load", timeout: 45000 });
   await page.waitForTimeout(2100);
-  const icon = page.locator("button, a").filter({ hasText: /^\s*TOOLS\s*$/i }).first();
-  if (await icon.count()) {
-    await icon.click({ force: true }).catch(() => {});
-    await page.waitForTimeout(900);
+  if (await page.locator('.win[data-win="tools"]').count()) {
     await audit(where);
     await checkReflow(where);
   } else {
@@ -205,7 +203,31 @@ for (const viewport of VIEWPORTS) {
       where,
       id: "surface-not-audited",
       impact: "serious",
-      help: "The desktop did not expose the TOOLS window for the accessibility audit.",
+      help: "The desktop did not open the TOOLS window from ?win=tools for the accessibility audit.",
+      helpUrl: "",
+      nodes: [],
+      count: 0,
+    });
+  }
+}
+
+// RASTER.TXT is the surface with chrome of its own — a divider, a Stop button
+// and a progress strip — so it is audited on its own at the narrowest width.
+{
+  const where = "RASTER.TXT at 320×800";
+  console.log(`\n${where} (/os/desktop/?win=tools&tool=raster)`);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`${BASE}/os/desktop/?win=tools&tool=raster`, { waitUntil: "load", timeout: 45000 });
+  await page.waitForTimeout(2100);
+  if (await page.locator('.win[data-win="tools"]').count()) {
+    await audit(where);
+    await checkReflow(where);
+  } else {
+    failures.push({
+      where,
+      id: "surface-not-audited",
+      impact: "serious",
+      help: "The desktop did not open RASTER.TXT from the deep link for the accessibility audit.",
       helpUrl: "",
       nodes: [],
       count: 0,

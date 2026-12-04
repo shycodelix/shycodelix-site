@@ -182,11 +182,18 @@ function BinBody({ bins = [], restore, emptyBin }) {
       <p>Contents:</p>
       {bins.length ? (
         <ul className="plain">
-          {bins.map((id) => (
-            <li key={id}>
-              <b>{DEFS[id]?.title || id}</b>
-              <button type="button" className="btn" onClick={() => restore(id)}>Restore</button>
-            </li>
+          {bins.map((entry) => (
+            entry.kind === "task" ? (
+              <li key={`task-${entry.op}-${entry.at}`}>
+                <b>A stopped run · {entry.op}</b>
+                <button type="button" className="btn" onClick={() => restore(entry)}>Reopen the tool</button>
+              </li>
+            ) : (
+              <li key={entry.id}>
+                <b>{DEFS[entry.id]?.title || entry.id}</b>
+                <button type="button" className="btn" onClick={() => restore(entry)}>Restore</button>
+              </li>
+            )
           ))}
         </ul>
       ) : (
@@ -377,6 +384,20 @@ const DEFS = {
   lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: BusyBody },
   readme: { title: "README.TXT", icon: "doc", w: 480, body: ReadmeBody },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: TaskManagerBody },
+};
+
+// The tool window each operation belongs to, so the bin can put a stopped run
+// back where it happened.
+const OP_PANEL = {
+  "image.pipeline": "raster",
+  "image.trim": "imagelab",
+  "image.palette": "raster",
+  "text.diff": "studio",
+  "audio.peaks": "medialab",
+  "audio.wav": "medialab",
+  "audio.vtt": "medialab",
+  "pdf.pages": "pdflab",
+  "pdf.images": "pdflab",
 };
 
 function TaskManagerBody({ close, wins = [] }) {
@@ -600,9 +621,10 @@ export default function Desktop() {
   // Two overlays, not windows: the boss key and a screen saver cover the desk.
   const [boss, setBoss] = useState(false);
   const [saver, setSaver] = useState(null);
-  // Windows that were closed, newest last: the bin is the only list on the
-  // desktop that a visitor can undo, because a close is the only thing they
-  // will regret.
+  // The bin's entries: a closed window (undoable by reopening it) and a run the
+  // ceiling or the visitor stopped (undoable by landing back on the tool). A
+  // task's work is not kept — the engine's buffers are gone — but the place it
+  // happened is one click away.
   const [bin, setBin] = useState([]);
   const z = useRef(10);
   const drag = useRef(null);
@@ -636,14 +658,6 @@ export default function Desktop() {
     setWins(saved);
     try { sessionStorage.setItem("welcomed", "1"); } catch {}
   }, []);
-
-  // A link into the folder is a request, and it wins over the layout that was
-  // saved: `?win=tools&tool=raster` opens TOOLS/ on that panel. Anything the
-  // folder does not have opens nothing, so the desk is where it was.
-  useEffect(() => {
-    const panel = panelFrom(window.location.search);
-    if (panel) open("tools", { panel, token: 0 });
-  }, [open]);
 
   // Write the layout back on every change, after the drag or focus churn settles.
   useEffect(() => {
@@ -738,11 +752,21 @@ export default function Desktop() {
     });
   }, [beep]);
 
+  // A link into the folder is a request, and it wins over the layout that was
+  // saved: `?win=tools&tool=raster` opens TOOLS/ on that panel. Anything the
+  // folder does not have opens nothing, so the desk is where it was. It sits
+  // after `open` on purpose: a hook that names a `const` declared later in this
+  // body reads it in its temporal dead zone, and the desk never rendered at all.
+  useEffect(() => {
+    const panel = panelFrom(window.location.search);
+    if (panel) open("tools", { panel, token: 0 });
+  }, [open]);
+
   const close = useCallback((id) => {
     beep(330);
     // A close is the one thing a visitor can undo, so it is the one thing the
     // bin keeps: the bin itself is not collected, or it would eat the bin.
-    setBin((list) => (id === "bin" || list.includes(id) ? list : [...list, id]));
+    setBin((list) => (id === "bin" || list.some((entry) => entry.kind === "win" && entry.id === id) ? list : [...list, { kind: "win", id }]));
     patch(id, { out: true });
     setTimeout(() => {
       setWins((ws) => ws.filter((w) => w.id !== id));
@@ -752,13 +776,6 @@ export default function Desktop() {
       else if (lastTrigger.current && lastTrigger.current.isConnected) { lastTrigger.current.focus({ preventScroll: true }); lastTrigger.current = null; }
     }, 140);
   }, [beep, patch]);
-
-  // Restoring is the same thing as opening it again: the window was closed a
-  // moment ago, and the bin should not be a second window manager.
-  const restore = useCallback((id) => {
-    setBin((list) => list.filter((item) => item !== id));
-    open(id);
-  }, [open]);
 
   const focus = useCallback((id) => patch(id, { z: ++z.current }), [patch]);
 
@@ -817,6 +834,38 @@ export default function Desktop() {
     say("Bin emptied. The thumbnails escaped after all.");
     beep(220);
   }, [say, beep]);
+
+  // Restoring is the same thing as opening it again: the window was closed a
+  // moment ago, and the bin should not be a second window manager. A stopped
+  // run reopens the tool the run belonged to, on the panel that owns the op.
+  // It lives below `say`, because a dependency array is read where it is
+  // written, and `say` is not visible above this line.
+  const restore = useCallback((entry) => {
+    setBin((list) => list.filter((item) => item !== entry));
+    if (entry?.kind === "task") {
+      open("tools", { panel: OP_PANEL[entry.op] || null, token: 0 });
+      say("The stopped run is not kept; the tool is back open.");
+      return;
+    }
+    open(entry?.id ?? entry);
+  }, [open, say]);
+
+  // A run the ceiling or the visitor stopped is the one thing that had no
+  // undo: it lands in the bin as an entry that reopens the tool it ran in.
+  useEffect(() => {
+    const stopped = (event) => {
+      const op = event.detail?.op;
+      if (!op) return;
+      setBin((list) => [...list, { kind: "task", op, at: Date.now() }]);
+      say("A stopped run is in the Recycle Bin.");
+    };
+    window.addEventListener("shy:task-stopped", stopped);
+    window.addEventListener("shy:task-timeout", stopped);
+    return () => {
+      window.removeEventListener("shy:task-stopped", stopped);
+      window.removeEventListener("shy:task-timeout", stopped);
+    };
+  }, [say]);
 
   const party = useCallback(() => {
     const cols = ["#FF7A1A", "#CFE0F7", "#D9CFF7", "#D2AE37"];

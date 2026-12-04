@@ -78,6 +78,16 @@ const collect = () =>
       const cls = String(el.className || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".");
       return el.tagName.toLowerCase() + (cls ? "." + cls : "");
     };
+    // Where a merged row came from: the same selector and text can appear in
+    // two sections, and the dedupe keeps the first, so the tail list has to
+    // name the ancestors or a "span" cannot be traced to its band.
+    const chainOf = (el) => {
+      const parts = [];
+      for (let n = el.parentElement; n && n !== document.body && parts.length < 4; n = n.parentElement) {
+        parts.push(describe(n));
+      }
+      return parts.join(" < ");
+    };
 
     for (const el of root.querySelectorAll("*")) {
       const own = Array.from(el.childNodes)
@@ -150,6 +160,7 @@ const collect = () =>
       rows.push({
         sel: describe(el),
         parent: describe(el.parentElement || el),
+        chain: chainOf(el),
         text: own.replace(/\s+/g, " ").slice(0, 26),
         fg: cs.color,
         fgRgb: fg,
@@ -274,6 +285,14 @@ for (const theme of THEMES) {
       return {
         sel: node.tagName.toLowerCase() + (node.className ? "." + String(node.className).trim().split(/\s+/).slice(0, 2).join(".") : ""),
         text: (node.textContent || "").replace(/\s+/g, " ").trim().slice(0, 26),
+        chain: (() => {
+          const parts = [];
+          for (let n = node.parentElement; n && n !== document.body && parts.length < 4; n = n.parentElement) {
+            const cls = String(n.className || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".");
+            parts.push(n.tagName.toLowerCase() + (cls ? "." + cls : ""));
+          }
+          return parts.join(" < ");
+        })(),
         fg: cs.color, fgRgb: nums(cs.color).slice(0, 3), bg, opacity: +op.toFixed(3),
         size: parseFloat(cs.fontSize), weight: +cs.fontWeight, hover: true,
       };
@@ -312,7 +331,7 @@ if (failures.length) {
     .sort((a, b) => b.cr - a.cr);
   const shown = unique.slice(-40);
   if (unique.length > shown.length) console.log(`  (${unique.length - shown.length} better failures above the cut)`);
-  for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}"`);
+  for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}" fg ${f.fgRgb.join(",")} bg ${f.bg.map((v) => Math.round(v)).join(",")}${f.chain ? ` in ${f.chain}` : ""}`);
 }
 await browser.close();
 process.exit(failures.length ? 1 : 0);

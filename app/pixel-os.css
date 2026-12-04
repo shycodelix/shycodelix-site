@@ -2179,6 +2179,22 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .wb-progress span { font-family: var(--font-micro), monospace; font-size: calc(0.72rem * var(--px-type)); letter-spacing: 0.04em; }
 @keyframes wb-progress-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* Doubled root text must not push the desk off a 320px phone (the
+   accessibility audit's 200% reflow check): a window never grows past the
+   screen, its title wraps instead of shoving the buttons out, and the
+   taskbar's sections shrink instead of pushing the bar wide. */
+.desk[data-pixel="8bit"] .win { max-width: 100%; }
+.desk[data-pixel="8bit"] .wbar span { overflow-wrap: anywhere; white-space: normal; }
+.desk[data-pixel="8bit"] .task { min-width: 0; }
+.desk[data-pixel="8bit"] .task .tabs,
+.desk[data-pixel="8bit"] .task .tray { min-width: 0; }
+
+/* The diff's side-by-side reading: the same rows, paired into two columns,
+   with the empty side transparent rather than a coloured gap. */
+.desk[data-pixel="8bit"] .wb-diff-cols { display: grid; }
+.desk[data-pixel="8bit"] .wb-diff-pair { display: grid; grid-template-columns: 1fr 1fr; }
+.desk[data-pixel="8bit"] .wb-diff-line.wb-gap { color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .wb-progress i:not([style])::before { width: 100%; animation: none; }
 }

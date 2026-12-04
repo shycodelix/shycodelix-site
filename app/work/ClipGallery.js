@@ -106,8 +106,12 @@ export default function ClipGallery({ clips, label = "Clips" }) {
                 lastTrigger.current = e.currentTarget;
                 setIndex(i);
               }}
-              aria-label={`Play ${c.title}, ${c.month}`}
             >
+              {/* The name is the content plus a spoken "Play": an aria-label
+                  that paraphrases the visible text fails the one axe rule that
+                  checks the two agree, and a screen reader already reads the
+                  title and the month from the card. */}
+              <span className="sr-only">Play </span>
               <span className="cs-clip-shot">
                 <img src={c.poster || poster(c.id)} alt="" loading="lazy" width="270" height="480" />
                 <span className="cs-clip-play" aria-hidden="true" />

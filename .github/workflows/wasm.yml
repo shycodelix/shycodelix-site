@@ -49,6 +49,22 @@ jobs:
           # wasm-pack also writes a package.json, a .gitignore and a README into
           # the out dir. The page needs the glue and the module, not a package.
           rm -f public/wasm/package.json public/wasm/.gitignore public/wasm/README.md
+      # The bundled binaryen that ships with wasm-pack's toolchain predates bulk
+      # memory, so wasm-opt is pinned instead: version_123, verified by SHA-256,
+      # and asked for the same features the module was built with. A flag the
+      # module does not use fails here, on a runner, not silently on a page.
+      - name: Install Binaryen (pinned version_123)
+        run: |
+          curl -fsSL -o binaryen.tar.gz https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-linux.tar.gz
+          echo "e959f2170af4c20c552e9de3a0253704d6a9d2766e8fdb88e4d6ac4bae9388fe  binaryen.tar.gz" | sha256sum -c -
+          tar -xzf binaryen.tar.gz
+          echo "$PWD/binaryen-version_123/bin" >> "$GITHUB_PATH"
+      - name: Optimise the module
+        run: |
+          wasm-opt public/wasm/shy_wasm_tools_bg.wasm \
+            --enable-bulk-memory --enable-nontrapping-float-to-int \
+            --enable-sign-ext --enable-mutable-globals -O3 \
+            -o public/wasm/shy_wasm_tools_bg.wasm
       - name: Stamp the artifact
         run: node scripts/check-wasm.mjs --stamp
       - name: Report the size

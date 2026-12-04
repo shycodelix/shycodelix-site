@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 const caseStudyOrder = ["red-bull-wings-cup", "pubg-mobile", "lilith", "ti11", "shycodelix-site", "vcl-ph", "avante"];
 
 const input = process.argv[2];
@@ -212,6 +214,35 @@ if (sitemapResponse) {
     const urls = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, value]) => value.trim()));
     for (const [path] of routes) {
       if (!urls.has(new URL(path, base).href)) fail("sitemap.xml", `missing ${new URL(path, base).href}`);
+    }
+  }
+}
+
+// The engine is part of the deployment — the workbench answers from it — so the
+// live host has to serve the module this repository committed: same length, the
+// WebAssembly magic, and the content type the browser compiles.
+let engineBytes = 0;
+try {
+  engineBytes = Number(JSON.parse(readFileSync(new URL("../public/wasm/build.json", import.meta.url), "utf8")).bytes) || 0;
+} catch {}
+
+const engineWhere = "/wasm/shy_wasm_tools_bg.wasm";
+const engineResponse = await get(new URL(engineWhere, base), engineWhere);
+if (engineResponse) {
+  if (!engineResponse.ok) fail(engineWhere, `HTTP ${engineResponse.status}`);
+  else {
+    if (!(engineResponse.headers.get("content-type") || "").includes("application/wasm")) {
+      fail(engineWhere, "not served as application/wasm");
+    }
+    const engineResult = await readBytes(engineResponse, 10 * 1024 * 1024);
+    if (engineResult.error) fail(engineWhere, engineResult.error);
+    else {
+      const engine = engineResult.bytes;
+      const magic = [0x00, 0x61, 0x73, 0x6d];
+      if (engine.length < 8 || magic.some((byte, i) => engine[i] !== byte)) fail(engineWhere, "not a WebAssembly binary");
+      if (engineBytes > 0 && engine.length !== engineBytes) {
+        fail(engineWhere, `${engine.length} bytes deployed against ${engineBytes} committed`);
+      }
     }
   }
 }

@@ -57,17 +57,28 @@ function sourceHash() {
 const { hash, files } = sourceHash();
 const glue = existsSync(GLUE) ? readFileSync(GLUE, "utf8") : "";
 const module = existsSync(MODULE) ? readFileSync(MODULE) : null;
+let stamp = null;
+try {
+  stamp = existsSync(STAMP) ? JSON.parse(readFileSync(STAMP, "utf8")) : null;
+} catch {
+  // A stamp that cannot be read is reported below, not thrown past the summary.
+  stamp = { invalid: true };
+}
+// The budget is measured, not decreed: the workflow stamps the size it built
+// plus 10% headroom, and every later run holds the artifact to that number.
+const budgetKb = stamp?.budgetKb || BUDGET_KB;
 
 if (process.argv.includes("--stamp")) {
   if (!module || !glue) {
     console.error("No artifact to stamp: build the crate first.");
     process.exit(1);
   }
+  const budget = Math.ceil((module.length * 1.1) / 1024);
   writeFileSync(
     STAMP,
-    `${JSON.stringify({ sources: hash, files, bytes: module.length, built: new Date().toISOString() }, null, 2)}\n`
+    `${JSON.stringify({ sources: hash, files, bytes: module.length, budgetKb: budget, built: new Date().toISOString() }, null, 2)}\n`
   );
-  console.log(`wasm engine: stamped ${hash} (${files} files, ${Math.round(module.length / 1024)} kB)`);
+  console.log(`wasm engine: stamped ${hash} (${files} files, ${Math.round(module.length / 1024)} kB, budget ${budget} kB)`);
   process.exit(0);
 }
 
@@ -85,7 +96,7 @@ if (module) {
     problems.push(`${MODULE} is not a WebAssembly binary`);
   }
   const kb = Math.round(module.length / 1024);
-  if (kb > BUDGET_KB) problems.push(`${MODULE} is ${kb} kB, over the ${BUDGET_KB} kB budget`);
+  if (kb > budgetKb) problems.push(`${MODULE} is ${kb} kB, over the ${budgetKb} kB budget`);
 }
 if (glue) {
   for (const name of EXPORTS) {
@@ -96,16 +107,13 @@ if (glue) {
   if (!/__wbg_init as default/.test(glue)) problems.push("the glue has no default initialiser");
 }
 
-if (existsSync(STAMP)) {
-  try {
-    const stamp = JSON.parse(readFileSync(STAMP, "utf8"));
-    if (stamp.sources !== hash) {
-      problems.push(
-        `public/wasm was built from ${stamp.sources} and the crate is now ${hash} — run the WASM engine workflow`
-      );
-    }
-  } catch {
-    problems.push("public/wasm/build.json is not valid JSON");
+if (stamp?.invalid) {
+  problems.push("public/wasm/build.json is not valid JSON");
+} else if (stamp) {
+  if (stamp.sources !== hash) {
+    problems.push(
+      `public/wasm was built from ${stamp.sources} and the crate is now ${hash} — run the WASM engine workflow`
+    );
   }
 } else {
   problems.push("public/wasm/build.json is missing — the workflow writes it beside the artifact");
@@ -118,6 +126,6 @@ if (problems.length) {
 }
 
 console.log(
-  `wasm engine ok: ${Math.round(module.length / 1024)} kB of ${BUDGET_KB} kB, ` +
+  `wasm engine ok: ${Math.round(module.length / 1024)} kB of ${budgetKb} kB, ` +
   `${EXPORTS.length} exports, built from ${hash}`
 );

@@ -224,3 +224,28 @@ test("every panel a tool promises is one the workbench can mount", () => {
     assert.ok(TOOLS.some((tool) => tool.id === id && tool.panel), `${id} is in the registry`);
   }
 });
+
+
+import { pipeline, pipelineProgress } from "../public/tools/engines.js";
+
+test("the banded Floyd–Steinberg answers byte for byte like one pass", () => {
+  // 37 × 71: taller than one 64-row band, so the banded pass really is two
+  // bands, and the width is one nothing in the maths treats specially.
+  const width = 37;
+  const height = 71;
+  const make = () => {
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < rgba.length; i += 4) {
+      rgba[i] = (i * 3) % 256;
+      rgba[i + 1] = (i * 7) % 256;
+      rgba[i + 2] = (i * 13) % 256;
+      rgba[i + 3] = 255;
+    }
+    return rgba;
+  };
+  const one = pipeline(make(), width, height, { dither: 2 });
+  let reported = 0;
+  const banded = pipelineProgress(make(), width, height, { dither: 2 }, (value) => { reported = value; });
+  assert.deepEqual([...banded], [...one], "the banded dither changed a pixel");
+  assert.equal(reported, 100, "the banded dither never reported completion");
+});

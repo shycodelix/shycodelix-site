@@ -43,6 +43,9 @@ export default function ToolImageLab({ onBack, initialPayload }) {
   const [ascii, setAscii] = useState("");
   const [asciiWidth, setAsciiWidth] = useState("96");
   const [note, setNote] = useState("");
+  // Which read produced the trim box: the engine's, this thread's own, or none
+  // yet — a visitor pressing Trim at once should know which one answered.
+  const [trimSource, setTrimSource] = useState(null);
 
   const image = useRef(null);
   const trimBox = useRef(null);
@@ -82,6 +85,7 @@ export default function ToolImageLab({ onBack, initialPayload }) {
       // Trim is immediate. The engine counts the alpha off the main thread; the
       // local read is the fallback and finds the same box.
       trimBox.current = null;
+      setTrimSource(null);
       const probe = document.createElement("canvas");
       probe.width = element.naturalWidth;
       probe.height = element.naturalHeight;
@@ -95,9 +99,10 @@ export default function ToolImageLab({ onBack, initialPayload }) {
           trimBox.current = found.box?.length === 4
             ? { x: found.box[0], y: found.box[1], width: found.box[2], height: found.box[3] }
             : local;
+          setTrimSource(found.box?.length === 4 ? "engine" : "local");
         })
         .catch(() => {
-          if (image.current === element) trimBox.current = local;
+          if (image.current === element) { trimBox.current = local; setTrimSource("local"); }
         });
     };
     element.onerror = () => setNote("The browser cannot decode that file.");
@@ -362,6 +367,13 @@ export default function ToolImageLab({ onBack, initialPayload }) {
           <p className="wb-note">
             The trim reads the alpha channel to find the box the picture actually lives in, then
             draws only that. A JPEG has no alpha, so it is its own box and trims to itself.
+          </p>
+          <p className="wb-note" role="status">
+            {trimSource === "engine"
+              ? "The box was measured by the engine."
+              : trimSource === "local"
+                ? "The engine did not answer, so the box came from this thread's own read."
+                : "The box is still being measured; the first trim uses the local read."}
           </p>
         </>
       )}

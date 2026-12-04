@@ -579,7 +579,10 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .lb-cta b { font-size: 0.95rem; }
 .lb-cta span { font-size: 0.78rem; color: var(--dusk); }
 .lb-lab { font-family: var(--font-micro), monospace; font-size: 0.68rem; color: var(--dusk); margin-top: 0.3rem; }
-.lb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.lb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+/* Doubled root text must not push the card off a 320px phone: the buttons'
+   labels and the footer's one unbreakable address are allowed to break. */
+.lb-grid .lb-btn, .lb-foot a { overflow-wrap: anywhere; }
 .lb-btn { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.6rem 0.5rem; font: 700 0.9rem var(--font-body), sans-serif; color: var(--ink); background: linear-gradient(#FFFDF8, #E9E5D6); border: 1px solid var(--xp-edge); border-radius: 4px; box-shadow: inset 1px 1px 0 #fff; text-decoration: none; }
 .lb-btn:hover { filter: brightness(1.04); }
 .lb-btn.live { background: linear-gradient(#FFA45C, #EE6A0B); border-color: #B34B00; }

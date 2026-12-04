@@ -7,7 +7,14 @@ const browser = await chromium.launch({ headless: true, args: ["--autoplay-polic
 const context = await browser.newContext({ reducedMotion: "reduce", acceptDownloads: true });
 const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
 const pageErrors = [];
+const pageConsole = [];
 page.on("pageerror", (error) => pageErrors.push(error.message));
+page.on("console", (message) => {
+  // A boundary-swallowed crash is invisible to pageerror alone: React logs the
+  // thrown error through console.error in some paths, and a tool's own failure
+  // sentence may be the only thing the window printed.
+  if (message.type() === "error") pageConsole.push(message.text());
+});
 
 function wavFile() {
   const rate = 8000;
@@ -307,6 +314,7 @@ try {
   // errors are what say why, and the log tail is the only part that is read.
   console.error(`Workbench browser flows failed: ${error?.message || error}`);
   console.error(`Page errors: ${pageErrors.join(" | ") || "none"}`);
+  console.error(`Console errors: ${pageConsole.join(" | ") || "none"}`);
   throw error;
 } finally {
   await browser.close();
