@@ -203,7 +203,7 @@ export default function Nav() {
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
       if (event.key === "r" || event.key === "R") {
         event.preventDefault();
-        router.push("/os/");
+        router.push("/os/?mode=room");
         return;
       }
       const step = event.key === "]" ? 1 : event.key === "[" ? -1 : 0;
@@ -268,7 +268,7 @@ export default function Nav() {
           >
             <kbd aria-hidden="true">⌘</kbd>K
           </button>
-          <Link className="rd-rail-room" href="/os/" prefetch={false} title="Enter the 3D room — press R">
+          <Link className="rd-rail-room" href="/os/?mode=room" prefetch={false} title="Enter the 3D room — press R">
             Enter 3D room
             <kbd className="rd-rail-room-key" aria-hidden="true">R</kbd>
           </Link>
