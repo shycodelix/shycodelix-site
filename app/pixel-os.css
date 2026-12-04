@@ -2198,6 +2198,19 @@ html.has-cursor .px-cursor { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .wb-progress i:not([style])::before { width: 100%; animation: none; }
 }
+/* STUDIO.TXT's side-by-side diff pairs the before and after lines. On a
+   thumb-width window two columns are one word wide each, so the pair stacks:
+   the after line under the before line is still a comparison, and two broken
+   columns are not. The added line keeps its own edge when it stacks, because
+   the only other thing saying "added" is the glyph. */
+.wb-diff-cols { display: grid; gap: 0.3rem; }
+.wb-diff-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.3rem; align-items: start; }
+.wb-diff-pair .wb-diff-line { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 34rem) {
+  .wb-diff-pair { grid-template-columns: minmax(0, 1fr); }
+  .wb-diff-pair .wb-add { border-left: 3px solid #0d5427; }
+  .wb-diff-pair .wb-del { border-left: 3px solid #7a1c12; }
+}
 .wb-table { width: 100%; border-collapse: collapse; font-size: calc(0.78rem * var(--px-type)); }
 .wb-table th, .wb-table td { padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--px-line); text-align: left; }
 .wb-table thead th { font-family: var(--font-micro), monospace; font-size: calc(0.7rem * var(--px-type)); letter-spacing: 0.04em; }

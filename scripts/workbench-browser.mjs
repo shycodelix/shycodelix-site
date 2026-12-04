@@ -329,6 +329,24 @@ try {
   });
   assert.ok(sideways <= 1, `the folder does not scroll sideways on a thumb (${sideways}px)`);
 
+  // STUDIO.TXT's side-by-side diff on the same thumb: two columns of one word
+  // each is not a comparison, so the pair has to stack into one column. The
+  // computed track count is what says which of the two it is.
+  await page.goto(`${base}/os/desktop/?win=tools&tool=studio`, { waitUntil: "domcontentloaded" });
+  await page.locator(".win[data-win='tools'] #wb-left").waitFor({ timeout: 20000 });
+  await page.locator("#wb-left").fill("one\ntwo");
+  await page.locator("#wb-right").fill("one\nTWO");
+  await page.getByRole("button", { name: "Side by side" }).click();
+  const tracks = () =>
+    page.evaluate(() => {
+      const el = document.querySelector(".wb-diff-pair");
+      if (!el) return -1;
+      return getComputedStyle(el).gridTemplateColumns.split(" ").length;
+    });
+  assert.equal(await tracks(), 1, "a paired diff stacks into one column on a thumb");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  assert.equal(await tracks(), 2, "a paired diff is two columns on a desk");
+
   await crossBrowserSmokeSuite();
   assert.deepEqual(pageErrors, [], `no uncaught browser errors: ${pageErrors.join("; ")}`);
   console.log("Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming and muted video export.");

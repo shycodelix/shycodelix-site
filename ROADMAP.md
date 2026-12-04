@@ -20,12 +20,15 @@ that proves it. Nothing here adds a runtime npm dependency.
    the desktop's windows, titles and taskbar at doubled root text. The next
    Accessibility run either passes the two 200% checks or prints a width to
    chase.
-4. **The clip names.** The clip buttons lost their paraphrasing `aria-label`
-   for a spoken "Play " prefix (`app/work/ClipGallery.js`); the next run should
-   clear `label-content-name-mismatch` on every case study with clips.
-5. **The diff at 320px.** `STUDIO.TXT`'s side-by-side toggle pairs the
-   engine's rows into two columns; on a thumb-width window two columns are one
-   word wide. A `320px` pass should check it wraps to one column instead.
+4. **The clip names, confirmed.** `app/work/ClipGallery.js` carries a
+   `sr-only` "Play " before each title, so the accessible name is the visible
+   text plus a spoken verb rather than a paraphrase of it; the next a11y run
+   either clears `label-content-name-mismatch` on every case study with clips or
+   prints the clip that still fails.
+5. **The Studio pair, confirmed.** `app/pixel-os.css` stacks the diff's pair
+   below 34rem and keeps the added and removed edges when it stacks;
+   `scripts/workbench-browser.mjs` asserts one computed track on a thumb and two
+   on a desk. The next run either passes it or prints the tracks it counted.
 6. **A stopped run's cost.** `EnginePanel`'s `Last task` is the last run that
    finished; after `reset()` it is cleared, but Stop does not clear it. A check
    that a stopped run does not leave its time behind would make "a stopped run
@@ -77,6 +80,11 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
+- STUDIO.TXT's side-by-side diff pairs the before and after lines, and below
+  34rem the pair stacks into one column with the added and removed edges kept
+  (`app/pixel-os.css`). `scripts/workbench-browser.mjs` opens the tool through
+  the deep link on a 320px page, toggles the pair and counts the computed grid
+  tracks: one on a thumb, two on a desk.
 - The reader's hovered links: `app/v2-reader.css` gives `.rd-link:hover` the
   sheet's ink and leaves the accent on the underline, because the accent ink
   read at 2.07:1 on the hero's warm wash and 1.73:1 in sepia.
