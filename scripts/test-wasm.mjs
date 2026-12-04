@@ -230,7 +230,8 @@ test("the client runs a request on this thread when there is no worker", async (
   assert.deepEqual([...out.rgba], [...source]);
   assert.equal(out.engine, "main", "with no worker the page's own thread answers");
   assert.equal(typeof out.ms, "number");
-  assert.equal(client.engineState().last?.op, "image.pipeline");  await assert.rejects(() => client.run("image.magic", {}), /Unknown tool operation/);
+  assert.equal(client.engineState().last?.op, "image.pipeline");
+  await assert.rejects(() => client.run("image.magic", {}), /Unknown tool operation/);
 });
 
 test("the JavaScript path declines to write a PDF rather than guess one", () => {

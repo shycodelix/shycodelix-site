@@ -84,24 +84,26 @@ pub fn images_to_pdf(
         let page = 3 + index * 3;
         let content = page + 1;
         let image = page + 2;
-        let width = *width as f64;
-        let height = *height as f64;
+        // The pixel size, as the page fits it; the object header below keeps
+        // the integers it was given, because /Width is a count, not a measure.
+        let width_px = *width as f64;
+        let height_px = *height as f64;
         let (page_width, page_height) = match size {
             0 => (595.28, 841.89),
             1 => (612.0, 792.0),
-            _ => (width, height),
+            _ => (width_px, height_px),
         };
 
-        let mut draw_width = width;
-        let mut draw_height = height;
+        let mut draw_width = width_px;
+        let mut draw_height = height_px;
         let mut left = 0.0;
         let mut bottom = 0.0;
         if size <= 1 {
             let usable_width = (page_width - margin * 2.0).max(1.0);
             let usable_height = (page_height - margin * 2.0).max(1.0);
-            let scale = (usable_width / width).min(usable_height / height);
-            draw_width = width * scale;
-            draw_height = height * scale;
+            let scale = (usable_width / width_px).min(usable_height / height_px);
+            draw_width = width_px * scale;
+            draw_height = height_px * scale;
             left = (page_width - draw_width) / 2.0;
             bottom = (page_height - draw_height) / 2.0;
         }
