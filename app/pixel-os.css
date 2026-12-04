@@ -2299,3 +2299,31 @@ html.has-cursor .px-cursor { display: none !important; }
   .desk[data-pixel="8bit"] .wb-drop .drop-touch { display: inline; }
   .desk[data-pixel="8bit"] .wb-drop .px-btn { min-height: 44px; }
 }
+
+
+/* ---------------------------------------------------------------------------
+   The workbench engine badge.
+
+   TOOLS/ asks a worker to do the pixel work; this says what answered. It is a
+   status, not a control, so it is set in the micro face and never moves: the
+   green edge is the only difference between the Rust module and the JS path.
+   --------------------------------------------------------------------------- */
+.tools-engine {
+  margin-inline-start: auto;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--px-line, rgba(30, 22, 51, 0.35));
+  background: var(--px-face-2, #f4f1e8);
+  color: var(--px-ink, #1e1633);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.tools-engine[data-engine="wasm"] {
+  border-color: #2f7d32;
+  color: #245c26;
+}
+.tools-engine[data-engine="starting…"],
+.tools-engine[data-engine="unknown"] {
+  opacity: 0.7;
+}

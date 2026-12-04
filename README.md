@@ -93,7 +93,7 @@ Reader-only structure lives in `app/reader.js` (the page body), `components/Read
 ```bash
 npm install
 npm run dev     # http://localhost:3000
-npm test        # seven Node test suites
+npm test        # nine Node test suites
 npm run lint
 npm run typecheck
 npm run build   # prebuild writes public/content.json (generated, not committed)
@@ -149,7 +149,7 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 
 `.github/workflows/ci.yml` runs for code pushes, pull requests and manual dispatch, in five jobs (docs-only and `trends/` pushes do not cancel a code run):
 
-- **Build the export** — `npm ci`, lint, incremental strict typecheck for validated storage and workbench-routing contracts, seven Node test suites, then `npm run build` and `scripts/check-export.mjs`. The worker suite covers health and shell validation, provider-response bounds, timestamps and cache expiry/limits. The export check validates linked assets and routes, route-specific JSON-LD, share-card dimensions, metadata, contrast support, both generated feeds, and per-route asset counts with gzip JavaScript budgets. The export is uploaded as an artifact (3 days).
+- **Build the export** — `npm ci`, lint, incremental strict typecheck for validated storage and workbench-routing contracts, nine Node test suites, then `npm run build` and `scripts/check-export.mjs`. The worker suite covers health and shell validation, provider-response bounds, timestamps and cache expiry/limits; `test-wasm` holds the workbench's JS fallback to the results the Rust module is written against. The export check validates linked assets and routes, route-specific JSON-LD, share-card dimensions, metadata, contrast support, both generated feeds, the workbench's worker and committed wasm artifact, and per-route asset counts with gzip JavaScript budgets. The export is uploaded as an artifact (3 days).
 - **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs`, installs Playwright's Chromium, and runs the contrast audits for the default and higher-contrast surfaces, zone text and captions.
 - **Motion contract** — with `reducedMotion: "reduce"`, checks the reader's motion contract and the desktop's reduced-motion behavior, overlays and focus return, the recycle-bin flow, and accessible names.
 - **Accessibility** — installs axe-core in CI only, serves the same export, and checks landmarks, names, roles and labels on the reader, Links, creator room, desktop, work index, and all seven case studies at 320, 375, 768, 1024 and 1440px. At 320px it also checks doubled root text sizing and reflow; serious and critical violations fail.
@@ -237,6 +237,13 @@ Two measurement rules the audit needs, and both are about not believing a number
 - **`PAGES.PDF`** — make a PDF from up to 20 local images or inspect a PDF's version and page count; files stay in the tab.
 - **`STUDIO.TXT`** — a line diff from a longest common subsequence, a markdown scratchpad with a live page beside it, a type scale in `px` and `rem` with two leadings, paper sizes in millimetres and at 96dpi, and a timecode across `24/25/30/60fps`. Pasted text, timecodes and text files arrive in the matching view.
 - **Still clean by folder.** Nothing in `TOOLS/` is a fake dialog, a prank or a screamer, and the eight tools that had a window of their own keep it, so a tool window is still a tool window.
+
+## The workbench engine
+
+- **One worker, two implementations.** `TOOLS/` sends pixel work to `public/tools/tools.worker.js` as a transferred `ImageData` buffer and gets it back the same way, so `RASTER.TXT` no longer runs a per-pixel loop on the thread that is also drawing the pixel desktop. The worker answers from the Rust module when `public/wasm/` has one and from `public/tools/engines.js` when it does not; a browser with no workers runs the same file on the main thread. The badge in the TOOLS header says which one is live, and each tool prints `Processed in Xms · …` after a run.
+- **The crate is an accelerator, not a dependency.** `crates/shy-wasm-tools` holds the pixel pipeline (pixelation, the colour-blindness matrices `lib/color.js` uses, ordered and Floyd–Steinberg dithering), the trim box, the palette read, a line diff (`similar`), waveform peaks, WAV trimming and `SRT`→`VTT`, plus PDF page counting through `lopdf`. Every function works on buffers the page already has: nothing opens a file, nothing uploads, and nothing reaches a server.
+- **The build runs where the toolchain is.** `.github/workflows/wasm.yml` runs `wasm-pack` on a runner — this repository is written on a phone with no Rust on it — and commits the glue and the `.wasm`, the way the share cards are generated. `check-export` fails when the glue and the module disagree or the committed `.wasm` is not a WebAssembly binary, and `scripts/test-wasm.mjs` holds the JS fallback to the same results.
+- **A cancelled run ends the thread.** There is no way to interrupt a WebAssembly call from outside, so closing a tool, starting another run, or exceeding 25 seconds terminates the worker; the next request starts a new one. The overlap guard in `RASTER.TXT` is a run id, because a slow answer must never paint over a newer one.
 
 
 

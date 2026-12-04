@@ -332,6 +332,9 @@ function machineType(pathname) {
   if (pathname === "/feed.xml") return "application/rss+xml; charset=utf-8";
   if (pathname === "/feed.json") return "application/feed+json; charset=utf-8";
   if (pathname === "/content.json") return "application/json; charset=utf-8";
+  // The workbench's engine only compiles from this type; the binding would
+  // otherwise hand a browser `application/octet-stream` and it would refuse.
+  if (pathname.endsWith(".wasm")) return "application/wasm";
   return undefined;
 }
 

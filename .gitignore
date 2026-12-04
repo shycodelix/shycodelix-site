@@ -26,12 +26,9 @@ artifacts
 .claude/
 skills-lock.json
 
-# abandoned Rust workspace (rejected rewrite) — not part of this Next.js site
-crates/
-Cargo.toml
-api.rs
-markdown.rs
-content.rs
+# The workbench's Rust crate is part of this site: crates/shy-wasm-tools. Its
+# build output is ignored below, and the artifact a browser needs
+# (public/wasm/shy_wasm_tools.js + _bg.wasm) is committed by wasm.yml.
 
 # local dev server log
 dev.log
@@ -132,3 +129,8 @@ install-gsap.log
 public/content.json
 public/feed.xml
 public/feed.json
+
+# the Rust build's own output; the artifact the page needs is committed in
+# public/wasm by .github/workflows/wasm.yml
+crates/**/target/
+crates/**/pkg/

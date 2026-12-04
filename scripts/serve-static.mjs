@@ -38,6 +38,9 @@ const TYPES = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".ttf": "font/ttf",
+  // WebAssembly.instantiateStreaming refuses anything that is not this type,
+  // which is how the workbench's engine loads in a browser but not here.
+  ".wasm": "application/wasm",
   ".pdf": "application/pdf",
   ".mp4": "video/mp4",
   ".webm": "video/webm",

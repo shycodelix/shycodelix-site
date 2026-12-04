@@ -1,0 +1,59 @@
+name: WASM engine
+
+# The crate is built here rather than on the phone the site is written on, and
+# the two files the page needs are committed. A push that only touches the crate
+# rebuilds it; the commit this workflow makes does not start it again, because a
+# push made with the workflow token does not trigger workflows.
+on:
+  push:
+    paths:
+      - "crates/**"
+      - ".github/workflows/wasm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wasm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build shy-wasm-tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/shy-wasm-tools/target
+          key: wasm-${{ hashFiles('crates/shy-wasm-tools/Cargo.toml') }}
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      - name: Build the module
+        run: |
+          wasm-pack build crates/shy-wasm-tools --target web --release \
+            --out-dir ../../public/wasm --out-name shy_wasm_tools
+          # wasm-pack also writes a package.json, a .gitignore and a README into
+          # the out dir. The page needs the glue and the module, not a package.
+          rm -f public/wasm/package.json public/wasm/.gitignore public/wasm/README.md
+      - name: Report the size
+        run: ls -l public/wasm && du -h public/wasm/shy_wasm_tools_bg.wasm
+      - name: Commit the built engine
+        run: |
+          git config user.name "wasm engine"
+          git config user.email "actions@users.noreply.github.com"
+          git add public/wasm
+          if git diff --cached --quiet; then
+            echo "The committed module already matches this crate."
+            exit 0
+          fi
+          git commit -m "build: rebuild the wasm engine"
+          git push

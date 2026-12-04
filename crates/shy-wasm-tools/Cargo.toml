@@ -1,0 +1,31 @@
+[package]
+name = "shy-wasm-tools"
+version = "0.1.0"
+edition = "2021"
+description = "The compute half of the Shycodelix workbench: pixels, diffs, audio and PDF inspection."
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+# Decoding and re-encoding local files. Only the two formats a browser hands a
+# `<canvas>` back are enabled: png and jpeg. Everything else is left out of the
+# wasm on purpose — a codec nobody calls is 200 kB a phone downloads anyway.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# Page counting and object-stream parsing for a pasted PDF. Keeping the file a
+# user chose on their own device is the point; nothing here touches a network.
+# Default features, because a feature name is a thing to guess wrong on a device
+# with no cargo to check it with.
+lopdf = "0.34"
+# Line diff for large pasted text. Myers, with a deadline, which is what keeps a
+# 20k-line config from freezing a tab.
+similar = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

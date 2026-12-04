@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { engineLabel, textDiff } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — STUDIO.TXT
@@ -137,7 +138,33 @@ export default function ToolStudio({ onBack, initialPayload }) {
     return () => { active = false; };
   }, [initialPayload?.token]);
 
-  const diff = useMemo(() => diffLines(left, right), [left, right]);
+  // A diff is quadratic: the table below is instant for a screenful, and a
+  // 20,000-line config would freeze the window. Past a threshold the work goes
+  // to the engine, and the local table is not built at all, because building it
+  // is the thing that would stall the tab while the worker answers.
+  const LARGE = 12000;
+  const large = left.length + right.length >= LARGE;
+  const localDiff = useMemo(() => (large ? [] : diffLines(left, right)), [large, left, right]);
+  const [heavy, setHeavy] = useState(null);
+
+  useEffect(() => {
+    if (!large) {
+      setHeavy(null);
+      return undefined;
+    }
+    const control = new AbortController();
+    setHeavy({ rows: [], ms: 0, engine: "pending" });
+    textDiff(left, right, { signal: control.signal })
+      .then((out) => setHeavy({ rows: out.rows || [], ms: out.ms, engine: out.engine }))
+      .catch((error) => {
+        // A cancel is this effect cleaning up, not a failure to report.
+        if (error?.message === "Cancelled.") return;
+        setHeavy(null);
+      });
+    return () => control.abort();
+  }, [large, left, right]);
+
+  const diff = heavy?.rows?.length ? heavy.rows : localDiff;
   const preview = useMemo(() => blocks(draft), [draft]);
   const scale = useMemo(() => scaleOf(Number(base) || 16, Number(ratio)), [base, ratio]);
   const time = useMemo(() => timecodeOf(clock, Number(fps)), [clock, fps]);
@@ -178,7 +205,11 @@ export default function ToolStudio({ onBack, initialPayload }) {
               </p>
             ))}
           </div>
-          <p className="wb-note">{diff.filter((row) => row.kind !== "same").length} changed lines of {diff.length}.</p>
+          <p className="wb-note">
+            {diff.filter((row) => row.kind !== "same").length} changed lines of {diff.length}.
+            {heavy?.engine === "pending" && " Reading the comparison off the main thread…"}
+            {heavy?.ms > 0 && ` Processed in ${heavy.ms}ms · ${engineLabel(heavy.engine)}`}
+          </p>
         </>
       )}
 

@@ -339,6 +339,40 @@ const badFeeds = [];
   }
 }
 
+// The workbench's engine is a worker and the two modules it imports, plus the
+// optional WebAssembly module the WASM workflow commits. A missing worker costs
+// speed and says so in the badge; a worker that imports a file the export has
+// not got is a dead button, and nothing else in a build notices.
+const toolEngine = [];
+{
+  const workerFile = join(ROOT, "tools/tools.worker.js");
+  if (!existsSync(workerFile)) {
+    toolEngine.push("tools/tools.worker.js is missing — TOOLS/ would fall back to the main thread");
+  } else {
+    const source = await readFile(workerFile, "utf8");
+    if (!/self\.onmessage/.test(source)) toolEngine.push("tools/tools.worker.js has no message handler");
+    for (const [, ref] of source.matchAll(/from "\.\/([^"]+)"/g)) {
+      if (!existsSync(join(ROOT, "tools", ref))) {
+        toolEngine.push(`tools/tools.worker.js imports tools/${ref}, which is not in the export`);
+      }
+    }
+    const glue = source.match(/import\("\.\.\/wasm\/([^"]+)"\)/);
+    if (glue) {
+      const module = join(ROOT, "wasm", glue[1].replace(/\.js$/, "_bg.wasm"));
+      const loader = join(ROOT, "wasm", glue[1]);
+      if (existsSync(loader) !== existsSync(module)) {
+        toolEngine.push("the wasm glue and its .wasm must ship together, or neither");
+      } else if (existsSync(module)) {
+        const head = await readFile(module);
+        const magic = Buffer.from([0x00, 0x61, 0x73, 0x6d]);
+        if (head.length < 8 || !head.subarray(0, 4).equals(magic)) {
+          toolEngine.push("the committed wasm module is not a WebAssembly binary");
+        }
+      }
+    }
+  }
+}
+
 // A page's first-load JavaScript is what its own HTML asks the browser to fetch
 // before it can paint: every chunk it names, once. That is the number the
 // build's report prints, summed from the export instead of trusted from a log
@@ -434,8 +468,8 @@ const ownership = [];
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && !badFeeds.length && moreContrast) {
-  console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data, sitemap entries and both feeds resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
+  console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data, sitemap entries, both feeds and the tool engine resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
   process.exit(0);
 }
 
@@ -484,6 +518,11 @@ if (badShareImages.size) {
     console.error(`  ${page}`);
     refs.forEach((ref) => console.error(`    ${ref}`));
   }
+}
+
+if (toolEngine.length) {
+  console.error("The workbench's compute engine is not shippable:");
+  for (const problem of toolEngine) console.error(`  ${problem}`);
 }
 
 if (badFeeds.length) {
