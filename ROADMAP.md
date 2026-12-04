@@ -6,6 +6,15 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
+0. **The stamp is older than its crate.** CI's build job failed on `6c499f5`
+   with exactly the sentence this file warned about: the module was built from
+   `291f70db…` and the crate is now `fb852dcb…`, because the push that removed
+   `image` carried `[skip ci]` and a skipped push starts no workflow. This
+   pass triggers the rebuild the honest way — a real doc update under
+   `crates/**` pushed without the skip, which starts the WASM workflow alone
+   (CI ignores a docs-only push by its own rule) so the artifact and the stamp
+   land before the next full run reads them. The lesson is now a rule: a crate
+   change never ships in a `[skip ci]` commit.
 1. **The desk sweep's first run.** `scripts/contrast-audit.mjs --desk` is
    written: the same collector on a second root (`.desk[data-pixel="8bit"]`),
    opened on `?win=tools&tool=raster`, walked in the three CRT settings, and in
