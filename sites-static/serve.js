@@ -325,6 +325,16 @@ function isPublicPngCard(pathname) {
   return /^\/og\/[a-z0-9-]+?\.png$/.test(pathname);
 }
 
+// The generated files are JSON and XML, and the binding guesses by extension.
+// A feed served as `application/octet-stream` is a download, not a subscription,
+// so the three machine-readable paths are named here the way Vercel names them.
+function machineType(pathname) {
+  if (pathname === "/feed.xml") return "application/rss+xml; charset=utf-8";
+  if (pathname === "/feed.json") return "application/feed+json; charset=utf-8";
+  if (pathname === "/content.json") return "application/json; charset=utf-8";
+  return undefined;
+}
+
 function withCache(res, pathname, contentType) {
   const headers = new Headers(res.headers);
   if (contentType) headers.set("content-type", contentType);
@@ -419,7 +429,7 @@ export default {
       return withCache(
         res,
         pathname,
-        isPublicPngCard(pathname) ? "image/png" : undefined
+        isPublicPngCard(pathname) ? "image/png" : machineType(pathname)
       );
     }
 
@@ -445,6 +455,7 @@ export default {
 
 // The three pure pieces: the URL the export wrote, the facts answer every lane
 // falls back to, and the throttle that decides whether a lane is asked at all.
-// All three are testable without a network, which is why they are exported
-// here and nowhere else (`npm test`).
-export { assetPathFor, offlineAnswer, limit, rememberAnswer, cachedAnswer, clearAnswerCache };
+// All three are testable without a network, which is why they are exported here
+// and nowhere else (`npm test`). The answer cache is exported where it is
+// declared, above, so it is not listed again here.
+export { assetPathFor, offlineAnswer, limit };

@@ -149,7 +149,7 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 
 `.github/workflows/ci.yml` runs for code pushes, pull requests and manual dispatch, in five jobs (docs-only and `trends/` pushes do not cancel a code run):
 
-- **Build the export** — `npm ci`, lint, incremental strict typecheck for validated storage and workbench-routing contracts, seven Node test suites, then `npm run build` and `scripts/check-export.mjs`. The worker suite covers health and shell validation, provider-response bounds, timestamps and cache expiry/limits. The export check validates linked assets and routes, route-specific JSON-LD, share-card dimensions, metadata, contrast support, and per-route asset counts with gzip JavaScript budgets. The export is uploaded as an artifact (3 days).
+- **Build the export** — `npm ci`, lint, incremental strict typecheck for validated storage and workbench-routing contracts, seven Node test suites, then `npm run build` and `scripts/check-export.mjs`. The worker suite covers health and shell validation, provider-response bounds, timestamps and cache expiry/limits. The export check validates linked assets and routes, route-specific JSON-LD, share-card dimensions, metadata, contrast support, both generated feeds, and per-route asset counts with gzip JavaScript budgets. The export is uploaded as an artifact (3 days).
 - **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs`, installs Playwright's Chromium, and runs the contrast audits for the default and higher-contrast surfaces, zone text and captions.
 - **Motion contract** — with `reducedMotion: "reduce"`, checks the reader's motion contract and the desktop's reduced-motion behavior, overlays and focus return, the recycle-bin flow, and accessible names.
 - **Accessibility** — installs axe-core in CI only, serves the same export, and checks landmarks, names, roles and labels on the reader, Links, creator room, desktop, work index, and all seven case studies at 320, 375, 768, 1024 and 1440px. At 320px it also checks doubled root text sizing and reflow; serious and critical violations fail.
@@ -212,6 +212,14 @@ Two measurement rules the audit needs, and both are about not believing a number
 - **`ci.yml` is not for a note.** Its push is ignored when the commit touches only markdown or `trends/`: a docs push used to cancel the run that was still testing the last code change, which is how both browser jobs went unread.
 - **A dependency bump is a review, not a surprise.** `.github/dependabot.yml` asks weekly for npm (three pull requests at a time, a Next or React major held back, because a major is a migration) and monthly for the actions.
 - **The trail is structured data too.** `/os` and `/links` carry a `BreadcrumbList` like every study, and `/work` carries an `ItemList` rather than an `Article` — the index is a collection of seven stories, not one of them.
+
+## The index, the palette and the feeds
+
+- **One generated record, three files.** `scripts/content-feed.mjs` runs in `prebuild` and writes `public/content.json`, `public/feed.xml` (RSS 2.0) and `public/feed.json` (JSON Feed 1.1) from the same case-study records: a new story is one line in `caseStudyOrder` and appears in all three. All three are gitignored — the repository carries the records, not the copies. `check-export` fails when either feed is missing, is not valid RSS 2.0 / JSON Feed, lists a story the export has not got, or disagrees with the other format about how many stories there are.
+- **⌘K finds a story, not only a page.** The palette reads `public/content.json` when it is opened — once per tab, with a five-second deadline and an `AbortController` — and `lib/feed.js` guards the shape, so a truncated or reshaped file becomes an empty index and one line in the foot ("Story index unavailable — the work page still lists every study"), never a render that throws on every route. Stories appear once something is typed, so the resting list stays a command list, and the group says how old the index is (`Stories · updated 3d ago`). `scripts/test-feed.mjs` covers the payloads a bad deploy could actually produce.
+- **The index says when it changed.** `/work` carries the same `CONTENT_STAMP` marker the reader prints, and links the RSS feed in its footer. `/` and `/work` declare both feeds in `alternates.types`, because Next merges page metadata shallowly and each page declares its own canonical.
+- **A 404 is a detour.** The dialog offers the reader, the work index, three stories and the two other surfaces rather than one button, and is `noindex` with `follow` left on.
+
 
 
 

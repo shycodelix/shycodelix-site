@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { TOTAL, foundCount, unlock } from "./achievementStore";
 import { pushEscape } from "./escStack";
 import { READER_TABS } from "./readerTabs";
+import { FEED_PATH, agesAgo, readFeed, storyRows } from "../lib/feed";
 
 const SECTIONS = [
   ["work", "Selected work"], ["skills", "What I do"], ["experience", "Experience"],
@@ -16,6 +17,11 @@ const PAGES = [
   ["/", "Reader mode"], ["/work", "Selected work"], ["/os", "Creator room"],
   ["/os/desktop", "Desktop"], ["/links", "Links"],
 ];
+
+// One fetch per tab, not one per open: the index is a file the build wrote, and
+// this is the only thing that reads it in the browser. A route change keeps it,
+// because the palette is mounted once by the root layout.
+let cachedFeed = null;
 
 function fuzzyMatch(text, query) {
   let at = 0;
@@ -36,6 +42,11 @@ export default function ReaderPalette() {
   const [display, setDisplay] = useState({ theme: "light", size: "default", field: "full", sound: false, ruler: false });
   const [here, setHere] = useState("");
   const [feedback, setFeedback] = useState("");
+  // The seven stories are read from the generated index rather than imported:
+  // `app/work/case-studies.js` is 500-plus lines of copy, and the palette is on
+  // every route. `lib/feed.js` guards the file; this holds what came back.
+  const [feed, setFeed] = useState(cachedFeed);
+  const [feedState, setFeedState] = useState(cachedFeed ? "ready" : "idle");
   const input = useRef(null);
   const closeButton = useRef(null);
   const list = useRef(null);
@@ -107,6 +118,39 @@ export default function ReaderPalette() {
     const frame = requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, [open]);
+
+  // A palette that waits on a file has to give up: five seconds, then the
+  // commands it already has. Nothing here blocks a keystroke, and a failed read
+  // is a sentence in the foot rather than an empty group.
+  useEffect(() => {
+    if (!open || feed) return undefined;
+    const control = new AbortController();
+    let live = true;
+    setFeedState("loading");
+    const timer = setTimeout(() => control.abort(), 5000);
+    fetch(FEED_PATH, { signal: control.signal, headers: { accept: "application/json" } })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((payload) => {
+        const index = readFeed(payload);
+        if (!index) throw new Error("Unexpected index shape");
+        cachedFeed = index;
+        if (!live) return;
+        setFeed(index);
+        setFeedState("ready");
+      })
+      .catch(() => {
+        if (live) setFeedState("error");
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      control.abort();
+    };
+  }, [feed, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -218,13 +262,23 @@ export default function ReaderPalette() {
     PAGES.forEach(([href, label]) => commands.push({
       id: `page-${href}`, group: "Elsewhere", label, hint: href, run: () => navigate(href),
     }));
+    // A ⌘K that finds a page but not a story is a page switcher. The stories
+    // appear once something is typed, so the resting list stays a command list,
+    // and the group says how old the index it came from is.
+    const stories = storyRows(feed, query);
+    const storyGroup = feed?.stamp ? `Stories · updated ${agesAgo(feed.stamp)}` : "Stories";
+    stories.forEach((story) => commands.push({
+      id: `story-${story.slug}`, group: storyGroup, label: story.title,
+      hint: story.disciplines.length ? story.disciplines.join(" · ") : "Case study",
+      run: () => navigate(story.href),
+    }));
     commands.push({
       id: "share", group: "Clipboard", label: "Copy a link to this page", hint: "Clipboard", keepOpen: true,
       run: () => copyLink(window.location.href),
     });
     const q = query.trim().toLowerCase();
     return q ? commands.filter((item) => fuzzyMatch(`${item.label} ${item.hint}`.toLowerCase(), q)) : commands;
-  }, [copyLink, display, here, isReader, navigate, query]);
+  }, [copyLink, display, feed, here, isReader, navigate, query]);
 
   const index = Math.min(active, Math.max(0, items.length - 1));
   const groups = [];
@@ -277,7 +331,7 @@ export default function ReaderPalette() {
           role="combobox"
           value={query}
           onChange={(event) => { setQuery(event.target.value); setActive(0); }}
-          placeholder="Find a page or reader command…"
+          placeholder="Find a page, story or command…"
           aria-label="Search site commands"
           aria-autocomplete="list"
           aria-expanded="true"
@@ -313,6 +367,10 @@ export default function ReaderPalette() {
           <span aria-hidden="true">↑ ↓ move · Enter open · Esc close · ⌘K / Ctrl+K</span>
           <span className="sr-only">Use the up and down arrows to select a command, Enter to run it, or Escape to close.</span>
           {feedback && <span className="rd-palette-feedback" role="status">{feedback}</span>}
+          {feedState === "loading" && <span role="status">Reading the story index…</span>}
+          {feedState === "error" && (
+            <span role="status">Story index unavailable — the work page still lists every study.</span>
+          )}
           {secrets > 0 && <span>{secrets} of {TOTAL} secrets found</span>}
           <button ref={closeButton} className="rd-palette-close" type="button" onClick={() => close(true)}>Close</button>
         </div>

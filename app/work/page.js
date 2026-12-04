@@ -1,5 +1,7 @@
 import Link from "next/link";
 import CaseStudyList from "./CaseStudyList";
+import Freshness from "../../components/Freshness";
+import { FEED_TYPES } from "../../lib/feed";
 import { caseStudies, caseStudyOrder } from "./case-studies";
 import "./case-study.css";
 
@@ -35,7 +37,7 @@ const breadcrumb = {
 export const metadata = {
   title: "Work",
   description,
-  alternates: { canonical: "/work" },
+  alternates: { canonical: "/work", types: FEED_TYPES },
   openGraph: {
     title: "Work — case studies",
     description,
@@ -66,6 +68,10 @@ export default function Page() {
             Event operations, global short-form campaigns and creator edits, alongside the team and
             production work behind them.
           </p>
+          {/* The same build stamp the studies carry, on the index that lists
+              them: a reader deciding whether the record is current should not
+              have to open a story to find out. */}
+          <Freshness className="cs-fresh" />
         </header>
 
         <CaseStudyList />
@@ -78,6 +84,7 @@ export default function Page() {
             <Link href="/">Reader mode</Link>
             <Link href="/os">Creator room</Link>
             <Link href="/links">Links</Link>
+            <a href="/feed.xml">RSS feed</a>
           </div>
         </footer>
       </div>

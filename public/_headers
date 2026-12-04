@@ -7,3 +7,9 @@
   Cache-Control: public,max-age=31536000,immutable
 /og/*.png
   Cache-Control: public,max-age=86400,immutable
+
+# The generated feeds: one build's worth of stories, so an hour of cache.
+/feed.xml
+  Cache-Control: public,max-age=3600
+/feed.json
+  Cache-Control: public,max-age=3600

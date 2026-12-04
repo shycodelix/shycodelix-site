@@ -295,6 +295,50 @@ if (existsSync(sitemapFile)) {
   }
 }
 
+// The feeds are written beside the pages by `scripts/content-feed.mjs` in
+// `prebuild`. A build that skipped the step still serves every page, so nothing
+// but this notices that the subscribe link now points at a 404. Both formats are
+// read, because they are generated from one record and must not drift apart.
+const badFeeds = [];
+{
+  const xml = await readFile(join(ROOT, "feed.xml"), "utf8").catch(() => "");
+  const json = await readFile(join(ROOT, "feed.json"), "utf8").catch(() => "");
+  if (!xml) badFeeds.push("feed.xml is missing — the build's prebuild step writes it");
+  if (!json) badFeeds.push("feed.json is missing — the build's prebuild step writes it");
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, body]) => body);
+  if (xml && !/^<\?xml version="1\.0" encoding="UTF-8"\?>/.test(xml.trim())) {
+    badFeeds.push("feed.xml does not open with an XML declaration");
+  }
+  if (xml && !/<rss\b[^>]*version="2\.0"/.test(xml)) badFeeds.push("feed.xml is not RSS 2.0");
+  if (xml && !items.length) badFeeds.push("feed.xml carries no stories");
+  let listed = 0;
+  if (json) {
+    try {
+      const parsed = JSON.parse(json);
+      listed = Array.isArray(parsed?.items) ? parsed.items.length : 0;
+      if (!/jsonfeed\.org\/version\/1\.1/.test(parsed?.version || "")) {
+        badFeeds.push("feed.json is not JSON Feed 1.1");
+      }
+    } catch {
+      badFeeds.push("feed.json is not valid JSON");
+    }
+  }
+  if (json && listed !== items.length) {
+    badFeeds.push(`feed.json lists ${listed} stories and feed.xml lists ${items.length}`);
+  }
+  for (const body of items) {
+    const link = body.match(/<link>([^<]+)<\/link>/)?.[1] || "";
+    if (!link) {
+      badFeeds.push("an item in feed.xml has no link");
+      continue;
+    }
+    const path = link.replace(/^https?:\/\/[^/]+/, "") || "/";
+    if (!targetsOf(path).some((file) => existsSync(file))) {
+      badFeeds.push(`feed.xml links ${link}, which the export has not got`);
+    }
+  }
+}
+
 // A page's first-load JavaScript is what its own HTML asks the browser to fetch
 // before it can paint: every chunk it names, once. That is the number the
 // build's report prints, summed from the export instead of trusted from a log
@@ -390,8 +434,8 @@ const ownership = [];
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && moreContrast) {
-  console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data and sitemap entries resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && !badFeeds.length && moreContrast) {
+  console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data, sitemap entries and both feeds resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
   process.exit(0);
 }
 
@@ -440,6 +484,11 @@ if (badShareImages.size) {
     console.error(`  ${page}`);
     refs.forEach((ref) => console.error(`    ${ref}`));
   }
+}
+
+if (badFeeds.length) {
+  console.error("The generated feeds are missing, unreadable or disagree with the pages:");
+  for (const problem of badFeeds) console.error(`  ${problem}`);
 }
 
 if (!moreContrast) {

@@ -762,3 +762,21 @@
   cursor: pointer;
 }
 .cs .rd-work-search-clear:hover { border-color: var(--cs-accent); color: var(--cs-accent); }
+
+
+/* When this index last changed, from the same build stamp the studies carry.
+   Reader copy, case-study tokens: the marker is not a second orange. */
+.cs-fresh {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  font-size: 0.82rem;
+  color: var(--cs-muted, var(--dusk));
+}
+.cs-fresh i {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 999px;
+  background: var(--cs-accent, var(--tang));
+}
