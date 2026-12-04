@@ -22,6 +22,14 @@ const list = {
     url: `https://shy-jble.freemilk.app/work/${slug}`,
   })),
 };
+const breadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
+    { "@type": "ListItem", position: 2, name: "Work", item: "https://shy-jble.freemilk.app/work" },
+  ],
+};
 
 export const metadata = {
   title: "Work",
@@ -42,7 +50,7 @@ export const metadata = {
 export default function Page() {
   return (
     <div id="content" data-skip-target tabIndex={-1} className="cs">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(list) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([list, breadcrumb]) }} />
       <div className="cs-wrap">
         <nav className="cs-top" aria-label="Work">
           <Link className="cs-back" href="/">

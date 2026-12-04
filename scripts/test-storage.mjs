@@ -36,6 +36,14 @@ test("saved desktop layouts reject malformed rows but accept legacy optional fie
   assert.equal(isDesktopLayout([]), false);
 });
 
+test("cyclic values and quota failures do not overwrite saved data", () => {
+  const store = memoryStorage({ recent: '["kept"]' });
+  const cyclic = {};
+  cyclic.self = cyclic;
+  assert.equal(writeStoredJson("recent", cyclic, (value) => value === cyclic, store), false);
+  assert.equal(store.values.get("recent"), '["kept"]');
+});
+
 test("storage exceptions fall back instead of taking down the UI", () => {
   const blocked = {
     getItem() { throw new Error("blocked"); },

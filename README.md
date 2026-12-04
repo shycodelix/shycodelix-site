@@ -148,11 +148,11 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 
 `.github/workflows/ci.yml` runs for code pushes, pull requests and manual dispatch, in five jobs (docs-only and `trends/` pushes do not cancel a code run):
 
-- **Build the export** — `npm ci`, lint, incremental strict typecheck for validated storage and workbench-routing contracts, seven Node test suites, then `npm run build` and `scripts/check-export.mjs`. The seven Node test suites cover the static worker, terminal ask service, work index, workbench routing and colour math, browser-independent utility logic, share-card registry, and persistence schemas. The export check validates assets and links, one `<h1>` per page, structured data, metadata, contrast support and JavaScript budgets. The export is uploaded as an artifact (3 days).
+- **Build the export** — `npm ci`, lint, incremental strict typecheck for validated storage and workbench-routing contracts, seven Node test suites, then `npm run build` and `scripts/check-export.mjs`. The worker suite covers health and shell validation, provider-response bounds, timestamps and cache expiry/limits. The export check validates linked assets and routes, route-specific JSON-LD, share-card dimensions, metadata, contrast support, and per-route asset counts with gzip JavaScript budgets. The export is uploaded as an artifact (3 days).
 - **Contrast sweeps** — downloads that export, serves it on `127.0.0.1:3001` with `scripts/serve-static.mjs`, installs Playwright's Chromium, and runs the contrast audits for the default and higher-contrast surfaces, zone text and captions.
 - **Motion contract** — with `reducedMotion: "reduce"`, checks the reader's motion contract and the desktop's reduced-motion behavior, overlays and focus return, the recycle-bin flow, and accessible names.
-- **Accessibility** — installs axe-core in CI only, serves the same export, and checks landmarks, names, roles and labels at 320, 375, 768, 1024 and 1440px; serious and critical violations fail.
-- **Workbench browser flows** — opens the exported desktop in Chromium and exercises pasted JSON and colour routing, image-to-ASCII generation, audio handoff, and trimmed/muted video export using a browser-generated fixture.
+- **Accessibility** — installs axe-core in CI only, serves the same export, and checks landmarks, names, roles and labels on the reader, Links, creator room, desktop, work index, and all seven case studies at 320, 375, 768, 1024 and 1440px. At 320px it also checks doubled root text sizing and reflow; serious and critical violations fail.
+- **Workbench browser flows** — Chromium exercises paste/file routing, error recovery, oversized-text rejection, MIME extension fallback, image-to-ASCII generation, audio handoff, and trimmed/muted video export. A non-media smoke flow repeats unsupported-file, oversized-file and recovery handoffs in Chromium, Firefox and WebKit.
 
 The browser jobs use the same static export artifact as the build; no external service or uploaded test media is involved.
 
@@ -238,3 +238,13 @@ Two measurement rules the audit needs, and both are about not believing a number
 - **The export checks its pages and pictures.** `scripts/check-export.mjs` resolves every `<img src>` and `srcset` candidate, validates titles, descriptions, canonicals, Open Graph and Twitter metadata, fails a case study that lost its `BreadcrumbList` beside its `Article`, and reads the built stylesheets for `prefers-contrast: more` — a promise a rebuild can drop without any page changing.
 - **A date is when the copy changed.** `next.config.mjs` reads the newest mtime of `app/data.js`, `app/videos.js`, `app/reader.js` and `app/work/case-studies.js` at build time and inlines it as `CONTENT_STAMP`, which every study's `dateModified` uses.
 - **The colour forms are tested one at a time.** `HEX`/`RGB`, `HSL`, `OKLCH` and `CMYK` are four tests rather than one, so a rounding difference names the form it is in instead of the whole family.
+
+## Optional live SEO check
+
+After deployment, check the published FreeMilk site with:
+
+```bash
+npm run check:seo:live -- https://shy-jble.freemilk.app
+```
+
+It fetches every public route, verifies canonical and social metadata, JSON-LD, 1200×630 share cards, `robots.txt` and `sitemap.xml`, and times out individual requests after 12 seconds. It is opt-in and is not part of CI; it needs network access to the deployed site.

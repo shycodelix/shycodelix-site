@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 
 const base = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
 const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
@@ -87,6 +87,49 @@ async function videoFile() {
     });
     return { type: blob.type, base64: dataUrl.split(",")[1], audioTracks: audioTracks.length };
   });
+}
+
+async function crossBrowserSmoke(engine, name, oversizedText) {
+  const runner = await engine.launch({ headless: true });
+  try {
+    const context = await runner.newContext({ reducedMotion: "reduce" });
+    const smoke = await context.newPage({ viewport: { width: 1280, height: 900 } });
+    const errors = [];
+    smoke.on("pageerror", (error) => errors.push(error.message));
+    await smoke.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
+    await smoke.locator(".desk[data-pixel='8bit']").waitFor();
+    await smoke.waitForTimeout(900);
+    await smoke.getByRole("button", { name: "TOOLS" }).click({ force: true });
+    await smoke.locator('.win[data-win="tools"] .tools-smart').waitFor();
+
+    const picker = () => smoke.locator('.win[data-win="tools"] .tools-smart input[type="file"]');
+    await picker().setInputFiles({ name: "archive.zip", mimeType: "application/zip", buffer: Buffer.from([0x50, 0x4b, 0x03, 0x04]) });
+    await smoke.getByText(/That file is not one the folder reads yet/).waitFor();
+
+    await picker().setInputFiles({ name: "large.txt", mimeType: "text/plain", buffer: oversizedText });
+    await smoke.getByText(/Text files over 10 MiB are too large/).waitFor();
+
+    // A generic MIME type must use the extension map, then the successful
+    // handoff proves both errors left the picker usable.
+    await picker().setInputFiles({ name: "settings.json", mimeType: "application/octet-stream", buffer: Buffer.from('{"fallback":true}') });
+    await waitForValue("#wb-draft", '{"fallback":true}');
+    await smoke.getByRole("button", { name: /Folders/ }).click();
+    await smoke.locator('.win[data-win="tools"] .tools-smart').waitFor();
+    await picker().setInputFiles({ name: "second-handoff.md", mimeType: "application/octet-stream", buffer: Buffer.from("Second handoff kept the new text.") });
+    await waitForValue("#wb-draft", "Second handoff kept the new text.");
+    assert.deepEqual(errors, [], `${name} has no uncaught browser errors: ${errors.join("; ")}`);
+    console.log(`${name} workbench smoke passed: unsupported/oversized rejection, extension MIME fallback, recovery and repeated handoffs.`);
+    await context.close();
+  } finally {
+    await runner.close();
+  }
+}
+
+async function crossBrowserSmokeSuite() {
+  const oversizedText = Buffer.alloc(10 * 1024 * 1024 + 1, 97);
+  for (const [name, engine] of [["Chromium", chromium], ["Firefox", firefox], ["WebKit", webkit]]) {
+    await crossBrowserSmoke(engine, name, oversizedText);
+  }
 }
 
 try {
@@ -198,8 +241,9 @@ try {
     return count;
   });
   assert.equal(outputAudioTracks, 0, "the muted export has no audio track");
+  await crossBrowserSmokeSuite();
   assert.deepEqual(pageErrors, [], `no uncaught browser errors: ${pageErrors.join("; ")}`);
-  console.log("Workbench browser flows passed: paste and file routing, image/ASCII, WAV trimming and muted video export.");
+  console.log("Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, WAV trimming and muted video export.");
 } finally {
   await browser.close();
 }

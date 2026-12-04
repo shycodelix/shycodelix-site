@@ -7,7 +7,7 @@ const host = "https://shy-jble.freemilk.app";
 export const dynamic = "force-static";
 
 export default function sitemap() {
-  const now = new Date();
+  const now = new Date(process.env.CONTENT_STAMP || Date.now());
   const routes = [
     { path: "/", changeFrequency: "monthly", priority: 1 },
     { path: "/work", changeFrequency: "monthly", priority: 0.8 },

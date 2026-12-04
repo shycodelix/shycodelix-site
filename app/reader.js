@@ -17,7 +17,6 @@ import ReaderField from "../components/ReaderField";
 import ReaderDisciplines from "../components/ReaderDisciplines";
 import ReaderMotionConfig from "../components/ReaderMotionConfig";
 import ReaderKinetic from "../components/ReaderKinetic";
-import ReaderPalette from "../components/ReaderPalette";
 import LabMonitor from "../components/LabMonitor";
 import PrintDate from "../components/PrintDate";
 import ReaderSfx from "../components/ReaderSfx";
@@ -46,7 +45,6 @@ import "./ReaderReference.css";
 import "./ReaderTokens.css";
 import "./ReaderPolish.css";
 import "./ReaderKinetic.css";
-import "./ReaderPalette.css";
 import "./ReaderRuler.css";
 import "./ReaderSprites.css";
 import "./LabMonitor.css";
@@ -121,7 +119,6 @@ export default function Profile() {
       <PrintDate />
       <ReaderKinetic />
       <ReaderSfx />
-      <ReaderPalette />
       <h1 className="sr-only">shycodelix — operations, production, content</h1>
 
       {/* The rail is hidden on paper, so the printed CV states its index here

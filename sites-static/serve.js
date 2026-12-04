@@ -19,7 +19,16 @@ const FALLBACK = "https://text.pollinations.ai/openai";
 const FALLBACK_MODEL = "openai-fast";
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_CALLS = 8;
+const MAX_BODY_BYTES = 8 * 1024;
+const MAX_QUESTION_CHARS = 400;
+const MAX_UPSTREAM_BYTES = 64 * 1024;
+const UPSTREAM_BUDGET_MS = 13_000;
+const LANE_TIMEOUT_MS = 9_000;
+const RETRY_DELAY_MS = 400;
+const CACHE_LIMIT = 50;
+const CACHE_TTL_MS = 15 * 60 * 1000;
 const hits = new Map();
+const answers = new Map();
 
 // The single source of truth for what the assistant may claim. SYSTEM renders
 // these into the prompt and offlineAnswer() answers from the same entries, so
@@ -98,6 +107,33 @@ function limit(ip) {
   return true;
 }
 
+const questionKey = (question) => String(question).trim().toLowerCase().replace(/\s+/g, " ");
+
+export function rememberAnswer(question, reply, cachedAt = Date.now()) {
+  const key = questionKey(question);
+  if (!key || !reply) return;
+  answers.delete(key);
+  answers.set(key, { reply, cachedAt });
+  while (answers.size > CACHE_LIMIT) answers.delete(answers.keys().next().value);
+}
+
+export function cachedAnswer(question, now = Date.now()) {
+  const key = questionKey(question);
+  const answer = answers.get(key);
+  if (!answer) return null;
+  if (now - answer.cachedAt > CACHE_TTL_MS) {
+    answers.delete(key);
+    return null;
+  }
+  answers.delete(key);
+  answers.set(key, answer);
+  return answer;
+}
+
+export function clearAnswerCache() {
+  answers.clear();
+}
+
 // The keyed lane is first when a key exists; the keyless lane is always last.
 // Only the keyless lane counts as "cooling down" — its 402/429 is a throttle,
 // not a reason to stop asking.
@@ -129,85 +165,157 @@ function lanesFor(env, messages) {
   return lanes;
 }
 
-// One request to one lane. Returns the reply, or the failure worth tracing and
-// whether it is transient enough to be worth a second attempt.
-async function ask(lane) {
+async function readJsonBounded(response, maxBytes) {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new Error("response too large");
+  if (!response.body) throw new Error("response body missing");
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new Error("response too large");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+async function readRequestText(request) {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { error: "Request body is too large.", status: 413 };
+  if (!request.body) return { error: "Malformed request.", status: 400 };
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => {});
+      return { error: "Request body is too large.", status: 413 };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { text: new TextDecoder().decode(bytes) };
+}
+
+// One bounded request to a provider. Its JSON and answer shape are untrusted.
+async function ask(lane, timeoutMs) {
   try {
     const res = await fetch(lane.endpoint, {
       method: "POST",
       headers: lane.headers,
       body: JSON.stringify(lane.body),
-      signal: AbortSignal.timeout(18000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     if (!res.ok) {
-      let text = "";
-      try { text = (await res.text()).slice(0, 200); } catch {}
-      return {
-        error: `${lane.endpoint} ${res.status} ${text}`,
-        retry: res.status === 429 || res.status >= 500,
-      };
+      return { error: `${lane.endpoint} ${res.status}`, retry: res.status === 429 || res.status >= 500 };
+    }
+    if (!/^application\/json(?:\s*;|$)/i.test(res.headers.get("content-type") || "")) {
+      return { error: `${lane.endpoint} invalid content type`, retry: false };
     }
 
-    let data;
-    try { data = await res.json(); } catch { data = {}; }
-    const reply = String(data?.choices?.[0]?.message?.content || "")
-      .replace(/```/g, "")
-      .trim()
-      .slice(0, 700);
+    const data = await readJsonBounded(res, MAX_UPSTREAM_BYTES);
+    const content = data && !Array.isArray(data) && Array.isArray(data.choices)
+      ? data.choices[0]?.message?.content
+      : null;
+    if (typeof content !== "string") return { error: `${lane.endpoint} invalid response`, retry: false };
 
+    const reply = content.replace(/```/g, "").trim().slice(0, 700);
     return reply ? { reply } : { error: `${lane.endpoint} empty`, retry: false };
-  } catch (e) {
-    return { error: `${lane.endpoint} threw ${e?.name}: ${e?.message}`, retry: false };
+  } catch (error) {
+    const retry = error?.name === "TimeoutError" || error?.name === "AbortError";
+    return { error: `${lane.endpoint} failed (${error?.name || "Error"})`, retry };
   }
 }
 
 async function shell(request, env) {
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") || "")) {
+    return json({ error: "Send the question as JSON." }, 415);
+  }
+
+  const incoming = await readRequestText(request);
+  if (incoming.error) return json({ error: incoming.error }, incoming.status);
+
+  let body;
+  try { body = JSON.parse(incoming.text); } catch {
+    return json({ error: "Malformed request." }, 400);
+  }
+  if (!body || Array.isArray(body) || typeof body !== "object" || typeof body.question !== "string") {
+    return json({ error: "Question must be a string." }, 400);
+  }
+
+  const question = body.question.trim();
+  if (!question) return json({ error: "Empty question." }, 400);
+  if ([...question].length > MAX_QUESTION_CHARS) {
+    return json({ error: `Question must be ${MAX_QUESTION_CHARS} characters or fewer.` }, 413);
+  }
+
+  const previous = cachedAnswer(question);
+  if (previous) return json({ reply: previous.reply, source: "cache", cachedAt: previous.cachedAt });
+
   const ip =
     request.headers.get("cf-connecting-ip") ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip") ||
     "local";
-
-  if (!limit(ip)) {
-    return json({ error: "Too many questions. Try again in a few minutes." }, 429);
-  }
-
-  let question = "";
-  try {
-    const body = await request.json();
-    question = String(body?.question || "").slice(0, 400);
-  } catch {
-    return json({ error: "Malformed request." }, 400);
-  }
-
-  if (!question.trim()) return json({ error: "Empty question." }, 400);
+  if (!limit(ip)) return json({ error: "Too many questions. Try again in a few minutes." }, 429);
 
   const messages = [
     { role: "system", content: SYSTEM },
-    { role: "user", content: question.trim() },
+    { role: "user", content: question },
   ];
-
   const lanes = lanesFor(env, messages);
   const debug = request.headers.get("x-shell-debug") === "1";
   const trace = [];
+  const deadline = Date.now() + UPSTREAM_BUDGET_MS;
 
   for (const lane of lanes) {
-    // A keyed lane's throttle or 5xx is worth one more try; a free lane's isn't.
     for (let attempt = 0; attempt < (lane.keyed ? 2 : 1); attempt++) {
-      if (attempt) await new Promise((r) => setTimeout(r, 1500));
-      const out = await ask(lane);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      const started = Date.now();
+      const out = await ask(lane, Math.min(LANE_TIMEOUT_MS, remaining));
       if (out.reply) {
+        const cachedAt = Date.now();
+        rememberAnswer(question, out.reply, cachedAt);
         if (debug) trace.push(`${lane.endpoint} ok`);
-        return json({ reply: out.reply, ...(debug ? { trace } : {}) });
+        return json({ reply: out.reply, source: "model", cachedAt, ...(debug ? { trace } : {}) });
       }
       if (debug) trace.push(out.error);
-      if (!out.retry) break;
+      const canRetry = lane.keyed && attempt === 0 && out.retry
+        && Date.now() - started < 2000 && deadline - Date.now() > RETRY_DELAY_MS + 500;
+      if (!canRetry) break;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     }
   }
 
-  // Nothing answered: fall back to the facts, which need no network at all.
-  return json({ reply: offlineAnswer(question), ...(debug ? { trace } : {}) });
+  // The isolate-local cache is a short-lived last-known answer; facts are the
+  // final fallback and never pretend to be a model response.
+  const lastGood = cachedAnswer(question);
+  if (lastGood) return json({ reply: lastGood.reply, source: "cache", cachedAt: lastGood.cachedAt, ...(debug ? { trace } : {}) });
+  return json({ reply: offlineAnswer(question), source: "facts", ...(debug ? { trace } : {}) });
 }
 
 // The share cards live at /og/<slug>.png. Nothing in this static export generates
@@ -251,7 +359,15 @@ async function fetchAsset(env, request, pathname) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const pathname = decodeURIComponent(url.pathname);
+    let pathname;
+    try { pathname = decodeURIComponent(url.pathname); } catch {
+      return json({ error: "Invalid URL path." }, 400);
+    }
+
+    if (pathname === "/api/health") {
+      if (request.method === "GET") return json({ status: "ok", service: "static-export", dynamicRoutes: ["/api/shell"] });
+      return json({ error: "Method not allowed." }, 405, { allow: "GET" });
+    }
 
     if (pathname === "/api/shell") {
       if (request.method === "POST") return shell(request, env);
@@ -301,4 +417,4 @@ export default {
 // falls back to, and the throttle that decides whether a lane is asked at all.
 // All three are testable without a network, which is why they are exported
 // here and nowhere else (`npm test`).
-export { assetPathFor, offlineAnswer, limit };
+export { assetPathFor, offlineAnswer, limit, rememberAnswer, cachedAnswer, clearAnswerCache };

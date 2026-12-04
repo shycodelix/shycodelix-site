@@ -12,7 +12,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler, { assetPathFor, offlineAnswer, limit } from "../sites-static/serve.js";
+import handler, { assetPathFor, cachedAnswer, clearAnswerCache, limit, offlineAnswer, rememberAnswer } from "../sites-static/serve.js";
 
 // What the export actually wrote, path for path: `trailingSlash` means a route
 // is a folder with an index.html, and everything else is a file. The fake
@@ -92,4 +92,108 @@ test("one address is throttled after eight asks in ten minutes", () => {
   for (let i = 0; i < 8; i += 1) assert.equal(limit(address), true, `ask ${i + 1} should pass`);
   assert.equal(limit(address), false, "the ninth should be throttled");
   assert.equal(limit("203.0.113.8"), true, "another address is not throttled");
+});
+
+test("health route reports the static service and rejects other methods", async () => {
+  const res = await call("/api/health");
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { status: "ok", service: "static-export", dynamicRoutes: ["/api/shell"] });
+  const badMethod = await call("/api/health", { method: "POST" });
+  assert.equal(badMethod.status, 405);
+  assert.equal(badMethod.headers.get("allow"), "GET");
+});
+
+test("shell requests reject invalid content types, JSON, shapes and oversized input", async () => {
+  const badType = await call("/api/shell", { method: "POST", body: "{}" });
+  assert.equal(badType.status, 415);
+
+  const post = (body, contentType = "application/json") => call("/api/shell", {
+    method: "POST",
+    headers: { "content-type": contentType, "cf-connecting-ip": "198.51.100.40" },
+    body,
+  });
+  assert.equal((await post("{")).status, 400);
+  assert.equal((await post("[]")).status, 400);
+  assert.equal((await post(JSON.stringify({ question: 4 }))).status, 400);
+  assert.equal((await post(JSON.stringify({ question: "  " }))).status, 400);
+  assert.equal((await post(JSON.stringify({ question: "x".repeat(401) }))).status, 413);
+  assert.equal((await post("x".repeat(8193))).status, 413);
+});
+
+test("upstream answers are shape-checked and returned with source timestamps", async () => {
+  clearAnswerCache();
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ choices: [{ message: { content: "  model reply  " } }] }), {
+      headers: { "content-type": "application/json; charset=utf-8" },
+    });
+  };
+  try {
+    const res = await call("/api/shell", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.41" },
+      body: JSON.stringify({ question: "a fresh question" }),
+    });
+    const answer = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(answer.reply, "model reply");
+    assert.equal(answer.source, "model");
+    assert.ok(Number.isFinite(answer.cachedAt));
+
+    const cached = await call("/api/shell", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.42" },
+      body: JSON.stringify({ question: "  A   fresh QUESTION " }),
+    });
+    const cachedAnswerBody = await cached.json();
+    assert.equal(cachedAnswerBody.source, "cache");
+    assert.equal(cachedAnswerBody.cachedAt, answer.cachedAt);
+    assert.equal(calls, 1, "the isolate cache avoids a second provider request");
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearAnswerCache();
+  }
+});
+
+test("invalid and oversized provider responses fall back to known facts", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    const cases = [
+      ["{\"choices\":[]}", "application/json", null],
+      ["{\"choices\":[{\"message\":{\"content\":\"bad\"}}]}", "text/html", null],
+      ["{}", "application/json", "70000"],
+    ];
+    for (const [index, [reply, contentType, length]] of cases.entries()) {
+      clearAnswerCache();
+      globalThis.fetch = async () => new Response(reply, {
+        headers: { "content-type": contentType, ...(length ? { "content-length": length } : {}) },
+      });
+      const res = await call("/api/shell", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": `198.51.100.${50 + index}` },
+        body: JSON.stringify({ question: `invalid-response-${index}` }),
+      });
+      const body = await res.json();
+      assert.equal(res.status, 200);
+      assert.equal(body.source, "facts");
+      assert.ok(body.reply);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearAnswerCache();
+  }
+});
+
+test("the isolate cache normalizes, expires and stays bounded", () => {
+  clearAnswerCache();
+  rememberAnswer("  Same   question ", "answer", 1000);
+  assert.deepEqual(cachedAnswer("same question", 1000), { reply: "answer", cachedAt: 1000 });
+  assert.equal(cachedAnswer("same question", 1000 + 15 * 60 * 1000 + 1), null);
+
+  for (let i = 0; i < 55; i += 1) rememberAnswer(`q${i}`, `a${i}`, 2000 + i);
+  assert.equal(cachedAnswer("q0", 3000), null, "the oldest entry is evicted past the cache limit");
+  assert.equal(cachedAnswer("q54", 3000).reply, "a54");
+  clearAnswerCache();
 });

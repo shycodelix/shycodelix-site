@@ -13,11 +13,13 @@ export const metadata = {
     url: "/links",
     siteName: "shycodelix",
     type: "website",
+    images: [{ url: "/og/shycodelix-site.png", width: 1200, height: 630, alt: "shycodelix's editorial portfolio and 8-bit desktop" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Links — shycodelix",
     description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
+    images: ["/og/shycodelix-site.png"],
   },
 };
 

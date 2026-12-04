@@ -6,7 +6,10 @@ import { statSync } from "node:fs";
 // changed today when nothing did is a page a crawler stops trusting. It is an
 // environment value, so the static export carries it as a string.
 function contentStamp() {
-  const files = ["app/data.js", "app/videos.js", "app/reader.js", "app/work/case-studies.js"];
+  const files = [
+    "app/data.js", "app/videos.js", "app/reader.js", "app/work/case-studies.js",
+    "app/work/page.js", "app/links/page.js", "app/os/page.js", "app/os/desktop/page.js",
+  ];
   let newest = 0;
   for (const file of files) {
     try {

@@ -53,6 +53,9 @@ export default function Terminal({ open, close, say }) {
   // above: the second Enter arrives before React has re-rendered this window,
   // and the free lane behind the model answers about once a minute.
   const asking = useRef(false);
+  const activeAsk = useRef(null);
+
+  useEffect(() => () => activeAsk.current?.abort(), []);
 
   useEffect(() => {
     input.current?.focus();
@@ -72,15 +75,28 @@ export default function Terminal({ open, close, say }) {
     }
     asking.current = true;
     setBusy(true);
+    const controller = new AbortController();
+    activeAsk.current = controller;
     try {
-      // The service owns the clock, the cache and every way this can fail:
-      // it answers with a reply or with one sentence saying what happened,
-      // and it never throws, so this window cannot be left hanging.
-      const out = await askShell(question);
-      push([{ k: out.reply ? "ok" : "warn", t: out.reply || out.message }]);
+      // The service owns the clock, cache and failure states. Closing this window
+      // aborts its request rather than leaving an answer to arrive off-screen.
+      const out = await askShell(question, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const stamp = out.cachedAt ? new Date(out.cachedAt).toLocaleString() : "";
+      const label = out.status === "facts"
+        ? "On-record fallback (model offline): "
+        : out.status === "lastKnownGood"
+          ? `Last known answer${stamp ? ` from ${stamp}` : ""} (model offline): `
+          : out.status === "cached"
+            ? `Cached answer${stamp ? ` from ${stamp}` : ""}: `
+            : "";
+      push([{ k: out.reply && !["facts", "lastKnownGood"].includes(out.status) ? "ok" : "warn", t: out.reply ? label + out.reply : out.message }]);
     } finally {
-      asking.current = false;
-      setBusy(false);
+      if (activeAsk.current === controller) activeAsk.current = null;
+      if (!controller.signal.aborted) {
+        asking.current = false;
+        setBusy(false);
+      }
     }
   }
 

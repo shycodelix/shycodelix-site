@@ -140,7 +140,7 @@ export default function Tools({ open }) {
   useEffect(() => {
     const onKey = (event) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName || "");
-      const find = event.key === "/" || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k");
+      const find = event.key === "/";
       if (find && !typing && !event.altKey) {
         event.preventDefault();
         field.current?.focus();

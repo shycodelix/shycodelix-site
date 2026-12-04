@@ -17,6 +17,7 @@
  */
 import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(process.argv[2] || "out");
@@ -58,6 +59,26 @@ function normalizedPath(path) {
   return clean || "/";
 }
 
+function requiredStructuredTypes(route) {
+  if (route === "/") return ["Person"];
+  if (route === "/links" || route === "/os") return ["BreadcrumbList"];
+  if (route === "/work") return ["ItemList", "BreadcrumbList"];
+  if (route === "/os/desktop") return ["WebApplication", "BreadcrumbList"];
+  if (route.startsWith("/work/")) return ["Article", "BreadcrumbList"];
+  return [];
+}
+
+function collectStructuredTypes(value, types) {
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectStructuredTypes(item, types));
+  } else if (value && typeof value === "object") {
+    const type = value["@type"];
+    if (typeof type === "string") types.add(type);
+    else if (Array.isArray(type)) type.forEach((item) => types.add(item));
+    if (value["@graph"]) collectStructuredTypes(value["@graph"], types);
+  }
+}
+
 async function htmlFiles(dir) {
   const out = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -78,6 +99,25 @@ async function cssFiles(dir) {
   return out;
 }
 
+const shareCardCache = new Map();
+async function shareCardIssue(pathname) {
+  if (!pathname.toLowerCase().endsWith(".png")) return "";
+  if (!shareCardCache.has(pathname)) {
+    const file = join(ROOT, pathname.replace(/^\//, ""));
+    const result = (async () => {
+      const bytes = await readFile(file).catch(() => null);
+      if (!bytes) return "";
+      const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+      if (bytes.length < 24 || !bytes.subarray(0, 8).equals(png)) return "not a PNG";
+      const width = bytes.readUInt32BE(16);
+      const height = bytes.readUInt32BE(20);
+      return width === 1200 && height === 630 ? "" : `${width}×${height}, expected 1200×630`;
+    })();
+    shareCardCache.set(pathname, result);
+  }
+  return shareCardCache.get(pathname);
+}
+
 const info = await stat(ROOT).catch(() => null);
 if (!info?.isDirectory()) {
   console.error(`No export at ${ROOT}. Run "npm run build" first.`);
@@ -95,6 +135,7 @@ const deadLinks = new Map();
 const doubleHeadings = new Map();
 const missingStructured = new Map();
 const missingImages = new Map();
+const badShareImages = new Map();
 const badMetadata = new Map();
 
 for (const page of pages) {
@@ -123,7 +164,8 @@ for (const page of pages) {
   if (descriptions.length !== 1 || !attribute(descriptions[0] || "", "content").trim()) {
     metadataIssues.push("one non-empty meta description");
   }
-  const isNotFound = /(?:^|\/)(?:404|not-found)\.html$/i.test(at);
+  const route = normalizedPath(pagePath(at));
+  const isNotFound = /^\/(?:404|not-found)\/?$/i.test(route);
   if (!isNotFound) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));
@@ -160,9 +202,18 @@ for (const page of pages) {
         try {
           const image = new URL(attribute(matches[0], "content"), CANONICAL_HOST);
           if (image.protocol !== "https:") metadataIssues.push(`HTTPS ${value}`);
-          else if (image.host === new URL(CANONICAL_HOST).host && !existsSync(join(ROOT, image.pathname.replace(/^\//, "")))) {
-            if (!missingImages.has(at)) missingImages.set(at, []);
-            missingImages.get(at).push(`${value}: ${image.pathname}`);
+          else if (image.host === new URL(CANONICAL_HOST).host) {
+            const file = join(ROOT, image.pathname.replace(/^\//, ""));
+            if (!existsSync(file)) {
+              if (!missingImages.has(at)) missingImages.set(at, []);
+              missingImages.get(at).push(`${value}: ${image.pathname}`);
+            } else {
+              const issue = await shareCardIssue(image.pathname);
+              if (issue) {
+                if (!badShareImages.has(at)) badShareImages.set(at, []);
+                badShareImages.get(at).push(`${value}: ${image.pathname} (${issue})`);
+              }
+            }
           }
         } catch {
           metadataIssues.push(`valid ${value} URL`);
@@ -191,15 +242,17 @@ for (const page of pages) {
     }
   }
 
-  // Every case study page carries its Article structured data, and the trail a
-  // crawler follows beside it; a page that lost one is a page read as prose.
-  if (
-    at.startsWith("work/") &&
-    at !== "work/index.html" &&
-    !at.includes("/opengraph-image")
-  ) {
-    if (!html.includes("application/ld+json")) missingStructured.set(at, "application/ld+json");
-    else if (!html.includes("BreadcrumbList")) missingStructured.set(at, "BreadcrumbList");
+  const expectedTypes = requiredStructuredTypes(route);
+  if (expectedTypes.length) {
+    const foundTypes = new Set();
+    let malformed = false;
+    for (const [, block] of html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+      try { collectStructuredTypes(JSON.parse(block), foundTypes); } catch { malformed = true; }
+    }
+    const missing = expectedTypes.filter((type) => !foundTypes.has(type));
+    if (malformed || missing.length) {
+      missingStructured.set(at, [malformed ? "valid JSON-LD" : "", ...missing].filter(Boolean).join(", "));
+    }
   }
 }
 
@@ -231,25 +284,31 @@ if (existsSync(sitemapFile)) {
 // nobody keeps. The budget is the reader's measured 196 kB with room to grow;
 // the ceiling is what no page should ever reach by accident.
 const SCRIPT = /<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
+const STYLE = /<link\b[^>]*\bhref="(\/_next\/static\/[^\"]+\.css)"/g;
 const BUDGET = 280 * 1024;
-const CEILING = 700 * 1024;
+const CEILING = 360 * 1024;
 const weights = [];
 for (const page of pages) {
   const html = await readFile(page, "utf8");
   const seen = new Set();
+  const styles = new Set([...html.matchAll(STYLE)].map(([, ref]) => ref));
   let total = 0;
   for (const [, ref] of html.matchAll(SCRIPT)) {
     if (seen.has(ref)) continue;
     seen.add(ref);
     const file = join(ROOT, ref);
     if (!existsSync(file)) continue;
-    total += (await stat(file)).size;
+    total += gzipSync(await readFile(file)).byteLength;
   }
-  weights.push({ page: page.slice(ROOT.length + 1), total });
+  weights.push({ page: page.slice(ROOT.length + 1), jsCount: seen.size, cssCount: styles.size, total });
 }
 weights.sort((a, b) => b.total - a.total);
 const heaviest = weights[0];
 const overBudget = weights.filter((entry) => entry.total > CEILING || (entry.page === "index.html" && entry.total > BUDGET));
+console.log("Asset report (unique route files; JavaScript estimate uses gzip):");
+for (const entry of [...weights].sort((a, b) => a.page.localeCompare(b.page))) {
+  console.log(`  ${entry.page}: ${entry.jsCount} JS, ${entry.cssCount} CSS; ${Math.round(entry.total / 1024)} KiB JS gzip`);
+}
 
 // More contrast on request is a promise the sheets make, and a `@media
 // (prefers-contrast: more)` block that a rebuild dropped is invisible until a
@@ -264,8 +323,8 @@ const declared = async () => {
 };
 const moreContrast = await declared();
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badMetadata.size && !overBudget.length && moreContrast) {
-  console.log(`${pages.length} pages: chunks, links, pictures and sitemap entries resolve; page metadata is present; headings and case-study data are valid; contrast and JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB).`);
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !overBudget.length && moreContrast) {
+  console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data and sitemap entries resolve; headings, contrast and gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB).`);
   process.exit(0);
 }
 
@@ -296,7 +355,7 @@ if (doubleHeadings.size) {
 }
 
 if (missingStructured.size) {
-  console.error("These case studies have no Article structured data, or no breadcrumb beside it:");
+  console.error("These routes have malformed or missing required structured data:");
   for (const [page, what] of missingStructured) console.error(`  ${page}: ${what}`);
 }
 
@@ -308,14 +367,22 @@ if (missingImages.size) {
   }
 }
 
+if (badShareImages.size) {
+  console.error("These local share cards are not 1200×630 PNGs:");
+  for (const [page, refs] of badShareImages) {
+    console.error(`  ${page}`);
+    refs.forEach((ref) => console.error(`    ${ref}`));
+  }
+}
+
 if (!moreContrast) {
   console.error("No stylesheet in the export answers prefers-contrast: more, so a visitor who asked for it gets nothing.");
 }
 
 if (overBudget.length) {
-  console.error(`These pages ship more first-load JavaScript than the budget allows (${Math.round(BUDGET / 1024)} kB for the reader, ${Math.round(CEILING / 1024)} kB for any page):`);
-  for (const entry of overBudget) console.error(`  ${entry.page}: ${Math.round(entry.total / 1024)} kB`);
-  console.error(`  the heaviest page is ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB`);
+  console.error(`These pages exceed the estimated gzip JavaScript budget (${Math.round(BUDGET / 1024)} KiB for the reader, ${Math.round(CEILING / 1024)} KiB for any route):`);
+  for (const entry of overBudget) console.error(`  ${entry.page}: ${Math.round(entry.total / 1024)} KiB gzip`);
+  console.error(`  the heaviest page is ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB gzip`);
 }
 
 process.exit(1);

@@ -46,7 +46,15 @@ try {
 const ROUTES = [
   ["/", "the reader"],
   ["/work/", "the work index"],
-  ["/work/avante/", "a case study"],
+  ["/work/red-bull-wings-cup/", "Red Bull Wings Cup case study"],
+  ["/work/pubg-mobile/", "PUBG Mobile case study"],
+  ["/work/lilith/", "lilith case study"],
+  ["/work/ti11/", "TI11 case study"],
+  ["/work/shycodelix-site/", "site case study"],
+  ["/work/vcl-ph/", "VCL Philippines case study"],
+  ["/work/avante/", "Avante case study"],
+  ["/links/", "the Links page"],
+  ["/os/", "the creator room"],
   ["/os/desktop/", "the desktop"],
 ];
 const VIEWPORTS = [
@@ -90,6 +98,7 @@ const failures = [];
 let surfaces = 0;
 let incompleteTotal = 0;
 let passes = 0;
+let expandedTextChecks = 0;
 
 async function audit(where) {
   await page.addScriptTag({ content: source });
@@ -135,6 +144,32 @@ async function checkReflow(where) {
   });
 }
 
+async function checkDoubleText(where) {
+  const scaling = await page.evaluate(() => {
+    const root = document.documentElement;
+    const original = root.style.fontSize;
+    const before = parseFloat(getComputedStyle(document.body).fontSize);
+    root.style.fontSize = `${parseFloat(getComputedStyle(root).fontSize) * 2}px`;
+    return { original, before, after: parseFloat(getComputedStyle(document.body).fontSize) };
+  });
+  if (scaling.after < scaling.before * 1.9) {
+    failures.push({
+      where,
+      id: "text-resize-200-percent",
+      impact: "serious",
+      help: `Body text did not scale to 200% (${scaling.before}px to ${scaling.after}px)`,
+      helpUrl: "",
+      nodes: ["html", "body"],
+      count: 1,
+    });
+  }
+  await checkReflow(`${where} with 200% root text`);
+  await page.evaluate((original) => {
+    if (original) document.documentElement.style.fontSize = original;
+    else document.documentElement.style.removeProperty("font-size");
+  }, scaling.original);
+}
+
 for (const [path, name] of ROUTES) {
   for (const viewport of VIEWPORTS) {
     const where = `${name} at ${viewport.width}×${viewport.height}`;
@@ -144,6 +179,10 @@ for (const [path, name] of ROUTES) {
     await page.waitForTimeout(path === "/os/desktop/" ? 2100 : 1400);
     await audit(where);
     await checkReflow(where);
+    if (viewport.width === 320) {
+      await checkDoubleText(where);
+      expandedTextChecks += 1;
+    }
   }
 }
 
@@ -178,7 +217,7 @@ await browser.close();
 
 console.log(
   `\n${surfaces} surfaces across 320–1440px: ${passes} rules passed, ${incompleteTotal} items axe could not judge, `
-  + `${failures.length} failing violation(s)${STRICT ? " (strict: serious counts)" : " (critical counts)"}. `
+  + `${expandedTextChecks} 200% text/reflow checks, ${failures.length} failing violation(s)${STRICT ? " (strict: serious counts)" : " (critical counts)"}. `
   + `${consoleErrors.length} console error(s).`,
 );
 

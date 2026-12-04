@@ -147,7 +147,7 @@ jobs:
         with:
           name: out
           path: out
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - name: Serve the export
         run: |
           node scripts/serve-static.mjs out &
