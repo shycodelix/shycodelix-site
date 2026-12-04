@@ -4,7 +4,7 @@
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
 - The workbench now has a Rust + WebAssembly compute engine (`crates/shy-wasm-tools`), a module worker (`public/tools/tools.worker.js`), a shared protocol and JS fallback (`public/tools/`), and a client (`lib/wasm/client.js`). `RASTER.TXT` and `STUDIO.TXT` use it; the badge in the TOOLS header reports which engine answered.
-- **No Rust toolchain exists on this device.** The crate has never been compiled here. `.github/workflows/wasm.yml` is the build: it runs `wasm-pack` on a runner and commits `public/wasm/shy_wasm_tools.js` + `_bg.wasm`. Until that workflow runs, the worker uses `public/tools/engines.js` and the badge reads `Worker · JS`, which is a supported state, not a failure.
+- **No Rust toolchain exists on this device.** The crate has never been compiled here. `.github/workflows/wasm.yml` did it instead: the job on `53db23b` compiled the crate, and the artifact it committed (`public/wasm/shy_wasm_tools.js` + `_bg.wasm`, 310 kB) is in the build, so the worker now loads the Rust module and the badge reads `WASM · Rust`. `wasm-opt` is off because the bundled binaryen predates the bulk-memory instructions Rust emits; the reason and the flags to re-enable it are written beside the setting in `Cargo.toml`.
 - Keep the JavaScript Next.js static-export stack, existing dependencies and editorial/8-bit identity. No runtime npm dependency, CMS or API key was added; the Rust crates are build-time only.
 - Manual visual, device and screen-reader QA remains for the user. Nothing was looked at in a browser.
 
@@ -28,9 +28,10 @@
 ## Verification
 
 - The FreeMilk preview build succeeded from these files, so every touched module compiles and `prebuild` still writes the feeds.
-- `cargo check` / `wasm-pack build` have **not** run: there is no Rust toolchain here. The first evidence of the crate compiling will be the “WASM engine” workflow run.
-- Local lint, typecheck, the nine suites and `check-export` have not been reported for this revision; GitHub CI and the WASM workflow are the places that will say.
-- Manual visual, device and screen-reader QA has not been performed, and the worker's behaviour in a real browser (transfer, cancellation, badge) has not been observed.
+- The crate compiles: the “WASM engine” workflow built it on a runner and committed the 310 kB module. `cargo` itself has still not run on this device.
+- GitHub CI failed twice on the Node suites, both times on test expectations of mine rather than on the code — a block average asserted picture-wide instead of per block, a palette fixture with one black pixel where the assertion counted two, and an age test sitting on a rounding edge. `53db23b` and `05ee5ce` fix them, and `scripts/test.mjs` now repeats the assertion message at the end of the log, not only the test's name. The run carrying those commits is the one to read.
+- The worker's behaviour in a real browser (transfer, cancellation, the badge) has not been observed: nothing was opened.
+- Manual visual, device and screen-reader QA has not been performed.
 
 ## Scope
 
