@@ -17,6 +17,7 @@ import ReaderField from "../components/ReaderField";
 import ReaderDisciplines from "../components/ReaderDisciplines";
 import ReaderMotionConfig from "../components/ReaderMotionConfig";
 import ReaderKinetic from "../components/ReaderKinetic";
+import ReaderAnnouncer from "../components/ReaderAnnouncer";
 import LabMonitor from "../components/LabMonitor";
 import PrintDate from "../components/PrintDate";
 import ReaderSfx from "../components/ReaderSfx";
@@ -29,9 +30,10 @@ import ReaderScrollChoreo from "../components/ReaderScrollChoreo";
 import ReaderSectionScrub from "../components/ReaderSectionScrub";
 import ReaderHeroMotion from "../components/ReaderHeroMotion";
 import ReaderMotionTitle from "../components/ReaderMotionTitle";
-import MotionSprites from "../components/MotionSprites";
+import ReaderLabField from "../components/ReaderLabField";
 import ReaderStatement from "../components/ReaderStatement";
 import ReaderFooterMark from "../components/ReaderFooterMark";
+import Freshness from "../components/Freshness";
 import { READER_TABS, sectionIndex, sectionLabel } from "../components/readerTabs";
 import Wordmark from "../components/Wordmark";
 import "./v2-reader.css";
@@ -119,6 +121,7 @@ export default function Profile() {
       <PrintDate />
       <ReaderKinetic />
       <ReaderSfx />
+      <ReaderAnnouncer />
       <h1 className="sr-only">shycodelix — operations, production, content</h1>
 
       {/* The rail is hidden on paper, so the printed CV states its index here
@@ -433,7 +436,7 @@ export default function Profile() {
         <div className="rd-col">
           {/* The lab's own field: pixels driven by the 03 record in
               components/readerMotion.js, not a second copy of the hero's canvas. */}
-          <MotionSprites section="lab" className="rd-motion-strip" />
+          <ReaderLabField section="lab" className="rd-motion-strip" />
           <p className="rd-lab-copy">
             A hands-on side of the portfolio: stream scenes, a talking model, live chat and an aim trainer in a working creator room. The monitor opens its own Windows XP-style desktop.
           </p>
@@ -487,6 +490,10 @@ export default function Profile() {
       <footer className="rd-foot">
         <p>Gamer tag: {profile.tag} · reader mode of shycodelix OS</p>
         <p><Link href="/links">Links</Link> · <Link href="/os">My room</Link> · <a href={profile.source} target="_blank" rel="noreferrer">Konect</a></p>
+        {/* Provenance, not decoration: the stamp is the newest content file's
+            mtime, so this says when the record last changed rather than when
+            the page was built. */}
+        <Freshness />
         {/* Decorative: the name is already the document heading. */}
         <ReaderFooterMark />
       </footer>

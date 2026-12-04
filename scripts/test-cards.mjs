@@ -21,18 +21,36 @@ const dirs = () =>
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
+// Every route that draws a card, wherever it lives: the case studies are under
+// `app/work/`, and the three surfaces this pass gave a card of their own are not.
+const cardSources = () => {
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === "opengraph-image.js") found.push(full.replace(/^app\//, ""));
+    }
+  };
+  walk("app");
+  return found;
+};
+
 test("every card source has an entry in the set", () => {
-  const named = new Set(Object.values(CARDS).map((dir) => dir.replace(/^work\//, "")));
-  for (const name of dirs()) {
-    if (!existsSync(`app/work/${name}/opengraph-image.js`)) continue;
-    assert.ok(named.has(name), `app/work/${name}/opengraph-image.js draws a card that lib/cards.js does not list`);
+  const named = new Set(Object.values(CARDS));
+  for (const file of cardSources()) {
+    const dir = file.replace(/\/opengraph-image\.js$/, "");
+    // `app/opengraph-image.js` is the layout's default card, served at
+    // /opengraph-image.png, not one of the named /og/<slug>.png set.
+    if (dir === "opengraph-image.js") continue;
+    assert.ok(named.has(dir), `app/${file} draws a card that lib/cards.js does not list`);
   }
   assert.ok(existsSync("app/work/opengraph-image.js"), "the index card source is missing");
 });
 
 test("every card in the set has a source that draws it", () => {
   for (const [slug, dir] of Object.entries(CARDS)) {
-    const source = dir === "work" ? "app/work/opengraph-image.js" : `app/work/${dir.replace(/^work\//, "")}/opengraph-image.js`;
+    const source = `app/${dir}/opengraph-image.js`;
     assert.ok(existsSync(source), `${slug} is listed but ${source} does not exist`);
   }
 });
@@ -51,6 +69,8 @@ test("a page only points at a card that is in the set", () => {
   const pages = [
     "app/work/page.js",
     "app/os/page.js",
+    "app/os/desktop/page.js",
+    "app/links/page.js",
     ...dirs().map((name) => `app/work/${name}/page.js`),
   ];
   for (const page of pages) {

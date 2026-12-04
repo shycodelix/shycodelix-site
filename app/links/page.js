@@ -7,19 +7,21 @@ export const metadata = {
   title: "Links",
   description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
   alternates: { canonical: "/links" },
+  // A page-level `openGraph` replaces the layout's object rather than extending
+  // it, so a page that names its own title and URL also has to name the card.
   openGraph: {
     title: "Links — shycodelix",
     description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
     url: "/links",
     siteName: "shycodelix",
     type: "website",
-    images: [{ url: "/og/shycodelix-site.png", width: 1200, height: 630, alt: "shycodelix's editorial portfolio and 8-bit desktop" }],
+    images: [{ url: "/og/links.png", width: 1200, height: 630, alt: "shycodelix — every link in one place" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Links — shycodelix",
     description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
-    images: ["/og/shycodelix-site.png"],
+    images: ["/og/links.png"],
   },
 };
 

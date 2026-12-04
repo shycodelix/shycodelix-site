@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { unlock } from "./achievementStore";
+import { pushEscape } from "./escStack";
 
 const THEMES = {
   dark: {
@@ -195,13 +196,7 @@ export default function ReaderTheme() {
   // makes a page feel trapped.
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return pushEscape(() => setOpen(false));
   }, [open]);
 
   // The ruler follows the hand, not the scroll: it is a line under the pointer

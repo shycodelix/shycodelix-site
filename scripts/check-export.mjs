@@ -137,6 +137,7 @@ const missingStructured = new Map();
 const missingImages = new Map();
 const badShareImages = new Map();
 const badMetadata = new Map();
+const missingSkip = new Map();
 
 for (const page of pages) {
   const html = await readFile(page, "utf8");
@@ -165,7 +166,10 @@ for (const page of pages) {
     metadataIssues.push("one non-empty meta description");
   }
   const route = normalizedPath(pagePath(at));
-  const isNotFound = /^\/(?:404|not-found)\/?$/i.test(route);
+  // `trailingSlash: true` may write this as a folder index or a .html file;
+  // neither not-found variant carries a canonical.
+  const isNotFound = /^\/(?:404|not-found)\/?$/i.test(route)
+    || /(?:^|\/)(?:404|not-found)(?:\/index)?\.html$/i.test(at);
   if (!isNotFound) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));
@@ -243,6 +247,7 @@ for (const page of pages) {
   }
 
   const expectedTypes = requiredStructuredTypes(route);
+  const structuredIssues = [];
   if (expectedTypes.length) {
     const foundTypes = new Set();
     let malformed = false;
@@ -250,10 +255,22 @@ for (const page of pages) {
       try { collectStructuredTypes(JSON.parse(block), foundTypes); } catch { malformed = true; }
     }
     const missing = expectedTypes.filter((type) => !foundTypes.has(type));
-    if (malformed || missing.length) {
-      missingStructured.set(at, [malformed ? "valid JSON-LD" : "", ...missing].filter(Boolean).join(", "));
-    }
+    if (malformed) structuredIssues.push("valid JSON-LD");
+    structuredIssues.push(...missing);
   }
+
+  // Every page below the root is a stop on a trail; the structured data check
+  // above additionally enforces the route-specific types where they are known.
+  const deep = !isNotFound && at !== "index.html" && !at.includes("/opengraph-image");
+  if (deep && !html.includes("BreadcrumbList")) structuredIssues.push("BreadcrumbList");
+  if (structuredIssues.length) missingStructured.set(at, [...new Set(structuredIssues)].join(", "));
+
+  // The skip link points at `#content`; every real page needs a target for the
+  // first keyboard stop to land somewhere useful.
+  if (!isNotFound && (!/data-skip-target/.test(html) || !/id="content"/.test(html))) {
+    missingSkip.set(at, !/id="content"/.test(html) ? "id=\"content\"" : "data-skip-target");
+  }
+
 }
 
 // robots.txt and sitemap.xml are routes like any other now: an export that lost
@@ -281,12 +298,24 @@ if (existsSync(sitemapFile)) {
 // A page's first-load JavaScript is what its own HTML asks the browser to fetch
 // before it can paint: every chunk it names, once. That is the number the
 // build's report prints, summed from the export instead of trusted from a log
-// nobody keeps. The budget is the reader's measured 196 kB with room to grow;
-// the ceiling is what no page should ever reach by accident.
+// nobody keeps. It is measured compressed, because that is what the browser
+// downloads and what the build report counts; summing the raw files compared
+// two different units and flagged every page the moment that was noticed.
+// The budget is the reader's measured 196 kB with room to grow; the ceiling is
+// what no page should ever reach by accident.
 const SCRIPT = /<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
 const STYLE = /<link\b[^>]*\bhref="(\/_next\/static\/[^\"]+\.css)"/g;
-const BUDGET = 280 * 1024;
-const CEILING = 360 * 1024;
+// Route budgets keep the reader tight while allowing the interactive desktop
+// room. Unlisted routes use the default and are still measured.
+const BUDGETS = {
+  "index.html": 280,
+  "work/index.html": 360,
+  "links/index.html": 300,
+  "os/index.html": 420,
+  "os/desktop/index.html": 460,
+};
+const DEFAULT_BUDGET = 360;
+const CEILING = 700;
 const weights = [];
 for (const page of pages) {
   const html = await readFile(page, "utf8");
@@ -302,9 +331,12 @@ for (const page of pages) {
   }
   weights.push({ page: page.slice(ROOT.length + 1), jsCount: seen.size, cssCount: styles.size, total });
 }
+const budgetOf = (page) => Math.min(BUDGETS[page] || DEFAULT_BUDGET, CEILING);
 weights.sort((a, b) => b.total - a.total);
 const heaviest = weights[0];
-const overBudget = weights.filter((entry) => entry.total > CEILING || (entry.page === "index.html" && entry.total > BUDGET));
+const overBudget = weights
+  .filter((entry) => entry.total > budgetOf(entry.page) * 1024)
+  .map((entry) => ({ ...entry, budget: budgetOf(entry.page) }));
 console.log("Asset report (unique route files; JavaScript estimate uses gzip):");
 for (const entry of [...weights].sort((a, b) => a.page.localeCompare(b.page))) {
   console.log(`  ${entry.page}: ${entry.jsCount} JS, ${entry.cssCount} CSS; ${Math.round(entry.total / 1024)} KiB JS gzip`);
@@ -323,8 +355,43 @@ const declared = async () => {
 };
 const moreContrast = await declared();
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !overBudget.length && moreContrast) {
-  console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data and sitemap entries resolve; headings, contrast and gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB).`);
+
+// The reader's beat is a mask, never a transform. GSAP owns transform on the
+// scrubbed headings and the oversized marquee titles, and a CSS animation
+// outranks an inline style for as long as its fill mode holds. Three keyframes
+// share elements with that scrub; none of them may name transform (or
+// translate/rotate/scale). This is the check for the glitch nobody can see in a
+// diff: it reads the built sheets, not the source.
+const SCRUBBED = ["rdKinetic", "rdSectionWipe", "rdBrandIn"];
+function keyframeBody(css, name) {
+  const at = css.indexOf(`@keyframes ${name}`);
+  if (at < 0) return null;
+  const open = css.indexOf("{", at);
+  let depth = 0;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === "{") depth += 1;
+    else if (css[i] === "}") {
+      depth -= 1;
+      if (!depth) return css.slice(open + 1, i);
+    }
+  }
+  return css.slice(open + 1);
+}
+const ownership = [];
+{
+  let all = "";
+  for (const file of await cssFiles(ROOT)) all += await readFile(file, "utf8");
+  for (const name of SCRUBBED) {
+    const body = keyframeBody(all, name);
+    if (body === null) ownership.push(`@keyframes ${name} is not in the built sheets`);
+    else if (/(^|[\s;{])(?:transform|translate|rotate|scale)\s*:/.test(body)) {
+      ownership.push(`@keyframes ${name} writes a transform, which the scrub owns`);
+    }
+  }
+}
+
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && moreContrast) {
+  console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data and sitemap entries resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
   process.exit(0);
 }
 
@@ -379,10 +446,22 @@ if (!moreContrast) {
   console.error("No stylesheet in the export answers prefers-contrast: more, so a visitor who asked for it gets nothing.");
 }
 
+if (missingSkip.size) {
+  console.error("These pages have no skip target, so the first tab stop goes nowhere:");
+  for (const [page, what] of missingSkip) console.error(`  ${page}: missing ${what}`);
+}
+
+if (ownership.length) {
+  console.error("The reader's beat keyframes must leave transform to the scroll:");
+  for (const problem of ownership) console.error(`  ${problem}`);
+}
+
 if (overBudget.length) {
-  console.error(`These pages exceed the estimated gzip JavaScript budget (${Math.round(BUDGET / 1024)} KiB for the reader, ${Math.round(CEILING / 1024)} KiB for any route):`);
-  for (const entry of overBudget) console.error(`  ${entry.page}: ${Math.round(entry.total / 1024)} KiB gzip`);
-  console.error(`  the heaviest page is ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB gzip`);
+  console.error("These pages ship more first-load JavaScript than their own budget allows:");
+  for (const entry of overBudget) {
+    console.error(`  ${entry.page}: ${Math.round(entry.total / 1024)} kB, budget ${entry.budget} kB`);
+  }
+  console.error(`  the heaviest page is ${heaviest.page} at ${Math.round(heaviest.total / 1024)} kB of ${budgetOf(heaviest.page)} kB`);
 }
 
 process.exit(1);

@@ -1,25 +1,31 @@
 import Desktop from "../../../components/Desktop";
 import "../../pixel-os.css";
 
+const description =
+  "shycodelix OS: an 8-bit desktop with pixel windows, a working terminal, Minesweeper, Snake, brick breaker and a chiptune player.";
+
 export const metadata = {
   title: "Desktop",
-  description:
-    "shycodelix OS: an 8-bit desktop with pixel windows, a working terminal, Minesweeper, Snake, brick breaker and a chiptune player.",
+  description,
   alternates: { canonical: "/os/desktop" },
   openGraph: {
     title: "Desktop — shycodelix OS",
-    description: "shycodelix OS: an 8-bit desktop with pixel windows, a working terminal, Minesweeper, Snake, brick breaker and a chiptune player.",
+    description,
     url: "/os/desktop",
     siteName: "shycodelix",
     type: "website",
+    images: [{ url: "/og/os-desktop.png", width: 1200, height: 630, alt: "shycodelix OS — the 8-bit desktop" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Desktop — shycodelix OS",
-    description: "shycodelix OS: an 8-bit desktop with pixel windows, a working terminal, Minesweeper, Snake, brick breaker and a chiptune player.",
+    description,
+    images: ["/og/os-desktop.png"],
   },
 };
 
+// The desktop is the third stop in the trail the room's rail draws: reader,
+// creator room, desktop. A crawler reads it from the page, not from the rail.
 const structuredData = [
   {
     "@context": "https://schema.org",

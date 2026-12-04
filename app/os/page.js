@@ -14,13 +14,13 @@ export const metadata = {
     siteName: "shycodelix",
     type: "article",
     locale: "en_PH",
-    images: [{ url: "/og/shycodelix-site.png", width: 1200, height: 630, alt: "The creator room — a shycodelix case study" }],
+    images: [{ url: "/og/os.png", width: 1200, height: 630, alt: "The creator room — a desk, a live monitor and a chat rail" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Creator room — the lab",
     description: "The desk, the live monitor, the chat rail and the aim trainer.",
-    images: ["/og/shycodelix-site.png"],
+    images: ["/og/os.png"],
   },
 };
 

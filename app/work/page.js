@@ -22,6 +22,7 @@ const list = {
     url: `https://shy-jble.freemilk.app/work/${slug}`,
   })),
 };
+// The index is one stop from the reader, and says so the way every study does.
 const breadcrumb = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",

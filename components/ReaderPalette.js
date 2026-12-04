@@ -1,7 +1,8 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TOTAL, foundCount, unlock } from "./achievementStore";
+import { pushEscape } from "./escStack";
 import { READER_TABS } from "./readerTabs";
 
 const SECTIONS = [
@@ -77,22 +78,23 @@ export default function ReaderPalette() {
   useEffect(() => {
     const onKey = (event) => {
       const combo = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
-      if (combo) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (open) close(true);
-        else openPalette();
-        return;
-      }
-      if (event.key === "Escape" && open) {
-        event.preventDefault();
-        event.stopPropagation();
-        close(true);
-      }
+      if (!combo) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (open) close(true);
+      else openPalette();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [close, open, openPalette]);
+
+  // Escape closes the palette and only the palette: the key goes to the layer on
+  // top of the stack, so opening this over the HUD and pressing Escape does not
+  // close both at once.
+  useEffect(() => {
+    if (!open) return undefined;
+    return pushEscape(() => close(true));
+  }, [close, open]);
 
   useEffect(() => {
     const openEvent = () => openPalette();
@@ -178,46 +180,61 @@ export default function ReaderPalette() {
     if (isReader) {
       if (here) {
         const target = READER_TABS.find((tab) => tab.id === here);
-        commands.push({ id: "resume", label: "Back to where you stopped", hint: target?.hint || here, run: () => jump(here) });
         commands.push({
-          id: "here-link", label: "Copy a link to this section", hint: `#${here}`, keepOpen: true,
+          id: "resume", group: "Where you stopped", label: "Back to where you stopped",
+          hint: target?.hint || here, run: () => jump(here),
+        });
+        commands.push({
+          id: "here-link", group: "Where you stopped", label: "Copy a link to this section",
+          hint: `#${here}`, keepOpen: true,
           run: () => copyLink(`${window.location.origin}${window.location.pathname}#${here}`),
         });
       }
-      SECTIONS.forEach(([id, label]) => commands.push({ id: `go-${id}`, label, hint: "Reader section", run: () => jump(id) }));
+      SECTIONS.forEach(([id, label]) => commands.push({
+        id: `go-${id}`, group: "Jump to", label, hint: "Reader section", run: () => jump(id),
+      }));
       SURFACES.forEach(([key, label]) => commands.push({
-        id: `theme-${key}`, label: `${label} surface`, hint: display.theme === key ? "Current" : "Reading surface", run: () => apply({ theme: key }),
+        id: `theme-${key}`, group: "Reading surface", label: `${label} surface`,
+        hint: display.theme === key ? "Current" : "Reading surface", run: () => apply({ theme: key }),
       }));
       SIZES.forEach(([key, label]) => commands.push({
-        id: `size-${key}`, label: `${label} text`, hint: display.size === key ? "Current" : "Text size", run: () => apply({ size: key }),
+        id: `size-${key}`, group: "Text size", label: `${label} text`,
+        hint: display.size === key ? "Current" : "Text size", run: () => apply({ size: key }),
       }));
       commands.push({
-        id: "field", label: display.field === "quiet" ? "Full background field" : "Quiet background field",
+        id: "field", group: "Display",
+        label: display.field === "quiet" ? "Full background field" : "Quiet background field",
         hint: "Animated ground", run: () => apply({ field: display.field === "quiet" ? "full" : "quiet" }),
       });
       commands.push({
-        id: "sound", label: display.sound ? "Interface sound off" : "Interface sound on",
-        hint: "Control sounds", run: () => apply({ sound: !display.sound }),
+        id: "sound", group: "Display", label: display.sound ? "Interface sound off" : "Interface sound on",
+        hint: "Ticks on the controls", run: () => apply({ sound: !display.sound }),
       });
       commands.push({
-        id: "ruler", label: display.ruler ? "Reading ruler off" : "Reading ruler on",
-        hint: "Reading aid", run: () => apply({ ruler: !display.ruler }),
+        id: "ruler", group: "Display", label: display.ruler ? "Reading ruler off" : "Reading ruler on",
+        hint: "A line under the pointer", run: () => apply({ ruler: !display.ruler }),
       });
     }
     PAGES.forEach(([href, label]) => commands.push({
-      id: `page-${href}`, label, hint: href, run: () => navigate(href),
+      id: `page-${href}`, group: "Elsewhere", label, hint: href, run: () => navigate(href),
     }));
     commands.push({
-      id: "share", label: "Copy a link to this page", hint: "Clipboard", keepOpen: true,
+      id: "share", group: "Clipboard", label: "Copy a link to this page", hint: "Clipboard", keepOpen: true,
       run: () => copyLink(window.location.href),
     });
-
     const q = query.trim().toLowerCase();
     return q ? commands.filter((item) => fuzzyMatch(`${item.label} ${item.hint}`.toLowerCase(), q)) : commands;
   }, [copyLink, display, here, isReader, navigate, query]);
 
   const index = Math.min(active, Math.max(0, items.length - 1));
+  const groups = [];
+  items.forEach((item, i) => {
+    const last = groups[groups.length - 1];
+    if (!last || last.name !== item.group) groups.push({ name: item.group, rows: [] });
+    groups[groups.length - 1].rows.push([i, item]);
+  });
   const secrets = useMemo(() => (open && isReader ? foundCount() : 0), [isReader, open]);
+
 
   const run = (item) => {
     if (!item) return;
@@ -270,20 +287,25 @@ export default function ReaderPalette() {
           spellCheck="false"
         />
         <div className="rd-palette-list" id="site-command-list" ref={list} role="listbox" aria-label="Matching commands">
-          {items.map((item, i) => (
-            <button
-              key={item.id}
-              type="button"
-              id={`site-command-${item.id.replace(/[^a-z0-9-]/gi, "-")}`}
-              role="option"
-              tabIndex={-1}
-              aria-selected={i === index}
-              data-active={i === index ? "true" : "false"}
-              onPointerEnter={() => setActive(i)}
-              onClick={() => run(item)}
-            >
-              <span>{item.label}</span><em>{item.hint}</em>
-            </button>
+          {groups.map((group) => (
+            <Fragment key={group.name}>
+              <div className="rd-palette-group" role="presentation" aria-hidden="true">{group.name}</div>
+              {group.rows.map(([i, item]) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  id={`site-command-${item.id.replace(/[^a-z0-9-]/gi, "-")}`}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={i === index}
+                  data-active={i === index ? "true" : "false"}
+                  onPointerEnter={() => setActive(i)}
+                  onClick={() => run(item)}
+                >
+                  <span>{item.label}</span><em>{item.hint}</em>
+                </button>
+              ))}
+            </Fragment>
           ))}
         </div>
         {!items.length && <p className="rd-palette-empty" role="status">Nothing matches “{query}”.</p>}

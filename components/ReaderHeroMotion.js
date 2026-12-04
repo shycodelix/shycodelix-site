@@ -52,14 +52,24 @@ export default function ReaderHeroMotion() {
         tiltY(0);
       };
       gsap.set(collage, { transformPerspective: motion.pointer.perspective, transformStyle: "preserve-3d" });
-      gsap.from(plates, {
-        y: motion.entrance.y,
-        opacity: 0,
-        duration: motion.entrance.duration,
-        ease: motion.entrance.ease,
-        stagger: motion.entrance.stagger,
-        clearProps: "opacity,y",
-      });
+
+      // The entrance reveals the photograph inside each frame, not the frame.
+      // The scrubbed timeline below already writes y, rotation, scale and
+      // opacity on the frames themselves; running a second tween over the same
+      // properties started a fight on the first frame, and the `clearProps` that
+      // ended the entrance then wiped the scrub's inline values mid-scroll.
+      const shots = plates.map((plate) => plate.querySelector("img")).filter(Boolean);
+      if (shots.length) {
+        gsap.from(shots, {
+          opacity: 0,
+          scale: motion.entrance.imageScale,
+          duration: motion.entrance.duration,
+          ease: motion.entrance.ease,
+          stagger: motion.entrance.stagger,
+          transformOrigin: "50% 50%",
+          clearProps: "opacity,scale",
+        });
+      }
       if (routes.length) {
         gsap.fromTo(routes, { strokeDashoffset: 1 }, {
           strokeDashoffset: 0,

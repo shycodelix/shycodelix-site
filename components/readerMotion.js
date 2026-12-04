@@ -17,7 +17,14 @@ export const READER_MOTION = {
   },
   hero: {
     pointer: { duration: 0.6, ease: "power3.out", perspective: 1300, tiltX: 3, tiltY: 4 },
-    entrance: { y: 30, duration: 0.8, stagger: 0.075, ease: "power3.out" },
+    /* The headline's one-shot type shuffle. `fps` is a cap, not a target: the
+       glyphs settle at `stepMs`, and painting that at the display's rate was a
+       full re-render of the hero headline on every frame for no visible gain. */
+    type: { stepMs: 15, glyphMs: 40, fps: 30 },
+    // The entrance reveals the photograph inside each frame, not the frame: the
+    // scrub below owns every frame's transform and opacity, and two tweens on
+    // the same property is a visible fight, not a flourish.
+    entrance: { imageScale: 1.08, duration: 0.8, stagger: 0.075, ease: "power3.out" },
     route: { duration: 1.5, stagger: 0.18, delay: 0.15, ease: "power2.out" },
     node: { scale: 0.25, alpha: 0.78, duration: 0.72, stagger: 0.12, delay: 0.35, ease: "power3.out" },
     scroll: {
@@ -62,6 +69,26 @@ export const READER_MOTION = {
     mediaDrift: 4.5,
     mediaScale: 1.05,
     blockDuration: 0.45,
+  },
+  /* One report for the destination beat. ReaderKinetic writes duration, ease
+     and wipe onto the page root as custom properties, so the CSS keyframes and
+     the JS throttle cannot drift apart: two hand-kept numbers (420ms in the
+     component, 620ms in ReaderKinetic.css) were how a beat came to restart
+     inside its own tail. */
+  kinetic: {
+    beatMs: 420,
+    durationMs: 620,
+    wipeMs: 760,
+    ease: "cubic-bezier(0.16, 1, 0.3, 1)",
+  },
+  /* The lab monitor's three clocks: the scene cut, the chat line, and how long
+     the model keeps talking after one. LabMonitor runs them only while the card
+     is on screen, so these are the whole schedule rather than a hint. */
+  lab: {
+    sceneMs: 5200,
+    chatMs: 3400,
+    talkMs: 1400,
+    nearPx: 300,
   },
 };
 

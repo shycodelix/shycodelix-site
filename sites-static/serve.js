@@ -346,6 +346,36 @@ function assetPathFor(pathname) {
   return leaf.includes(".") ? pathname : pathname + "/index.html";
 }
 
+/* GET /api/health — the deployed surface answering for itself.
+   A static export carries no route handlers, so the export's health check lives
+   with the one piece of server code it does ship. It asks its own ASSETS binding
+   for the two files every visit needs, so "ok" means this deployment can serve
+   the site, not that a string was hard-coded. `no-store` comes from json(), so a
+   monitor never reads a cached verdict. */
+async function health(env, request) {
+  const [home, sitemap, snapshot] = await Promise.all([
+    fetchAsset(env, request, "/index.html"),
+    fetchAsset(env, request, "/sitemap.xml"),
+    fetchAsset(env, request, "/content.json"),
+  ]);
+  const ok = home.ok && sitemap.ok;
+  return json(
+    {
+      status: ok ? "ok" : "degraded",
+      site: "shycodelix",
+      build: "static-export",
+      checks: { home: home.status, sitemap: sitemap.status },
+      // The generated archive snapshot (`scripts/content-feed.mjs`) is reported,
+      // not required: an export built before the feed existed still serves every
+      // page, and a health check that fails on an optional file is one a monitor
+      // learns to ignore. A deployment is only current when both are present.
+      snapshot: snapshot.ok ? "present" : "missing",
+      checkedAt: new Date().toISOString(),
+    },
+    ok ? 200 : 503
+  );
+}
+
 async function fetchAsset(env, request, pathname) {
   const url = new URL(request.url);
   return env.ASSETS.fetch(
@@ -364,14 +394,14 @@ export default {
       return json({ error: "Invalid URL path." }, 400);
     }
 
-    if (pathname === "/api/health") {
-      if (request.method === "GET") return json({ status: "ok", service: "static-export", dynamicRoutes: ["/api/shell"] });
-      return json({ error: "Method not allowed." }, 405, { allow: "GET" });
-    }
-
     if (pathname === "/api/shell") {
       if (request.method === "POST") return shell(request, env);
       return json({ error: "Method not allowed." }, 405, { allow: "POST" });
+    }
+
+    if (pathname === "/api/health") {
+      if (request.method === "GET" || request.method === "HEAD") return health(env, request);
+      return json({ error: "Method not allowed." }, 405, { allow: "GET, HEAD" });
     }
 
     // A static export carries no redirects, so the one route next.config.js
