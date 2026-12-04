@@ -74,9 +74,9 @@ await page.waitForTimeout(1200);
 
 /** Collect every text element with its composited colour, background, opacity and size. */
 const collect = () =>
-  page.evaluate(() => {
-    const root = document.querySelector(ROOT);
-    if (!root) return { error: `no ${ROOT}` };
+  page.evaluate((selector) => {
+    const root = document.querySelector(selector);
+    if (!root) return { error: `no ${selector}` };
     const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
     const rows = [];
     let overMedia = 0;

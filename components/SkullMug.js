@@ -24,9 +24,9 @@ const LINES = [
 ];
 
 const STICKERS = [
-  ["ponder", "PRESS X TO PONDER"],
-  ["lukewarm", "LUKEWARM (1 EMOTION)"],
-  ["corrupt", "MEMORY CARD CORRUPTED (EMOTIONALLY)"],
+  ["ponder", "PRESS X TO PONDER", 2],
+  ["lukewarm", "LUKEWARM (1 EMOTION)", 1],
+  ["corrupt", "MEMORY CARD CORRUPTED (EMOTIONALLY)", 4],
 ];
 
 const KEY = "shycodelix.skullmug.v1";

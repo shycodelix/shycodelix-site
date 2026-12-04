@@ -15,7 +15,7 @@ const SURFACES = [["dark", "Dark"], ["sepia", "Sepia"], ["light", "Light"]];
 const SIZES = [["minus", "Smaller"], ["default", "Default"], ["plus", "Larger"]];
 const PAGES = [
   ["/", "Reader mode"], ["/work", "Selected work"], ["/os", "Creator room"],
-  ["/os/desktop", "Desktop"], ["/links", "Links"],
+  ["/os?mode=room", "Walk the room"], ["/os/desktop", "Desktop"], ["/links", "Links"],
 ];
 
 // One fetch per tab, not one per open: the index is a file the build wrote, and

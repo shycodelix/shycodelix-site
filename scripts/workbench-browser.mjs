@@ -49,6 +49,13 @@ async function waitForValue(selector, value) {
   await page.waitForFunction(({ target, expected }) => document.querySelector(target)?.value === expected, { target: selector, expected: value });
 }
 
+async function dismissWelcome(target) {
+  const welcome = target.locator('.win[data-win="welcome"]');
+  await welcome.waitFor({ timeout: 15000 });
+  await welcome.getByRole("button", { name: "Just looking around" }).click();
+  await welcome.waitFor({ state: "detached" });
+}
+
 async function videoFile() {
   return page.evaluate(async () => {
     if (!HTMLCanvasElement.prototype.captureStream || typeof MediaRecorder !== "function") return null;
@@ -105,8 +112,8 @@ async function crossBrowserSmoke(engine, name, oversizedText) {
     smoke.on("pageerror", (error) => errors.push(error.message));
     await smoke.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
     await smoke.locator(".desk[data-pixel='8bit']").waitFor();
-    await smoke.waitForTimeout(900);
-    await smoke.getByRole("button", { name: "TOOLS" }).click({ force: true });
+    await dismissWelcome(smoke);
+    await smoke.getByRole("button", { name: "TOOLS" }).click();
     await smoke.locator('.win[data-win="tools"] .tools-smart').waitFor();
 
     const picker = () => smoke.locator('.win[data-win="tools"] .tools-smart input[type="file"]');
@@ -142,7 +149,8 @@ async function crossBrowserSmokeSuite() {
 try {
   await page.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
   await page.locator(".desk[data-pixel='8bit']").waitFor();
-  await page.getByRole("button", { name: "TOOLS" }).click({ force: true });
+  await dismissWelcome(page);
+  await page.getByRole("button", { name: "TOOLS" }).click();
   const tools = page.locator('.win[data-win="tools"]');
   await tools.locator(".tools-smart").waitFor();
 

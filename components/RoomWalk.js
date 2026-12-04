@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { icons, skull } from "../app/sprites";
+import { createEngine } from "./Chiptune";
 
 /* ---------------------------------------------------------------------------
    RoomWalk — the lab as a first-person PS1 room.
@@ -59,13 +60,69 @@ const solid = (x, y) => {
 export default function RoomWalk() {
   const router = useRouter();
   const canvas = useRef(null);
+  const audio = useRef(null);
+  const noteTimer = useRef(null);
+  const backRef = useRef(null);
   const world = useRef({
-    x: 8, y: 6.5, dir: -Math.PI / 2, keys: {}, bob: 0, walk: 0, time: 0,
-    touch: null, reduce: false,
+    x: 8, y: 6.5, dir: -Math.PI / 2, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
+    touch: null, move: { x: 0, y: 0 }, look: { x: 0, y: 0, lastX: null }, sticks: { move: null, look: null },
+    reduce: false, sound: false,
   });
   const [prompt, setPrompt] = useState(null);
   const [note, setNote] = useState("");
   const [dialogue, setDialogue] = useState(null);
+  const [sound, setSound] = useState(false);
+  const [touchUi, setTouchUi] = useState(false);
+
+  backRef.current = () => router.push("/os");
+
+  const primeSound = useCallback(() => {
+    if (!world.current.sound) return;
+    if (!audio.current) audio.current = createEngine(0.2);
+    audio.current?.resume();
+  }, []);
+
+  const play = useCallback((kind) => {
+    if (!world.current.sound) return;
+    if (!audio.current) audio.current = createEngine(0.2);
+    if (!audio.current) return;
+    if (kind === "step") {
+      audio.current.tone({ freq: 105, to: 62, type: "triangle", dur: 0.075, gain: 0.12 });
+    } else {
+      audio.current.sfx(kind === "coin" ? "coin" : "click");
+    }
+  }, []);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    const query = window.matchMedia("(pointer: coarse), (max-width: 48rem)");
+    const sync = () => setTouchUi(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const sync = () => {
+      let enabled = false;
+      try { enabled = localStorage.getItem("shycodelix.sound") === "on"; } catch {}
+      world.current.sound = enabled;
+      setSound(enabled);
+    };
+    sync();
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+
+  useEffect(() => () => {
+    clearTimeout(noteTimer.current);
+    audio.current?.close();
+    audio.current = null;
+  }, []);
 
   // Movement and looking never re-render: the loop reads them from the ref.
   useEffect(() => {
@@ -76,11 +133,25 @@ export default function RoomWalk() {
 
     const onKey = (down) => (event) => {
       const key = event.key.toLowerCase();
+      if (!down) {
+        state.keys[key] = false;
+        return;
+      }
+      if (key === "escape") {
+        event.preventDefault();
+        backRef.current?.();
+        return;
+      }
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      const onControl = target?.closest("button, a, input, textarea, select, [contenteditable='true']");
+      if (onControl && key !== "e") return;
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
         event.preventDefault();
-        state.keys[key] = down;
+        state.keys[key] = true;
+        primeSound();
       }
-      if (down && (key === "e" || key === "x" || key === "enter")) {
+      if (key === "e" || key === "x" || key === "enter") {
+        if (key === "enter" && onControl) return;
         event.preventDefault();
         if (dialogueRef.current) advanceRef.current?.();
         else if (promptRef.current) actRef.current?.(promptRef.current);
@@ -101,10 +172,10 @@ export default function RoomWalk() {
       if (event.pointerType !== "mouse") state.touch = event.clientX;
     };
     const released = () => { state.touch = null; };
+    const click = () => element.requestPointerLock?.().catch?.(() => {});
     element.addEventListener("pointerdown", pressed);
     element.addEventListener("pointermove", moved);
     window.addEventListener("pointerup", released);
-    const click = () => element.requestPointerLock?.().catch?.(() => {});
     element.addEventListener("click", click);
 
     let last = performance.now();
@@ -120,13 +191,15 @@ export default function RoomWalk() {
       state.time += dt;
 
       const speed = 2.1 * dt;
-      const forward = (state.keys.w || state.keys.arrowup ? 1 : 0) - (state.keys.s || state.keys.arrowdown ? 1 : 0);
-      const side = (state.keys.d ? 1 : 0) - (state.keys.a ? 1 : 0);
+      let forward = (state.keys.w || state.keys.arrowup ? 1 : 0) - (state.keys.s || state.keys.arrowdown ? 1 : 0) - state.move.y;
+      let side = (state.keys.d ? 1 : 0) - (state.keys.a ? 1 : 0) + state.move.x;
+      const magnitude = Math.hypot(forward, side);
+      if (magnitude > 1) { forward /= magnitude; side /= magnitude; }
       const turn = (state.keys.arrowright ? 1 : 0) - (state.keys.arrowleft ? 1 : 0);
       state.dir += turn * 2.2 * dt;
       const dirX = Math.cos(state.dir);
       const dirY = Math.sin(state.dir);
-      const moving = forward || side;
+      const moving = Math.abs(forward) + Math.abs(side) > 0.02;
       if (moving) {
         const nx = state.x + (dirX * forward - dirY * side * 0.7) * speed;
         const ny = state.y + (dirY * forward + dirX * side * 0.7) * speed;
@@ -134,6 +207,10 @@ export default function RoomWalk() {
         if (!solid(nx, state.y)) state.x = nx;
         if (!solid(state.x, ny)) state.y = ny;
         state.walk += speed;
+        if (state.walk >= state.nextStep) {
+          state.nextStep = state.walk + 0.82;
+          play("step");
+        }
       }
       state.bob = moving && !state.reduce ? Math.sin(state.walk * 6) * 2 : 0;
 
@@ -166,19 +243,20 @@ export default function RoomWalk() {
       element.removeEventListener("click", click);
       if (document.pointerLockElement === element) document.exitPointerLock?.();
     };
-  }, []);
+  }, [play, primeSound]);
 
-  // The actions land in the OS or the reader; the mug talks to you here.
   const act = (prop) => {
     if (!prop) return;
+    play("use");
     if (prop.action === "boot") router.push("/os/desktop/");
     else if (prop.action === "specs") router.push("/os/desktop/?win=specs");
     else if (prop.action === "memes") router.push("/os/desktop/?win=skullmug");
-    else if (prop.action === "games") router.push("/os/desktop/?win=games");
+    else if (prop.action === "games") router.push("/os/desktop/?win=snake");
     else if (prop.action === "about") router.push("/#about");
     else if (prop.action === "door") {
       setNote("Locked. The DLC is grass; go touch some, then come back.");
-      setTimeout(() => setNote(""), 3200);
+      clearTimeout(noteTimer.current);
+      noteTimer.current = setTimeout(() => setNote(""), 3200);
     } else if (prop.action === "ponder") {
       setDialogue({ at: 0, chars: 0 });
     }
@@ -186,13 +264,16 @@ export default function RoomWalk() {
 
   // The mug's typewriter: E completes the line, then moves on, then lets go.
   const advance = () => {
+    if (!dialogueRef.current) return;
+    play("use");
     setDialogue((current) => {
       if (!current) return null;
       const line = LINES[current.at];
       if (line.length > current.chars) return { ...current, chars: line.length };
       if (current.at + 1 < LINES.length) return { at: current.at + 1, chars: 0 };
       setNote("The mug approves of the pondering. It says nothing else.");
-      setTimeout(() => setNote(""), 3200);
+      clearTimeout(noteTimer.current);
+      noteTimer.current = setTimeout(() => setNote(""), 3200);
       return null;
     });
   };
@@ -202,10 +283,20 @@ export default function RoomWalk() {
   const dialogueRef = useRef(null);
   const actRef = useRef(null);
   const advanceRef = useRef(null);
+  const wasTalking = useRef(false);
   promptRef.current = prompt;
   dialogueRef.current = dialogue;
   actRef.current = act;
   advanceRef.current = advance;
+
+  useEffect(() => {
+    if (dialogue && !wasTalking.current) {
+      requestAnimationFrame(() => document.querySelector(".rw-dialog button")?.focus({ preventScroll: true }));
+    } else if (!dialogue && wasTalking.current) {
+      requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }));
+    }
+    wasTalking.current = Boolean(dialogue);
+  }, [dialogue]);
 
   // The typewriter ticks on its own clock and reads the dialogue through the
   // ref, so the interval is set once and never re-bound per glyph.
@@ -218,6 +309,65 @@ export default function RoomWalk() {
     }, 34);
     return () => clearInterval(id);
   }, []);
+
+  const updateStick = (kind, event) => {
+    const state = world.current;
+    const element = event.currentTarget;
+    const rect = element.getBoundingClientRect();
+    const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.34);
+    let dx = event.clientX - (rect.left + rect.width / 2);
+    let dy = event.clientY - (rect.top + rect.height / 2);
+    const length = Math.hypot(dx, dy);
+    if (length > radius) { dx *= radius / length; dy *= radius / length; }
+    const stick = state[kind];
+    if (kind === "move") {
+      stick.x = dx / radius;
+      stick.y = dy / radius;
+    } else {
+      if (stick.lastX !== null) state.dir += (event.clientX - stick.lastX) * 0.008;
+      stick.x = dx / radius;
+      stick.y = dy / radius;
+      stick.lastX = event.clientX;
+    }
+    element.style.setProperty("--stick-x", `${dx}px`);
+    element.style.setProperty("--stick-y", `${dy}px`);
+  };
+
+  const stickDown = (kind, event) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    world.current.sticks[kind] = event.pointerId;
+    if (kind === "look") world.current.look.lastX = null;
+    primeSound();
+    updateStick(kind, event);
+  };
+
+  const stickMove = (kind, event) => {
+    if (world.current.sticks[kind] !== event.pointerId) return;
+    updateStick(kind, event);
+  };
+
+  const stickUp = (kind, event) => {
+    const state = world.current;
+    if (state.sticks[kind] !== event.pointerId) return;
+    state.sticks[kind] = null;
+    state[kind] = kind === "move" ? { x: 0, y: 0 } : { x: 0, y: 0, lastX: null };
+    event.currentTarget.style.setProperty("--stick-x", "0px");
+    event.currentTarget.style.setProperty("--stick-y", "0px");
+  };
+
+  const useInFront = () => {
+    if (dialogueRef.current) advanceRef.current?.();
+    else if (promptRef.current) actRef.current?.(promptRef.current);
+  };
+
+  const toggleSound = () => {
+    const next = !world.current.sound;
+    world.current.sound = next;
+    setSound(next);
+    try { localStorage.setItem("shycodelix.sound", next ? "on" : "off"); } catch {}
+    if (next) primeSound();
+  };
 
   function draw() {
     const element = canvas.current;
@@ -265,7 +415,7 @@ export default function RoomWalk() {
       const shade = Math.max(0.34, Math.min(1, 1.15 - perp / 9)) + (side ? -0.08 : 0) + dither;
 
       if (type === "2") {
-        // The window: night, a skyline band, and lit rooms that change.
+        // The window: night, a skyline band, apartment lights and blocky cars.
         let wallX = side === 0 ? state.y + perp * rayY : state.x + perp * rayX;
         wallX -= Math.floor(wallX);
         context.fillStyle = tone("#101a30", shade);
@@ -276,6 +426,29 @@ export default function RoomWalk() {
         if (lit) {
           context.fillStyle = tone("#ffd76a", shade);
           context.fillRect(col, top + Math.floor(lineH * 0.42), 1, Math.max(1, Math.floor(lineH * 0.06)));
+        }
+        if (side === 1 && mapY === 0 && mapX >= 5 && mapX <= 6) {
+          const streetX = state.x + perp * rayX;
+          const cars = [
+            { x: 5.08 + (state.time * 0.11) % 1.78, lane: 0.67, color: "#e57343" },
+            { x: 5.08 + (1.1 + state.time * 0.07) % 1.78, lane: 0.76, color: "#86b7d8" },
+          ];
+          for (const car of cars) {
+            const local = streetX - car.x;
+            if (local < 0 || local > 0.3) continue;
+            const carY = top + Math.floor(lineH * car.lane);
+            const carH = Math.max(2, Math.floor(lineH * 0.055));
+            context.fillStyle = tone(car.color, shade);
+            context.fillRect(col, carY, 1, carH);
+            if (local > 0.055 && local < 0.24) {
+              context.fillStyle = tone("#d7e8f0", shade);
+              context.fillRect(col, carY - Math.max(1, Math.floor(carH * 0.45)), 1, Math.max(1, Math.floor(carH * 0.45)));
+            }
+            if (local < 0.08 || local > 0.23) {
+              context.fillStyle = tone("#11131b", shade);
+              context.fillRect(col, carY + carH - 1, 1, 1);
+            }
+          }
         }
       } else {
         context.fillStyle = tone("#4a3f30", shade);
@@ -317,36 +490,63 @@ export default function RoomWalk() {
 
   const line = dialogue ? LINES[dialogue.at].slice(0, dialogue.chars) : "";
   return (
-    <div className="rw">
-      <canvas ref={canvas} width={W} height={H} className="rw-view" role="img" aria-label="The creator room, walked in first person. WASD or the arrows to move, the mouse to look, E to use what is in front of you." tabIndex={0} />
+    <main id="content" data-skip-target tabIndex={-1} className="rw">
+      <h1 className="sr-only">Walk the creator room</h1>
+      <canvas
+        ref={canvas}
+        width={W}
+        height={H}
+        className="rw-view"
+        role="img"
+        aria-label={touchUi
+          ? "The creator room at night. Use the movement stick to walk, the look stick to turn, and Use to interact."
+          : "The creator room at night. WASD or the arrows to move, the mouse to look, E to use what is in front of you, and Escape to leave."}
+        tabIndex={0}
+      />
       <i className="rw-reticle" aria-hidden="true" />
-      <p className="rw-hint">WASD walk · mouse look · [E] use · Esc step back</p>
+      <p className="rw-hint">{touchUi ? "Move · Look · Use" : "WASD walk · mouse look · [E] use · Esc step back"}</p>
+      <div className="rw-top-controls">
+        <button type="button" className="rw-sound" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
+        <button type="button" className="rw-esc" onClick={() => router.push("/os")}>Step back</button>
+      </div>
       {prompt && (
         <p className="rw-prompt" role="status">
           <b>[E]</b> {prompt.label}
         </p>
       )}
       {dialogue && (
-        <div className="rw-dialog" role="group" aria-label="The skull mug, speaking">
+        <div className="rw-dialog" role="group" aria-label={`The skull mug says: ${LINES[dialogue.at]}`}>
           <p>{line}<span className="rw-caret" aria-hidden="true">▌</span></p>
           <button type="button" onClick={advance}>{LINES[dialogue.at].length > dialogue.chars ? "Skip" : "Next"}</button>
         </div>
       )}
       {note && <p className="rw-note" role="status">{note}</p>}
-      <div className="rw-touch">
+      <div className="rw-touch" data-dialogue={Boolean(dialogue)} role="group" aria-label="Touch controls">
         <button
           type="button"
-          className="rw-walk"
-          onPointerDown={() => { world.current.keys.w = true; }}
-          onPointerUp={() => { world.current.keys.w = false; }}
-          onPointerLeave={() => { world.current.keys.w = false; }}
-        >
-          Walk (hold)
+          className="rw-stick rw-stick-move"
+          aria-label="Movement stick. Drag in a direction to walk. WASD also works."
+          onPointerDown={(event) => stickDown("move", event)}
+          onPointerMove={(event) => stickMove("move", event)}
+          onPointerUp={(event) => stickUp("move", event)}
+          onPointerCancel={(event) => stickUp("move", event)}
+          onLostPointerCapture={(event) => stickUp("move", event)}
+        ><span className="rw-stick-knob" aria-hidden="true" /></button>
+        <button type="button" className="rw-use" disabled={!dialogue && !prompt} onClick={useInFront}>
+          {dialogue ? "Next" : "Use"}
         </button>
-        <button type="button" className="rw-back" onClick={() => router.push("/os")}>Step back from the room</button>
+        <button
+          type="button"
+          className="rw-stick rw-stick-look"
+          aria-label="Look stick. Drag left or right to turn. Dragging the room also looks around."
+          onPointerDown={(event) => stickDown("look", event)}
+          onPointerMove={(event) => stickMove("look", event)}
+          onPointerUp={(event) => stickUp("look", event)}
+          onPointerCancel={(event) => stickUp("look", event)}
+          onLostPointerCapture={(event) => stickUp("look", event)}
+        ><span className="rw-stick-knob" aria-hidden="true" /></button>
       </div>
-      <button type="button" className="rw-esc" onClick={() => router.push("/os")}>Step back (Esc)</button>
-    </div>
+    </main>
   );
 }
 

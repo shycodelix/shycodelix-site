@@ -55,6 +55,7 @@ const ROUTES = [
   ["/work/avante/", "Avante case study"],
   ["/links/", "the Links page"],
   ["/os/", "the creator room"],
+  ["/os/?mode=room", "the walked creator room"],
   ["/os/desktop/", "the desktop"],
 ];
 const VIEWPORTS = [

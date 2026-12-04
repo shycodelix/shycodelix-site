@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import CreatorRoom from "./CreatorRoom";
 
@@ -8,10 +9,25 @@ import CreatorRoom from "./CreatorRoom";
    server, so the flat room's load pays nothing for it. */
 const RoomWalk = dynamic(() => import("./RoomWalk"), { ssr: false });
 
-export default function RoomGate() {
-  const [walking, setWalking] = useState(false);
+function RoomRoute() {
+  const search = useSearchParams();
+  const walking = search.get("mode") === "room";
+  const previous = useRef(walking);
+
   useEffect(() => {
-    setWalking(new URLSearchParams(window.location.search).get("mode") === "room");
-  }, []);
+    if (previous.current && !walking) {
+      requestAnimationFrame(() => document.querySelector(".room[data-skip-target]")?.focus({ preventScroll: true }));
+    }
+    previous.current = walking;
+  }, [walking]);
+
   return walking ? <RoomWalk /> : <CreatorRoom />;
+}
+
+export default function RoomGate() {
+  return (
+    <Suspense fallback={<CreatorRoom />}>
+      <RoomRoute />
+    </Suspense>
+  );
 }
