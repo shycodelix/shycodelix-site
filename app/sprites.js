@@ -299,3 +299,19 @@ export const bot = `
 ...kbbbbk...
 ....kkkk....
 `;
+
+
+// The skull with a mug for a head: SKULLMUG_TV.EXE's face, ten rows so it reads
+// at 22px in the folder's list and at 16 in a window's title bar.
+export const skull = `
+..kkkkkkkk..
+.kwwwwwwwwk.
+kwwwwwwwwwwk
+kwkkwwwwkkwk
+kwkkwwwwkkwk
+kwwwwkkwwwwk
+.kwwwwwwwwk.
+..kwkwwkwk..
+..kwwwwwwk..
+...kkkkkk...
+`;

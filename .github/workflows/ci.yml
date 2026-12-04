@@ -77,6 +77,9 @@ jobs:
       # The higher-contrast tokens are declared in the sheets; this sweep is
       # what proves they are actually more contrasted, not just different.
       - run: node scripts/contrast-audit.mjs --contrast-more
+      # The desk is the same collector on a second root: the workbench's own
+      # text held to AA in the three CRT settings.
+      - run: node scripts/contrast-audit.mjs --desk
       - run: node scripts/zone-text-contrast.mjs
       - run: node scripts/caption-contrast.mjs
 

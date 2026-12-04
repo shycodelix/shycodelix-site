@@ -20,6 +20,8 @@ const IDLE = [
   "Ship the edit. The third revision is the first one again.",
   "A clip is just a highlight that survived the cut.",
   "Ctrl+Alt+Del is not a strategy, but it works.",
+  "Your memory card is corrupted. Emotionally.",
+  "41 polygons. One emotion. No refunds.",
 ];
 
 const REACT = {
@@ -30,6 +32,7 @@ const REACT = {
   term: "cmd.exe is real. Type 'help' and see for yourself.",
   specs: "Those specs run the stream. Barely.",
   notavirus: "That is definitely not a virus. Definitely.",
+  skullmug: "SKULLMUG_TV.EXE: seven seconds of deadpan, forever.",
   kit: "The stream kit is on. Try not to clip the dead air.",
   avante: "Avante Esports: production with a rate card.",
   error: "Task failed successfully. That one is on you.",

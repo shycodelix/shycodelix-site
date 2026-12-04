@@ -361,7 +361,7 @@ const DEFS = {
   snake: { title: "SNAKE_032.EXE", icon: "snake", w: 470, body: Snake },
   breakout: { title: "BRICK_BREAKER.EXE", icon: "brick", w: 540, body: Breakout },
   winamp: { title: "WINAMP_8BIT.EXE", icon: "wave", w: 440, body: Winamp8 },
-  skullmug: { title: "SKULLMUG_TV.EXE", icon: "monitor", w: 520, body: SkullMug },
+  skullmug: { title: "SKULLMUG_TV.EXE", icon: "skull", w: 520, body: SkullMug },
   specs: { title: "PC_SPECS.SYS", icon: "chip", w: 560, body: PcSpecs },
   notavirus: { title: "NOT_A_VIRUS.EXE", icon: "virus", w: 450, body: NotAVirus },
   tetris: { title: "TETRIS_8BIT.EXE", icon: "block", w: 430, body: Tetris },

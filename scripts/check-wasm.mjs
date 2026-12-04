@@ -115,6 +115,14 @@ if (stamp?.invalid) {
       `public/wasm was built from ${stamp.sources} and the crate is now ${hash} — run the WASM engine workflow`
     );
   }
+  // The budget is derived, so it is checked: a hand-edited build.json that
+  // disagrees with its own bytes is a limit nobody chose.
+  if (stamp.budgetKb && stamp.bytes) {
+    const computed = Math.ceil((stamp.bytes * 1.1) / 1024);
+    if (stamp.budgetKb !== computed) {
+      problems.push(`build.json's budgetKb (${stamp.budgetKb}) is not its bytes plus 10% (${computed})`);
+    }
+  }
 } else {
   problems.push("public/wasm/build.json is missing — the workflow writes it beside the artifact");
 }

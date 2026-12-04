@@ -11,7 +11,7 @@ import { icons } from "../app/sprites";
    --------------------------------------------------------------------------- */
 
 const LIST = [
-  ["skullmug", "SKULLMUG_TV.EXE", "Seven seconds of deadpan, in low-poly.", "monitor"],
+  ["skullmug", "SKULLMUG_TV.EXE", "Seven seconds of deadpan, in low-poly.", "skull"],
   ["notavirus", "NOT_A_VIRUS.EXE", "Harmless popups, all inside its own window.", "virus"],
   ["lookbusy", "LOOK_BUSY.XLS", "F9 covers the desk with a forecast nobody asked for.", "sheet"],
   ["saver", "SCREEN_SAVER.SYS", "Four savers on one canvas; any key wakes it.", "saver"],

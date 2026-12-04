@@ -6,83 +6,92 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The desk has no contrast sweep.** `scripts/contrast-audit.mjs` walks
-   `.page.rd` only. A `--desk` mode that opens `/os/desktop/`, goes into TOOLS
-   through the deep link, toggles the three CRT settings and walks the
-   workbench's own text would hold `.wb-progress`, `.wb-compare`,
-   `.wb-compare-labels` and `.tools-engine-panel` to AA. It is a second root
-   for the same collector, not a second sweep.
-2. **The a11y audit's new findings.** It now reaches TOOLS and `RASTER.TXT`
-   through the deep links and audits RASTER at 320px; read the next run's
-   findings — they decide whether the divider, Stop, the boot's status line and
-   the engine panel's dialog role are named.
-3. **The reflow checks.** The Links card's grid tracks and the email break, and
-   the desktop's windows, titles and taskbar at doubled root text. The next
-   Accessibility run either passes the two 200% checks or prints a width to
-   chase.
+1. **The desk sweep's first run.** `scripts/contrast-audit.mjs --desk` is
+   written: the same collector on a second root (`.desk[data-pixel="8bit"]`),
+   opened on `?win=tools&tool=raster`, walked in the three CRT settings, and in
+   CI's contrast job beside the reader sweeps. The run either holds the
+   workbench's text to AA or prints the pair that fails. `.wb-compare-labels`
+   is `aria-hidden`, so it is excluded by design — the range's `aria-valuetext`
+   carries the reading.
+2. **The a11y audit's new findings.** It reaches TOOLS and `RASTER.TXT` through
+   the deep links and audits RASTER at 320px; the next run's findings decide
+   whether the divider, Stop and the engine panel's dialog role are named.
+3. **The reflow checks.** The Links card's grid tracks and the email break,
+   and the desktop's windows, titles and taskbar at doubled root text. The
+   next Accessibility run either passes the two 200% checks or prints a width
+   to chase.
 4. **The clip names, confirmed.** `app/work/ClipGallery.js` carries a
-   `sr-only` "Play " before each title, so the accessible name is the visible
-   text plus a spoken verb rather than a paraphrase of it; the next a11y run
-   either clears `label-content-name-mismatch` on every case study with clips or
-   prints the clip that still fails.
+   `sr-only` "Play " before each title; the next a11y run either clears
+   `label-content-name-mismatch` on every case study with clips or prints the
+   clip that still fails.
 5. **The Studio pair, confirmed.** `app/pixel-os.css` stacks the diff's pair
-   below 34rem and keeps the added and removed edges when it stacks;
-   `scripts/workbench-browser.mjs` asserts one computed track on a thumb and two
-   on a desk. The next run either passes it or prints the tracks it counted.
+   below 34rem; `scripts/workbench-browser.mjs` counts one computed track on a
+   thumb and two on a desk. The next run either passes it or prints the
+   tracks.
 6. **A stopped run's cost.** `EnginePanel`'s `Last task` is the last run that
-   finished; after `reset()` it is cleared, but Stop does not clear it. A check
-   that a stopped run does not leave its time behind would make "a stopped run
-   costs nothing" a fact.
+   finished; a browser check that Stop leaves no time behind would make "a
+   stopped run costs nothing" a fact.
 7. **The recent list and the badge.** `components/Tools.js`'s recent list and
-   the engine badge both write to `localStorage` and listen to one event; a check
-   that neither drifts after a reload is the cheap one.
-8. **The tab's width, confirmed.** `app/pixel-os.css` gives the taskbar's tab
-   12rem instead of 9, because a 9rem cap turned "TOOLS · JS fallback" into
-   "TOOLS · J…" and the engine was the one thing the tab was given to say. A
-   360px pass of `scripts/workbench-browser.mjs` should check the tag is whole
-   and the bar scrolls instead of ellipsing; the next run either passes it or
-   prints what it measured.
+   the engine badge both write to `localStorage` and listen to one event; a
+   check that neither drifts after a reload is the cheap one.
+8. **The tab's width, confirmed.** The taskbar's tab carries 12rem so
+   "TOOLS · JS fallback" is whole and the bar scrolls; a 360px pass of
+   `scripts/workbench-browser.mjs` should check the tag is whole.
 9. **Live check, run.** `npm run check:seo:live -- https://shy-jble.freemilk.app`
-   now holds the deployed engine to the stamp's byte length and
-   `application/wasm`. It is opt-in; run it after a deployment.
-10. **The bench's numbers.** `scripts/bench-wasm.mjs` exists and the manual
-    `bench` job in `ci.yml` runs it; the ratio has not been printed. Run the
-    dispatch, then record the two numbers in `docs/engine.md`.
-11. **`wasm-pack` 0.15.1.** The runner warns that a newer `wasm-pack` exists.
-    Pinning it needs the release's SHA-256 beside the download
-    (`.github/workflows/wasm.yml`), the way Binaryen is pinned. Not taken
-    because 0.13.1 is the only version a runner has proven here, and a build
-    tool changed blind breaks the one path that produces the artifact.
-12. **`strip = true` and the target features.** `wasm-pack` warns that
-    `crates/shy-wasm-tools/Cargo.toml`'s `strip = true` hides the
-    `target_features` section it notes. Keeping the strip is the decision: the
-    external `wasm-opt` does not remove names, so removing the strip would
-    grow the module past the 342 kB budget. Revisit only with a measured pair.
-13. **Prepared statements and the two slots.** `lib/wasm/client.js` keeps two
-    worker slots; `scripts/workbench-browser.mjs` now runs the folder's picture
-    and the engine panel's sample in one page, but they run one after the
-    other. Two *parallel* tools would need a slow fixture, which a browser
-    cannot make honest.
-14. **The reader's own small text.** The sweep's remaining failures are the
-    two hovered `.rd-link`s; `app/v2-reader.css` now gives a hovered link the
-    sheet's ink and keeps the accent on the underline. The next sweep either
-    passes or prints the pair that still fails.
-15. **The boot's status line in the audit.** The desk says "The startup screen
+   holds the deployed engine to the stamp's byte length and
+   `application/wasm`. Opt-in; run it after a deployment.
+10. **The bench's numbers.** The manual `bench` job in `ci.yml` runs both
+    paths; the ratio has not been printed. Run the dispatch, then record the
+    two numbers in `docs/engine.md`.
+11. **`wasm-pack` 0.15.1.** The runner warns a newer version exists. Pinning
+    needs the release's SHA-256 beside the download, the way Binaryen is
+    pinned; not taken because 0.13.1 is the only version a runner has proven
+    here.
+12. **`strip = true`.** `wasm-pack` warns the strip hides the
+    `target_features` section it notes. Keeping it is the decision: the
+    external `wasm-opt` does not remove names, so dropping the strip grows the
+    module past the 342 kB budget. Revisit only with a measured pair.
+13. **Two slots, in parallel.** The flow runs the folder's picture and the
+    engine panel's sample in one page, but one after the other. Two *parallel*
+    tools need a slow fixture, which a browser cannot make honest.
+14. **The skit, in a browser.** `components/SkullMug.js` types its lines,
+    answers X / Enter / Space and keeps three stickers in this tab only; a
+    workbench-flow pass should press X three times, check the dialogue is text
+    a screen reader reads, that Esc closes it onto the MEMES icon, and that no
+    TOOLS window opened.
+15. **The skit at 320px.** The skull, the mug and the dialogue scale by
+    `clamp()` so the box keeps a full line on a thumb.
+16. **The reader's hovered links.** `.rd-link:hover` now takes the sheet's ink
+    and keeps the accent on the underline; the next sweep either passes or
+    prints the pair that still fails.
+17. **The boot's status line in the audit.** The desk says "The startup screen
     was skipped this time, not booted." through the toast; a check that it is
-    one `role="status"` line a screen reader reaches is cheap.
-16. **The lint covers the new scripts.** `eslint.config.js` covers every
-    `**/*.mjs`, so `scripts/bench-wasm.mjs` and `scripts/contrast-audit.mjs`
-    are already linted; what is missing is a run that says so (`npm run lint`).
-17. **The unused `image` crate.** `cargo test` prints `unused dependency
-    image` for `crates/shy-wasm-tools/Cargo.toml`: the PDF writer keeps the
-    JPEG bytes a canvas produced, so nothing decodes a picture in Rust. Removing
-    it changes the crate, and only `.github/workflows/wasm.yml` can rebuild the
-    artifact — so it lands with a crate change whose push is not `[skip ci]`,
-    because a stamp older than its crate is exactly what `check:wasm` exists to
-    catch.
+    one reachable `role="status"` is cheap.
+18. **The lint covers the new scripts.** `eslint.config.js` matches every
+    `**/*.mjs`; what is missing is a run that says so.
+19. **The desk's sway, with a setting.** The shell already sways its wallpaper
+    with the pointer (`components/Desktop.js`'s `parallax`); the PS1 framing
+    wants a user-facing intensity in the Display tray — none, subtle, full —
+    persisted the way the CRT setting is.
 
 ## Done in the passes this file records
 
+- The desk sweep is written: `scripts/contrast-audit.mjs --desk` walks the
+  workbench's own text on a second root in the three CRT settings, and CI's
+  contrast job runs it beside the reader sweeps.
+- The skull has a face: `app/sprites.js` adds a 16-row `skull` sprite, the
+  MEMES list and SKULLMUG_TV.EXE's title bar carry it instead of a monitor,
+  and ShyBot's idle rotation and reactions gained the skit's voice ("Your
+  memory card is corrupted. Emotionally."), which never appears inside a
+  TOOLS window.
+- The skit's camera breathes: a stepped two-pixel head-bob on `.sm-angle`
+  under `prefers-reduced-motion: no-preference`, gone when the visitor asked
+  for less motion, and never on the text.
+- The stamp's budget is checked: `scripts/check-wasm.mjs` now fails a
+  `build.json` whose `budgetKb` is not its own bytes plus 10%.
+- The JS path's PDF answer is pinned by a test: `runLocal("pdf.images")`
+  answers an empty buffer, which is the contract `PAGES.PDF` reads as "use
+  `lib/pdf.js`".
 - STUDIO.TXT's side-by-side diff pairs the before and after lines, and below
   34rem the pair stacks into one column with the added and removed edges kept
   (`app/pixel-os.css`). `scripts/workbench-browser.mjs` opens the tool through
@@ -91,16 +100,14 @@ that proves it. Nothing here adds a runtime npm dependency.
 - The reader's hovered links: `app/v2-reader.css` gives `.rd-link:hover` the
   sheet's ink and leaves the accent on the underline, because the accent ink
   read at 2.07:1 on the hero's warm wash and 1.73:1 in sepia.
-- The unused `image` crate is gone from `crates/shy-wasm-tools/Cargo.toml` —
-  `cargo test` printed `unused dependency image`, and the PDF writer keeps the
-  JPEG bytes a canvas produced. The WASM workflow rebuilds the artifact for it.
+- The unused `image` crate is gone from `crates/shy-wasm-tools/Cargo.toml`, and
+  the WASM workflow rebuilt the artifact for it: 311 kB, stamped.
 - The workbench flow runs two: the folder's picture and the engine panel's
   sample, both through one client, and asserts which engine answered.
 - The workbench flow checks the address both ways
   (`scripts/workbench-browser.mjs`): "← Folders" clears `tool=` from it, and a
-  reload keeps the panel the address names — an address that names a panel is a
-  place a visitor can send, not a moment already over. The folder at 320px does
-  not scroll sideways.
+  reload keeps the panel the address names. The folder at 320px does not
+  scroll sideways.
 - `wasm-opt` at last: the workflow pins Binaryen `version_123` by SHA-256 and
   runs `-O3` with `--enable-bulk-memory`, `--enable-nontrapping-float-to-int`,
   `--enable-sign-ext` and `--enable-mutable-globals`; 348642 bytes became
@@ -111,6 +118,12 @@ that proves it. Nothing here adds a runtime npm dependency.
   this time, not booted." through the toast a screen reader already reads.
 - The benchmark has a home: `.github/workflows/ci.yml`'s `bench` job runs on
   manual dispatch and prints the JavaScript path and the committed module.
+- `SKULLMUG_TV.EXE`: `components/SkullMug.js` — a faceted skull with a mug for
+  a head, seven deadpan lines typed one glyph at a time, X / Enter / Space to
+  advance, a rewind, and three stickers kept in `localStorage` in this tab
+  only. The stage is CSS (`app/pixel-os.css`): clipped low-poly shapes, a
+  Dutch angle, scanlines, a `role="status"` dialogue box, and a
+  reduced-motion path that drops the angle. It lives in `MEMES/` only.
 - The workbench flow covers the writer and the divider: `scripts/workbench-browser.mjs`
   drags `RASTER.TXT`'s divider and reads the clip it moved, checks the
   taskbar's `· Rust` / `· JS`, builds two pages in `PAGES.PDF`, downloads the
@@ -130,7 +143,7 @@ that proves it. Nothing here adds a runtime npm dependency.
   bands on the warm surfaces borrow the dark surface's accent, the orange
   capabilities band takes near-black soft copy and numerals, the reader's
   case-index badge takes the near-black pill, and sepia's accent darkens to
-  #9d4526. 25 failures became 4, one pair of hovered links (item 14).
+  #9d4526. 25 failures became 4, one pair of hovered links (item 16).
 - Floyd–Steinberg reports progress without changing a pixel: the pipeline's
   geometry and dither are split in `public/tools/engines.js`, the grey plane is
   computed once, and the diffusion is yielded band by band inside one call —
@@ -139,8 +152,8 @@ that proves it. Nothing here adds a runtime npm dependency.
   or a run ended by Stop or the 25 s ceiling. `lib/wasm/client.js` dispatches
   `shy:task-stopped` and `shy:task-timeout`; `components/Desktop.js` lists
   both kinds and a task's Restore reopens the tool that owns the operation.
-- PIXELS.EXE says which read produced the trim box: the engine's, this thread's
-  own, or none yet.
+- PIXELS.EXE says which read produced the trim box: the engine's, this
+  thread's own, or none yet.
 - STUDIO.TXT's diff reads like an editor: a side-by-side toggle that pairs the
   engine's rows into two columns, and a copy button with one sentence for the
   browser that refuses the clipboard.

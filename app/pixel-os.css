@@ -1071,6 +1071,17 @@ html.has-cursor .px-cursor { display: none !important; }
   border: 2px solid var(--px-ink);
 }
 .sm-angle { transform: rotate(-4deg) perspective(28rem) rotateX(6deg); }
+/* The PS1 camera breathes: a stepped two-pixel bob on the stage while the
+   dialogue types, never on the text itself, and gone when the visitor asked
+   for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .sm-angle { animation: sm-bob 2.4s steps(4, end) infinite; }
+}
+@keyframes sm-bob {
+  0%, 50%, 100% { transform: rotate(-4deg) perspective(28rem) rotateX(6deg); }
+  25% { transform: rotate(-4deg) perspective(28rem) rotateX(7deg) translateY(-2px); }
+  75% { transform: rotate(-4deg) perspective(28rem) rotateX(5deg) translateY(2px); }
+}
 .sm-tv { position: relative; width: 16rem; height: 13rem; }
 .sm-room {
   position: absolute;
