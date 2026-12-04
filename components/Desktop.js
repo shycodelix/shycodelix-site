@@ -8,13 +8,14 @@ import Wordmark from "./Wordmark";
 import PixelCursor from "./PixelCursor";
 import { preloadHandlers, preloadIdle } from "./windowPreload";
 import BossKey from "./BossKey";
+import WindowBoundary from "./desk/WindowBoundary";
 import BootBoundary from "./BootBoundary";
 import { SAVERS } from "./savers";
 import { unlock, unlockWindow } from "./achievementStore";
 import { isDesktopLayout, readStoredJson, writeStoredJson } from "../lib/storage";
 import { panelFrom } from "../lib/tools";
 import { engineState } from "../lib/wasm/client";
-import { icons, mascot, cloud } from "../app/sprites";
+import { icons, mascot, cloud, spriteFor } from "../app/sprites";
 import { profile } from "../app/data";
 
 const WindowLoading = () => <p className="note" role="status">Loading window…</p>;
@@ -518,6 +519,7 @@ export default function Desktop() {
 
   const focus = useCallback((id) => patch(id, { z: ++z.current }), [patch]);
 
+
   // Bring a window forward and put the keyboard on it (taskbar, Alt+Tab, Alt+number).
   const activate = useCallback((id) => {
     const el = winRefs.current[id];
@@ -563,6 +565,17 @@ export default function Desktop() {
     clearTimeout(say.t);
     say.t = setTimeout(() => setToast(""), 3000);
   }, []);
+
+  // The desk persists exactly one thing: which windows were open and where they
+  // sat. If a saved layout ever makes the desk look wrong, this is the way back
+  // to a clean session without touching anything the visitor actually made. It
+  // lives below `say` for the same reason `emptyBin` does: a dependency array is
+  // read where it is written, and `say` does not exist above this line.
+  const resetSession = useCallback(() => {
+    try { localStorage.removeItem(LAYOUT_KEY); } catch {}
+    setWins([]);
+    say("Desktop session reset. The saved layout is gone; your files are not.");
+  }, [say]);
 
   // The one destructive button on the desk: emptied is emptied, which is what
   // makes restoring the windows worth having first. It lives below `say`,
@@ -1023,6 +1036,7 @@ export default function Desktop() {
             Show desktop
           </button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); open("calendar"); }}>Calendar</button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(null); resetSession(); }}>Reset desktop session</button>
           <button type="button" role="menuitem" onClick={() => setMenu(null)}>Cancel</button>
         </div>
       )}
@@ -1050,7 +1064,7 @@ export default function Desktop() {
           // A hand over the icon asks for the window's chunk before the click,
           // so the click is a window rather than a spinner.
           <button key={id} type="button" className="ico" onClick={() => open(id)} {...preloadHandlers(id)}>
-            <Sprite art={icons[DEFS[id].icon]} size={42} /><span>{DEFS[id].title}</span>
+            <Sprite art={spriteFor(DEFS[id].icon)} size={42} /><span>{DEFS[id].title}</span>
           </button>
         ))}
         <a className="ico" href="/resume.pdf" {...ext}><Sprite art={icons.pdf} size={42} /><span>resume_FINAL_v3.pdf</span></a>
@@ -1058,7 +1072,11 @@ export default function Desktop() {
       </div>
 
       {wins.map((w) => {
-        const d = DEFS[w.id], Body = d.body;
+        // A saved layout is filtered on read, but a definition can still be
+        // missing for one frame after a hot reload; skip rather than throw.
+        const d = DEFS[w.id];
+        if (!d) return null;
+        const Body = d.body;
         return (
           <div
             key={w.id}
@@ -1091,7 +1109,7 @@ export default function Desktop() {
               onPointerUp={endDrag}
               onPointerCancel={() => (drag.current = null)}
             >
-              <Sprite art={icons[d.icon]} size={16} /><span>{d.title}</span>
+              <Sprite art={spriteFor(d.icon)} size={16} /><span>{d.title}</span>
               <div className="wbtns">
                 <button type="button" aria-label="Minimize" onClick={() => { beep(392); patch(w.id, { min: true }); setTimeout(() => patch(w.id, { hid: true, min: false }), 120); }}>_</button>
                 <button type="button" aria-label="Maximize" onClick={() => { beep(440); patch(w.id, { max: !w.max, snap: null }); }}>&#9633;</button>
@@ -1099,7 +1117,9 @@ export default function Desktop() {
               </div>
             </div>
             <div className="wbody" data-lenis-prevent>
-              {Body ? <Body {...ctx} handoff={w.handoff} /> : <BodyFor id={w.id} {...ctx} handoff={w.handoff} />}
+              <WindowBoundary key={w.id} title={d.title} onResetSession={resetSession}>
+                {Body ? <Body {...ctx} handoff={w.handoff} /> : <BodyFor id={w.id} {...ctx} handoff={w.handoff} />}
+              </WindowBoundary>
             </div>
             {/* Growing only: the grip is on the right edge because that is the
                 edge that cannot break a body designed at this width. */}
@@ -1161,7 +1181,7 @@ export default function Desktop() {
             }}
           />
           {shown.length ? shown.map((id) => (
-            <button key={id} type="button" onClick={() => open(id)}><Sprite art={icons[DEFS[id].icon]} size={18} />{DEFS[id].title}</button>
+            <button key={id} type="button" onClick={() => open(id)}><Sprite art={spriteFor(DEFS[id].icon)} size={18} />{DEFS[id].title}</button>
           )) : <p className="start-empty">No program named that.</p>}
           <p className="lab">Avante Esports</p>
           {avante.links.map((l) => <a key={l.href} href={l.href} {...ext}>{l.label}</a>)}

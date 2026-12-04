@@ -1055,3 +1055,53 @@
   .rw-view { transition: none; }
   .rw[data-dutch] .rw-view { transform: none; }
 }
+
+/* ---------- The room's HUD ----------
+   Three things, three corners: the badge says which room and how it is doing,
+   the radar says where the walls and props are, the reticle says what is in
+   front of you. Nothing overlaps the control row, and on a phone the badge and
+   radar stay small enough to walk past. */
+.rw-tele {
+  position: absolute; top: 0.7rem; left: 0.8rem; margin: 0;
+  display: flex; gap: 0.4rem; align-items: baseline;
+  font-family: var(--font-micro), monospace; font-size: 0.66rem; letter-spacing: 0.05em;
+  color: #cfd6e4; background: rgba(5, 6, 10, 0.78); padding: 0.3rem 0.5rem;
+  border: 1px solid rgba(207, 214, 228, 0.35);
+}
+.rw-tele b { color: #ffd76a; font-weight: 600; }
+.rw-tele span { opacity: 0.85; }
+.rw-radar {
+  position: absolute; top: 3.6rem; right: 0.8rem;
+  width: 88px; height: 88px;
+  image-rendering: pixelated;
+  border: 2px solid rgba(207, 214, 228, 0.45);
+  background: #0b0a10;
+  pointer-events: none;
+}
+/* The reticle changes when there is something to press E on: a dot becomes a
+   ring, which is the only signal the era had for \"this one is a thing\". */
+.rw-reticle[data-target="prop"] {
+  width: 16px; height: 16px;
+  border-color: #ffd76a;
+  border-width: 2px;
+  box-shadow: 0 0 0 2px rgba(20, 18, 15, 0.55);
+}
+.rw-jump, .rw-crouch {
+  font-family: var(--font-micro), monospace; font-size: 0.72rem;
+  background: rgba(20, 18, 15, 0.88); color: #fffdf7; border: 2px solid #fffdf7;
+  min-height: 44px; min-width: 44px; padding: 0.4rem 0.6rem; cursor: pointer;
+}
+.rw-crouch[aria-pressed="true"] { color: #14120f; background: #ffd76a; border-color: #14120f; }
+.rw-jump:focus-visible, .rw-crouch:focus-visible { outline: 2px solid #ffd76a; outline-offset: 2px; }
+/* Both corners at the top cannot hold two stacked items on a phone: the control
+   row wraps to two lines, so the hint and the badge take the bottom-left and
+   the radar sits under the row on the right. */
+@media (max-width: 48rem) {
+  .rw-tele { top: auto; bottom: 3.3rem; left: 0.8rem; font-size: 0.6rem; }
+  .rw-radar { top: 7.2rem; right: 0.8rem; width: 64px; height: 64px; }
+}
+/* On a desk the badge takes the top-left and the hint drops under it, because
+   a three-line hint and a badge in one corner read as one paragraph. */
+@media (min-width: 48.01rem) {
+  .rw-hint { top: 2.9rem; }
+}

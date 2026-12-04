@@ -1110,3 +1110,28 @@ body { -webkit-tap-highlight-color: rgba(255, 122, 26, 0.22); }
   background: var(--px-amber);
   color: var(--px-ink);
 }
+
+/* ---------- A window that fails closes its own frame ----------
+   The desktop crash was one missing sprite taking down the route. With a
+   boundary per window the failure stays in the frame: same ink as the rest of
+   the desk, an alert role, and two ways out — reload just this app, or clear
+   the one thing the desk persists. */
+.win .win-fault {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem 1.1rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.win .win-fault p { margin: 0; }
+.win .win-fault-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.win .win-fault-actions button {
+  font: inherit;
+  min-height: 34px;
+  padding: 0.35rem 0.7rem;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.win .win-fault-actions button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
