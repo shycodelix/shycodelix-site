@@ -82,9 +82,9 @@ fn a_trimmed_wav_is_a_wav() {
     let samples = vec![0.5f32; 100];
     let wav = engine::trim_wav(&samples, 10, 1.0, 2.0, 0.1, 0.1);
     assert_eq!(wav.len(), 44 + 20, "ten frames at one channel, sixteen bits");
-    assert_eq!(&wav[0..4], b"RIFF");
-    assert_eq!(&wav[8..12], b"WAVE");
-    assert_eq!(&wav[36..40], b"data");
+    assert_eq!(&wav[0..4], b"RIFF".as_slice());
+    assert_eq!(&wav[8..12], b"WAVE".as_slice());
+    assert_eq!(&wav[36..40], b"data".as_slice());
 }
 
 #[test]
