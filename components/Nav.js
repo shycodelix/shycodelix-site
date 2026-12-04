@@ -268,8 +268,18 @@ export default function Nav() {
           >
             <kbd aria-hidden="true">⌘</kbd>K
           </button>
-          <Link className="rd-rail-room" href="/os/?mode=room" prefetch={false} title="Enter the 3D room — press R">
-            Enter 3D room
+          {/* The door is the only way into the room from here, so it stays on
+              every width. On a phone it drops to "Room" rather than vanishing:
+              the long label is what there is no space for, not the door. */}
+          <Link
+            className="rd-rail-room"
+            href="/os/?mode=room"
+            prefetch={false}
+            title="Enter the 3D room — press R"
+            aria-label="Enter the 3D room"
+          >
+            <span className="rd-rail-room-long">Enter 3D room</span>
+            <span className="rd-rail-room-short" aria-hidden="true">Room</span>
             <kbd className="rd-rail-room-key" aria-hidden="true">R</kbd>
           </Link>
         </div>

@@ -12,7 +12,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler, { assetPathFor, cachedAnswer, clearAnswerCache, limit, offlineAnswer, rememberAnswer } from "../sites-static/serve.js";
+import handler, { assetPathFor, cachedAnswer, clearAnswerCache, limit, offlineAnswer, rememberAnswer, resetThrottle } from "../sites-static/serve.js";
 
 // What the export actually wrote, path for path: `trailingSlash` means a route
 // is a folder with an index.html, and everything else is a file. The fake
@@ -124,6 +124,7 @@ test("the facts answer never leaves a question unanswered", () => {
 });
 
 test("one address is throttled after eight asks in ten minutes", () => {
+  resetThrottle();
   const address = "203.0.113.7";
   for (let i = 0; i < 8; i += 1) assert.equal(limit(address), true, `ask ${i + 1} should pass`);
   assert.equal(limit(address), false, "the ninth should be throttled");
@@ -311,6 +312,7 @@ test("the shell retries a 5xx once and never retries a refusal", async () => {
 });
 
 test("a throttled chat still answers with the chip row's fields", async () => {
+  resetThrottle();
   const post = () => handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.99" },
@@ -361,4 +363,14 @@ test("the hop trace survives an isolate that was recycled", async () => {
     globalThis.caches = originalCaches;
     globalThis.fetch = originalFetch;
   }
+});
+
+test("a degraded deployment still reports the model pool", async () => {
+  const broken = { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } };
+  const res = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/health"), broken);
+  assert.equal(res.status, 503);
+  const body = await res.json();
+  assert.equal(body.status, "degraded");
+  assert.equal(body.snapshot, "missing");
+  assert.ok(body.llm && body.llm.lanes >= 1, "a broken mirror still says whether a lane could answer");
 });

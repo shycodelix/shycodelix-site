@@ -64,6 +64,11 @@ let restored = null;
 // healthy, empty history the moment a monitor asks what happened. It is a small
 // list, written after the answer is sent, and a cache that refuses costs nothing.
 const RECENT_URL = "https://shycodelix.invalid/llm/recent";
+// The circuit is written after every answer (a cooldown must survive the next
+// request); the trace is written at most every few seconds, because a burst of
+// failures is one event and twenty cache writes about it is traffic, not truth.
+const TRACE_WRITE_MS = 2000;
+let lastTraceWrite = 0;
 
 async function restoreRecent(cache) {
   if (!cache || typeof cache.match !== "function") return;
@@ -493,7 +498,13 @@ async function chat(request, env, ctx) {
   // absent, disabled or refusing writes costs nothing but the write.
   const cache = cacheBucket();
   if (cache) {
-    const write = Promise.all([persistCircuit(cache, circuit), persistRecent(cache)]).catch(() => false);
+    const now = Date.now();
+    const writeTrace = now - lastTraceWrite >= TRACE_WRITE_MS;
+    if (writeTrace) lastTraceWrite = now;
+    const write = Promise.all([
+      persistCircuit(cache, circuit),
+      writeTrace ? persistRecent(cache) : Promise.resolve(false),
+    ]).catch(() => false);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(write);
   }
 
@@ -691,3 +702,12 @@ export default {
 // and nowhere else (`npm test`). The answer cache is exported where it is
 // declared, above, so it is not listed again here.
 export { assetPathFor, offlineAnswer, limit };
+
+// The two throttles are module state, which makes them shared by every test in
+// a file. This is the seam that lets a test start from a clean window instead of
+// inheriting one another test spent.
+export function resetThrottle() {
+  hits.clear();
+  chats.clear();
+  lastTraceWrite = 0;
+}

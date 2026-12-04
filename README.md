@@ -239,6 +239,21 @@ Six jobs run on every push, and a red run is only useful if it says what broke. 
 | `node scripts/motion-contract.mjs` | the reader reduces its motion, or the desktop boots under reduced motion | `components/readerMotion.js`, `Desktop.js` |
 | `node scripts/workbench-browser.mjs` | the workbench's divider, deep links, two-page PDF round trip or folder at 320px breaks | `components/Tool*`, `lib/tools.js` |
 
+## Publishing the canonical host
+
+`shy-jble.freemilk.app` is a Cloudflare Worker built by `opennextjs-cloudflare` from this repo's `out/`. It does not deploy on its own: only a push to `main` reaches GitHub, Vercel picks that up by itself, and the Worker keeps serving whatever it was last given — which is how the canonical host fell behind the mirror twice.
+
+`.github/workflows/deploy.yml` closes that gap. It runs on every push to `main` and does nothing until the repository has two secrets:
+
+| Secret | What it is for |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | a token with **Edit Cloudflare Workers** on the account that owns `shycodelix-site` |
+| `CLOUDFLARE_ACCOUNT_ID` | the account id, so the deploy cannot land in a different one |
+
+With both set, a push builds the export, deploys the Worker and then fetches the host back and looks for the desk in the response — a deploy that reports success but leaves the host answering the old build fails the job. Without them the job skips and says so in one line, so a fork or a fresh clone is not a red build.
+
+One thing to know: this repo's commits carry `[skip ci]`, which tells GitHub to start no workflow at all — including this one. So the host updates when the workflow is dispatched by hand (**Actions → Deploy (Cloudflare) → Run workflow**) or when a commit is pushed without `[skip ci]`. That is the trade: silence on every push, and a deploy you ask for.
+
 ## CI
 
 `.github/workflows/ci.yml` runs for code pushes, pull requests and manual dispatch, in five jobs (docs-only and `trends/` pushes do not cancel a code run):

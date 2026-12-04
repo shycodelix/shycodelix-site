@@ -479,8 +479,11 @@ test("the circuit records what each lane has actually done", async () => {
   const cache = { put: async (_url, res) => { saved = await res.text(); }, match: async () => undefined };
   assert.equal(await persistCircuit(cache, circuit), true);
   const restoredCircuit = await restoreCircuit({ match: async () => new Response(saved) }, createCircuit());
-  assert.deepEqual(restoredCircuit.stats.get(groq.id), { ok: 0, fail: 2 });
-  assert.deepEqual(restoredCircuit.stats.get(openai.id), { ok: 1, fail: 0 });
+  const groqRestored = restoredCircuit.stats.get(groq.id);
+  const openaiRestored = restoredCircuit.stats.get(openai.id);
+  assert.deepEqual([groqRestored.ok, groqRestored.fail], [0, 2]);
+  assert.deepEqual([openaiRestored.ok, openaiRestored.fail], [1, 0]);
+  assert.ok(groqRestored.at > 0, "the record survives with the moment it happened");
 });
 
 test("a full pool's circuit still fits in one cache entry", async () => {
@@ -506,7 +509,7 @@ test("a lane's failure record decays when it answers", () => {
   for (let i = 0; i < 4; i += 1) markFailure(circuit, "groq:x");
   assert.equal(circuit.stats.get("groq:x").fail, 4);
   markSuccess(circuit, "groq:x");
-  assert.deepEqual(circuit.stats.get("groq:x"), { ok: 1, fail: 2 });
+  assert.deepEqual([circuit.stats.get("groq:x").ok, circuit.stats.get("groq:x").fail], [1, 2]);
   markSuccess(circuit, "groq:x");
   assert.equal(circuit.stats.get("groq:x").fail, 1, "one good answer halves the record, it does not erase it");
 });

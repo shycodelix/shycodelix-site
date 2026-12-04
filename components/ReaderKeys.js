@@ -39,6 +39,14 @@ export default function ReaderKeys() {
         target instanceof HTMLElement &&
         target.closest("input, textarea, select, [contenteditable='true']");
 
+      // One control in the card, so Tab has nowhere to go inside it: holding
+      // focus on the close button is the trap, and it stops a keyboard visitor
+      // walking into the page behind a modal.
+      if (open && event.key === "Tab") {
+        event.preventDefault();
+        closeRef.current?.focus({ preventScroll: true });
+        return;
+      }
       if (event.key === "Escape" && open) {
         event.preventDefault();
         close();
