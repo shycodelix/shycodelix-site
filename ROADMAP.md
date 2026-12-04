@@ -6,60 +6,74 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The writer is proven by a browser, not only by `cargo test`.**
-   `scripts/workbench-browser.mjs` builds two pages in `PAGES.PDF`, downloads
-   the blob and reads the page count back through `pdf.pages`, so the round trip
-   through the crate is what makes the writer trustworthy. `tests/ops.rs` already
-   round-trips it natively through `lopdf`; this is the same claim in the
-   browser, where the bytes are offered to a visitor.
-2. **Re-enable `wasm-opt`.** A Binaryen that knows bulk memory, in
+1. **The desktop did not render under `no-preference` motion.** The Motion
+   contract fails on `/os/desktop/` because `.startbtn` never appeared; the run
+   before this pass only timed out on the locator, so the contract now waits for
+   the button as a named check and reports the page's own errors beside it. Read
+   that line before touching `components/Desktop.js`: the desktop renders under
+   `reduce`, which is a different path to the same markup.
+2. **The reader's small text is below AA.** `scripts/contrast-audit.mjs` reports
+   25 elements: `p.rd-sec-eyebrow` at 3.75:1 and `em.rd-num` at 2.12:1 on all
+   three surfaces, `a.rd-link:hover` at 2.07:1 (light) and 1.73:1 (sepia), a
+   plain `a:hover` at 3.96:1 (sepia), and `span.cs-index-badge` at 3.24:1. The
+   eye can be read from `app/v2-reader.css`, but the *background* the audit
+   measures against is not obvious from the source, so this needs the printed
+   ratio after a change rather than a guess — one selector at a time.
+3. **Re-enable `wasm-opt`.** A Binaryen that knows bulk memory, in
    `crates/shy-wasm-tools/Cargo.toml`, then lower the budget to the new measured
    size plus 10%. Not taken because the last attempt failed at `wasm-opt` itself
    and the flags are a guess until a runner proves them.
-3. **Two slots, exercised.** `lib/wasm/client.js` keeps two worker slots so a
+4. **Two slots, exercised.** `lib/wasm/client.js` keeps two worker slots so a
    photograph and a diff do not queue behind each other; nothing yet opens two
    tools at once, so the pool is a shape and not a fact. A browser check drops
    a picture in `RASTER.TXT`, opens `STUDIO.TXT` and asserts both finish.
-4. **Progress for Floyd–Steinberg.** Its error crosses rows, so stripes would
+5. **Progress for Floyd–Steinberg.** Its error crosses rows, so stripes would
    change the result: `pipelineStripeRows` refuses that dither and the strip
    slides instead. The operation has to be split before the bar can be honest.
-5. **A stopped job goes in the bin.** A run ended by the 25 s ceiling or by Stop
+6. **A stopped job goes in the bin.** A run ended by the 25 s ceiling or by Stop
    drops an entry into the recycle bin. Not taken: `bin` holds window ids, so
    this needs the bin to hold entries rather than ids — a list visitors restore
    from.
-6. **The trim box is measured before it is needed.** `PIXELS.EXE` kicks the
+7. **The trim box is measured before it is needed.** `PIXELS.EXE` kicks the
    measurement off when the picture loads; if the engine answers after the file
    changed, the promise is dropped on identity and the note never says the box was
    ready, so a visitor who presses Trim at once gets the local read. Say which of
    the two answered.
-7. **Contrast for the new chrome.** `.wb-progress`, `.wb-compare`,
+8. **Contrast for the new chrome.** `.wb-progress`, `.wb-compare`,
    `.wb-compare-labels` and `.tools-engine-panel` join
    `scripts/contrast-audit.mjs` in all three CRT modes. Not taken because the
    sweep is browser-driven.
-8. **The folder is in the audit.** `scripts/a11y-audit.mjs` opens the desktop,
+9. **The folder is in the audit.** `scripts/a11y-audit.mjs` opens the desktop,
    TOOLS/ and `RASTER.TXT` at 320px and checks the divider's and Stop's names,
    the strip's `role="status"`, the engine panel's dialog role, focus return and
    live regions, and that a deep link leaves the desk reachable. Not taken for
    the same reason.
-9. **The live check reads the engine.** `scripts/check-seo-live.mjs` fetches
-   `/wasm/shy_wasm_tools_bg.wasm` and asserts `application/wasm`, a 200 and the
-   committed stamp. Not taken: it is an opt-in check against the deployed host.
-10. **The bench script.** `scripts/bench-wasm.mjs` runs one fixture through
+10. **The live check reads the engine.** `scripts/check-seo-live.mjs` fetches
+    `/wasm/shy_wasm_tools_bg.wasm` and asserts `application/wasm`, a 200 and the
+    committed stamp. Not taken: it is an opt-in check against the deployed host.
+11. **The bench script.** `scripts/bench-wasm.mjs` runs one fixture through
     `engines.js` and — with `--warehouse` — through the committed module in Node
     via `initSync`, printing both numbers, so "accelerated" is a number and not a
     claim.
-11. **The diff reads like an editor.** `STUDIO.TXT` gains a side-by-side toggle
+12. **The diff reads like an editor.** `STUDIO.TXT` gains a side-by-side toggle
     and a copy button, with the engine's `text.diff` unchanged behind it.
-12. **The tab at 320px.** The TOOLS tab now carries `· JS fallback`, and three
+13. **The tab at 320px.** The TOOLS tab now carries `· JS fallback`, and three
     tabs on a thumb-width bar are already `overflow-x: auto`: check the label
     wraps rather than ellipsing the engine away, and that Stop does not wrap
     under `RASTER.TXT`'s canvas.
-13. **A run that cost nothing should not keep its time.** The engine panel's
+14. **A run that cost nothing should not keep its time.** The engine panel's
     `Last task` line and the badge's `· working` are two readings of one state;
     a stopwatch that survives `reset()` is the one case where they disagree.
 
 ## Done in the passes this file records
 
+- The workbench flow covers the writer and the divider: `scripts/workbench-browser.mjs`
+  drags `RASTER.TXT`'s divider and reads the clip it moved, checks the
+  taskbar's `· Rust` / `· JS`, builds two pages in `PAGES.PDF`, downloads the
+  blob, checks one page a picture, opens it again through the folder and reads
+  "2 page objects", then follows a deep link into the folder and checks the
+  address it leaves behind. Written in this pass; the job that runs it is what
+  proves it, and the log tail now repeats what the page itself said.
 - The crate compiles on a runner, its native tests pass, and it ships a 340 kB
   module with a stamp of its sources; `check:wasm` validates the pair, the
   eleven exports, the default binding, the binary, the 375 kB budget and the

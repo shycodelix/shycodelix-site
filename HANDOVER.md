@@ -26,7 +26,7 @@
 ## Verification
 
 - The FreeMilk preview build succeeded from these files after the last commit (`84f61bf`), so every touched module compiles and the export is produced.
-- CI, by commit: lint, typecheck, `check:content`, `check:wasm` and the nine Node suites pass as of `940615f`; the four browser jobs (Accessibility, Contrast, Motion contract, Workbench flows) were still running when that pass ended and have not been read for `84f61bf`.
+- CI, by commit: lint, typecheck, `check:content`, `check:wasm` (eleven exports, 375 kB), the nine Node suites, `npm run build` and `check:export` pass on `7fec692` and `ab244ff`. Two browser jobs fail on `ab244ff`: Contrast (25 elements below AA — the reader's `rd-sec-eyebrow`, its `rd-num`, `a.rd-link:hover` at 1.73–2.07 and `cs-index-badge` at 3.24) and Motion contract (`.startbtn` never appeared on `/os/desktop/` under `no-preference`, so the desktop did not render; the log shows a locator timeout and nothing about why). Workbench flows and Accessibility were still running when that pass ended.
 - The WASM engine job passed: `cargo test` ran natively on the crate, the 340 kB module was built, and `public/wasm` plus its source stamp were committed. The first attempt failed: `images_to_pdf` shadowed the `u32` a pixel count needs, so the crate did not compile.
 - Not verified: anything that needs a browser — the worker's transfer path, the progress strip and Stop, the engine panel's sample and focus, the badge in the three CRT modes, the trim measured on load, the WAV from the engine — and manual visual, device and screen-reader QA. Nothing was opened in a browser.
 
