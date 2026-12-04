@@ -10,7 +10,7 @@
 
 ## Included in this revision
 
-- `crates/shy-wasm-tools`: pixel pipeline, trim box, palette, line diff (`similar`), waveform peaks, WAV trim/fade, `SRT`→`VTT`, PDF page count and header check (`lopdf`), `abi_version()`.
+- `crates/shy-wasm-tools`: pixel pipeline, trim box, palette, line diff (`similar`), waveform peaks, WAV trim/fade, `SRT`→`VTT`, PDF page count and header check (`lopdf`), `abi_version()`. A GitHub runner compiled it successfully on `da75c86`; the job then failed at `wasm-opt`, whose validator predates the bulk-memory instructions Rust emits, so `Cargo.toml` now sets `wasm-opt = false` and keeps `opt-level = "s"` + LTO.
 - `public/tools/protocol.js` is the one wire (op table, request shape, transfer lists) for page, worker and tests; `public/tools/engines.js` is the same operations in JS; `public/tools/tools.worker.js` loads the wasm module if present and otherwise answers from the fallback.
 - `lib/wasm/client.js` owns the worker: one instance, ready handshake with an 8 s ceiling, 25 s per run, cancellation by terminating the thread, and a main-thread path when no worker exists.
 - `RASTER.TXT` offloads pixelate/colour-blind/dither to the engine with a transferred buffer and a run-id guard; `STUDIO.TXT` sends diffs over 12,000 characters to it and does not build the local table at all. `components/EngineBadge.js` shows the engine in the TOOLS header.

@@ -76,17 +76,26 @@ test("with every stage off, the pipeline is the picture it was given", () => {
 });
 
 test("pixelation averages a block, it does not sample a corner", () => {
-  const values = [[0, 0], [200, 200], [100, 100], [60, 60]];
+  // Four 2×2 blocks, four values: each block keeps its own average, and a block
+  // whose pixels disagree is the average rather than whichever came first.
   const source = image(4, 4, (x, y) => {
-    const quadrant = (y < 2 ? 0 : 2) + (x < 2 ? 0 : 1);
-    const value = values[quadrant][0];
+    const value = y < 2 ? (x < 2 ? 0 : 200) : (x < 2 ? 100 : 60);
     return [value, value, value, 255];
   });
   const out = pipeline(source, 4, 4, { block: 2 });
-  const average = Math.round((0 + 200 + 100 + 60) / 4);
-  for (let at = 0; at < 4 * 4; at += 1) {
-    assert.equal(out[at * 4], average, `pixel ${at} was not the block average`);
+  const expected = [[0, 0, 200, 200], [0, 0, 200, 200], [100, 100, 60, 60], [100, 100, 60, 60]];
+  for (let y = 0; y < 4; y += 1) {
+    for (let x = 0; x < 4; x += 1) {
+      const at = (y * 4 + x) * 4;
+      assert.equal(out[at], expected[y][x], `pixel ${x},${y} was not its block's average`);
+    }
   }
+  const mixed = image(2, 2, (x) => {
+    const value = x === 0 ? 0 : 200;
+    return [value, value, value, 255];
+  });
+  const averaged = pipeline(mixed, 2, 2, { block: 2 });
+  assert.equal(averaged[0], 100, "a block of 0 and 200 should average to 100");
 });
 
 test("ordered dithering leaves only black and white", () => {
@@ -129,10 +138,15 @@ test("the trim box is the tightest box with a visible pixel in it", () => {
 test("a palette is ordered by how much of the picture it is, and skips clear pixels", () => {
   const source = image(4, 1, (x) => (x === 0 ? [255, 255, 255, 255] : x === 1 ? [0, 0, 0, 255] : [0, 0, 0, 0]));
   const colors = palette(source, 4);
-  assert.equal(colors.length, 2);
-  assert.equal(colors[0].count, 2);
-  assert.deepEqual([colors[0].r, colors[0].g, colors[0].b], [0, 0, 0]);
-  assert.equal(colors[1].count, 1);
+  assert.equal(colors.length, 2, `expected two colours, got ${colors.length}`);
+  const black = colors.find((color) => color.r === 0 && color.g === 0 && color.b === 0);
+  const white = colors.find((color) => color.r === 224 && color.g === 224 && color.b === 224);
+  assert.ok(black, "the black bucket is missing");
+  assert.ok(white, "the white bucket is missing");
+  assert.equal(black.count, 2);
+  assert.equal(white.count, 1);
+  assert.equal(colors.reduce((sum, color) => sum + color.count, 0), 3, "a transparent pixel was counted");
+  assert.ok(colors[0].count >= colors[1].count, "the list is not ordered by count");
 });
 
 test("a diff reports a changed line as one removal and one addition", () => {

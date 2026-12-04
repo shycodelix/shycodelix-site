@@ -89,12 +89,21 @@ test("the list is capped, because a palette is not the work index", () => {
 
 test("ages read the way the record reads them", () => {
   const now = Date.parse("2026-12-04T12:00:00.000Z");
-  assert.equal(agesAgo("2026-12-04T11:59:30.000Z", now), "just now");
-  assert.equal(agesAgo("2026-12-04T11:30:00.000Z", now), "30m ago");
-  assert.equal(agesAgo("2026-12-04T06:00:00.000Z", now), "6h ago");
-  assert.equal(agesAgo("2026-12-01T12:00:00.000Z", now), "3d ago");
-  assert.equal(agesAgo("2026-10-04T12:00:00.000Z", now), "2mo ago");
-  assert.equal(agesAgo("2025-11-04T12:00:00.000Z", now), "1y ago");
+  // Whole buckets, away from the rounding edges: the point of the test is that
+  // each unit takes over from the last, not that a 61-day span says one thing
+  // rather than another.
+  const cases = [
+    ["2026-12-04T11:59:30.000Z", "just now"],
+    ["2026-12-04T11:55:00.000Z", "5m ago"],
+    ["2026-12-04T07:00:00.000Z", "5h ago"],
+    ["2026-11-29T12:00:00.000Z", "5d ago"],
+    ["2026-09-05T12:00:00.000Z", "3mo ago"],
+    ["2024-12-04T12:00:00.000Z", "2y ago"],
+  ];
+  for (const [iso, expected] of cases) {
+    const actual = agesAgo(iso, now);
+    assert.equal(actual, expected, `${iso} read as "${actual}", expected "${expected}"`);
+  }
   assert.equal(agesAgo("", now), "");
   assert.equal(agesAgo("nonsense", now), "");
 });

@@ -29,3 +29,12 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[package.metadata.wasm-pack.profile.release]
+# Binaryen's validator is older than the features current Rust emits by default
+# (`memory.copy` / `memory.fill`), so `wasm-opt -O` rejects a module `cargo`
+# accepted. The second optimiser is skipped: `opt-level = "s"` and LTO above
+# already did the size work, and a module that fails validation is not a faster
+# one. Re-enable with the flags if a Binaryen that knows bulk memory is pinned:
+#   wasm-opt = ["-O", "--enable-bulk-memory", "--enable-nontrapping-float-to-int"]
+wasm-opt = false
