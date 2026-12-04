@@ -67,6 +67,13 @@ that proves it. Nothing here adds a runtime npm dependency.
 16. **The lint covers the new scripts.** `eslint.config.js` covers every
     `**/*.mjs`, so `scripts/bench-wasm.mjs` and `scripts/contrast-audit.mjs`
     are already linted; what is missing is a run that says so (`npm run lint`).
+17. **The unused `image` crate.** `cargo test` prints `unused dependency
+    image` for `crates/shy-wasm-tools/Cargo.toml`: the PDF writer keeps the
+    JPEG bytes a canvas produced, so nothing decodes a picture in Rust. Removing
+    it changes the crate, and only `.github/workflows/wasm.yml` can rebuild the
+    artifact — so it lands with a crate change whose push is not `[skip ci]`,
+    because a stamp older than its crate is exactly what `check:wasm` exists to
+    catch.
 
 ## Done in the passes this file records
 
