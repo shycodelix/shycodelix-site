@@ -1153,7 +1153,17 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .sm-caret { color: #ffd9a0; }
 .sm-stickers { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.sm-stickers .px-btn[aria-pressed="true"] { background: var(--px-amber); color: var(--px-ink); }
+/* The collection, not a shop: a found sticker is named, a locked one is a
+   placeholder, and neither is a control — stickers are found by reading. */
+.sm-sticker {
+  padding: 0.3rem 0.55rem;
+  border: 2px solid var(--px-line);
+  background: var(--px-face);
+  color: var(--px-ink);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.7rem;
+}
+.sm-sticker[data-found="false"] { color: #7a7263; border-style: dashed; }
 @media (prefers-reduced-motion: reduce) {
   .sm-angle { transform: none; }
 }

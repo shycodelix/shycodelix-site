@@ -118,6 +118,26 @@
   transition: color var(--rd-motion-settle) var(--rd-motion-ease);
 }
 
+/* The command palette's way in from the rail. A button, not decor, because a
+   hint that cannot be pressed is a hint for people with a keyboard only. */
+.page.rd .rd-rail-kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--rd-line);
+  background: transparent;
+  color: var(--rd-ink-soft, var(--rd-ink));
+  font-family: var(--font-micro), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.page.rd .rd-rail-kbd kbd { font: inherit; }
+.page.rd .rd-rail-kbd:hover { color: var(--rd-ink); border-color: var(--rd-ink-soft, var(--rd-ink)); }
+.page.rd .rd-rail-kbd:focus-visible { outline: 2px solid var(--rd-accent-ink, var(--rd-tab-ink)); outline-offset: 2px; }
+
 .page.rd .rd-rail-tabs {
   position: relative;
   display: flex;
@@ -343,6 +363,9 @@
   .page.rd .rd-rail-tabs { gap: 0; }
   .page.rd .rd-rail-tabs a { font-size: 0.72rem; padding: 0 0.28rem; }
   .page.rd .rd-rail-num { display: none; }
+  /* Three destinations and the mark fill a thumb rail; the palette's chip is
+     the one thing that can go without its own tab stop there. */
+  .page.rd .rd-rail-kbd { display: none; }
 }
 
 /* The printed index is the rail's stand-in: it exists only on paper. */

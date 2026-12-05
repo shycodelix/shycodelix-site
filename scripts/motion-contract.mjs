@@ -146,6 +146,20 @@ try {
     `closed:${gone} listed:${listed} restored:${returned}`,
   );
 
+  // Corrupt saved state is the crash the desk used to have: a layout the
+  // schema refuses must leave the desk standing, not replace it with the
+  // route's error page. The value here is a truncated layout, seeded the way a
+  // half-written write would leave one.
+  const corrupt = await keys.evaluate(() => {
+    localStorage.setItem("shycodelix.desktop", '{"wins":[{"id":"about","x":12,"y":24},{"id":"abou');
+    return true;
+  });
+  await keys.reload({ waitUntil: "domcontentloaded" });
+  await keys.waitForTimeout(1800);
+  const deskStanding = await keys.evaluate(() => !!document.querySelector(".desk[data-pixel='8bit']") && !!document.querySelector(".startbtn"));
+  check("a corrupt saved layout does not take the desk down", corrupt && deskStanding);
+  await keys.evaluate(() => localStorage.removeItem("shycodelix.desktop"));
+
   // The work filter is a place: a shared `?discipline=` link must actually
   // filter the list, not just arrive at it.
   const work = await browser.newPage();

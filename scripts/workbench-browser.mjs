@@ -372,6 +372,36 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   assert.equal(await tracks(), 2, "a paired diff is two columns on a desk");
 
+  // The walked room: the HUD is real (badge, mini-map), the surface mounts
+  // behind `?mode=room`, and Escape is the way back to the flat room.
+  await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
+  await page.locator(".rw-view").waitFor({ timeout: 20000 });
+  await page.locator(".rw-badge").filter({ hasText: "ROOM 03_LAB" }).waitFor({ timeout: 10000 });
+  await page.locator(".rw-map").waitFor();
+  // A switch that is a control, not decor: pressing it flips its own state.
+  const jitterBefore = await page.locator(".rw-btn[aria-pressed]").first().getAttribute("aria-pressed");
+  await page.locator(".rw-btn", { hasText: "PSX" }).click();
+  const jitterAfter = await page.locator(".rw-btn[aria-pressed]", { hasText: "PSX" }).getAttribute("aria-pressed");
+  assert.notEqual(jitterBefore, jitterAfter, "the PSX switch flips its own state");
+  await page.keyboard.press("Escape");
+  await page.waitForURL(/\/os\/?$/, { timeout: 10000 });
+
+  // NIGHT_RUN.EXE: the corridor is played for a wreck, and the best survives a
+  // reload — the two things a score is for. Steering into a fixed lane is how
+  // the wreck arrives; the spawn guard keeps one lane open, not all three.
+  await page.goto(`${base}/os/desktop/?win=nightrun`, { waitUntil: "domcontentloaded" });
+  const run = page.locator('.win[data-win="nightrun"]');
+  await run.locator(".run-canvas").waitFor({ timeout: 20000 });
+  await run.getByRole("button", { name: "Start engine" }).click();
+  await run.getByRole("button", { name: "Lane left" }).click();
+  await run.locator(".px-overlay").filter({ hasText: "The corridor won." }).waitFor({ timeout: 90000 });
+  const wrecked = Number((await run.locator(".px-hud span").nth(1).locator("b").innerText()).replace(/\D/g, ""));
+  assert.ok(wrecked > 0, `a wreck keeps its distance (${wrecked})`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="nightrun"] .px-hud').waitFor({ timeout: 20000 });
+  const kept = Number((await page.locator('.win[data-win="nightrun"] .px-hud span').nth(1).locator("b").innerText()).replace(/\D/g, ""));
+  assert.equal(kept, wrecked, "the best distance survives a reload");
+
   await crossBrowserSmokeSuite();
   assert.deepEqual(pageErrors, [], `no uncaught browser errors: ${pageErrors.join("; ")}`);
   console.log("Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming and muted video export.");

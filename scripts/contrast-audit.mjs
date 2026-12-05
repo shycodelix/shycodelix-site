@@ -39,14 +39,21 @@ const DESK = argv.includes("--desk");
 // clock, a door), and at 320px it is the only navigation left. Narrowing the
 // sweep to it proves the small type holds AA at the width where it is smallest.
 const RAIL = argv.includes("--rail");
+// The walked room is the third root: one dark surface with its own HUD, so it
+// is swept once with no theme loop and no scrolling — the room is a fixed
+// canvas and its text does not move with the page.
+const ROOM = argv.includes("--room");
 // A <details> note is text only after the click that opens it, and a closed
 // one is skipped by the collector. This sweep makes that click first.
 const OPEN_DETAILS = argv.includes("--open-details");
-const ROOT = RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[data-pixel="8bit"]' : ".page.rd";
+const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[data-pixel="8bit"]' : ".page.rd";
 // The desk walk opens TOOLS on RASTER, unless the caller already named the
 // window it wants (`?win=freemilk`); appending a path to a URL that carries a
-// query would ask for a route the export has not got.
-const START = DESK ? (URL.includes("?") ? URL : `${URL}/os/desktop/?win=tools&tool=raster`) : URL;
+// query would ask for a route the export has not got. The room walk opens the
+// first-person surface the way `?mode=room` does.
+const START = ROOM
+  ? `${URL.replace(/\/$/, "")}/os/?mode=room`
+  : DESK ? (URL.includes("?") ? URL : `${URL}/os/desktop/?win=tools&tool=raster`) : URL;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -232,17 +239,17 @@ const failures = [];
 // first dozen are named inline.
 let hoverQuiet = 0;
 
-const SURFACES = DESK ? ["off", "soft", "hard"] : THEMES;
+const SURFACES = ROOM ? ["room"] : DESK ? ["off", "soft", "hard"] : THEMES;
 for (const theme of SURFACES) {
   // The desk's three settings are an attribute on the shell, set here the way
   // the Display tray sets it, so one walk covers the scanlines without a
-  // second script.
+  // second script. The room is one dark surface: no switch to walk.
   if (DESK) {
     await page.evaluate(
       (value) => document.querySelector('.desk[data-pixel="8bit"]')?.setAttribute("data-crt", value),
       theme,
     );
-  } else {
+  } else if (!ROOM) {
     await page.locator(`.rd-theme-chip[aria-label="${theme[0].toUpperCase() + theme.slice(1)} reading surface"]`).click({ force: true });
   }
   await page.waitForTimeout(600);
@@ -360,7 +367,7 @@ for (const theme of SURFACES) {
 }
 
 console.log(
-  `\n${total} elements checked at ${WIDTH}px${REDUCED ? " with reduced motion" : ""}${MORE ? " with prefers-contrast: more" : ""} across ${DESK ? "the desk's three CRT settings" : `${THEMES.length} surfaces`}; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
+  `\n${total} elements checked at ${WIDTH}px${REDUCED ? " with reduced motion" : ""}${MORE ? " with prefers-contrast: more" : ""} across ${ROOM ? "the walked room" : DESK ? "the desk's three CRT settings" : `${THEMES.length} surfaces`}; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
 );
 if (failures.length) {
   // Worst last, and capped: a CI log is read from its tail, so the forty worst
@@ -382,8 +389,8 @@ if (failures.length) {
 // A sweep that measured nothing is not a pass. The rail can be hidden by a
 // width rule, and a selector that matches nothing would otherwise report "0
 // failuress" for a cluster nobody looked at.
-if (RAIL && total < 2) {
-  console.log(`\nThe rail cluster was not measured: ${total} text element(s) found in ${ROOT} at ${WIDTH}px.`);
+if ((RAIL || ROOM) && total < 2) {
+  console.log(`\n${RAIL ? "The rail cluster" : "The walked room"} was not measured: ${total} text element(s) found in ${ROOT} at ${WIDTH}px.`);
   await browser.close();
   process.exit(1);
 }

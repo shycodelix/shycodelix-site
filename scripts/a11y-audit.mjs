@@ -313,6 +313,57 @@ for (const viewport of VIEWPORTS) {
   }
 }
 
+// The walked room is its own surface with controls of its own, so it gets the
+// same dedicated pass the tool windows get: axe, reflow, and the two facts
+// axe cannot see — that the sticks and Use are thumb-sized, and that the
+// canvas carries a name a screen reader can say.
+{
+  const where = "the walked room at 320×800";
+  console.log(`\n${where} (/os/?mode=room)`);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`${BASE}/os/?mode=room`, { waitUntil: "load", timeout: 45000 });
+  await page.waitForTimeout(2100);
+  if (await page.locator(".rw").count()) {
+    await audit(where);
+    await checkReflow(where);
+    const room = await page.evaluate(() => {
+      const named = (el) => el && (el.getAttribute("aria-label") || "").trim();
+      const stick = document.querySelector(".rw-stick-move");
+      const use = document.querySelector(".rw-use");
+      const box = (el) => el ? { w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height } : null;
+      const thumb = (b) => !b || (b.w >= 44 && b.h >= 44);
+      return {
+        canvasName: named(document.querySelector(".rw-view")),
+        mapName: named(document.querySelector(".rw-map")),
+        stick: box(stick), use: box(use),
+        sticksNamed: Boolean(named(stick)),
+      };
+    });
+    if (!room.canvasName) {
+      failures.push({ where, id: "room-canvas-unnamed", impact: "serious", help: "The walked room's canvas has no accessible name.", helpUrl: "", nodes: [".rw-view"], count: 1 });
+    }
+    if (!room.mapName) {
+      failures.push({ where, id: "room-map-unnamed", impact: "serious", help: "The walked room's mini-map has no accessible name.", helpUrl: "", nodes: [".rw-map"], count: 1 });
+    }
+    if (!room.sticksNamed) {
+      failures.push({ where, id: "room-stick-unnamed", impact: "serious", help: "The movement stick has no accessible name.", helpUrl: "", nodes: [".rw-stick-move"], count: 1 });
+    }
+    if (!thumb(room.stick) || !thumb(room.use)) {
+      failures.push({ where, id: "room-touch-target", impact: "serious", help: `A touch control is smaller than 44px (stick ${JSON.stringify(room.stick)}, use ${JSON.stringify(room.use)}).`, helpUrl: "", nodes: [".rw-touch"], count: 1 });
+    }
+  } else {
+    failures.push({
+      where,
+      id: "surface-not-audited",
+      impact: "serious",
+      help: "The walked room did not mount from /os/?mode=room for the accessibility audit.",
+      helpUrl: "",
+      nodes: [],
+      count: 0,
+    });
+  }
+}
+
 await browser.close();
 
 console.log(

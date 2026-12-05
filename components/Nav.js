@@ -41,15 +41,25 @@ export default function Nav() {
     window.__rdScrollTo = (id) =>
       lenis.scrollTo("#" + id, { duration: READER_MOTION.navigation.aboutScroll });
     // A reload lands where the reader stopped, unless a link asked for a
-    // section: a hash is a request for that section, not for the last one.
+    // section: a hash or a `?section=` is a request for that chapter, not for
+    // the last one. The address wins over the saved progress because it is the
+    // newer thing — the visitor just clicked a link that names a place.
     if (!window.location.hash) {
-      try {
-        const progress = Number(sessionStorage.getItem("rd-progress"));
-        if (progress > 0.04 && progress < 0.98) {
-          const max = document.documentElement.scrollHeight - window.innerHeight;
-          if (max > 400) requestAnimationFrame(() => lenis.scrollTo(progress * max, { immediate: true }));
-        }
-      } catch {}
+      let asked = null;
+      try { asked = new URLSearchParams(window.location.search).get("section"); } catch {}
+      if (asked && READER_TABS.some((item) => item.id === asked)) {
+        requestAnimationFrame(() => lenis.scrollTo("#" + asked, { immediate: true }));
+        setTab(asked);
+        setReaderTab(asked);
+      } else {
+        try {
+          const progress = Number(sessionStorage.getItem("rd-progress"));
+          if (progress > 0.04 && progress < 0.98) {
+            const max = document.documentElement.scrollHeight - window.innerHeight;
+            if (max > 400) requestAnimationFrame(() => lenis.scrollTo(progress * max, { immediate: true }));
+          }
+        } catch {}
+      }
     }
     const stop = publishLenisVelocityOnScrollTick(() => [0, lenis.velocity]);
     return () => {
@@ -235,6 +245,14 @@ export default function Nav() {
         <a className="rd-rail-mark" href="#content" aria-label="shycodelix — top of the reader">
           shy<span aria-hidden="true">*</span>
         </a>
+
+        {/* The palette exists on every route and its footer names the keys;
+            the rail is where a visitor looks for a way in, so the chip lives
+            here too. It is a button, not decor: it opens the same palette. */}
+        <button type="button" className="rd-rail-kbd" onClick={() => window.dispatchEvent(new CustomEvent("rd:palette"))}>
+          <kbd aria-hidden="true">⌘K</kbd>
+          <span className="sr-only">Open the command palette</span>
+        </button>
 
         <div className="rd-rail-tabs" ref={tabs} onKeyDown={onKeyDown}>
           <span className="rd-rail-indicator" aria-hidden="true" />

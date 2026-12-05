@@ -47,10 +47,6 @@ export default function SkullMug({ onBack }) {
     } catch {}
   }, []);
 
-  const keep = (nextSeen, nextFound) => {
-    try { localStorage.setItem(KEY, JSON.stringify({ seen: nextSeen, found: nextFound })); } catch {}
-  };
-
   const line = LINES[at];
 
   // One glyph at a time, the way a low-bit voice would read it out: a line that
@@ -93,14 +89,27 @@ export default function SkullMug({ onBack }) {
     setAt((value) => value + 1);
   }
 
-  function keepSticker(id) {
-    if (found.includes(id)) return;
-    const next = [...found, id];
-    const nextSeen = seen + 1;
+  // The mug grants a sticker when the line it lives on is read to the end —
+  // the line's index is metadata the stickers have always carried and nothing
+  // read before now. A sticker is found, not bought: the strip below is a
+  // collection, not a shop. Reading a line to its end is also what the memory
+  // card counts.
+  useEffect(() => {
+    if (!full) return;
+    const hit = STICKERS.find(([, , lineAt]) => lineAt === at);
+    const nextSeen = Math.max(seen, at + 1);
+    if (!hit || found.includes(hit[0])) {
+      if (nextSeen !== seen) {
+        setSeen(nextSeen);
+        try { localStorage.setItem(KEY, JSON.stringify({ seen: nextSeen, found })); } catch {}
+      }
+      return;
+    }
+    const next = [...found, hit[0]];
     setFound(next);
     setSeen(nextSeen);
-    keep(nextSeen, next);
-  }
+    try { localStorage.setItem(KEY, JSON.stringify({ seen: nextSeen, found: next })); } catch {}
+  }, [full, at, found, seen]);
 
   const full = typed >= (line ? line[1].length : 0);
 
@@ -134,18 +143,12 @@ export default function SkullMug({ onBack }) {
         <button type="button" className="px-btn" onClick={() => setAt(0)}>Rewind the disc</button>
       </div>
 
-      <p className="wb-note">Memory card · {seen} scene{seen === 1 ? "" : "s"} pondered · nothing stored anywhere else.</p>
-      <div className="sm-stickers">
+      <p className="wb-note">Memory card · {seen} scene{seen === 1 ? "" : "s"} pondered · {found.length} of {STICKERS.length} stickers · nothing stored anywhere else.</p>
+      <div className="sm-stickers" role="list" aria-label="Sticker collection">
         {STICKERS.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className="px-btn"
-            aria-pressed={found.includes(id)}
-            onClick={() => keepSticker(id)}
-          >
+          <span key={id} role="listitem" className="sm-sticker" data-found={found.includes(id) ? "true" : "false"}>
             {found.includes(id) ? label : "Locked sticker"}
-          </button>
+          </span>
         ))}
       </div>
       <p className="wb-note">

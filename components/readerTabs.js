@@ -58,6 +58,7 @@ export function tabForSection(id) {
 }
 
 let activeTab = "work";
+let written = "";
 
 function root() {
   return typeof document === "undefined" ? null : document.querySelector(".page.rd");
@@ -76,7 +77,12 @@ export function syncReaderTab(tab) {
   return activeTab;
 }
 
-/** Move to a destination and publish it. */
+/** Move to a destination, publish it, and put it in the address.
+ *
+ *  `?section=<id>` is written with `replaceState` — one entry per destination,
+ *  never a history item of its own — so a reader link shared mid-page opens on
+ *  the chapter it was shared from. Written once per change, not once per
+ *  observer tick: a marquee of address writes is an address that fights Back. */
 export function setReaderTab(tab) {
   if (!tab || !READER_TABS.some((item) => item.id === tab) || tab === activeTab) {
     syncReaderTab();
@@ -84,4 +90,13 @@ export function setReaderTab(tab) {
   }
   activeTab = tab;
   syncReaderTab();
+  try {
+    if (typeof window === "undefined" || written === tab) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("section") !== tab) {
+      url.searchParams.set("section", tab);
+      history.replaceState(null, "", url);
+    }
+    written = tab;
+  } catch {}
 }
