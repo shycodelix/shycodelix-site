@@ -127,13 +127,31 @@ try {
 
   // The bin is the one undo on the desk, so it gets the one flow a visitor
   // would regret losing: open a window, close it, restore it from the bin.
+  // The welcome note is dismissed first, now that its button closes anything:
+  // an open dialog the flow never asked for is noise behind every click.
+  const welcome = keys.locator('.win[data-win="welcome"]');
+  if (await welcome.count()) {
+    await welcome.getByRole("button", { name: "Just looking around" }).click({ timeout: 5000 }).catch(() => {});
+    await welcome.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  }
   await keys.click('.ico:has-text("about_me.txt")');
   await keys.waitForTimeout(500);
   await keys.click('.win[data-win="about"] button[aria-label="Close"]');
   await keys.waitForTimeout(500);
   const gone = await keys.evaluate(() => !document.querySelector('.win[data-win="about"]'));
   await keys.click(".startbtn");
-  await keys.waitForTimeout(300);
+  // The menu either opens or the check says so: a timeout on the button below
+  // would say only that a locator was missing, not whether the menu itself
+  // appeared.
+  const menuOpen = await keys.waitForSelector(".start", { timeout: 5000 }).then(() => true).catch(() => false);
+  if (!menuOpen) {
+    const deskState = await keys.evaluate(() => ({
+      startbtn: !!document.querySelector(".startbtn"),
+      windows: [...document.querySelectorAll(".win")].map((el) => el.getAttribute("data-win")),
+    }));
+    check("the Start menu opens for the bin flow", false, JSON.stringify(deskState));
+    throw new Error(`The Start menu did not open: ${JSON.stringify(deskState)}`);
+  }
   await keys.click('.start button:has-text("Recycle Bin")');
   await keys.waitForTimeout(400);
   const listed = await keys.evaluate(() => !!document.querySelector('.win[data-win="bin"]'));

@@ -385,5 +385,11 @@ const BODIES = {
 export default function BodyFor({ id, ...props }) {
   const Body = BODIES[id];
   if (!Body) return null;
-  return <Body {...props} />;
+  // The body's own close: a button that means "close this window" should not
+  // have to know its id — and it used to be worse than an inconvenience, be-
+  // cause a click event passed as the id matched no window and closed nothing,
+  // which is how the welcome note stayed on the desk for the rest of the
+  // session no matter how many times it was dismissed.
+  const close = (closeId) => (typeof closeId === "string" ? props.close(closeId) : props.close(id));
+  return <Body {...props} close={close} />;
 }

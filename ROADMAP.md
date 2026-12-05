@@ -39,14 +39,25 @@ that proves it. Nothing here adds a runtime npm dependency.
    needs the release's SHA-256 beside the download, the way Binaryen is
    pinned; not taken because 0.13.1 is the only version a runner has proven
    here.
-8. **Everything above is unverified by a browser from here.** The suites,
-   flows and sweeps in this pass were written and built, not run: CI's
-   Workbench, Accessibility, Motion and Contrast jobs are the first that read
-   them, and their findings — not this file — say what the room, the game and
-   the sweeps actually did.
+8. **The browser jobs, read.** This pass's fixes came from CI's own logs
+   (the welcome-close bug above); the Workbench, Accessibility, Motion and
+   Contrast jobs on this push are the ones that say whether the room, the
+   game, the skit and the sweeps actually pass — their findings, not this
+   file, are next.
 
 ## Done in the passes this file records
 
+- CI's Workbench log named the bug the folder's timeout had been pointing at
+  all along: the welcome window's "Just looking around" fired its click and
+  closed nothing, because the body's `close` received the click event as the
+  window id and matched no window — the note sat on the desk for the rest of
+  the session. `components/desk/Bodies.js`'s `BodyFor` now hands every written
+  body a close that defaults to its own window: a string id passes through, a
+  click event closes the window the body lives in.
+- The Motion contract's bin flow dismisses the welcome note first (it works
+  now), waits for the Start menu to actually open, and — when the menu does
+  not — fails with the desk's own state (the start button, the open windows)
+  instead of a locator timeout.
 - The boundary is thrown at, and survives it: `components/desk/Bodies.js`'s
   error window throws on demand under `?win=error&fault=1` (once per page
   load, so "Reload this app" remounts a working window), the deep-link effect
