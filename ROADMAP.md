@@ -47,6 +47,16 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
+- The reader's scroll glitch is fixed and verified in the preview: the rail's
+  IntersectionObserver calls `setReaderTab` with the chapter it is already
+  inside on every tick, and `syncReaderTab` wrote `data-rd-tab` unconditionally —
+  an identical-value attribute write still queues a mutation record, so the
+  kinetic beat re-masked every section for 760 ms on a 420 ms throttle while the
+  scroll never left one chapter. `components/readerTabs.js` now writes the
+  attribute (and the session store) only when the value turns, and
+  `components/ReaderKinetic.js` drops a beat whose destination did not change.
+  The preview re-check walked the whole work chapter in ~25 steps with zero
+  re-masks and one single wipe at the 01→02 boundary.
 - The first full CI read of the browser jobs named three crashes, and all
   three are fixed here: the Start menu rendered `avante.links` without
   `avante` in `components/Desktop.js`'s imports — a ReferenceError that

@@ -38,12 +38,21 @@ export default function ReaderKinetic() {
 
     let last = 0;
     let frame = 0;
+    // The beat is for a turn of destination. The same value written to the
+    // attribute again is the observer's echo, not a chapter change: without
+    // this guard, any writer that sets what is already set starts a beat,
+    // and the page re-masked itself every 420 ms while a scroll never left
+    // one chapter. The first paint still beats — `seen` starts empty.
+    let seen = null;
 
     const run = () => {
       const now = performance.now();
       // One beat at a time: a fast scroll through two sections should not read
       // as a flicker, so a second beat inside one beat's length is dropped.
       if (now - last < KINETIC.beatMs) return;
+      const tab = root.getAttribute("data-rd-tab") || "";
+      if (tab === seen) return;
+      seen = tab;
       last = now;
       root.classList.remove("rd-beating");
       // Force the style to flush so the same animation can start again.

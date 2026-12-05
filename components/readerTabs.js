@@ -68,11 +68,19 @@ function root() {
 export function syncReaderTab(tab) {
   if (tab && READER_TABS.some((item) => item.id === tab)) activeTab = tab;
   const host = root();
-  if (host) host.setAttribute("data-rd-tab", activeTab);
+  // An attribute written with the value it already has still queues a mutation
+  // record, and the kinetic beat listens for exactly that record — so the rail
+  // observer calling setReaderTab with the destination it is already inside
+  // re-masked every section on every IntersectionObserver tick, and the whole
+  // page beat every 420 ms while the scroll never left one chapter. Same
+  // value, no write; the beat fires when the destination actually turns.
+  if (host && host.getAttribute("data-rd-tab") !== activeTab) host.setAttribute("data-rd-tab", activeTab);
   // The palette offers the way back, so the destination is kept for the visit
   // rather than the browsing session: a returning reader starts at the top.
   try {
-    if (typeof window !== "undefined") window.sessionStorage.setItem("rd-here", activeTab);
+    if (typeof window !== "undefined" && window.sessionStorage.getItem("rd-here") !== activeTab) {
+      window.sessionStorage.setItem("rd-here", activeTab);
+    }
   } catch {}
   return activeTab;
 }
