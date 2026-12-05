@@ -19,14 +19,6 @@ that proves it. Nothing here adds a runtime npm dependency.
    sweep that would have said was measuring nothing (item fixed in the Done
    list below) — so the next Contrast run names it, then the fix lands in
    `app/ReaderReference.css` by element.
-2. **The live check, finished by hand.** The stamp half is proven: the deployed
-   `/wasm/build.json` (fetched from `https://shy-jble.freemilk.app` after the
-   Vercel deploy of `8bb4f2f`) matches the committed artifact exactly — same
-   sources, 6 files, 317851 bytes, 342 kB budget. What remains is the part a
-   Node script does better than a fetch: the module's WebAssembly magic and
-   its `application/wasm` content-type, which
-   `npm run check:seo:live -- https://shy-jble.freemilk.app` holds on a
-   machine that can run it.
 3. **The bench's numbers.** The manual `bench` job in `ci.yml` runs both
    paths; the ratio has not been printed. It needs a manual dispatch, which
    needs the owner's hand; the numbers then go in `docs/engine.md`.
@@ -46,6 +38,18 @@ that proves it. Nothing here adds a runtime npm dependency.
    browser-driven fix.
 
 ## Done in the passes this file records
+
+- The live check runs clean on the canonical host. `npm run check:seo:live --
+  https://shy-jble.freemilk.app` exits 0 over twelve routes — `/`, `/links`,
+  `/work`, `/os`, `/os/desktop` and the seven case studies — holding each
+  page's canonical, Open Graph URL, structured data and share card, then
+  `robots.txt` and `sitemap.xml` (every route present), then the engine:
+  `/wasm/shy_wasm_tools_bg.wasm` served as `application/wasm`, its first four
+  bytes the WebAssembly magic, its length the one `public/wasm/build.json`
+  records. Run it against `https://shycodelix.vercel.app` and it reports 36
+  mismatches by design: every page names `shy-jble.freemilk.app` as canonical,
+  so the Vercel host is a mirror rather than a second indexable origin. That is
+  the intended answer, not a failure to chase.
 
 - The reader's scroll glitch is fixed and verified in the preview: the rail's
   IntersectionObserver calls `setReaderTab` with the chapter it is already
