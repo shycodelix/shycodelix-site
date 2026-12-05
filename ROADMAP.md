@@ -6,19 +6,13 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The walked room, walked.** `scripts/workbench-browser.mjs` now opens
-   `/os/?mode=room`, reads the badge and the mini-map, flips the PSX switch
-   and Escapes back. What is still open is the *walking*: holding W to the
-   monitor, booting the OS, and landing on `?win=specs`, `?win=skullmug` and
-   `?win=kit` — a scripted walk through a raycaster is the part that needs a
-   plan for flakiness before it is a test.
-2. **The case-study pages' reflow, chased with names.** CI's 200%-text runs
+1. **The case-study pages' reflow, chased with names.** CI's 200%-text runs
    reported 320px widths of 542–788px on `/work/*` pages. The a11y audit's
    overflow check names the widest spilling element with its width and how far
    it spills; the next Accessibility run prints the culprits, then they are
    fixed in `app/work/case-study.css` and `app/globals.css` — by element, not
    by guesswork.
-3. **The live check, finished by hand.** The stamp half is proven: the deployed
+2. **The live check, finished by hand.** The stamp half is proven: the deployed
    `/wasm/build.json` (fetched from `https://shy-jble.freemilk.app` after the
    Vercel deploy of `8bb4f2f`) matches the committed artifact exactly — same
    sources, 6 files, 317851 bytes, 342 kB budget. What remains is the part a
@@ -26,27 +20,33 @@ that proves it. Nothing here adds a runtime npm dependency.
    its `application/wasm` content-type, which
    `npm run check:seo:live -- https://shy-jble.freemilk.app` holds on a
    machine that can run it.
-4. **The bench's numbers.** The manual `bench` job in `ci.yml` runs both
+3. **The bench's numbers.** The manual `bench` job in `ci.yml` runs both
    paths; the ratio has not been printed. It needs a manual dispatch, which
    needs the owner's hand; the numbers then go in `docs/engine.md`.
-5. **Two slots, in parallel.** The flow runs the folder's picture and the
+4. **Two slots, in parallel.** The flow runs the folder's picture and the
    engine panel's sample in one page, but one after the other. Two *parallel*
    tools need a slow fixture, which a browser cannot make honest.
-6. **A stopped run's cost.** `EnginePanel`'s `Last task` is the last run that
+5. **A stopped run's cost.** `EnginePanel`'s `Last task` is the last run that
    finished; a browser check that Stop leaves no time behind would make "a
    stopped run costs nothing" a fact.
-7. **`wasm-pack` 0.15.1.** The runner warns a newer version exists. Pinning
+6. **`wasm-pack` 0.15.1.** The runner warns a newer version exists. Pinning
    needs the release's SHA-256 beside the download, the way Binaryen is
    pinned; not taken because 0.13.1 is the only version a runner has proven
    here.
-8. **The browser jobs, read.** This pass's fixes came from CI's own logs
-   (the welcome-close bug above); the Workbench, Accessibility, Motion and
-   Contrast jobs on this push are the ones that say whether the room, the
-   game, the skit and the sweeps actually pass — their findings, not this
-   file, are next.
+7. **The browser jobs, read.** This pass's Workbench, Accessibility, Motion and
+   Contrast jobs are still the ones that say whether the room, the game, the
+   skit and the sweeps pass; read their findings before choosing the next
+   browser-driven fix.
 
 ## Done in the passes this file records
 
+- `scripts/workbench-browser.mjs` now walks the raycaster by holding W until
+  the in-game prompt appears, rather than sleeping for an assumed travel time.
+  It boots the OS from the monitor, walks to the tower and TV to verify their
+  `?win=specs` and `?win=skullmug` routes, checks the mic's live/off toggle, and
+  opens KIT through its actual `?win=kit` desktop deep link. Bounded turn holds
+  only line up each route; prompt detection gates every interaction. The mic
+  toggles the stream scene in `components/RoomWalk.js`; it does not open KIT.
 - CI's Workbench log named the bug the folder's timeout had been pointing at
   all along: the welcome window's "Just looking around" fired its click and
   closed nothing, because the body's `close` received the click event as the

@@ -12,6 +12,7 @@ The prose below is the history; this is the current state, so a handover does no
 | Rotation record + persisted hops (`/api/llm/health`, `/api/health`) | shipped | `check:llm` (record, 4 KiB payload), `npm test` (waitUntil once, health llm block) |
 | Reader rail (`R`, `?` sheet, status from `profile.status`) | shipped | cloud-browser: `data-state="open"`, `R` navigates to `/os/`, `?` opens and Esc returns focus |
 | Room → desk door (`?from=room`, `.room-back`) | shipped | cloud-browser: door renders and links to `/os/` |
+| Raycaster walking (`scripts/workbench-browser.mjs`) | prompt-gated browser flow added; CI pending | W is held until the target prompt; tests monitor, specs, TV, mic toggle and KIT deep link |
 | The four API contracts | generated, checked | `check:api` (paths + promised fields vs `sites-static/serve.js`) |
 | Contrast/a11y/motion/bench | CI only | Playwright cannot launch Chromium in this sandbox; the jobs run on push |
 
@@ -77,9 +78,10 @@ The prose below is the history; this is the current state, so a handover does no
   that owns the operation.
 - The room's deep links: `?mode=room` walks; from inside the walk, the monitor
   boots `/os/desktop/`, the tower lands on `?win=specs`, the TV on
-  `?win=skullmug`, the arcade on `?win=nightrun`, the mic on `?win=kit`, the
-  poster opens `/work/avante/`, and the door stays locked by the Touch Grass
-  DLC. The command palette lists "Walk the room" beside Desktop.
+  `?win=skullmug`, the arcade on `?win=nightrun`, and the mic toggles the stream
+  scene. KIT has its own desktop `?win=kit` deep link. The poster opens
+  `/work/avante/`, and the door stays locked by the Touch Grass DLC. The command
+  palette lists "Walk the room" beside Desktop.
 - This repository keeps the JavaScript Next.js static-export stack, its
   existing dependencies and the editorial/8-bit identity. No runtime npm
   dependency, CMS or API key was added; the Rust crates are build-time only.

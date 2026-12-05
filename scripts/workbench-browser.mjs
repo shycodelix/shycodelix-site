@@ -49,6 +49,28 @@ async function waitForValue(selector, value) {
   await page.waitForFunction(({ target, expected }) => document.querySelector(target)?.value === expected, { target: selector, expected: value });
 }
 
+async function holdKey(key, duration) {
+  await page.keyboard.down(key);
+  try {
+    await page.waitForTimeout(duration);
+  } finally {
+    await page.keyboard.up(key);
+  }
+}
+
+async function walkToPrompt(label, turnLeftMs = 0) {
+  const view = page.locator(".rw-view");
+  await view.waitFor({ timeout: 20000 });
+  await view.focus();
+  if (turnLeftMs) await holdKey("ArrowLeft", turnLeftMs);
+  await page.keyboard.down("w");
+  try {
+    await page.locator(".rw-prompt").filter({ hasText: label }).waitFor({ timeout: 15000 });
+  } finally {
+    await page.keyboard.up("w");
+  }
+}
+
 async function dismissWelcome(target) {
   const welcome = target.locator('.win[data-win="welcome"]');
   // The note is one per session: a context that has already seen it never
@@ -372,13 +394,51 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   assert.equal(await tracks(), 2, "a paired diff is two columns on a desk");
 
-  // The walked room: the HUD is real (badge, mini-map), the surface mounts
-  // behind `?mode=room`, and Escape is the way back to the flat room.
+  // The walked room: movement runs until the game itself reports the target in
+  // reach, not for a guessed travel duration. Turning is a short bounded hold;
+  // each walk ends on a prompt, so frame-rate variance cannot send the player
+  // through a prop before the assertion sees it.
+  await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
+  await page.locator(".rw-badge").filter({ hasText: "ROOM 03_LAB" }).waitFor({ timeout: 20000 });
+  await page.locator(".rw-map").waitFor();
+  await walkToPrompt("BOOT SHYCODELIX OS");
+  await page.keyboard.press("e");
+  await page.waitForURL((url) => url.pathname.endsWith("/os/desktop/") && url.searchParams.get("from") === "room", { timeout: 15000 });
+  await page.locator(".room-back").waitFor({ timeout: 15000 });
+
+  // From the spawn, a shallow left turn lines up the tower; E must land on the
+  // address the prop promises, not merely draw a plausible prompt.
+  await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
+  await walkToPrompt("INSPECT THE RIG", 220);
+  await page.keyboard.press("e");
+  await page.waitForURL((url) => url.pathname.endsWith("/os/desktop/") && url.searchParams.get("win") === "specs", { timeout: 15000 });
+  await page.locator('.win[data-win="specs"]').waitFor({ timeout: 15000 });
+
+  // Walk a little north first so the TV, not the arcade cabinet in front of it,
+  // owns the prompt as the player passes. Then wait for the TV prompt itself.
   await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
   await page.locator(".rw-view").waitFor({ timeout: 20000 });
-  await page.locator(".rw-badge").filter({ hasText: "ROOM 03_LAB" }).waitFor({ timeout: 10000 });
-  await page.locator(".rw-map").waitFor();
+  await page.locator(".rw-view").focus();
+  await holdKey("w", 220);
+  await walkToPrompt("TUNE SKULLMUG_TV.EXE", 720);
+  await page.keyboard.press("e");
+  await page.waitForURL((url) => url.pathname.endsWith("/os/desktop/") && url.searchParams.get("win") === "skullmug", { timeout: 15000 });
+  await page.locator('.win[data-win="skullmug"] .sm-box').waitFor({ timeout: 15000 });
+
+  // The microphone toggles the room's stream scene; KIT is a separate desktop
+  // window with its own deep link, not the microphone's action.
+  await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
+  await walkToPrompt("TOGGLE LIVE STREAM SCENE", 160);
+  await page.keyboard.press("e");
+  await page.waitForFunction(() => document.querySelector(".rw-badge")?.textContent.includes("STREAM LIVE"), undefined, { timeout: 10000 });
+  await page.keyboard.press("e");
+  await page.waitForFunction(() => document.querySelector(".rw-badge")?.textContent.includes("STREAM OFF"), undefined, { timeout: 10000 });
+  await page.goto(`${base}/os/desktop/?win=kit`, { waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="kit"] .kit').waitFor({ timeout: 20000 });
+
   // A switch that is a control, not decor: pressing it flips its own state.
+  await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
+  await page.locator(".rw-view").waitFor({ timeout: 20000 });
   const jitterBefore = await page.locator(".rw-btn[aria-pressed]").first().getAttribute("aria-pressed");
   await page.locator(".rw-btn", { hasText: "PSX" }).click();
   const jitterAfter = await page.locator(".rw-btn[aria-pressed]", { hasText: "PSX" }).getAttribute("aria-pressed");
