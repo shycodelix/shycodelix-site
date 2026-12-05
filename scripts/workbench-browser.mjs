@@ -51,7 +51,12 @@ async function waitForValue(selector, value) {
 
 async function dismissWelcome(target) {
   const welcome = target.locator('.win[data-win="welcome"]');
-  await welcome.waitFor({ timeout: 15000 });
+  // The note is one per session: a context that has already seen it never
+  // mounts it, so a fresh run waits for it and an already-welcomed one
+  // continues without it — a wait that errors when it is absent is a flow
+  // that fails on its own second visit.
+  const shown = await welcome.waitFor({ state: "attached", timeout: 12000 }).then(() => true).catch(() => false);
+  if (!shown) return;
   await welcome.getByRole("button", { name: "Just looking around" }).click();
   await welcome.waitFor({ state: "detached" });
 }

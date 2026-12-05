@@ -134,11 +134,34 @@ async function checkReflow(where) {
   }));
   const widest = Math.max(widths.document, widths.body);
   if (widest <= widths.viewport + 1) return;
+  // A width with no address is a width that costs an hour: name the widest
+  // visible descendant that spills past the viewport, so the fix starts at an
+  // element rather than a number. Elements wider than the document can come
+  // from a transform; those are named with their actual box, not blamed.
+  const culprits = await page.evaluate((viewport) => {
+    const out = [];
+    for (const el of document.body.querySelectorAll("*")) {
+      const box = el.getBoundingClientRect();
+      if (box.width < 2 || box.right <= viewport + 1) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.position === "fixed") continue;
+      out.push({
+        name: el.tagName.toLowerCase()
+          + (typeof el.className === "string" && el.className
+            ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".")
+            : ""),
+        width: Math.round(box.width),
+        spill: Math.round(box.right - viewport),
+      });
+    }
+    out.sort((a, b) => b.spill - a.spill);
+    return out.slice(0, 6).map((el) => `${el.name} (${el.width}px wide, ${el.spill}px past the viewport)`);
+  }, widths.viewport);
   failures.push({
     where,
     id: "horizontal-overflow",
     impact: "serious",
-    help: `Content overflows ${widths.viewport}px viewport to ${widest}px`,
+    help: `Content overflows ${widths.viewport}px viewport to ${widest}px${culprits.length ? ` — widest: ${culprits.join("; ")}` : ""}`,
     helpUrl: "",
     nodes: ["html", "body"],
     count: 1,

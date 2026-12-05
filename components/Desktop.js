@@ -10,9 +10,10 @@ import Wordmark from "./Wordmark";
 import PixelCursor from "./PixelCursor";
 import BossKey from "./BossKey";
 import BootBoundary from "./BootBoundary";
+import WindowBoundary from "./WindowBoundary";
 import { SAVERS } from "./savers";
 import { unlock, unlockWindow } from "./achievementStore";
-import { isDesktopLayout, readStoredJson, writeStoredJson } from "../lib/storage";
+import { isDesktopLayout, readStoredJson, writeStoredJson, sanitizeDesktopLayout } from "../lib/storage";
 import { panelFrom } from "../lib/tools";
 import { engineState } from "../lib/wasm/client";
 import { icons, mascot, fine, cloud } from "../app/sprites";
@@ -27,6 +28,7 @@ const Notepad = dynamic(() => import("./Notepad"), { loading: WindowLoading });
 const StreamKit = dynamic(() => import("./StreamKit"), { loading: WindowLoading });
 const AvanteStudy = dynamic(() => import("./AvanteStudy"), { loading: WindowLoading });
 const Snake = dynamic(() => import("./Snake"), { loading: WindowLoading });
+const NightRun = dynamic(() => import("./NightRun"), { loading: WindowLoading });
 const Breakout = dynamic(() => import("./Breakout"), { loading: WindowLoading });
 const Winamp8 = dynamic(() => import("./Winamp8"), { loading: WindowLoading });
 const SkullMug = dynamic(() => import("./SkullMug"), { loading: WindowLoading });
@@ -359,6 +361,7 @@ const DEFS = {
   error: { title: "Error", icon: "danger", w: 360, body: ErrorBody },
   clippy: { title: "Clippy.exe", icon: "doc", w: 390, body: ClippyBody },
   snake: { title: "SNAKE_032.EXE", icon: "snake", w: 470, body: Snake },
+  nightrun: { title: "NIGHT_RUN.EXE", icon: "snake", w: 320, body: NightRun },
   breakout: { title: "BRICK_BREAKER.EXE", icon: "brick", w: 540, body: Breakout },
   winamp: { title: "WINAMP_8BIT.EXE", icon: "wave", w: 440, body: Winamp8 },
   skullmug: { title: "SKULLMUG_TV.EXE", icon: "skull", w: 520, body: SkullMug },
@@ -462,8 +465,11 @@ const TYPE_LABEL = { md: "Text M", lg: "Text L", sm: "Text S" };
 const ENGINE_TAG = { wasm: " · Rust", worker: " · JS", main: " · JS fallback" };
 
 function loadLayout() {
-  const saved = readStoredJson(LAYOUT_KEY, null, isDesktopLayout)?.wins;
-  if (!saved) return null;
+  // The saved layout is sanitised before it is trusted: bad rows are dropped,
+  // duplicate ids collapse, and an absurd length is capped — one malformed
+  // window never costs a visitor the other seven.
+  const saved = sanitizeDesktopLayout(readStoredJson(LAYOUT_KEY, null, isDesktopLayout))?.map((row) => row);
+  if (!saved?.length) return null;
   const vw = window.innerWidth, vh = window.innerHeight;
   const fit = (v, span) => Math.max(0, Math.min(span, Number(v) || 0));
   const wins = saved
@@ -1371,7 +1377,13 @@ export default function Desktop() {
                 <button type="button" className="x" aria-label="Close" onClick={() => close(w.id)}>&times;</button>
               </div>
             </div>
-            <div className="wbody" data-lenis-prevent><Body {...ctx} handoff={w.handoff} /></div>
+            <div className="wbody" data-lenis-prevent>
+              {/* One boundary per window: a program that throws is a notice in
+                  its own frame, not an unmount of the whole shell. */}
+              <WindowBoundary title={d.title} onClose={() => close(w.id)}>
+                <Body {...ctx} handoff={w.handoff} />
+              </WindowBoundary>
+            </div>
             {/* Growing only: the grip is on the right edge because that is the
                 edge that cannot break a body designed at this width. */}
             <span

@@ -13,6 +13,7 @@ import { icons } from "../app/sprites";
 
 const LIST = [
   ["snake", "SNAKE_032.EXE", "20×20, three speeds, three snacks, a best per speed.", "snake"],
+  ["nightrun", "NIGHT_RUN.EXE", "Three lanes, one corridor, and the speed only climbs.", "brick"],
   ["breakout", "BRICK_BREAKER.EXE", "One paddle, three lives, levels that rebuild.", "brick"],
   ["tetris", "TETRIS_8BIT.EXE", "Ten by twenty, seven blocks, wall kicks, a saved best.", "block"],
   ["mines", "MINESWEEPER_XP.EXE", "Easy, medium, hard, and a first dig that is always safe.", "mine"],
@@ -29,7 +30,7 @@ export default function Games({ open }) {
       </div>
 
       <p className="tools-copy">
-        Five games, one folder, and every score kept in this browser. The tools
+        Six games, one folder, and every score kept in this browser. The tools
         are next door, so a game window is never a tool window.
       </p>
 

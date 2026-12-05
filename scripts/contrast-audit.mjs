@@ -235,7 +235,7 @@ for (const theme of SURFACES) {
   for (let top = 0; top < height; top += step) {
     await page.evaluate((y) => window.scrollTo(0, y), top);
     await page.waitForTimeout(140);
-    const pass = await collect();
+    const pass = await collect(ROOT);
     if (pass.error) continue;
     overMedia += pass.overMedia;
     animated += pass.animated || 0;
@@ -265,9 +265,9 @@ for (const theme of SURFACES) {
 
   // hover states: only interactive elements, and only when the colour changes
   const seen = new Set();
-  const hovered = await page.evaluate(() => {
+  const hovered = await page.evaluate((rootSelector) => {
     const out = [];
-    for (const el of document.querySelectorAll(`${ROOT} a, ${ROOT} button, ${ROOT} summary, ${ROOT} [role='button']`)) {
+    for (const el of document.querySelectorAll(`${rootSelector} a, ${rootSelector} button, ${rootSelector} summary, ${rootSelector} [role='button']`)) {
       if (el.closest("[aria-hidden='true'], details:not([open])")) continue;
       let eff = 1;
       for (let n = el; n; n = n.parentElement) eff *= +getComputedStyle(n).opacity;
@@ -278,7 +278,7 @@ for (const theme of SURFACES) {
       out.push({ i: out.length });
     }
     return out.length;
-  });
+  }, ROOT);
   for (let i = 0; i < Math.min(hovered, 60); i++) {
     const el = page.locator("[data-audit-hover]").nth(i);
     await el.scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {});
@@ -286,10 +286,11 @@ for (const theme of SURFACES) {
     if (!box) continue;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2).catch(() => {});
     await page.waitForTimeout(120);
-    const h = await el.evaluate((node) => {
+    const h = await el.evaluate((node, rootSelector) => {
       const cs = getComputedStyle(node);
       const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
-      const root = document.querySelector(".page.rd");
+      const root = document.querySelector(rootSelector);
+      if (!root) return null;
       const chain = [];
       for (let n = node; n && n !== root.parentElement; n = n.parentElement) chain.push(n);
       let bg = [255, 255, 255];
@@ -315,7 +316,7 @@ for (const theme of SURFACES) {
         fg: cs.color, fgRgb: nums(cs.color).slice(0, 3), bg, opacity: +op.toFixed(3),
         size: parseFloat(cs.fontSize), weight: +cs.fontWeight, hover: true,
       };
-    }).catch(() => null);
+    }, ROOT).catch(() => null);
     if (!h) continue;
     const key = h.sel + h.text;
     if (seen.has(key)) continue;

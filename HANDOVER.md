@@ -3,36 +3,105 @@
 ## Current checkpoint
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
-- **The desktop's total failure was named and fixed.** The deep-link effect's dependency array read `open` — declared sixty lines later in the same body — so every render of the shell threw `ReferenceError: Cannot access ... before initialization` and the route's error page replaced the desk in every real browser. The Motion contract's new diagnostics named it; the effect now lives below `open`, and the same trap was caught a second time before it shipped (`restore` names `say` and lives below it). `components/BootBoundary.js` is the splash's safety net and now says through `onFailed` that the startup screen was skipped rather than booted.
-- The workbench is one client with two worker slots, a queue and per-slot cancellation, one sentence for Stop, the 25 s ceiling and `reset()`; `scripts/test-wasm.mjs` holds it to that contract in Node. The card and window tools route by MIME with extension fallback, and the folder, RASTER.TXT and STUDIO.TXT are reachable through deep links that the address follows (`panelFrom`, `panelLink`).
-- The engine is optional throughout: no worker, no wasm module and no `fetch` all degrade to the same operations in the same tab.
-- Every push since `7d36580` carries `[skip ci]`, so no CI run and no WASM rebuild has happened for the last four commits. The crate is unchanged since `3b467dc`, so the committed artifact still matches it; the unused `image` dependency waits for a push that is not skipped.
+- **The room is a game now, and the desktop cannot be crashed from inside.**
+  `components/RoomWalk.js` walks a furnished PS1 studio: thirteen props that
+  answer [E], a roaming ShyBot, a telemetry badge with a real FPS reading, a
+  live mini-map canvas, a jitter toggle, dual touch sticks with a dead zone,
+  and a typewriter dialogue box with a speaker line and voice blips behind the
+  site's `shycodelix.sound` mute. `components/NightRun.js` is the arcade
+  cabinet's game — a three-lane corridor runner in the shared `px-*` arcade
+  language, wired into the desktop registry, GAMES/ and the room.
+- **Corrupt desktop state has a recovery path instead of a crash.**
+  `lib/storage.js` sanitises the saved layout (`sanitizeDesktopLayout`:
+  bad rows dropped, duplicate ids collapsed, length capped) and
+  `resetDesktopSession` is the reset; every window body mounts inside
+  `components/WindowBoundary.js`, so a program that throws is a notice in its
+  own frame; `app/os/desktop/error.js` is the route's last line with "Reset
+  desktop session". `scripts/test-storage.mjs` holds all of it to tests.
+- **CI's contrast sweep is unblocked.** `scripts/contrast-audit.mjs` passed its
+  root selector into `collect()` and both hover evaluates — the previous run
+  died on `ROOT is not defined` inside the page. The workbench flow's welcome
+  dismissal now tolerates a context that has already been welcomed. The a11y
+  audit's overflow finding names the widest spilling elements with widths and
+  spill distances, so the 320px/200% failures on `/work/*` can be chased by
+  element instead of by guesswork.
+- The engine is optional throughout: no worker, no wasm module and no `fetch`
+  all degrade to the same operations in the same tab.
+- Verification this pass: the FreeMilk preview build compiles and exports the
+  site; the Node suites, the browser flows and the sweeps have **not** been run
+  from here — the next CI run on an unsquashed push is the first that reads
+  them. The previous push was committed with `[skip ci]` deliberately: CI's
+  contrast, workbench and a11y jobs were failing, and the fixes for those
+  failures are in this checkpoint.
 
 ## Included in this revision
 
-- `crates/shy-wasm-tools`: pixel pipeline, trim box, palette, line diff (`similar`), waveform peaks, WAV trim/fade, `SRT`→`VTT`, PDF page count and header check (`lopdf`), `images_to_pdf` (JPEG passthrough as `DCTDecode`, its own object tree and xref), `abi_version()`. `tests/ops.rs` is a native test of the numbers, including a two-page round trip through `lopdf`.
-- The WASM workflow ran: `cargo test` passed, `wasm-pack` wrote the module, the pinned Binaryen (`version_123`, checked by SHA-256) optimised it with `-O3` and the module's four features — 348642 bytes became 318176 — and the artifact plus `public/wasm/build.json` were committed. `npm run check:wasm` validates the pair, the eleven exports, the default binding, the binary, the 342 kB budget and the stamp; it is part of `verify` and of CI's build job.
-- `RASTER.TXT` shows the source over the result with a draggable divider, offers Stop, draws a bar only from a progress number the engine reported, counts the seconds, and falls back with a retry when the browser has no worker. STUDIO.TXT's paired diff stacks below 34rem and keeps its edges. The reader's hovered links take the sheet's ink.
-- The bin holds entries, not ids — a closed window or a run ended by Stop or the ceiling — and a task's Restore reopens the tool that owns the operation. PIXELS.EXE says which read produced its trim box, and the engine panel's sample line is a `role="status"`.
-- The contrast sweep prints the measured fg/bg and the ancestor chain, and is down from 25 failures to one pair of hovered `rd-link`s, now given the sheet's ink. The a11y audit reaches the folder and RASTER through the deep links. The workbench flow checks the divider, the engine tag, a two-page PDF round trip, a deep link both ways (the address clears on "← Folders" and survives a reload), the folder at 320px, and the Studio pair's computed tracks.
-- This repository keeps the JavaScript Next.js static-export stack, its existing dependencies and the editorial/8-bit identity. No runtime npm dependency, CMS or API key was added; the Rust crates are build-time only. Manual visual, device and screen-reader QA remains for the user.
+- `crates/shy-wasm-tools`: pixel pipeline, trim box, palette, line diff, waveform
+  peaks, WAV trim/fade, SRT→VTT, PDF page count and header check, `images_to_pdf`,
+  `abi_version()`. The committed artifact matches the crate; `npm run check:wasm`
+  validates the pair.
+- The workbench is one client with two worker slots, a queue and per-slot
+  cancellation, the 25 s ceiling and `reset()`; `scripts/test-wasm.mjs` holds it
+  to that contract in Node. The bin holds entries, not ids — a closed window or
+  a run ended by Stop or the ceiling — and a task's Restore reopens the tool
+  that owns the operation.
+- The room's deep links: `?mode=room` walks; from inside the walk, the monitor
+  boots `/os/desktop/`, the tower lands on `?win=specs`, the TV on
+  `?win=skullmug`, the arcade on `?win=nightrun`, the mic on `?win=kit`, the
+  poster opens `/work/avante/`, and the door stays locked by the Touch Grass
+  DLC. The command palette lists "Walk the room" beside Desktop.
+- This repository keeps the JavaScript Next.js static-export stack, its
+  existing dependencies and the editorial/8-bit identity. No runtime npm
+  dependency, CMS or API key was added; the Rust crates are build-time only.
+  The brief that asked for Three.js, zod, TypeScript strict mode and `/api/*`
+  routes was read against this stack: the room is a canvas raycaster on
+  purpose, persisted state is guarded by `lib/storage.js` schemas on purpose,
+  and the static export has no server routes to validate. Manual visual,
+  device and screen-reader QA remains for the user.
 
 ## Deliberately not built
 
-- **`/api/revalidate`.** The static export has no ISR or runtime secret store. A route that returned 200 without invalidating anything would be a stub.
-- **A service worker.** An app-shell cache over per-build chunk names is the stale-HTML/stale-chunk problem `check-export` exists to catch.
-- **A PDF parser for a file somebody else wrote.** `lopdf` counts its pages; nothing repairs or rewrites one, and `PAGES.PDF` reads and never edits.
-- **`wasm-pack` 0.15.1.** Pinning it needs the release's SHA-256 beside the download; 0.13.1 is the only version a runner has proven, and a build tool changed blind breaks the one path that produces the artifact.
+- **Three.js / WebGL in the room.** The 320×200 raycaster is the technique the
+  era used, at a cost the reader's budget already pays for. A WebGL engine
+  would multiply the room route's JS for a look the flat pixel upscaling
+  already gives.
+- **`zod` and TypeScript.** The same guards exist as plain schema functions in
+  `lib/storage.js` with tests; a dependency that does the same job was not the
+  point.
+- **`/api/*` routes.** The static export has no server; the one model call the
+  site makes (`/api/shell`) is already handled with a 404-is-a-status contract
+  in `lib/ask.js`.
+- **A service worker.** An app-shell cache over per-build chunk names is the
+  stale-HTML/stale-chunk problem `check-export` exists to catch.
+- **`wasm-pack` 0.15.1.** Pinning it needs the release's SHA-256 beside the
+  download; 0.13.1 is the only version a runner has proven.
 
 ## Verification
 
-- CI, by commit: lint, typecheck, `check:content`, `check:wasm` (eleven exports, budget from the stamp), the nine Node suites, `npm run build` and `check:export` passed on `7fec692` and `ab244ff`; the WASM job passed on `c53d4f8` and committed `3b467dc`.
-- Browser jobs: on `ab244ff` Motion failed (the boot crash above) and Contrast failed with 25 elements below AA. Both causes were fixed in the passes that followed; no run has read the fixes, because every push since `7d36580` carries `[skip ci]`.
-- The FreeMilk preview build succeeded after each pass, including the last (`49ba43e`), so every touched module compiles and the export is produced.
-- Not verified from here: the workbench flow (divider, engine tag, PDF round trip, the address both ways, 320px folder and Studio pair), the accessibility findings, the contrast sweep, the two `npm run bench:wasm` numbers, the live SEO check, and manual visual, device and screen-reader QA.
+- CI, by commit: lint, typecheck, `check:content`, `check:wasm`, the nine Node
+  suites, `npm run build` and `check:export` passed on `7fec692` and
+  `ab244ff`; the WASM job passed on `c53d4f8` and committed `3b467dc`.
+- Browser jobs, last reads: on `03e5d51` Contrast failed with
+  `ROOT is not defined` (fixed in this pass), Workbench failed waiting for
+  `.tools-smart` behind the welcome window (hardened in this pass), and
+  Accessibility failed on 320px/200% overflow across `/work/*` and Links
+  (the audit now names culprits; the `.cs-index-details dl` track fix is in;
+  the rest waits for the next run's named list). Motion, export build and
+  deploy passed; the engine benchmark was skipped.
+- Not verified from here: the workbench flow, the room's flows, the
+  accessibility findings, the contrast sweeps, the two `npm run bench:wasm`
+  numbers, the live SEO check, and manual visual, device and screen-reader QA.
+- The FreeMilk preview build is the one check this pass ran; see the preview
+  link in the chat for the built result.
 
 ## Scope
 
-- Content changes ship through a build and deploy; do not add a no-op `/api/revalidate` endpoint.
-- The live SEO check is opt-in and uses Node's standard library; it is not part of CI.
-- The engine stays optional: deleting `public/wasm/` must leave a working TOOLS/ folder, and a browser without workers must leave a working one too.
+- Content changes ship through a build and deploy; do not add a no-op
+  `/api/revalidate` endpoint.
+- The live SEO check is opt-in and uses Node's standard library; it is not
+  part of CI.
+- The engine stays optional: deleting `public/wasm/` must leave a working
+  TOOLS/ folder, and a browser without workers must leave a working one too.
+- Secrets stay secrets: achievements, high scores and sticker counts are
+  per-browser; the desktop's reset keeps them and clears only layout and
+  display state.

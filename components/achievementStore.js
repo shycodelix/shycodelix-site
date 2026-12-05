@@ -30,6 +30,7 @@ const DEFS = [
   { id: "saver", title: "Never sleep", note: "Let a screensaver take the whole screen." },
   { id: "grass", title: "Touched it", note: "Played TOUCH_GRASS.EXE. The grass was not touched." },
   { id: "tools", title: "Zero uploads", note: "Used one of the TOOLS/ utilities. Nothing left the tab." },
+  { id: "bot", title: "Met the crew", note: "Talked to ShyBot in the walked room." },
 ];
 
 /** How many there are, without reading storage: the count is fixed. */

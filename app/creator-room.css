@@ -972,12 +972,18 @@
    RoomWalk — the lab walked in first person. The canvas is 320×200
    nearest-neighbour upscaled, so the pixels stay pixels at every size.
    ========================================================================== */
-.rw { position: fixed; inset: 0; z-index: 60; display: grid; background: #05060a; }
-.rw-view { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; cursor: crosshair; }
+.rw { position: fixed; inset: 0; z-index: 60; display: grid; background: #05060a; overflow: hidden; }
+.rw-view { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
 .rw-reticle {
   position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
   transform: translate(-50%, -50%); border: 2px solid rgba(255, 253, 247, 0.85);
   border-radius: 50%; pointer-events: none;
+  transition: width 0.12s steps(2, end), height 0.12s steps(2, end), border-color 0.12s steps(2, end);
+}
+/* The reticle answers the aim: over a prop it opens into a diamond mark, the
+   way a console HUD tells you the thing in front of you is the thing. */
+.rw[data-aim="on"] .rw-reticle {
+  width: 16px; height: 16px; border-radius: 2px; border-color: #ffd76a;
 }
 .rw-hint {
   position: absolute; top: 0.7rem; left: 0.8rem; margin: 0;
@@ -985,6 +991,45 @@
   color: #cfd6e4; background: rgba(5, 6, 10, 0.78); padding: 0.3rem 0.5rem;
   border: 1px solid rgba(207, 214, 228, 0.35);
 }
+@media (max-width: 30rem) { .rw-hint { display: none; } }
+
+/* The HUD's two halves: the telemetry badge on the left, the controls and the
+   radar on the right. Both are panels, not overlays, so their text keeps its
+   contrast against whatever the wall behind is doing. */
+.rw-top-controls {
+  position: absolute; top: 0.7rem; left: 0.8rem; right: 0.8rem;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem;
+  pointer-events: none;
+}
+.rw-top-controls > * { pointer-events: auto; }
+.rw-badge {
+  margin: 0; display: grid; gap: 0.15rem; align-content: start;
+  font-family: var(--font-micro), monospace; font-size: 0.62rem; letter-spacing: 0.08em;
+  color: #cfd6e4; background: rgba(5, 6, 10, 0.85); border: 1px solid rgba(207, 214, 228, 0.35);
+  padding: 0.4rem 0.55rem; font-variant-numeric: tabular-nums;
+}
+.rw-badge span:first-child { color: #ffd76a; }
+.rw-buttons { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: flex-end; max-width: 22rem; }
+.rw-btn {
+  font-family: var(--font-micro), monospace; font-size: 0.68rem;
+  background: rgba(20, 18, 15, 0.9); color: #fffdf7; border: 2px solid #fffdf7;
+  padding: 0.42rem 0.6rem; cursor: pointer; min-height: 32px;
+}
+.rw-btn[aria-pressed="true"] { background: #ffd76a; color: #14120f; border-color: #ffd76a; }
+.rw-map {
+  display: block; width: 80px; height: 40px; image-rendering: pixelated;
+  border: 2px solid rgba(207, 214, 228, 0.5); background: #0b0b12;
+  flex: none; margin-top: 0.15rem;
+}
+@media (max-width: 48rem) {
+  .rw-top-controls { flex-wrap: wrap; align-content: flex-start; }
+  .rw-buttons { max-width: none; }
+  .rw-badge { display: none; }
+  .rw-map { position: absolute; top: 0.7rem; right: 0.8rem; margin-top: 0; }
+  /* The radar sits clear of the wrapped buttons on a thumb-width screen. */
+  .rw-buttons { padding-right: 5.6rem; }
+}
+
 .rw-prompt {
   position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); margin: 0;
   display: flex; gap: 0.5rem; align-items: baseline; max-width: calc(100% - 2rem);
@@ -993,7 +1038,7 @@
 }
 .rw-prompt b { color: #ffd76a; flex: none; }
 .rw-note {
-  position: absolute; top: 0.7rem; left: 50%; transform: translateX(-50%); margin: 0;
+  position: absolute; top: 3.4rem; left: 50%; transform: translateX(-50%); margin: 0;
   font-family: var(--font-micro), monospace; font-size: 0.72rem; color: #14120f;
   background: #ffd76a; border: 2px solid #14120f; padding: 0.35rem 0.6rem;
   max-width: calc(100% - 2rem);
@@ -1002,25 +1047,53 @@
   position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%);
   width: min(34rem, calc(100% - 2rem)); background: #f6f0df; color: #1a160c;
   border: 3px solid #14120f; box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.6);
-  padding: 0.8rem 1rem; display: grid; gap: 0.5rem;
+  padding: 0.8rem 1rem; display: grid; gap: 0.4rem;
 }
 .rw-dialog p { margin: 0; font-size: 0.95rem; line-height: 1.5; min-height: 3em; }
+.rw-dialog-speaker {
+  min-height: 0 !important; font-family: var(--font-micro), monospace;
+  font-size: 0.62rem !important; letter-spacing: 0.08em; color: #6b3f14; text-transform: uppercase;
+}
 .rw-caret { color: #b9552f; }
 .rw-dialog button {
   justify-self: end; font-family: var(--font-micro), monospace;
   border: 2px solid #14120f; background: #f6f0df; color: #1a160c;
-  padding: 0.35rem 0.7rem; cursor: pointer;
+  padding: 0.35rem 0.7rem; cursor: pointer; min-height: 44px; min-width: 44px;
 }
-.rw-touch { position: absolute; right: 0.8rem; bottom: 0.8rem; display: grid; gap: 0.4rem; justify-items: end; }
-.rw-walk, .rw-back, .rw-esc {
-  font-family: var(--font-micro), monospace; font-size: 0.72rem;
-  background: rgba(20, 18, 15, 0.88); color: #fffdf7; border: 2px solid #fffdf7;
-  padding: 0.5rem 0.7rem; cursor: pointer;
+
+/* The touch layer: movement under the left thumb, look under the right, and
+   Use between them. The sticks are buttons with pointer capture, so they work
+   with a finger, a stylus or an assistive pointer, and none of it shows on a
+   device with a real mouse and room for a keyboard. */
+.rw-touch {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 0 0.9rem 1rem;
+  display: none; align-items: flex-end; justify-content: space-between; gap: 0.7rem;
 }
-.rw-walk { position: absolute; left: 0.8rem; bottom: 0.8rem; min-height: 44px; min-width: 44px; }
-.rw-esc { position: absolute; top: 0.7rem; right: 0.8rem; }
-@media (min-width: 48rem) { .rw-walk { display: none; } }
-.rw-back:focus-visible, .rw-esc:focus-visible, .rw-walk:focus-visible, .rw-dialog button:focus-visible {
+@media (pointer: coarse), (max-width: 48rem) { .rw-touch { display: flex; } }
+.rw-stick {
+  width: 7rem; height: 7rem; border-radius: 50%;
+  background: rgba(20, 18, 15, 0.55); border: 2px solid rgba(255, 253, 247, 0.6);
+  touch-action: none; cursor: grab; position: relative; padding: 0;
+  -webkit-user-select: none; user-select: none;
+}
+.rw-stick-knob {
+  position: absolute; left: 50%; top: 50%; width: 2.6rem; height: 2.6rem;
+  border-radius: 50%; background: rgba(255, 253, 247, 0.92);
+  transform: translate(calc(-50% + var(--stick-x, 0px)), calc(-50% + var(--stick-y, 0px)));
+  pointer-events: none;
+}
+.rw-use {
+  font-family: var(--font-micro), monospace; font-size: 0.8rem;
+  min-height: 3.4rem; min-width: 4.4rem; padding: 0.5rem 0.8rem;
+  background: #ffd76a; color: #14120f; border: 3px solid #14120f;
+  cursor: pointer; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+}
+.rw-use:disabled { opacity: 0.45; }
+.rw-btn:focus-visible, .rw-use:focus-visible, .rw-stick:focus-visible, .rw-dialog button:focus-visible {
   outline: 2px solid #ffd76a; outline-offset: 2px;
 }
-@media (prefers-reduced-motion: reduce) { .rw-caret { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .rw-caret { animation: none; }
+  .rw-reticle { transition: none; }
+}
+

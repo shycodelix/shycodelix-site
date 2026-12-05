@@ -1,17 +1,21 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { icons, skull } from "../app/sprites";
+import { icons, skull, bot } from "../app/sprites";
 import { createEngine } from "./Chiptune";
+import { unlock } from "./achievementStore";
 
 /* ---------------------------------------------------------------------------
    RoomWalk — the lab as a first-person PS1 room.
 
    A canvas raycaster at 320×200, nearest-neighbour upscaled: the technique the
    era actually used, with no 3D dependency and no bundle the reader pays for.
-   Movement is bounded by the room's own map; every prop answers [E] and lands
-   in the desktop OS or the reader. Nothing here touches TOOLS/ — the workbench
-   is only ever reached by walking to the monitor and booting the OS.
+   The room is furnished the way a creator studio is: a dev desk with a glowing
+   rig, a media corner with the TV and the arcade cabinet, a wall of trophies
+   and posters, a monstera in the corner, and ShyBot wandering the floor.
+   Every prop answers [E] and lands in the desktop OS, a case study or a
+   dialogue box. Nothing here touches TOOLS/ — the workbench is only ever
+   reached by walking to the monitor and booting the OS.
    --------------------------------------------------------------------------- */
 
 // One wall is a window onto the street at night: type "2".
@@ -28,20 +32,43 @@ const MAP = [
 
 const PROPS = [
   { id: "monitor", x: 7.5, y: 1.7, label: "BOOT SHYCODELIX OS", action: "boot", art: icons.monitor },
-  { id: "tower", x: 4.5, y: 1.7, label: "INSPECT RIG", action: "specs", art: icons.tower },
-  { id: "mug", x: 10.5, y: 2.4, label: "PONDER THE MUG", action: "ponder", art: skull },
-  { id: "tv", x: 13.0, y: 6.3, label: "TUNE SKULLMUG_TV.EXE", action: "memes", art: icons.block },
-  { id: "arcade", x: 2.0, y: 6.3, label: "PLAY NIGHT_RUN.EXE", action: "games", art: icons.trophy },
-  { id: "mic", x: 5.5, y: 6.3, label: "ABOUT THE STREAM", action: "about", art: icons.term },
+  { id: "tower", x: 5.4, y: 1.7, label: "INSPECT THE RIG", action: "specs", art: icons.tower },
+  { id: "deck", x: 9.2, y: 2.1, label: "THE STREAM DECK", art: icons.cal, speaker: "DECK.SYS", lines: [
+    "Twelve buttons. Nine are scenes. Three are 'oops'.",
+    "Scene four is labelled BRB but plays the ending. Nobody has noticed in two years.",
+  ] },
+  { id: "mic", x: 6.4, y: 2.1, label: "CHECK THE MIC", action: "kit", art: icons.wave },
+  { id: "mug", x: 10.6, y: 2.4, label: "PONDER THE MUG", art: skull, speaker: "xx_skull_mug_xx", lines: [
+    "Forty-one polygons, and one of them is the handle.",
+    "I have held every stream you ever clipped. Nobody clipped me.",
+    "You keep filling me with coffee I cannot drink.",
+  ] },
+  { id: "keyboard", x: 8.4, y: 2.6, label: "THE KEYBOARD", art: icons.sheet, speaker: "KEYBOARD.SYS", lines: [
+    "The load-bearing prop. Every argument this site makes walks across me.",
+    "W, A, S, D. You knew that already. I am proud of you anyway.",
+  ] },
+  { id: "tv", x: 2.0, y: 6.4, label: "TUNE SKULLMUG_TV.EXE", action: "memes", art: icons.play },
+  { id: "arcade", x: 3.4, y: 6.6, label: "PLAY NIGHT_RUN.EXE", action: "games", art: icons.snake },
+  { id: "chair", x: 4.8, y: 5.0, label: "THE BEANBAG", art: icons.block, speaker: "THE BEANBAG", lines: [
+    "Occupied for eleven hours a day. The other five it is rehearsing.",
+  ] },
+  { id: "cases", x: 1.3, y: 1.8, label: "THE JEWEL CASES", art: icons.disk, speaker: "THE JEWEL CASES", lines: [
+    "A stack of PS1 games, alphabetised by vibes.",
+    "One case holds a save card with a 2001 anger-management playthrough on it.",
+  ] },
+  { id: "shelf", x: 12.4, y: 1.6, label: "THE TROPHY SHELF", art: icons.trophy, speaker: "THE SHELF", lines: [
+    "TI11 sits next to a campus qualifier. The shelf does not rank them; I do.",
+  ] },
+  { id: "poster", x: 13.6, y: 1.6, label: "READ THE AVANTE STORY", action: "avante", art: icons.star },
+  { id: "plant", x: 14.0, y: 2.4, label: "THE MONSTERA", art: icons.grass, speaker: "THE MONSTERA", lines: [
+    "The only thing in this room that photosynthesises instead of streams.",
+  ] },
+  { id: "bot", x: 11.8, y: 5.6, label: "TALK TO SHYBOT", art: bot, speaker: "ShyBot.exe", lines: [
+    "Welcome to the room. The desk is where the work lives; the arcade is where it pretends not to.",
+    "Everything here runs in your browser. Nothing you do is uploaded anywhere.",
+    "The mug will pretend not to enjoy the attention. Enjoy the attention.",
+  ] },
   { id: "door", x: 15.0, y: 3.5, label: "EXIT DOOR [LOCKED — TOUCH GRASS DLC]", action: "door", art: icons.danger },
-];
-
-const LINES = [
-  "Forty-one polygons, and one of them is the handle.",
-  "I have held every stream you ever clipped. Nobody clipped me.",
-  "You keep filling me with coffee I cannot drink.",
-  "The keyboard is the load-bearing prop. It knows.",
-  "Ponder somewhere else. I was mid-thought.",
 ];
 
 const W = 320;
@@ -60,19 +87,22 @@ const solid = (x, y) => {
 export default function RoomWalk() {
   const router = useRouter();
   const canvas = useRef(null);
+  const map = useRef(null);
   const audio = useRef(null);
   const noteTimer = useRef(null);
   const backRef = useRef(null);
   const world = useRef({
     x: 8, y: 6.5, dir: -Math.PI / 2, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
     touch: null, move: { x: 0, y: 0 }, look: { x: 0, y: 0, lastX: null }, sticks: { move: null, look: null },
-    reduce: false, sound: false,
+    reduce: false, sound: false, jitter: true, botT: 0, fps: 0, frames: 0, fpsAt: 0,
   });
   const [prompt, setPrompt] = useState(null);
   const [note, setNote] = useState("");
   const [dialogue, setDialogue] = useState(null);
   const [sound, setSound] = useState(false);
+  const [jitter, setJitter] = useState(true);
   const [touchUi, setTouchUi] = useState(false);
+  const [fps, setFps] = useState(0);
 
   backRef.current = () => router.push("/os");
 
@@ -88,6 +118,8 @@ export default function RoomWalk() {
     if (!audio.current) return;
     if (kind === "step") {
       audio.current.tone({ freq: 105, to: 62, type: "triangle", dur: 0.075, gain: 0.12 });
+    } else if (kind === "blip") {
+      audio.current.tone({ freq: 620, to: 700, type: "square", dur: 0.03, gain: 0.03 });
     } else {
       audio.current.sfx(kind === "coin" ? "coin" : "click");
     }
@@ -122,6 +154,12 @@ export default function RoomWalk() {
     clearTimeout(noteTimer.current);
     audio.current?.close();
     audio.current = null;
+  }, []);
+
+  const say = useCallback((message) => {
+    setNote(message);
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(""), 3400);
   }, []);
 
   // Movement and looking never re-render: the loop reads them from the ref.
@@ -190,6 +228,15 @@ export default function RoomWalk() {
       last = now;
       state.time += dt;
 
+      // The telemetry badge's FPS is the world's own tick, read once a second.
+      state.frames += 1;
+      if (now - state.fpsAt >= 1000) {
+        state.fps = state.frames;
+        state.frames = 0;
+        state.fpsAt = now;
+        setFps(state.fps);
+      }
+
       const speed = 2.1 * dt;
       let forward = (state.keys.w || state.keys.arrowup ? 1 : 0) - (state.keys.s || state.keys.arrowdown ? 1 : 0) - state.move.y;
       let side = (state.keys.d ? 1 : 0) - (state.keys.a ? 1 : 0) + state.move.x;
@@ -213,6 +260,13 @@ export default function RoomWalk() {
         }
       }
       state.bob = moving && !state.reduce ? Math.sin(state.walk * 6) * 2 : 0;
+
+      // ShyBot patrols the room's south side on two slow clocks — a closed
+      // loop in open floor, so it never walks through a wall.
+      state.botT += state.reduce ? 0 : dt;
+      const botProp = PROPS.find((prop) => prop.id === "bot");
+      botProp.x = 11.8 + Math.sin(state.botT * 0.42) * 1.4;
+      botProp.y = 5.6 + Math.cos(state.botT * 0.31) * 1.0;
 
       draw();
       // The nearest prop that is roughly where the visitor is looking.
@@ -251,29 +305,28 @@ export default function RoomWalk() {
     if (prop.action === "boot") router.push("/os/desktop/");
     else if (prop.action === "specs") router.push("/os/desktop/?win=specs");
     else if (prop.action === "memes") router.push("/os/desktop/?win=skullmug");
-    else if (prop.action === "games") router.push("/os/desktop/?win=snake");
-    else if (prop.action === "about") router.push("/#about");
+    else if (prop.action === "games") router.push("/os/desktop/?win=nightrun");
+    else if (prop.action === "kit") router.push("/os/desktop/?win=kit");
+    else if (prop.action === "avante") router.push("/work/avante/");
     else if (prop.action === "door") {
-      setNote("Locked. The DLC is grass; go touch some, then come back.");
-      clearTimeout(noteTimer.current);
-      noteTimer.current = setTimeout(() => setNote(""), 3200);
-    } else if (prop.action === "ponder") {
-      setDialogue({ at: 0, chars: 0 });
+      say("Locked. The DLC is grass; go touch some, then come back.");
+    } else if (prop.lines) {
+      if (prop.id === "bot") unlock("bot");
+      setDialogue({ prop, at: 0, chars: 0 });
     }
   };
 
-  // The mug's typewriter: E completes the line, then moves on, then lets go.
+  // A prop's typewriter: E completes the line, then moves on, then lets go.
   const advance = () => {
     if (!dialogueRef.current) return;
     play("use");
     setDialogue((current) => {
       if (!current) return null;
-      const line = LINES[current.at];
+      const line = current.prop.lines[current.at];
       if (line.length > current.chars) return { ...current, chars: line.length };
-      if (current.at + 1 < LINES.length) return { at: current.at + 1, chars: 0 };
-      setNote("The mug approves of the pondering. It says nothing else.");
-      clearTimeout(noteTimer.current);
-      noteTimer.current = setTimeout(() => setNote(""), 3200);
+      if (current.at + 1 < current.prop.lines.length) return { ...current, at: current.at + 1, chars: 0 };
+      if (current.prop.id === "mug") say("The mug approves of the pondering. It says nothing else.");
+      if (current.prop.id === "bot") say("ShyBot returns to its patrol.");
       return null;
     });
   };
@@ -299,16 +352,20 @@ export default function RoomWalk() {
   }, [dialogue]);
 
   // The typewriter ticks on its own clock and reads the dialogue through the
-  // ref, so the interval is set once and never re-bound per glyph.
+  // ref, so the interval is set once and never re-bound per glyph. Each glyph
+  // is a low-bit voice blip, which is the whole point of one.
   useEffect(() => {
     const id = setInterval(() => {
       const current = dialogueRef.current;
       if (!current) return;
-      const line = LINES[current.at];
-      if (line.length > current.chars) setDialogue({ ...current, chars: current.chars + 1 });
+      const line = current.prop.lines[current.at];
+      if (line.length > current.chars) {
+        setDialogue({ ...current, chars: current.chars + 1 });
+        play("blip");
+      }
     }, 34);
     return () => clearInterval(id);
-  }, []);
+  }, [play]);
 
   const updateStick = (kind, event) => {
     const state = world.current;
@@ -321,8 +378,12 @@ export default function RoomWalk() {
     if (length > radius) { dx *= radius / length; dy *= radius / length; }
     const stick = state[kind];
     if (kind === "move") {
-      stick.x = dx / radius;
-      stick.y = dy / radius;
+      // A small dead zone, so a resting thumb never walks the room.
+      const nx = dx / radius;
+      const ny = dy / radius;
+      const dead = Math.hypot(nx, ny) < 0.16 ? 0 : 1;
+      stick.x = nx * dead;
+      stick.y = ny * dead;
     } else {
       if (stick.lastX !== null) state.dir += (event.clientX - stick.lastX) * 0.008;
       stick.x = dx / radius;
@@ -369,6 +430,13 @@ export default function RoomWalk() {
     if (next) primeSound();
   };
 
+  const toggleJitter = () => {
+    const next = !world.current.jitter;
+    world.current.jitter = next;
+    setJitter(next);
+    play("click");
+  };
+
   function draw() {
     const element = canvas.current;
     const context = element?.getContext("2d");
@@ -408,20 +476,26 @@ export default function RoomWalk() {
         const cell = row[mapX];
         if (cell && cell !== "0") { type = cell; break; }
       }
-      const perp = Math.max(0.08, side === 0 ? sideX - deltaX : sideY - deltaY);
+      let perp = Math.max(0.08, side === 0 ? sideX - deltaX : sideY - deltaY);
+      // PSX vertex jitter: the distance is quantised, so straight walls wobble
+      // the way the hardware's fixed-point maths did. Off, the walls are true.
+      if (state.jitter) perp = Math.round(perp * 46) / 46;
       const lineH = Math.floor(H / perp);
       const top = horizon - Math.floor(lineH / 2);
       const dither = (col % 2) * 0.09;
       const shade = Math.max(0.34, Math.min(1, 1.15 - perp / 9)) + (side ? -0.08 : 0) + dither;
 
       if (type === "2") {
-        // The window: night, a skyline band, apartment lights and blocky cars.
+        // The window: night, a skyline band, apartment lights, a neon
+        // billboard and blocky cars.
         let wallX = side === 0 ? state.y + perp * rayY : state.x + perp * rayX;
         wallX -= Math.floor(wallX);
         context.fillStyle = tone("#101a30", shade);
         context.fillRect(col, top, 1, lineH);
         context.fillStyle = tone("#1c2c4c", shade);
         context.fillRect(col, top + Math.floor(lineH * 0.35), 1, Math.floor(lineH * 0.3));
+        context.fillStyle = tone(Math.floor(state.time * 0.5) % 2 ? "#ff4a00" : "#12a37f", shade);
+        context.fillRect(col, top + Math.floor(lineH * 0.3), 1, Math.max(1, Math.floor(lineH * 0.02)));
         const lit = (Math.floor(wallX * 24) * 7 + Math.floor(state.time * 2)) % 6 === 0;
         if (lit) {
           context.fillStyle = tone("#ffd76a", shade);
@@ -429,7 +503,7 @@ export default function RoomWalk() {
         }
         if (side === 1 && mapY === 0 && mapX >= 5 && mapX <= 6) {
           const streetX = state.x + perp * rayX;
-          const cars = [
+          const cars = state.reduce ? [] : [
             { x: 5.08 + (state.time * 0.11) % 1.78, lane: 0.67, color: "#e57343" },
             { x: 5.08 + (1.1 + state.time * 0.07) % 1.78, lane: 0.76, color: "#86b7d8" },
           ];
@@ -453,8 +527,13 @@ export default function RoomWalk() {
       } else {
         context.fillStyle = tone("#4a3f30", shade);
         context.fillRect(col, top, 1, lineH);
+        // A wainscot line and a strip of LED wall above it, so the wall is a
+        // studio wall and not a prison corridor.
         context.fillStyle = tone("#2c2418", shade);
         context.fillRect(col, top, 1, 2);
+        context.fillStyle = tone("#7f5bb8", shade * 0.9);
+        const led = top + Math.floor(lineH * 0.16);
+        context.fillRect(col, led, 1, Math.max(1, Math.floor(lineH * 0.012)));
       }
     }
 
@@ -470,27 +549,68 @@ export default function RoomWalk() {
     for (const { prop, sx, sy, depth } of visible) {
       const lateral = invDet * (dirY * sx - dirX * sy);
       const screenX = Math.floor((W / 2) * (1 + lateral / depth));
-      const size = Math.floor(Math.abs(H / depth) * 0.55);
+      const size = Math.floor(Math.abs(H / depth) * (prop.id === "bot" ? 0.4 : 0.55));
       const bottom = horizon + Math.floor(H / (2 * depth));
       const left = screenX - Math.floor(size / 2);
       const top = bottom - size;
       const shade = Math.max(0.4, Math.min(1, 1.1 - depth / 9));
       const rows = prop.art.trim().split("\n");
       const cell = size / rows.length;
+      // A live screen glows: the monitor and the TV carry their own light.
+      const glow = prop.id === "monitor" || prop.id === "tv" ? 1.14 : 1;
       rows.forEach((row, y) => {
         [...row].forEach((ch, x) => {
           const fill = ch !== "." && ch !== " " ? PAL[ch] : null;
           if (!fill) return;
-          context.fillStyle = tone(fill, shade);
+          context.fillStyle = tone(fill, Math.min(1.4, shade * glow));
           context.fillRect(Math.floor(left + x * cell), Math.floor(top + y * cell), Math.ceil(cell), Math.ceil(cell));
         });
       });
     }
+
+    drawMap(state);
   }
 
-  const line = dialogue ? LINES[dialogue.at].slice(0, dialogue.chars) : "";
+  // The radar: the room's walls, every prop and the visitor's own cone, drawn
+  // small enough to read in a glance rather than studied.
+  function drawMap(state) {
+    const element = map.current;
+    const context = element?.getContext("2d");
+    if (!element || !context) return;
+    const scale = element.width / MAP[0].length;
+    context.fillStyle = "#0b0b12";
+    context.fillRect(0, 0, element.width, element.height);
+    MAP.forEach((row, y) => {
+      [...row].forEach((cell, x) => {
+        if (cell === "0") return;
+        context.fillStyle = cell === "2" ? "#26406b" : "#3a3348";
+        context.fillRect(x * scale, y * scale, scale, scale);
+      });
+    });
+    for (const prop of PROPS) {
+      if (prop.id === "bot") continue;
+      context.fillStyle = "#ffd76a";
+      context.fillRect(prop.x * scale - 1, prop.y * scale - 1, 2, 2);
+    }
+    // The bot: a dot that moves, which is the point of it.
+    const botProp = PROPS.find((prop) => prop.id === "bot");
+    context.fillStyle = "#39d353";
+    context.fillRect(botProp.x * scale - 1, botProp.y * scale - 1, 2, 2);
+    // The visitor: a dot and the direction it faces.
+    const px = state.x * scale;
+    const py = state.y * scale;
+    context.fillStyle = "#ffffff";
+    context.fillRect(px - 1.5, py - 1.5, 3, 3);
+    context.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    context.beginPath();
+    context.moveTo(px, py);
+    context.lineTo(px + Math.cos(state.dir) * 7, py + Math.sin(state.dir) * 7);
+    context.stroke();
+  }
+
+  const dialogueLine = dialogue ? dialogue.prop.lines[dialogue.at].slice(0, dialogue.chars) : "";
   return (
-    <main id="content" data-skip-target tabIndex={-1} className="rw">
+    <main id="content" data-skip-target tabIndex={-1} className="rw" data-aim={prompt ? "on" : "off"}>
       <h1 className="sr-only">Walk the creator room</h1>
       <canvas
         ref={canvas}
@@ -505,19 +625,48 @@ export default function RoomWalk() {
       />
       <i className="rw-reticle" aria-hidden="true" />
       <p className="rw-hint">{touchUi ? "Move · Look · Use" : "WASD walk · mouse look · [E] use · Esc step back"}</p>
+
       <div className="rw-top-controls">
-        <button type="button" className="rw-sound" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
-        <button type="button" className="rw-esc" onClick={() => router.push("/os")}>Step back</button>
+        <p className="rw-badge" role="status">
+          <span>ROOM 03_LAB</span>
+          <span>{fps} FPS</span>
+          <span>STREAM OFF</span>
+        </p>
+        <div className="rw-buttons">
+          <button type="button" className="rw-btn" onClick={() => router.push("/os")}>Step back</button>
+          <button type="button" className="rw-btn" onClick={() => router.push("/")}>Reader</button>
+          <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/")}>Boot OS</button>
+          <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
+          <button
+            type="button"
+            className="rw-btn"
+            aria-pressed={jitter}
+            onClick={toggleJitter}
+            title="PSX vertex jitter: the fixed-point wobble, on or off"
+          >
+            Jitter {jitter ? "on" : "off"}
+          </button>
+        </div>
+        <canvas
+          ref={map}
+          className="rw-map"
+          width={80}
+          height={40}
+          role="img"
+          aria-label="Mini-map of the room: walls, the props in amber, ShyBot in green, and your position facing forward."
+        />
       </div>
+
       {prompt && (
         <p className="rw-prompt" role="status">
           <b>[E]</b> {prompt.label}
         </p>
       )}
       {dialogue && (
-        <div className="rw-dialog" role="group" aria-label={`The skull mug says: ${LINES[dialogue.at]}`}>
-          <p>{line}<span className="rw-caret" aria-hidden="true">▌</span></p>
-          <button type="button" onClick={advance}>{LINES[dialogue.at].length > dialogue.chars ? "Skip" : "Next"}</button>
+        <div className="rw-dialog" role="group" aria-label={`${dialogue.prop.speaker} says: ${dialogue.prop.lines[dialogue.at]}`}>
+          <p className="rw-dialog-speaker">{dialogue.prop.speaker}</p>
+          <p>{dialogueLine}<span className="rw-caret" aria-hidden="true">▌</span></p>
+          <button type="button" onClick={advance}>{dialogue.prop.lines[dialogue.at].length > dialogue.chars ? "Skip" : "Next"}</button>
         </div>
       )}
       {note && <p className="rw-note" role="status">{note}</p>}
