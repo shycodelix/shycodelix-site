@@ -97,7 +97,10 @@ if (OPEN_DETAILS) {
 // resting opacity; measuring mid-reveal reports everything as 1.00:1.
 await page.evaluate(async () => {
   const step = innerHeight * 0.8;
-  const jump = (top) => window.scrollTo({ top, left: 0, behavior: "instant" });
+  const jump = (top) => {
+    if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(top, { immediate: true });
+    else window.scrollTo({ top, left: 0, behavior: "instant" });
+  };
   for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
     jump(y);
     await new Promise(requestAnimationFrame);
@@ -268,7 +271,10 @@ for (const theme of SURFACES) {
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   const step = Math.max(240, Math.floor(HEIGHT * 0.75));
   for (let top = 0; top < height; top += step) {
-    await page.evaluate((y) => window.scrollTo({ top: y, left: 0, behavior: "instant" }), top);
+    await page.evaluate((y) => {
+      if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(y, { immediate: true });
+      else window.scrollTo({ top: y, left: 0, behavior: "instant" });
+    }, top);
     await page.waitForTimeout(140);
     const pass = await collect(ROOT);
     if (pass.error) continue;
@@ -279,7 +285,10 @@ for (const theme of SURFACES) {
       if (!merged.has(key)) merged.set(key, row);
     }
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => {
+    if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(0, { immediate: true });
+    else window.scrollTo(0, 0);
+  });
   await page.waitForTimeout(300);
   const rows = [...merged.values()];
   total += rows.length;

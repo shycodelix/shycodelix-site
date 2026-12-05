@@ -38,8 +38,10 @@ export default function Nav() {
   // second one mounted beside it.
   useEffect(() => {
     if (!lenis || typeof window === "undefined") return undefined;
-    window.__rdScrollTo = (id) =>
-      lenis.scrollTo("#" + id, { duration: READER_MOTION.navigation.aboutScroll });
+    window.__rdScrollTo = (target, options = {}) => {
+      const destination = typeof target === "string" && !target.startsWith("#") ? `#${target}` : target;
+      return lenis.scrollTo(destination, { duration: READER_MOTION.navigation.aboutScroll, ...options });
+    };
     // A reload lands where the reader stopped, unless a link asked for a
     // section: a hash or a `?section=` is a request for that chapter, not for
     // the last one. The address wins over the saved progress because it is the
@@ -294,7 +296,7 @@ export default function Nav() {
             href="/os/?mode=room"
             prefetch={false}
             title="Enter the 3D room — press R"
-            aria-label="Enter 3D room — Room"
+            aria-label="Enter 3D room — Room — press R"
           >
             <span className="rd-rail-room-long">Enter 3D room</span>
             <span className="rd-rail-room-short" aria-hidden="true">Room</span>

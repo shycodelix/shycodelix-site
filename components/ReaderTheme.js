@@ -261,7 +261,7 @@ export default function ReaderTheme() {
         <button
           type="button"
           className="rd-theme-btn"
-          aria-label="Smaller text"
+          aria-label="Smaller text (A-)"
           title="Smaller text (A-)"
           onClick={() => setSize("minus")}
           aria-pressed={size === "minus"}
@@ -271,7 +271,7 @@ export default function ReaderTheme() {
         <button
           type="button"
           className="rd-theme-btn rd-theme-reset"
-          aria-label="Default text size"
+          aria-label="Default text size (A)"
           title="Default text size (A)"
           onClick={() => setSize("default")}
           aria-pressed={size === "default"}
@@ -281,7 +281,7 @@ export default function ReaderTheme() {
         <button
           type="button"
           className="rd-theme-btn"
-          aria-label="Larger text"
+          aria-label="Larger text (A+)"
           title="Larger text (A+)"
           onClick={() => setSize("plus")}
           aria-pressed={size === "plus"}
@@ -313,7 +313,7 @@ export default function ReaderTheme() {
         <button
           type="button"
           className={`rd-theme-chip ${field === "quiet" ? "on" : ""}`}
-          aria-label="Quiet the background field"
+          aria-label={`Background field (${field === "quiet" ? "Field off" : "Field on"})`}
           title="Quiet the background field"
           aria-pressed={field === "quiet"}
           onClick={() => {

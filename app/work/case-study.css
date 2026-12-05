@@ -747,6 +747,10 @@
   font-family: var(--font-micro), monospace;
   font-size: 0.68rem;
 }
+@media (max-width: 30rem) {
+  .rd-work-search { flex-wrap: wrap; }
+  .rd-work-search label { flex-basis: 100%; }
+}
 
 
 

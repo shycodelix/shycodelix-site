@@ -309,17 +309,33 @@ try {
   });
   await page.getByRole("button", { name: "Trim", exact: true }).click();
   await page.locator("#vd-end").waitFor();
+  await page.waitForFunction(() => {
+    const element = document.querySelector('video[aria-label="The chosen video, played locally"]');
+    return element && Number.isFinite(element.duration) && element.duration > 0;
+  }, undefined, { timeout: 10000 });
   await page.locator("#vd-start").fill("0.1");
   await page.locator("#vd-end").fill("0.65");
   await page.locator("#vd-mute").check();
   await page.getByRole("button", { name: "Export video clip" }).click();
-  await page.getByRole("button", { name: /Download trimmed clip/ }).waitFor({ timeout: 15000 });
+  try {
+    await page.getByRole("button", { name: /Download trimmed clip/ }).waitFor({ timeout: 15000 });
+  } catch (error) {
+    const state = await page.evaluate(() => {
+      const element = document.querySelector('video[aria-label="The chosen video, played locally"]');
+      return {
+        note: document.querySelector('.wb p[role="status"]')?.textContent || "no status note",
+        duration: Number.isFinite(element?.duration) ? element.duration : null,
+        currentTime: Number.isFinite(element?.currentTime) ? element.currentTime : null,
+      };
+    });
+    throw new Error(`${error.message}\nVideo export state: ${JSON.stringify(state)}`);
+  }
   const output = page.locator('video[aria-label="Trimmed video preview"]');
   await output.waitFor();
   await page.waitForFunction(() => {
     const video = document.querySelector('video[aria-label="Trimmed video preview"]');
     return video && Number.isFinite(video.duration) && video.duration > 0;
-  }, { timeout: 10000 });
+  }, undefined, { timeout: 10000 });
   const outputDuration = await output.evaluate((element) => element.duration);
   assert.ok(outputDuration > 0.3 && outputDuration < 0.9, `the exported video is trimmed to the requested range (${outputDuration}s)`);
   const outputAudioTracks = await output.evaluate(async (element) => {

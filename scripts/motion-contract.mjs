@@ -130,14 +130,13 @@ try {
   // The welcome note is dismissed first, now that its button closes anything:
   // an open dialog the flow never asked for is noise behind every click.
   const welcome = keys.locator('.win[data-win="welcome"]');
-  if (await welcome.count()) {
-    await welcome.getByRole("button", { name: "Just looking around" }).click({ timeout: 5000 }).catch(() => {});
-    await welcome.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  }
+  await welcome.waitFor({ state: "attached", timeout: 10000 });
+  await welcome.getByRole("button", { name: "Just looking around" }).click();
+  await welcome.waitFor({ state: "detached", timeout: 5000 });
   await keys.click('.ico:has-text("about_me.txt")');
-  await keys.waitForTimeout(500);
+  await keys.locator('.win[data-win="about"]:not(.hid):not(.out)').waitFor({ state: "visible", timeout: 5000 });
   await keys.click('.win[data-win="about"] button[aria-label="Close"]');
-  await keys.waitForTimeout(500);
+  await keys.locator('.win[data-win="about"]').waitFor({ state: "detached", timeout: 5000 });
   const gone = await keys.evaluate(() => !document.querySelector('.win[data-win="about"]'));
   await keys.click(".startbtn");
   // The menu either opens or the check says so: a timeout on the button below

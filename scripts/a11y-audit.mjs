@@ -99,6 +99,16 @@ page.on("response", (response) => {
   if (response.status() >= 400) httpErrors.push(`${response.status()} ${response.url()}`);
 });
 
+// The exported site has no API routes. Keep the desktop chat's optional lane
+// probe deterministic in this local static audit without masking other requests.
+if (["localhost", "127.0.0.1"].includes(new URL(BASE).hostname)) {
+  await page.route("**/api/llm/health", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ status: "ok", providers: [] }),
+  }));
+}
+
 const failures = [];
 let surfaces = 0;
 let incompleteTotal = 0;
