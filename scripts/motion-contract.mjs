@@ -156,8 +156,8 @@ try {
   await keys.waitForTimeout(400);
   const listed = await keys.evaluate(() => !!document.querySelector('.win[data-win="bin"]'));
   await keys.click('.win[data-win="bin"] button:has-text("Restore")');
-  await keys.waitForTimeout(500);
-  const returned = await keys.evaluate(() => !!document.querySelector('.win[data-win="about"]'));
+  await keys.locator('.win[data-win="about"]:not(.hid):not(.out)').waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  const returned = await keys.evaluate(() => !!document.querySelector('.win[data-win="about"]:not(.hid):not(.out)'));
   check(
     "a closed window returns from the bin",
     gone && listed && returned,

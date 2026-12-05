@@ -113,20 +113,26 @@
 
 .cs-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: clamp(2.5rem, 6vw, 5rem);
   max-width: 70rem;
   margin: 0 auto;
 }
 .cs-sec {
   display: grid;
+  min-width: 0;
   grid-template-columns: minmax(8rem, 0.7fr) minmax(0, 1.3fr);
   gap: clamp(1rem, 5vw, 5rem);
   padding-top: 1.1rem;
   border-top: 1px solid var(--cs-line);
 }
-.cs-num { margin: 0; color: var(--cs-accent); }
+.cs-num { min-width: 0; margin: 0; color: var(--cs-accent); overflow-wrap: anywhere; }
+.cs-sec-in { min-width: 0; }
 .cs-sec-in h2 {
+  min-width: 0;
   max-width: 18ch;
+  overflow-wrap: anywhere;
   margin: 0 0 0.85rem;
   font-family: var(--font-grotesk), var(--font-display), sans-serif;
   font-size: clamp(2rem, 4.4vw, 4rem);
@@ -135,7 +141,9 @@
   line-height: 0.95;
 }
 .cs-sec-in p {
+  min-width: 0;
   max-width: 66ch;
+  overflow-wrap: anywhere;
   margin: 0 0 0.9rem;
   font-size: 1rem;
   line-height: 1.72;
@@ -392,7 +400,7 @@
 @media (max-width: 48rem) {
   .cs-wrap { padding-inline: 1.1rem; }
   .cs-title { font-size: clamp(3.2rem, 16vw, 6rem); }
-  .cs-sec { grid-template-columns: 1fr; gap: 0.65rem; }
+  .cs-sec { grid-template-columns: minmax(0, 1fr); gap: 0.65rem; }
   .cs-num { padding-top: 0; }
   .cs-index-item { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
   .cs-index li:nth-child(even) .cs-index-image { order: 0; }

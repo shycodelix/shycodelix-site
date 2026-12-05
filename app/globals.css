@@ -566,22 +566,27 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 /* ==========================================================================
    LINKS PAGE (/links)
    ========================================================================== */
-.lb { min-height: 100dvh; padding: clamp(1.1rem, 4vw, 2.5rem) 1rem 3rem; display: grid; justify-items: center; align-content: start; background: #6FA9E0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect width='32' height='32' fill='%236FA9E0'/%3E%3Crect x='16' y='0' width='16' height='16' fill='%236EA6DC'/%3E%3Crect x='0' y='16' width='16' height='16' fill='%236EA6DC'/%3E%3C/svg%3E"); }
-.lb-card { width: min(30rem, 100%); display: grid; gap: 0.55rem; padding: 0.85rem 0.85rem 0.75rem; background: var(--xp-face); border: 2px solid var(--xp-blue); border-radius: 8px 8px 3px 3px; box-shadow: 7px 7px 0 rgba(10, 36, 106, 0.3); }
+.lb { min-height: 100dvh; padding: clamp(1.1rem, 4vw, 2.5rem) 1rem 3rem; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; background: #6FA9E0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect width='32' height='32' fill='%236FA9E0'/%3E%3Crect x='16' y='0' width='16' height='16' fill='%236EA6DC'/%3E%3Crect x='0' y='16' width='16' height='16' fill='%236EA6DC'/%3E%3C/svg%3E"); }
+.lb-card { width: min(30rem, 100%); min-width: 0; grid-template-columns: minmax(0, 1fr); display: grid; gap: 0.55rem; padding: 0.85rem 0.85rem 0.75rem; background: var(--xp-face); border: 2px solid var(--xp-blue); border-radius: 8px 8px 3px 3px; box-shadow: 7px 7px 0 rgba(10, 36, 106, 0.3); }
 .lb-top { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .lb-chip { font-family: var(--font-micro), monospace; font-size: 0.7rem; padding: 0.22rem 0.55rem; background: var(--tang); color: #241000; border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
 .lb-chip.ghost { background: var(--lav); }
-.lb-id { display: grid; grid-template-columns: 4.4rem 1fr; gap: 0.8rem; align-items: center; }
+.lb-id { display: grid; min-width: 0; grid-template-columns: minmax(0, 4.4rem) minmax(0, 1fr); gap: 0.8rem; align-items: center; }
+.lb-id > div { min-width: 0; }
 .lb-avatar { width: 4.4rem; height: 4.4rem; object-fit: cover; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
-.lb-id h1 { font-family: var(--font-display), Impact, sans-serif; font-size: 1.9rem; text-transform: none; letter-spacing: -0.02em; }
-.lb-id p { font-size: 0.85rem; color: var(--dusk); line-height: 1.4; }
+.lb-id h1 { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-display), Impact, sans-serif; font-size: 1.9rem; text-transform: none; letter-spacing: -0.02em; }
+.lb-id p { min-width: 0; overflow-wrap: anywhere; font-size: 0.85rem; color: var(--dusk); line-height: 1.4; }
+@media (max-width: 22rem) {
+  .lb-id { grid-template-columns: minmax(0, 1fr); }
+  .lb-avatar { width: min(4.4rem, 20vw); height: min(4.4rem, 20vw); }
+}
 .lb-cta { display: grid; gap: 0.1rem; padding: 0.55rem 0.7rem; background: #fff; border: 2px solid var(--ink); border-left: 6px solid var(--tang); text-decoration: none; }
 .lb-cta b { font-size: 0.95rem; }
 .lb-cta span { font-size: 0.78rem; color: var(--dusk); }
 .lb-lab { font-family: var(--font-micro), monospace; font-size: 0.68rem; color: var(--dusk); margin-top: 0.3rem; }
 .lb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
-/* Doubled root text must not push the card off a 320px phone: the buttons'
-   labels and the footer's one unbreakable address are allowed to break. */
+/* Doubled root text must not push the card off a 320px phone: identity copy,
+   buttons' labels and the footer's one unbreakable address are allowed to break. */
 .lb-grid .lb-btn, .lb-foot a { overflow-wrap: anywhere; }
 .lb-btn { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.6rem 0.5rem; font: 700 0.9rem var(--font-body), sans-serif; color: var(--ink); background: linear-gradient(#FFFDF8, #E9E5D6); border: 1px solid var(--xp-edge); border-radius: 4px; box-shadow: inset 1px 1px 0 #fff; text-decoration: none; }
 .lb-btn:hover { filter: brightness(1.04); }

@@ -164,7 +164,6 @@ export default function CaseStudyList({ className = "cs-index" }) {
             data-filter={filter}
             tabIndex={active === filter ? 0 : -1}
             aria-pressed={active === filter}
-            aria-label={`${filter} — ${countOf(studies, filter)} ${countOf(studies, filter) === 1 ? "story" : "stories"}`}
             onClick={() => choose(filter)}
           >
             {filter}

@@ -242,7 +242,7 @@ try {
   await page.waitForFunction(() => !document.querySelector("#wb-compare")?.disabled, undefined, { timeout: 20000 });
   await page.locator("#wb-compare").fill("40");
   const clip = await page.locator(".wb-compare canvas").nth(1).evaluate((element) => element.style.clipPath);
-  assert.match(clip, /inset\(0 60% 0 0\)/, `the divider moved the source (${clip})`);
+  assert.match(clip, /inset\(0(?:px)? 60% 0(?:px)? 0(?:px)?\)/, `the divider moved the source (${clip})`);
   await page.getByText(/Processed in \d+ms ·/).waitFor();
 
   // The tab that names the window says where its work ran: appended to TOOLS,

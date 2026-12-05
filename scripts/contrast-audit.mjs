@@ -109,7 +109,7 @@ await page.waitForTimeout(1200);
 const collect = (selector) =>
   page.evaluate((sel) => {
     const root = document.querySelector(sel);
-    if (!root) return { error: `no ${selector}` };
+    if (!root) return { error: `no ${sel}` };
     const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
     const rows = [];
     let overMedia = 0;
