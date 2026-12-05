@@ -402,6 +402,62 @@ try {
   const kept = Number((await page.locator('.win[data-win="nightrun"] .px-hud span').nth(1).locator("b").innerText()).replace(/\D/g, ""));
   assert.equal(kept, wrecked, "the best distance survives a reload");
 
+  // The workbench remembers its recent tools, and the memory survives a
+  // reload: the list a visitor used once is the list they come back to.
+  await page.goto(`${base}/os/desktop/?win=tools`, { waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="tools"] .tools-recent button').first().waitFor({ timeout: 20000 });
+  const recentBefore = await page.locator('.win[data-win="tools"] .tools-recent button').allInnerTexts();
+  assert.ok(recentBefore.length > 0, "a used tool is listed as recent");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="tools"] .tools-recent button').first().waitFor({ timeout: 20000 });
+  const recentAfter = await page.locator('.win[data-win="tools"] .tools-recent button').allInnerTexts();
+  assert.deepEqual(recentAfter, recentBefore, "the recent list does not drift after a reload");
+
+  // The boundary's fixture: the error window opens already throwing, and the
+  // desk — taskbar, Start button, the fault notice — outlives it. Reloading
+  // the app remounts just that window.
+  await page.goto(`${base}/os/desktop/?win=error&fault=1`, { waitUntil: "domcontentloaded" });
+  await page.locator(".win-fault").waitFor({ timeout: 20000 });
+  assert.ok(await page.locator(".startbtn").count(), "the taskbar outlives a window's fault");
+  const faultText = await page.locator(".win-fault").innerText();
+  assert.match(faultText, /stopped/i, "the fault notice names the window");
+  await page.locator(".win-fault button", { hasText: "Reload this app" }).click();
+  await page.locator('.win[data-win="error"] .px-note').waitFor({ timeout: 10000 });
+  assert.ok(!(await page.locator(".win-fault").count()), "reloading the app clears the fault");
+  await page.locator('.win[data-win="error"] button[aria-label="Close"]').click();
+
+  // SKULLMUG_TV.EXE: one press of X lands on the line a sticker lives on,
+  // reading it to the end grants the sticker, the dialogue is a status a
+  // screen reader reads, and no TOOLS window opened.
+  await page.goto(`${base}/os/desktop/?win=skullmug`, { waitUntil: "domcontentloaded" });
+  const skit = page.locator('.win[data-win="skullmug"]');
+  await skit.locator(".sm-box[role='status']").waitFor({ timeout: 20000 });
+  await page.keyboard.press("x");
+  // The caret empties when the line is fully typed — the moment a sticker can
+  // be granted. Waiting on the text, not the clock, is what keeps this stable.
+  await page.waitForFunction(() => {
+    const caret = document.querySelector(".sm-caret");
+    return !!caret && !caret.textContent.length;
+  }, undefined, { timeout: 6000 });
+  await skit.locator('.sm-sticker[data-found="true"]').first().waitFor({ timeout: 10000 });
+  const foundSticker = await skit.locator('.sm-sticker[data-found="true"]').first().innerText();
+  assert.ok(foundSticker.trim().length > 0, `a read line grants its sticker (${foundSticker})`);
+  assert.equal(await page.locator('.win[data-win="tools"]').count(), 0, "the skit never opens a TOOLS window");
+  await skit.locator('button[aria-label="Close"]').click();
+
+  // The taskbar's tab at 360px: the engine tag is whole and the bar scrolls
+  // rather than clipping the name mid-word.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`${base}/os/desktop/?win=tools`, { waitUntil: "domcontentloaded" });
+  await page.locator('.win[data-win="tools"] .tools-smart').waitFor({ timeout: 20000 });
+  const tabWhole = await page.evaluate(() => {
+    const tab = [...document.querySelectorAll(".task .tabs button")].find((el) => el.textContent.includes("TOOLS"));
+    if (!tab) return -1;
+    return tab.scrollWidth - tab.clientWidth;
+  });
+  assert.ok(tabWhole >= 0 && tabWhole <= 1, `the taskbar's tab is whole at 360px (${tabWhole}px clipped)`);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
   await crossBrowserSmokeSuite();
   assert.deepEqual(pageErrors, [], `no uncaught browser errors: ${pageErrors.join("; ")}`);
   console.log("Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming and muted video export.");

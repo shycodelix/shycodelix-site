@@ -504,7 +504,10 @@ export default function Desktop() {
       return;
     }
     const win = new URLSearchParams(window.location.search).get("win");
-    if (win && DEFS[win] && win !== "welcome" && win !== "error" && win !== "bin") open(win);
+    // The error window stays out of links, except as the boundary's fixture:
+    // `?win=error&fault=1` is how a check opens a window that throws.
+    const faulting = new URLSearchParams(window.location.search).get("fault") === "1";
+    if (win && DEFS[win] && win !== "welcome" && win !== "bin" && (win !== "error" || faulting)) open(win);
   }, [open]);
 
   const close = useCallback((id) => {

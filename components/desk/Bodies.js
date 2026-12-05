@@ -251,7 +251,18 @@ function WelcomeBody({ open, close }) {
   );
 }
 
+// The boundary's fixture: `?win=error&fault=1` opens this window already
+// throwing, so a browser check can prove a program's fault stays inside its
+// own frame — the desk and every other window outlive it. It throws once per
+// page load, so "Reload this app" remounts a working window, the way a real
+// transient fault behaves. Without the query this is the joke dialog.
+let faulted = false;
+
 function ErrorBody({ close }) {
+  if (!faulted && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fault") === "1") {
+    faulted = true;
+    throw new Error("the error window threw, on purpose");
+  }
   return <div className="stack"><p className="pixel px-note">Task failed successfully.</p><button type="button" className="btn primary" onClick={close}>OK</button></div>;
 }
 

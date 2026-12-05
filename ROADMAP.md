@@ -14,49 +14,54 @@ that proves it. Nothing here adds a runtime npm dependency.
    plan for flakiness before it is a test.
 2. **The case-study pages' reflow, chased with names.** CI's 200%-text runs
    reported 320px widths of 542–788px on `/work/*` pages. The a11y audit's
-   overflow check now names the widest spilling element with its width and how
-   far it spills; run it, then fix the culprits it names in
-   `app/work/case-study.css` and `app/globals.css` — by element, not by
-   guesswork.
-3. **Live check, run.** `npm run check:seo:live -- https://shy-jble.freemilk.app`
-   holds the deployed engine to the stamp's byte length and
-   `application/wasm`. Opt-in; run it after the next production deployment.
+   overflow check names the widest spilling element with its width and how far
+   it spills; the next Accessibility run prints the culprits, then they are
+   fixed in `app/work/case-study.css` and `app/globals.css` — by element, not
+   by guesswork.
+3. **The live check, finished by hand.** The stamp half is proven: the deployed
+   `/wasm/build.json` (fetched from `https://shy-jble.freemilk.app` after the
+   Vercel deploy of `8bb4f2f`) matches the committed artifact exactly — same
+   sources, 6 files, 317851 bytes, 342 kB budget. What remains is the part a
+   Node script does better than a fetch: the module's WebAssembly magic and
+   its `application/wasm` content-type, which
+   `npm run check:seo:live -- https://shy-jble.freemilk.app` holds on a
+   machine that can run it.
 4. **The bench's numbers.** The manual `bench` job in `ci.yml` runs both
-   paths; the ratio has not been printed. Run the dispatch, then record the
-   two numbers in `docs/engine.md`.
+   paths; the ratio has not been printed. It needs a manual dispatch, which
+   needs the owner's hand; the numbers then go in `docs/engine.md`.
 5. **Two slots, in parallel.** The flow runs the folder's picture and the
    engine panel's sample in one page, but one after the other. Two *parallel*
    tools need a slow fixture, which a browser cannot make honest.
 6. **A stopped run's cost.** `EnginePanel`'s `Last task` is the last run that
    finished; a browser check that Stop leaves no time behind would make "a
    stopped run costs nothing" a fact.
-7. **The recent list and the badge.** `components/Tools.js`'s recent list and
-   the engine badge both write to `localStorage` and listen to one event; a
-   check that neither drifts after a reload is the cheap one.
-8. **The window boundary, thrown at.** `components/desk/WindowBoundary.js`
-   wraps every window body; a browser pass that makes one window's body throw
-   (a faulting fixture route, or a debug hook) would prove the desk, the
-   taskbar and the other windows survive the fault — the corrupt-layout check
-   in `scripts/motion-contract.mjs` covers the shell, not a program inside it.
-9. **The skit, in a browser.** `components/SkullMug.js` now grants stickers by
-   line index; a workbench-flow pass should press X three times, check a
-   sticker is named in the collection, that the dialogue is text a screen
-   reader reads, and that no TOOLS window opened.
-10. **The tab's width, confirmed.** The taskbar's tab carries 12rem so
-    "TOOLS · JS fallback" is whole and the bar scrolls; a 360px pass of
-    `scripts/workbench-browser.mjs` should check the tag is whole.
-11. **`wasm-pack` 0.15.1.** The runner warns a newer version exists. Pinning
-    needs the release's SHA-256 beside the download, the way Binaryen is
-    pinned; not taken because 0.13.1 is the only version a runner has proven
-    here.
-12. **Everything above is unverified by a browser from here.** The suites,
-    flows and sweeps in this pass were written and built, not run: the next
-    CI run on an unsquashed push is the first that reads them, and its
-    findings — not this file — say what the room, the game and the sweeps
-    actually did.
+7. **`wasm-pack` 0.15.1.** The runner warns a newer version exists. Pinning
+   needs the release's SHA-256 beside the download, the way Binaryen is
+   pinned; not taken because 0.13.1 is the only version a runner has proven
+   here.
+8. **Everything above is unverified by a browser from here.** The suites,
+   flows and sweeps in this pass were written and built, not run: CI's
+   Workbench, Accessibility, Motion and Contrast jobs are the first that read
+   them, and their findings — not this file — say what the room, the game and
+   the sweeps actually did.
 
 ## Done in the passes this file records
 
+- The boundary is thrown at, and survives it: `components/desk/Bodies.js`'s
+  error window throws on demand under `?win=error&fault=1` (once per page
+  load, so "Reload this app" remounts a working window), the deep-link effect
+  lets that one address through, and `scripts/workbench-browser.mjs` asserts
+  the fault notice names the window, the taskbar outlives it, and the reload
+  clears the fault.
+- The workbench's memory is checked: `scripts/workbench-browser.mjs` reads the
+  recent list after the flow's tool visits, reloads, and fails if the list
+  drifted.
+- The skit is in a browser: `scripts/workbench-browser.mjs` opens
+  SKULLMUG_TV.EXE, presses X, waits for the caret to empty (the line fully
+  read), and fails unless a sticker is named in the collection, the dialogue
+  is a `role="status"`, and no TOOLS window opened.
+- The taskbar's tab is measured: at 360px the flow fails if the TOOLS tab's
+  engine tag clips rather than letting the bar scroll.
 - The room and the game are read by the checks now: `scripts/contrast-audit.mjs`
   gains a `--room` root (`.rw`) swept once with no theme loop and a
   measured-nothing guard; `scripts/a11y-audit.mjs` gives `/os/?mode=room` a
