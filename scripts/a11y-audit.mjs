@@ -90,9 +90,13 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
 const consoleErrors = [];
+const httpErrors = [];
 page.on("pageerror", (error) => consoleErrors.push(error.message));
 page.on("console", (message) => {
   if (message.type() === "error") consoleErrors.push(message.text());
+});
+page.on("response", (response) => {
+  if (response.status() >= 400) httpErrors.push(`${response.status()} ${response.url()}`);
 });
 
 const failures = [];
@@ -385,4 +389,5 @@ if (failures.length) {
 }
 
 if (consoleErrors.length) console.error(`\nBrowser console errors:\n  ${consoleErrors.join("\n  ")}`);
+if (httpErrors.length) console.error(`\nHTTP error responses:\n  ${httpErrors.join("\n  ")}`);
 process.exit(failures.length || consoleErrors.length ? 1 : 0);

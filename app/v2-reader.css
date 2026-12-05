@@ -649,13 +649,13 @@
   padding: 0.3rem 0;
   transition: color 0.15s, border-color 0.15s;
 }
-/* The accent ink reads at 2.07:1 on the hero's warm wash and 1.73:1 in sepia,
-   where the two action links sit; the sheet's own ink is legible on every band
-   and every surface, and the accent stays on the underline, where it is a line
-   and not a word. */
-.rd-link:hover {
-  color: var(--rd-ink);
-  border-color: var(--rd-accent);
+/* The hover/focus state inverts the sheet's own paper and ink, so the links stay
+   readable over the hero's collage as well as on each reading surface. */
+.rd-link:hover,
+.rd-link:focus-visible {
+  color: var(--rd-paper2);
+  background: var(--rd-ink);
+  border-color: var(--rd-ink);
 }
 
 /* Portrait as a margin note: a face at the size of a seal, not a card. The

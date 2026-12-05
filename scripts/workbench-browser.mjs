@@ -307,6 +307,7 @@ try {
     mimeType: video.type,
     buffer: Buffer.from(video.base64, "base64"),
   });
+  await page.getByRole("button", { name: "Trim", exact: true }).click();
   await page.locator("#vd-end").waitFor();
   await page.locator("#vd-start").fill("0.1");
   await page.locator("#vd-end").fill("0.65");

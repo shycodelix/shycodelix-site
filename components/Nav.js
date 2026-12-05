@@ -242,7 +242,7 @@ export default function Nav() {
         onPointerMove={spotlight}
         onPointerLeave={rest}
       >
-        <a className="rd-rail-mark" href="#content" aria-label="shycodelix — top of the reader">
+        <a className="rd-rail-mark" href="#content" aria-label="shy* — top of the reader">
           shy<span aria-hidden="true">*</span>
         </a>
 
@@ -281,7 +281,7 @@ export default function Nav() {
             type="button"
             className="rd-rail-key"
             onClick={() => window.dispatchEvent(new Event("rd:palette"))}
-            aria-label="Open the command palette"
+            aria-label="⌘K — Open the command palette"
             title="Command palette"
           >
             <kbd aria-hidden="true">⌘</kbd>K
@@ -294,7 +294,7 @@ export default function Nav() {
             href="/os/?mode=room"
             prefetch={false}
             title="Enter the 3D room — press R"
-            aria-label="Enter the 3D room"
+            aria-label="Enter 3D room — Room"
           >
             <span className="rd-rail-room-long">Enter 3D room</span>
             <span className="rd-rail-room-short" aria-hidden="true">Room</span>

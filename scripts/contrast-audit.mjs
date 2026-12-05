@@ -97,11 +97,13 @@ if (OPEN_DETAILS) {
 // resting opacity; measuring mid-reveal reports everything as 1.00:1.
 await page.evaluate(async () => {
   const step = innerHeight * 0.8;
+  const jump = (top) => window.scrollTo({ top, left: 0, behavior: "instant" });
   for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
-    window.scrollTo(0, y);
-    await new Promise((r) => setTimeout(r, 45));
+    jump(y);
+    await new Promise(requestAnimationFrame);
   }
-  window.scrollTo(0, 0);
+  jump(0);
+  await new Promise(requestAnimationFrame);
 });
 await page.waitForTimeout(1200);
 
@@ -266,7 +268,7 @@ for (const theme of SURFACES) {
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   const step = Math.max(240, Math.floor(HEIGHT * 0.75));
   for (let top = 0; top < height; top += step) {
-    await page.evaluate((y) => window.scrollTo(0, y), top);
+    await page.evaluate((y) => window.scrollTo({ top: y, left: 0, behavior: "instant" }), top);
     await page.waitForTimeout(140);
     const pass = await collect(ROOT);
     if (pass.error) continue;
@@ -390,7 +392,35 @@ if (failures.length) {
 // matches nothing, or a collector that was handed the wrong argument, would
 // otherwise report "0 failures" for a page nobody looked at.
 if (total < 2) {
+  const state = await page.evaluate((selector) => {
+    const root = document.querySelector(selector);
+    if (!root) return { root: false, scrollY, height: document.documentElement.scrollHeight };
+    const candidates = [...root.querySelectorAll("*")].filter((el) =>
+      [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim()),
+    );
+    return {
+      root: true,
+      scrollY,
+      height: document.documentElement.scrollHeight,
+      candidateCount: candidates.length,
+      sample: candidates.slice(0, 8).map((el) => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return {
+          tag: el.tagName,
+          className: typeof el.className === "string" ? el.className : "",
+          text: el.textContent.trim().slice(0, 32),
+          display: style.display,
+          visibility: style.visibility,
+          opacity: style.opacity,
+          box: [box.x, box.y, box.width, box.height],
+          hiddenAncestor: Boolean(el.closest("[aria-hidden='true'], [hidden], details:not([open])")),
+        };
+      }),
+    };
+  }, ROOT);
   console.log(`\nNothing was measured: ${total} text element(s) found in ${ROOT} at ${WIDTH}px.`);
+  console.log(`Measurement diagnostics: ${JSON.stringify(state)}`);
   await browser.close();
   process.exit(1);
 }

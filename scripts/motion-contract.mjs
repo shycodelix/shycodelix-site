@@ -157,11 +157,15 @@ try {
   const listed = await keys.evaluate(() => !!document.querySelector('.win[data-win="bin"]'));
   await keys.click('.win[data-win="bin"] button:has-text("Restore")');
   await keys.locator('.win[data-win="about"]:not(.hid):not(.out)').waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  const restoreState = await keys.evaluate(() => ({
+    windows: [...document.querySelectorAll(".win")].map((el) => ({ id: el.getAttribute("data-win"), className: el.className })),
+    bin: document.querySelector('.win[data-win="bin"] .wbody')?.innerText.slice(0, 240) || "missing",
+  }));
   const returned = await keys.evaluate(() => !!document.querySelector('.win[data-win="about"]:not(.hid):not(.out)'));
   check(
     "a closed window returns from the bin",
     gone && listed && returned,
-    `closed:${gone} listed:${listed} restored:${returned}`,
+    `closed:${gone} listed:${listed} restored:${returned} state:${JSON.stringify(restoreState)} errors:${[...keyErrors, ...keyConsole].join(" | ")}`,
   );
 
   // Corrupt saved state is the crash the desk used to have: a layout the
