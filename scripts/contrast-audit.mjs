@@ -106,9 +106,9 @@ await page.evaluate(async () => {
 await page.waitForTimeout(1200);
 
 /** Collect every text element with its composited colour, background, opacity and size. */
-const collect = () =>
-  page.evaluate((selector) => {
-    const root = document.querySelector(selector);
+const collect = (selector) =>
+  page.evaluate((sel) => {
+    const root = document.querySelector(sel);
     if (!root) return { error: `no ${selector}` };
     const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
     const rows = [];
@@ -386,11 +386,11 @@ if (failures.length) {
   if (unique.length > shown.length) console.log(`  (${unique.length - shown.length} better failures above the cut)`);
   for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}" fg ${f.fgRgb.join(",")} bg ${f.bg.map((v) => Math.round(v)).join(",")}${f.chain ? ` in ${f.chain}` : ""}`);
 }
-// A sweep that measured nothing is not a pass. The rail can be hidden by a
-// width rule, and a selector that matches nothing would otherwise report "0
-// failuress" for a cluster nobody looked at.
-if ((RAIL || ROOM) && total < 2) {
-  console.log(`\n${RAIL ? "The rail cluster" : "The walked room"} was not measured: ${total} text element(s) found in ${ROOT} at ${WIDTH}px.`);
+// A sweep that measured nothing is not a pass, on any root: a selector that
+// matches nothing, or a collector that was handed the wrong argument, would
+// otherwise report "0 failures" for a page nobody looked at.
+if (total < 2) {
+  console.log(`\nNothing was measured: ${total} text element(s) found in ${ROOT} at ${WIDTH}px.`);
   await browser.close();
   process.exit(1);
 }

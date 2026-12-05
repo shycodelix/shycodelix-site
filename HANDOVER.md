@@ -13,6 +13,7 @@ The prose below is the history; this is the current state, so a handover does no
 | Reader rail (`R`, `?` sheet, status from `profile.status`) | shipped | cloud-browser: `data-state="open"`, `R` navigates to `/os/`, `?` opens and Esc returns focus |
 | Room → desk door (`?from=room`, `.room-back`) | shipped | cloud-browser: door renders and links to `/os/` |
 | Raycaster walking (`scripts/workbench-browser.mjs`) | prompt-gated browser flow added; CI pending | W is held until the target prompt; tests monitor, specs, TV, mic toggle and KIT deep link |
+| Start menu (`components/Desktop.js`) | `avante` import restored; CI pending | Motion's bin flow opens Start and fails with the desk's state when the shell dies |
 | The four API contracts | generated, checked | `check:api` (paths + promised fields vs `sites-static/serve.js`) |
 | Contrast/a11y/motion/bench | CI only | Playwright cannot launch Chromium in this sandbox; the jobs run on push |
 

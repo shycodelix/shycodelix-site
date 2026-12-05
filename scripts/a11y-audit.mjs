@@ -317,6 +317,10 @@ for (const viewport of VIEWPORTS) {
 // same dedicated pass the tool windows get: axe, reflow, and the two facts
 // axe cannot see — that the sticks and Use are thumb-sized, and that the
 // canvas carries a name a screen reader can say.
+// Thumb-sized is 44px on a side: the target a finger lands on, measured on
+// the same boxes the audit's evaluate returns.
+const thumb = (box) => !box || (box.w >= 44 && box.h >= 44);
+
 {
   const where = "the walked room at 320×800";
   console.log(`\n${where} (/os/?mode=room)`);
@@ -331,7 +335,6 @@ for (const viewport of VIEWPORTS) {
       const stick = document.querySelector(".rw-stick-move");
       const use = document.querySelector(".rw-use");
       const box = (el) => el ? { w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height } : null;
-      const thumb = (b) => !b || (b.w >= 44 && b.h >= 44);
       return {
         canvasName: named(document.querySelector(".rw-view")),
         mapName: named(document.querySelector(".rw-map")),

@@ -12,6 +12,13 @@ that proves it. Nothing here adds a runtime npm dependency.
    it spills; the next Accessibility run prints the culprits, then they are
    fixed in `app/work/case-study.css` and `app/globals.css` — by element, not
    by guesswork.
+2. **The reader hero's action links on the dark bands, in sepia and light.**
+   The sweep's hover probe measured "Résumé (PDF)" and "Creator room" at
+   1.1–1.6:1 in both warm surfaces, dark ink over a band it composited to
+   `rgb(57,56,56)`. Which ancestor paints that band is not yet named — the
+   sweep that would have said was measuring nothing (item fixed in the Done
+   list below) — so the next Contrast run names it, then the fix lands in
+   `app/ReaderReference.css` by element.
 2. **The live check, finished by hand.** The stamp half is proven: the deployed
    `/wasm/build.json` (fetched from `https://shy-jble.freemilk.app` after the
    Vercel deploy of `8bb4f2f`) matches the committed artifact exactly — same
@@ -40,6 +47,18 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
+- The first full CI read of the browser jobs named three crashes, and all
+  three are fixed here: the Start menu rendered `avante.links` without
+  `avante` in `components/Desktop.js`'s imports — a ReferenceError that
+  replaced the whole desk with the route's error page the moment Start was
+  clicked (Motion's bin flow caught it, with the desk state it was built to
+  print); `scripts/a11y-audit.mjs`'s room check called a `thumb` helper
+  defined inside its own `page.evaluate` from outside it; and
+  `scripts/contrast-audit.mjs`'s `collect()` was a zero-parameter arrow whose
+  page evaluate took the root selector as a parameter the call never reached,
+  so every sweep measured 0 elements and only the hover probe had findings.
+  The measured-nothing guard is now unconditional, so a sweep that reads no
+  page fails on its own rather than by luck.
 - `scripts/workbench-browser.mjs` now walks the raycaster by holding W until
   the in-game prompt appears, rather than sleeping for an assumed travel time.
   It boots the OS from the monitor, walks to the tower and TV to verify their

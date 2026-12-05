@@ -16,7 +16,7 @@ import { isDesktopLayout, readStoredJson, writeStoredJson, sanitizeDesktopLayout
 import { panelFrom } from "../lib/tools";
 import { engineState } from "../lib/wasm/client";
 import { icons, mascot, cloud, spriteFor } from "../app/sprites";
-import { profile } from "../app/data";
+import { avante, profile } from "../app/data";
 
 const WindowLoading = () => <p className="note" role="status">Loading window…</p>;
 const Terminal = dynamic(() => import("./Terminal"), { loading: WindowLoading });
