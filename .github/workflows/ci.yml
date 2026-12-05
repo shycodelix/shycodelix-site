@@ -25,16 +25,32 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # node_modules is the same tarball on every job of this push: the build
+      # saves it, the browser jobs restore it and skip the second install.
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       # The content boundary: photo paths, share cards, Drive ids, section ids
       # and case-study order, all checked before a build ships them.
       - run: npm run check:content
+      # The API's four contracts, held to the README's table and to the routes
+      # the worker actually answers.
+      - run: npm run check:api
       # The engine's artifact is committed, so it is checked without a Rust
       # toolchain: the pair is a pair, the exports are all there, and the crate
       # has not moved since the module was built.
       - run: npm run check:wasm
+      # The free-model rotation's contract, on its own and before the build: a
+      # hop that stalls, a cooldown that leaks or a body that skips validation is
+      # cheaper to name here than to find in a browser suite.
+      - run: npm run check:llm
       # Unit coverage includes the storage schemas and workbench utilities.
       - run: npm test
       - run: npm run build
@@ -58,7 +74,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # node_modules is the same tarball on every job of this push: the build
+      # saves it, the browser jobs restore it and skip the second install.
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
       - uses: actions/download-artifact@v4
         with:
           name: out
@@ -80,6 +105,19 @@ jobs:
       # The desk is the same collector on a second root: the workbench's own
       # text held to AA in the three CRT settings.
       - run: node scripts/contrast-audit.mjs --desk
+      # The chat window is a window like any other, so it is reached the way a
+      # link reaches it and held to the same AA sweep: its badges, its notes and
+      # its sponsored-tool chip are all text on a desk surface.
+      # The sponsor chip is a <details>, so its note is text only after the
+      # click that opens it: this sweep sends a message first.
+      - run: node scripts/contrast-audit.mjs --desk --open-details "http://127.0.0.1:3001/os/desktop/?win=freemilk"
+      # 320px is where the rail drops the place name and keeps the clock, so it
+      # is the tightest the cluster ever gets.
+      - run: node scripts/contrast-audit.mjs --width=320
+      # The rail's own cluster, narrowed to it: a 0.6rem key chip and a clock are
+      # the smallest text in the reader, and a sweep that measured nothing there
+      # is not a pass (the script fails when the selector matches < 2 nodes).
+      - run: node scripts/contrast-audit.mjs --rail --width=320
       - run: node scripts/zone-text-contrast.mjs
       - run: node scripts/caption-contrast.mjs
 
@@ -94,7 +132,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # node_modules is the same tarball on every job of this push: the build
+      # saves it, the browser jobs restore it and skip the second install.
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
       - uses: actions/download-artifact@v4
         with:
           name: out
@@ -121,7 +168,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # node_modules is the same tarball on every job of this push: the build
+      # saves it, the browser jobs restore it and skip the second install.
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
       - uses: actions/download-artifact@v4
         with:
           name: out
@@ -155,7 +211,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # node_modules is the same tarball on every job of this push: the build
+      # saves it, the browser jobs restore it and skip the second install.
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      # The benchmark compiles the crate, so a manual dispatch needs a Rust
+      # toolchain the runner does not ship by default. Opt-in either way: a
+      # number nobody reads is not a check, so it stays off the required path.
+      - run: rustup update stable && rustup default stable
+      - run: cargo --version
       - run: node scripts/bench-wasm.mjs
       - run: node scripts/bench-wasm.mjs --wasm
 
@@ -169,7 +239,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # node_modules is the same tarball on every job of this push: the build
+      # saves it, the browser jobs restore it and skip the second install.
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
       - uses: actions/download-artifact@v4
         with:
           name: out

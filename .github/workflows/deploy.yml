@@ -1,0 +1,60 @@
+name: Deploy (Cloudflare)
+
+# The canonical host (shy-jble.freemilk.app) is a Worker, and nothing in this
+# repository published to it: a push reached GitHub, Vercel picked it up on its
+# own, and the Worker kept serving whatever it was last given. That is how it
+# fell three passes behind while the mirror was current.
+#
+# Note: most commits in this repo carry `[skip ci]`, which starts no workflow at
+# all. This job therefore runs on a dispatch, or on a push that does not skip.
+#
+# The token is the switch. Without CLOUDFLARE_API_TOKEN in the repository's
+# secrets this job skips instead of failing, so a fork or a fresh clone is not a
+# red build, and adding the secret is the whole setup.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "trends/**"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Publish the Worker
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The same build the tests ran against: the export the Worker serves is
+      # `out/`, and `opennextjs-cloudflare build` packages it.
+      - run: npm run build
+      - name: Deploy
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx opennextjs-cloudflare build && npx opennextjs-cloudflare deploy
+      - name: The canonical host answers this build
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -sf -o /tmp/desk.html https://shy-jble.freemilk.app/os/desktop/; then
+              grep -q "FREEMILK_AI.EXE" /tmp/desk.html && { echo "canonical host is serving the desk"; exit 0; }
+            fi
+            sleep 2
+          done
+          echo "The Worker deployed but the canonical host did not answer with the desk." >&2
+          exit 1
+      - name: Skipped, and why
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "No CLOUDFLARE_API_TOKEN in this repository's secrets, so there is nothing to deploy with. Add the token and the account id to deploy from a push."

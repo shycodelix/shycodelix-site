@@ -354,3 +354,41 @@
   border-bottom: 1px dotted currentColor;
   color: var(--rd-text);
 }
+
+/* ---------- The lab's one door ----------
+   The room is the lab's interactive piece, so it gets a block of its own
+   instead of one more card in a list: a label, a button, and one sentence
+   that says what the room is. The desk stays a card below it. */
+.page.rd .rd-launch {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1.2rem 0;
+  padding: 1rem 1.1rem;
+  border: 2px solid var(--rd-tab-ink);
+  background: var(--rd-paper);
+}
+.page.rd .rd-launch .rd-mono {
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.page.rd .rd-launch-go {
+  justify-self: start;
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 0.6rem 0.9rem;
+  border: 2px solid var(--rd-tab-ink);
+  background: var(--rd-tab-ink);
+  color: var(--rd-paper);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.8rem;
+  text-decoration: none;
+  transition: transform var(--rd-motion-fast) var(--rd-motion-ease);
+}
+.page.rd .rd-launch-go span { font-size: 0.68rem; opacity: 0.7; }
+.page.rd .rd-launch-go:active { transform: scale(0.97); }
+.page.rd .rd-launch-go:focus-visible { outline: 2px solid var(--rd-tab-ink); outline-offset: 3px; }
+.page.rd .rd-launch-note { font-size: 0.92rem; max-width: 48ch; }

@@ -25,7 +25,7 @@ const FILES = [
   "recycle_bin/   Do not open.exe",
 ];
 
-const WINDOWS = ["kit", "clips", "schedule", "about", "work", "wins", "avante", "photos", "setup", "mines", "drive", "term", "notepad"];
+const WINDOWS = ["kit", "clips", "schedule", "about", "work", "wins", "avante", "photos", "setup", "mines", "drive", "term", "notepad", "freemilk"];
 
 const NEO = [
   "        .-\"\"\"-.        shycodelix@OS",

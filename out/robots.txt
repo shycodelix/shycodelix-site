@@ -1,0 +1,5 @@
+User-Agent: *
+Allow: /
+
+Host: https://shy-jble.freemilk.app
+Sitemap: https://shy-jble.freemilk.app/sitemap.xml

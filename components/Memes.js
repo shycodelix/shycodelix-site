@@ -1,6 +1,6 @@
 "use client";
 import Sprite from "./Sprite";
-import { icons } from "../app/sprites";
+import { spriteFor } from "../app/sprites";
 
 /* ---------------------------------------------------------------------------
    MEMES/ — the joke folder
@@ -39,7 +39,7 @@ export default function Memes({ open }) {
         {LIST.map(([id, name, note, icon]) => (
           <li key={id}>
             <button type="button" className="tools-item" onClick={() => open(id)}>
-              <span className="tools-icon" aria-hidden="true"><Sprite art={icons[icon]} size={22} /></span>
+              <span className="tools-icon" aria-hidden="true"><Sprite art={spriteFor(icon)} size={22} /></span>
               <b>{name}</b>
               <em>{note}</em>
             </button>

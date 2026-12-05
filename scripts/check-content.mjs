@@ -127,6 +127,30 @@ for (const [label, value] of [
   });
 }
 
+/* ---- The personas the feed promises are the ones the window ships. ----
+   `public/content.json` is generated from `lib/llm/bots.js` at prebuild, so it
+   is compared against the module rather than trusted: a file written by an
+   older build would otherwise let the archive advertise a bot the chat window
+   has renamed or dropped. */
+const { BOTS } = await import("../lib/llm/bots.js");
+const handles = BOTS.map((bot) => bot.handle);
+if (new Set(handles).size !== handles.length) fail("assistants", "two personas share a handle");
+for (const bot of BOTS) {
+  if (!isText(bot.id) || !isText(bot.scope)) fail(`assistants.${bot.id || "?"}`, "a persona needs an id and a scope");
+}
+const feedFile = publicFile("content.json");
+if (existsSync(feedFile)) {
+  try {
+    const feed = JSON.parse(readFileSync(feedFile, "utf8"));
+    const listed = (feed.assistants || []).map((assistant) => assistant.id).join(",");
+    if (listed !== BOTS.map((bot) => bot.id).join(",")) {
+      fail("content.json", "its assistants are stale — the next build rewrites it from lib/llm/bots.js");
+    }
+  } catch {
+    fail("content.json", "is not readable JSON");
+  }
+}
+
 /* ---- The reader renders every section its numbering promises. ---- */
 const reader = readFileSync(resolve(root, "app/reader.js"), "utf8");
 for (const id of Object.keys(READER_SECTIONS)) {

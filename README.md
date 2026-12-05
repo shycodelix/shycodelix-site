@@ -19,6 +19,28 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 | `/profile` | 308 redirect to `/`, so older résumé links keep working: from `next.config.mjs` on the host that runs the app, and from `sites-static/serve.js` on the static mirror, which carries no redirects of its own. |
 | `/not-found` | The 404, as an XP error dialog, with one heading so a screen reader has the page it landed on. |
 
+## The API the export cannot carry
+
+The export is static, so the four routes that need a server live in `sites-static/serve.js` and ship with the Worker that serves them. The table below is generated from `scripts/api-docs.mjs` and held to the README on every push (`npm run check:api`), which is also what proves each documented path is one the worker actually answers — a contract for a route nobody serves is a table about nothing.
+
+<!-- api:start -->
+
+| Method | Route | Body | Answers with |
+| --- | --- | --- | --- |
+| `POST` | `/api/shell` | `{"question": "are you available?"}` | `{"reply": "…", "source": "model", "cachedAt": 1767225600000}` |
+| `POST` | `/api/chat` | `{"bot": "freemilk", "prompt": "who are you?", "rtk": true, "pinned": "auto"}` | `{"reply": "…", "route": {"id": "groq:…", "tier": 1}, "mode": "auto-rotate", "hops": 1, "tokensSaved": 38, "sponsor": {"label": "…"}}` |
+| `GET` | `/api/llm/health` | `—` | `{"mode": "auto-rotate", "providers": [{"id": "…", "state": "ready", "ok": 12, "fail": 0}], "cooling": [], "recent": []}` |
+| `GET` | `/api/health` | `—` | `{"status": "ok", "checks": {"home": 200, "sitemap": 200}, "snapshot": "present", "llm": {"lanes": 1, "ready": 1}}` |
+
+- **`/api/shell`** — cmd.exe's brain. Cached per isolate for fifteen minutes; a provider that is down falls back to the facts, and `source` says which answered.
+- **`/api/chat`** — FREEMILK_AI.EXE. `pinned` names one lane (the visitor's choice); `auto` rotates the pool. `hops` is how many lanes were actually asked.
+- **`/api/llm/health`** — Which lanes exist, which are cooling and for how long, what each has done, and the last twenty hops.
+- **`/api/health`** — Can this deployment serve the site, and can it answer a question. 503 when the export cannot serve itself.
+
+<!-- api:end -->
+
+Every one of them answers `no-store`: a badge or a monitor must never read a cached verdict.
+
 ## Windows on the desktop (`/os`)
 
 `about_me.txt` · `stream_kit.exe` (OBS scenes, chat box, PNGTuber model) · `it_was_lag.mp4` · `Media Player` · `Stream.cal` · `definitely_not_homework` (photos, split into **Me** and **Team**) · `Avante.exe` · `Links.exe` · `TOOLS` · `GAMES` · `MEMES` · `My PC` on the desktop. The rest — `Work.exe`, `GG.exe`, `Setup.ini`, `PC_SPECS.SYS`, `README.TXT`, `cmd.exe`, Notepad, Task Manager, `(C:)`, `Do not open.exe`, Recycle Bin, and the `.EXE` toys — live in the Start menu, or inside one of the three folders.
@@ -70,6 +92,59 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 - **cmd.exe** — a working terminal: `help`, `open avante`, `neofetch`, `sudo hire-me`, history, `Esc` to empty the line and Ctrl+L to clear the screen. `ask` goes through `lib/ask.js`, which owns the fifteen-second clock, a per-visit cache (↑ then Enter answers at once) and one sentence for each way the model can fail: not wired into the build, rate-limited, a server error, no network, too slow, or nothing returned. One question is in flight at a time, and the window's output is a live region, so a screen reader hears the answer it would have read.
 - **F1** — opens the hidden Clippy.exe helper. ShyBot.exe sits in the corner until dismissed. The desktop also has the Konami-code god mode, a recurring Windows Update alert, a quick POST boot screen with an optional chiptune chime, and Ctrl+Alt+Del, which still stops the machine.
 - **Task Manager** — open windows can be ended from the Start menu, or with Ctrl+Shift+Esc; Windows Update cannot.
+
+## FREEMILK_AI.EXE, and the free lanes
+
+`FREEMILK_AI.EXE` sits on the desktop between `My PC` and `TOOLS`. It is a chat window whose first job is to keep working: the reply is tried against a pool of free endpoints, a lane that refuses or goes quiet is put on cooldown, and with no key at all the built-in responder answers from the same facts a model would have been given.
+
+The rotation lives in `lib/llm/router.js` (pool, cooldown, RTK compression, one short clock per hop) and the personas in `lib/llm/bots.js` (their prompts and their offline answers). The browser imports the personas and the worker imports both, so a static deployment and a deployed worker say the same thing when nothing answers.
+
+| Route | What it is |
+| --- | --- |
+| `POST /api/chat` | `{ bot, prompt \| messages, rtk, pinned }` → `{ reply, route, mode, hops, ms, tokensSaved, attempts, sponsor }`. Twenty messages per address per ten minutes. |
+| `GET /api/llm/health` | The pool answering about itself: every lane that exists, which are cooling, how long they have left, and which one answered last. |
+| `POST /api/shell` | `cmd.exe`'s `ask`, on the same rotation and the same facts, one bare question in and one line out. |
+
+| Variable | Lane it turns on |
+| --- | --- |
+| `NINEROUTER_BASE_URL`, `NINEROUTER_MODEL`, `NINEROUTER_API_KEY` | A local [`9router`](https://github.com/decolua/9router) daemon, asked first (tier 0). Opt-in, because there is no localhost in a worker: unset means the lane does not exist rather than a six-second timeout on every reply. `NINEROUTER_AUTO=1` is the local dev shorthand for the default `http://localhost:20128/v1`. |
+| `OPENAI_API_KEY`, `SHELL_MODEL` | The keyed lane the terminal already used, kept as tier 1. |
+| `OPENROUTER_API_KEY` | Four `:free` models, rotated. |
+| `GROQ_API_KEY` | `llama-3.3-70b-versatile` and `qwen-qwq-32b`. |
+| `GEMINI_API_KEY` | `gemini-2.5-flash` through Google's OpenAI-compatible endpoint. |
+| `CEREBRAS_API_KEY` | `llama3.3-70b`. |
+| `HF_TOKEN` | `meta-llama/Llama-3.1-8B-Instruct` through the Hugging Face router. |
+| *(none)* | The keyless Pollinations lane, and behind it the built-in responder. This is what a keyless deployment runs on. |
+
+A lane that answers 429, a 5xx or nothing at all within six seconds is dropped for ninety seconds, doubling per repeat up to fifteen minutes, and the next healthy lane is asked in the same request — a throttled provider costs a hop, never a dead window. `RTK Token Saver` trims filler phrases, repeated lines, blank-line runs and turns older than eight exchanges before the request is sent, and the window shows what that saved.
+
+### Running the tier-0 lane locally
+
+The local daemon is the quickest way to watch the rotation work, because it answers in milliseconds and can be stopped on purpose. It needs no Worker, no key and no deploy:
+
+1. Run [`decolua/9router`](https://github.com/decolua/9router) so it listens on `http://localhost:20128/v1`.
+2. Ask the router directly:
+
+```bash
+NINEROUTER_AUTO=1 node --input-type=module -e '
+  const { runChat } = await import("./lib/llm/router.js");
+  const out = await runChat({
+    env: process.env,
+    messages: [{ role: "user", content: "say hi" }],
+    fallback: () => "the built-in responder",
+  });
+  console.log(out.route, out.hops, out.mode);
+  console.log(out.reply);
+'
+```
+
+`route` should name `9Router local` at tier 0 with `hops: 1`. Stop the daemon and run it again: the hop is abandoned at its six-second clock, the lane goes on cooldown, and the reply comes back with `mode: "local"`, `route.tier: 2`. That second run is the behaviour every keyless deployment gets for free.
+
+`npm run check:llm` runs the rotation's own suite (rotation, cooldown, compression, personas, both routes) without a network, and it is part of `npm run verify` and of CI's build job.
+
+Keys are read from the deployment's environment and never from the repository. On the Sites deployment they belong in **Sites → Secrets**; on a local worker, `NINEROUTER_BASE_URL` is the only one needed to talk to a daemon on the same machine.
+
+The four personas are selectable with `@handle`: `@freemilk` (the facts), `@shybot` (the desk), `@xx_skull_mug_xx` (locked to `MEMES/` and `SKULLMUG_TV.EXE`, and it refuses tool questions outright), `@avanteops` (checklists) and `@clipfarm` (FFmpeg, one command per line). The `SPONSORED DEV TOOL` chip under a reply is matched to the topic of the question and is never a paywall: every answer here is free whatever the chip says.
 
 ## Editing content
 
@@ -144,6 +219,40 @@ Hooks rule that this bit me once and is worth keeping: an effect's **dependency 
 - The brief lands at `trends/<date>.md`, is committed on the runner, and is also uploaded as the `trends-brief` artifact. The engine's raw saves stay on the runner, because a saved JSON dump is not something to read in the repository.
 - Keys are optional repository secrets: `SCRAPECREATORS_API_KEY` (TikTok, Instagram), `X_BEARER_TOKEN` (X), and `LAST30DAYS_API_KEY` + `LAST30DAYS_API_BASE` (the hosted engine). Without any of them the engine uses its keyless floor (Hacker News, Polymarket, Reddit's public JSON, the keyless web). Browser cookies are never read: the workflow answers the skill's first-run gate with `FROM_BROWSER=off`.
 - A manual run is `Actions → Trends brief → Run workflow`. Locally, clone the skill on a computer and `python3 scripts/last30days.py "<topic>" --emit=compact`; the phone this repository is written on has no shell.
+
+## Which check owns which failure
+
+Six jobs run on every push, and a red run is only useful if it says what broke. This is the map from the job to the thing it is responsible for; every one of them is also runnable by hand with `npm run <script>`.
+
+| Check | Fails when | Owner of the code |
+| --- | --- | --- |
+| `npm run lint` | a file no longer parses the way the repo is written | any `.js` / `.jsx` |
+| `npm run typecheck` | a prop, a return shape or an import does not line up | `components/`, `lib/`, `app/` |
+| `npm run check:content` | a photo, share card, section id, case-study order or persona drifts from the record | `app/data.js`, `app/work/*`, `lib/llm/bots.js` |
+| `npm run check:api` | the README's four route contracts, the fields they promise, or the routes the worker answers disagree | `scripts/api-docs.mjs`, `sites-static/serve.js` |
+| `npm run check:wasm` | the committed engine artifact no longer matches its crate, its exports or its budget | `public/wasm/`, `crates/shy-wasm-tools` |
+| `npm run check:llm` | a hop stalls, a cooldown leaks, the trimmer drops the question, or a lane's record is lost | `lib/llm/router.js` |
+| `npm test` | the worker's routes, the storage schemas or the workbench utilities change behaviour | `sites-static/serve.js`, `lib/*` |
+| `npm run check:export` | the mirror asks for a file it has not got, a page is carried by one chunk, or a route's gzip budget is exceeded | the build output |
+| `node scripts/contrast-audit.mjs` | any text in the reader, the desk or the chat window is below AA, including at 320px, under `prefers-contrast: more` and with the sponsor note open | `app/*.css`, `components/**` |
+| `node scripts/a11y-audit.mjs --strict` | a landmark, name, role, form label, live region or 200%-text/reflow rule is broken | `components/**` |
+| `node scripts/motion-contract.mjs` | the reader reduces its motion, or the desktop boots under reduced motion | `components/readerMotion.js`, `Desktop.js` |
+| `node scripts/workbench-browser.mjs` | the workbench's divider, deep links, two-page PDF round trip or folder at 320px breaks | `components/Tool*`, `lib/tools.js` |
+
+## Publishing the canonical host
+
+`shy-jble.freemilk.app` is a Cloudflare Worker built by `opennextjs-cloudflare` from this repo's `out/`. It does not deploy on its own: only a push to `main` reaches GitHub, Vercel picks that up by itself, and the Worker keeps serving whatever it was last given — which is how the canonical host fell behind the mirror twice.
+
+`.github/workflows/deploy.yml` closes that gap. It runs on every push to `main` and does nothing until the repository has two secrets:
+
+| Secret | What it is for |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | a token with **Edit Cloudflare Workers** on the account that owns `shycodelix-site` |
+| `CLOUDFLARE_ACCOUNT_ID` | the account id, so the deploy cannot land in a different one |
+
+With both set, a push builds the export, deploys the Worker and then fetches the host back and looks for the desk in the response — a deploy that reports success but leaves the host answering the old build fails the job. Without them the job skips and says so in one line, so a fork or a fresh clone is not a red build.
+
+One thing to know: this repo's commits carry `[skip ci]`, which tells GitHub to start no workflow at all — including this one. So the host updates when the workflow is dispatched by hand (**Actions → Deploy (Cloudflare) → Run workflow**) or when a commit is pushed without `[skip ci]`. That is the trade: silence on every push, and a deploy you ask for.
 
 ## CI
 

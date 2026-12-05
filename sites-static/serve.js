@@ -1,10 +1,26 @@
 // Serve the Next.js static export (out/) from the Freebuff Sites ASSETS binding,
-// plus the one dynamic route the export can't carry: POST /api/shell, cmd.exe's brain.
+// plus the routes an export cannot carry: `POST /api/shell` (cmd.exe's brain),
+// `POST /api/chat` (FREEMILK_AI.EXE), `GET /api/llm/health` (which free lane is
+// ready) and `GET /api/health` (whether this deployment can serve itself).
 //
-// app/api/shell/route.js can't exist in a static export, so the same handler
-// lives here. A real key in OPENAI_API_KEY is used when it is set (an
-// OpenAI-compatible chat endpoint); the keyless Pollinations lane is the
-// fallback, and the facts answer covers everything else.
+// The rotation behind /api/chat lives in ../lib/llm/router.js and the personas in
+// ../lib/llm/bots.js, because the browser falls back to the same personas when a
+// host has no worker at all. The shell keeps its own two lanes and its answer
+// cache: a terminal question is not a conversation, and a cached line still
+// beats a hop.
+
+import {
+  compressMessages,
+  createCircuit,
+  healthSnapshot,
+  persistCircuit,
+  readChatBody,
+  restoreCircuit,
+  runChat,
+} from "../lib/llm/router.js";
+import { localReply, pickSponsor } from "../lib/llm/bots.js";
+// The prompts are the worker's half of the personas; the browser gets the rest.
+import { systemFor } from "../lib/llm/prompts.js";
 
 const HTML_CACHE = "public, max-age=0, must-revalidate";
 const ASSET_CACHE = "public, max-age=86400, immutable";
@@ -28,6 +44,97 @@ const RETRY_DELAY_MS = 400;
 const CACHE_LIMIT = 50;
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const hits = new Map();
+// A conversation is more turns than a terminal question, so it gets its own
+// bucket rather than spending the shell's eight.
+const MAX_CHATS = 20;
+const chats = new Map();
+
+// One rotation circuit per isolate, and the trace of its last hops. The circuit
+// is restored from the Worker cache on the first request (a cooldown that is
+// forgotten when the isolate is recycled is a hop spent rediscovering the same
+// 429); the trace is what `/api/llm/health` hands back so a badge can say what
+// actually happened rather than only what is ready now.
+const CIRCUIT = createCircuit();
+const RECENT_HOPS = 20;
+const recent = [];
+let restored = null;
+
+// The hop trace outlives the isolate for the same reason the circuit does: an
+// isolate that is recycled in the middle of an outage would otherwise report a
+// healthy, empty history the moment a monitor asks what happened. It is a small
+// list, written after the answer is sent, and a cache that refuses costs nothing.
+const RECENT_URL = "https://shycodelix.invalid/llm/recent";
+// The circuit is written after every answer (a cooldown must survive the next
+// request); the trace is written at most every few seconds, because a burst of
+// failures is one event and twenty cache writes about it is traffic, not truth.
+const TRACE_WRITE_MS = 2000;
+let lastTraceWrite = 0;
+
+async function restoreRecent(cache) {
+  if (!cache || typeof cache.match !== "function") return;
+  try {
+    const hit = await cache.match(RECENT_URL);
+    if (!hit) return;
+    const saved = await hit.json();
+    if (!Array.isArray(saved?.hops)) return;
+    for (const hop of saved.hops.slice(-RECENT_HOPS)) {
+      if (hop && typeof hop.lane === "string") recent.push(hop);
+    }
+    while (recent.length > RECENT_HOPS) recent.shift();
+  } catch {}
+}
+
+async function persistRecent(cache) {
+  if (!cache || typeof cache.put !== "function") return false;
+  try {
+    await cache.put(
+      RECENT_URL,
+      new Response(JSON.stringify({ hops: recent.slice(-RECENT_HOPS) }), {
+        headers: { "content-type": "application/json" },
+      })
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function cacheBucket() {
+  try {
+    return globalThis.caches?.default || null;
+  } catch {
+    return null;
+  }
+}
+
+function circuitFor() {
+  if (restored === null) {
+    const cache = cacheBucket();
+    restored = cache
+      ? (async () => {
+          await restoreCircuit(cache, CIRCUIT);
+          await restoreRecent(cache);
+          return CIRCUIT;
+        })()
+      : Promise.resolve(CIRCUIT);
+  }
+  return CIRCUIT;
+}
+
+/* The restore is a promise, so an endpoint that builds its answer from the
+   circuit must wait for it. Without this, the first request after a recycle
+   answers from a circuit and a trace that look empty — which is exactly the
+   report a monitor would read during an outage. */
+async function ready() {
+  circuitFor();
+  if (restored) await restored.catch(() => {});
+}
+
+function noteHop(attempt) {
+  if (!attempt) return;
+  recent.push({ lane: attempt.lane, status: attempt.status, ms: attempt.ms, at: new Date().toISOString() });
+  while (recent.length > RECENT_HOPS) recent.shift();
+}
 const answers = new Map();
 
 // The single source of truth for what the assistant may claim. SYSTEM renders
@@ -103,6 +210,23 @@ function limit(ip) {
   hits.set(ip, list);
   if (hits.size > 500) {
     for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
+  }
+  return true;
+}
+
+// A conversation is more turns than a terminal question, so it spends its own
+// bucket: twenty messages per address per window, in the same rolling shape.
+function chatLimit(ip) {
+  const now = Date.now();
+  const list = (chats.get(ip) || []).filter((t) => now - t < WINDOW_MS);
+  if (list.length >= MAX_CHATS) {
+    chats.set(ip, list);
+    return false;
+  }
+  list.push(now);
+  chats.set(ip, list);
+  if (chats.size > 500) {
+    for (const [k, v] of chats) if (!v.some((t) => now - t < WINDOW_MS)) chats.delete(k);
   }
   return true;
 }
@@ -318,6 +442,100 @@ async function shell(request, env) {
   return json({ reply: offlineAnswer(question), source: "facts", ...(debug ? { trace } : {}) });
 }
 
+/* POST /api/chat — FREEMILK_AI.EXE.
+
+   `{ bot, prompt | messages, rtk, pinned }` in; the reply, the lane that gave it,
+   how many hops it took, what compression saved and which dev tool the answer
+   earns as a chip out. A pinned lane is asked on its own; "auto" asks the pool
+   in rotation. Nothing here throws: with no lane reachable the persona in
+   lib/llm/bots.js answers and the response says so. */
+async function chat(request, env, ctx) {
+  await ready();
+  const ip =
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "local";
+
+  if (!chatLimit(ip)) {
+    // A throttled visitor gets the same shape as an answered one, minus the
+    // reply: the window's chip row reads `sponsor` and `checkedAt` and would
+    // otherwise show an empty telemetry strip exactly when something happened.
+    return json(
+      {
+        error: "Too many messages. Try again in a few minutes.",
+        sponsor: pickSponsor(""),
+        checkedAt: new Date().toISOString(),
+      },
+      429
+    );
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Malformed request." }, 400);
+  }
+
+  const read = readChatBody(body);
+  if (read.error) return json({ error: read.error }, 400);
+
+  const raw = [{ role: "system", content: systemFor(read.bot) }, ...read.messages];
+  const packed = read.rtk ? compressMessages(raw) : { messages: raw, tokensSaved: 0 };
+
+  const circuit = circuitFor();
+  const out = await runChat({
+    env,
+    circuit,
+    messages: packed.messages,
+    pinned: read.pinned,
+    onAttempt: noteHop,
+    fallback: (question) => localReply(read.bot, question),
+  });
+
+  // The cooldown outlives this request, not this isolate. A cache that is
+  // absent, disabled or refusing writes costs nothing but the write.
+  const cache = cacheBucket();
+  if (cache) {
+    const now = Date.now();
+    const writeTrace = now - lastTraceWrite >= TRACE_WRITE_MS;
+    if (writeTrace) lastTraceWrite = now;
+    const write = Promise.all([
+      persistCircuit(cache, circuit),
+      writeTrace ? persistRecent(cache) : Promise.resolve(false),
+    ]).catch(() => false);
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(write);
+  }
+
+  const question = [...read.messages].reverse().find((message) => message.role === "user")?.content || "";
+  return json({
+    reply: out.reply,
+    bot: read.bot,
+    route: out.route,
+    mode: out.mode,
+    hops: out.hops,
+    ms: out.ms,
+    tokensSaved: packed.tokensSaved,
+    attempts: out.attempts.map(({ lane, status, ms }) => ({ lane, status, ms })),
+    sponsor: pickSponsor(question),
+    checkedAt: new Date().toISOString(),
+  });
+}
+
+/* GET /api/llm/health — the pool answering about itself: which lanes exist,
+   which are cooling and how long they have left. `no-store` comes from json(),
+   so a badge never reads a stale route. */
+async function llmHealth(env) {
+  await ready();
+  return json({
+    status: "ok",
+    site: "shycodelix",
+    ...healthSnapshot(env, circuitFor()),
+    recent: [...recent].reverse(),
+  });
+}
+
 // The share cards live at /og/<slug>.png. Nothing in this static export generates
 // them at that path, so treat them like any other committed asset: serve from disk
 // with a long cache and an explicit image/png content type.
@@ -366,6 +584,12 @@ function assetPathFor(pathname) {
    the site, not that a string was hard-coded. `no-store` comes from json(), so a
    monitor never reads a cached verdict. */
 async function health(env, request) {
+  // The same endpoint answers the two questions a monitor actually has: can
+  // this deployment serve the site, and can it answer a question. The pool is
+  // read, not asked — a health check that spends a lane's quota is a health
+  // check that causes the outage it reports.
+  await ready();
+  const llm = healthSnapshot(env, circuitFor());
   const [home, sitemap, snapshot] = await Promise.all([
     fetchAsset(env, request, "/index.html"),
     fetchAsset(env, request, "/sitemap.xml"),
@@ -383,6 +607,12 @@ async function health(env, request) {
       // page, and a health check that fails on an optional file is one a monitor
       // learns to ignore. A deployment is only current when both are present.
       snapshot: snapshot.ok ? "present" : "missing",
+      llm: {
+        lanes: llm.providers.length,
+        ready: llm.providers.filter((lane) => lane.state === "ready").length,
+        cooling: llm.cooling,
+        hops: [...recent].reverse().slice(0, 5),
+      },
       checkedAt: new Date().toISOString(),
     },
     ok ? 200 : 503
@@ -400,7 +630,7 @@ async function fetchAsset(env, request, pathname) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     let pathname;
     try { pathname = decodeURIComponent(url.pathname); } catch {
@@ -410,6 +640,16 @@ export default {
     if (pathname === "/api/shell") {
       if (request.method === "POST") return shell(request, env);
       return json({ error: "Method not allowed." }, 405, { allow: "POST" });
+    }
+
+    if (pathname === "/api/chat") {
+      if (request.method === "POST") return chat(request, env, ctx);
+      return json({ error: "Method not allowed." }, 405, { allow: "POST" });
+    }
+
+    if (pathname === "/api/llm/health") {
+      if (request.method === "GET" || request.method === "HEAD") return llmHealth(env);
+      return json({ error: "Method not allowed." }, 405, { allow: "GET, HEAD" });
     }
 
     if (pathname === "/api/health") {
@@ -462,3 +702,12 @@ export default {
 // and nowhere else (`npm test`). The answer cache is exported where it is
 // declared, above, so it is not listed again here.
 export { assetPathFor, offlineAnswer, limit };
+
+// The two throttles are module state, which makes them shared by every test in
+// a file. This is the seam that lets a test start from a clean window instead of
+// inheriting one another test spent.
+export function resetThrottle() {
+  hits.clear();
+  chats.clear();
+  lastTraceWrite = 0;
+}

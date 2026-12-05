@@ -315,3 +315,18 @@ kwwwwkkwwwwk
 ..kwwwwwwk..
 ...kkkkkk...
 `;
+
+/**
+ * Resolve an icon by the key a window or a folder stores. Most sprites live in
+ * `icons`; the skull mug is exported on its own, and `icons.skull` being
+ * undefined is what crashed the desktop (the title bar's <Sprite> threw on
+ * `.trim()`). A function keeps the lookup in one place and evaluates after
+ * every sprite is initialised.
+ *
+ * @param {string} key
+ * @returns {string | undefined}
+ */
+export function spriteFor(key) {
+  if (key === "skull") return skull;
+  return icons[key];
+}

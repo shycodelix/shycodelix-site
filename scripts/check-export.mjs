@@ -18,7 +18,7 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 
 const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
@@ -395,19 +395,37 @@ const BUDGETS = {
 const DEFAULT_BUDGET = 360;
 const CEILING = 700;
 const weights = [];
+// Every chunk any page links, so the ones nobody links can be named as what
+// they are: the windows the app fetches when a visitor opens something.
+const linked = new Set();
 for (const page of pages) {
   const html = await readFile(page, "utf8");
   const seen = new Set();
   const styles = new Set([...html.matchAll(STYLE)].map(([, ref]) => ref));
   let total = 0;
+  const chunks = [];
   for (const [, ref] of html.matchAll(SCRIPT)) {
     if (seen.has(ref)) continue;
     seen.add(ref);
     const file = join(ROOT, ref);
     if (!existsSync(file)) continue;
-    total += gzipSync(await readFile(file)).byteLength;
+    const size = gzipSync(await readFile(file)).byteLength;
+    total += size;
+    chunks.push({ name: ref.slice(ref.lastIndexOf("/") + 1), size });
   }
-  weights.push({ page: page.slice(ROOT.length + 1), jsCount: seen.size, cssCount: styles.size, total });
+  // The three heaviest chunks, named: a route that goes over its budget should
+  // say which file went over it, not only how much the route weighs. A chat
+  // window that grows by a prompt file is one line here and an argument about
+  // the number nowhere.
+  for (const [, ref] of html.matchAll(SCRIPT)) linked.add(ref);
+  chunks.sort((a, b) => b.size - a.size);
+  weights.push({
+    page: page.slice(ROOT.length + 1),
+    jsCount: seen.size,
+    cssCount: styles.size,
+    total,
+    chunks: chunks.slice(0, 3),
+  });
 }
 const budgetOf = (page) => Math.min(BUDGETS[page] || DEFAULT_BUDGET, CEILING);
 weights.sort((a, b) => b.total - a.total);
@@ -415,10 +433,42 @@ const heaviest = weights[0];
 const overBudget = weights
   .filter((entry) => entry.total > budgetOf(entry.page) * 1024)
   .map((entry) => ({ ...entry, budget: budgetOf(entry.page) }));
+// A route that is really one chunk with a framework attached is a route whose
+// code split failed, not a route that is lean. Judged only above a floor: a
+// 90 KiB page that is half polyfills is a small page, not a regression, and a
+// share of a total nobody minds paying is not a finding.
+const SHARE_LIMIT = 0.4;
+const SHARE_FLOOR = 180 * 1024;
+const carried = weights
+  .filter((entry) => entry.total >= SHARE_FLOOR && entry.chunks.length > 1 && entry.chunks[0].size / entry.total > SHARE_LIMIT)
+  .map((entry) => ({ ...entry, share: entry.chunks[0].size / entry.total }));
 console.log("Asset report (unique route files; JavaScript estimate uses gzip):");
 for (const entry of [...weights].sort((a, b) => a.page.localeCompare(b.page))) {
   console.log(`  ${entry.page}: ${entry.jsCount} JS, ${entry.cssCount} CSS; ${Math.round(entry.total / 1024)} KiB JS gzip`);
 }
+// The heaviest route's own largest files, so a budget regression names a chunk.
+console.log(`  ${heaviest.page} is carried by:`);
+for (const chunk of heaviest.chunks) {
+  console.log(`    ${String(Math.round(chunk.size / 1024)).padStart(4)} KiB  ${chunk.name}`);
+}
+
+// First-load weight is not what a visitor pays: every dynamic window is a chunk
+// nothing on the first screen links. Those are counted and named separately, so
+// "271 KiB" is read as the desk's first paint and not as the whole desk.
+const chunkDir = join(ROOT, "_next/static/chunks");
+let deferred = { count: 0, bytes: 0 };
+if (existsSync(chunkDir)) {
+  const files = (await readdir(chunkDir, { recursive: true })).filter((file) => file.endsWith(".js"));
+  for (const file of files) {
+    const ref = `/_next/static/chunks/${file.split(sep).join("/")}`;
+    if (linked.has(ref)) continue;
+    deferred.count += 1;
+    deferred.bytes += gzipSync(await readFile(join(chunkDir, file))).byteLength;
+  }
+}
+console.log(
+  `  + ${deferred.count} lazy chunk${deferred.count === 1 ? "" : "s"} (${Math.round(deferred.bytes / 1024)} KiB gzip) no page links: the windows, folders and games the app fetches on demand`
+);
 
 // More contrast on request is a promise the sheets make, and a `@media
 // (prefers-contrast: more)` block that a rebuild dropped is invisible until a
@@ -468,7 +518,7 @@ const ownership = [];
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
   console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data, sitemap entries, both feeds and the tool engine resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
   process.exit(0);
 }
@@ -542,6 +592,13 @@ if (missingSkip.size) {
 if (ownership.length) {
   console.error("The reader's beat keyframes must leave transform to the scroll:");
   for (const problem of ownership) console.error(`  ${problem}`);
+}
+
+if (carried.length) {
+  console.error("These pages are carried by one chunk, which is what a failed split looks like:");
+  for (const entry of carried) {
+    console.error(`  ${entry.page}: ${Math.round(entry.share * 100)}% of ${Math.round(entry.total / 1024)} KiB is ${entry.chunks[0].name}`);
+  }
 }
 
 if (overBudget.length) {

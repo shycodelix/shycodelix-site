@@ -37,6 +37,7 @@ import Freshness from "../components/Freshness";
 import { READER_TABS, sectionIndex, sectionLabel } from "../components/readerTabs";
 import Wordmark from "../components/Wordmark";
 import "./v2-reader.css";
+import "./ReaderRail.css";
 import "./work/case-study.css";
 import "./ReaderAmbient.css";
 import "./ReaderField.css";
@@ -181,7 +182,7 @@ export default function Profile() {
                   <a className="rd-link" href="/resume.pdf" target="_blank" rel="noreferrer">Résumé (PDF)</a>
                 </ReaderMagnetic>
                 <ReaderMagnetic pull={10}>
-                  <Link className="rd-link" href="/os">Creator room</Link>
+                  <Link className="rd-link" href="/os/?mode=room">Creator room</Link>
                 </ReaderMagnetic>
               </div>
               <div className="rd-hero-note">
@@ -454,10 +455,19 @@ export default function Profile() {
               keyboard contract, so inlining it here would put a second one
               inside the reader. */}
           <LabMonitor />
+          <div className="rd-launch">
+            <span className="rd-mono">First-person · 320×200 · keyboard or two thumbs</span>
+            <Link className="rd-launch-go" href="/os/?mode=room" prefetch={false}>
+              Launch first-person room <span>[WASD + E]</span>
+            </Link>
+            <span className="rd-launch-note">
+              A bounded studio with a desk, a media corner and a window on the street. The monitor boots the desktop; Esc steps back.
+            </span>
+          </div>
           <div className="rd-lab-links">
-            <Link href="/os" prefetch={false}>
-              <b>Content Creator Room</b>
-              <span>Enter the studio and explore the live setup.</span>
+            <Link href="/os/?mode=room" prefetch={false}>
+              <b>First-person room</b>
+              <span>Walk the studio: WASD to move, the mouse to look, E to use what is in front of you.</span>
             </Link>
             <Link href="/os/desktop" prefetch={false}>
               <b>Windows XP desktop</b>
@@ -489,7 +499,7 @@ export default function Profile() {
 
       <footer className="rd-foot">
         <p>Gamer tag: {profile.tag} · reader mode of shycodelix OS</p>
-        <p><Link href="/links">Links</Link> · <Link href="/os">My room</Link> · <a href={profile.source} target="_blank" rel="noreferrer">Konect</a></p>
+        <p><Link href="/links">Links</Link> · <Link href="/os/?mode=room">My room</Link> · <a href={profile.source} target="_blank" rel="noreferrer">Konect</a></p>
         {/* Provenance, not decoration: the stamp is the newest content file's
             mtime, so this says when the record last changed rather than when
             the page was built. */}

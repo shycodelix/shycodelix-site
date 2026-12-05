@@ -3,7 +3,6 @@ node_modules
 
 # next.js build output
 .next
-out
 
 # env files
 .env*
@@ -29,6 +28,10 @@ skills-lock.json
 # The workbench's Rust crate is part of this site: crates/shy-wasm-tools. Its
 # build output is ignored below, and the artifact a browser needs
 # (public/wasm/shy_wasm_tools.js + _bg.wasm) is committed by wasm.yml.
+
+# local agent test artifacts
+.openclaw/
+.openclaw-start-check.log
 
 # local dev server log
 dev.log

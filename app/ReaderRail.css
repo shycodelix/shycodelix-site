@@ -1,0 +1,255 @@
+/* ==========================================================================
+   The rail's right-hand cluster — status, palette key, room door
+
+   The rail already carried the three destinations and the chapter hint. What a
+   visitor asks before reading is whether the person is reachable, so the clock
+   and the room door sit at the end of the same row, in the same ink, at the
+   same size: navigation, not decoration.
+
+   Everything here is inside .page.rd so the creator room and the desktop keep
+   their own chrome.
+   ========================================================================== */
+
+.page.rd .rd-rail-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.4rem, 1.1vw, 0.9rem);
+  margin-left: clamp(0.4rem, 1.1vw, 0.9rem);
+  min-width: 0;
+}
+
+/* ---------- Status pill ---------- */
+.page.rd .rd-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  min-height: 44px;
+  color: var(--rd-ink-soft);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.page.rd .rd-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rd-accent-ink, var(--rd-tab-ink));
+  /* Breathing, not blinking: a 3-second cycle reads as alive from the corner of
+     an eye and still counts as decoration rather than a distraction. */
+  animation: rdStatusBreathe 3s var(--rd-motion-ease, ease-in-out) infinite;
+}
+@keyframes rdStatusBreathe {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+.page.rd .rd-status-time {
+  color: var(--rd-ink);
+  font-variant-numeric: tabular-nums;
+}
+/* The record, read from app/data.js. An open dot is the accent; a closed one is
+   the same weight in the sheet's warm ink, still breathing, because "busy" is a
+   state and not a failure. */
+.page.rd .rd-status[data-state="closed"] .rd-status-dot {
+  background: var(--rd-warn-ink, #b4530a);
+}
+.page.rd .rd-status-zone {
+  color: var(--rd-ink-soft);
+}
+
+/* ---------- Command palette key ---------- */
+.page.rd .rd-rail-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--rd-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rd-text);
+  font-family: var(--font-micro), monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    color var(--rd-motion-fast, 140ms) var(--rd-motion-ease, ease),
+    border-color var(--rd-motion-fast, 140ms) var(--rd-motion-ease, ease);
+}
+.page.rd .rd-rail-key kbd {
+  font: inherit;
+  color: var(--rd-ink-soft);
+}
+.page.rd .rd-rail-key:hover {
+  color: var(--rd-ink);
+  border-color: var(--rd-ink);
+}
+.page.rd .rd-rail-key:focus-visible {
+  outline: 2px solid var(--rd-tab-ink);
+  outline-offset: 3px;
+}
+
+/* ---------- The room door ---------- */
+.page.rd .rd-rail-room {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--rd-ink);
+  border-radius: 6px;
+  color: var(--rd-ink);
+  font-family: var(--font-grotesk), var(--font-body), sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color var(--rd-motion-fast, 140ms) var(--rd-motion-ease, ease),
+    color var(--rd-motion-fast, 140ms) var(--rd-motion-ease, ease);
+}
+.page.rd .rd-rail-room:hover,
+.page.rd .rd-rail-room:focus-visible {
+  background: var(--rd-ink);
+  color: var(--rd-paper, var(--rd-reader-bg, #fff));
+}
+.page.rd .rd-rail-room:focus-visible {
+  outline: 2px solid var(--rd-tab-ink);
+  outline-offset: 3px;
+}
+/* The door's own key. R opens the room from anywhere in the reader, so the door
+   says so rather than keeping the shortcut in the documentation. */
+.page.rd .rd-rail-room-key {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.75;
+}
+
+/* The door is the one control here that leads somewhere no other control does,
+   so it is never dropped; what goes first is its wording. The row tightens in
+   this order — the room's long label and its key, then the palette key and the
+   chapter hint, then the place name — and keeps the clock and the door. */
+.page.rd .rd-rail-room-short { display: none; }
+@media (max-width: 1080px) {
+  .page.rd .rd-rail-room { padding: 0 0.55rem; font-size: 0.68rem; }
+  .page.rd .rd-rail-room-key { display: none; }
+}
+@media (max-width: 820px) {
+  .page.rd .rd-rail-key { display: none; }
+  .page.rd .rd-rail-hint { display: none; }
+}
+@media (max-width: 700px) {
+  .page.rd .rd-rail-room-long { display: none; }
+  .page.rd .rd-rail-room-short { display: inline; }
+  .page.rd .rd-rail-room { padding: 0 0.5rem; font-size: 0.64rem; letter-spacing: 0.02em; }
+}
+@media (max-width: 560px) {
+  .page.rd .rd-status { min-height: 40px; font-size: 0.58rem; }
+  .page.rd .rd-status-place { display: none; }
+  .page.rd .rd-status-zone { display: none; }
+}
+
+/* A reader who asked for less motion gets a still dot. */
+@media (prefers-reduced-motion: reduce) {
+  .page.rd .rd-status-dot { animation: none; }
+}
+
+@media print {
+  .page.rd .rd-rail-actions { display: none; }
+}
+
+/* ---------- The shortcut sheet (?) ----------
+   Four shortcuts, one card. It is a modal because it takes the keyboard, so it
+   says so: role="dialog", a heading to land on, focus moved to the close button
+   and returned to whatever had it. The backdrop is the page's own ink at low
+   opacity rather than a new colour. */
+.page.rd .rd-keys {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.2rem;
+  background: color-mix(in srgb, var(--rd-ink) 55%, transparent);
+}
+.page.rd .rd-keys-card {
+  width: min(26rem, 100%);
+  padding: 1.2rem 1.3rem 1.1rem;
+  border: 1px solid var(--rd-ink);
+  border-radius: 10px;
+  background: var(--rd-paper, var(--rd-reader-bg, #fff));
+  color: var(--rd-ink);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--rd-ink) 70%, transparent);
+  animation: rdKeysIn 180ms var(--rd-motion-ease, ease-out) both;
+}
+@keyframes rdKeysIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.page.rd .rd-keys-card h2 {
+  margin: 0 0 0.8rem;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.66rem;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rd-ink-soft);
+}
+.page.rd .rd-keys-list {
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.55rem;
+}
+.page.rd .rd-keys-list > div {
+  display: grid;
+  grid-template-columns: 4.2rem 1fr;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.page.rd .rd-keys-list dt { margin: 0; }
+.page.rd .rd-keys-list dd {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.page.rd .rd-keys-list kbd {
+  display: inline-block;
+  padding: 0.12rem 0.34rem;
+  border: 1px solid var(--rd-ink);
+  border-radius: 4px;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.66rem;
+  white-space: nowrap;
+}
+.page.rd .rd-keys-card > button {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--rd-ink);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rd-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.page.rd .rd-keys-card > button:hover { background: var(--rd-ink); color: var(--rd-paper, #fff); }
+.page.rd .rd-keys-card > button:focus-visible { outline: 2px solid var(--rd-tab-ink); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .page.rd .rd-keys-card { animation: none; }
+}
+@media print {
+  .page.rd .rd-keys { display: none; }
+}

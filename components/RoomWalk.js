@@ -30,6 +30,43 @@ const MAP = [
   "1111111111111111",
 ];
 
+// Small, blocky, hand-placed: the wall and floor dressing the room was missing.
+// They are billboards like the rest, so a shelf is a few rectangles standing on
+// the floor rather than a box the raycaster cannot draw.
+const ART = {
+  shelf: `kkkkkkkk
+kwwlwwlw k
+kkkkkkkk
+kwlwwlww k
+kkkkkkkk
+kwlwwlwk k
+kkkkkkkk`.replaceAll(" ", "k"),
+  poster: `oooooooo
+okkkkkko
+okwyywko
+okyyyyko
+okwyywko
+okkkkkko
+oooooooo`,
+  plant: `..nn..
+.nnnn.
+.nnnn.
+nnnnnn.
+..dd..
+..dd..`,
+  chair: `..ll..
+.llll.
+.llll.
+ll..ll
+ll..ll`,
+  cases: `bbbbbb
+bkbkbk
+bbbbbb
+bkbkbk
+bbbbbb
+dddddd`,
+};
+
 const PROPS = [
   { id: "monitor", x: 7.5, y: 1.7, label: "BOOT SHYCODELIX OS", action: "boot", art: icons.monitor },
   { id: "tower", x: 5.4, y: 1.7, label: "INSPECT THE RIG", action: "specs", art: icons.tower },
@@ -37,11 +74,12 @@ const PROPS = [
     "Twelve buttons. Nine are scenes. Three are 'oops'.",
     "Scene four is labelled BRB but plays the ending. Nobody has noticed in two years.",
   ] },
-  { id: "mic", x: 6.4, y: 2.1, label: "CHECK THE MIC", action: "kit", art: icons.wave },
+  { id: "mic", x: 6.4, y: 2.1, label: "TOGGLE LIVE STREAM SCENE", action: "stream", art: icons.wave },
   { id: "mug", x: 10.6, y: 2.4, label: "PONDER THE MUG", art: skull, speaker: "xx_skull_mug_xx", lines: [
     "Forty-one polygons, and one of them is the handle.",
     "I have held every stream you ever clipped. Nobody clipped me.",
     "You keep filling me with coffee I cannot drink.",
+    "Ponder somewhere else. I was mid-thought.",
   ] },
   { id: "keyboard", x: 8.4, y: 2.6, label: "THE KEYBOARD", art: icons.sheet, speaker: "KEYBOARD.SYS", lines: [
     "The load-bearing prop. Every argument this site makes walks across me.",
@@ -49,26 +87,33 @@ const PROPS = [
   ] },
   { id: "tv", x: 2.0, y: 6.4, label: "TUNE SKULLMUG_TV.EXE", action: "memes", art: icons.play },
   { id: "arcade", x: 3.4, y: 6.6, label: "PLAY NIGHT_RUN.EXE", action: "games", art: icons.snake },
-  { id: "chair", x: 4.8, y: 5.0, label: "THE BEANBAG", art: icons.block, speaker: "THE BEANBAG", lines: [
+  { id: "chair", x: 4.8, y: 5.0, label: "THE BEANBAG", art: ART.chair, speaker: "THE BEANBAG", lines: [
     "Occupied for eleven hours a day. The other five it is rehearsing.",
+    "The beanbag takes the weight of a person who is not sitting in it. It is very good at that.",
   ] },
-  { id: "cases", x: 1.3, y: 1.8, label: "THE JEWEL CASES", art: icons.disk, speaker: "THE JEWEL CASES", lines: [
+  { id: "cases", x: 1.3, y: 1.8, label: "THE JEWEL CASES", art: ART.cases, speaker: "THE JEWEL CASES", lines: [
     "A stack of PS1 games, alphabetised by vibes.",
-    "One case holds a save card with a 2001 anger-management playthrough on it.",
+    "Nine jewel cases. Three have discs. Two of those discs are the same disc.",
   ] },
-  { id: "shelf", x: 12.4, y: 1.6, label: "THE TROPHY SHELF", art: icons.trophy, speaker: "THE SHELF", lines: [
+  { id: "shelf", x: 12.4, y: 1.6, label: "THE TROPHY SHELF", art: ART.shelf, speaker: "THE SHELF", lines: [
     "TI11 sits next to a campus qualifier. The shelf does not rank them; I do.",
+    "Trophies, a pickleball paddle, and one cup that is not a trophy. The shelf is a shelf.",
   ] },
-  { id: "poster", x: 13.6, y: 1.6, label: "READ THE AVANTE STORY", action: "avante", art: icons.star },
-  { id: "plant", x: 14.0, y: 2.4, label: "THE MONSTERA", art: icons.grass, speaker: "THE MONSTERA", lines: [
+  { id: "poster", x: 13.6, y: 1.6, label: "READ THE AVANTE STORY", action: "avante", art: ART.poster },
+  { id: "plant", x: 14.0, y: 2.4, label: "THE MONSTERA", art: ART.plant, speaker: "THE MONSTERA", lines: [
     "The only thing in this room that photosynthesises instead of streams.",
+    "The monstera is fourteen polygons and thriving. It has never needed water.",
   ] },
   { id: "bot", x: 11.8, y: 5.6, label: "TALK TO SHYBOT", art: bot, speaker: "ShyBot.exe", lines: [
     "Welcome to the room. The desk is where the work lives; the arcade is where it pretends not to.",
     "Everything here runs in your browser. Nothing you do is uploaded anywhere.",
+    "I do not appear in TOOLS/. That is the whole reason the folder is trustworthy.",
     "The mug will pretend not to enjoy the attention. Enjoy the attention.",
   ] },
-  { id: "door", x: 15.0, y: 3.5, label: "EXIT DOOR [LOCKED — TOUCH GRASS DLC]", action: "door", art: icons.danger },
+  { id: "door", x: 15.0, y: 3.5, label: "EXIT DOOR", action: "locked", art: icons.danger, speaker: "THE DOOR", lines: [
+    "LOCKED — TOUCH GRASS DLC NOT INSTALLED.",
+    "The purchase screen closed in 2003. Try the grass window on the desktop.",
+  ] },
 ];
 
 const W = 320;
@@ -94,15 +139,24 @@ export default function RoomWalk() {
   const world = useRef({
     x: 8, y: 6.5, dir: -Math.PI / 2, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
     touch: null, move: { x: 0, y: 0 }, look: { x: 0, y: 0, lastX: null }, sticks: { move: null, look: null },
-    reduce: false, sound: false, jitter: true, botT: 0, fps: 0, frames: 0, fpsAt: 0,
+    reduce: false, sound: false, psx: true, bobOn: true,
+    up: 0, crouch: false, botT: 0, stream: false,
   });
   const [prompt, setPrompt] = useState(null);
   const [note, setNote] = useState("");
   const [dialogue, setDialogue] = useState(null);
   const [sound, setSound] = useState(false);
-  const [jitter, setJitter] = useState(true);
   const [touchUi, setTouchUi] = useState(false);
-  const [fps, setFps] = useState(0);
+  // The two switches the era had no name for yet: the texture wobble and the
+  // step bounce. Both are on by default because they are the point, and both
+  // are remembered, because a visitor who turned the wobble off meant it.
+  const [psx, setPsx] = useState(true);
+  const [bobOn, setBobOn] = useState(true);
+  const [stream, setStream] = useState(false);
+  const [crouch, setCrouch] = useState(false);
+  const [fps, setFps] = useState(20);
+  // The one thing the HUD reports that the room does not need React for.
+  const frames = useRef({ count: 0, since: 0 });
 
   backRef.current = () => router.push("/os");
 
@@ -150,6 +204,21 @@ export default function RoomWalk() {
     return () => window.removeEventListener("storage", sync);
   }, []);
 
+  useEffect(() => {
+    let fx = null;
+    let bob = null;
+    try {
+      fx = localStorage.getItem("shycodelix.room.fx");
+      bob = localStorage.getItem("shycodelix.room.bob");
+    } catch {}
+    const nextPsx = fx !== "off";
+    const nextBob = bob !== "off";
+    world.current.psx = nextPsx;
+    world.current.bobOn = nextBob;
+    setPsx(nextPsx);
+    setBobOn(nextBob);
+  }, []);
+
   useEffect(() => () => {
     clearTimeout(noteTimer.current);
     audio.current?.close();
@@ -187,6 +256,18 @@ export default function RoomWalk() {
         event.preventDefault();
         state.keys[key] = true;
         primeSound();
+      }
+      if (key === " " || key === "spacebar") {
+        event.preventDefault();
+        state.up = 1;
+        primeSound();
+        return;
+      }
+      if (key === "c" || key === "control") {
+        event.preventDefault();
+        state.crouch = !state.crouch;
+        setCrouch(state.crouch);
+        return;
       }
       if (key === "e" || key === "x" || key === "enter") {
         if (key === "enter" && onControl) return;
@@ -228,16 +309,11 @@ export default function RoomWalk() {
       last = now;
       state.time += dt;
 
-      // The telemetry badge's FPS is the world's own tick, read once a second.
-      state.frames += 1;
-      if (now - state.fpsAt >= 1000) {
-        state.fps = state.frames;
-        state.frames = 0;
-        state.fpsAt = now;
-        setFps(state.fps);
-      }
-
-      const speed = 2.1 * dt;
+      // A jump is a short arc that always lands, and a crouch is a lower eye
+      // and a shorter stride — the two things a Doom-era room let you do with
+      // the thumb that is not steering.
+      state.up = Math.max(0, state.up - dt * 3.2);
+      const speed = (state.crouch ? 1.25 : 2.1) * dt;
       let forward = (state.keys.w || state.keys.arrowup ? 1 : 0) - (state.keys.s || state.keys.arrowdown ? 1 : 0) - state.move.y;
       let side = (state.keys.d ? 1 : 0) - (state.keys.a ? 1 : 0) + state.move.x;
       const magnitude = Math.hypot(forward, side);
@@ -269,6 +345,18 @@ export default function RoomWalk() {
       botProp.y = 5.6 + Math.cos(state.botT * 0.31) * 1.0;
 
       draw();
+      drawMap(state);
+      // Framerate is measured, not asserted: this is the number the badge shows
+      // and the reason the badge is honest about a slow phone.
+      const watch = frames.current;
+      watch.count += 1;
+      if (!watch.since) watch.since = now;
+      if (now - watch.since >= 1000) {
+        const measured = Math.round((watch.count * 1000) / (now - watch.since));
+        watch.count = 0;
+        watch.since = now;
+        setFps(measured);
+      }
       // The nearest prop that is roughly where the visitor is looking.
       let best = null;
       let bestScore = 0.72;
@@ -302,14 +390,20 @@ export default function RoomWalk() {
   const act = (prop) => {
     if (!prop) return;
     play("use");
-    if (prop.action === "boot") router.push("/os/desktop/");
+    // The desk is booted from the room, and the desk remembers the room it came
+    // from: `?from=room` is the door back, so walking in is not a one-way trip.
+    if (prop.action === "boot") router.push("/os/desktop/?from=room");
     else if (prop.action === "specs") router.push("/os/desktop/?win=specs");
     else if (prop.action === "memes") router.push("/os/desktop/?win=skullmug");
     else if (prop.action === "games") router.push("/os/desktop/?win=nightrun");
-    else if (prop.action === "kit") router.push("/os/desktop/?win=kit");
     else if (prop.action === "avante") router.push("/work/avante/");
-    else if (prop.action === "door") {
-      say("Locked. The DLC is grass; go touch some, then come back.");
+    else if (prop.action === "stream") {
+      const next = !world.current.stream;
+      world.current.stream = next;
+      setStream(next);
+      say(next
+        ? "Scene switched. The mic is live, the light is red, and ShyBot sits up."
+        : "Scene off air. The room is a room again.");
     } else if (prop.lines) {
       if (prop.id === "bot") unlock("bot");
       setDialogue({ prop, at: 0, chars: 0 });
@@ -327,6 +421,7 @@ export default function RoomWalk() {
       if (current.at + 1 < current.prop.lines.length) return { ...current, at: current.at + 1, chars: 0 };
       if (current.prop.id === "mug") say("The mug approves of the pondering. It says nothing else.");
       if (current.prop.id === "bot") say("ShyBot returns to its patrol.");
+      if (current.prop.id === "door") say("The door does not move. It has said everything it has to say.");
       return null;
     });
   };
@@ -422,19 +517,39 @@ export default function RoomWalk() {
     else if (promptRef.current) actRef.current?.(promptRef.current);
   };
 
+  const toggleCrouch = () => {
+    world.current.crouch = !world.current.crouch;
+    setCrouch(world.current.crouch);
+  };
+
+  const jump = () => {
+    world.current.up = 1;
+    primeSound();
+  };
+
+  const togglePsx = () => {
+    const next = !world.current.psx;
+    world.current.psx = next;
+    setPsx(next);
+    try { localStorage.setItem("shycodelix.room.fx", next ? "on" : "off"); } catch {}
+    play("click");
+  };
+
+  const toggleBob = () => {
+    const next = !world.current.bobOn;
+    world.current.bobOn = next;
+    if (!next) world.current.bob = 0;
+    setBobOn(next);
+    try { localStorage.setItem("shycodelix.room.bob", next ? "on" : "off"); } catch {}
+    play("click");
+  };
+
   const toggleSound = () => {
     const next = !world.current.sound;
     world.current.sound = next;
     setSound(next);
     try { localStorage.setItem("shycodelix.sound", next ? "on" : "off"); } catch {}
     if (next) primeSound();
-  };
-
-  const toggleJitter = () => {
-    const next = !world.current.jitter;
-    world.current.jitter = next;
-    setJitter(next);
-    play("click");
   };
 
   function draw() {
@@ -446,7 +561,8 @@ export default function RoomWalk() {
     const dirY = Math.sin(state.dir);
     const planeX = -dirY * 0.75;
     const planeY = dirX * 0.75;
-    const horizon = Math.floor(H / 2 + state.bob);
+    const crouch = state.crouch ? 14 : 0;
+    const horizon = Math.floor(H / 2 + (state.bobOn ? state.bob : 0) - state.up * 7 + crouch);
 
     context.fillStyle = "#0c0b10";
     context.fillRect(0, 0, W, horizon);
@@ -476,12 +592,16 @@ export default function RoomWalk() {
         const cell = row[mapX];
         if (cell && cell !== "0") { type = cell; break; }
       }
-      let perp = Math.max(0.08, side === 0 ? sideX - deltaX : sideY - deltaY);
-      // PSX vertex jitter: the distance is quantised, so straight walls wobble
-      // the way the hardware's fixed-point maths did. Off, the walls are true.
-      if (state.jitter) perp = Math.round(perp * 46) / 46;
-      const lineH = Math.floor(H / perp);
-      const top = horizon - Math.floor(lineH / 2);
+      const perp = Math.max(0.08, side === 0 ? sideX - deltaX : sideY - deltaY);
+      // PS1 walls are two vertices and an integer, so a wall's top and bottom
+      // land on even rows instead of drifting smoothly: that step is the
+      // silhouette everyone remembers.
+      let lineH = Math.floor(H / perp);
+      let top = horizon - Math.floor(lineH / 2);
+      if (state.psx) {
+        lineH = Math.max(2, Math.round(lineH / 2) * 2);
+        top = Math.round(top / 2) * 2;
+      }
       const dither = (col % 2) * 0.09;
       const shade = Math.max(0.34, Math.min(1, 1.15 - perp / 9)) + (side ? -0.08 : 0) + dither;
 
@@ -525,11 +645,21 @@ export default function RoomWalk() {
           }
         }
       } else {
-        context.fillStyle = tone("#4a3f30", shade);
+        // The interior wall is panels, sampled from a 12-texel pattern. With PSX
+        // off the sampler is perspective-correct and the panels sit still; with
+        // it on the texel is found by interpolating in screen space, so the
+        // pattern slides against the wall as its depth changes. That slide is
+        // the affine mapping the console's hardware could not afford, and it is
+        // the reason its textures look like they are breathing.
+        const surface = (side === 0 ? state.y + perp * rayY : state.x + perp * rayX) % 1;
+        const slid = state.psx ? (surface + (perp - 5) * 0.045 * cameraX + 1) % 1 : (surface + 1) % 1;
+        const texel = Math.floor(slid * 12) % 3;
+        const panel = state.psx ? (texel === 0 ? 1.16 : texel === 1 ? 1 : 0.86) : 1;
+        context.fillStyle = tone("#4a3f30", shade * panel);
         context.fillRect(col, top, 1, lineH);
         // A wainscot line and a strip of LED wall above it, so the wall is a
         // studio wall and not a prison corridor.
-        context.fillStyle = tone("#2c2418", shade);
+        context.fillStyle = tone("#2c2418", shade * panel);
         context.fillRect(col, top, 1, 2);
         context.fillStyle = tone("#7f5bb8", shade * 0.9);
         const led = top + Math.floor(lineH * 0.16);
@@ -548,8 +678,10 @@ export default function RoomWalk() {
     const invDet = 1 / (planeX * dirY - dirX * planeY);
     for (const { prop, sx, sy, depth } of visible) {
       const lateral = invDet * (dirY * sx - dirX * sy);
-      const screenX = Math.floor((W / 2) * (1 + lateral / depth));
-      const size = Math.floor(Math.abs(H / depth) * (prop.id === "bot" ? 0.4 : 0.55));
+      const rawX = (W / 2) * (1 + lateral / depth);
+      const screenX = state.psx ? Math.round(rawX / 3) * 3 : Math.floor(rawX);
+      const rawSize = Math.abs(H / depth) * (prop.id === "bot" ? 0.4 : 0.55);
+      const size = state.psx ? Math.max(3, Math.round(rawSize / 4) * 4) : Math.floor(rawSize);
       const bottom = horizon + Math.floor(H / (2 * depth));
       const left = screenX - Math.floor(size / 2);
       const top = bottom - size;
@@ -567,8 +699,6 @@ export default function RoomWalk() {
         });
       });
     }
-
-    drawMap(state);
   }
 
   // The radar: the room's walls, every prop and the visitor's own cone, drawn
@@ -589,7 +719,7 @@ export default function RoomWalk() {
     });
     for (const prop of PROPS) {
       if (prop.id === "bot") continue;
-      context.fillStyle = "#ffd76a";
+      context.fillStyle = prop.id === "door" ? "#e5484d" : "#ffd76a";
       context.fillRect(prop.x * scale - 1, prop.y * scale - 1, 2, 2);
     }
     // The bot: a dot that moves, which is the point of it.
@@ -610,7 +740,16 @@ export default function RoomWalk() {
 
   const dialogueLine = dialogue ? dialogue.prop.lines[dialogue.at].slice(0, dialogue.chars) : "";
   return (
-    <main id="content" data-skip-target tabIndex={-1} className="rw" data-aim={prompt ? "on" : "off"}>
+    <main
+      id="content"
+      data-skip-target
+      tabIndex={-1}
+      className="rw"
+      data-aim={prompt ? "on" : "off"}
+      /* The room leans while something is talking, and rights itself when the
+         dialogue closes. */
+      data-dutch={dialogue ? "true" : undefined}
+    >
       <h1 className="sr-only">Walk the creator room</h1>
       <canvas
         ref={canvas}
@@ -624,28 +763,31 @@ export default function RoomWalk() {
         tabIndex={0}
       />
       <i className="rw-reticle" aria-hidden="true" />
-      <p className="rw-hint">{touchUi ? "Move · Look · Use" : "WASD walk · mouse look · [E] use · Esc step back"}</p>
+      <p className="rw-hint">{touchUi ? "Move · Look · Use · Jump" : "WASD walk · mouse look · [E] use · Space jump · C crouch · Esc step back"}</p>
 
       <div className="rw-top-controls">
         <p className="rw-badge" role="status">
+          {/* The badge is the room's memory card: which room, how fast it is
+              drawing, and whether the stream is on. */}
           <span>ROOM 03_LAB</span>
           <span>{fps} FPS</span>
-          <span>STREAM OFF</span>
+          <span>STREAM {stream ? "LIVE" : "OFF"}</span>
         </p>
         <div className="rw-buttons">
           <button type="button" className="rw-btn" onClick={() => router.push("/os")}>Step back</button>
           <button type="button" className="rw-btn" onClick={() => router.push("/")}>Reader</button>
-          <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/")}>Boot OS</button>
+          <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?from=room")}>Boot OS</button>
           <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
           <button
             type="button"
             className="rw-btn"
-            aria-pressed={jitter}
-            onClick={toggleJitter}
-            title="PSX vertex jitter: the fixed-point wobble, on or off"
+            aria-pressed={psx}
+            onClick={togglePsx}
+            title="PS1 texture slide and vertex snapping"
           >
-            Jitter {jitter ? "on" : "off"}
+            PSX {psx ? "on" : "off"}
           </button>
+          <button type="button" className="rw-btn" aria-pressed={bobOn} onClick={toggleBob}>Bob {bobOn ? "on" : "off"}</button>
         </div>
         <canvas
           ref={map}
@@ -684,6 +826,8 @@ export default function RoomWalk() {
         <button type="button" className="rw-use" disabled={!dialogue && !prompt} onClick={useInFront}>
           {dialogue ? "Next" : "Use"}
         </button>
+        <button type="button" className="rw-jump" onClick={jump}>Jump</button>
+        <button type="button" className="rw-crouch" aria-pressed={crouch} onClick={toggleCrouch}>Crouch</button>
         <button
           type="button"
           className="rw-stick rw-stick-look"

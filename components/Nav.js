@@ -1,6 +1,10 @@
 "use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLenis } from "lenis/react";
 import { useEffect, useRef, useState } from "react";
+import ReaderKeys from "./ReaderKeys";
+import ReaderStatus from "./ReaderStatus";
 import { publishLenisVelocityOnScrollTick } from "./scrollTick";
 import { READER_MOTION } from "./readerMotion";
 import { READER_TABS, setReaderTab, syncReaderTab, tabForSection } from "./readerTabs";
@@ -25,6 +29,7 @@ export default function Nav() {
   const lock = useRef({ tab: "", until: 0 });
   const saved = useRef(0);
   const lenis = useLenis();
+  const router = useRouter();
 
   // Publish Lenis velocity for the atmosphere and pointer-responsive layers.
   // The reader scrolls vertically, so the shared drift bus carries [0, velocity].
@@ -188,12 +193,19 @@ export default function Nav() {
 
   // The rail moves one destination at a time. [ and ] do the same from anywhere
   // on the page, which is the pair a reader's left hand reaches for without
-  // leaving the copy. Inside a field it types a bracket, as it should.
+  // leaving the copy. R opens the room the rail's door points at, because a
+  // door a reader can only click is a door a keyboard cannot use. Inside a field
+  // these type their own characters, as they should.
   useEffect(() => {
     const onKey = (event) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (event.key === "r" || event.key === "R") {
+        event.preventDefault();
+        router.push("/os/?mode=room");
+        return;
+      }
       const step = event.key === "]" ? 1 : event.key === "[" ? -1 : 0;
       if (!step) return;
       event.preventDefault();
@@ -207,7 +219,7 @@ export default function Nav() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lenis, tab]);
+  }, [lenis, tab, router]);
 
   return (
     <>
@@ -241,7 +253,39 @@ export default function Nav() {
         </div>
 
         <p className="rd-rail-hint" key={tab} aria-hidden="true">{hint}</p>
+
+        {/* The end of the row answers the two questions the rail's destinations
+            cannot: what time it is where the reply comes from, and how to get
+            into the room without scroll-hunting for it. */}
+        <div className="rd-rail-actions">
+          <ReaderStatus />
+          <button
+            type="button"
+            className="rd-rail-key"
+            onClick={() => window.dispatchEvent(new Event("rd:palette"))}
+            aria-label="Open the command palette"
+            title="Command palette"
+          >
+            <kbd aria-hidden="true">⌘</kbd>K
+          </button>
+          {/* The door is the only way into the room from here, so it stays on
+              every width. On a phone it drops to "Room" rather than vanishing:
+              the long label is what there is no space for, not the door. */}
+          <Link
+            className="rd-rail-room"
+            href="/os/?mode=room"
+            prefetch={false}
+            title="Enter the 3D room — press R"
+            aria-label="Enter the 3D room"
+          >
+            <span className="rd-rail-room-long">Enter 3D room</span>
+            <span className="rd-rail-room-short" aria-hidden="true">Room</span>
+            <kbd className="rd-rail-room-key" aria-hidden="true">R</kbd>
+          </Link>
+        </div>
       </nav>
+      {/* Four shortcuts and one place that lists them: ? opens it. */}
+      <ReaderKeys />
     </>
   );
 }
