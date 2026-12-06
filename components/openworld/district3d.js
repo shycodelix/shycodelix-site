@@ -14,6 +14,17 @@
 
 import { CHUNK_SIZE } from "../../packages/avante-engine/src/procgen.js";
 import { chunkProps } from "../../packages/avante-engine/src/assets.js";
+import { detailAt, manifestById } from "../../lib/openworld/manifest.js";
+
+/** The palm's own LOD bands, from the validated manifest. A missing entry (a
+ *  manifest that failed to validate) draws every part, because a validation
+ *  failure must not make the district emptier than the registry says it is. */
+const PALM = manifestById("palm");
+
+/** Below this share of parts a distant palm loses its crown: at 40 metres a
+ *  cone the size of a hand is a pixel, and one instanced pass is cheaper than
+ *  the lighting it costs. */
+const CROWN_DETAIL = 0.55;
 
 const ZONE_TINT = { beach: 0xff8fb1, downtown: 0x38e1ff, port: 0xffb347, keys: 0x7cf0c0 };
 
@@ -325,13 +336,23 @@ export function createDistrictKit(THREE) {
        scatter put there. Both lists are the same lists the rest of the engine
        reads, so what is drawn is what is placed — not a second opinion. */
     const palms = [];
+    let culled = 0;
     const planters = [];
     for (const chunk of chunks) {
       for (const palm of chunk.palms) {
         const x = (palm.x - CHUNK_SIZE / 2) * scale;
         const z = (palm.z - CHUNK_SIZE / 2) * scale;
-        if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
-        palms.push({ x, z, scale: palm.scale || 1 });
+        const distance = Math.hypot(x - center.x, z - center.z);
+        if (distance < SKYLINE_HOLE) continue;
+        // Past the last band a palm is inside the fog, and drawing it is a
+        // matrix upload nothing can see. `detailAt` is what the manifest says
+        // this category is worth at this distance.
+        const detail = PALM ? detailAt(PALM, distance) : 1;
+        if (detail === 0) {
+          culled += 1;
+          continue;
+        }
+        palms.push({ x, z, scale: palm.scale || 1, crown: detail >= CROWN_DETAIL });
       }
       for (const prop of chunkProps({ seed, chunk })) {
         if (prop.kind !== "planter") continue;
@@ -348,14 +369,15 @@ export function createDistrictKit(THREE) {
       palms.length = palmCap;
     }
 
+    const crowned = palms.filter((palm) => palm.crown);
     const trunkGeometry = new THREE.CylinderGeometry(0.07, 0.11, 2.4, 5);
     const crownGeometry = new THREE.ConeGeometry(0.72, 0.5, 5);
     const trunkMaterial = palette.wood;
     const crownMaterial = palette.green;
     const trunkMesh = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, Math.max(1, palms.length));
-    const crownMesh = new THREE.InstancedMesh(crownGeometry, crownMaterial, Math.max(1, palms.length));
+    const crownMesh = new THREE.InstancedMesh(crownGeometry, crownMaterial, Math.max(1, crowned.length));
     trunkMesh.count = palms.length;
-    crownMesh.count = palms.length;
+    crownMesh.count = crowned.length;
     trunkMesh.frustumCulled = false;
     crownMesh.frustumCulled = false;
     palms.forEach((palm, index) => {
@@ -363,6 +385,10 @@ export function createDistrictKit(THREE) {
       dummy.scale.set(palm.scale, palm.scale, palm.scale);
       dummy.updateMatrix();
       trunkMesh.setMatrixAt(index, dummy.matrix);
+    });
+    // Crowns are the detail tier: a far palm keeps its trunk and loses its
+    // leaves, which is exactly what a distance-based LOD is for.
+    crowned.forEach((palm, index) => {
       dummy.position.set(palm.x, 2.45 * palm.scale, palm.z);
       dummy.scale.set(palm.scale, palm.scale, palm.scale);
       dummy.updateMatrix();
@@ -370,7 +396,8 @@ export function createDistrictKit(THREE) {
     });
     trunkMesh.instanceMatrix.needsUpdate = true;
     crownMesh.instanceMatrix.needsUpdate = true;
-    if (palms.length) node.add(trunkMesh, crownMesh);
+    if (palms.length) node.add(trunkMesh);
+    if (crowned.length) node.add(crownMesh);
 
     const planterMesh = new THREE.InstancedMesh(geometry, palette.concrete, Math.max(1, planters.length));
     planterMesh.count = planters.length;
@@ -389,9 +416,14 @@ export function createDistrictKit(THREE) {
       towers: towers.length,
       palms: palms.length,
       planters: planters.length,
+      // What the LOD did, in numbers a review can check: how many palms were
+      // kept at full detail, how many kept a trunk only, and how many were
+      // dropped into the fog outright.
+      lod: { trunks: palms.length, crowns: crowned.length, culled },
       // What this skyline actually costs: the facades, one strip pass per zone
-      // tint present, and the two flora passes (trunk + crown) plus planters.
-      draws: (towers.length ? 1 + byTint.size : 0) + (palms.length ? 2 : 0) + (planters.length ? 1 : 0),
+      // tint present, and the flora passes (trunk, plus crown when any palm is
+      // near enough to earn one) plus planters.
+      draws: (towers.length ? 1 + byTint.size : 0) + (palms.length ? 1 : 0) + (crowned.length ? 1 : 0) + (planters.length ? 1 : 0),
       dispose() {
         geometry.dispose();
         facade.dispose();

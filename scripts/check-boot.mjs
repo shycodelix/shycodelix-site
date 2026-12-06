@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { access } from "node:fs/promises";
 import { chromium } from "playwright";
+import { ASSETS } from "../packages/avante-engine/src/assets.js";
 
 const PORT = Number(process.env.PORT || 4319);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -129,11 +130,25 @@ try {
   assert.ok(snapshot.hook.stream && Number.isFinite(snapshot.hook.stream.misses), "the snapshot carries the ring-cache counters");
   assert.ok(snapshot.hook.stream.misses > 0, "the first ring is a miss, so the cache is wired to the streamer");
 
+  // The world claims to be drawn from a validated manifest: the browser has to
+  // agree with the registry about how many assets that is.
+  assert.equal(snapshot.hook.manifest?.entries, ASSETS.length, "the manifest in the page covers every registry asset");
+  assert.equal(snapshot.hook.manifest?.drops, 0, "no external drop is claimed until its file is in public/");
+  assert.ok(Object.keys(snapshot.hook.manifest?.byCategory || {}).length >= 4, "the manifest is categorised");
+
+  // The atmosphere is a renderer thing: when WebGL came up, it must report a
+  // legal phase and a wetness it could actually have produced.
+  const atmosphere = snapshot.hook.atmosphere;
+  if (atmosphere) {
+    assert.ok(["DAWN", "DAY", "DUSK", "NIGHT"].includes(atmosphere.phase), `the atmosphere settled on a legal phase, not ${atmosphere.phase}`);
+    assert.ok(Number.isFinite(atmosphere.wet) && atmosphere.wet >= 0 && atmosphere.wet <= 1, "wetness is a share, not a number from nowhere");
+  }
+
   const paceStyle = await page.evaluate(() => document.querySelector(".rw-trial-pace i")?.style.transform ?? "");
   assert.match(paceStyle, /^scaleX\(/, "the pace bar is drawn with a transform, not a width");
 
   assert.deepEqual(failures, [], `no client exception may escape: ${failures.join(" | ")}`);
-  console.log(`check:boot ok: world mounted, HUD clock ${snapshot.clock}, ${snapshot.hook.stream.misses} ring miss(es), no page errors`);
+  console.log(`check:boot ok: world mounted, HUD clock ${snapshot.clock}, ${snapshot.hook.stream.misses} ring miss(es), manifest ${snapshot.hook.manifest?.entries} assets, atmosphere ${atmosphere ? `${atmosphere.phase} wet ${atmosphere.wet}` : "not this host"}, no page errors`);
 } finally {
   await browser.close();
   await stopServer();

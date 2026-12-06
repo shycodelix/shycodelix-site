@@ -11,6 +11,7 @@ import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "..
 import { MISSIONS, advanceMissions, createMissions, missionAt, sanitizeMissions } from "../lib/openworld/missions";
 import { createRenderer } from "./openworld/render3d";
 import { ringStats } from "./openworld/stream";
+import { manifestStats } from "../lib/openworld/manifest";
 import { lookGain } from "../packages/avante-engine/src/sensitivity.js";
 import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFpsFor } from "../packages/avante-engine/src/device.js";
 import { seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
@@ -557,6 +558,11 @@ export default function RoomWalk() {
         // The ring cache's counters: a review of the streamed district can see
         // whether the LRU is doing its job instead of guessing.
         stream: ringStats(),
+        // The validated asset manifest, and what the atmosphere settled on: a
+        // review can check that the world is drawn from the manifest it says it
+        // is drawn from, at the wetness the hour actually produced.
+        manifest: manifestStats(),
+        atmosphere: renderer3d.current?.stats?.() || null,
       };
     };
     return () => { delete window.__avante; };
