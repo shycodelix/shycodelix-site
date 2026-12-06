@@ -3,6 +3,10 @@
   "budgetKb": 69,
   "sha256": "c0b69d348b4057c53b9cdf6e94e63a99a404a90b876267c04a7d6a2e6dbda691",
   "sources": "06b6a2a941fe5e4a",
+  "upstream": {
+    "repository": "shycodelix/avante",
+    "revision": "cf6c6874db3545cf351a89e9ece452bf74884b45"
+  },
   "files": 6,
   "exports": [
     "av_advance",
