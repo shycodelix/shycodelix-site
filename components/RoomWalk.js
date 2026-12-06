@@ -87,6 +87,8 @@ const PROPS = [
   ] },
   { id: "tv", x: 2.0, y: 6.4, label: "TUNE SKULLMUG_TV.EXE", action: "memes", art: icons.play },
   { id: "arcade", x: 3.4, y: 6.6, label: "BOOT WMMTD_XYZ.EXE", action: "wmmtd", art: icons.wave },
+  { id: "arena", x: 1.4, y: 8.4, label: "BOOT AVANTE_ARENA.EXE", action: "arena", art: icons.star },
+  { id: "clash", x: 4.6, y: 8.4, label: "BOOT LANE_CLASH.EXE", action: "clash", art: icons.block },
   { id: "chair", x: 4.8, y: 5.0, label: "THE BEANBAG", art: ART.chair, speaker: "THE BEANBAG", lines: [
     "Occupied for eleven hours a day. The other five it is rehearsing.",
     "The beanbag takes the weight of a person who is not sitting in it. It is very good at that.",
@@ -397,6 +399,8 @@ export default function RoomWalk() {
     else if (prop.action === "memes") router.push("/os/desktop/?win=skullmug");
     else if (prop.action === "games") router.push("/os/desktop/?win=nightrun");
     else if (prop.action === "wmmtd") router.push("/os/desktop/?win=wmmtd");
+    else if (prop.action === "arena") router.push("/os/desktop/?win=arena");
+    else if (prop.action === "clash") router.push("/os/desktop/?win=clash");
     else if (prop.action === "avante") router.push("/work/avante/");
     else if (prop.action === "stream") {
       const next = !world.current.stream;

@@ -1,0 +1,22 @@
+[package]
+name = "avante-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Avante Engine: a data-oriented scene, physics and vehicle core for the shy* desk, compiled to WebAssembly."
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# No dependencies, on purpose. The engine is a fixed-timestep simulation over
+# flat component arrays; a crate that needs nothing is a crate that builds on a
+# Vercel runner, a laptop and a wasm target with the same command.
+
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

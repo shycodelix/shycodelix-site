@@ -1,0 +1,404 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createEngine } from "../lib/avante/engine";
+import { applyResult, rankOf, readRecord, writeRecord } from "../lib/avante/records";
+import { createEngine as createSound } from "./Chiptune";
+import { isTopWindow } from "./desktopFocus";
+
+/* ---------------------------------------------------------------------------
+   LANE_CLASH.EXE — the lane, reduced to its argument.
+
+   Two waves meet in the middle. Every creep that dies to your hand pays gold;
+   every creep the enemy denies pays nothing. The lane is a clock, and the only
+   skill in it is knowing when the clock is about to run out — so the health bar
+   is drawn as a damage threshold you can learn to read, not a number to guess.
+   --------------------------------------------------------------------------- */
+
+const W = 960;
+const H = 540;
+const LANE_Y = H * 0.62;
+const ROUND_MS = 60000;
+const LAST_HIT_HP = 34;
+const SKILLSHOT_COOLDOWN = 3800;
+
+const PROPS = {
+  blade: { name: "Blade line", chip: 16, gold: 34 },
+  arc: { name: "Arc bolt", chip: 24, gold: 28 },
+};
+
+export default function LaneClash({ sound }) {
+  const canvasRef = useRef(null);
+  const engineRef = useRef(null);
+  const audio = useRef(null);
+  const game = useRef(null);
+  const [record, setRecord] = useState(() => readRecord("clash"));
+  const [phase, setPhase] = useState("ready");
+  const [prop, setProp] = useState("blade");
+  const [hud, setHud] = useState({ gold: 0, lastHits: 0, denies: 0, skill: 0, left: ROUND_MS, ticks: 0, streak: 0 });
+  const [note, setNote] = useState("");
+  const rank = rankOf(record.mmr);
+
+  const play = useCallback((name) => {
+    if (!sound) return;
+    if (!audio.current) audio.current = createSound(0.28);
+    audio.current?.sfx(name);
+  }, [sound]);
+
+  useEffect(() => () => {
+    audio.current?.close();
+    audio.current = null;
+  }, []);
+
+  useEffect(() => {
+    setRecord(readRecord("clash"));
+    void createEngine({ tier: "performance", seed: 0x1a3e }).then((engine) => {
+      engineRef.current = engine;
+    });
+  }, []);
+
+  const start = useCallback(() => {
+    game.current = {
+      startedAt: performance.now(),
+      minions: [],
+      nextWave: 0,
+      gold: 0,
+      lastHits: 0,
+      denies: 0,
+      missed: 0,
+      skillAt: 0,
+      over: false,
+      streak: 0,
+    };
+    setPhase("live");
+    setNote("");
+    play("level");
+  }, [play]);
+
+  const finish = useCallback((reason) => {
+    const state = game.current;
+    if (!state || state.over) return;
+    state.over = true;
+    const score = state.lastHits + state.denies * 2;
+    const won = score >= 14;
+    const next = applyResult(readRecord("clash"), { won, score, accuracy: state.lastHits + state.missed ? Math.round((state.lastHits / (state.lastHits + state.missed)) * 100) : 0 });
+    writeRecord("clash", next);
+    setRecord(next);
+    setPhase("over");
+    setNote(reason);
+    play(won ? "coin" : "crash");
+  }, [play]);
+
+  useEffect(() => {
+    if (phase !== "live") return undefined;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return undefined;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    let raf = 0;
+    let last = 0;
+    let topAt = 0;
+    let top = true;
+
+    const frame = (now) => {
+      raf = requestAnimationFrame(frame);
+      const state = game.current;
+      const engine = engineRef.current;
+      if (!state || !engine) return;
+      if (now - topAt > 500) {
+        top = isTopWindow(canvas);
+        topAt = now;
+      }
+      if (!top || document.hidden) return;
+      const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
+      last = now;
+
+      // The engine is the clock: its fixed tick is the lane's tick.
+      engine.advance(dt, {});
+      const ticks = engine.state().ticks;
+
+      if (now > state.nextWave && state.minions.length < 14) {
+        state.nextWave = now + 2600;
+        for (const side of [-1, 1]) {
+          state.minions.push({
+            side,
+            x: side < 0 ? 120 : W - 120,
+            hp: 100,
+            max: 100,
+            speed: 42 + Math.random() * 18,
+            target: null,
+            dead: false,
+            born: now,
+          });
+        }
+      }
+
+      for (const minion of state.minions) {
+        if (minion.dead) continue;
+        const enemy = state.minions.find((other) => !other.dead && other.side !== minion.side);
+        const gap = enemy ? Math.abs(enemy.x - minion.x) : Infinity;
+        if (gap > 54) {
+          // Toward the river, whichever side of it you spawned on.
+          minion.x -= minion.side * minion.speed * dt;
+        } else if (now - (minion.hitAt || 0) > 900) {
+          minion.hitAt = now;
+          minion.hp -= 9;
+          if (minion.hp <= 0) finishLane(state, minion, false);
+        }
+      }
+      state.minions = state.minions.filter((minion) => !minion.dead || now - minion.diedAt < 500);
+
+      const elapsed = now - state.startedAt;
+      if (elapsed >= ROUND_MS) finish("Sixty seconds of lane.");
+
+      paint(ctx, state, prop, now);
+
+      setHud({
+        gold: state.gold,
+        lastHits: state.lastHits,
+        denies: state.denies,
+        skill: Math.max(0, SKILLSHOT_COOLDOWN - (now - state.skillAt)),
+        left: Math.max(0, ROUND_MS - elapsed),
+        ticks,
+        streak: state.streak,
+      });
+    };
+
+    const finishLane = (state, minion, byPlayer) => {
+      minion.dead = true;
+      minion.diedAt = performance.now();
+      if (byPlayer) {
+        const payout = PROPS[prop] || PROPS.blade;
+        if (minion.side > 0) {
+          state.gold += payout.gold;
+          state.lastHits += 1;
+          state.streak += 1;
+          play("coin");
+        } else {
+          state.denies += 1;
+          state.gold += 18;
+          play("bounce");
+        }
+      }
+    };
+
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, prop, finish, play]);
+
+  useEffect(() => {
+    if (phase !== "live") return undefined;
+    const down = (event) => {
+      if (!isTopWindow(canvasRef.current)) return;
+      const state = game.current;
+      if (!state || state.over) return;
+      if (event.key === "Escape") {
+        finish("Withdrawn.");
+        return;
+      }
+      if (event.key.toLowerCase() === "q") {
+        skillshot();
+      }
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  });
+
+  const clickLane = (event) => {
+    const state = game.current;
+    const canvas = canvasRef.current;
+    if (!state || !canvas || phase !== "live" || state.over) return;
+    const box = canvas.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width) * W;
+    let best = null;
+    for (const minion of state.minions) {
+      if (minion.dead) continue;
+      const distance = Math.abs(minion.x - x);
+      if (distance < 34 && (!best || distance < best.distance)) best = { minion, distance };
+    }
+    if (!best) {
+      state.missed += 1;
+      play("click");
+      return;
+    }
+    const { minion } = best;
+    const damage = PROPS[prop]?.chip || 16;
+    if (minion.side > 0 && minion.hp <= LAST_HIT_HP) {
+      minion.dead = true;
+      minion.diedAt = performance.now();
+      state.gold += PROPS[prop]?.gold || 34;
+      state.lastHits += 1;
+      state.streak += 1;
+      play("coin");
+      return;
+    }
+    if (minion.side < 0 && minion.hp <= LAST_HIT_HP) {
+      minion.dead = true;
+      minion.diedAt = performance.now();
+      state.denies += 1;
+      state.gold += 18;
+      play("bounce");
+      return;
+    }
+    minion.hp -= damage;
+    if (minion.hp <= 0) {
+      minion.dead = true;
+      minion.diedAt = performance.now();
+    }
+    state.streak = 0;
+    play("click");
+  };
+
+  const skillshot = () => {
+    const state = game.current;
+    if (!state || phase !== "live" || state.over) return;
+    const now = performance.now();
+    if (now - state.skillAt < SKILLSHOT_COOLDOWN) return;
+    state.skillAt = now;
+    for (const minion of state.minions) {
+      if (!minion.dead && minion.side > 0) {
+        minion.hp -= 40;
+        if (minion.hp <= 0) {
+          minion.dead = true;
+          minion.diedAt = now;
+          state.lastHits += 1;
+          state.gold += 20;
+        }
+      }
+    }
+    play("level");
+  };
+
+  return (
+    <div className="px-game lane">
+      <div className="ava-head">
+        <span className="ava-led" aria-hidden="true" />
+        <b>LANE_CLASH.EXE</b>
+        <span className="ava-sub">micro skirmish · {rank.tier} {record.mmr}</span>
+      </div>
+
+      <div className="ava-stats">
+        <span><small>gold</small><b>{hud.gold}</b></span>
+        <span><small>last hits</small><b>{hud.lastHits}</b></span>
+        <span><small>denies</small><b>{hud.denies}</b></span>
+        <span><small>streak</small><b>{hud.streak}</b></span>
+        <span><small>skill</small><b>{hud.skill ? `${(hud.skill / 1000).toFixed(1)}s` : "ready"}</b></span>
+        <span><small>clock</small><b>{(hud.left / 1000).toFixed(0)}s</b></span>
+      </div>
+
+      <div className="px-screen">
+        <canvas
+          ref={canvasRef}
+          className="ava-canvas"
+          width={W}
+          height={H}
+          onPointerDown={clickLane}
+          role="img"
+          aria-label="Lane Clash: click a creep at low health to last hit it. Q fires a skillshot."
+        />
+        {phase !== "live" && (
+          <div className="ava-overlay">
+            <p className="px-kicker">LANE_CLASH.EXE</p>
+            <h3>{phase === "over" ? note || "Lane closed." : "Hold the lane."}</h3>
+            {phase === "over" && (
+              <p className="ava-result">
+                {hud.lastHits} last hits · {hud.denies} denies · {hud.gold} gold · {rank.tier} {record.mmr}
+              </p>
+            )}
+            <button type="button" className="px-btn primary" onClick={start}>
+              {phase === "over" ? "Queue again" : "Enter the lane"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="ava-modes" role="group" aria-label="Attack">
+        {Object.entries(PROPS).map(([id, value]) => (
+          <button
+            key={id}
+            type="button"
+            className={`px-chip ${prop === id ? "on" : ""}`}
+            aria-pressed={prop === id}
+            onClick={() => setProp(id)}
+          >
+            {value.name}
+          </button>
+        ))}
+        <button type="button" className="px-chip" onClick={skillshot} disabled={phase !== "live" || hud.skill > 0}>
+          Q · skillshot
+        </button>
+        <button type="button" className="px-chip" onClick={() => finish("Withdrawn.")} disabled={phase !== "live"}>
+          End lane
+        </button>
+      </div>
+
+      <p className="px-help">
+        Click a creep that is nearly dead to last hit it, or one of your own to deny it. Q clears the wave on a
+        cooldown. The lane is won by timing, not by clicking fast — the bar under each creep is the threshold.
+      </p>
+      <p className="sr-only" role="status" aria-live="polite">
+        {phase === "live" ? `${hud.lastHits} last hits, ${hud.gold} gold` : phase === "over" ? note : "Ready."}
+      </p>
+    </div>
+  );
+}
+
+function paint(ctx, state, prop, now) {
+  ctx.fillStyle = "#080a0f";
+  ctx.fillRect(0, 0, W, H);
+
+  // Two bases, one river: the lane reads as a lane before a single creep moves.
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#0c1220");
+  sky.addColorStop(0.55, "#111a2a");
+  sky.addColorStop(1, "#070a12");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = "rgba(120,190,255,0.06)";
+  ctx.fillRect(0, LANE_Y - 70, W, 140);
+  ctx.strokeStyle = "rgba(140,200,255,0.22)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, LANE_Y);
+  ctx.lineTo(W, LANE_Y);
+  ctx.stroke();
+
+  for (const minion of state.minions) {
+    const pct = Math.max(0, minion.hp / minion.max);
+    const alive = !minion.dead;
+    const colour = minion.side > 0 ? "#ff6b6b" : "#5fd4ff";
+    ctx.globalAlpha = alive ? 1 : Math.max(0, 1 - (now - minion.diedAt) / 500);
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(minion.x, LANE_Y, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(8,10,16,0.85)";
+    ctx.beginPath();
+    ctx.arc(minion.x, LANE_Y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    // The threshold bar: green above the last-hit line, amber below it.
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(minion.x - 26, LANE_Y + 30, 52, 7);
+    ctx.fillStyle = pct <= LAST_HIT_HP / 100 ? "#f5c542" : "#7cf0c0";
+    ctx.fillRect(minion.x - 26, LANE_Y + 30, 52 * pct, 7);
+    ctx.globalAlpha = 1;
+  }
+
+  // The player's hand: a reticle at the pointer's last lane position.
+  ctx.strokeStyle = prop === "arc" ? "rgba(245,197,66,0.9)" : "rgba(235,245,255,0.75)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 14, H - 44);
+  ctx.lineTo(W / 2 + 14, H - 44);
+  ctx.stroke();
+
+  const vignette = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H);
+  vignette.addColorStop(0, "rgba(0,0,0,0)");
+  vignette.addColorStop(1, "rgba(0,0,0,0.5)");
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, W, H);
+}

@@ -1,0 +1,26 @@
+{
+  "bytes": 63328,
+  "budgetKb": 69,
+  "sha256": "de05aa2ce25655a70d9976762267493ef008cef853d76c70e7a08fc6791d2150",
+  "sources": "a340b158ccc39d52",
+  "files": 6,
+  "exports": [
+    "av_advance",
+    "av_init",
+    "av_json",
+    "av_json_len",
+    "av_last_hit",
+    "av_last_hit_target",
+    "av_move_target",
+    "av_query",
+    "av_ray",
+    "av_respawn_target",
+    "av_set_driving",
+    "av_shift",
+    "av_spawn_box",
+    "av_spawn_target",
+    "av_state",
+    "av_state_len",
+    "memory"
+  ]
+}
