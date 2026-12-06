@@ -53,7 +53,7 @@ const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[d
 // first-person surface the way `?mode=room` does.
 const START = ROOM
   ? `${URL.replace(/\/$/, "")}/os/?mode=room`
-  : DESK ? (URL.includes("?") ? URL : `${URL}/os/desktop/?win=tools&tool=raster`) : URL;
+  : DESK ? (URL.includes("?") ? URL : `${URL.replace(/\/$/, "")}/os/desktop/?win=tools&tool=raster`) : URL;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -220,7 +220,7 @@ const collect = (selector) =>
       });
     }
     return { rows, overMedia, animated };
-  });
+  }, selector);
 
 const srgb = (c) => {
   c /= 255;
@@ -408,9 +408,22 @@ if (total < 2) {
       scrollY,
       height: document.documentElement.scrollHeight,
       candidateCount: candidates.length,
+      rootStyle: {
+        opacity: getComputedStyle(root).opacity,
+        visibility: getComputedStyle(root).visibility,
+        display: getComputedStyle(root).display,
+      },
       sample: candidates.slice(0, 8).map((el) => {
         const box = el.getBoundingClientRect();
         const style = getComputedStyle(el);
+        const opacityChain = [];
+        for (let node = el; node; node = node.parentElement) {
+          const nodeClass = typeof node.className === "string" ? node.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+          opacityChain.push(
+            `${node.tagName.toLowerCase()}${nodeClass ? `.${nodeClass}` : ""}:${getComputedStyle(node).opacity}`,
+          );
+          if (node === root) break;
+        }
         return {
           tag: el.tagName,
           className: typeof el.className === "string" ? el.className : "",
@@ -418,7 +431,10 @@ if (total < 2) {
           display: style.display,
           visibility: style.visibility,
           opacity: style.opacity,
+          color: style.color,
+          backgroundClip: style.backgroundClip,
           box: [box.x, box.y, box.width, box.height],
+          opacityChain,
           hiddenAncestor: Boolean(el.closest("[aria-hidden='true'], [hidden], details:not([open])")),
         };
       }),

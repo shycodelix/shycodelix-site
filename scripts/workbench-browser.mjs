@@ -101,9 +101,11 @@ async function videoFile() {
     oscillator.connect(gain).connect(destination);
     oscillator.start();
     await audioContext.resume();
-    const videoStream = canvas.captureStream(12);
+    const videoStream = canvas.captureStream(0);
+    const videoTrack = videoStream.getVideoTracks()[0];
+    if (typeof videoTrack?.requestFrame !== "function") return null;
     const audioTracks = destination.stream.getAudioTracks();
-    const stream = new MediaStream([...videoStream.getVideoTracks(), ...audioTracks]);
+    const stream = new MediaStream([videoTrack, ...audioTracks]);
     const recorder = new MediaRecorder(stream, { mimeType: mime });
     const chunks = [];
     recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
@@ -112,6 +114,7 @@ async function videoFile() {
     for (let frame = 0; frame < 18; frame += 1) {
       context.fillStyle = frame % 2 ? "#39d353" : "#1f6bd0";
       context.fillRect(0, 0, canvas.width, canvas.height);
+      videoTrack.requestFrame();
       await new Promise((resolve) => setTimeout(resolve, 55));
     }
     recorder.stop();
@@ -302,10 +305,38 @@ try {
   const video = await videoFile();
   assert.ok(video, "Chromium can create a tiny video fixture for the export check");
   assert.ok(video.audioTracks > 0, "the video fixture includes audio so mute can be verified");
-  const source = Buffer.from(video.base64, "base64");
+  let source = Buffer.from(video.base64, "base64");
+  const ebmlId = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
+  const segmentId = Buffer.from([0x18, 0x53, 0x80, 0x67]);
   const infoId = Buffer.from([0x15, 0x49, 0xa9, 0x66]);
-  const segmentAt = source.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]));
-  assert.ok(segmentAt >= 0, "the WebM fixture has a Segment element");
+  let segmentAt = source.indexOf(segmentId);
+  if (segmentAt < 0) {
+    // Some recorder builds leave a bare EBML header before the media payload.
+    // Add its missing Segment wrapper; playback below still proves the fixture.
+    const headerAt = source.indexOf(ebmlId);
+    assert.equal(
+      headerAt,
+      0,
+      `the recorder fixture starts with an EBML header (type=${video.type}, bytes=${source.length}, prefix=${source.subarray(0, 24).toString("hex")})`,
+    );
+    const firstSize = source[headerAt + ebmlId.length];
+    let sizeWidth = 1;
+    while (sizeWidth <= 8 && !(firstSize & (0x80 >> (sizeWidth - 1)))) sizeWidth += 1;
+    assert.ok(sizeWidth <= 8, "the EBML header has a valid size field");
+    let headerSize = firstSize & (0xff >> sizeWidth);
+    for (let index = 1; index < sizeWidth; index += 1) {
+      headerSize = headerSize * 256 + source[headerAt + ebmlId.length + index];
+    }
+    const headerEnd = headerAt + ebmlId.length + sizeWidth + headerSize;
+    assert.ok(headerEnd <= source.length, "the EBML header fits in the recorder output");
+    source = Buffer.concat([
+      source.subarray(0, headerEnd),
+      segmentId,
+      Buffer.from([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]),
+      source.subarray(headerEnd),
+    ]);
+    segmentAt = headerEnd;
+  }
   const segmentSizeAt = segmentAt + 4;
   assert.equal(source[segmentSizeAt], 0x01, "the fixture Segment uses an eight-byte size");
   assert.ok(source.subarray(segmentSizeAt + 1, segmentSizeAt + 8).every((byte) => byte === 0xff), "the fixture Segment size is unknown");
