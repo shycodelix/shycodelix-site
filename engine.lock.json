@@ -1,19 +1,4 @@
 {
   "repository": "shycodelix/avante",
-  "revision": "90a085aa8faed129280134fee6e252aa0246ad82",
-  "artifact": {
-    "path": "public/avante/avante_engine.wasm"
-  },
-  "consumers": [
-    {
-      "repository": "shycodelix/avanteesports",
-      "branch": "main",
-      "revision": "90a085aa8faed129280134fee6e252aa0246ad82"
-    },
-    {
-      "repository": "shycodelix/clipfarm",
-      "branch": "main",
-      "revision": null
-    }
-  ]
+  "revision": "5c9beb070f1f929322ce452a8c58e6a4c810847f"
 }
