@@ -153,6 +153,10 @@ const PROPS = [
   ] },
 ];
 
+// Found once, not once per step: the coupe is the only prop the frame loop
+// moves, and `find` over twenty entries twenty times a second is a tax.
+const CAR_PROP = PROPS.find((prop) => prop.id === "coupe");
+
 const W = 320;
 const H = 200;
 
@@ -291,6 +295,18 @@ export default function RoomWalk() {
       if (stored && TIERS[stored]) {
         world.current.quality = stored;
         setQuality(stored);
+      }
+      // Hype and the props already visited survive a reload: a returning
+      // visitor's meter should reflect where they left the room, not reset.
+      const savedHype = Number(localStorage.getItem("shycodelix.room.hype"));
+      if (Number.isFinite(savedHype) && savedHype > 0) {
+        world.current.hype = Math.min(100, Math.max(12, savedHype));
+        setHype(Math.round(world.current.hype));
+      }
+      const savedSeen = localStorage.getItem("shycodelix.room.seen");
+      if (savedSeen) {
+        const parsed = JSON.parse(savedSeen);
+        if (parsed && typeof parsed === "object") world.current.seen = parsed;
       }
     } catch {}
     const nextPsx = fx === "on";
@@ -536,9 +552,8 @@ export default function RoomWalk() {
 
       // The coupe is a prop when you are on foot and the camera when you are
       // not, so its billboard follows the car wherever it is parked or driven.
-      const carProp = PROPS.find((prop) => prop.id === "coupe");
-      carProp.x = state.car.x;
-      carProp.y = state.car.y;
+      CAR_PROP.x = state.car.x;
+      CAR_PROP.y = state.car.y;
 
       // ShyBot patrols the room's south side on two slow clocks — a closed
       // loop in open floor, so it never walks through a wall.
@@ -1107,6 +1122,10 @@ export default function RoomWalk() {
     if (fresh) state.seen[id] = true;
     state.hype = Math.min(100, state.hype + (fresh ? 7 : 2.5));
     setHype(Math.round(state.hype));
+    try {
+      localStorage.setItem("shycodelix.room.hype", String(Math.round(state.hype)));
+      localStorage.setItem("shycodelix.room.seen", JSON.stringify(state.seen));
+    } catch {}
   };
 
   const cycleRadio = () => {

@@ -36,6 +36,25 @@ it frame durations and it demotes the tier when the budget is missed:
 const change = engine.pace(frameMs); // null, or { tier, label }
 ```
 
+## Artifacts
+
+Two modules are shipped, and they are not interchangeable:
+
+| Path | Built with | Imports | Used as |
+| --- | --- | --- | --- |
+| `public/avante/avante_engine.wasm` | `cargo build` (no features) | none | second rung: instantiated with `{}`, read through typed views |
+| `public/avante/pkg/avante_engine_bg.wasm` + `pkg/avante_engine.js` | `cargo build --features bindings` then `wasm-bindgen --target web` | 2 (`__wbindgen_*`) | first rung: `Avante` class, typed arguments |
+
+`scripts/build-avante.sh` builds both, copies the raw one before the bindings
+build overwrites the target path, generates the glue, and stamps the pair. The
+`bindings` feature is what keeps the wasm-bindgen imports out of the raw module;
+without it the raw artifact could not be instantiated with an empty import
+object, and the fallback chain would be a lie.
+
+`scripts/smoke-avante.mjs` instantiates the generated glue in Node and drives a
+world (spawn, fire, uncounted query, respawn, throttle, state, cartridge, free),
+so glue/module drift fails a check instead of a canvas.
+
 ## The contract that must not drift
 
 `STATE` in `src/engine.js` is the layout of the float block `av_state` returns,
@@ -55,8 +74,9 @@ Memory rules, briefly:
 ## Extraction checklist (to a standalone proprietary repo)
 
 1. Copy `crates/avante-engine/` and this package (`packages/avante-engine-sdk/`).
-2. Move the built module to whatever the new host serves, and change one
-   constant: `WASM_URL` in `src/engine.js`. Nothing else in the SDK knows a URL.
+2. Move the built modules to whatever the new host serves, and change three
+   constants in `src/engine.js`: `WASM_URL`, `GLUE_URL` and `GLUE_WASM`.
+   Nothing else in the SDK knows a URL.
 3. Copy the build command out of the site's `scripts/build-avante.sh`: `cargo
    build --release --target wasm32-unknown-unknown`, copy the `.wasm`, write the
    `build.json` stamp. The site's `public/` path is the only site-specific part.

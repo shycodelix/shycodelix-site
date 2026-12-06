@@ -12,9 +12,20 @@ import { readFileSync, statSync } from "node:fs";
 
 const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
+const BIND_WASM = "public/avante/pkg/avante_engine_bg.wasm";
+const BIND_GLUE = "public/avante/pkg/avante_engine.js";
 const SDK = "packages/avante-engine-sdk/src/engine.js";
 const FACADE = "packages/avante-engine-sdk/src/facade.js";
 const SHIM = "lib/avante/engine.js";
+
+const SOURCES = [
+  "crates/avante-engine/Cargo.toml",
+  "crates/avante-engine/src/lib.rs",
+  "crates/avante-engine/src/ecs.rs",
+  "crates/avante-engine/src/physics.rs",
+  "crates/avante-engine/src/vehicle.rs",
+  "crates/avante-engine/src/abi.rs",
+];
 
 const ABI = [
   "av_init",
@@ -81,6 +92,17 @@ if (stamp) {
   if (Array.isArray(stamp.exports) && stamp.exports.length && stamp.exports.length !== exports.length) {
     note(`${STAMP} lists ${stamp.exports.length} exports, the module has ${exports.length}`);
   }
+  // The source hash is what catches the dangerous case: Rust edited, module not
+  // rebuilt. Byte and digest checks pass happily in that world.
+  const sources = createHash("sha256");
+  for (const file of SOURCES) {
+    sources.update(file);
+    sources.update(readFileSync(file));
+  }
+  const current = sources.digest("hex").slice(0, 16);
+  if (stamp.sources && stamp.sources !== current) {
+    note(`${STAMP} was built from other sources (${stamp.sources} ≠ ${current}) — run scripts/build-avante.sh`);
+  }
 }
 
 // The SDK must be able to fall back, and the fallback must be a real engine.
@@ -113,6 +135,30 @@ try {
   if (!readFileSync(SHIM, "utf8").includes("export *")) note(`${SHIM} is no longer a re-export shim`);
 } catch {
   note(`${SHIM} is missing`);
+}
+
+// The bindings artifact: a typed module plus the glue that carries it. The raw
+// module must stay import-free and the typed one must not, or the two artifacts
+// have been confused and the fallback chain is lying.
+try {
+  const bytes = readFileSync(BIND_WASM);
+  const module = new WebAssembly.Module(bytes);
+  const imported = WebAssembly.Module.imports(module).length;
+  const exported = WebAssembly.Module.exports(module).map((entry) => entry.name);
+  if (!imported) note(`${BIND_WASM} has no imports; that is the raw module, not the bindings one`);
+  for (const name of ["__wbg_avante_free"]) {
+    if (!exported.includes(name)) note(`${BIND_WASM} is missing the generated ${name}`);
+  }
+  if (!exported.includes("av_state")) note(`${BIND_WASM} lost the raw ABI exports`);
+  const glue = readFileSync(BIND_GLUE, "utf8");
+  for (const token of ["export class Avante", "avante_engine_bg.wasm", "function __wbg_init"]) {
+    if (!glue.includes(token)) note(`${BIND_GLUE} no longer contains ${token}`);
+  }
+  if (stamp && (!stamp.bindings || stamp.bindings.sha256 !== createHash("sha256").update(bytes).digest("hex"))) {
+    note(`${STAMP} does not describe the current bindings module — rerun scripts/build-avante.sh`);
+  }
+} catch (error) {
+  note(`bindings artifact unreadable: ${error.message}`);
 }
 
 if (problems.length) {

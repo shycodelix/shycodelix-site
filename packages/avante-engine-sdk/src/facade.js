@@ -13,6 +13,11 @@
 
 import { TIERS, createEngine } from "./engine.js";
 
+// A surface that imports the facade should not have to reach into the core for
+// a tier list or a state layout. Re-exported here so there is one place to
+// import the engine from, and splitting the files did not split the API.
+export { STATE, TIERS, WASM_URL, createEngine, tierOptions } from "./engine.js";
+
 const ORDER = ["ultra", "high", "performance", "potato"];
 
 /** What this device can actually draw, not what its user wishes it could. */

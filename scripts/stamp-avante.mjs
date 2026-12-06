@@ -21,6 +21,9 @@ const SOURCES = [
   "crates/avante-engine/src/abi.rs",
 ];
 
+const BIND_WASM = "public/avante/pkg/avante_engine_bg.wasm";
+const BIND_GLUE = "public/avante/pkg/avante_engine.js";
+
 const wasm = readFileSync(WASM);
 const exports = WebAssembly.Module.exports(new WebAssembly.Module(wasm))
   .map((entry) => entry.name)
@@ -41,5 +44,26 @@ const stamp = {
   exports,
 };
 
+// The typed artifact is a pair: the module and the glue that resolves it. Both
+// are stamped, because a stale glue against a new module is the one failure that
+// looks like a working page until the first call.
+try {
+  const bindings = readFileSync(BIND_WASM);
+  const glue = readFileSync(BIND_GLUE, "utf8");
+  const module = new WebAssembly.Module(bindings);
+  stamp.bindings = {
+    bytes: bindings.length,
+    sha256: createHash("sha256").update(bindings).digest("hex"),
+    glueBytes: glue.length,
+    imports: WebAssembly.Module.imports(module).map((entry) => entry.name).sort(),
+    exports: WebAssembly.Module.exports(module).map((entry) => entry.name).sort(),
+  };
+} catch {
+  stamp.bindings = null;
+}
+
 writeFileSync(STAMP, `${JSON.stringify(stamp, null, 2)}\n`);
-console.log(`stamped ${STAMP}: ${stamp.bytes} bytes, ${exports.length} exports, ${stamp.budgetKb} kB budget`);
+console.log(
+  `stamped ${STAMP}: raw ${stamp.bytes} bytes / ${exports.length} exports, ` +
+    `bindings ${stamp.bindings ? `${stamp.bindings.bytes} bytes` : "absent"}, ${stamp.budgetKb} kB budget`,
+);

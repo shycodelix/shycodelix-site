@@ -420,6 +420,105 @@ class WasmBackend {
   }
 }
 
+/* ---------- the bindings backend ---------- */
+
+/* The typed module: `wasm-bindgen --target web` output, served straight from
+   `public/`. The glue imports its own `.wasm` beside itself, so it is loaded as
+   a native module at runtime rather than bundled — a bundler that rewrote these
+   paths would break the pair. If anything about that fails, the raw ABI below
+   answers with the identical world. */
+const GLUE_URL = "/avante/pkg/avante_engine.js";
+const GLUE_WASM = "/avante/pkg/avante_engine_bg.wasm";
+
+class BindingsBackend {
+  constructor(instance) {
+    this.backend = "wasm";
+    this.bindings = true;
+    this.instance = instance;
+    this.heapKb = 0;
+  }
+
+  spawnTarget(x, y, z, r) {
+    return this.instance.spawn_target(x, y, z, r);
+  }
+
+  spawnBox(min, max) {
+    return this.instance.spawn_box(min.x, min.y, min.z, max.x, max.y, max.z);
+  }
+
+  moveTarget(id, x, y, z) {
+    return this.instance.move_target(id, x, y, z);
+  }
+
+  respawn() {
+    return this.instance.respawn();
+  }
+
+  setDriving(on) {
+    this.instance.set_driving(Boolean(on));
+  }
+
+  shift(up) {
+    return this.instance.shift(Boolean(up));
+  }
+
+  advance(dt, input = {}) {
+    const flags =
+      (input.fire ? 1 : 0) |
+      (input.jump ? 2 : 0) |
+      (input.auto_shift !== false ? 4 : 0) |
+      (input.handbrake ? 8 : 0);
+    return this.instance.advance(dt, input.forward || 0, input.right || 0, input.throttle || 0, input.brake || 0, input.steer || 0, flags);
+  }
+
+  state() {
+    // A typed return copies twenty floats; the raw backend reads a view instead.
+    const view = this.instance.state();
+    const out = {};
+    for (const [name, index] of Object.entries(STATE)) out[name] = view[index];
+    return out;
+  }
+
+  hit(t, dir) {
+    if (t < 0) return null;
+    const state = this.state();
+    return {
+      t,
+      id: this.instance.last_hit(),
+      target: this.instance.last_hit_target(),
+      point: { x: state.px + dir.x * t, y: state.py + dir.y * t, z: state.pz + dir.z * t },
+    };
+  }
+
+  fire(dir, max = 60) {
+    return this.hit(this.instance.fire(dir.x, dir.y, dir.z, max), dir);
+  }
+
+  query(dir, max = 60) {
+    return this.hit(this.instance.query(dir.x, dir.y, dir.z, max), dir);
+  }
+
+  cartridge() {
+    try {
+      return JSON.parse(this.instance.cartridge());
+    } catch {
+      return null;
+    }
+  }
+
+  free() {
+    try {
+      this.instance.free();
+    } catch {}
+  }
+}
+
+async function loadBindings(seed) {
+  const glue = await import(/* webpackIgnore: true */ "/avante/pkg/avante_engine.js");
+  await glue.default({ module_or_path: GLUE_WASM });
+  return new BindingsBackend(new glue.Avante(seed >>> 0));
+}
+
 /* ---------- the public runtime ---------- */
 
 /**
@@ -427,17 +526,29 @@ class WasmBackend {
  * error, because a game that cannot start is worse than a game on the mirror.
  */
 export async function createEngine({ seed = 0x5eed1234, tier = "high" } = {}) {
-  let backend;
+  let backend = null;
+
+  // Three rungs, best first: the typed wasm-bindgen module, the raw ABI module,
+  // then the JavaScript mirror. Each failure is a step down, not an error — a
+  // game that cannot start is worse than a game on the mirror.
   try {
-    if (typeof WebAssembly === "undefined") throw new Error("no wasm");
-    const response = await fetch(WASM_URL);
-    if (!response.ok) throw new Error(`wasm ${response.status}`);
-    const bytes = await response.arrayBuffer();
-    const instance = await WebAssembly.instantiate(bytes, {});
-    instance.exports.av_init(seed);
-    backend = new WasmBackend(instance);
+    backend = await loadBindings(seed);
   } catch {
-    backend = new Mirror(seed);
+    backend = null;
+  }
+
+  if (!backend) {
+    try {
+      if (typeof WebAssembly === "undefined") throw new Error("no wasm");
+      const response = await fetch(WASM_URL);
+      if (!response.ok) throw new Error(`wasm ${response.status}`);
+      const bytes = await response.arrayBuffer();
+      const instance = await WebAssembly.instantiate(bytes, {});
+      instance.exports.av_init(seed);
+      backend = new WasmBackend(instance);
+    } catch {
+      backend = new Mirror(seed);
+    }
   }
 
   let quality = TIERS[tier] ? tier : "high";
@@ -478,6 +589,8 @@ export async function createEngine({ seed = 0x5eed1234, tier = "high" } = {}) {
         backend.targets.length = 0;
         backend.boxes.length = 0;
       }
+      // A bindings instance owns Rust memory; the generated `free` hands it back.
+      if (backend && typeof backend.free === "function") backend.free();
       backend = null;
       accumulate = 0;
       lastNow = 0;
@@ -499,6 +612,7 @@ export async function createEngine({ seed = 0x5eed1234, tier = "high" } = {}) {
       ticks: backend ? backend.state().ticks : 0,
       heapKb: (backend && backend.heapKb) || 0,
       wasmKb: backend && backend.backend === "wasm" ? 62 : 0,
+      bindings: Boolean(backend && backend.bindings),
     }),
   };
 }

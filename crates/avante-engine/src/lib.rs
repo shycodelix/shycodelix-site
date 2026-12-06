@@ -12,6 +12,12 @@ pub mod vehicle;
 #[cfg(target_arch = "wasm32")]
 pub mod abi;
 
+/// The typed boundary. Compiled only when the `bindings` feature is on, because
+/// the raw module must stay free of imports so a browser can instantiate it
+/// without glue.
+#[cfg(all(target_arch = "wasm32", feature = "bindings"))]
+pub mod bindings;
+
 pub use ecs::{Allocator, BoxBody, Entity, Rng, Target};
 pub use physics::{ray_aabb, ray_sphere, step_body, Aabb, Ray, Sphere};
 pub use vehicle::{Vehicle, GEARS};

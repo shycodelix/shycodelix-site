@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createEngine, tierOptions } from "../lib/avante/engine";
+import { createAvante, tierOptions } from "../lib/avante/facade";
 
 /* ---------------------------------------------------------------------------
    AVANTE_STUDIO.EXE — the inspector.
@@ -36,7 +36,7 @@ export default function AvanteStudio({ open }) {
 
   useEffect(() => {
     let alive = true;
-    void createEngine({ tier, seed: 0x570d10 }).then((active) => {
+    void createAvante({ tier, seed: 0x570d10 }).then((active) => {
       if (!alive) return;
       engine.current = active;
       active.setDriving(false);
@@ -50,6 +50,10 @@ export default function AvanteStudio({ open }) {
     });
     return () => {
       alive = false;
+      // The studio is the surface most likely to be opened and closed while a
+      // scene is live, so it hands the world back every time.
+      engine.current?.dispose();
+      engine.current = null;
     };
   }, [tier, refresh]);
 
@@ -122,7 +126,9 @@ export default function AvanteStudio({ open }) {
         <span className="ava-led" aria-hidden="true" />
         <b>AVANTE_STUDIO.EXE</b>
         <span className="ava-sub">
-          {telemetry.backend === "wasm" ? "wasm backend" : telemetry.backend === "js" ? "js fallback backend" : "booting"}
+          {telemetry.backend === "wasm"
+            ? telemetry.bindings ? "wasm-bindgen backend" : "raw wasm backend"
+            : telemetry.backend === "js" ? "js fallback backend" : "booting"}
           {telemetry.backend ? ` · ${telemetry.ticks.toLocaleString()} ticks` : ""}
         </span>
       </div>
