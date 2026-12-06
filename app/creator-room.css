@@ -1501,3 +1501,16 @@
   height: 100%;
   background: var(--tang, #ff7a1a);
 }
+.rw-trial-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.rw-trial-clock {
+  font-family: var(--font-micro), monospace;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  color: #7cf0c0;
+  font-variant-numeric: tabular-nums;
+}
