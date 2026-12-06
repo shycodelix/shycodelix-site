@@ -15,7 +15,9 @@
     "./procgen": "./src/procgen.js",
     "./assets": "./src/assets.js",
     "./vehicles": "./src/vehicles.js",
-    "./contracts": "./src/contracts.js"
+    "./contracts": "./src/contracts.js",
+    "./web": "./src/web.js",
+    "./ui-rune": "./src/ui-rune.js"
   },
   "sideEffects": false,
   "scripts": {
