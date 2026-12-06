@@ -37,6 +37,10 @@ import {
   seedLabel,
   worldSeed,
   worldSummary,
+  ZONE_IDS,
+  ZONE_LABELS,
+  ZONE_STYLE,
+  districtSpawn,
   zoneAt,
 } from "../packages/avante-engine/src/procgen.js";
 import { ASSETS, assetById, assetsInZone, chunkProps, interactiveAssets, scatterProps, stations } from "../packages/avante-engine/src/assets.js";
@@ -436,7 +440,7 @@ test("every block sits inside its chunk and every zone is known", () => {
   for (let cx = -3; cx <= 3; cx += 1) {
     for (let cz = -3; cz <= 3; cz += 1) {
       const chunk = generateChunk({ seed, cx, cz });
-      assert.ok(["beach", "downtown", "port", "keys"].includes(chunk.zone));
+      assert.ok(ZONE_IDS.includes(chunk.zone), `${chunk.zone} is a district`);
       assert.equal(chunk.zone, zoneAt(seed, cx, cz));
       for (const block of chunk.blocks) {
         assert.ok(block.x >= cx * 16 && block.x + block.w <= cx * 16 + 16, `${block.x} ${block.w}`);
@@ -1164,4 +1168,43 @@ test("a save stores a reference car, and junk ids still cost only themselves", (
   assert.ok(repaired.owned.includes(REFERENCE_CARS[3].id));
   // The old default still loads untouched.
   assert.equal(sanitizeSave(null).vehicle, "coupe");
+});
+
+test("the hills are a district like any other, with a style of their own", () => {
+  for (const zone of ZONE_IDS) {
+    assert.ok(ZONE_LABELS[zone], `${zone} has a name`);
+    assert.ok(ZONE_STYLE[zone], `${zone} has a style`);
+    assert.ok(ZONE_STYLE[zone].kinds.length > 0);
+  }
+  assert.equal(ZONE_LABELS.hills, "Hillside Switchbacks");
+  // The quiet end of the map: fewer palms, fewer cars and fewer people than
+  // downtown, because a switchback road is the point of going there.
+  assert.ok(ZONE_STYLE.hills.traffic <= ZONE_STYLE.downtown.traffic);
+  assert.ok(ZONE_STYLE.hills.peds <= ZONE_STYLE.downtown.peds);
+  assert.ok(ZONE_STYLE.hills.palms < ZONE_STYLE.beach.palms, "fewer palms than the beachfront");
+});
+
+test("every district can be found within a few rings of the middle", () => {
+  const seed = worldSeed("bayshore");
+  const found = new Set();
+  for (let cz = -6; cz <= 6; cz += 1) {
+    for (let cx = -6; cx <= 6; cx += 1) found.add(zoneAt(seed, cx, cz));
+  }
+  for (const zone of ZONE_IDS) assert.ok(found.has(zone), `${zone} exists in a 13×13 sweep`);
+});
+
+test("a district spawn is deterministic, inside its own district, and centred", () => {
+  for (const preset of Object.values(WORLD_PRESETS)) {
+    for (const district of ZONE_IDS) {
+      const spawn = districtSpawn(preset.seed, district);
+      assert.ok(spawn, `${district} has a spawn in ${preset.label}`);
+      assert.equal(spawn.district, district);
+      assert.equal(spawn.zone, zoneAt(preset.seed, spawn.cx, spawn.cz));
+      assert.equal(spawn.x, spawn.cx * CHUNK_SIZE + CHUNK_SIZE / 2);
+      assert.equal(spawn.z, spawn.cz * CHUNK_SIZE + CHUNK_SIZE / 2);
+      assert.deepEqual(districtSpawn(preset.seed, district), spawn, "same seed, same spawn");
+    }
+  }
+  assert.equal(districtSpawn(worldSeed("bayshore"), "atlantis"), null, "an unknown district is not invented");
+  assert.equal(districtSpawn(worldSeed("bayshore"), "hills", { reach: 0 }), null, "a search finds only what it looks at");
 });
