@@ -671,8 +671,14 @@ export default function RoomWalk() {
       patch.contracts = { ...state.contract };
     }
     patchSaveRef.current(patch);
-    say("Time trial restarted: the lane is clean and the clock is at zero.");
-  }, [say]);
+    // `say` is declared further down the component, and a dependency array is
+    // evaluated during render: depending on it here put the whole room in a
+    // temporal dead zone at boot. The note below is the same message without
+    // the ordering hazard.
+    setNote("Time trial restarted: the lane is clean and the clock is at zero.");
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(""), 3600);
+  }, []);
 
   const resetAll = useCallback(() => {
     const cleared = resetWorldSave();
