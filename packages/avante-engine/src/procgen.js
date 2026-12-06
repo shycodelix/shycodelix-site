@@ -55,6 +55,32 @@ export function worldSeed(value) {
   return hash >>> 0;
 }
 
+/**
+ * The chunks around a world position, for streaming. `radius` is world units, so
+ * a caller can ask for "what is within 40 units of the car" without knowing the
+ * chunk grid; the result is deterministic for a given position and radius.
+ */
+export function generateNear({ seed = 0, x = 0, z = 0, radius = CHUNK_SIZE } = {}) {
+  const key = worldSeed(seed);
+  const cx = Math.floor(x / CHUNK_SIZE);
+  const cz = Math.floor(z / CHUNK_SIZE);
+  const reach = Math.max(1, Math.ceil(radius / CHUNK_SIZE));
+  const out = [];
+  for (let dz = -reach; dz <= reach; dz += 1) {
+    for (let dx = -reach; dx <= reach; dx += 1) {
+      const chunk = generateChunk({ seed: key, cx: cx + dx, cz: cz + dz });
+      // Distance to the nearest point of the chunk, so a chunk clipped by the
+      // circle is still included rather than dropped for its centre.
+      const left = chunk.cx * CHUNK_SIZE;
+      const top = chunk.cz * CHUNK_SIZE;
+      const nx = Math.max(left, Math.min(x, left + CHUNK_SIZE));
+      const nz = Math.max(top, Math.min(z, top + CHUNK_SIZE));
+      if (Math.hypot(nx - x, nz - z) <= radius) out.push(chunk);
+    }
+  }
+  return out;
+}
+
 /** The name a seed answers to in the UI: a preset label or the decimal number. */
 export function seedLabel(value) {
   const key = String(value ?? "").trim().toLowerCase();

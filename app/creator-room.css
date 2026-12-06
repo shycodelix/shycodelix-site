@@ -1475,3 +1475,15 @@
 }
 .rw-photo-reel[aria-pressed="true"] { background: #38e1ff; }
 @media (prefers-reduced-motion: reduce) { .rw-mission-bar i { transition: none; } }
+
+.ow-contracts .ow-contract-state {
+  margin-left: 0.4rem;
+  font-family: var(--font-micro, monospace);
+  font-style: normal;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.ow-contracts li[aria-current="step"] .ow-contract-state { opacity: 1; color: var(--tang, #ff7a1a); }
+.ow-contracts li[data-done="true"] .ow-contract-state { color: #7cf0c0; }

@@ -20,8 +20,10 @@ import {
 } from "../lib/openworld/missions.js";
 import {
   WORLD_PRESETS,
+  CHUNK_SIZE,
   generateAround,
   generateChunk,
+  generateNear,
   mulberry32,
   seedLabel,
   worldSeed,
@@ -592,4 +594,31 @@ test("a hand-edited save falls back per field and never breaks the world", () =>
   assert.deepEqual(safe.landmarks, ["helipad"]);
   assert.match(saveSummary(safe), /^\$/);
   assert.doesNotThrow(() => writeWorldSave(DEFAULT_SAVE, { getItem: () => null, setItem: () => { throw new Error("quota"); }, removeItem: () => {} }));
+});
+
+test("generateNear streams only the chunks the radius touches", () => {
+  // At the origin a radius of 8 reaches the four chunks that meet there and no
+  // others; the streaming caller asks in world units, not chunk counts.
+  const near = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 8 });
+  assert.equal(near.length, 4);
+  const wide = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 });
+  assert.ok(wide.length > near.length);
+  for (const chunk of wide) {
+    const left = chunk.cx * CHUNK_SIZE;
+    const top = chunk.cz * CHUNK_SIZE;
+    const nx = Math.max(left, Math.min(0, left + CHUNK_SIZE));
+    const nz = Math.max(top, Math.min(0, top + CHUNK_SIZE));
+    assert.ok(Math.hypot(nx, nz) <= 40, `chunk (${chunk.cx},${chunk.cz}) is outside the radius`);
+  }
+  assert.deepEqual(generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 }), wide);
+});
+
+test("a save from before versions existed is migrated, not reset", () => {
+  const legacy = { ...DEFAULT_SAVE, cash: 420 };
+  delete legacy.version;
+  const safe = sanitizeSave(legacy);
+  assert.equal(safe.version, 1);
+  assert.equal(safe.cash, 420);
+  assert.equal(sanitizeSave(null).version, 1);
+  assert.equal(SaveSchema.safeParse(DEFAULT_SAVE).success, true);
 });

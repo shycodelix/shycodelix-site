@@ -373,7 +373,7 @@ export default function PauseMenu({
                   </p>
 
                   <h3 className="ow-subhead">Street contracts</h3>
-                  <ul className="ow-contracts">
+                  <ul className="ow-contracts" role="list" aria-label="Street contracts">
                     {CONTRACTS.map((contract) => {
                       const active = activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).id === contract.id;
                       const done = (status.save?.contracts?.done || []).includes(contract.id);
@@ -381,6 +381,7 @@ export default function PauseMenu({
                       return (
                         <li key={contract.id} aria-current={active ? "step" : undefined} data-done={done ? "true" : undefined}>
                           <b>{contract.label}</b>
+                          <i className="ow-contract-state">{done ? "cleared" : active ? "active" : "locked"}</i>
                           <span>{progress}/{contract.target} {contract.unit} · ${contract.reward} · +{contract.rep} rep</span>
                           <em>{contract.blurb}</em>
                         </li>

@@ -167,7 +167,7 @@ Where it is used:
 The city around the penthouse is generated, seeded and deterministic, in both
 languages:
 
-- `packages/avante-engine/src/procgen.js` — `worldSeed` (preset, decimal or any
+- `packages/avante-engine/src/procgen.js` — `worldSeed`, `generateNear` (the chunks inside a world-space radius, the streaming entry point), (preset, decimal or any
   word), `mulberry32`, `chunkHash`, `generateChunk`, `generateAround`,
   `worldSummary`. A 16×16-cell chunk is a pure function of `(seed, cx, cz)`:
   blocks with footprints and heights, palm scatter, traffic lanes and

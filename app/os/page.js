@@ -4,7 +4,7 @@ import "../creator-room.css";
 export const metadata = {
   title: "Avante Open World",
   description:
-    "Avante Open World: walk the shy district — a penthouse studio, a coastal boulevard and a neon city block — on the Avante Engine, with a coupe, a radio, a stunt ramp and the creator's desk inside.",
+    "Avante Open World: walk the shy district — a penthouse studio, a coastal boulevard and a neon city block — on the Avante Engine, with four seeded procedural districts around you, street contracts, heat, and a save that remembers the seed.",
   alternates: { canonical: "/os" },
   openGraph: {
     title: "Avante Open World — shy district",

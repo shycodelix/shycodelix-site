@@ -77,6 +77,21 @@ for (const prop of props) {
   }
 }
 
+// Every interactive prop must have a branch in `act`, and every prop without one
+// must at least have lines to say. A label with neither is a dead control with a
+// nice sprite.
+const handled = new Set([...source.matchAll(/prop\.action === "([a-z]+)"/g)].map((match) => match[1]));
+// Actions the world answers without `act`: the ramp launches when it is driven
+// over, so asking for [E] on it would be the wrong control.
+const physical = new Set(["ramp"]);
+const entries = [...propsBlock[1].matchAll(/\{[^\n]*id:\s*"([a-z]+)"[^\n]*\}/g)].map((match) => match[0]);
+for (const entry of entries) {
+  const id = entry.match(/id:\s*"([a-z]+)"/)[1];
+  const action = entry.match(/action:\s*"([a-z]+)"/)?.[1];
+  if (action && !handled.has(action) && !physical.has(action)) problems.push(`${id} offers "${action}" but act() has no branch for it`);
+  if (!action && !/lines:/.test(entry)) problems.push(`${id} is decorative: no action and no lines`);
+}
+
 if (problems.length) {
   console.error(`check:room — ${problems.length} unreachable prop${problems.length === 1 ? "" : "s"}:`);
   for (const problem of problems) console.error(`  ✖ ${problem}`);
