@@ -534,7 +534,14 @@ export default function RoomWalk() {
     window.__avante = () => {
       const state = world.current;
       return {
-        car: { active: state.car.active, x: state.car.x, z: state.car.y, dir: state.car.dir },
+        player: { x: state.x, z: state.y, dir: state.dir },
+        car: {
+          active: state.car.active,
+          x: state.car.x,
+          z: state.car.y,
+          dir: state.car.dir,
+          speed: engineRef.current?.state().speed || 0,
+        },
         gates: [...(state.gates || [])],
         trial: { seed: state.trial?.seed || "", seconds: state.trialSeconds || 0 },
         contract: {
