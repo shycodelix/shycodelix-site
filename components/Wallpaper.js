@@ -97,6 +97,15 @@ function Sun({ x, y, fill, cut, stripes }) {
 }
 
 export default function Wallpaper({ night = false, variant = "bliss", innerRef }) {
+  // Aurora is the glass shell's wallpaper and it is not a scene: no SVG, no
+  // upscaled pixels, just the gradient in `app/pixel-os.css`. It still renders a
+  // `.wall` element so the pointer-sway and the double-click-to-show-desktop
+  // handlers keep working, which is why it is an early return and not a special
+  // case inside the SVG below.
+  if (variant === "aurora") {
+    return <div className="wall night aurora" ref={innerRef} aria-hidden="true" />;
+  }
+
   const c = variant === "midnight" ? MIDNIGHT : variant === "grid" ? GRID : night ? NIGHT : DAY;
   const dark = variant !== "bliss" || night;
 

@@ -3571,3 +3571,112 @@ html.has-cursor .px-cursor { display: none !important; }
   .desk[data-shell="glass"] .win,
   .desk[data-shell="glass"] .ico { animation: none; transition: none; }
 }
+
+/* ==========================================================================
+   GLASS, SECOND PASS: the details a shell is judged on
+   ========================================================================== */
+
+/* ---------- Traffic lights: a dot you can hit ----------
+   The dots are 12 px, which is the size the real ones are and half the size a
+   pointer target is allowed to be. The button keeps its painted size and grows
+   an invisible 24 px circle around itself, so the row does not get heavier. */
+.desk[data-shell="glass"] .wbtns button {
+  position: relative;
+  color: transparent;
+}
+.desk[data-shell="glass"] .wbtns button::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+/* The old rule lit every glyph when the pointer entered the row; macOS lights
+   the one under the pointer only, so the row reads as three controls and not
+   as a strip of symbols. */
+.desk[data-shell="glass"] .wbtns:hover button,
+.desk[data-shell="glass"] .wbtns button:hover,
+.desk[data-shell="glass"] .wbtns button:focus-visible { color: rgba(0, 0, 0, 0.55); }
+.desk[data-shell="glass"] .wbtns:hover button:not(:hover):not(:focus-visible) { color: transparent; }
+
+/* ---------- The dock: a running window is a dot, not a slab ---------- */
+.desk[data-shell="glass"] .tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+.desk[data-shell="glass"] .tabs button[aria-current="true"] {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.desk[data-shell="glass"] .tabs button[aria-current="true"]::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: #6fb6ff;
+  box-shadow: 0 0 6px rgba(111, 182, 255, 0.8);
+}
+
+/* ---------- The dock's own contrast ----------
+   `rgba(18,21,28,0.5)` over the sky composited to rgb(70,92,118) and white text
+   measured 3.9:1 — under AA for the 11 px labels it carries. At 0.68 the same
+   text measures 6.6:1 over the same sky and 9.4:1 over the hills. */
+.desk[data-shell="glass"] .task {
+  background: rgba(14, 17, 23, 0.68);
+}
+.desk[data-shell="glass"] .tray a,
+.desk[data-shell="glass"] .tray button,
+.desk[data-shell="glass"] .tray span {
+  color: rgba(255, 255, 255, 0.94);
+}
+
+/* ---------- One blur per surface ----------
+   The frame samples the wallpaper; a body inside it sampling it again is a
+   second full-screen pass for a surface nobody reads through. `check:export`
+   counts `backdrop-filter` declarations so a nested one cannot land quietly. */
+.desk[data-shell="glass"] .win .win,
+.desk[data-shell="glass"] .win .wbody {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ---------- The two written shapes inside a window ---------- */
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .flag {
+  border: 0;
+  border-left: 3px solid #0a63d6;
+  border-radius: 6px;
+  background: rgba(10, 99, 214, 0.08);
+  box-shadow: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 0.45rem 0.6rem;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .lab {
+  color: #6a7280;
+  font-family: inherit;
+  font-size: 0.74rem;
+  letter-spacing: -0.01em;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(.chip, .chips a, .chips span, .btn):focus-visible {
+  outline: 2px solid #0a63d6;
+  outline-offset: 2px;
+}
+
+/* ---------- The aurora wallpaper ----------
+   The glass shell's default backdrop: four gradients, no SVG, no image. It is
+   deliberately quiet at the edges, because a dock and a menubar sit on it. */
+.wall.aurora {
+  background:
+    radial-gradient(120% 90% at 16% 8%, rgba(120, 180, 255, 0.5), transparent 55%),
+    radial-gradient(95% 80% at 84% 16%, rgba(178, 138, 255, 0.42), transparent 62%),
+    radial-gradient(120% 110% at 50% 118%, rgba(16, 34, 70, 0.92), transparent 72%),
+    linear-gradient(162deg, #0b1226 0%, #16203a 46%, #26304f 100%);
+}
+.wall.aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 50% at 50% 100%, rgba(0, 0, 0, 0.35), transparent 70%);
+  pointer-events: none;
+}

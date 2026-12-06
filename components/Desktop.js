@@ -164,8 +164,12 @@ const LAYOUT_KEY = "shycodelix.desktop";
 
 // Three pixel scenes, chosen from the taskbar. The first one is the 2001 hills,
 // so an existing desktop looks like it did before the switch existed.
-const WALLPAPERS = ["bliss", "grid", "midnight"];
-const WALLPAPER_LABEL = { bliss: "Wall: hills", grid: "Wall: grid", midnight: "Wall: night" };
+// `aurora` is the one wallpaper that is not a pixel scene: the glass shell is a
+// frosted surface, and a frosted surface over eight-bit hills shows every seam.
+// It is a CSS gradient, painted by `Wallpaper.js` without the SVG the other
+// three draw, and it is the default on a first visit to the glass desk.
+const WALLPAPERS = ["aurora", "bliss", "grid", "midnight"];
+const WALLPAPER_LABEL = { aurora: "Wall: aurora", bliss: "Wall: hills", grid: "Wall: grid", midnight: "Wall: night" };
 
 // The scanlines have three settings rather than two: off, the readable one, and
 // the one that is a joke at the expense of the text.
@@ -336,7 +340,14 @@ export default function Desktop() {
   // The three folders are one chunk each, warmed when the browser is otherwise
   // idle: a visitor who never hovers an icon still gets the folder they are most
   // likely to open, and the desk's first paint is not held for it.
-  useEffect(() => preloadIdle(["desk:bodies", "tools", "games", "memes"]), []);
+  // The idle warm covers the folders a visit is most likely to open, and now
+  // the six windows that cost the most to fetch: the AI desk, the stream kit,
+  // the photo folder, the two cabinets and the studio. They are named here by
+  // measured weight (`check:export` prints the lazy chunks), not by guesswork.
+  useEffect(
+    () => preloadIdle(["desk:bodies", "tools", "games", "memes", "freemilk", "kit", "photos", "wmmtd", "clash", "studio"]),
+    []
+  );
   const [wins, setWins] = useState([]);
   const [startOpen, setStartOpen] = useState(false);
   // The Start menu's search: typed, filtered, and cleared when the menu closes.
@@ -441,6 +452,9 @@ export default function Desktop() {
     try {
       const stored = localStorage.getItem("shycodelix.wallpaper");
       if (WALLPAPERS.includes(stored)) setWallpaper(stored);
+      // Nobody has chosen yet: the glass shell opens on aurora, the 8-bit one
+      // on the hills it shipped with. A choice, once made, beats both.
+      else if (localStorage.getItem(SHELL_KEY) !== "classic") setWallpaper("aurora");
       const crtStored = localStorage.getItem("shycodelix.crt");
       if (CRTS.includes(crtStored)) setCrt(crtStored);
       const typeStored = localStorage.getItem("shycodelix.type");
@@ -873,6 +887,23 @@ export default function Desktop() {
         e.preventDefault();
         beep(600);
         activate(target.id);
+      }
+      // Cmd/Ctrl+M minimises the focused window, the chord the modern shell's
+      // visitors already have in their fingers. It deliberately stops there:
+      // Cmd/Ctrl+W closes the browser's tab and Cmd/Ctrl+Q quits the browser on
+      // macOS, and a shell that steals either is a shell that loses a visitor's
+      // work. Closing stays on Ctrl+F4, which no browser claims.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !editing && e.key.toLowerCase() === "m") {
+        const focused = document.activeElement && document.activeElement.closest(".win");
+        const winId = focused ? focused.getAttribute("data-win") : null;
+        const top = winsRef.current.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0];
+        const id = winId || top?.id;
+        if (!id) return;
+        e.preventDefault();
+        beep(392);
+        setWins((list) => list.map((w) => (w.id === id ? { ...w, min: true } : w)));
+        setTimeout(() => setWins((list) => list.map((w) => (w.id === id ? { ...w, hid: true, min: false } : w))), 120);
+        return;
       }
       // Ctrl+F4 closes the focused window, the way it closed an MDI child. It is
       // Ctrl+F4 and not Ctrl+W because every browser keeps Ctrl+W for its own
