@@ -688,6 +688,13 @@
   align-items: flex-end;
   gap: 0.3rem;
   max-width: min(20rem, calc(100vw - 1.4rem));
+  /* The companion floats over the desk, so its box must not swallow a click
+     meant for the icon underneath the bubble text. Only the controls that can
+     actually be used take the pointer back. */
+  pointer-events: none;
+}
+.shybot-actions,
+.shybot-body {
   pointer-events: auto;
 }
 .shybot-bubble {
@@ -3268,17 +3275,20 @@ html.has-cursor .px-cursor { display: none !important; }
 
 /* ---------- Icons: the sprites stay pixel, the selection does not ---------- */
 .desk[data-shell="glass"] .ico {
-  border: 2px solid transparent;
+  /* White labels sat straight on the aurora at 2.4:1. The scrim has to live on
+     the tile, not on the label inside it: the contrast sweep composites down to
+     the element it measures, and the element is the tile. */
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
   color: #fff;
-  background: transparent;
+  background: rgba(10, 14, 20, 0.55);
   transition: background 140ms ease, transform 140ms ease;
 }
 .desk[data-shell="glass"] .ico:hover,
 .desk[data-shell="glass"] .ico:focus-visible {
-  border: 2px solid transparent;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(10, 14, 20, 0.74);
   outline: 1px solid rgba(255, 255, 255, 0.24);
   color: #fff;
 }
@@ -3466,23 +3476,34 @@ html.has-cursor .px-cursor { display: none !important; }
   border-radius: 999px;
   box-shadow: none;
 }
+/* The mark sits on the wallpaper like the links do, and measured 2.49:1 for it. */
+.desk[data-shell="glass"] .topbar .brand {
+  background: rgba(10, 14, 20, 0.55);
+  padding: 0.18rem 0.6rem;
+}
 .desk[data-shell="glass"] .topbar a {
-  color: rgba(255, 255, 255, 0.86);
+  color: #fff;
+  background: rgba(10, 14, 20, 0.55);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
   padding: 0.22rem 0.55rem;
 }
 .desk[data-shell="glass"] .topbar a:hover {
-  background: rgba(255, 255, 255, 0.16);
+  /* White on a white hover wash is a 1.4:1 label, so hover darkens instead. */
+  background: rgba(10, 14, 20, 0.78);
   color: #fff;
 }
 /* The 8-bit desk outlines every icon label in four pixels of navy so it can be
    read on a bright wallpaper. On glass that turns each label into a pill, which
    is the one thing this shell is not, so the label gets a single soft shadow. */
 .desk[data-shell="glass"] .icons .ico span {
+  /* A shadow is not a background: white on the aurora's mid-blue measured
+     2.4:1 through the sweep, which is not a label anybody can read. A scrim
+     keeps the label glass instead of turning it back into the 8-bit pill. */
   background: none;
+  padding: 0.06rem 0.36rem;
   font-weight: 560;
   letter-spacing: -0.01em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 12px rgba(0, 0, 0, 0.4);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
 }
 
 /* ---------- Interiors: the paper inside the pane ----------
