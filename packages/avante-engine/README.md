@@ -19,7 +19,7 @@ site: no copy, no framework, no `next/*`, no personal lore.
 ## Use
 
 ```js
-import { createAvante } from "@shy/avante-engine-sdk";
+import { createAvante } from "@shy/avante-engine";
 
 const engine = await createAvante({ seed: 0x4a17 });
 engine.spawnTarget(0, 1.5, -8, 0.45);
@@ -73,7 +73,8 @@ Memory rules, briefly:
 
 ## Extraction checklist (to a standalone proprietary repo)
 
-1. Copy `crates/avante-engine/` and this package (`packages/avante-engine-sdk/`).
+1. Copy `crates/avante-engine/` and this package (`packages/avante-engine/`).
+   `EXTRACTION.md` is the full list, and `scripts/export.mjs` performs it.
 2. Move the built modules to whatever the new host serves, and change three
    constants in `src/engine.js`: `WASM_URL`, `GLUE_URL` and `GLUE_WASM`.
    Nothing else in the SDK knows a URL.

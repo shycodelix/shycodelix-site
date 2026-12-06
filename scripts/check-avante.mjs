@@ -14,8 +14,8 @@ const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
 const BIND_WASM = "public/avante/pkg/avante_engine_bg.wasm";
 const BIND_GLUE = "public/avante/pkg/avante_engine.js";
-const SDK = "packages/avante-engine-sdk/src/engine.js";
-const FACADE = "packages/avante-engine-sdk/src/facade.js";
+const SDK = "packages/avante-engine/src/engine.js";
+const FACADE = "packages/avante-engine/src/facade.js";
 const SHIM = "lib/avante/engine.js";
 
 const SOURCES = [

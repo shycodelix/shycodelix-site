@@ -82,7 +82,7 @@ export default function Page() {
           </Link>
           <div className="cs-foot-links">
             <Link href="/">Reader mode</Link>
-            <Link href="/os">Creator room</Link>
+            <Link href="/os">Open world</Link>
             <Link href="/links">Links</Link>
             <a href="/feed.xml">RSS feed</a>
           </div>

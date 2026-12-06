@@ -524,7 +524,7 @@ export default function Desktop() {
     for (const id of TOOL_IDS) add(id, "Tool", "window");
     for (const id of ICON_IDS) add(id, "Window", "window");
     for (const id of START_ONLY) add(id, "System", "window");
-    items.push({ key: "scene-room", group: "District", label: "Creator room · walk the district", hint: "?mode=room", run: () => router.push("/os/?mode=room") });
+    items.push({ key: "scene-room", group: "District", label: "Avante Open World · walk the district", hint: "?mode=room", run: () => router.push("/os/?mode=room") });
     items.push({ key: "scene-reader", group: "Site", label: "Reader mode", hint: "/", run: () => router.push("/") });
     items.push({ key: "scene-avante", group: "Avante", label: "Avante Engine case study", hint: "/work/avante", run: () => router.push("/work/avante/") });
     // An id can appear in more than one list; the palette should show it once.

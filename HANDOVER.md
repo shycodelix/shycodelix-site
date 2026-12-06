@@ -21,7 +21,7 @@ The prose below is the history; this is the current state, so a handover does no
 
 - Repository: `shycodelix-site`, branch `main`, remote `origin` = `https://github.com/shycodelix/shycodelix-site`.
 - **The room is a game now, and the desktop cannot be crashed from inside.**
-  `components/RoomWalk.js` walks a furnished PS1 studio: thirteen props that
+  `components/RoomWalk.js` walks Avante Open World: a furnished studio: thirteen props that
   answer [E], a roaming ShyBot, a telemetry badge with a real FPS reading, a
   live mini-map canvas, a jitter toggle, dual touch sticks with a dead zone,
   and a typewriter dialogue box with a speaker line and voice blips behind the

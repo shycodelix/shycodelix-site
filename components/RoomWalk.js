@@ -6,12 +6,18 @@ import { createEngine } from "./Chiptune";
 import { createAvante } from "../lib/avante/facade";
 import { TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
+import PauseMenu from "./openworld/PauseMenu";
+import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "../lib/openworld/settings";
 
 /* ---------------------------------------------------------------------------
-   RoomWalk — the lab as a first-person PS1 room.
+   RoomWalk — Avante Open World, walked in first person.
 
    A canvas raycaster at 320×200, nearest-neighbour upscaled: the technique the
    era actually used, with no 3D dependency and no bundle the reader pays for.
+   The district now opens on the modern pipeline — golden-hour-to-midnight
+   gradients, horizon haze, wet-asphalt reflection, bloom, headlights — and the
+   PS1 look it grew up with is a switch in the pause menu's settings window
+   rather than the only thing it can do.
    The room is furnished the way a creator studio is: a dev desk with a glowing
    rig, a media corner with the TV and the arcade cabinet, a wall of trophies
    and posters, a monstera in the corner, and ShyBot wandering the floor.
@@ -20,10 +26,9 @@ import { unlock } from "./achievementStore";
    reached by walking to the monitor and booting the OS.
    --------------------------------------------------------------------------- */
 
-// One wall is a window onto the street at night: type "2".
-// One wall is a window onto the street at night: type "2". The south wall has a
-// doorway where the penthouse opens onto the block: type "3" is a tower facade,
-// so the street is bounded by buildings instead of an invisible edge.
+// One wall is a window onto the street at night: type "2". The south wall has
+// a doorway where the penthouse opens onto the block: type "3" is a tower
+// facade, so the street is bounded by buildings instead of an invisible edge.
 const MAP = [
   "1111122111111111",
   "1000000000000001",
@@ -93,6 +98,19 @@ okwwwwko
 okwkkwko
 okwwwwko
 oooooooo`,
+  ramp: `....oo....
+...oooo...
+..oooooo..
+.oooooooo.
+oooooooooo
+kkkkkkkkkk`,
+  kiosk: `oooooooo
+oYYYYYYo
+oYkkkkYo
+oYkwwkYo
+oYkkkkYo
+oYYYYYYo
+oooooooo`,
 
 };
 
@@ -124,6 +142,8 @@ const PROPS = [
     "Forty years of sodium, then someone swapped me for LED and called it progress.",
   ] },
   { id: "sign", x: 12.0, y: 8.8, label: "BOOT WMMTD_XYZ.EXE", action: "wmmtd", art: ART.sign },
+  { id: "ramp", x: 6.5, y: 9.5, label: "STUNT RAMP · HIT IT AT SPEED", action: "ramp", art: ART.ramp },
+  { id: "kiosk", x: 10.4, y: 8.4, label: "STREET KIOSK · BOOT AVANTE_ARENA", action: "arena", art: ART.kiosk },
   { id: "chair", x: 4.8, y: 5.0, label: "THE BEANBAG", art: ART.chair, speaker: "THE BEANBAG", lines: [
     "Occupied for eleven hours a day. The other five it is rehearsing.",
     "The beanbag takes the weight of a person who is not sitting in it. It is very good at that.",
@@ -156,6 +176,7 @@ const PROPS = [
 // Found once, not once per step: the coupe is the only prop the frame loop
 // moves, and `find` over twenty entries twenty times a second is a tax.
 const CAR_PROP = PROPS.find((prop) => prop.id === "coupe");
+const RAMP_PROP = PROPS.find((prop) => prop.id === "ramp");
 
 const W = 320;
 const H = 200;
@@ -184,7 +205,37 @@ const BLIPS = {
   coupe: "#ffd76a",
   mug: "#ff4d6d",
   door: "#8b93a7",
+  ramp: "#ffb347",
+  kiosk: "#39d353",
 };
+
+// The two protagonists. Same street, different framing: the lead is the quiet
+// one with the lower camera, the crew unit is taller, faster, green and louder.
+const PERSONAS = [
+  { id: "shy", name: "SHY", role: "lead", accent: "#ffd76a", speed: 2.1, eye: 0 },
+  { id: "crew", name: "CREW · SHYBOT", role: "companion", accent: "#39d353", speed: 2.45, eye: 5 },
+];
+
+// The quick-action wheel: five things a visitor reaches for with one thumb.
+const TOOLS = [
+  { id: "phone", label: "PHONE", hint: "call the crew" },
+  { id: "camera", label: "CAMERA", hint: "photo mode" },
+  { id: "boost", label: "DRIFT BOOST", hint: "hype the street" },
+  { id: "horn", label: "HORN", hint: "beep the block" },
+  { id: "radio", label: "RADIO", hint: "next station" },
+];
+
+// Four skies and four floors, because the district is on a clock and the light
+// is the cheapest way to make one street feel like four places. `modern` uses
+// these directly; `psx` quantises the same palette in `draw`.
+const LIGHT = {
+  DAWN: { sky: ["#12233d", "#4a5a7a", "#c9a27a"], floor: ["#26313f", "#161d27", "#0a0d12"], neon: "rgba(255,180,120,0.12)", haze: 0.26 },
+  DAY: { sky: ["#1b3f6b", "#5f8fbf", "#cfe4f2"], floor: ["#3a4653", "#232c36", "#11161c"], neon: "rgba(255,255,255,0.05)", haze: 0.18 },
+  DUSK: { sky: ["#2a1730", "#8a3f52", "#ff9a5a"], floor: ["#3a2430", "#1d1622", "#0b0810"], neon: "rgba(255,122,26,0.2)", haze: 0.3 },
+  NIGHT: { sky: ["#05070f", "#0a1020", "#16233d"], floor: ["#1a2333", "#101722", "#070a10"], neon: "rgba(56,225,255,0.14)", haze: 0.32 },
+};
+
+const INSIDE = { sky: ["#080b14", "#131024", "#241a2e"], floor: ["#2a1f1a", "#1b1618", "#0d0c12"] };
 
 const tone = (hex, shade) => {
   const at = (i) => Math.round(Number.parseInt(hex.slice(i, i + 2), 16) * shade);
@@ -211,7 +262,15 @@ export default function RoomWalk() {
     // The district layer: a quality tier, a hype meter, a station, and a car
     // that the engine owns the gearbox of.
     quality: "high", hype: 14, seen: {}, radio: 0,
-    car: { active: false, x: 8.4, y: 9.3, dir: -Math.PI / 2 },
+    car: { active: false, x: 8.4, y: 9.3, dir: -Math.PI / 2, camera: 0 },
+    // The open-world layer: a pause that stops the sim, a photo frame that
+    // stops it without hiding the HUD, two protagonists, five tools, and the
+    // numbers the pause menu reads back.
+    paused: false, photo: false, persona: 0, tool: 0, wheel: false,
+    lights: true, tone: 0, drift: 0, driftBest: 0, topSpeed: 0, rampProp: RAMP_PROP,
+    reflections: true, fog: true, bloom: true, rain: false, frameCap: 20,
+    sensitivity: 1, volume: 0.6, phase: "NIGHT",
+    personaAt: [{ x: 8, y: 6.5, dir: -Math.PI / 2 }, null],
   });
   const engineRef = useRef(null);
   const vehicleRef = useRef(null);
@@ -234,6 +293,17 @@ export default function RoomWalk() {
   const [stream, setStream] = useState(false);
   const [crouch, setCrouch] = useState(false);
   const [fps, setFps] = useState(20);
+  // Pause, settings, the wheel, the two protagonists and the photo frame.
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [paused, setPaused] = useState(false);
+  const [persona, setPersona] = useState(0);
+  const [tool, setTool] = useState(0);
+  const [wheel, setWheel] = useState(false);
+  const [photo, setPhoto] = useState(false);
+  const [lights, setLights] = useState(true);
+  const [drift, setDrift] = useState({ live: 0, best: 0 });
+  const [place, setPlace] = useState("PENTHOUSE STUDIO");
+  const [backend, setBackend] = useState("js");
   // The one thing the HUD reports that the room does not need React for.
   const frames = useRef({ count: 0, since: 0 });
 
@@ -249,10 +319,13 @@ export default function RoomWalk() {
     if (!world.current.sound) return;
     if (!audio.current) audio.current = createEngine(0.2);
     if (!audio.current) return;
+    // Volume is a multiplier on each voice rather than a master gain node, so
+    // one slider moves everything without re-creating the engine.
+    const level = 0.35 + (world.current.volume ?? 0.6);
     if (kind === "step") {
-      audio.current.tone({ freq: 105, to: 62, type: "triangle", dur: 0.075, gain: 0.12 });
+      audio.current.tone({ freq: 105, to: 62, type: "triangle", dur: 0.075, gain: 0.12 * level });
     } else if (kind === "blip") {
-      audio.current.tone({ freq: 620, to: 700, type: "square", dur: 0.03, gain: 0.03 });
+      audio.current.tone({ freq: 620, to: 700, type: "square", dur: 0.03, gain: 0.03 * level });
     } else {
       audio.current.sfx(kind === "coin" ? "coin" : "click");
     }
@@ -265,11 +338,13 @@ export default function RoomWalk() {
 
   useEffect(() => {
     const query = window.matchMedia("(pointer: coarse), (max-width: 48rem)");
-    const sync = () => setTouchUi(query.matches);
+    // The setting can force the sticks on a desktop; it can never take them
+    // away from a touch device.
+    const sync = () => setTouchUi(query.matches || Boolean(settings.touch));
     sync();
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
-  }, []);
+  }, [settings.touch]);
 
   useEffect(() => {
     const sync = () => {
@@ -283,21 +358,33 @@ export default function RoomWalk() {
     return () => window.removeEventListener("storage", sync);
   }, []);
 
+  // The settings are the source of truth for look, tier, sound, radio, motion
+  // and the frame cap. They load once, then a sync effect pushes them into the
+  // world ref the low-level loops read, so no setting needs the hot path to
+  // re-render.
   useEffect(() => {
-    let fx = null;
-    let bob = null;
+    const stored = readSettings();
+    settingsRef.current = stored;
+    setSettings(stored);
+    world.current.quality = stored.quality;
+    setQuality(stored.quality);
+    world.current.psx = stored.look === "psx";
+    world.current.bobOn = stored.motion;
+    world.current.sound = stored.sound;
+    world.current.radio = stored.station;
+    world.current.frameCap = stored.frameCap;
+    world.current.sensitivity = stored.sensitivity;
+    world.current.volume = stored.volume;
+    world.current.reflections = stored.reflections;
+    world.current.fog = stored.fog;
+    world.current.bloom = stored.bloom;
+    world.current.rain = stored.rain;
+    world.current.car.camera = stored.camera;
+    setPsx(world.current.psx);
+    setBobOn(stored.motion);
+    setSound(stored.sound);
+    setRadio(stored.station);
     try {
-      fx = localStorage.getItem("shycodelix.room.fx");
-      bob = localStorage.getItem("shycodelix.room.bob");
-      // The district opens modern; the PSX switch is now an option a visitor
-      // turns *on*, not the default they have to turn off.
-      const stored = localStorage.getItem("shycodelix.room.quality");
-      if (stored && TIERS[stored]) {
-        world.current.quality = stored;
-        setQuality(stored);
-      }
-      // Hype and the props already visited survive a reload: a returning
-      // visitor's meter should reflect where they left the room, not reset.
       const savedHype = Number(localStorage.getItem("shycodelix.room.hype"));
       if (Number.isFinite(savedHype) && savedHype > 0) {
         world.current.hype = Math.min(100, Math.max(12, savedHype));
@@ -309,13 +396,55 @@ export default function RoomWalk() {
         if (parsed && typeof parsed === "object") world.current.seen = parsed;
       }
     } catch {}
-    const nextPsx = fx === "on";
-    const nextBob = bob !== "off";
-    world.current.psx = nextPsx;
-    world.current.bobOn = nextBob;
-    setPsx(nextPsx);
-    setBobOn(nextBob);
   }, []);
+
+  // One place that turns settings into sim state. Called on load and on every
+  // change, so a control in the pause menu is never cosmetic.
+  const pushSettings = useCallback((next) => {
+    const state = world.current;
+    state.quality = next.quality;
+    state.psx = next.look === "psx";
+    state.bobOn = next.motion;
+    if (!next.motion) state.bob = 0;
+    state.sound = next.sound;
+    state.radio = next.station;
+    state.frameCap = next.frameCap;
+    state.sensitivity = next.sensitivity;
+    state.volume = next.volume;
+    state.reflections = next.reflections;
+    state.fog = next.fog;
+    state.bloom = next.bloom;
+    state.rain = next.rain;
+    state.car.camera = next.camera;
+    engineRef.current?.setTier(next.quality);
+    setQuality(next.quality);
+    setPsx(state.psx);
+    setBobOn(next.motion);
+    setSound(next.sound);
+    setRadio(next.station);
+    if (next.sound) primeSound();
+  }, [primeSound]);
+
+  // The current settings live in a ref as well as in state: the write, the
+  // world sync and the render all have to agree, and a React state updater is
+  // not the place for a `localStorage` write or a tier change.
+  const settingsRef = useRef(DEFAULT_SETTINGS);
+  const patchSettings = useCallback((patch) => {
+    const next = writeSettings({ ...settingsRef.current, ...patch });
+    settingsRef.current = next;
+    setSettings(next);
+    pushSettings(next);
+  }, [pushSettings]);
+  settingsRef.current = settings;
+
+  const resetSettings = useCallback(() => {
+    const next = writeSettings(clearSettings());
+    pushSettings(next);
+    setSettings(next);
+    setNote("Settings reset. The district is back to how it ships.");
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(""), 3400);
+  }, [pushSettings]);
 
   useEffect(() => () => {
     clearTimeout(noteTimer.current);
@@ -334,6 +463,7 @@ export default function RoomWalk() {
         return;
       }
       engineRef.current = engine;
+      setBackend(engine.backend || "js");
       // A floor collider, so the engine's body has something to stand on.
       engine.spawnBox({ x: -40, y: 0, z: -40 }, { x: 40, y: 0.12, z: 40 });
     });
@@ -369,6 +499,15 @@ export default function RoomWalk() {
       // visitor should never be punished for stopping to listen to the mug.
       if (!dialogueRef.current) state.hype = Math.max(12, state.hype - 1.1);
       const speed = engineRef.current?.state().speed || 0;
+      const where = state.y > 7
+        ? state.x < 6 ? "NEON STRIP" : state.x > 11 ? "TOWER CROSSING" : "BAYSHORE DRIVE"
+        : "PENTHOUSE STUDIO";
+      setPlace((current) => (current === where ? current : where));
+      setDrift((current) => {
+        const live = Math.round(state.drift);
+        const best = Math.round(state.driftBest);
+        return current.live === live && current.best === best ? current : { live, best };
+      });
       setHype(Math.round(state.hype));
       setVitals((current) => {
         const gear = engineRef.current?.state().gear || 1;
@@ -403,12 +542,38 @@ export default function RoomWalk() {
       }
       if (key === "escape") {
         event.preventDefault();
-        backRef.current?.();
+        // Escape is a ladder: dialogue, then the photo frame, then the pause
+        // menu. Leaving the district is a button in that menu, not a key a
+        // visitor can hit by accident while backing out of something else.
+        if (dialogueRef.current) { advanceRef.current?.(); return; }
+        if (state.photo) { controlRef.current?.photo(false); return; }
+        controlRef.current?.pause(true);
         return;
       }
+      if (state.paused) return;
+      // A HUD control keeps its own keys: typing in the quality select or
+      // tabbing through the action row must not open the tool wheel or pause
+      // the world. The wheel itself is the one exception, so Escape and its
+      // digits still work while it is up.
       const target = event.target instanceof HTMLElement ? event.target : null;
       const onControl = target?.closest("button, a, input, textarea, select, [contenteditable='true']");
-      if (onControl && key !== "e") return;
+      if (onControl && key !== "e" && !state.wheel) return;
+      if (key === "p") { event.preventDefault(); controlRef.current?.pause(true); return; }
+      if (key === "g") { event.preventDefault(); controlRef.current?.photo(!state.photo); return; }
+      if (key === "f") { event.preventDefault(); controlRef.current?.swap(); return; }
+      if (key === "h") { event.preventDefault(); controlRef.current?.horn(); return; }
+      if (key === "l") { event.preventDefault(); controlRef.current?.lights(); return; }
+      if (key === "r") { event.preventDefault(); controlRef.current?.radio(); return; }
+      if (key === "q" || key === "tab") {
+        event.preventDefault();
+        controlRef.current?.wheel();
+        return;
+      }
+      if (/^[1-5]$/.test(key) && state.wheel) {
+        event.preventDefault();
+        controlRef.current?.tool(Number(key) - 1);
+        return;
+      }
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
         event.preventDefault();
         state.keys[key] = true;
@@ -458,8 +623,9 @@ export default function RoomWalk() {
     // Pointer lock on desktop (movementX drives the look); a held drag looks
     // on a phone.
     const moved = (event) => {
-      if (document.pointerLockElement === element) state.dir += event.movementX * 0.0026;
-      else if (state.touch !== null) state.dir += (event.clientX - state.touch) * 0.004;
+      const gain = state.sensitivity || 1;
+      if (document.pointerLockElement === element) state.dir += event.movementX * 0.0026 * gain;
+      else if (state.touch !== null) state.dir += (event.clientX - state.touch) * 0.004 * gain;
     };
     const pressed = (event) => {
       if (event.pointerType !== "mouse") state.touch = event.clientX;
@@ -477,11 +643,15 @@ export default function RoomWalk() {
       raf = requestAnimationFrame(frame);
       // PSX tick: the world steps at 20fps (12 under reduced motion); the
       // frame between steps is the canvas simply being upscaled.
-      const step = state.reduce ? 84 : 50;
+      const step = state.reduce ? 84 : Math.round(1000 / Math.max(12, state.frameCap || 20));
       if (now - last < step) return;
       const dt = Math.min((now - last) / 1000, 0.2);
       last = now;
-      state.time += dt;
+      // Paused and photo mode stop the sim, not the picture: the last frame
+      // keeps being drawn under the menu, which is what makes a pause feel like
+      // a pause rather than a black screen.
+      const frozen = state.paused || state.photo;
+      if (!frozen) state.time += dt;
 
       // A jump is a short arc that always lands, and a crouch is a lower eye
       // and a shorter stride — the two things a Doom-era room let you do with
@@ -489,6 +659,7 @@ export default function RoomWalk() {
       state.up = Math.max(0, state.up - dt * 3.2);
       let forward = (state.keys.w || state.keys.arrowup ? 1 : 0) - (state.keys.s || state.keys.arrowdown ? 1 : 0) - state.move.y;
       let side = (state.keys.d ? 1 : 0) - (state.keys.a ? 1 : 0) + state.move.x;
+      if (frozen) { forward = 0; side = 0; }
       const magnitude = Math.hypot(forward, side);
       if (magnitude > 1) { forward /= magnitude; side /= magnitude; }
       let moving;
@@ -507,7 +678,35 @@ export default function RoomWalk() {
           steer: side,
           handbrake,
         });
-        const speed = (engine?.state().speed || 0) * CAR_SCALE;
+        const rawSpeed = engine?.state().speed || 0;
+        const speed = rawSpeed * CAR_SCALE;
+        // Drift is a held handbrake with speed under it. It scores while it
+        // lasts and pays out when the car straightens, so the meter is the
+        // reward for the slide and not for pressing the key.
+        const sliding = handbrake && Math.abs(rawSpeed) > 3 && Math.abs(forward) > 0.15;
+        if (sliding) state.drift += Math.abs(rawSpeed) * dt * 5;
+        else if (state.drift > 0) {
+          const scored = Math.round(state.drift);
+          state.drift = 0;
+          if (scored > 30) {
+            state.driftBest = Math.max(state.driftBest, scored);
+            state.hype = Math.min(100, state.hype + Math.min(12, scored / 16));
+            bump("drift");
+            say(`Drift +${scored}. The block is watching.`);
+          }
+        }
+        if (Math.abs(rawSpeed) * 3.6 > state.topSpeed) state.topSpeed = Math.round(Math.abs(rawSpeed) * 3.6);
+        // The stunt ramp: hit it with speed under you and the camera leaves the
+        // floor for a moment. One payout per pass, not one per frame.
+        const ramp = state.rampProp;
+        if (ramp && now - (state.car.airAt || 0) > 1500 && Math.abs(rawSpeed) > 2.2
+          && Math.hypot(state.car.x - ramp.x, state.car.y - ramp.y) < 0.85) {
+          state.car.airAt = now;
+          state.up = 1;
+          state.hype = Math.min(100, state.hype + 8);
+          bump("ramp");
+          say("AIR. Two seconds of the block looking up at you.");
+        }
         // Steering authority grows with speed, exactly like a real rack: at a
         // standstill the wheel does nothing.
         state.car.dir += side * dt * (0.7 + Math.min(2.1, Math.abs(speed) * 2.4));
@@ -534,7 +733,7 @@ export default function RoomWalk() {
         state.dir += turn * 2.2 * dt;
         dirX = Math.cos(state.dir);
         dirY = Math.sin(state.dir);
-        moving = Math.abs(forward) + Math.abs(side) > 0.02;
+        moving = !frozen && Math.abs(forward) + Math.abs(side) > 0.02;
         if (moving) {
           const nx = state.x + (dirX * forward - dirY * side * 0.7) * speed;
           const ny = state.y + (dirY * forward + dirX * side * 0.7) * speed;
@@ -764,29 +963,20 @@ export default function RoomWalk() {
     primeSound();
   };
 
+  // The three switches that used to be bare `localStorage` flags are now
+  // settings, so the pause menu and this HUD row cannot disagree about them.
   const togglePsx = () => {
-    const next = !world.current.psx;
-    world.current.psx = next;
-    setPsx(next);
-    try { localStorage.setItem("shycodelix.room.fx", next ? "on" : "off"); } catch {}
+    patchSettings({ look: world.current.psx ? "modern" : "psx" });
     play("click");
   };
 
   const toggleBob = () => {
-    const next = !world.current.bobOn;
-    world.current.bobOn = next;
-    if (!next) world.current.bob = 0;
-    setBobOn(next);
-    try { localStorage.setItem("shycodelix.room.bob", next ? "on" : "off"); } catch {}
+    patchSettings({ motion: !world.current.bobOn });
     play("click");
   };
 
   const toggleSound = () => {
-    const next = !world.current.sound;
-    world.current.sound = next;
-    setSound(next);
-    try { localStorage.setItem("shycodelix.sound", next ? "on" : "off"); } catch {}
-    if (next) primeSound();
+    patchSettings({ sound: !world.current.sound });
   };
 
   function draw() {
@@ -802,7 +992,9 @@ export default function RoomWalk() {
     // read as a street from a driver's seat instead of a person's height.
     // Three framings, the same three a cabinet offers: chase, hood, bumper.
     const camera = state.car.camera || 0;
-    const crouch = state.car.active ? [10, 16, 22][camera] : state.crouch ? 14 : 0;
+    // The crew unit is taller than the lead, and its camera says so.
+    const eye = PERSONAS[state.persona]?.eye || 0;
+    const crouch = state.car.active ? [10, 16, 22][camera] : (state.crouch ? 14 : eye);
     const horizon = Math.floor(H / 2 + (state.bobOn ? state.bob : 0) - state.up * 7 + crouch);
     const tier = TIERS[state.quality] || TIERS.high;
 
@@ -813,34 +1005,54 @@ export default function RoomWalk() {
     // cold and wet. The threshold is the doorway, and crossing it changes the
     // wash, which is the cheapest way to sell an indoor-to-outdoor move.
     const outside = state.y > 7;
+    const light = LIGHT[state.phase] || LIGHT.NIGHT;
+    const sky = outside ? light.sky : INSIDE.sky;
+    const ground = outside ? light.floor : INSIDE.floor;
     const ceiling = context.createLinearGradient(0, 0, 0, horizon || 1);
-    if (outside) {
-      ceiling.addColorStop(0, "#05070f");
-      ceiling.addColorStop(0.6, "#0a1020");
-      ceiling.addColorStop(1, "#16233d");
-    } else {
-      ceiling.addColorStop(0, "#080b14");
-      ceiling.addColorStop(0.72, "#131024");
-      ceiling.addColorStop(1, "#241a2e");
-    }
+    ceiling.addColorStop(0, sky[0]);
+    ceiling.addColorStop(0.68, sky[1]);
+    ceiling.addColorStop(1, sky[2]);
     context.fillStyle = ceiling;
     context.fillRect(0, 0, W, horizon);
     const floor = context.createLinearGradient(0, horizon, 0, H);
-    if (outside) {
-      floor.addColorStop(0, "#1a2333");
-      floor.addColorStop(0.5, "#101722");
-      floor.addColorStop(1, "#070a10");
-    } else {
-      floor.addColorStop(0, "#2a1f1a");
-      floor.addColorStop(0.55, "#1b1618");
-      floor.addColorStop(1, "#0d0c12");
-    }
+    floor.addColorStop(0, ground[0]);
+    floor.addColorStop(0.55, ground[1]);
+    floor.addColorStop(1, ground[2]);
     context.fillStyle = floor;
     context.fillRect(0, horizon, W, H - horizon);
-    // Wet asphalt picks up the neon: one warm reflection band down the street.
-    if (outside) {
+    // The sun (or, at night, the moon behind the haze) sits off the vanishing
+    // point, so the street has a direction the eye can read.
+    if (outside && state.phase !== "NIGHT") {
+      const sunX = W * 0.5 + Math.cos(state.dir * 0.35) * W * 0.22;
+      const sun = context.createRadialGradient(sunX, horizon - 8, 1, sunX, horizon - 8, 34);
+      sun.addColorStop(0, "rgba(255,240,210,0.5)");
+      sun.addColorStop(1, "rgba(255,240,210,0)");
+      context.fillStyle = sun;
+      context.fillRect(sunX - 40, horizon - 48, 80, 80);
+    }
+    // Rain: one darkening wash and sixty streaks, seeded so a paused frame is
+    // still a frame of the same weather rather than a new random squall.
+    if (outside && state.rain) {
+      context.fillStyle = "rgba(18, 28, 48, 0.2)";
+      context.fillRect(0, 0, W, H);
+      context.strokeStyle = "rgba(186, 214, 255, 0.3)";
+      context.lineWidth = 1;
+      context.beginPath();
+      const drift = Math.floor(state.time * 420);
+      for (let drop = 0; drop < 60; drop += 1) {
+        const x = (drop * 53 + drift) % W;
+        const y = (drop * 97 + drift * 2) % H;
+        context.moveTo(x, y);
+        context.lineTo(x - 1, y + 6);
+      }
+      context.stroke();
+    }
+    // Wet asphalt picks up the neon: one reflection band down the street, and
+    // the whole reason the reflection is a setting rather than decoration is
+    // that it is the most expensive gradient in the frame.
+    if (outside && state.reflections) {
       const wet = context.createLinearGradient(0, horizon, 0, H);
-      wet.addColorStop(0, "rgba(255,122,26,0.14)");
+      wet.addColorStop(0, light.neon);
       wet.addColorStop(0.35, "rgba(56,225,255,0.05)");
       wet.addColorStop(1, "rgba(0,0,0,0)");
       context.fillStyle = wet;
@@ -884,7 +1096,7 @@ export default function RoomWalk() {
       // Distance falloff is the atmosphere: near surfaces catch the key light,
       // far ones sink into the district's haze. `potato` drops the haze and
       // keeps the falloff, because the falloff is the part that reads as depth.
-      const haze = tier.fog ? Math.min(0.42, perp / 18) : 0;
+      const haze = state.fog && tier.fog ? Math.min(light.haze + 0.1, perp / 18) : 0;
       const near = Math.min(1, 2.4 / Math.max(0.6, perp));
       const shade = Math.max(0.3, Math.min(1, (1.02 - perp / 11) * (0.86 + near * 0.22)) - haze) + (side ? -0.07 : 0) + dither;
 
@@ -1000,6 +1212,17 @@ export default function RoomWalk() {
           context.fillRect(Math.floor(left + x * cell), Math.floor(top + y * cell), Math.ceil(cell), Math.ceil(cell));
         });
       });
+    }
+
+    // Bloom: headlights and the sign glow spilling into the air. Two cones and
+    // one radial wash, drawn over the world and under the HUD.
+    if (state.bloom && state.lights && outside) {
+      const lamp = context.createRadialGradient(W / 2, H * 0.7, 2, W / 2, H * 0.7, W * 0.55);
+      lamp.addColorStop(0, "rgba(255,238,200,0.16)");
+      lamp.addColorStop(0.5, "rgba(255,200,120,0.06)");
+      lamp.addColorStop(1, "rgba(0,0,0,0)");
+      context.fillStyle = lamp;
+      context.fillRect(0, horizon, W, H - horizon);
     }
 
     // In the coupe the frame sits lower and the hood is in it: a dark band with
@@ -1129,18 +1352,13 @@ export default function RoomWalk() {
   };
 
   const cycleRadio = () => {
-    const state = world.current;
-    state.radio = (state.radio + 1) % STATIONS.length;
-    setRadio(state.radio);
+    patchSettings({ station: (world.current.radio + 1) % STATIONS.length });
     play("click");
   };
 
   const setTier = (next) => {
     if (!TIERS[next]) return;
-    world.current.quality = next;
-    setQuality(next);
-    engineRef.current?.setTier(next);
-    try { localStorage.setItem("shycodelix.room.quality", next); } catch {}
+    patchSettings({ quality: next });
     play("click");
   };
 
@@ -1180,12 +1398,154 @@ export default function RoomWalk() {
   };
   vehicleRef.current = toggleVehicle;
 
+  /* ---------- the pause menu's world actions ---------- */
+
+  const setPause = useCallback((value) => {
+    const state = world.current;
+    state.paused = value;
+    // Pausing drops held keys: a visitor who paused mid-stride should not find
+    // themselves still walking when they resume.
+    if (value) {
+      state.keys = {};
+      state.move = { x: 0, y: 0 };
+      state.wheel = false;
+      setWheel(false);
+      // A paused world must give the cursor back: the menu is for clicking.
+      if (document.pointerLockElement) document.exitPointerLock?.();
+    }
+    setPaused(value);
+  }, []);
+
+  const setPhotoMode = useCallback((value) => {
+    const state = world.current;
+    state.photo = value;
+    state.keys = {};
+    state.wheel = false;
+    setWheel(false);
+    if (value && document.pointerLockElement) document.exitPointerLock?.();
+    setPhoto(value);
+    say(value ? "Photo mode. The district holds still — [G] or Escape releases it." : "Back in motion.");
+  }, [say]);
+
+  const swapPersona = useCallback(() => {
+    const state = world.current;
+    const next = (state.persona + 1) % PERSONAS.length;
+    if (state.car.active) vehicleRef.current?.();
+    state.personaAt[state.persona] = { x: state.x, y: state.y, dir: state.dir };
+    const spot = state.personaAt[next];
+    state.persona = next;
+    setPersona(next);
+    if (spot) {
+      state.x = spot.x;
+      state.y = spot.y;
+      state.dir = spot.dir;
+    } else {
+      // First time the crew appears: it walks up beside the coupe.
+      const side = state.car.dir + Math.PI / 2;
+      const spotX = state.car.x + Math.cos(side) * 1.1;
+      const spotY = state.car.y + Math.sin(side) * 1.1;
+      state.x = solid(spotX, spotY) ? state.car.x : spotX;
+      state.y = solid(spotX, spotY) ? state.car.y : spotY;
+      state.dir = state.car.dir;
+      state.personaAt[next] = { x: state.x, y: state.y, dir: state.dir };
+    }
+    play("use");
+    say(next === 1
+      ? "CREW takes the street: taller camera, quicker stride, worse ideas."
+      : "SHY back in front. The desk missed you.");
+  }, [play, say]);
+
+  const horn = useCallback(() => {
+    if (!world.current.sound) {
+      say("The horn needs sound on — Settings → Audio & Radio.");
+      return;
+    }
+    if (!audio.current) audio.current = createEngine(0.15);
+    audio.current?.resume();
+    const level = 0.35 + (world.current.volume ?? 0.6);
+    audio.current?.tone({ freq: 392, to: 392, type: "square", dur: 0.12, gain: 0.14 * level });
+    setTimeout(() => audio.current?.tone({ freq: 523, to: 523, type: "square", dur: 0.16, gain: 0.12 * level }), 130);
+    say("Two tones. The block answers with one.");
+  }, [say]);
+
+  const toggleLights = useCallback(() => {
+    const next = !world.current.lights;
+    world.current.lights = next;
+    setLights(next);
+    say(next ? "Headlights on. The road shows up before you do." : "Headlights off. Neon is enough.");
+  }, [say]);
+
+  const toggleWheel = useCallback(() => {
+    const next = !world.current.wheel;
+    world.current.wheel = next;
+    setWheel(next);
+    play("click");
+  }, [play]);
+
+  const applyTool = useCallback((index) => {
+    const choice = TOOLS[index] || TOOLS[0];
+    world.current.tool = index;
+    setTool(index);
+    world.current.wheel = false;
+    setWheel(false);
+    play("click");
+    if (choice.id === "camera") setPhotoMode(true);
+    else if (choice.id === "horn") horn();
+    else if (choice.id === "radio") cycleRadio();
+    else if (choice.id === "boost") {
+      world.current.hype = Math.min(100, world.current.hype + 9);
+      setHype(Math.round(world.current.hype));
+      say("Boost. Nine points of hype and one very smug coupe.");
+    } else {
+      say("Crew line: the desk is three blocks and one bad idea away. Hold the line.");
+    }
+  }, [cycleRadio, horn, play, say, setPhotoMode]);
+
+  // One object the key handler reads, so adding a shortcut never re-binds the
+  // window listeners (and never restarts the frame loop).
+  const controlRef = useRef(null);
+  controlRef.current = {
+    pause: setPause,
+    photo: setPhotoMode,
+    swap: swapPersona,
+    horn,
+    lights: toggleLights,
+    radio: cycleRadio,
+    wheel: toggleWheel,
+    tool: applyTool,
+  };
+
+  const travel = useCallback((id) => {
+    const state = world.current;
+    if (state.car.active) vehicleRef.current?.();
+    const spots = {
+      penthouse: { x: 8, y: 3.4, dir: -Math.PI / 2 },
+      boulevard: { x: 6, y: 8.6, dir: 0 },
+      block: { x: 12.6, y: 9.6, dir: Math.PI },
+      ramp: { x: 6.5, y: 8.2, dir: Math.PI / 2 },
+    };
+    const spot = spots[id] || spots.penthouse;
+    state.x = spot.x;
+    state.y = spot.y;
+    state.dir = spot.dir;
+    state.personaAt[state.persona] = { ...spot };
+    // Fast travel is also a way out of photo mode; a frozen camera with a menu
+    // closed behind it is the one state a visitor cannot explain.
+    state.photo = false;
+    setPhoto(false);
+    setPause(false);
+    play("use");
+    say(`Moved: ${id}.`);
+  }, [play, say, setPause]);
+
   // The clock decides the light description; the district is on GMT+8 and the
   // banner says so rather than pretending everyone is on the visitor's clock.
   const hour = Number(clock.slice(0, 2));
   const phase = Number.isFinite(hour)
     ? hour >= 19 || hour < 5 ? "NIGHT" : hour < 7 ? "DAWN" : hour < 17 ? "DAY" : "DUSK"
     : "NIGHT";
+  // The render loop reads the phase through the ref for its sky.
+  world.current.phase = phase;
   const stars = Math.max(0, Math.min(5, Math.round(hype / 20)));
 
   const dialogueLine = dialogue ? dialogue.prop.lines[dialogue.at].slice(0, dialogue.chars) : "";
@@ -1195,12 +1555,15 @@ export default function RoomWalk() {
       data-skip-target
       tabIndex={-1}
       className="rw"
+      data-look={settings.look}
+      data-photo={photo ? "true" : undefined}
+      data-paused={paused ? "true" : undefined}
       data-aim={prompt ? "on" : "off"}
       /* The room leans while something is talking, and rights itself when the
          dialogue closes. */
       data-dutch={dialogue ? "true" : undefined}
     >
-      <h1 className="sr-only">Walk the creator room</h1>
+      <h1 className="sr-only">Walk Avante Open World</h1>
       <p className="sr-only" role="status" aria-live="polite">
         {driving
           ? `In the coupe, ${CAMERAS[world.current.car.camera || 0]} camera, gear ${vitals.gear}, ${vitals.speed} kilometres per hour.`
@@ -1218,85 +1581,100 @@ export default function RoomWalk() {
         className="rw-view"
         role="img"
         aria-label={touchUi
-          ? "The creator room at night. Use the movement stick to walk, the look stick to turn, and Use to interact."
-          : "The creator room at night. WASD or the arrows to move, the mouse to look, E to use what is in front of you, and Escape to leave."}
+          ? "Avante Open World at golden hour. Use the movement stick to walk, the look stick to turn, Use to interact, and Pause for the menu."
+          : "Avante Open World. WASD or the arrows to move, the mouse to look, E to use what is in front of you, Q for the tool wheel, F to swap protagonist, V for the camera, G for photo mode, and Escape or P to pause."}
         tabIndex={0}
       />
       <i className="rw-reticle" aria-hidden="true" />
-      <p className="rw-hint">{touchUi ? "Move · Look · Use · Jump" : "WASD walk · mouse look · [E] use · Space jump · C crouch · Esc step back"}</p>
+      <p className="rw-hint">{touchUi
+        ? "Move · Look · Use · Pause"
+        : "WASD walk · mouse look · [E] use · [Q] tools · [F] crew · [V] camera · [P] pause"}</p>
 
       {/* The district HUD. Corner cards, translucent, readable over a moving
           picture: where you are, when it is, how hot the room is, and what is
           on the radio. */}
-      <div className="rw-hud">
-        <div className="rw-card rw-district">
-          <p className="rw-card-label">PENTHOUSE STUDIO</p>
-          <p className="rw-card-sub">MANDAUE · BAYSHORE DISTRICT</p>
-        </div>
-
-        <div className="rw-radar">
-          <div className="rw-card rw-clockcard">
-            <p className="rw-clock-time">{clock}</p>
-            <p className="rw-card-sub">GMT+8 · {phase}</p>
+      {settings.hud && (
+        <div className="rw-hud">
+          <div className="rw-card rw-district">
+            <p className="rw-card-label">{place}</p>
+            <p className="rw-card-sub">SHY DISTRICT · {phase} · {settings.rain ? "RAIN" : "CLEAR"} · {lights ? "Lights on" : "Neon only"}</p>
           </div>
-          <canvas
-            ref={map}
-            className="rw-map"
-            width={112}
-            height={112}
-            role="img"
-            aria-label="Heading-up radar: streets, colour-coded blips for the desk, the arcade, the arena, the lane, the studio and the mug, ShyBot in green, and the coupe when you are in it."
-          />
-        </div>
 
-        <div className="rw-card rw-hype">
-          <p className="rw-card-label">HYPE</p>
-          <span className="rw-hype-bar" aria-hidden="true"><i style={{ width: `${hype}%` }} /></span>
-          <p className="rw-card-sub">
-            <span aria-hidden="true">{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span> {hype}%
-          </p>
-        </div>
+          {settings.radar && (
+            <div className="rw-radar">
+              <div className="rw-card rw-clockcard">
+                <p className="rw-clock-time">{clock}</p>
+                <p className="rw-card-sub">GMT+8 · {phase}</p>
+              </div>
+              <canvas
+                ref={map}
+                className="rw-map"
+                width={112}
+                height={112}
+                role="img"
+                aria-label="Heading-up radar: streets, the stunt ramp in amber, the kiosk in green, colour-coded blips for the desk, the arcade, the arena, the lane, the studio and the mug, ShyBot in green, and the coupe when you are in it."
+              />
+            </div>
+          )}
 
-        <div className="rw-side">
-          <div className="rw-card rw-radio">
-            <button type="button" onClick={cycleRadio}>RADIO · {STATIONS[radio].name}</button>
+          <div className="rw-card rw-hype">
+            <p className="rw-card-label">HEAT · HYPE</p>
+            <span className="rw-hype-bar" aria-hidden="true"><i style={{ width: `${hype}%` }} /></span>
             <p className="rw-card-sub">
-              {driving
-                ? `GEAR ${vitals.gear} · ${vitals.speed} KM/H`
-                : `ON FOOT · ${fps} FPS · STREAM ${stream ? "LIVE" : "OFF"}`}
+              <span aria-hidden="true">{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span> {hype}%
+              {drift.live > 0 && <b className="rw-drift"> · DRIFT +{drift.live}</b>}
             </p>
           </div>
-          <label className="rw-card rw-quality">
-            <span className="rw-card-label">QUALITY</span>
-            <select value={quality} onChange={(event) => setTier(event.target.value)}>
-              {Object.entries(TIERS).map(([id, value]) => (
-                <option key={id} value={id}>{value.label}</option>
-              ))}
-            </select>
-          </label>
-          <div className="rw-actions">
-            {driving ? (
-              <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
-            ) : (
-              <button type="button" className="rw-btn" onClick={() => router.push("/os")}>Step back</button>
-            )}
-            <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?from=room")}>Boot OS</button>
-            <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?win=studio")}>Avante Studio</button>
-            <button type="button" className="rw-btn" onClick={() => router.push("/")}>Reader mode</button>
-            <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
-            <button
-              type="button"
-              className="rw-btn"
-              aria-pressed={psx}
-              onClick={togglePsx}
-              title="Optional: PS1 texture slide and vertex snapping"
-            >
-              PSX {psx ? "on" : "off"}
+
+          <div className="rw-side">
+            <div className="rw-card rw-radio">
+              <button type="button" onClick={cycleRadio}>RADIO · {STATIONS[radio].name}</button>
+              <p className="rw-card-sub">
+                {driving
+                  ? `GEAR ${vitals.gear} · ${vitals.speed} KM/H · TOP ${world.current.topSpeed}`
+                  : `${PERSONAS[persona].name} · ${fps} FPS · STREAM ${stream ? "LIVE" : "OFF"}`}
+              </p>
+            </div>
+            <button type="button" className="rw-card rw-persona" onClick={swapPersona}>
+              <span className="rw-card-label">PROTAGONIST</span>
+              <b style={{ color: PERSONAS[persona].accent }}>{PERSONAS[persona].name}</b>
+              <em>[F] swap</em>
             </button>
-            <button type="button" className="rw-btn" aria-pressed={bobOn} onClick={toggleBob}>Bob {bobOn ? "on" : "off"}</button>
+            <label className="rw-card rw-quality">
+              <span className="rw-card-label">QUALITY</span>
+              <select value={quality} onChange={(event) => setTier(event.target.value)}>
+                {Object.entries(TIERS).map(([id, value]) => (
+                  <option key={id} value={id}>{value.label}</option>
+                ))}
+              </select>
+            </label>
+            <div className="rw-actions">
+              <button type="button" className="rw-btn rw-btn-key" onClick={() => setPause(true)}>Pause <kbd>P</kbd></button>
+              <button type="button" className="rw-btn" onClick={toggleWheel} aria-pressed={wheel}>Tools <kbd>Q</kbd></button>
+              <button type="button" className="rw-btn" onClick={() => setPhotoMode(true)}>Photo <kbd>G</kbd></button>
+              {driving ? (
+                <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
+              ) : (
+                <button type="button" className="rw-btn" onClick={() => router.push("/os")}>Step back</button>
+              )}
+              <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?from=room")}>Boot OS</button>
+              <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?win=studio")}>Avante Studio</button>
+              <button type="button" className="rw-btn" onClick={() => router.push("/")}>Reader mode</button>
+              <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
+              <button
+                type="button"
+                className="rw-btn"
+                aria-pressed={psx}
+                onClick={togglePsx}
+                title="Optional: PS1 texture slide and vertex snapping"
+              >
+                Low-poly {psx ? "on" : "off"}
+              </button>
+              <button type="button" className="rw-btn" aria-pressed={bobOn} onClick={toggleBob}>Bob {bobOn ? "on" : "off"}</button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {prompt && (
         <button type="button" className="rw-prompt" onClick={useInFront}>
@@ -1311,6 +1689,62 @@ export default function RoomWalk() {
         </div>
       )}
       {note && <p className="rw-note" role="status">{note}</p>}
+
+      {wheel && (
+        <div className="rw-wheel" role="group" aria-label="Quick actions">
+          <p className="rw-wheel-title">QUICK ACTIONS · <kbd>Q</kbd> close · <kbd>1</kbd>–<kbd>5</kbd> pick</p>
+          <ul>
+            {TOOLS.map((item, index) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  aria-pressed={tool === index}
+                  onClick={() => applyTool(index)}
+                >
+                  <b>{index + 1}</b>
+                  <span>{item.label}</span>
+                  <em>{item.hint}</em>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {photo && (
+        <div className="rw-photo" aria-hidden="true">
+          <span className="rw-photo-frame" />
+          <p>PHOTO MODE · <kbd>G</kbd> or <kbd>esc</kbd> to release</p>
+        </div>
+      )}
+
+      <PauseMenu
+        open={paused}
+        settings={settings}
+        status={{
+          district: place,
+          street: place,
+          phase,
+          weather: settings.rain ? "Rain" : "Clear",
+          time: clock,
+          hype,
+          vehicle: driving ? `Coupe · ${vitals.speed} km/h` : "On foot",
+          topSpeed: world.current.topSpeed,
+          drift: drift.best,
+          backend: backend === "wasm" ? "Rust · wasm" : "JS mirror",
+          artifact: backend === "wasm" ? "avante_engine.wasm" : "engine.js",
+          tier: (TIERS[quality] || {}).label || quality,
+          fps,
+          stations: STATIONS.map((station) => station.name),
+        }}
+        onChange={patchSettings}
+        onReset={resetSettings}
+        onResume={() => setPause(false)}
+        onTravel={travel}
+        onLeave={() => router.push("/os")}
+        onPhoto={() => { setPause(false); setPhotoMode(true); }}
+      />
+
       <div className="rw-touch" data-dialogue={Boolean(dialogue)} role="group" aria-label="Touch controls">
         <button
           type="button"
@@ -1327,6 +1761,11 @@ export default function RoomWalk() {
         </button>
         <button type="button" className="rw-jump" onClick={jump}>Jump</button>
         <button type="button" className="rw-crouch" aria-pressed={crouch} onClick={toggleCrouch}>Crouch</button>
+        <button type="button" className="rw-persona-btn" onClick={swapPersona} aria-label="Swap protagonist. F on a keyboard.">
+          {PERSONAS[persona].name}
+        </button>
+        <button type="button" className="rw-camera" onClick={() => setPhotoMode(!photo)} aria-pressed={photo}>Cam</button>
+        <button type="button" className="rw-pause-btn" onClick={() => setPause(true)} aria-label="Pause the open world">Pause</button>
         <button
           type="button"
           className="rw-stick rw-stick-look"
