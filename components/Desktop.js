@@ -171,6 +171,13 @@ const WALLPAPER_LABEL = { bliss: "Wall: hills", grid: "Wall: grid", midnight: "W
 // the one that is a joke at the expense of the text.
 const CRTS = ["soft", "hard", "off"];
 const CRT_LABEL = { soft: "CRT soft", hard: "CRT hard", off: "CRT off" };
+// Two shells, one desk. The 8-bit chrome is the desk as it shipped; the glass
+// chrome is the modern rebuild landing piece by piece. Both are the same
+// windows, the same programs and the same keyboard, so the choice is a skin and
+// it is remembered per browser rather than per session.
+const SHELLS = ["glass", "classic"];
+const SHELL_LABEL = { glass: "Chrome: glass", classic: "Chrome: 8-bit" };
+const SHELL_KEY = "shycodelix.shell";
 
 // The wallpaper's lean with the pointer has three depths, because a desktop
 // that drifts as the cursor moves is a look, not a law: the tray carries none,
@@ -336,6 +343,7 @@ export default function Desktop() {
   const [startQuery, setStartQuery] = useState("");
   const [sound, setSound] = useState(false);
   const [crt, setCrt] = useState("soft");
+  const [shell, setShell] = useState("classic");
   const [typeSize, setTypeSize] = useState("md");
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
@@ -442,6 +450,8 @@ export default function Desktop() {
       // The mute survives a reload like the wallpaper does: an OS that forgot
       // it was muted would chime at whoever opens it.
       if (localStorage.getItem("shycodelix.sound") === "on") setSound(true);
+      const shellStored = localStorage.getItem(SHELL_KEY);
+      if (SHELLS.includes(shellStored)) setShell(shellStored);
     } catch {}
   }, []);
 
@@ -452,8 +462,9 @@ export default function Desktop() {
       localStorage.setItem("shycodelix.type", typeSize);
       localStorage.setItem("shycodelix.sway", sway);
       localStorage.setItem("shycodelix.sound", sound ? "on" : "off");
+      localStorage.setItem(SHELL_KEY, shell);
     } catch {}
-  }, [wallpaper, crt, typeSize, sway, sound]);
+  }, [wallpaper, crt, typeSize, sway, sound, shell]);
 
   const beep = useCallback((f = 520) => {
     if (!sound) return;
@@ -1041,6 +1052,7 @@ export default function Desktop() {
       tabIndex={-1}
       className={`desk ${entering ? "entering" : ""}`}
       data-pixel="8bit"
+      data-shell={shell}
       data-crt={crt}
       data-sway={sway}
       data-px-type={typeSize}
@@ -1370,6 +1382,17 @@ export default function Desktop() {
               title="Change the wallpaper"
             >
               {WALLPAPER_LABEL[wallpaper]}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShell((current) => SHELLS[(SHELLS.indexOf(current) + 1) % SHELLS.length]);
+                beep(500);
+              }}
+              aria-pressed={shell !== "classic"}
+              title="Desktop chrome: the modern glass shell, or the 8-bit one it replaced"
+            >
+              {SHELL_LABEL[shell]}
             </button>
           </div>
           <button
