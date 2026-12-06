@@ -1187,3 +1187,11 @@
   /* The era toggles are desktop indulgences; the actions are not. */
   .rw-actions .rw-btn:nth-child(n + 6) { display: none; }
 }
+
+/* The district's motion is decoration; a reader who asked for less gets none
+   of it. The clock and the radar still update — those are information. */
+@media (prefers-reduced-motion: reduce) {
+  .rw-hype-bar i { transition: none; }
+  .rw-card, .rw-btn, .rw-prompt, .rw-dialog { transition: none; animation: none; }
+  .rw-hud .rw-map { transition: none; }
+}

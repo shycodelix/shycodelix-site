@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createEngine, tierOptions } from "../lib/avante/engine";
 import { applyResult, rankOf, readRecord, writeRecord } from "../lib/avante/records";
+import { detectTier } from "../lib/avante/facade";
 import { createEngine as createSound } from "./Chiptune";
 import { isTopWindow } from "./desktopFocus";
 
@@ -55,6 +56,10 @@ export default function AvanteArena({ sound }) {
 
   useEffect(() => {
     setRecord(readRecord("arena"));
+    // The device picks its own tier on mount. It is set in an effect, not in the
+    // initial state, so the server-rendered "high" and the client's first paint
+    // agree and hydration stays quiet.
+    setTier(detectTier());
   }, []);
 
   const boot = useCallback(async () => {

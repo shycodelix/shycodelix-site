@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+/* ---------------------------------------------------------------------------
+   check:room — a prop you cannot walk to is a dead control, and that is exactly
+   what happened to the arena and lane cabinets when the map grew a south wall.
+   This reads `components/RoomWalk.js` as text, pulls the MAP rows and the PROPS
+   coordinates, and refuses any prop standing in a wall.
+
+   Text parsing is the honest tool here: the room is a JSX component and its map
+   is a literal. Importing it would mean standing up React to read two arrays.
+   --------------------------------------------------------------------------- */
+
+import { readFileSync } from "node:fs";
+
+const FILE = "components/RoomWalk.js";
+const source = readFileSync(FILE, "utf8");
+
+const mapMatch = source.match(/const MAP = \[([\s\S]*?)\];/);
+if (!mapMatch) {
+  console.error(`check:room — no MAP literal in ${FILE}`);
+  process.exit(1);
+}
+const rows = [...mapMatch[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+
+const propsBlock = source.match(/const PROPS = \[([\s\S]*?)\n\];/);
+if (!propsBlock) {
+  console.error(`check:room — no PROPS array in ${FILE}`);
+  process.exit(1);
+}
+
+const props = [...propsBlock[1].matchAll(/\{\s*id:\s*"([a-z]+)",\s*x:\s*([\d.]+),\s*y:\s*([\d.]+)/g)].map(
+  (match) => ({ id: match[1], x: Number(match[2]), y: Number(match[3]) }),
+);
+
+if (!props.length) {
+  console.error("check:room — PROPS parsed as empty; the shape of the entries changed");
+  process.exit(1);
+}
+
+const problems = [];
+const width = Math.max(...rows.map((row) => row.length));
+
+for (const prop of props) {
+  const column = Math.floor(prop.x);
+  const row = Math.floor(prop.y);
+  if (!rows[row]) {
+    problems.push(`${prop.id} is at (${prop.x}, ${prop.y}) — outside the map (${rows.length} rows)`);
+    continue;
+  }
+  if (column < 0 || column >= width) {
+    problems.push(`${prop.id} is at x=${prop.x}, outside the ${width}-column map`);
+    continue;
+  }
+  if (rows[row][column] !== "0") {
+    problems.push(`${prop.id} is at (${prop.x}, ${prop.y}), cell "${rows[row][column]}" — that is a wall, not floor`);
+  }
+}
+
+// The visitor must start on floor too, or the room begins inside a wall.
+const start = source.match(/x:\s*([\d.]+),\s*y:\s*([\d.]+),\s*dir:/);
+if (start) {
+  const row = Math.floor(Number(start[2]));
+  const column = Math.floor(Number(start[1]));
+  const cell = rows[row] ? rows[row][column] : undefined;
+  if (cell !== "0") problems.push(`the visitor starts at (${start[1]}, ${start[2]}) on cell "${cell ?? "void"}"`);
+}
+
+if (problems.length) {
+  console.error(`check:room — ${problems.length} unreachable prop${problems.length === 1 ? "" : "s"}:`);
+  for (const problem of problems) console.error(`  ✖ ${problem}`);
+  process.exit(1);
+}
+
+console.log(`check:room ok: ${props.length} props on ${rows.length}×${width} floor, visitor starts on floor`);

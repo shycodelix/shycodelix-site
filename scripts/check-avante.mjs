@@ -12,7 +12,9 @@ import { readFileSync, statSync } from "node:fs";
 
 const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
-const SDK = "lib/avante/engine.js";
+const SDK = "packages/avante-engine-sdk/src/engine.js";
+const FACADE = "packages/avante-engine-sdk/src/facade.js";
+const SHIM = "lib/avante/engine.js";
 
 const ABI = [
   "av_init",
@@ -93,6 +95,24 @@ try {
   }
 } catch {
   note(`${SDK} is missing`);
+}
+
+// The facade is the part a surface imports; it must keep detecting devices and
+// governing frames rather than being inlined back into a component.
+try {
+  const facade = readFileSync(FACADE, "utf8");
+  for (const token of ["detectTier", "createGovernor", "createAvante", "dispose"]) {
+    if (!facade.includes(token)) note(`${FACADE} no longer exports ${token}`);
+  }
+} catch {
+  note(`${FACADE} is missing`);
+}
+
+// The site kept its old import path as a shim, so nothing had to be rewritten.
+try {
+  if (!readFileSync(SHIM, "utf8").includes("export *")) note(`${SHIM} is no longer a re-export shim`);
+} catch {
+  note(`${SHIM} is missing`);
 }
 
 if (problems.length) {

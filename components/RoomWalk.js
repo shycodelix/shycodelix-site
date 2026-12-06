@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { icons, skull, bot } from "../app/sprites";
 import { createEngine } from "./Chiptune";
-import { createEngine as createAvante, TIERS } from "../lib/avante/engine";
+import { createAvante } from "../lib/avante/facade";
+import { TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
 
 /* ---------------------------------------------------------------------------
@@ -146,7 +147,7 @@ const PROPS = [
     "I do not appear in TOOLS/. That is the whole reason the folder is trustworthy.",
     "The mug will pretend not to enjoy the attention. Enjoy the attention.",
   ] },
-  { id: "door", x: 15.0, y: 3.5, label: "EXIT DOOR", action: "locked", art: icons.danger, speaker: "THE DOOR", lines: [
+  { id: "door", x: 14.3, y: 3.5, label: "EXIT DOOR", action: "locked", art: icons.danger, speaker: "THE DOOR", lines: [
     "LOCKED — TOUCH GRASS DLC NOT INSTALLED.",
     "The purchase screen closed in 2003. Try the grass window on the desktop.",
   ] },
@@ -168,6 +169,8 @@ const STATIONS = [
 // the coupe's size on this floor: it keeps the engine's real gearing and torque
 // while the street stays a room.
 const CAR_SCALE = 0.085;
+
+const CAMERAS = ["CHASE", "HOOD", "BUMPER"];
 
 const BLIPS = {
   monitor: "#7cf0c0",
@@ -310,13 +313,20 @@ export default function RoomWalk() {
   useEffect(() => {
     let alive = true;
     void createAvante({ tier: world.current.quality, seed: 0x30ab1e }).then((engine) => {
-      if (!alive) return;
+      if (!alive) {
+        engine.dispose();
+        return;
+      }
       engineRef.current = engine;
       // A floor collider, so the engine's body has something to stand on.
       engine.spawnBox({ x: -40, y: 0, z: -40 }, { x: 40, y: 0.12, z: 40 });
     });
     return () => {
       alive = false;
+      // The world goes with the room: the facade drops the backend reference,
+      // so a visitor who walks in and out ten times does not keep ten scenes.
+      engineRef.current?.dispose();
+      engineRef.current = null;
     };
   }, []);
 
@@ -339,7 +349,9 @@ export default function RoomWalk() {
   useEffect(() => {
     const id = setInterval(() => {
       const state = world.current;
-      state.hype = Math.max(12, state.hype - 1.1);
+      // Reading a prop pauses the meter: attention is not exploration, and a
+      // visitor should never be punished for stopping to listen to the mug.
+      if (!dialogueRef.current) state.hype = Math.max(12, state.hype - 1.1);
       const speed = engineRef.current?.state().speed || 0;
       setHype(Math.round(state.hype));
       setVitals((current) => {
@@ -393,6 +405,15 @@ export default function RoomWalk() {
         if (!state.car.active) state.up = 1;
         else state.keys[" "] = true;
         primeSound();
+        return;
+      }
+      if (key === "v") {
+        // Camera cycle, and only in the car: there is nothing to change on foot.
+        if (world.current.car.active) {
+          const next = ((state.car.camera || 0) + 1) % 3;
+          state.car.camera = next;
+          play("click");
+        }
         return;
       }
       if (key === "c" || key === "control") {
@@ -526,8 +547,18 @@ export default function RoomWalk() {
       botProp.x = 11.8 + Math.sin(state.botT * 0.42) * 1.4;
       botProp.y = 5.6 + Math.cos(state.botT * 0.31) * 1.0;
 
+      // The room draws at 20 Hz on purpose, so the governor watches what a draw
+      // costs, not how far apart draws are — otherwise every step would look
+      // like a missed budget and the tier would slide to potato in a second.
+      const drawStart = performance.now();
       draw();
       drawMap(state);
+      const demoted = engineRef.current?.pace(performance.now() - drawStart);
+      if (demoted) {
+        setQuality(demoted.tier);
+        state.quality = demoted.tier;
+        say(`Frame budget missed: dropped to ${demoted.label}.`);
+      }
       // Framerate is measured, not asserted: this is the number the badge shows
       // and the reason the badge is honest about a slow phone.
       const watch = frames.current;
@@ -754,7 +785,9 @@ export default function RoomWalk() {
     const planeY = dirX * 0.75;
     // The eye drops into the car: three texels, but it is what makes the room
     // read as a street from a driver's seat instead of a person's height.
-    const crouch = state.car.active ? 10 : state.crouch ? 14 : 0;
+    // Three framings, the same three a cabinet offers: chase, hood, bumper.
+    const camera = state.car.camera || 0;
+    const crouch = state.car.active ? [10, 16, 22][camera] : state.crouch ? 14 : 0;
     const horizon = Math.floor(H / 2 + (state.bobOn ? state.bob : 0) - state.up * 7 + crouch);
     const tier = TIERS[state.quality] || TIERS.high;
 
@@ -957,7 +990,7 @@ export default function RoomWalk() {
     // In the coupe the frame sits lower and the hood is in it: a dark band with
     // a specular lip and the dashboard's glow. That band is the whole trick to
     // reading "you are driving" without a second renderer.
-    if (state.car.active) {
+    if (state.car.active && camera === 0) {
       const hoodTop = Math.floor(H * 0.62);
       const hood = context.createLinearGradient(0, hoodTop, 0, H);
       hood.addColorStop(0, "rgba(18,20,30,0)");
@@ -1149,6 +1182,16 @@ export default function RoomWalk() {
       data-dutch={dialogue ? "true" : undefined}
     >
       <h1 className="sr-only">Walk the creator room</h1>
+      <p className="sr-only" role="status" aria-live="polite">
+        {driving
+          ? `In the coupe, ${CAMERAS[world.current.car.camera || 0]} camera, gear ${vitals.gear}, ${vitals.speed} kilometres per hour.`
+          : "On foot in the penthouse studio."}
+      </p>
+      <ul className="sr-only">
+        {PROPS.filter((prop) => prop.id !== "bot").map((prop) => (
+          <li key={prop.id}>{prop.label}</li>
+        ))}
+      </ul>
       <canvas
         ref={canvas}
         width={W}
