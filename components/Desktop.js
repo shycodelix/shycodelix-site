@@ -411,6 +411,9 @@ export default function Desktop() {
   const wall = useRef(null);
   const winRefs = useRef({});
   const winsRef = useRef([]);
+  // The window the shell last put away, so the shortcut that hides a window can
+  // also bring one back when there is nothing left on screen to hide.
+  const lastMin = useRef(null);
   const pendingFocus = useRef(null);
   const lastTrigger = useRef(null);
   const startRef = useRef(null);
@@ -904,9 +907,21 @@ export default function Desktop() {
         const winId = focused ? focused.getAttribute("data-win") : null;
         const top = winsRef.current.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0];
         const id = winId || top?.id;
-        if (!id) return;
+        if (!id) {
+          // Nothing is on screen, so the press is the undo: the window this
+          // shortcut last put away comes back instead of doing nothing.
+          const back = lastMin.current;
+          if (back && winsRef.current.some((w) => w.id === back)) {
+            e.preventDefault();
+            beep(523);
+            patch(back, { hid: false, min: false, out: false });
+            activate(back);
+          }
+          return;
+        }
         e.preventDefault();
         beep(392);
+        lastMin.current = id;
         setWins((list) => list.map((w) => (w.id === id ? { ...w, min: true } : w)));
         setTimeout(() => setWins((list) => list.map((w) => (w.id === id ? { ...w, hid: true, min: false } : w))), 120);
         return;
@@ -924,7 +939,7 @@ export default function Desktop() {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [activate, beep, bsod, close, cycle, menu, open, restart, startBoss, startOpen, trayOpen]);
+  }, [activate, beep, bsod, close, cycle, menu, open, patch, restart, startBoss, startOpen, trayOpen]);
 
   // The Start menu is a menu, so the keyboard enters it and comes back to the button.
   const wasStartOpen = useRef(false);
@@ -1253,7 +1268,19 @@ export default function Desktop() {
               </div>
             </div>
             <div className="wbody" data-lenis-prevent>
-              <WindowBoundary key={w.id} title={d.title} onResetSession={resetSession}>
+              <WindowBoundary
+                  key={w.id}
+                  title={d.title}
+                  onResetSession={resetSession}
+                  onReload={() => {
+                    // The fault fixture asks for itself in the address; reloading
+                    // the app takes that request back out of it.
+                    const url = new URL(window.location.href);
+                    if (!url.searchParams.has("fault")) return;
+                    url.searchParams.delete("fault");
+                    window.history.replaceState(null, "", url);
+                  }}
+                >
                 {Body ? <Body {...ctx} handoff={w.handoff} /> : <BodyFor id={w.id} {...ctx} handoff={w.handoff} />}
               </WindowBoundary>
             </div>

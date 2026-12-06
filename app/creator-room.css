@@ -1001,22 +1001,9 @@
 }
 @media (max-width: 30rem) { .rw-hint { display: none; } }
 
-/* The HUD's two halves: the telemetry badge on the left, the controls and the
-   radar on the right. Both are panels, not overlays, so their text keeps its
-   contrast against whatever the wall behind is doing. */
-.rw-top-controls {
-  position: absolute; top: 0.7rem; left: 0.8rem; right: 0.8rem;
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem;
-  pointer-events: none;
-}
-.rw-top-controls > * { pointer-events: auto; }
-.rw-badge {
-  margin: 0; display: grid; gap: 0.15rem; align-content: start;
-  font-family: var(--font-micro), monospace; font-size: 0.62rem; letter-spacing: 0.08em;
-  color: #cfd6e4; background: rgba(5, 6, 10, 0.85); border: 1px solid rgba(207, 214, 228, 0.35);
-  padding: 0.4rem 0.55rem; font-variant-numeric: tabular-nums;
-}
-.rw-badge span:first-child { color: #ffd76a; }
+/* The controls and the radar live in `.rw-hud` now; the badge they used to sit
+   beside went with the HUD rebuild, so its rules are gone rather than left to
+   match nothing. */
 .rw-buttons { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: flex-end; max-width: 22rem; }
 .rw-btn {
   font-family: var(--font-micro), monospace; font-size: 0.68rem;
@@ -1030,9 +1017,7 @@
   flex: none; margin-top: 0.15rem;
 }
 @media (max-width: 48rem) {
-  .rw-top-controls { flex-wrap: wrap; align-content: flex-start; }
   .rw-buttons { max-width: none; }
-  .rw-badge { display: none; }
   .rw-map { position: absolute; top: 0.7rem; right: 0.8rem; margin-top: 0; }
   /* The radar sits clear of the wrapped buttons on a thumb-width screen. */
   .rw-buttons { padding-right: 5.6rem; }

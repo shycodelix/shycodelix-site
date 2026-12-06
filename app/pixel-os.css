@@ -413,6 +413,25 @@
   from { transform: translate(-50%, 12px); opacity: 0; }
   to { transform: translate(-50%, 0); opacity: 1; }
 }
+/* The toast is the same toast on both shells: the 8-bit one is a bordered slab,
+   and the glass one is a card shaped like the windows it appears over. */
+.desk[data-shell="glass"] .toast {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(18, 22, 30, 0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.75);
+  color: #eef2f8;
+  font-family: inherit;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+.desk[data-shell="glass"] .toast:focus-visible {
+  outline: 2px solid rgba(120, 190, 255, 0.95);
+  outline-offset: 2px;
+}
 .desk[data-pixel="8bit"] .conf {
   width: 8px;
   height: 8px;
@@ -761,6 +780,16 @@
   cursor: pointer;
 }
 .shybot-actions button:active { transform: translate(1px, 1px); }
+.shybot-actions button:focus-visible {
+  outline: 3px solid var(--px-ink);
+  outline-offset: 2px;
+}
+/* The glass bubble is a dark translucent card, so its buttons need a focus ring
+   the desk's ink colour would disappear into. */
+.desk[data-shell="glass"] .shybot-actions button:focus-visible {
+  outline: 2px solid rgba(120, 190, 255, 0.95);
+  outline-offset: 2px;
+}
 .shybot-body {
   flex: 0 0 auto;
   padding: 0.2rem;
@@ -2878,6 +2907,47 @@ html.has-cursor .px-cursor { display: none !important; }
   .desk[data-pixel="8bit"] .room-back {
     bottom: calc(3.1rem + 10px + 52px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/* The glass desk had the 8-bit door's rules only, so on the default shell the
+   way back to the room sat in the desk's own flow in the bottom-left corner —
+   under the companion, where a click never reached it. It is a fixed chip above
+   the taskbar on the right, clear of ShyBot on the left. */
+.desk[data-shell="glass"] .room-back {
+  position: fixed;
+  right: 12px;
+  bottom: calc(3.4rem + env(safe-area-inset-bottom, 0px));
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(18, 22, 30, 0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.7);
+  color: #eef2f8;
+  font-family: inherit;
+  font-size: 0.76rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  animation: glWinIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.desk[data-shell="glass"] .room-back:hover,
+.desk[data-shell="glass"] .room-back:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+}
+.desk[data-shell="glass"] .room-back:focus-visible {
+  outline: 2px solid rgba(120, 190, 255, 0.95);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .desk[data-shell="glass"] .room-back { min-height: 44px; }
+}
+@media print {
+  .desk[data-shell="glass"] .room-back { display: none; }
 }
 
 /* ---------- WMMTD_XYZ.EXE: the cabinet, drawn smooth ---------- */

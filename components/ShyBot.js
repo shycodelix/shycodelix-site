@@ -40,6 +40,14 @@ const REACT = {
   setup: "You changed a sensitivity. Bold, but bold.",
 };
 
+// The line the buddy was on is remembered for the session: a reload should
+// not hand a visitor the same joke they just read.
+const rememberLine = (at) => {
+  try {
+    sessionStorage.setItem("shycodelix.bot.line", String(at));
+  } catch {}
+};
+
 export default function ShyBot({ active, god }) {
   const [line, setLine] = useState(IDLE[0]);
   const [dismissed, setDismissed] = useState(false);
@@ -49,6 +57,11 @@ export default function ShyBot({ active, god }) {
   useEffect(() => {
     try {
       if (sessionStorage.getItem("shycodelix.bot") === "off") setDismissed(true);
+      const kept = Number(sessionStorage.getItem("shycodelix.bot.line"));
+      if (Number.isInteger(kept) && kept >= 0 && kept < IDLE.length) {
+        index.current = kept;
+        setLine(IDLE[kept]);
+      }
     } catch {}
   }, []);
 
@@ -95,6 +108,7 @@ export default function ShyBot({ active, god }) {
     const id = setInterval(() => {
       index.current = (index.current + 1) % IDLE.length;
       setLine(IDLE[index.current]);
+      rememberLine(index.current);
     }, 16000);
     return () => clearInterval(id);
   }, [dismissed]);
@@ -118,6 +132,7 @@ export default function ShyBot({ active, god }) {
             onClick={() => {
               index.current = (index.current + 1) % IDLE.length;
               setLine(IDLE[index.current]);
+              rememberLine(index.current);
             }}
           >
             Poke

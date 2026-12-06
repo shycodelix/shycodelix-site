@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { icons, skull, bot } from "../app/sprites";
 import { createEngine } from "./Chiptune";
 import { createAvante } from "../lib/avante/facade";
@@ -135,6 +134,9 @@ oYYYYYYo
 oooooooo`,
 
 };
+
+// How long a prop's prompt survives the step that walked past it, in ms.
+const PROMPT_HOLD = 2500;
 
 const PROPS = [
   { id: "monitor", x: 7.5, y: 1.7, label: "BOOT SHYCODELIX OS", action: "boot", art: icons.monitor },
@@ -298,7 +300,16 @@ const solid = (x, y) => {
 };
 
 export default function RoomWalk() {
-  const router = useRouter();
+
+  // Leaving the room is leaving the scene: the district holds a WebGL context,
+  // a simulation loop and an audio graph, and a client-side transition started
+  // from inside that loop can fetch its payload and then never commit, leaving
+  // the visitor in a room that will not open. The address is changed outright,
+  // which also tears the scene down instead of keeping it running behind the
+  // desk.
+  const go = useCallback((href) => {
+    window.location.assign(new URL(href, window.location.origin).href);
+  }, []);
   const canvas = useRef(null);
   const canvas3d = useRef(null);
   const renderer3d = useRef(null);
@@ -395,7 +406,7 @@ export default function RoomWalk() {
   // The one thing the HUD reports that the room does not need React for.
   const frames = useRef({ count: 0, since: 0 });
 
-  backRef.current = () => router.push("/os");
+  backRef.current = () => go("/os");
 
   const primeSound = useCallback(() => {
     if (!world.current.sound) return;
@@ -1311,8 +1322,24 @@ export default function RoomWalk() {
         const dy = prop.y - state.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 1.6) continue;
-        const facing = (dx * dirX + dy * dirY) / (dist || 1);
+        // Standing on a prop is not standing behind it: at a hair's distance the
+        // direction to it is noise, so a visitor who walks right up keeps the
+        // prompt instead of losing it at the moment they arrive.
+        const facing = dist < 0.35 ? 1 : (dx * dirX + dy * dirY) / dist;
         if (facing > bestScore) { bestScore = facing; best = prop; }
+      }
+      // The prompt holds for a moment after its prop leaves the cone or the
+      // range. Walking up to a desk and stopping is not a reason to lose the
+      // thing you walked to on the last centimetre of travel — and the key that
+      // uses it is pressed after the walking has stopped.
+      if (best) {
+        lastPrompt.current = best;
+        promptAt.current = performance.now();
+      } else if (lastPrompt.current) {
+        const last = lastPrompt.current;
+        const away = Math.hypot(last.x - state.x, last.y - state.y);
+        if (away <= 2.4 && performance.now() - promptAt.current < PROMPT_HOLD) best = last;
+        else lastPrompt.current = null;
       }
       if ((best?.id || null) !== (promptRef.current?.id || null)) {
         promptRef.current = best || null;
@@ -1343,14 +1370,14 @@ export default function RoomWalk() {
       return;
     }
     bump(prop.id);
-    if (prop.action === "boot") router.push("/os/desktop/?from=room");
-    else if (prop.action === "specs") router.push("/os/desktop/?win=specs");
-    else if (prop.action === "memes") router.push("/os/desktop/?win=skullmug");
-    else if (prop.action === "games") router.push("/os/desktop/?win=nightrun");
-    else if (prop.action === "wmmtd") router.push("/os/desktop/?win=wmmtd");
-    else if (prop.action === "arena") router.push("/os/desktop/?win=arena");
-    else if (prop.action === "clash") router.push("/os/desktop/?win=clash");
-    else if (prop.action === "avante") router.push("/work/avante/");
+    if (prop.action === "boot") go("/os/desktop/?from=room");
+    else if (prop.action === "specs") go("/os/desktop/?win=specs");
+    else if (prop.action === "memes") go("/os/desktop/?win=skullmug");
+    else if (prop.action === "games") go("/os/desktop/?win=nightrun");
+    else if (prop.action === "wmmtd") go("/os/desktop/?win=wmmtd");
+    else if (prop.action === "arena") go("/os/desktop/?win=arena");
+    else if (prop.action === "clash") go("/os/desktop/?win=clash");
+    else if (prop.action === "avante") go("/work/avante/");
     else if (prop.action === "stream") {
       const next = !world.current.stream;
       world.current.stream = next;
@@ -1409,6 +1436,12 @@ export default function RoomWalk() {
 
   // Refs so the key handler sees the prompt and dialogue without re-binding.
   const promptRef = useRef(null);
+  // When the prop in front was last in front, so the prompt can outlive the
+  // step that walked past it.
+  const promptAt = useRef(0);
+  // The prop that was last in front. `promptRef` is overwritten by the render
+  // below, so the hold needs its own memory of what was there.
+  const lastPrompt = useRef(null);
   const dialogueRef = useRef(null);
   const actRef = useRef(null);
   const advanceRef = useRef(null);
@@ -2292,11 +2325,11 @@ export default function RoomWalk() {
               {driving ? (
                 <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
               ) : (
-                <button type="button" className="rw-btn" onClick={() => router.push("/os")}>Step back</button>
+                <button type="button" className="rw-btn" onClick={() => go("/os")}>Step back</button>
               )}
-              <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?from=room")}>Boot OS</button>
-              <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?win=studio")}>Avante Studio</button>
-              <button type="button" className="rw-btn" onClick={() => router.push("/")}>Reader mode</button>
+              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?from=room")}>Boot OS</button>
+              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?win=studio")}>Avante Studio</button>
+              <button type="button" className="rw-btn" onClick={() => go("/")}>Reader mode</button>
               <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
               <button
                 type="button"
@@ -2406,7 +2439,7 @@ export default function RoomWalk() {
         onReset={resetSettings}
         onResume={() => setPause(false)}
         onTravel={travel}
-        onLeave={() => router.push("/os")}
+        onLeave={() => go("/os")}
         onPhoto={() => { setPause(false); setPhotoMode(true); world.current.frames = (world.current.frames || 0) + 1; }}
       />
 
