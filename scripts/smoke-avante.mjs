@@ -109,12 +109,12 @@ console.log(
 const ZONES = ["beach", "downtown", "port", "keys"];
 const seed = 0x8a17c0de;
 const packed = glue.chunk_data(seed, 0, 0);
-const mirror = generateChunk({ seed, cx: 0, cz: 0 });
-check(packed[0] === mirror.cx && packed[1] === mirror.cz, "chunk_data coordinates drifted");
-check(packed[2] === ZONES.indexOf(mirror.zone), `zone ${mirror.zone} came back as ${packed[2]}`);
-check(packed[3] === mirror.blocks.length, `block count ${mirror.blocks.length} came back as ${packed[3]}`);
-check(packed[4] === mirror.palms.length, `palm count ${mirror.palms.length} came back as ${packed[4]}`);
-mirror.blocks.forEach((block, index) => {
+const chunkMirror = generateChunk({ seed, cx: 0, cz: 0 });
+check(packed[0] === chunkMirror.cx && packed[1] === chunkMirror.cz, "chunk_data coordinates drifted");
+check(packed[2] === ZONES.indexOf(chunkMirror.zone), `zone ${chunkMirror.zone} came back as ${packed[2]}`);
+check(packed[3] === chunkMirror.blocks.length, `block count ${chunkMirror.blocks.length} came back as ${packed[3]}`);
+check(packed[4] === chunkMirror.palms.length, `palm count ${chunkMirror.palms.length} came back as ${packed[4]}`);
+chunkMirror.blocks.forEach((block, index) => {
   const at = 7 + index * 5;
   check(
     packed[at] === block.x && packed[at + 1] === block.z && packed[at + 2] === block.w
