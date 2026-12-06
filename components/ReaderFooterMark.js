@@ -12,12 +12,17 @@ export default function ReaderFooterMark() {
     gsap.registerPlugin(ScrollTrigger);
     const oldMark = mark.querySelector(".rd-foot-mark-old");
     const newMark = mark.querySelector(".rd-foot-mark-next");
+    // The footer is the last thing on the page, so its bottom is the furthest
+    // the document scrolls. Ending on the mark's own "bottom 48%" asked for
+    // scroll the page does not have, and the swap froze part-way: the name sat
+    // there with its year half sliced off and the sign-off never arrived.
+    const foot = mark.closest(".rd-foot") || mark;
     const ctx = gsap.context(() => {
       const swap = gsap.timeline({
         scrollTrigger: {
-          trigger: mark,
-          start: "top 92%",
-          end: "bottom 48%",
+          trigger: foot,
+          start: "top 85%",
+          end: "bottom bottom",
           scrub: 0.8,
         },
       });
