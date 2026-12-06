@@ -738,13 +738,14 @@ export default function RoomWalk() {
   useEffect(() => {
     const id = setInterval(() => {
       const state = world.current;
+      const engineState = engineRef.current?.state();
+      const speed = engineState?.speed || 0;
       // The meter ticks four times a second, so its timestep is a quarter of a
       // second — the heat model needs one and the interval has no clock.
       const dt = 0.25;
       // Reading a prop pauses the meter: attention is not exploration, and a
       // visitor should never be punished for stopping to listen to the mug.
       if (!dialogueRef.current) state.hype = Math.max(12, state.hype - 1.1);
-      const speed = engineRef.current?.state().speed || 0;
       const where = state.y > 7
         ? state.x < 6 ? "NEON STRIP" : state.x > 11 ? "TOWER CROSSING" : "BAYSHORE DRIVE"
         : "PENTHOUSE STUDIO";
@@ -820,9 +821,9 @@ export default function RoomWalk() {
           setContract(foldedContract);
         }
       }
+      const gear = engineState?.gear || 1;
+      const rpm = engineState?.rpm || 0;
       setVitals((current) => {
-        const gear = engineRef.current?.state().gear || 1;
-        const rpm = engineRef.current?.state().rpm || 0;
         const kmh = Math.round(speed * 3.6);
         return current.speed === kmh && current.gear === gear && Math.abs(current.rpm - rpm) < 40
           ? current

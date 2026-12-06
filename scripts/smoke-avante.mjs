@@ -12,6 +12,7 @@
    --------------------------------------------------------------------------- */
 
 import { readFileSync } from "node:fs";
+import { createEngine } from "../packages/avante-engine/src/engine.js";
 import { generateChunk, generateNear } from "../packages/avante-engine/src/procgen.js";
 
 const GLUE = "public/avante/pkg/avante_engine.js";
@@ -79,6 +80,17 @@ const gears = world.gear();
 
 // Freeing twice would throw; once must not.
 world.free();
+
+// Node cannot load the browser WASM URLs, so this exercises the JavaScript mirror.
+const mirror = await createEngine({ seed: 5 });
+check(mirror.backend === "js", `Node fallback selected ${mirror.backend}`);
+let highestMirrorJump = 0;
+for (let step = 0; step < 600; step += 1) {
+  mirror.advance(1 / 120, { jump: true });
+  highestMirrorJump = Math.max(highestMirrorJump, mirror.state().py);
+}
+check(highestMirrorJump < 0.35 + 2.0, `the JavaScript mirror climbed to ${highestMirrorJump}`);
+mirror.dispose();
 
 if (problems.length) {
   console.error(`smoke-avante — ${problems.length} failure${problems.length === 1 ? "" : "s"}:`);

@@ -94,6 +94,18 @@ fn the_same_inputs_replay_to_the_same_frame() {
 }
 
 #[test]
+fn holding_jump_in_the_air_does_not_climb() {
+    let mut world = World::new(5);
+    let jump = Input { jump: true, ..Input::default() };
+    let mut highest = 0.0f32;
+    for _ in 0..600 {
+        world.step_walk(&jump);
+        highest = highest.max(world.player[1]);
+    }
+    assert!(highest < 0.35 + 2.0, "a jump is an arc, not a climb: reached {highest}");
+}
+
+#[test]
 fn a_cartridge_says_what_it_holds() {
     let mut world = World::new(3);
     world.spawn_target(1.0, 1.2, -4.0, 0.4);

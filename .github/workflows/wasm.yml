@@ -8,6 +8,9 @@ on:
   push:
     paths:
       - "crates/**"
+      - "packages/avante-engine/**"
+      - "public/avante/**"
+      - "scripts/*avante*"
       - ".github/workflows/wasm.yml"
   workflow_dispatch:
 
@@ -24,6 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -86,15 +92,34 @@ jobs:
       - name: Report the size
         if: steps.fresh.outputs.skip != 'true'
         run: ls -l public/wasm && du -h public/wasm/shy_wasm_tools_bg.wasm
-      - name: Commit the built engine
-        if: steps.fresh.outputs.skip != 'true'
+      - id: avante-fresh
+        run: |
+          if npm run check:avante; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install wasm-bindgen
+        if: steps.avante-fresh.outputs.skip != 'true'
+        run: command -v wasm-bindgen || cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: Test Avante Engine
+        if: steps.avante-fresh.outputs.skip != 'true'
+        run: cargo test --manifest-path crates/avante-engine/Cargo.toml --locked
+      - name: Build Avante Engine artifacts
+        if: steps.avante-fresh.outputs.skip != 'true'
+        run: bash scripts/build-avante.sh
+      - name: Verify Avante Engine artifacts and mirror
+        if: steps.avante-fresh.outputs.skip != 'true'
+        run: npm run check:avante
+      - name: Commit the built engines
+        if: steps.fresh.outputs.skip != 'true' || steps.avante-fresh.outputs.skip != 'true'
         run: |
           git config user.name "wasm engine"
           git config user.email "actions@users.noreply.github.com"
-          git add public/wasm
+          git add public/wasm public/avante
           if git diff --cached --quiet; then
-            echo "The committed module already matches this crate."
+            echo "The committed modules already match their sources."
             exit 0
           fi
-          git commit -m "build: rebuild the wasm engine"
+          git commit -m "build: rebuild the wasm engines"
           git push
