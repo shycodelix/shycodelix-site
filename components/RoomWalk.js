@@ -15,7 +15,7 @@ import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFps
 import { seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
 import { DEFAULT_MODS, VEHICLES, applyMods, nextPaint, vehicleById } from "../packages/avante-engine/src/vehicles.js";
 import { activeContract, advanceContract, contractsFor, coolHeat, heatForEvent, heatLabel } from "../packages/avante-engine/src/contracts.js";
-import { GATES, gateAt, gatesCleared } from "../packages/avante-engine/src/gates.js";
+import { GATES, clearTrialGate, createTrial, finishTrial, gateAt, gatesCleared, trialClock, trialFor, withTrial } from "../packages/avante-engine/src/gates.js";
 import { DEFAULT_SAVE, readWorldSave, resetWorldSave, writeWorldSave } from "../lib/openworld/save";
 
 /** The engine wants a game, a DPI and a number; settings carry exactly those. */
@@ -324,6 +324,10 @@ export default function RoomWalk() {
     // and the seed the district was generated from.
     heat: 0, heatStars: 0, calm: 0, frames: 0, vehicle: "coupe", mods: { ...DEFAULT_MODS },
     contract: { index: 0, progress: 0, done: [] }, seed: "bayshore",
+    // The time trial: the hoops this run has cleared, its stopwatch, and the
+    // best time this seed has seen. The save holds one run per seed, so a
+    // reload mid-trial comes back to the same hoops and the same clock.
+    trial: createTrial("bayshore"), trialSeconds: 0, trialTickAt: 0, trialWrittenAt: 0,
     // The spring arm: where the chase camera currently is, not where the car is.
     cam: { x: 8, y: 6.5, dir: -Math.PI / 2 },
   });
@@ -362,6 +366,7 @@ export default function RoomWalk() {
   const [save, setSave] = useState(DEFAULT_SAVE);
   const [heat, setHeat] = useState(0);
   const [contract, setContract] = useState(DEFAULT_SAVE.contracts);
+  const [trialSeconds, setTrialSeconds] = useState(0);
   const governor = useRef(null);
   // Pause, settings, the wheel, the two protagonists and the photo frame.
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
@@ -504,6 +509,56 @@ export default function RoomWalk() {
     world.current.mods = { paint: savedWorld.paint, underglow: savedWorld.underglow, tune: savedWorld.tune };
     world.current.contract = savedWorld.contracts;
     world.current.seed = savedWorld.seed;
+    // The time trial survives the reload: only the trial contract owns the
+    // hoops, so another contract starts on a clean boulevard.
+    const trialActive = activeContract(savedWorld.contracts).id === "trial";
+    const storedTrial = trialActive ? trialFor(savedWorld.trials, savedWorld.seed) : createTrial(savedWorld.seed);
+    world.current.trial = storedTrial;
+    world.current.trialSeconds = storedTrial.elapsed;
+    world.current.gates = [...storedTrial.gates];
+    world.current.gateCount = storedTrial.gates.length;
+    setTrialSeconds(storedTrial.elapsed);
+    if (trialActive && savedWorld.contracts.progress < storedTrial.gates.length) {
+      const resumed = { ...savedWorld.contracts, progress: storedTrial.gates.length };
+      world.current.contract = resumed;
+      setContract(resumed);
+    }
+  }, []);
+
+  // A read-only window for automated review: `?debug=1` exposes numbers the
+  // world already keeps, so a script can drive the coupe without guessing. It
+  // never writes, and it is not there unless the URL asks for it.
+  useEffect(() => {
+    const params = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
+    if (params?.get("debug") !== "1") return undefined;
+    window.__avante = () => {
+      const state = world.current;
+      return {
+        car: { active: state.car.active, x: state.car.x, z: state.car.y, dir: state.car.dir },
+        gates: [...(state.gates || [])],
+        trial: { seed: state.trial?.seed || "", seconds: state.trialSeconds || 0 },
+        contract: {
+          index: state.contract?.index || 0,
+          progress: state.contract?.progress || 0,
+          done: [...(state.contract?.done || [])],
+        },
+        paused: Boolean(state.paused),
+      };
+    };
+    return () => { delete window.__avante; };
+  }, []);
+
+  // A run that is still open when the page goes away keeps its clock: the last
+  // act of the page is to write the stopwatch it was holding.
+  useEffect(() => {
+    const flush = () => {
+      const state = world.current;
+      if (!state.trial || (state.gates.length === 0 && !state.trialSeconds)) return;
+      state.trial = { ...state.trial, elapsed: state.trialSeconds };
+      patchSaveRef.current({ trials: withTrial(saveRef.current.trials, state.trial) });
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
   }, []);
 
   // One place that turns settings into sim state. Called on load and on every
@@ -559,9 +614,21 @@ export default function RoomWalk() {
   const saveRef = useRef(save);
   saveRef.current = save;
   const patchSave = useCallback((patch) => {
-    const next = writeWorldSave({ ...saveRef.current, ...patch });
+    const previous = saveRef.current;
+    const next = writeWorldSave({ ...previous, ...patch });
     saveRef.current = next;
     setSave(next);
+    // A new seed is a new district, so the boulevard starts clean there: the
+    // hoops, the clock and the best time all belong to the seed they were run on.
+    if (Object.hasOwn(patch, "seed") && next.seed !== previous.seed) {
+      const fresh = createTrial(next.seed);
+      world.current.trial = fresh;
+      world.current.trialSeconds = 0;
+      world.current.gates = [];
+      world.current.gateCount = 0;
+      setTrialSeconds(0);
+      renderer3d.current?.setGates([]);
+    }
     if (Object.hasOwn(patch, "heat")) setHeat(Math.round(next.heat));
     if (Object.hasOwn(patch, "contracts")) {
       setContract(next.contracts);
@@ -694,6 +761,7 @@ export default function RoomWalk() {
         return;
       }
       renderer3d.current = created;
+      created.setGates(world.current.gates || []);
       setRenderBackend("webgl");
     });
     return () => {
@@ -791,6 +859,25 @@ export default function RoomWalk() {
         if (stars >= 1) say(`Heat ${heatLabel(state.heat)}. ${stars >= 3 ? "Interceptors are looking for you — a mod bay clears it." : "Keep it tidy."}`);
       }
 
+      // The time trial's clock. It runs while the visitor is in the coupe and
+      // the run is still open — a stopwatch for driving, not for the menu — and
+      // it is written back with the save every few seconds so a reload resumes
+      // the same clock instead of starting a new run.
+      if (activeContract(state.contract).id === "trial") {
+        const nowMs = performance.now();
+        const since = state.trialTickAt || nowMs;
+        state.trialTickAt = nowMs;
+        if (state.car.active && !state.paused && !state.photo && state.gates.length < GATES.length) {
+          state.trialSeconds = Math.round((state.trialSeconds + Math.min(1, (nowMs - since) / 1000)) * 100) / 100;
+          setTrialSeconds(state.trialSeconds);
+        }
+        if (state.trialSeconds !== state.trial.elapsed && nowMs - (state.trialWrittenAt || 0) >= 5000) {
+          state.trialWrittenAt = nowMs;
+          state.trial = { ...state.trial, elapsed: state.trialSeconds };
+          patchSaveRef.current({ trials: withTrial(saveRef.current.trials, state.trial) });
+        }
+      }
+
       // Contracts: the same numbers the HUD already reads, folded once per step.
       const foldedContract = advanceContract(state.contract, {
         gates: state.gateCount || 0,
@@ -802,19 +889,30 @@ export default function RoomWalk() {
         state.contract = foldedContract;
         if (foldedContract.completed) {
           const paid = contractsFor(worldSeed(saveRef.current.seed)).find((entry) => entry.id === foldedContract.completed);
+          // A finished time trial banks its clock and clears the lane, in the
+          // same write as the payout, so a reload never sees a paid trial with
+          // its hoops still lit.
+          const finished = foldedContract.completed === "trial"
+            ? finishTrial({ ...state.trial, gates: state.gates, elapsed: state.trialSeconds })
+            : null;
           const next = patchSaveRef.current({
             cash: saveRef.current.cash + (paid?.reward || 0),
             rep: saveRef.current.rep + (paid?.rep || 0),
             contracts: { index: foldedContract.index, progress: foldedContract.progress, done: foldedContract.done },
+            ...(finished ? { trials: withTrial(saveRef.current.trials, finished) } : {}),
           });
           setContract(next.contracts);
-          if (foldedContract.completed === "trial") {
+          if (finished) {
+            state.trial = finished;
+            state.trialSeconds = 0;
+            setTrialSeconds(0);
             state.gates = [];
             state.gateCount = 0;
             renderer3d.current?.setGates([]);
           }
           state.hype = Math.min(100, state.hype + 6);
-          say(`${paid?.label || "Contract"} complete: +$${paid?.reward || 0} · +${paid?.rep || 0} rep. Next: ${activeContract(foldedContract).label}.`);
+          const best = finished?.best ? ` Best ${trialClock(finished.best)}.` : "";
+          say(`${paid?.label || "Contract"} complete: +$${paid?.reward || 0} · +${paid?.rep || 0} rep.${best} Next: ${activeContract(foldedContract).label}.`);
           play("coin");
         } else {
           setContract(foldedContract);
@@ -1035,9 +1133,13 @@ export default function RoomWalk() {
         if (gate) {
           state.gates = [...(state.gates || []), gate.id];
           state.gateCount = state.gates.length;
+          // A cleared hoop is saved with its clock, per seed, the moment it is
+          // cleared: reloading mid-trial comes back to this exact run.
+          state.trial = { ...clearTrialGate(state.trial, gate.id), elapsed: state.trialSeconds || 0 };
+          patchSaveRef.current({ trials: withTrial(saveRef.current.trials, state.trial) });
           renderer3d.current?.setGates(state.gates);
           play("coin");
-          say(`${gate.label} cleared · ${gatesCleared(state.gates)}/${GATES.length} boulevard gates.`);
+          say(`${gate.label} cleared · ${gatesCleared(state.gates)}/${GATES.length} boulevard gates · ${trialClock(state.trialSeconds || 0)}.`);
         }
         // Steering authority grows with speed, exactly like a real rack: at a
         // standstill the wheel does nothing.
@@ -1789,6 +1891,12 @@ export default function RoomWalk() {
       state.move = { x: 0, y: 0 };
       state.wheel = false;
       setWheel(false);
+      // Pausing stops the trial's clock where it is, on disk as well as on
+      // screen: a reload from the menu resumes the same run.
+      if (state.gates?.length) {
+        state.trial = { ...state.trial, elapsed: state.trialSeconds };
+        patchSaveRef.current({ trials: withTrial(saveRef.current.trials, state.trial) });
+      }
       // A paused world must give the cursor back: the menu is for clicking.
       if (document.pointerLockElement) document.exitPointerLock?.();
     }
@@ -2028,6 +2136,21 @@ export default function RoomWalk() {
               {activeContract(contract).label} · {Math.round(contract.progress || 0)}/{activeContract(contract).target}{" "}
               {activeContract(contract).unit}
             </p>
+            {activeContract(contract).unit === "gates" && (
+              <p className="rw-card-sub rw-trial-row">
+                <b
+                  className="rw-trial-clock"
+                  role="timer"
+                  aria-live="off"
+                  aria-label={`Time trial clock ${trialClock(trialSeconds)}`}
+                >
+                  {trialClock(trialSeconds)}
+                </b>
+                <span>
+                  BEST {save.trials?.[save.seed]?.best ? trialClock(save.trials[save.seed].best) : "--:--.--"}
+                </span>
+              </p>
+            )}
           </div>
 
           <div className="rw-card rw-mission-card">

@@ -52,7 +52,20 @@ import {
   sanitizeContracts,
 } from "../packages/avante-engine/src/contracts.js";
 import { STREAM_STEP, shouldStream, streamRing } from "../components/openworld/stream.js";
-import { GATES, gateAt, gatesCleared } from "../packages/avante-engine/src/gates.js";
+import {
+  GATES,
+  GATE_IDS,
+  TRIAL_SEEDS,
+  clearTrialGate,
+  createTrial,
+  finishTrial,
+  gateAt,
+  gatesCleared,
+  sanitizeTrial,
+  trialClock,
+  trialFor,
+  withTrial,
+} from "../packages/avante-engine/src/gates.js";
 import { DEFAULT_SAVE, SAVE_KEY, SaveSchema, readWorldSave, resetWorldSave, saveSummary, sanitizeSave, writeWorldSave } from "../lib/openworld/save.js";
 import {
   GAMES,
@@ -615,6 +628,26 @@ test("generateNear streams only the chunks the radius touches", () => {
   assert.deepEqual(generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 }), wide);
 });
 
+test("a half-cleared time trial survives a reload, per seed", () => {
+  const store = memoryStore();
+  const run = { gates: [GATES[0].id, GATES[1].id], elapsed: 19.5, best: 33 };
+  const saved = writeWorldSave({ ...DEFAULT_SAVE, seed: "neon", trials: withTrial({}, { ...createTrial("neon"), ...run }) }, store);
+  assert.deepEqual(saved.trials.neon.gates, run.gates);
+
+  const loaded = readWorldSave(store);
+  assert.deepEqual(trialFor(loaded.trials, "neon"), { seed: "neon", gates: run.gates, elapsed: 19.5, best: 33 });
+  assert.deepEqual(trialFor(loaded.trials, "bayshore").gates, []);
+
+  // Garbage in one run costs that run only, and the whole object still parses.
+  const junk = sanitizeSave({ trials: { neon: { gates: ["nope"], elapsed: -1 }, "!!": { gates: [] } } });
+  assert.deepEqual(junk.trials.neon.gates, []);
+  assert.equal(junk.trials.neon.elapsed, 0);
+  assert.equal(Object.hasOwn(junk.trials, "!!"), false);
+  assert.equal(SaveSchema.safeParse(sanitizeSave({ trials: { neon: { gates: ["nope"] } } })).success, true);
+  const many = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`seed-${index}`, { gates: [], elapsed: 0, best: null }]));
+  assert.equal(Object.keys(sanitizeSave({ trials: many }).trials).length, TRIAL_SEEDS);
+});
+
 test("a save from before versions existed is migrated, not reset", () => {
   const legacy = { ...DEFAULT_SAVE, cash: 420 };
   delete legacy.version;
@@ -730,6 +763,49 @@ test("a gate is passed once, and only inside its hoop", () => {
   assert.equal(gateAt(NaN, 0, []), null);
   assert.equal(gatesCleared([gate.id, "nope"]), 1);
   assert.equal(gatesCleared(GATES.map((entry) => entry.id)), GATES.length);
+});
+
+test("a time-trial run is a per-seed stopwatch the save can hold", () => {
+  assert.equal(trialClock(0), "00:00.00");
+  assert.equal(trialClock(83.29), "01:23.29");
+  assert.equal(trialClock(-4), "00:00.00");
+  assert.equal(trialClock(NaN), "00:00.00");
+
+  const fresh = createTrial("neon");
+  assert.deepEqual(fresh.gates, []);
+  assert.equal(fresh.elapsed, 0);
+  assert.equal(fresh.best, null);
+
+  const once = clearTrialGate(clearTrialGate(fresh, GATES[0].id), "nope");
+  assert.deepEqual(once.gates, [GATES[0].id], "only a real gate counts, and only once");
+  assert.deepEqual(clearTrialGate(once, GATES[0].id).gates, [GATES[0].id]);
+
+  const two = clearTrialGate(once, GATES[1].id);
+  const map = withTrial(withTrial({}, { ...two, elapsed: 12.5 }), { ...createTrial("keys"), gates: [GATES[2].id], elapsed: 4 });
+  assert.deepEqual(trialFor(map, "neon").gates, [GATES[0].id, GATES[1].id]);
+  assert.equal(trialFor(map, "neon").elapsed, 12.5);
+  assert.deepEqual(trialFor(map, "keys").gates, [GATES[2].id]);
+  assert.deepEqual(trialFor(map, "bayshore").gates, [], "an unknown seed starts clean");
+
+  const finished = finishTrial({ ...two, elapsed: 41.25 });
+  assert.equal(finished.best, 41.25);
+  assert.deepEqual(finished.gates, []);
+  assert.equal(finished.elapsed, 0);
+  assert.equal(finishTrial({ ...two, elapsed: 50, best: 41.25 }).best, 41.25, "a slower run keeps the best");
+  assert.equal(finishTrial({ ...two, elapsed: 0, best: 41.25 }).best, 41.25);
+
+  const junk = sanitizeTrial({ seed: "Neon", gates: [GATES[0].id, GATES[0].id, "nope"], elapsed: -3, best: "fast" }, "Neon");
+  assert.deepEqual(junk.gates, [GATES[0].id]);
+  assert.equal(junk.elapsed, 0);
+  assert.equal(junk.best, null);
+  assert.equal(junk.seed, "Neon");
+
+  // The map is a cache with a ceiling: the oldest seed goes first.
+  let capped = {};
+  for (let index = 0; index < TRIAL_SEEDS + 3; index += 1) capped = withTrial(capped, createTrial(`seed-${index}`));
+  assert.equal(Object.keys(capped).length, TRIAL_SEEDS);
+  assert.equal(Object.hasOwn(capped, "seed-0"), false);
+  assert.equal(Object.hasOwn(capped, `seed-${TRIAL_SEEDS + 1}`), true);
 });
 
 test("the three hoops sit where the coupe can reach them", () => {

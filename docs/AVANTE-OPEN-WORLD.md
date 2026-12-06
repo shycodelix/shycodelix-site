@@ -286,3 +286,11 @@ owns both the geometry and the rule (`gateAt`, `gatesCleared`), the sim checks
 them once per driving frame, and `render3d` draws the same three hoops from the
 same list — so the ring that lights up is the ring that counted. A cleared hoop
 turns mint and grows 8%; a completed trial resets all three.
+
+A run is stored per seed in the save (`trials[seed]`, six seeds kept), with the
+hoops it cleared, the stopwatch it was holding and its best time. Clearing a hoop or pausing writes that run immediately, and a `pagehide` flush catches a
+closed tab, so reloading mid-trial comes back to the same mint rings and the
+same clock. The HUD prints the clock (`mm:ss.cc`, running only while the coupe
+is moving under it) and the best time on the seed. `?debug=1` exposes a
+read-only `window.__avante()` snapshot — car position, cleared gates, contract
+progress — for scripted review; it never writes and is absent without the flag.
