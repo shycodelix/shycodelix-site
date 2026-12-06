@@ -1399,6 +1399,18 @@
   border-radius: 0.3rem; padding: 0.3rem 0.4rem; min-height: 34px; min-width: 8rem;
 }
 .ow-row input[type="range"] { accent-color: #ffd76a; min-width: 9rem; }
+.ow-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0 0.6rem 0.6rem; }
+.ow-chip {
+  padding: 0.28rem 0.5rem; border: 1px solid rgba(186, 206, 236, 0.3); border-radius: 999px;
+  background: transparent; color: #cfe0f5; font: inherit; font-size: 0.56rem; letter-spacing: 0.04em;
+  cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.ow-chip:hover { border-color: #ffd76a; color: #ffd76a; }
+.ow-chip[aria-pressed="true"] { background: #ffd76a; border-color: #ffd76a; color: #14120f; }
+.ow-row input[type="number"] {
+  min-width: 7rem; padding: 0.25rem 0.4rem; border: 1px solid rgba(186, 206, 236, 0.3);
+  border-radius: 0.3rem; background: #0d1018; color: #eef3fb; font: inherit; font-size: 0.6rem;
+}
 .ow-switch {
   font-family: var(--font-micro), monospace; font-size: 0.62rem; letter-spacing: 0.08em;
   min-height: 34px; min-width: 3.6rem; cursor: pointer; border-radius: 999px;

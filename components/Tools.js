@@ -12,6 +12,7 @@ import ToolDevLab from "./ToolDevLab";
 import ToolLetters from "./ToolLetters";
 import ToolPdfLab from "./ToolPdfLab";
 import ToolCodeLab from "./ToolCodeLab";
+import ToolSens from "./ToolSens";
 import FileDrop from "./FileDrop";
 import EngineBadge, { EnginePanel } from "./EngineBadge";
 import { unlock } from "./achievementStore";
@@ -41,6 +42,7 @@ const PANELS = {
   letters: ToolLetters,
   pdflab: ToolPdfLab,
   codelab: ToolCodeLab,
+  sens: ToolSens,
 };
 
 const ART = { Colour: "star", Images: "monitor", Text: "doc", Media: "player", Dev: "gear", PDF: "doc", Workflows: "gear" };

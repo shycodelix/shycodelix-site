@@ -513,6 +513,20 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
   }
 
   let lastSize = initial;
+  // The adaptive governor owns this: one rung of the scale ladder at a time.
+  // It is a multiplier on the pixel ratio, not a resize, so the CSS box and the
+  // camera aspect never change when the picture gets cheaper.
+  let renderScale = 1;
+  const baseRatio = () => Math.min(window.devicePixelRatio || 1, 1.75);
+
+  function setScale(next) {
+    if (!Number.isFinite(next)) return;
+    renderScale = Math.min(2, Math.max(0.5, next));
+    renderer.setPixelRatio(baseRatio() * renderScale);
+    const live = size();
+    lastSize = live;
+    renderer.setSize(live.width, live.height, false);
+  }
 
   function render(state, dt) {
     if (!state) return;
@@ -603,6 +617,7 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
     backend: "webgl",
     render,
     resize,
+    setScale,
     dispose() {
       observer?.disconnect();
       scene.traverse((object) => {

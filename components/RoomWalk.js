@@ -10,6 +10,16 @@ import PauseMenu from "./openworld/PauseMenu";
 import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "../lib/openworld/settings";
 import { MISSIONS, advanceMissions, createMissions, missionAt, sanitizeMissions } from "../lib/openworld/missions";
 import { createRenderer } from "./openworld/render3d";
+import { lookGain } from "../packages/avante-engine/src/sensitivity.js";
+import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFpsFor } from "../packages/avante-engine/src/device.js";
+
+/** The engine wants a game, a DPI and a number; settings carry exactly those. */
+const lookGainFor = (settings) => lookGain({
+  game: settings.sensGame,
+  dpi: settings.dpi,
+  sens: settings.sensValue,
+  sensitivity: settings.sensitivity,
+});
 
 /* ---------------------------------------------------------------------------
    RoomWalk — Avante Open World, walked in first person.
@@ -273,7 +283,7 @@ export default function RoomWalk() {
     paused: false, photo: false, persona: 0, tool: 0, wheel: false,
     lights: true, tone: 0, drift: 0, driftBest: 0, topSpeed: 0, rampProp: RAMP_PROP,
     reflections: true, fog: true, bloom: true, rain: false, frameCap: 20,
-    sensitivity: 1, volume: 0.6, phase: "NIGHT",
+    sensitivity: 1, lookGain: 1, volume: 0.6, phase: "NIGHT", refresh: 60, deviceTier: "high",
     personaAt: [{ x: 8, y: 6.5, dir: -Math.PI / 2 }, null],
     // Side activities, and the numbers they read.
     lastDrift: 0, airCount: 0, mission: createMissions(),
@@ -301,6 +311,13 @@ export default function RoomWalk() {
   const [stream, setStream] = useState(false);
   const [crouch, setCrouch] = useState(false);
   const [fps, setFps] = useState(20);
+  // What this device turned out to be. The profile is a starting point, not a
+  // verdict: the governor moves the render scale underneath it.
+  const [device, setDevice] = useState(PROFILES.high);
+  const [refresh, setRefresh] = useState(60);
+  const [scale, setScale] = useState(1);
+  const [frameMs, setFrameMs] = useState(0);
+  const governor = useRef(null);
   // Pause, settings, the wheel, the two protagonists and the photo frame.
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [paused, setPaused] = useState(false);
@@ -387,6 +404,7 @@ export default function RoomWalk() {
     world.current.radio = stored.station;
     world.current.frameCap = stored.frameCap;
     world.current.sensitivity = stored.sensitivity;
+    world.current.lookGain = lookGainFor(stored);
     world.current.volume = stored.volume;
     world.current.reflections = stored.reflections;
     world.current.fog = stored.fog;
@@ -429,6 +447,17 @@ export default function RoomWalk() {
     state.radio = next.station;
     state.frameCap = next.frameCap;
     state.sensitivity = next.sensitivity;
+    state.lookGain = lookGainFor(next);
+    // The sim never steps faster than 60 Hz — the picture does. A requested
+    // 144/240 therefore changes the render budget, not the simulation clock.
+    state.frameCap = next.targetFps === "auto" || next.targetFps === "uncapped"
+      ? next.frameCap
+      : Math.min(60, Number(next.targetFps) || next.frameCap);
+    if (!governor.current) {
+      governor.current = createAdaptiveGovernor({ targetFps: targetFpsFor(next.targetFps, world.current.refresh || 60) });
+    } else {
+      governor.current.setTarget(targetFpsFor(next.targetFps, world.current.refresh || 60));
+    }
     state.volume = next.volume;
     state.reflections = next.reflections;
     state.fog = next.fog;
@@ -470,6 +499,44 @@ export default function RoomWalk() {
     audio.current?.close();
     audio.current = null;
   }, []);
+
+  // Profile the device once, after mount: 26 animation frames of measurement
+  // must not delay the first paint of the world. Every signal is optional and a
+  // browser that answers none is treated as a 60 Hz desktop.
+  useEffect(() => {
+    let alive = true;
+    const nav = typeof navigator === "undefined" ? null : navigator;
+    const cores = Number(nav?.hardwareConcurrency) || 4;
+    const memory = Number(nav?.deviceMemory) || 4;
+    const reduced = typeof window !== "undefined" && window.matchMedia
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false;
+    const mobile = /Mobi|Android|iPhone|iPad/i.test(nav?.userAgent || "");
+    const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+    measureRefresh().then((hz) => {
+      if (!alive) return;
+      const profile = profileFor({ cores, memory, refresh: hz, dpr, reduced, mobile, gpuTier: cores >= 8 ? 2 : 1 });
+      world.current.refresh = hz;
+      world.current.deviceTier = profile.id;
+      setRefresh(hz);
+      setDevice(profile);
+      governor.current?.setTarget(targetFpsFor(settingsRef.current.targetFps, hz));
+    });
+    return () => { alive = false; };
+  }, []);
+
+  // TOOLS/SENS_CONVERTER.EXE writes the same settings blob and announces it, so
+  // a conversion applied in the workbench reaches a world that is already open.
+  useEffect(() => {
+    const onSens = (event) => {
+      const detail = event?.detail;
+      if (!detail || typeof detail.sens !== "number" || !Number.isFinite(detail.sens)) return;
+      patchSettings({ dpi: detail.dpi, sensGame: detail.game, sensValue: detail.sens });
+      say(`Mouse profile applied: ${detail.game} ${detail.sens} at ${detail.dpi} DPI.`);
+    };
+    window.addEventListener("avante:sens", onSens);
+    return () => window.removeEventListener("avante:sens", onSens);
+  }, [patchSettings, say]);
 
   // The engine behind the district. It owns the coupe's gearbox and returns a
   // speed the room integrates into floor space; if the module cannot load, the
@@ -689,7 +756,7 @@ export default function RoomWalk() {
     // Pointer lock on desktop (movementX drives the look); a held drag looks
     // on a phone.
     const moved = (event) => {
-      const gain = state.sensitivity || 1;
+      const gain = state.lookGain || state.sensitivity || 1;
       if (document.pointerLockElement === element) state.dir += event.movementX * 0.0026 * gain;
       else if (state.touch !== null) state.dir += (event.clientX - state.touch) * 0.004 * gain;
     };
@@ -866,6 +933,18 @@ export default function RoomWalk() {
       if (renderer3d.current) renderer3d.current.render(state, dt);
       else draw();
       drawMap(state);
+      // Adaptive scaling: P95 over two-second windows, one rung at a time.
+      // Only WebGL has a scale to move; the raycaster is already 320 pixels wide.
+      if (renderer3d.current && settingsRef.current.autoScale) {
+        const decision = governor.current?.push(performance.now() - drawStart);
+        if (decision) {
+          setFrameMs(Math.round(decision.p95 * 10) / 10);
+          if (decision.direction !== "hold") {
+            renderer3d.current.setScale(decision.scale);
+            setScale(decision.scale);
+          }
+        }
+      }
       const demoted = engineRef.current?.pace(performance.now() - drawStart);
       if (demoted) {
         setQuality(demoted.tier);
@@ -1854,6 +1933,10 @@ export default function RoomWalk() {
           artifact: backend === "wasm" ? "avante_engine.wasm" : "engine.js",
           tier: (TIERS[quality] || {}).label || quality,
           fps,
+          device: device.label,
+          refresh,
+          scale: scale.toFixed(2),
+          frameMs: frameMs ? frameMs.toFixed(1) : "—",
           stations: STATIONS.map((station) => station.name),
         }}
         onChange={patchSettings}

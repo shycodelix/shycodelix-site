@@ -1,7 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushEscape } from "../escStack";
-import { LOOKS, PRESETS, QUALITIES } from "../../lib/openworld/settings";
+import { LOOKS, PRESETS, QUALITIES, TARGET_FPS } from "../../lib/openworld/settings";
+import { GAMES, cm360, edpi, formatCm, formatSens, gameById } from "../../packages/avante-engine/src/sensitivity.js";
+
+const PRESET_SENS = ["valorant", "cs2", "roblox", "pubg"];
 
 /* ---------------------------------------------------------------------------
    The pause menu, and the settings window inside it.
@@ -287,13 +290,54 @@ export default function PauseMenu({
                       <option value={2}>Bumper</option>
                     </select>
                   </Row>
-                  <Row label="Look sensitivity" hint={`${settings.sensitivity.toFixed(1)}×`}>
+                  <Row label="Look sensitivity" hint={`${settings.sensitivity.toFixed(1)}× on top of the mouse profile below.`}>
                     <input
                       type="range" min="0.2" max="3" step="0.1"
                       value={settings.sensitivity}
                       onChange={(event) => onChange({ sensitivity: Number(event.target.value) })}
                     />
                   </Row>
+                  <Row label="Mouse DPI" hint="The DPI your mouse driver reports. A turn is measured with it.">
+                    <input
+                      type="number" min="100" max="32000" step="50"
+                      value={settings.dpi}
+                      onChange={(event) => onChange({ dpi: Math.round(Number(event.target.value) || settings.dpi) })}
+                    />
+                  </Row>
+                  <Row label="Sensitivity profile" hint="Which game's units the number below is written in.">
+                    <select value={settings.sensGame} onChange={(event) => onChange({ sensGame: event.target.value })}>
+                      {GAMES.map((game) => (
+                        <option key={game.id} value={game.id}>{game.tag} {game.name}</option>
+                      ))}
+                    </select>
+                  </Row>
+                  <Row
+                    label="In-game sensitivity"
+                    hint={`${formatCm(cm360(settings.sensGame, settings.sensValue, settings.dpi))} cm/360° · ${formatSens(edpi(settings.sensValue, settings.dpi))} eDPI · ${formatSens(settings.sensValue)} in ${gameById(settings.sensGame)?.tag || ""}`}
+                  >
+                    <input
+                      type="number" min="0.0001" step="0.001"
+                      value={settings.sensValue}
+                      onChange={(event) => onChange({ sensValue: Number(event.target.value) || settings.sensValue })}
+                    />
+                  </Row>
+                  <div className="ow-chips" role="group" aria-label="Calibrated sensitivity presets at 1600 DPI">
+                    {PRESET_SENS.map((id) => {
+                      const game = gameById(id);
+                      if (!game?.preset) return null;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          className="ow-chip"
+                          aria-pressed={settings.sensGame === id && Math.abs(settings.sensValue - game.preset.sens) < 1e-4}
+                          onClick={() => onChange({ sensGame: id, sensValue: game.preset.sens, dpi: game.preset.dpi })}
+                        >
+                          {game.tag} {formatSens(game.preset.sens)}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <Switch label="Head bob & sway" hint="Off is steadier, and the world still moves." checked={settings.motion} onChange={(value) => onChange({ motion: value })} />
                   <Switch label="Force touch controls" hint="Show the sticks and action buttons on a desktop." checked={settings.touch} onChange={(value) => onChange({ touch: value })} />
                 </>
@@ -320,7 +364,18 @@ export default function PauseMenu({
               {tab === "engine" && (
                 <>
                   <Switch label="Automatic quality" hint="The governor may drop a tier when a draw overruns its budget. It never climbs back on its own." checked={settings.autoQuality} onChange={(value) => onChange({ autoQuality: value })} />
+                  <Switch label="Auto-detect & adaptive scaling" hint="Profiles this device on load, then moves the render scale one rung at a time to hold the target." checked={settings.autoScale} onChange={(value) => onChange({ autoScale: value })} />
+                  <Row label="Target FPS" hint="Auto follows the display's measured refresh — 60 on a laptop, 144 or 240 where the panel allows it.">
+                    <select value={settings.targetFps} onChange={(event) => onChange({ targetFps: event.target.value })}>
+                      {TARGET_FPS.map((id) => (
+                        <option key={id} value={id}>{id === "auto" ? "Auto · native" : id === "uncapped" ? "Uncapped" : `${id} FPS`}</option>
+                      ))}
+                    </select>
+                  </Row>
                   <dl className="ow-status ow-status-inline">
+                    <div><dt>Device</dt><dd>{status.device}</dd></div>
+                    <div><dt>Display</dt><dd>{status.refresh} Hz</dd></div>
+                    <div><dt>Render scale</dt><dd>{status.scale}× · {status.frameMs} ms P95</dd></div>
                     <div><dt>Renderer</dt><dd>{status.renderer}</dd></div>
                     <div><dt>Backend</dt><dd>{status.backend}</dd></div>
                     <div><dt>Artifact</dt><dd>{status.artifact}</dd></div>

@@ -9,7 +9,9 @@
     ".": "./src/index.js",
     "./engine": "./src/engine.js",
     "./facade": "./src/facade.js",
-    "./profiles": "./src/profiles.js"
+    "./profiles": "./src/profiles.js",
+    "./sensitivity": "./src/sensitivity.js",
+    "./device": "./src/device.js"
   },
   "sideEffects": false,
   "scripts": {

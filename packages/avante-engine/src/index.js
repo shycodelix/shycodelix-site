@@ -7,3 +7,5 @@
 
 export * from "./engine.js";
 export * from "./facade.js";
+export * from "./sensitivity.js";
+export * from "./device.js";

@@ -101,6 +101,66 @@ The chase camera is a spring arm: in the coupe it lerps toward the car and snaps
 on foot, so a turn reads as weight rather than a pivot. `prefers-reduced-motion`
 gets the rigid camera, because the lag is the effect and the effect is decoration.
 
+
+## Mouse sensitivity, in centimetres
+
+The engine converts sensitivity the only way that transfers: by the distance a
+hand travels for one full turn.
+
+```
+cm/360° = (360 × 2.54) / (DPI × sensitivity × yaw)
+in/360° = cm/360° / 2.54
+eDPI    = DPI × sensitivity
+target  = source × (sourceYaw / targetYaw) × (sourceDPI / targetDPI)
+```
+
+`yaw` is degrees of camera rotation per mouse count. `packages/avante-engine/src/sensitivity.js`
+holds the catalogue (VALORANT, CS2, Apex, Farlight 84, Roblox, PUBG, Overwatch 2,
+Marvel Rivals, Fortnite, CoD/Warzone, Rainbow Six, Deadlock, Tarkov, Rust and
+Avante itself) and `crates/avante-engine/src/sens.rs` mirrors the same maths with
+its own tests. Every shipped preset is one feel at 1600 DPI, 21.38 cm/360°:
+
+| Game | Preset | eDPI |
+| --- | --- | --- |
+| VALORANT `[VAL]` | `0.382` | `611.2` |
+| CS2 / Apex / Farlight | `1.2145892` | `1943.34` |
+| Roblox | `0.094` | `150.4` |
+| PUBG | `39` | `62400` |
+
+Where it is used:
+
+- **`TOOLS/SENS_CONVERTER.EXE`** — swap games, change either DPI, copy a value,
+  read the whole matrix at once, and **Apply to Avante Open World & Arena**,
+  which writes the world's own settings and announces it (`avante:sens`) so an
+  already-open world picks it up on the next frame.
+- **Pause → Camera & Controls** — DPI, sensitivity profile, the number in that
+  game's units, the cm/360° and eDPI it implies, and the four calibrated presets.
+- **The world's mouse look** — `lookGain()` turns the profile into a camera
+  multiplier where 1.0 is the reference feel, so moving your VALORANT number
+  across moves your head the same distance per count. Clamped to 0.2–4×.
+
+## Adaptive 60–240+ FPS
+
+`packages/avante-engine/src/device.js` profiles the device and then keeps it honest.
+
+- **Profiling** (`measureRefresh`, `profileFor`) samples 26 animation frames after
+  mount, buckets the median to a real refresh rate (60/75/90/120/144/165/240/360)
+  and combines it with `hardwareConcurrency`, `deviceMemory`, DPR, mobile form
+  factor and reduced-motion to land on `potato`, `performance`, `balanced`, `high`
+  or `ultra`. No signal is required; a browser that answers nothing is a 60 Hz
+  desktop.
+- **Governing** (`createAdaptiveGovernor`) watches P95 frame time in two-second
+  windows. Two over-budget windows step the render scale down one rung
+  (1.35 → 1.15 → 1 → 0.85 → 0.75 → 0.6); three windows with real headroom step it
+  back up. A single hitch is not a verdict.
+- **Pacing** — the simulation keeps its fixed 20 Hz clock (12 under reduced
+  motion); WebGL renders every animation frame. `Target FPS: Auto` follows the
+  measured display, and `120`/`144`/`240` set an explicit ceiling without
+  speeding up the sim.
+- **Where to see it** — Pause → Avante Engine shows the detected device, display
+  refresh, render scale and P95 frame time; `Target FPS` and `Auto-detect &
+  adaptive scaling` live beside them and persist through the zod schema.
+
 ## Graphics
 
 **Two renderers, one simulation.** `Modern` draws through WebGL2 with three.js

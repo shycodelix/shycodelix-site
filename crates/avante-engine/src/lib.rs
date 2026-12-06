@@ -7,6 +7,7 @@
 
 pub mod ecs;
 pub mod physics;
+pub mod sens;
 pub mod vehicle;
 
 #[cfg(target_arch = "wasm32")]
@@ -20,6 +21,7 @@ pub mod bindings;
 
 pub use ecs::{Allocator, BoxBody, Entity, Rng, Target};
 pub use physics::{ray_aabb, ray_sphere, step_body, Aabb, Ray, Sphere};
+pub use sens::{cm_per_360, convert_sensitivity, edpi, in_per_360, look_gain, yaw_for};
 pub use vehicle::{Vehicle, GEARS};
 
 /// The six roots every Avante scene has. Named after the tree a Roblox-trained
