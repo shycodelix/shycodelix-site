@@ -516,7 +516,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         break;
       case "arcade":
         add(box, new THREE.MeshStandardMaterial({ color: 0x1b2233, roughness: 0.6, metalness: 0.3 }), [0, 0.6, 0], [0.55, 1.2, 0.45]);
-        add(new THREE.PlaneGeometry(0.42, 0.34), screenFor("WMMTD", "#38e1ff"), [0, 0.86, 0.23]);
+        add(new THREE.PlaneGeometry(0.42, 0.34), screenFor("WANGAN", "#38e1ff"), [0, 0.86, 0.23]);
         add(box, neonMat(0xff7a1a), [0, 1.16, 0.23], [0.5, 0.03, 0.02]);
         break;
       case "arena":
@@ -549,7 +549,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         break;
       case "sign":
         add(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), metal, [0, 0.8, 0]);
-        add(new THREE.PlaneGeometry(0.9, 0.5), screenFor("WMMTD_XYZ", "#ffd76a"), [0, 1.55, 0.03]);
+        add(new THREE.PlaneGeometry(0.9, 0.5), screenFor("WANGAN.EXE", "#ffd76a"), [0, 1.55, 0.03]);
         break;
       case "kiosk":
         add(box, wood, [0, 0.5, 0], [1.0, 1.0, 0.7]);

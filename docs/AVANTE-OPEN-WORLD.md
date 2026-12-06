@@ -77,7 +77,7 @@ the menu, and the world only resumes when the menu is gone.
 - **Radio** — three procedural stations; the step and blip pitch follow the one
   that is on.
 - **Kiosks** — the street kiosk, the arcade and the sign launch
-  `AVANTE_ARENA.EXE`, `WMMTD_XYZ.EXE` and `LANE_CLASH.EXE` in the desktop.
+  `AVANTE_ARENA.EXE`, `WANGAN.EXE` and `LANE_CLASH.EXE` in the desktop.
 - **Photo / reel mode** — frames the district, freezes the sim without hiding the
   HUD, and toggles a 16:9 frame or a 9:16 reel crop with one button.
 

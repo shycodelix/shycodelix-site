@@ -240,7 +240,7 @@ function WelcomeBody({ open, close }) {
         <li>it_was_lag.mp4 — where the clips actually live</li>
         <li>Work.exe — the day-job history, quietly in the Start menu</li>
         <li>cmd.exe — type <b>help</b>, then <b>ask</b> it something</li>
-        <li>GAMES/ — seven games, <b>WMMTD_XYZ.EXE</b> the cabinet, every score kept here</li>
+        <li>GAMES/ — seven games, <b>WANGAN.EXE</b> the cabinet, every score kept here</li>
       </ul>
       <div className="row2">
         <button type="button" className="btn primary" onClick={() => { close(); open("kit"); }}>Open stream_kit.exe</button>

@@ -157,7 +157,7 @@ const PROPS = [
     "W, A, S, D. You knew that already. I am proud of you anyway.",
   ] },
   { id: "tv", x: 2.0, y: 6.4, label: "TUNE SKULLMUG_TV.EXE", action: "memes", art: icons.play },
-  { id: "arcade", x: 3.4, y: 6.6, label: "BOOT WMMTD_XYZ.EXE", action: "wmmtd", art: icons.wave },
+  { id: "arcade", x: 3.4, y: 6.6, label: "BOOT WANGAN.EXE", action: "wangan", art: icons.wave },
   { id: "arena", x: 1.3, y: 5.9, label: "BOOT AVANTE_ARENA.EXE", action: "arena", art: icons.star },
   { id: "clash", x: 6.2, y: 6.3, label: "BOOT LANE_CLASH.EXE", action: "clash", art: icons.block },
   { id: "coupe", x: 8.4, y: 9.3, label: "ENTER THE COUPE", action: "vehicle", art: ART.coupe },
@@ -165,7 +165,7 @@ const PROPS = [
     "I am on a timer. The timer is a lie; I am on whenever someone walks under me.",
     "Forty years of sodium, then someone swapped me for LED and called it progress.",
   ] },
-  { id: "sign", x: 12.0, y: 8.8, label: "BOOT WMMTD_XYZ.EXE", action: "wmmtd", art: ART.sign },
+  { id: "sign", x: 12.0, y: 8.8, label: "BOOT WANGAN.EXE", action: "wangan", art: ART.sign },
   { id: "ramp", x: 6.5, y: 9.5, label: "STUNT RAMP · HIT IT AT SPEED", action: "ramp", art: ART.ramp },
   { id: "kiosk", x: 10.4, y: 8.4, label: "STREET KIOSK · BOOT AVANTE_ARENA", action: "arena", art: ART.kiosk },
   // The street the district was missing: places to spend, tune, bank and start
@@ -1374,7 +1374,7 @@ export default function RoomWalk() {
     else if (prop.action === "specs") go("/os/desktop/?win=specs");
     else if (prop.action === "memes") go("/os/desktop/?win=skullmug");
     else if (prop.action === "games") go("/os/desktop/?win=nightrun");
-    else if (prop.action === "wmmtd") go("/os/desktop/?win=wmmtd");
+    else if (prop.action === "wangan") go("/os/desktop/?win=wangan");
     else if (prop.action === "arena") go("/os/desktop/?win=arena");
     else if (prop.action === "clash") go("/os/desktop/?win=clash");
     else if (prop.action === "avante") go("/work/avante/");

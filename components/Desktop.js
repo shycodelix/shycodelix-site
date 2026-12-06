@@ -8,7 +8,7 @@ import Sprite from "./Sprite";
 import Wallpaper from "./Wallpaper";
 import Wordmark from "./Wordmark";
 import PixelCursor from "./PixelCursor";
-import { preloadHandlers, preloadIdle } from "./windowPreload";
+import { modernWindowId, preloadHandlers, preloadIdle } from "./windowPreload";
 import BossKey from "./BossKey";
 import WindowBoundary from "./desk/WindowBoundary";
 import BootBoundary from "./BootBoundary";
@@ -91,7 +91,7 @@ const DEFS = {
   clippy: { title: "Clippy.exe", icon: "doc", w: 390, body: null },
   snake: { title: "SNAKE_032.EXE", icon: "snake", w: 470, body: Snake },
   nightrun: { title: "NIGHT_RUN.EXE", icon: "snake", w: 320, body: NightRun },
-  wmmtd: { title: "WMMTD_XYZ.EXE", icon: "wave", w: 800, body: Wangan },
+  wangan: { title: "WANGAN.EXE", icon: "wave", w: 800, body: Wangan },
   arena: { title: "AVANTE_ARENA.EXE", icon: "star", w: 760, body: AvanteArena },
   clash: { title: "LANE_CLASH.EXE", icon: "block", w: 760, body: LaneClash },
   studio: { title: "AVANTE_STUDIO.EXE", icon: "gear", w: 820, body: AvanteStudio },
@@ -154,7 +154,7 @@ const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "freemilk
 // could list the folder would be a palette you cannot use to open it.
 const GAME_IDS = ["snake", "nightrun", "breakout", "tetris", "mines", "grass", "skullmug", "winamp", "scores", "achievements"];
 const TOOL_IDS = ["tooljson", "toolimage", "tooltext", "toolgen", "toolcolor", "tooldata", "tooldev", "toolmoney", "godmode"];
-const AVANTE_IDS = ["arena", "clash", "studio", "wmmtd"];
+const AVANTE_IDS = ["arena", "clash", "studio", "wangan"];
 const START_ONLY = ["work", "wins", "setup", "specs", "readme", "term", "notepad", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
@@ -218,6 +218,7 @@ function loadLayout() {
     // A "task failed successfully" pop-up is not decor, and the welcome note is
     // a first-run artefact — restoring it would reopen a stale greeting forever
     // while the code promises it appears once per session.
+    .map((w) => ({ ...w, id: modernWindowId(w.id) }))
     .filter((w) => DEFS[w.id] && w.id !== "error" && w.id !== "welcome")
     .map((w, i) => ({
       id: w.id,
@@ -351,7 +352,7 @@ export default function Desktop() {
   // the photo folder, the two cabinets and the studio. They are named here by
   // measured weight (`check:export` prints the lazy chunks), not by guesswork.
   useEffect(
-    () => preloadIdle(["desk:bodies", "tools", "games", "memes", "freemilk", "kit", "photos", "wmmtd", "clash", "studio"]),
+    () => preloadIdle(["desk:bodies", "tools", "games", "memes", "freemilk", "kit", "photos", "wangan", "clash", "studio"]),
     []
   );
   const [wins, setWins] = useState([]);
@@ -586,7 +587,7 @@ export default function Desktop() {
       open("tools", { panel, token: 0 });
       return;
     }
-    const win = new URLSearchParams(window.location.search).get("win");
+    const win = modernWindowId(new URLSearchParams(window.location.search).get("win"));
     // The error window stays out of links, except as the boundary's fixture:
     // `?win=error&fault=1` is how a check opens a window that throws.
     const faulting = new URLSearchParams(window.location.search).get("fault") === "1";

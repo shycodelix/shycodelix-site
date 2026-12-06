@@ -4,7 +4,7 @@ import { createEngine } from "./Chiptune";
 import { isTopWindow } from "./desktopFocus";
 
 /* ---------------------------------------------------------------------------
-   WMMTD_XYZ.EXE — midnight expressway
+   WANGAN.EXE — midnight expressway
 
    An arcade highway racer: a pseudo-3D expressway drawn with the projection the
    genre has used since the cabinets, but rendered smooth — high-DPI canvas,
@@ -26,7 +26,11 @@ const DRAW = 200;
 // One displayed km/h is this many world units per second: the projection keeps
 // its own scale, and this is the only place the two are tied together.
 const PER_KMH = 32;
-const CARD_KEY = "shycodelix.wmmt.card";
+const CARD_KEY = "shycodelix.wangan.card";
+// The cabinet was WMMTD_XYZ before it was WANGAN, so the card it wrote then is
+// still this browser's card. The old key is read once and copied forward: a
+// renamed save is not a lost save.
+const LEGACY_CARD_KEY = "shycodelix.wmmt.card";
 
 const CARS = [
   { id: "s30", name: "Devil Z S30", spec: "3.1 L L28 · FR", hp: 600, top: 318, accel: 3300, grip: 0.72, spool: 0.55, body: "#1b2634", trim: "#5fd4ff" },
@@ -131,7 +135,15 @@ function emptyCard() {
 
 function readCard() {
   try {
-    const raw = JSON.parse(localStorage.getItem(CARD_KEY) || "null");
+    let stored = localStorage.getItem(CARD_KEY);
+    if (!stored) {
+      const legacy = localStorage.getItem(LEGACY_CARD_KEY);
+      if (legacy) {
+        stored = legacy;
+        try { localStorage.setItem(CARD_KEY, legacy); } catch {}
+      }
+    }
+    const raw = JSON.parse(stored || "null");
     if (!raw || typeof raw !== "object") return emptyCard();
     const records = raw.records && typeof raw.records === "object" ? raw.records : {};
     return {
@@ -391,7 +403,7 @@ export default function Wangan({ sound, say, celebrate }) {
     <div className="px-game wmm">
       <div className="wmm-head">
         <span className="wmm-mark" aria-hidden="true" />
-        <b>WMMTD_XYZ.EXE</b>
+        <b>WANGAN.EXE</b>
         <span className="wmm-sub">midnight expressway · cabinet</span>
       </div>
 

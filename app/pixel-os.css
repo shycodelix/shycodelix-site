@@ -2950,7 +2950,7 @@ html.has-cursor .px-cursor { display: none !important; }
   .desk[data-shell="glass"] .room-back { display: none; }
 }
 
-/* ---------- WMMTD_XYZ.EXE: the cabinet, drawn smooth ---------- */
+/* ---------- WANGAN.EXE: the cabinet, drawn smooth ---------- */
 /* The one window on this desk that is not pixel art. Its canvas keeps the
    browser's own image smoothing and its type is the micro face at reading size,
    because the arcade it stands in for is a modern one. */

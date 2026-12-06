@@ -231,7 +231,7 @@ export default function AvanteStudio({ open }) {
       <div className="ava-modes">
         <button type="button" className="px-btn primary" onClick={() => open?.("arena")}>Open AVANTE_ARENA</button>
         <button type="button" className="px-btn" onClick={() => open?.("clash")}>Open LANE_CLASH</button>
-        <button type="button" className="px-btn" onClick={() => open?.("wmmtd")}>Open WMMTD_XYZ</button>
+        <button type="button" className="px-btn" onClick={() => open?.("wangan")}>Open WANGAN</button>
       </div>
 
       <details className="studio-json">
