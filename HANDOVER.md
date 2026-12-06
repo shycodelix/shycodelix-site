@@ -170,3 +170,31 @@ The prose below is the history; this is the current state, so a handover does no
 - Secrets stay secrets: achievements, high scores and sticker counts are
   per-browser; the desktop's reset keeps them and clears only layout and
   display state.
+
+## This pass: the glass shell lands, and the engine pin is read
+
+- **The desk boots on glass.** `components/Desktop.js` starts at
+  `useState("glass")`; the tray's Chrome button still flips to 8-bit and the
+  choice is still `shycodelix.shell`. Window interiors were reskinned in
+  `app/pixel-os.css` for the same reason: a frosted frame around 8-bit paper.
+  Terminals, the Avante study and `.px-*` game controls are deliberately
+  untouched.
+- **A new default wallpaper** (`aurora`, a CSS gradient) for a first visit to
+  the glass desk. `bliss` remains the 8-bit default and any stored choice wins.
+- **The engine pin is now read, and it is behind.** This pass measured
+  `engine.lock.json` at `fb41fc81`, upstream's manifest at `caf8a7ce`, upstream
+  `master` at `b528f34a`, `avanteesports` in sync at `fb41fc81`, and `clipfarm`
+  with no lock file at all. The committed WASM digest (`9dab1bee…`) is not
+  upstream's (`7babcf3b…`), so this is a stale snapshot, not just a stale pin.
+- **Why it was not re-synced here:** this environment has no Rust toolchain
+  (`rustc`, `cargo`, `wasm-pack` all absent), and the engine's shipping contract
+  is a committed WASM built by `scripts/build-avante.sh`. Copying upstream
+  sources without rebuilding the artifact would make `check:avante` fail, and
+  rebuilding is impossible without cargo. Sync needs a machine with
+  `wasm32-unknown-unknown`, or upstream's own published artifact.
+- **Why `avante`, `clipfarm` and `avanteesports` were not pushed:** this chat's
+  credentials cover `shycodelix-site` only. All three are readable, so the drift
+  audit reports them honestly instead of assuming.
+- **Checks that could not run:** `npm run check:boot` skips here — Playwright's
+  Chromium cannot start on this host — and now says so loudly, and fails on CI
+  (`process.env.CI`) instead of passing quietly.

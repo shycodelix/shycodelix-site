@@ -66,7 +66,17 @@ try {
   await stopServer();
   const reason = String(error?.message || error);
   if (/shared libraries|Cannot run|Executable doesn't exist/i.test(reason)) {
-    console.log(`check:boot skipped: this host cannot start Playwright's Chromium (${reason.split("\n")[0]})`);
+    const line = `check:boot cannot start Playwright's Chromium on this host (${reason.split("\n")[0]})`;
+    // On a runner, a browser that will not start is a broken check, not a quiet
+    // pass — the open world would ship unverified. On a laptop missing the
+    // shared libraries it is a skip, and it says so in the same breath.
+    if (process.env.CI) {
+      console.error(`${line}. On CI this is a failure. Run: npx playwright install-deps chromium`);
+      process.exit(1);
+    }
+    console.warn(`${line}.`);
+    console.warn("  Install the shared libraries (npx playwright install-deps chromium) or export LD_LIBRARY_PATH,");
+    console.warn("check:boot skipped — the open world was NOT booted in this pass.");
     process.exit(0);
   }
   throw error;

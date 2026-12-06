@@ -10,6 +10,11 @@ on:
       - "trends/**"
   pull_request:
   workflow_dispatch:
+  # The engine pin rots without a push: upstream moves, a consumer stays behind,
+  # and nothing goes red because nothing reads the four sides. This runs the
+  # drift audit once a week, and it is the only place it is allowed to fail.
+  schedule:
+    - cron: "0 6 * * 1"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -262,3 +267,21 @@ jobs:
             sleep 0.25
           done
       - run: node scripts/workbench-browser.mjs
+
+  drift:
+    name: Engine drift
+    # Only on the schedule and by hand: a pull request must never go red because
+    # GitHub was slow to answer raw.githubusercontent.com.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No npm ci: the audit reads JSON, runs git ls-remote and hashes one file.
+      - run: node scripts/check-avante-drift.mjs --json > drift.json
+      - name: Summarise the drift
+        if: always()
+        run: cat drift.json >> "$GITHUB_STEP_SUMMARY"
+      - run: node scripts/check-avante-drift.mjs --strict

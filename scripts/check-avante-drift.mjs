@@ -21,7 +21,8 @@
    Network is optional on purpose. A build runner with no egress must not go
    red because GitHub was unreachable, so an unreachable upstream is reported
    and exits 0; `--strict` turns both drift and an unreachable upstream into a
-   failure for the run that is deciding whether to sync.
+   failure for the run that is deciding whether to sync. `--json` prints the
+   same read as one object, which is what a workflow step posts as a summary.
    --------------------------------------------------------------------------- */
 
 import { createHash } from "node:crypto";
@@ -32,15 +33,27 @@ const UPSTREAM = "shycodelix/avante";
 const BRANCH = "master";
 const LOCK = "engine.lock.json";
 const WASM = "public/avante/avante_engine.wasm";
-const CONSUMERS = [
-  { repo: "shycodelix/avanteesports", branches: ["main", "master"] },
-  { repo: "shycodelix/clipfarm", branches: ["main", "master"] },
+// The ledger in the lock file is the list of consumers when it is there; this
+// constant is only the fallback for a lock written before the ledger existed.
+const FALLBACK_CONSUMERS = [
+  { repository: "shycodelix/avanteesports", branches: ["main", "master"] },
+  { repository: "shycodelix/clipfarm", branches: ["main", "master"] },
 ];
 
 const strict = process.argv.includes("--strict");
+const asJson = process.argv.includes("--json");
 const short = (sha) => (typeof sha === "string" ? sha.slice(0, 8) : "—");
-const column = Math.max(...CONSUMERS.map((consumer) => consumer.repo.length), 20) + 2;
 const raw = (repo, branch, path) => `https://raw.githubusercontent.com/${repo}/${branch}/${path}`;
+
+const local = JSON.parse(readFileSync(LOCK, "utf8"));
+const consumers = Array.isArray(local.consumers) && local.consumers.length
+  ? local.consumers.map((entry) => ({
+      repository: entry.repository,
+      branches: entry.branch ? [entry.branch, ...["main", "master"].filter((b) => b !== entry.branch)] : ["main", "master"],
+      pinned: entry.revision ?? null,
+    }))
+  : FALLBACK_CONSUMERS.map((entry) => ({ ...entry, pinned: null }));
+const column = Math.max(...consumers.map((consumer) => consumer.repository.length), "this repo".length) + 2;
 
 async function getJson(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
@@ -57,7 +70,6 @@ function headCommit() {
   return out.split(/\s+/)[0] || null;
 }
 
-const local = JSON.parse(readFileSync(LOCK, "utf8"));
 let wasmDigest = null;
 try {
   wasmDigest = createHash("sha256").update(readFileSync(WASM)).digest("hex");
@@ -68,6 +80,16 @@ try {
 const lines = [];
 const problems = [];
 const note = (message) => problems.push(message);
+
+const report = {
+  repository: UPSTREAM,
+  lock: { revision: local.revision ?? null },
+  upstream: { manifest: null, head: null, artifactSha256: null, unreachable: null },
+  artifact: { path: WASM, sha256: wasmDigest, matchesUpstream: null },
+  consumers: [],
+  problems,
+  drifted: false,
+};
 
 let manifest = null;
 let head = null;
@@ -80,12 +102,16 @@ try {
 }
 
 lines.push(`  this repo          ${short(local.revision)}  (${LOCK})`);
+report.lock.revision = local.revision ?? null;
 
 if (unreachable) {
+  report.upstream.unreachable = unreachable;
   lines.push(`  upstream           unreachable — ${unreachable}`);
   note("upstream could not be read; drift is unknown, not clear");
 } else {
   const upstreamCommit = manifest?.upstream?.commit ?? null;
+  const upstreamDigest = manifest?.artifacts?.raw?.sha256 ?? null;
+  report.upstream = { manifest: upstreamCommit, head, artifactSha256: upstreamDigest, unreachable: null };
   lines.push(`  upstream manifest  ${short(upstreamCommit)}  (${UPSTREAM}@${BRANCH})`);
   lines.push(`  upstream head      ${short(head)}`);
 
@@ -94,58 +120,68 @@ if (unreachable) {
     note(`engine pin is ${same ? "behind upstream" : "not upstream's manifest commit"}: ${short(local.revision)} → ${short(upstreamCommit)}`);
   }
 
-  const upstreamDigest = manifest?.artifacts?.raw?.sha256 ?? null;
   if (!wasmDigest) {
     note(`${WASM} is missing`);
   } else if (upstreamDigest && upstreamDigest !== wasmDigest) {
+    report.artifact.matchesUpstream = false;
     note(`WASM digest differs from upstream's manifest: ${short(wasmDigest)} vs ${short(upstreamDigest)}`);
   } else if (upstreamDigest) {
+    report.artifact.matchesUpstream = true;
     lines.push(`  WASM digest        matches upstream (${short(wasmDigest)})`);
   }
 }
 
-for (const consumer of CONSUMERS) {
+for (const consumer of consumers) {
   let found = null;
   let branchUsed = null;
   try {
     for (const branch of consumer.branches) {
-      found = await getJson(raw(consumer.repo, branch, LOCK));
+      found = await getJson(raw(consumer.repository, branch, LOCK));
       if (found) {
         branchUsed = branch;
         break;
       }
     }
   } catch (error) {
-    lines.push(`  ${consumer.repo.padEnd(column)}unreadable — ${error.message}`);
+    lines.push(`  ${consumer.repository.padEnd(column)}unreadable — ${error.message}`);
+    report.consumers.push({ repository: consumer.repository, revision: null, branch: null, error: error.message });
     continue;
   }
 
   if (!found) {
-    lines.push(`  ${consumer.repo.padEnd(column)}no ${LOCK} tracked`);
-    note(`${consumer.repo} does not pin the engine`);
+    lines.push(`  ${consumer.repository.padEnd(column)}no ${LOCK} tracked`);
+    note(`${consumer.repository} does not pin the engine`);
+    report.consumers.push({ repository: consumer.repository, revision: null, branch: null, error: null });
     continue;
   }
 
   const state = found.revision === local.revision ? "in sync with this repo" : "different pin";
-  lines.push(`  ${consumer.repo.padEnd(column)}${short(found.revision)}  (${branchUsed}, ${state})`);
+  lines.push(`  ${consumer.repository.padEnd(column)}${short(found.revision)}  (${branchUsed}, ${state})`);
+  report.consumers.push({ repository: consumer.repository, revision: found.revision, branch: branchUsed, error: null });
   if (found.revision !== local.revision) {
-    note(`${consumer.repo} pins ${short(found.revision)}, this repo pins ${short(local.revision)}`);
+    note(`${consumer.repository} pins ${short(found.revision)}, this repo pins ${short(local.revision)}`);
   }
 }
 
-console.log("check:avante:drift — the engine pin, read from every side\n");
-for (const line of lines) console.log(line);
+report.drifted = problems.length > 0;
 
-if (!problems.length) {
-  console.log("\n  no drift.");
-  process.exit(0);
+if (asJson) {
+  console.log(JSON.stringify(report, null, 2));
+} else {
+  console.log("check:avante:drift — the engine pin, read from every side\n");
+  for (const line of lines) console.log(line);
+
+  if (!problems.length) {
+    console.log("\n  no drift.");
+  } else {
+    console.log("");
+    for (const problem of problems) console.log(`  · ${problem}`);
+    console.log("\n  (informational; pass --strict to fail on drift.)");
+  }
 }
 
-console.log("");
-for (const problem of problems) console.log(`  · ${problem}`);
-
-if (strict) {
+if (problems.length && strict) {
   console.error("\ncheck:avante:drift — drift is a failure under --strict.");
   process.exit(1);
 }
-console.log("\n  (informational; pass --strict to fail on drift.)");
+process.exit(0);

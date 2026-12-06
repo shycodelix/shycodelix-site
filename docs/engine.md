@@ -71,3 +71,34 @@ same `budgetKb` for anyone reading the artifact alone.
 `public/tools/engines.js` and — with `--wasm` — through the committed module in
 Node via `initSync`, printing both a median and a ratio. "Accelerated" is then a
 number in a log, not a claim in a README.
+
+## Reading the pin: `check:avante:drift`
+
+`engine.lock.json` records the upstream commit the vendored engine came from,
+and `check:avante` proves the committed WASM matches that snapshot. Neither can
+see that upstream has moved, or that a second consumer pinned a different
+commit, and that is the drift that actually hurts: two apps claim the same SDK
+and are built from two different contracts.
+
+`npm run check:avante:drift` reads all four sides and prints them:
+
+| Side | Where it comes from |
+| --- | --- |
+| this repo's pin | `engine.lock.json` |
+| upstream's manifest commit | `avante.manifest.json` over raw.githubusercontent |
+| upstream's branch head | `git ls-remote`, which needs no token |
+| every consumer's pin | the ledger in `engine.lock.json`, read from GitHub |
+
+It also hashes `public/avante/avante_engine.wasm` and compares it with the
+digest in upstream's manifest, which is the difference between "the pin is
+stale" and "the bytes are not what the pin claims".
+
+Network is optional: an unreachable upstream is reported and exits 0, so a
+runner without egress does not fail a build that has nothing to do with the
+engine. `--strict` makes drift and an unreachable upstream both exit 1, and that
+is what the weekly `Engine drift` job runs. `--json` prints the same read as one
+object; the job writes it to the run summary, because a drift report nobody
+opens is the same as no report.
+
+It is not part of `npm run verify` for the same reason: verify must be
+reproducible offline.
