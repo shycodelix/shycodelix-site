@@ -11,6 +11,7 @@ on:
       - "packages/avante-engine/**"
       - "public/avante/**"
       - "scripts/*avante*"
+      - "engine.lock.json"
       - ".github/workflows/wasm.yml"
   workflow_dispatch:
 
