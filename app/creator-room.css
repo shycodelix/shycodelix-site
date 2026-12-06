@@ -973,7 +973,15 @@
    nearest-neighbour upscaled, so the pixels stay pixels at every size.
    ========================================================================== */
 .rw { position: fixed; inset: 0; z-index: 60; display: grid; background: #05060a; overflow: hidden; }
-.rw-view { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+.rw-view {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; image-rendering: pixelated; cursor: crosshair; touch-action: none;
+}
+/* Modern draws through WebGL: no pixel upscale. The 2D canvas stays in the DOM
+   on top and transparent so it keeps receiving the pointer (lock, drag, touch)
+   without painting over the 3D picture. */
+.rw-view-3d { image-rendering: auto; }
+.rw-view-2d[data-hidden="true"] { opacity: 0; }
 .rw-reticle {
   position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
   transform: translate(-50%, -50%); border: 2px solid rgba(255, 253, 247, 0.85);

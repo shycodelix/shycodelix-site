@@ -37,6 +37,7 @@
     "next": "^15.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "three": "^0.180.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

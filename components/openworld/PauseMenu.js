@@ -321,6 +321,7 @@ export default function PauseMenu({
                 <>
                   <Switch label="Automatic quality" hint="The governor may drop a tier when a draw overruns its budget. It never climbs back on its own." checked={settings.autoQuality} onChange={(value) => onChange({ autoQuality: value })} />
                   <dl className="ow-status ow-status-inline">
+                    <div><dt>Renderer</dt><dd>{status.renderer}</dd></div>
                     <div><dt>Backend</dt><dd>{status.backend}</dd></div>
                     <div><dt>Artifact</dt><dd>{status.artifact}</dd></div>
                     <div><dt>Tier</dt><dd>{status.tier}</dd></div>

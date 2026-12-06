@@ -9,6 +9,7 @@ import { unlock } from "./achievementStore";
 import PauseMenu from "./openworld/PauseMenu";
 import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "../lib/openworld/settings";
 import { MISSIONS, advanceMissions, createMissions, missionAt, sanitizeMissions } from "../lib/openworld/missions";
+import { createRenderer } from "./openworld/render3d";
 
 /* ---------------------------------------------------------------------------
    RoomWalk — Avante Open World, walked in first person.
@@ -251,6 +252,8 @@ const solid = (x, y) => {
 export default function RoomWalk() {
   const router = useRouter();
   const canvas = useRef(null);
+  const canvas3d = useRef(null);
+  const renderer3d = useRef(null);
   const map = useRef(null);
   const audio = useRef(null);
   const noteTimer = useRef(null);
@@ -311,6 +314,9 @@ export default function RoomWalk() {
   const [drift, setDrift] = useState({ live: 0, best: 0 });
   const [place, setPlace] = useState("PENTHOUSE STUDIO");
   const [backend, setBackend] = useState("js");
+  // Which renderer is actually drawing: "webgl" (three) or null (the 2D canvas,
+  // also the low-poly path). It is not optimistic: null until a context exists.
+  const [renderBackend, setRenderBackend] = useState(null);
   // The one thing the HUD reports that the room does not need React for.
   const frames = useRef({ count: 0, since: 0 });
 
@@ -488,6 +494,35 @@ export default function RoomWalk() {
       engineRef.current = null;
     };
   }, []);
+
+  // The modern picture: WebGL through three. The simulation is untouched — the
+  // renderer reads the same state the raycaster does — and if the module, the
+  // GPU or WebGL2 is missing, `createRenderer` resolves to null and the 2D
+  // canvas keeps drawing exactly as it did before.
+  useEffect(() => {
+    if (settings.look !== "modern") return undefined;
+    let alive = true;
+    const element = canvas3d.current;
+    if (!element) return undefined;
+    void createRenderer(element, { props: PROPS, map: MAP }).then((created) => {
+      if (!alive) {
+        created?.dispose();
+        return;
+      }
+      if (!created) {
+        setRenderBackend("canvas");
+        return;
+      }
+      renderer3d.current = created;
+      setRenderBackend("webgl");
+    });
+    return () => {
+      alive = false;
+      renderer3d.current?.dispose();
+      renderer3d.current = null;
+      setRenderBackend((current) => (current === "webgl" ? null : current));
+    };
+  }, [settings.look]);
 
   // GMT+8, because the district is in Mandaue and the clock should not lie
   // about that. It ticks once a second; a second is all a clock needs.
@@ -672,10 +707,25 @@ export default function RoomWalk() {
     let raf = 0;
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
-      // PSX tick: the world steps at 20fps (12 under reduced motion); the
-      // frame between steps is the canvas simply being upscaled.
+      // The frame rate is measured, not asserted: the badge shows what the
+      // browser actually delivered, which is the only honest number.
+      const watch = frames.current;
+      watch.count += 1;
+      if (!watch.since) watch.since = now;
+      if (now - watch.since >= 1000) {
+        setFps(Math.round((watch.count * 1000) / (now - watch.since)));
+        watch.count = 0;
+        watch.since = now;
+      }
+      // The simulation steps at 20 Hz (12 under reduced motion). The PSX view
+      // only redraws on a step, because its frame is the step; WebGL keeps
+      // rendering between steps so the camera stays smooth and the world still
+      // reads as 20 Hz — which is the district's own clock, not the display's.
       const step = state.reduce ? 84 : Math.round(1000 / Math.max(12, state.frameCap || 20));
-      if (now - last < step) return;
+      if (now - last < step) {
+        if (renderer3d.current) renderer3d.current.render(state, Math.min((now - last) / 1000, 0.05));
+        return;
+      }
       const dt = Math.min((now - last) / 1000, 0.2);
       last = now;
       // Paused and photo mode stop the sim, not the picture: the last frame
@@ -813,24 +863,14 @@ export default function RoomWalk() {
       // costs, not how far apart draws are — otherwise every step would look
       // like a missed budget and the tier would slide to potato in a second.
       const drawStart = performance.now();
-      draw();
+      if (renderer3d.current) renderer3d.current.render(state, dt);
+      else draw();
       drawMap(state);
       const demoted = engineRef.current?.pace(performance.now() - drawStart);
       if (demoted) {
         setQuality(demoted.tier);
         state.quality = demoted.tier;
         say(`Frame budget missed: dropped to ${demoted.label}.`);
-      }
-      // Framerate is measured, not asserted: this is the number the badge shows
-      // and the reason the badge is honest about a slow phone.
-      const watch = frames.current;
-      watch.count += 1;
-      if (!watch.since) watch.since = now;
-      if (now - watch.since >= 1000) {
-        const measured = Math.round((watch.count * 1000) / (now - watch.since));
-        watch.count = 0;
-        watch.since = now;
-        setFps(measured);
       }
       // The nearest prop that is roughly where the visitor is looking. In the
       // car there is nothing to use, so the scanner stays quiet.
@@ -1627,10 +1667,18 @@ export default function RoomWalk() {
         ))}
       </ul>
       <canvas
+        ref={canvas3d}
+        className="rw-view rw-view-3d"
+        role="img"
+        aria-label="Avante Open World, rendered in perspective: the penthouse studio opening onto Bayshore Drive and the neon block, with the coupe parked outside."
+        style={{ display: renderBackend === "webgl" ? "block" : "none" }}
+      />
+      <canvas
         ref={canvas}
         width={W}
         height={H}
-        className="rw-view"
+        data-hidden={renderBackend === "webgl" ? "true" : undefined}
+        className="rw-view rw-view-2d"
         role="img"
         aria-label={touchUi
           ? "Avante Open World at golden hour. Use the movement stick to walk, the look stick to turn, Use to interact, and Pause for the menu."
@@ -1802,6 +1850,7 @@ export default function RoomWalk() {
           topSpeed: world.current.topSpeed,
           drift: drift.best,
           backend: backend === "wasm" ? "Rust · wasm" : "JS mirror",
+          renderer: renderBackend === "webgl" ? "WebGL · three" : "Canvas · raycaster",
           artifact: backend === "wasm" ? "avante_engine.wasm" : "engine.js",
           tier: (TIERS[quality] || {}).label || quality,
           fps,

@@ -24,6 +24,7 @@ without a 3D dependency, and it is lit and dressed like a modern open world.
 | `C` | Crouch |
 | `F` | Swap protagonist (SHY ↔ CREW) |
 | `Q` / `Tab` | Quick-action wheel; `1`–`5` picks |
+| Mouse | Pointer lock is taken on the transparent 2D canvas, so it works over the WebGL view too |
 | `V` | Camera: chase, hood, bumper (in the car) |
 | `H` | Horn |
 | `L` | Headlights |
@@ -101,6 +102,15 @@ on foot, so a turn reads as weight rather than a pivot. `prefers-reduced-motion`
 gets the rigid camera, because the lag is the effect and the effect is decoration.
 
 ## Graphics
+
+**Two renderers, one simulation.** `Modern` draws through WebGL2 with three.js
+(`components/openworld/render3d.js`): perspective camera, PBR materials, shadows,
+a clock-driven sky shader, wet-look clearcoat asphalt, emissive signage and
+rain particles. `PSX low-poly` keeps the 320×200 raycaster exactly as it was.
+The raycaster is also the fallback: if three cannot load or no WebGL2 context
+exists, the 2D canvas keeps drawing and the pause menu's *Renderer* row says
+`Canvas · raycaster`.
+
 
 The default is the modern pipeline: a four-phase sky (dawn, day, dusk, night)
 picked from the district clock, a sun or moon wash near the vanishing point,
