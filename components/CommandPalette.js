@@ -164,6 +164,11 @@ export default function CommandPalette({ open, entries, onClose, onPick, label =
           <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
           <span><kbd>↵</kbd> open</span>
           <span><kbd>esc</kbd> close</span>
+          {/* The two desk chords a window needs, named where the keyboard user
+              is already looking. Ctrl+F4 rather than Ctrl+W because the
+              browser owns the second one. */}
+          <span><kbd>⌘</kbd><kbd>M</kbd> minimise</span>
+          <span><kbd>Ctrl</kbd><kbd>F4</kbd> close window</span>
         </p>
       </div>
     </div>

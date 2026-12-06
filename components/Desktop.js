@@ -168,8 +168,14 @@ const LAYOUT_KEY = "shycodelix.desktop";
 // frosted surface, and a frosted surface over eight-bit hills shows every seam.
 // It is a CSS gradient, painted by `Wallpaper.js` without the SVG the other
 // three draw, and it is the default on a first visit to the glass desk.
-const WALLPAPERS = ["aurora", "bliss", "grid", "midnight"];
-const WALLPAPER_LABEL = { aurora: "Wall: aurora", bliss: "Wall: hills", grid: "Wall: grid", midnight: "Wall: night" };
+const WALLPAPERS = ["aurora", "mesh", "bliss", "grid", "midnight"];
+const WALLPAPER_LABEL = {
+  aurora: "Wall: aurora",
+  mesh: "Wall: mesh",
+  bliss: "Wall: hills",
+  grid: "Wall: grid",
+  midnight: "Wall: night",
+};
 
 // The scanlines have three settings rather than two: off, the readable one, and
 // the one that is a joke at the expense of the text.
@@ -1038,6 +1044,13 @@ export default function Desktop() {
     patch(w.id, { size: { w: (w.size && w.size.w) || DEFS[w.id].w, h: height } });
   }
 
+  // A pointer fires far more often than a screen paints, and every call here
+  // writes a transform on a full-screen layer. The last event wins and the next
+  // frame does the writing, so a fast drag costs one style write per frame
+  // instead of one per event.
+  const swayFrame = useRef(0);
+  const swayPoint = useRef({ x: 0, y: 0 });
+
   function parallax(e) {
     if (!wall.current) return;
     // The tray's setting scales how far the wallpaper leans: full is what the
@@ -1045,13 +1058,29 @@ export default function Desktop() {
     // switched-off sway does not leave the last lean in place.
     const depth = sway === "off" ? 0 : sway === "subtle" ? 0.4 : 1;
     if (!depth) {
+      if (swayFrame.current) {
+        cancelAnimationFrame(swayFrame.current);
+        swayFrame.current = 0;
+      }
       wall.current.style.transform = "";
       return;
     }
-    const nx = (e.clientX / window.innerWidth - 0.5) * -16 * depth;
-    const ny = (e.clientY / window.innerHeight - 0.5) * -10 * depth;
-    wall.current.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
+    swayPoint.current = { x: e.clientX, y: e.clientY };
+    if (swayFrame.current) return;
+    swayFrame.current = requestAnimationFrame(() => {
+      swayFrame.current = 0;
+      if (!wall.current) return;
+      const { x, y } = swayPoint.current;
+      const nx = (x / window.innerWidth - 0.5) * -16 * depth;
+      const ny = (y / window.innerHeight - 0.5) * -10 * depth;
+      wall.current.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
+    });
   }
+
+  // A frame queued when the desk unmounts must not paint into a dead wall.
+  useEffect(() => () => {
+    if (swayFrame.current) cancelAnimationFrame(swayFrame.current);
+  }, []);
 
   // The window on top, so the desktop buddy can react to what was just opened.
   const topWin = wins.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0]?.id || "";
@@ -1417,8 +1446,13 @@ export default function Desktop() {
             <button
               type="button"
               onClick={() => {
-                setShell((current) => SHELLS[(SHELLS.indexOf(current) + 1) % SHELLS.length]);
+                // The label changes under the pointer, so the change is also
+                // said: the desk's toast is its live region, and a visitor on
+                // a keyboard hears which shell they are now on.
+                const next = SHELLS[(SHELLS.indexOf(shell) + 1) % SHELLS.length];
+                setShell(next);
                 beep(500);
+                say(next === "glass" ? "Chrome: glass. The modern shell." : "Chrome: 8-bit. The desk as it shipped.");
               }}
               aria-pressed={shell !== "classic"}
               title="Desktop chrome: the modern glass shell, or the 8-bit one it replaced"
