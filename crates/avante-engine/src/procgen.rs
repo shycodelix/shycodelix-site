@@ -49,6 +49,17 @@ impl Zone {
         }
     }
 
+    /// A stable index for the ABI: the JavaScript side has names, the boundary
+    /// has numbers.
+    pub fn index(self) -> i32 {
+        match self {
+            Zone::Beach => 0,
+            Zone::Downtown => 1,
+            Zone::Port => 2,
+            Zone::Keys => 3,
+        }
+    }
+
     pub fn density(self) -> (u32, u32, u32) {
         // (palms, traffic lanes, pedestrians)
         match self {
@@ -180,6 +191,29 @@ pub fn generate_around(seed: u32, cx: i32, cz: i32, radius: i32) -> Vec<Chunk> {
     chunks
 }
 
+/// The chunks whose footprint is within `radius` of a world position. The twin
+/// of `generateNear` in JavaScript, including the edge distance: a chunk the
+/// circle merely clips still counts.
+pub fn generate_near(seed: u32, x: f32, z: f32, radius: f32) -> Vec<Chunk> {
+    let cx = (x / CHUNK_SIZE as f32).floor() as i32;
+    let cz = (z / CHUNK_SIZE as f32).floor() as i32;
+    let reach = ((radius / CHUNK_SIZE as f32).ceil() as i32).max(1);
+    let mut out = Vec::new();
+    for dz in -reach..=reach {
+        for dx in -reach..=reach {
+            let chunk = generate_chunk(seed, cx + dx, cz + dz);
+            let left = (chunk.cx * CHUNK_SIZE) as f32;
+            let top = (chunk.cz * CHUNK_SIZE) as f32;
+            let nx = x.clamp(left, left + CHUNK_SIZE as f32);
+            let nz = z.clamp(top, top + CHUNK_SIZE as f32);
+            if ((nx - x).powi(2) + (nz - z).powi(2)).sqrt() <= radius {
+                out.push(chunk);
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,6 +225,22 @@ mod tests {
     #[test]
     fn the_hash_matches_the_javascript_side() {
         assert_eq!(chunk_hash(BAYSHORE, 0, 0), 2_923_302_419);
+    }
+
+    #[test]
+    fn a_near_ring_matches_the_javascript_count() {
+        // `generateNear({ seed: 'bayshore', x: 0, z: 0, radius: 8 })` → four
+        // chunks, the ones that meet at the origin. A larger radius always adds.
+        assert_eq!(generate_near(BAYSHORE, 0.0, 0.0, 8.0).len(), 4);
+        let wide = generate_near(BAYSHORE, 0.0, 0.0, 40.0);
+        assert!(wide.len() > 4);
+        for chunk in &wide {
+            let left = (chunk.cx * CHUNK_SIZE) as f32;
+            let top = (chunk.cz * CHUNK_SIZE) as f32;
+            let nx = 0.0f32.clamp(left, left + CHUNK_SIZE as f32);
+            let nz = 0.0f32.clamp(top, top + CHUNK_SIZE as f32);
+            assert!((nx * nx + nz * nz).sqrt() <= 40.0);
+        }
     }
 
     #[test]

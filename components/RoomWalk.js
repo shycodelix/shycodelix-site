@@ -15,6 +15,7 @@ import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFps
 import { seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
 import { DEFAULT_MODS, VEHICLES, applyMods, nextPaint, vehicleById } from "../packages/avante-engine/src/vehicles.js";
 import { activeContract, advanceContract, contractsFor, coolHeat, heatForEvent, heatLabel } from "../packages/avante-engine/src/contracts.js";
+import { GATES, gateAt, gatesCleared } from "../packages/avante-engine/src/gates.js";
 import { DEFAULT_SAVE, readWorldSave, resetWorldSave, writeWorldSave } from "../lib/openworld/save";
 
 /** The engine wants a game, a DPI and a number; settings carry exactly those. */
@@ -792,7 +793,7 @@ export default function RoomWalk() {
 
       // Contracts: the same numbers the HUD already reads, folded once per step.
       const foldedContract = advanceContract(state.contract, {
-        gates: state.airCount || 0,
+        gates: state.gateCount || 0,
         drift: Math.max(state.lastDrift || 0, Math.round(state.drift)),
         frames: state.frames || 0,
         stars,
@@ -807,6 +808,11 @@ export default function RoomWalk() {
             contracts: { index: foldedContract.index, progress: foldedContract.progress, done: foldedContract.done },
           });
           setContract(next.contracts);
+          if (foldedContract.completed === "trial") {
+            state.gates = [];
+            state.gateCount = 0;
+            renderer3d.current?.setGates([]);
+          }
           state.hype = Math.min(100, state.hype + 6);
           say(`${paid?.label || "Contract"} complete: +$${paid?.reward || 0} · +${paid?.rep || 0} rep. Next: ${activeContract(foldedContract).label}.`);
           play("coin");
@@ -1022,6 +1028,16 @@ export default function RoomWalk() {
           state.airCount = (state.airCount || 0) + 1;
           bump("ramp");
           say("AIR. Two seconds of the block looking up at you.");
+        }
+        // The boulevard hoops. A hoop is passed, not used: no prompt, no key,
+        // just the ring lighting up and the contract moving.
+        const gate = gateAt(state.car.x, state.car.y, state.gates || []);
+        if (gate) {
+          state.gates = [...(state.gates || []), gate.id];
+          state.gateCount = state.gates.length;
+          renderer3d.current?.setGates(state.gates);
+          play("coin");
+          say(`${gate.label} cleared · ${gatesCleared(state.gates)}/${GATES.length} boulevard gates.`);
         }
         // Steering authority grows with speed, exactly like a real rack: at a
         // standstill the wheel does nothing.
@@ -2000,6 +2016,17 @@ export default function RoomWalk() {
             >
               <span aria-hidden="true">{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span> {hype}%
               {drift.live > 0 && <b className="rw-drift"> · DRIFT +{drift.live}</b>}
+            </p>
+            <span className="rw-contract-bar" aria-hidden="true">
+              <i
+                style={{
+                  width: `${Math.min(100, Math.round(((contract.progress || 0) / activeContract(contract).target) * 100))}%`,
+                }}
+              />
+            </span>
+            <p className="rw-card-sub" aria-live="polite">
+              {activeContract(contract).label} · {Math.round(contract.progress || 0)}/{activeContract(contract).target}{" "}
+              {activeContract(contract).unit}
             </p>
           </div>
 

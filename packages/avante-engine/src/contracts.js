@@ -24,7 +24,7 @@ export const CONTRACTS = [
     reward: 900,
     rep: 40,
     heat: 1,
-    blurb: "Clear three ramp gates on the boulevard before the clock cools. Airtime counts.",
+    blurb: "Clear the three boulevard hoops in one run. The ramp is a launch, not a gate.",
   },
   {
     id: "drift",

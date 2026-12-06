@@ -89,6 +89,21 @@ export function stations() {
  * never spawns inside a tower.
  * @param {{ seed: number, chunk: ReturnType<typeof import("./procgen.js").generateChunk> }} input
  */
+/**
+ * The placement list for one chunk: scattered street props, in world
+ * coordinates, deterministic for `(seed, chunk)`. The renderer builds flora from
+ * it and the sim can reason about the same list, so a bench the sim knows about
+ * is a bench that is actually drawn.
+ */
+export function chunkProps({ seed, chunk }) {
+  return scatterProps({ seed, chunk }).map((prop, index) => ({
+    ...prop,
+    key: `${chunk.cx}:${chunk.cz}:${index}`,
+    cx: chunk.cx,
+    cz: chunk.cz,
+  }));
+}
+
 export function scatterProps({ seed, chunk }) {
   const pool = assetsInZone(chunk.zone).filter((asset) => asset.category !== "landmark" || asset.zones.length > 1);
   if (!pool.length) return [];

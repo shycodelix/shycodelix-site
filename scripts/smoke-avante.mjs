@@ -12,6 +12,7 @@
    --------------------------------------------------------------------------- */
 
 import { readFileSync } from "node:fs";
+import { generateChunk, generateNear } from "../packages/avante-engine/src/procgen.js";
 
 const GLUE = "public/avante/pkg/avante_engine.js";
 const WASM = "public/avante/pkg/avante_engine_bg.wasm";
@@ -89,3 +90,33 @@ console.log(
       `smoke-avante ok: spawn, raycast, query (uncounted), respawn, drive to gear ${gears}, ` +
     `state ×${state.length}, cartridge ×${cartridge.roots.length} roots, free`,
 );
+
+/* ---------- the district generator, Rust against its JavaScript mirror ---------- */
+// The boundary now carries the procedural district, so parity is a smoke test and
+// not a promise: same seed, same chunk, same blocks, same ring.
+const ZONES = ["beach", "downtown", "port", "keys"];
+const seed = 0x8a17c0de;
+const packed = glue.chunk_data(seed, 0, 0);
+const mirror = generateChunk({ seed, cx: 0, cz: 0 });
+check(packed[0] === mirror.cx && packed[1] === mirror.cz, "chunk_data coordinates drifted");
+check(packed[2] === ZONES.indexOf(mirror.zone), `zone ${mirror.zone} came back as ${packed[2]}`);
+check(packed[3] === mirror.blocks.length, `block count ${mirror.blocks.length} came back as ${packed[3]}`);
+check(packed[4] === mirror.palms.length, `palm count ${mirror.palms.length} came back as ${packed[4]}`);
+mirror.blocks.forEach((block, index) => {
+  const at = 7 + index * 5;
+  check(
+    packed[at] === block.x && packed[at + 1] === block.z && packed[at + 2] === block.w
+      && packed[at + 3] === block.d && packed[at + 4] === block.height,
+    `block ${index} differs from the JavaScript mirror`,
+  );
+});
+
+const near = glue.chunks_near(seed, 0, 0, 8);
+const nearMirror = generateNear({ seed, x: 0, z: 0, radius: 8 });
+check(near[0] === nearMirror.length, `chunks_near count ${near[0]} !== ${nearMirror.length}`);
+
+console.log(problems.length ? `smoke-avante — ${problems.length} problem(s)` : "smoke-avante ok: world, glue and district agree");
+if (problems.length) {
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}

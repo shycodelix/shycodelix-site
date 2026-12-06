@@ -30,7 +30,7 @@ import {
   worldSummary,
   zoneAt,
 } from "../packages/avante-engine/src/procgen.js";
-import { ASSETS, assetById, assetsInZone, interactiveAssets, scatterProps, stations } from "../packages/avante-engine/src/assets.js";
+import { ASSETS, assetById, assetsInZone, chunkProps, interactiveAssets, scatterProps, stations } from "../packages/avante-engine/src/assets.js";
 import {
   DEFAULT_MODS,
   VEHICLES,
@@ -52,6 +52,7 @@ import {
   sanitizeContracts,
 } from "../packages/avante-engine/src/contracts.js";
 import { STREAM_STEP, shouldStream, streamRing } from "../components/openworld/stream.js";
+import { GATES, gateAt, gatesCleared } from "../packages/avante-engine/src/gates.js";
 import { DEFAULT_SAVE, SAVE_KEY, SaveSchema, readWorldSave, resetWorldSave, saveSummary, sanitizeSave, writeWorldSave } from "../lib/openworld/save.js";
 import {
   GAMES,
@@ -631,10 +632,11 @@ test("the skyline is instanced: one facade pass and one per zone tint", async ()
   const chunks = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 });
   const node = kit.skyline(chunks, { center: { x: 0, z: 0 } });
   const meshes = node.children;
-  assert.ok(meshes.length >= 1 && meshes.length <= 5, `skyline drew ${meshes.length} passes`);
+  // Facades, one pass per zone tint (4 at most), trunk and crown for the palms
+  // and one for the planters: 8 is the ceiling for a full ring.
+  assert.ok(meshes.length >= 1 && meshes.length <= 8, `skyline drew ${meshes.length} passes`);
   assert.ok(meshes.every((mesh) => mesh.isInstancedMesh === true));
   assert.equal(meshes[0].count, node.userData.towers);
-  assert.equal(meshes.slice(1).reduce((sum, mesh) => sum + mesh.count, 0), node.userData.towers);
   assert.equal(node.userData.draws, meshes.length);
   // The thing this replaced: a facade mesh and a strip mesh per tower.
   assert.ok(node.userData.draws * 20 < node.userData.towers * 2);
@@ -683,7 +685,7 @@ test("200 seeds of streaming stay in the radius and out of the room", async () =
       assert.ok(Math.hypot(nx - x, nz - z) <= radius + 1e-9);
     }
     const node = kit.skyline(chunks, { center: { x, z } });
-    assert.ok(node.userData.draws <= 5);
+    assert.ok(node.userData.draws <= 8);
     for (let tower = 0; tower < node.children[0].count; tower += 1) {
       node.children[0].getMatrixAt(tower, matrix);
       matrix.decompose(position, rotation, scale);
@@ -714,4 +716,52 @@ test("streamRing is the skyline's chunk set, and it is deterministic", () => {
     const nz = Math.max(top, Math.min(-6, top + CHUNK_SIZE));
     assert.ok(Math.hypot(nx - 4, nz + 6) <= 40);
   }
+});
+
+test("a gate is passed once, and only inside its hoop", () => {
+  const gate = GATES[0];
+  assert.equal(gateAt(gate.x, gate.z, []), gate);
+  assert.equal(gateAt(gate.x + gate.r - 0.01, gate.z, []), gate);
+  assert.equal(gateAt(gate.x + gate.r + 0.1, gate.z, []), null);
+  // A cleared hoop does not fire again, and its neighbours still do.
+  assert.equal(gateAt(gate.x, gate.z, [gate.id]), null);
+  assert.equal(gateAt(GATES[1].x, GATES[1].z, [gate.id]).id, GATES[1].id);
+  // No position, no gate.
+  assert.equal(gateAt(NaN, 0, []), null);
+  assert.equal(gatesCleared([gate.id, "nope"]), 1);
+  assert.equal(gatesCleared(GATES.map((entry) => entry.id)), GATES.length);
+});
+
+test("the three hoops sit where the coupe can reach them", () => {
+  assert.equal(GATES.length, 3);
+  for (const gate of GATES) {
+    assert.ok(gate.x > 1 && gate.x < 15, `${gate.id} is off the boulevard`);
+    // Not on the coupe's spawn: entering the car must not clear a hoop.
+    assert.ok(Math.hypot(gate.x - 8.4, gate.z - 9.3) > gate.r, `${gate.id} covers the spawn`);
+    assert.ok(Math.abs(gate.z - 9.6) < 0.6, `${gate.id} drifted off the lane`);
+    assert.ok(gate.r >= 1.2 && gate.r <= 2.2, `${gate.id} hoop is the wrong size`);
+  }
+});
+
+test("per-chunk props are deterministic, in-bounds and clear of the blocks", () => {
+  const chunks = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 20 });
+  for (const chunk of chunks) {
+    const props = chunkProps({ seed: 0x8a17c0de, chunk });
+    assert.deepEqual(chunkProps({ seed: 0x8a17c0de, chunk }), props);
+    for (const prop of props) {
+      assert.ok(prop.x >= chunk.originX && prop.x < chunk.originX + CHUNK_SIZE, "prop left its chunk");
+      assert.ok(prop.z >= chunk.originZ && prop.z < chunk.originZ + CHUNK_SIZE, "prop left its chunk");
+      assert.ok(!chunk.blocks.some((block) => prop.x >= block.x - 1 && prop.x <= block.x + block.w && prop.z >= block.z - 1 && prop.z <= block.z + block.d), "prop inside a building");
+    }
+  }
+});
+
+test("the trial advances on gates, not airtime", () => {
+  const start = { index: 0, progress: 0, done: [] };
+  assert.equal(advanceContract(start, { gates: 2, air: 9 }).progress, 2);
+  const done = advanceContract({ index: 0, progress: 2, done: [] }, { gates: 3 });
+  assert.equal(done.completed, "trial");
+  assert.deepEqual(done.done, ["trial"]);
+  // A hoop count that goes backwards never rewinds a contract.
+  assert.equal(advanceContract({ index: 0, progress: 2, done: [] }, { gates: 1 }).progress, 2);
 });

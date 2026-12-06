@@ -2,7 +2,7 @@
   "bytes": 63328,
   "budgetKb": 69,
   "sha256": "8d1fafb22f4b76a10b612c9e598ae3b6500135447eccf6126ff68d1dbf27e358",
-  "sources": "67ce7f1c038e24e3",
+  "sources": "16b7d3322ab667a5",
   "files": 6,
   "exports": [
     "av_advance",
@@ -24,9 +24,9 @@
     "memory"
   ],
   "bindings": {
-    "bytes": 86250,
-    "sha256": "95799bd596d57b036e14215e5dedf87b14ac0bef04a8b1c4439ee7b376417a7c",
-    "glueBytes": 10654,
+    "bytes": 90304,
+    "sha256": "a7169997a71dd0c1a105513560677e2024a98de49a4a2996267f2e62e51b23a5",
+    "glueBytes": 12016,
     "imports": [
       "__wbg___wbindgen_throw_4c88d8bf264fd984",
       "__wbindgen_init_externref_table"
@@ -71,6 +71,8 @@
       "avante_speed",
       "avante_state",
       "avante_ticks",
+      "chunk_data",
+      "chunks_near",
       "memory"
     ]
   }

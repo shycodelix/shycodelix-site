@@ -273,6 +273,16 @@ npm run check:export
 node packages/avante-engine/scripts/export.mjs --out /tmp/avante --verify
 ```
 
-`--verify` imports the extracted `procgen`/`vehicles` modules and checks them
-against the same vectors the app tests use, so a rename that only the app knows
-about fails there rather than in the next project.
+`--verify` runs `build-avante.sh` and `verify-avante.sh` inside the extracted
+tree: the crate's own tests, the artifact guard, and `smoke-avante.mjs`, which
+now drives the typed module and compares `chunk_data`/`chunks_near` against the
+extracted `procgen.js` block for block. The vehicle catalogue is still only
+tested on the JavaScript side — that is the one parity gap left.
+
+## The boulevard gates
+
+The time-trial contract counts hoops, not launches. `packages/avante-engine/src/gates.js`
+owns both the geometry and the rule (`gateAt`, `gatesCleared`), the sim checks
+them once per driving frame, and `render3d` draws the same three hoops from the
+same list — so the ring that lights up is the ring that counted. A cleared hoop
+turns mint and grows 8%; a completed trial resets all three.

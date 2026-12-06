@@ -1487,3 +1487,17 @@
 }
 .ow-contracts li[aria-current="step"] .ow-contract-state { opacity: 1; color: var(--tang, #ff7a1a); }
 .ow-contracts li[data-done="true"] .ow-contract-state { color: #7cf0c0; }
+
+.rw-contract-bar {
+  display: block;
+  height: 3px;
+  margin: 0.35rem 0 0.25rem;
+  background: rgba(124, 240, 192, 0.16);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.rw-contract-bar i {
+  display: block;
+  height: 100%;
+  background: var(--tang, #ff7a1a);
+}

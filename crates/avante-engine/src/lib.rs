@@ -22,7 +22,7 @@ pub mod bindings;
 
 pub use ecs::{Allocator, BoxBody, Entity, Rng, Target};
 pub use physics::{ray_aabb, ray_sphere, step_body, Aabb, Ray, Sphere};
-pub use procgen::{chunk_hash, generate_around, generate_chunk, zone_at, Block, Chunk, Mulberry32, Zone, CHUNK_SIZE};
+pub use procgen::{chunk_hash, generate_around, generate_chunk, generate_near, zone_at, Block, Chunk, Mulberry32, Zone, CHUNK_SIZE};
 pub use sens::{cm_per_360, convert_sensitivity, edpi, in_per_360, look_gain, yaw_for};
 pub use vehicle::{Vehicle, GEARS};
 

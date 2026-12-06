@@ -20,6 +20,7 @@
 import { createDistrictKit } from "./district3d";
 import { generateAround, worldSeed } from "../../packages/avante-engine/src/procgen.js";
 import { shouldStream, streamRing } from "./stream";
+import { GATES } from "../../packages/avante-engine/src/gates.js";
 
 const CELL = 1;
 const WALL_HEIGHT = 2.6;
@@ -509,12 +510,13 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   // the frame it happens rather than deferring it.
   let streamAt = { x: 0, z: 0 };
   let skyline = null;
+  const gateRings = new Map();
 
   function stream(x, z, force = false) {
     if (!force && !shouldStream(streamAt, x, z)) return;
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     streamAt = { x, z };
-    const next = kit.skyline(streamRing(seedValue, x, z), { center: { x, z } });
+    const next = kit.skyline(streamRing(seedValue, x, z), { center: { x, z }, seed: seedValue });
     if (skyline) {
       scene.remove(skyline);
       skyline.userData.dispose?.();
@@ -524,6 +526,32 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   }
 
   stream(0, 0, true);
+
+  /* ---------- the boulevard hoops ---------- */
+  // The geometry of the time-trial contract, drawn where the sim checks it. A
+  // hoop is a torus standing across the lane: the car passes through it, so it
+  // has no collider and no wall.
+  // The hoop's radius is the gate's radius: what is drawn is what is checked.
+  const gateGeometry = new THREE.TorusGeometry(GATES[0].r, 0.07, 8, 28);
+  const gateMaterialOff = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.75 });
+  const gateMaterialOn = new THREE.MeshBasicMaterial({ color: 0x7cf0c0, transparent: true, opacity: 0.95 });
+  for (const gate of GATES) {
+    const ring = new THREE.Mesh(gateGeometry, gateMaterialOff);
+    ring.position.set(gate.x, 1.5, gate.z);
+    ring.rotation.y = Math.PI / 2;
+    ring.userData.gate = gate.id;
+    scene.add(ring);
+    gateRings.set(gate.id, ring);
+  }
+
+  /** Light the hoops the visitor has already passed. */
+  function setGates(cleared = []) {
+    const done = new Set(cleared);
+    for (const [id, ring] of gateRings) {
+      ring.material = done.has(id) ? gateMaterialOn : gateMaterialOff;
+      ring.scale.setScalar(done.has(id) ? 1.08 : 1);
+    }
+  }
 
   /* ---------- rain ---------- */
   const rainCount = 1400;
@@ -573,16 +601,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   function setWorld(nextSeed) {
     seedValue = worldSeed(nextSeed);
     chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
-    for (const node of [ambientTraffic, ambientPeds]) {
-      scene.remove(node);
-      node.traverse((object) => {
-        object.geometry?.dispose?.();
-        object.material?.dispose?.();
-      });
-    }
-    ambientTraffic = kit.traffic(chunkCenter);
-    ambientPeds = kit.pedestrians(chunkCenter);
-    scene.add(ambientTraffic, ambientPeds);
+    // The street is pooled, not rebuilt: same cars and walkers, new seed's
+    // speeds and shirts. Disposing them would drop a frame and re-upload every
+    // geometry for a change the visitor should read as the city changing.
+    kit.retune(ambientTraffic, chunkCenter);
+    kit.retune(ambientPeds, chunkCenter);
     // Same place, new city: the ring is rebuilt from the last streamed point so
     // a seed change does not teleport the visitor back to the origin.
     stream(streamAt.x, streamAt.z, true);
@@ -631,9 +654,13 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     // The street moves: traffic slides along the lane and pedestrians walk the
     // promenade. Cheap, but an empty street reads as a diorama.
     const step = Math.min(dt, 0.08);
+    // A blinker is the cheapest way to make traffic read as traffic: one lamp
+    // blinking at the lane's edge says the car is going somewhere on purpose.
+    const blinkOn = Math.floor(performance.now() / 460) % 2 === 0;
     for (const car of ambientTraffic.userData.cars || []) {
       car.position.x += car.userData.speed * step;
       if (car.position.x > 18) car.position.x = -2;
+      if (car.userData.blinker) car.userData.blinker.visible = blinkOn;
     }
     // A horn within reach stops the pavement and turns the walkers towards it.
     // The sim stamps `hornAt` when the horn actually sounds (sound on), so the
@@ -752,6 +779,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     setScale,
     setWorld,
     setVehicle,
+    setGates,
     dispose() {
       observer?.disconnect();
       scene.traverse((object) => {

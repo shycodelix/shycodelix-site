@@ -13,6 +13,7 @@
    --------------------------------------------------------------------------- */
 
 import { CHUNK_SIZE } from "../../packages/avante-engine/src/procgen.js";
+import { chunkProps } from "../../packages/avante-engine/src/assets.js";
 
 const ZONE_TINT = { beach: 0xff8fb1, downtown: 0x38e1ff, port: 0xffb347, keys: 0x7cf0c0 };
 
@@ -249,7 +250,7 @@ export function createDistrictKit(THREE) {
    * `dispose`, because instanced meshes share a geometry and a disposal that
    * walked children would free it once per instance.
    */
-  function skyline(chunks, { center = { x: 0, z: 0 }, scale = SKYLINE_SCALE } = {}) {
+  function skyline(chunks, { center = { x: 0, z: 0 }, scale = SKYLINE_SCALE, seed = 0 } = {}) {
     const node = group();
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     const facade = new THREE.MeshStandardMaterial({
@@ -264,8 +265,10 @@ export function createDistrictKit(THREE) {
     for (const chunk of chunks) {
       for (const block of chunk.blocks) {
         const height = Math.max(3, block.height * 1.6);
-        const x = (chunk.cx * CHUNK_SIZE + block.x + block.w / 2 - CHUNK_SIZE / 2) * scale;
-        const z = (chunk.cz * CHUNK_SIZE + block.z + block.d / 2 - CHUNK_SIZE / 2) * scale;
+        // `block.x` is already world-space (the origin is baked in), so the
+        // chunk index must not be added again or the ring gains gaps.
+        const x = (block.x + block.w / 2 - CHUNK_SIZE / 2) * scale;
+        const z = (block.z + block.d / 2 - CHUNK_SIZE / 2) * scale;
         if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
         towers.push({
           x,
@@ -318,17 +321,77 @@ export function createDistrictKit(THREE) {
       node.add(strips);
     }
 
+    /* Flora: the palms a chunk already placed, and the planters the asset
+       scatter put there. Both lists are the same lists the rest of the engine
+       reads, so what is drawn is what is placed — not a second opinion. */
+    const palms = [];
+    const planters = [];
+    for (const chunk of chunks) {
+      for (const palm of chunk.palms) {
+        const x = (palm.x - CHUNK_SIZE / 2) * scale;
+        const z = (palm.z - CHUNK_SIZE / 2) * scale;
+        if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
+        palms.push({ x, z, scale: palm.scale || 1 });
+      }
+      for (const prop of chunkProps({ seed, chunk })) {
+        if (prop.kind !== "planter") continue;
+        const x = (prop.x - CHUNK_SIZE / 2) * scale;
+        const z = (prop.z - CHUNK_SIZE / 2) * scale;
+        if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
+        planters.push({ x, z });
+      }
+    }
+    const trunkGeometry = new THREE.CylinderGeometry(0.07, 0.11, 2.4, 5);
+    const crownGeometry = new THREE.ConeGeometry(0.72, 0.5, 5);
+    const trunkMaterial = palette.wood;
+    const crownMaterial = palette.green;
+    const trunkMesh = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, Math.max(1, palms.length));
+    const crownMesh = new THREE.InstancedMesh(crownGeometry, crownMaterial, Math.max(1, palms.length));
+    trunkMesh.count = palms.length;
+    crownMesh.count = palms.length;
+    trunkMesh.frustumCulled = false;
+    crownMesh.frustumCulled = false;
+    palms.forEach((palm, index) => {
+      dummy.position.set(palm.x, 1.2 * palm.scale, palm.z);
+      dummy.scale.set(palm.scale, palm.scale, palm.scale);
+      dummy.updateMatrix();
+      trunkMesh.setMatrixAt(index, dummy.matrix);
+      dummy.position.set(palm.x, 2.45 * palm.scale, palm.z);
+      dummy.scale.set(palm.scale, palm.scale, palm.scale);
+      dummy.updateMatrix();
+      crownMesh.setMatrixAt(index, dummy.matrix);
+    });
+    trunkMesh.instanceMatrix.needsUpdate = true;
+    crownMesh.instanceMatrix.needsUpdate = true;
+    if (palms.length) node.add(trunkMesh, crownMesh);
+
+    const planterMesh = new THREE.InstancedMesh(geometry, palette.concrete, Math.max(1, planters.length));
+    planterMesh.count = planters.length;
+    planterMesh.frustumCulled = false;
+    planters.forEach((planter, index) => {
+      dummy.position.set(planter.x, 0.25, planter.z);
+      dummy.scale.set(0.7, 0.5, 0.7);
+      dummy.updateMatrix();
+      planterMesh.setMatrixAt(index, dummy.matrix);
+    });
+    planterMesh.instanceMatrix.needsUpdate = true;
+    if (planters.length) node.add(planterMesh);
+
     node.userData = {
       chunks: chunks.length,
       towers: towers.length,
-      // What this skyline actually costs: the facades, plus one strip pass per
-      // zone tint present in the ring.
-      draws: towers.length ? 1 + byTint.size : 0,
+      palms: palms.length,
+      planters: planters.length,
+      // What this skyline actually costs: the facades, one strip pass per zone
+      // tint present, and the two flora passes (trunk + crown) plus planters.
+      draws: (towers.length ? 1 + byTint.size : 0) + (palms.length ? 2 : 0) + (planters.length ? 1 : 0),
       dispose() {
         geometry.dispose();
         facade.dispose();
         stripMaterials.forEach((material) => material.dispose());
         bodies.dispose?.();
+        trunkGeometry.dispose();
+        crownGeometry.dispose();
       },
     };
     return node;
@@ -349,12 +412,14 @@ export function createDistrictKit(THREE) {
       // sideways, because nothing says which end leads.
       add(car, box, neon.red, [-0.96, 0.28, 0.26], [0.03, 0.05, 0.1]);
       add(car, box, neon.red, [-0.96, 0.28, -0.26], [0.03, 0.05, 0.1]);
+      car.userData.blinker = add(car, box, neon.amber, [-0.4, 0.4, 0.42], [0.05, 0.05, 0.05]);
       car.position.set(2 + index * 5, 0, 9.6 + (index % 2) * 0.9);
       car.userData.speed = entry.speed / 6;
       node.add(car);
       cars.push(car);
     });
     node.userData.cars = cars;
+    node.userData.kind = "traffic";
     return node;
   }
 
@@ -374,8 +439,32 @@ export function createDistrictKit(THREE) {
       walkers.push(walker);
     }
     node.userData.walkers = walkers;
+    node.userData.kind = "pedestrians";
     return node;
   }
 
-  return { asset, skyline, traffic, pedestrians, palette, neon, SKYLINE_SCALE };
+  /**
+   * Re-seed a street node without rebuilding it. A pool of cars and walkers that
+   * outlives a seed change is the difference between "the city changed" and
+   * "the city was disposed and re-created while you were looking at it".
+   */
+  function retune(node, chunk) {
+    if (node.userData.kind === "traffic") {
+      (node.userData.cars || []).forEach((car, index) => {
+        const lane = chunk.traffic[index] || chunk.traffic[0];
+        car.userData.speed = lane ? lane.speed / 6 : 8 / 6;
+        car.visible = Boolean(lane);
+      });
+    } else if (node.userData.kind === "pedestrians") {
+      (node.userData.walkers || []).forEach((walker, index) => {
+        const ped = chunk.peds[index] || chunk.peds[0];
+        walker.visible = Boolean(ped);
+        const shirt = walker.children[0]?.material;
+        if (ped && ped.shirt && shirt) shirt.color.set(ped.shirt);
+      });
+    }
+    return node;
+  }
+
+  return { asset, skyline, traffic, pedestrians, retune, palette, neon, SKYLINE_SCALE };
 }
