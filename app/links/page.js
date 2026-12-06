@@ -107,7 +107,7 @@ export default function Links() {
         </div>
 
         <div className="lb-foot">
-          <Link href="/os">My room &rarr;</Link>
+          <Link href="/os">Open world &rarr;</Link>
           <Link href="/">Reader mode &rarr;</Link>
           <a href={mail}>{profile.email}</a>
         </div>

@@ -1,0 +1,767 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  DEFAULT_SETTINGS,
+  PRESETS,
+  SETTINGS_KEY,
+  SettingsSchema,
+  applyPreset,
+  clearSettings,
+  readSettings,
+  sanitizeSettings,
+  writeSettings,
+} from "../lib/openworld/settings.js";
+import {
+  MISSIONS,
+  advanceMissions,
+  createMissions,
+  missionAt,
+  sanitizeMissions,
+} from "../lib/openworld/missions.js";
+import {
+  WORLD_PRESETS,
+  CHUNK_SIZE,
+  generateAround,
+  generateChunk,
+  generateNear,
+  mulberry32,
+  seedLabel,
+  worldSeed,
+  worldSummary,
+  zoneAt,
+} from "../packages/avante-engine/src/procgen.js";
+import { ASSETS, assetById, assetsInZone, chunkProps, interactiveAssets, scatterProps, stations } from "../packages/avante-engine/src/assets.js";
+import {
+  DEFAULT_MODS,
+  VEHICLES,
+  applyMods,
+  nextPaint,
+  nextVehicle,
+  sanitizeMods,
+  vehicleById,
+} from "../packages/avante-engine/src/vehicles.js";
+import {
+  CONTRACTS,
+  activeContract,
+  advanceContract,
+  contractsFor,
+  coolHeat,
+  createContracts,
+  heatForEvent,
+  heatLabel,
+  sanitizeContracts,
+} from "../packages/avante-engine/src/contracts.js";
+import { STREAM_STEP, shouldStream, streamRing } from "../components/openworld/stream.js";
+import { GATES, gateAt, gatesCleared } from "../packages/avante-engine/src/gates.js";
+import { DEFAULT_SAVE, SAVE_KEY, SaveSchema, readWorldSave, resetWorldSave, saveSummary, sanitizeSave, writeWorldSave } from "../lib/openworld/save.js";
+import {
+  GAMES,
+  GAME_IDS,
+  PRESET_DPI,
+  REFERENCE_CM360,
+  cm360,
+  convertSens,
+  edpi,
+  formatSens,
+  gameById,
+  in360,
+  lookGain,
+  matrix,
+} from "../packages/avante-engine/src/sensitivity.js";
+import {
+  PROFILES,
+  SCALE_LADDER,
+  bucketRefresh,
+  createAdaptiveGovernor,
+  percentile,
+  profileFor,
+  refreshFromDeltas,
+  targetFpsFor,
+} from "../packages/avante-engine/src/device.js";
+
+function memoryStore(seed = {}) {
+  const map = new Map(Object.entries(seed));
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => { map.set(key, String(value)); },
+    removeItem: (key) => { map.delete(key); },
+    dump: () => Object.fromEntries(map),
+  };
+}
+
+test("the defaults are a valid settings object", () => {
+  assert.equal(SettingsSchema.safeParse(DEFAULT_SETTINGS).success, true);
+  assert.equal(DEFAULT_SETTINGS.look, "modern");
+  assert.equal(DEFAULT_SETTINGS.quality, "high");
+});
+
+test("an empty store opens the world on the defaults", () => {
+  assert.deepEqual(readSettings(memoryStore()), DEFAULT_SETTINGS);
+});
+
+test("a stored object round-trips through the schema", () => {
+  const store = memoryStore();
+  writeSettings({ ...DEFAULT_SETTINGS, look: "psx", frameCap: 32, sound: true }, store);
+  const loaded = readSettings(store);
+  assert.equal(loaded.look, "psx");
+  assert.equal(loaded.frameCap, 32);
+  assert.equal(loaded.sound, true);
+});
+
+test("a hand-edited value falls back per field, not as a whole", () => {
+  const safe = sanitizeSettings({
+    look: "sepia", // not a look, and never coming back
+    quality: "ultra",
+    frameCap: 999,
+    station: 2,
+    nonsense: true,
+  });
+  assert.equal(safe.look, DEFAULT_SETTINGS.look);
+  assert.equal(safe.quality, "ultra");
+  assert.equal(safe.frameCap, DEFAULT_SETTINGS.frameCap);
+  assert.equal(safe.station, 2);
+  assert.equal(Object.hasOwn(safe, "nonsense"), false);
+});
+
+test("garbage in storage does not throw and does not poison the world", () => {
+  assert.deepEqual(readSettings(memoryStore({ [SETTINGS_KEY]: "{not json" })), DEFAULT_SETTINGS);
+  assert.deepEqual(readSettings(memoryStore({ [SETTINGS_KEY]: "null" })), DEFAULT_SETTINGS);
+  assert.deepEqual(readSettings(memoryStore({ [SETTINGS_KEY]: '"psx"' })), DEFAULT_SETTINGS);
+});
+
+test("a preset merges over the current settings and stays valid", () => {
+  const low = applyPreset({ ...DEFAULT_SETTINGS, sound: true }, "lowpoly");
+  assert.equal(low.look, "psx");
+  assert.equal(low.quality, "performance");
+  assert.equal(low.sound, true);
+  assert.equal(SettingsSchema.safeParse(low).success, true);
+  assert.equal(applyPreset(DEFAULT_SETTINGS, "nope").look, "modern");
+});
+
+test("every preset is itself valid", () => {
+  for (const [id, preset] of Object.entries(PRESETS)) {
+    assert.equal(SettingsSchema.partial().safeParse(preset).success, true, id);
+  }
+});
+
+test("reset forgets the key and returns the defaults", () => {
+  const store = memoryStore();
+  writeSettings({ ...DEFAULT_SETTINGS, look: "psx" }, store);
+  assert.ok(store.getItem(SETTINGS_KEY));
+  const next = clearSettings(store);
+  assert.equal(store.getItem(SETTINGS_KEY), null);
+  assert.deepEqual(next, DEFAULT_SETTINGS);
+});
+
+test("a fresh mission set starts on the drift activity at zero", () => {
+  const state = createMissions();
+  assert.equal(missionAt(state).id, "drift");
+  assert.equal(state.progress, 0);
+  assert.deepEqual(state.done, []);
+  assert.equal(MISSIONS.length, 3);
+});
+
+test("progress takes the best value and never moves backwards", () => {
+  const first = advanceMissions(createMissions(), { drift: 120 });
+  assert.notEqual(first, createMissions());
+  assert.equal(first.progress, 120);
+  const smaller = advanceMissions(first, { drift: 40 });
+  assert.equal(smaller, first, "a smaller drift must return the same object, so no render happens");
+});
+
+test("completing an activity advances it and records it", () => {
+  const done = advanceMissions({ ...createMissions(), progress: 280 }, { drift: 302 });
+  assert.equal(done.index, 1);
+  assert.equal(done.progress, 0);
+  assert.deepEqual(done.done, ["drift"]);
+  assert.equal(missionAt(done).id, "speed");
+});
+
+test("the air activity counts launches since it started, not all of them", () => {
+  // Two launches happened before the activity became active.
+  const state = { index: 2, progress: 0, baseline: 2, done: [] };
+  const one = advanceMissions(state, { air: 3 });
+  assert.equal(one.progress, 1, "one launch after the baseline counts as one, not three");
+  assert.notEqual(one, state);
+  const two = advanceMissions(state, { air: 4 });
+  assert.equal(two.progress, 2);
+  const three = advanceMissions(two, { air: 5 });
+  assert.equal(three.index, 0);
+  assert.deepEqual(three.done, ["air"]);
+});
+
+test("stored mission state is clamped and de-duplicated", () => {
+  assert.deepEqual(sanitizeMissions("nope"), createMissions());
+  const safe = sanitizeMissions({ index: 9, progress: -4, baseline: "x", done: ["drift", "nope", "drift"] });
+  assert.equal(safe.index, 0);
+  assert.equal(safe.progress, 0);
+  assert.equal(safe.baseline, 0);
+  assert.deepEqual(safe.done, ["drift"], "unknown ids dropped and duplicates folded");
+});
+
+test("a store that refuses writes is not a crash", () => {
+  const blocked = { getItem: () => null, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("quota"); } };
+  assert.doesNotThrow(() => writeSettings(DEFAULT_SETTINGS, blocked));
+  assert.deepEqual(clearSettings(blocked), DEFAULT_SETTINGS);
+});
+
+/* ---------- sensitivity: the turn, not the number ---------- */
+
+test("every shipped preset is the same physical turn at 1600 DPI", () => {
+  // The four values the brief pins: VALORANT 0.382, CS2/Apex/Farlight
+  // 1.2145892, Roblox 0.094, PUBG 39.
+  for (const id of ["valorant", "cs2", "apex", "farlight", "roblox", "pubg"]) {
+    const game = gameById(id);
+    assert.ok(game?.preset, `${id} has a preset`);
+    const cm = cm360(id, game.preset.sens, game.preset.dpi);
+    assert.ok(Math.abs(cm - REFERENCE_CM360) < 0.06, `${id} is ${cm} cm, not ~21.38`);
+  }
+});
+
+test("the catalogue is unique and every id resolves", () => {
+  assert.equal(new Set(GAME_IDS).size, GAME_IDS.length);
+  assert.equal(GAMES.length, 15);
+  for (const id of GAME_IDS) assert.ok(gameById(id), id);
+  assert.equal(gameById("overwatch"), null);
+});
+
+test("a conversion preserves the turn in both directions", () => {
+  const cs2 = convertSens("valorant", "cs2", { dpi: 1600, sens: 0.382 });
+  assert.ok(Math.abs(cs2 - 1.2154545) < 1e-5, `got ${cs2}`);
+  const back = convertSens("cs2", "valorant", { dpi: 1600, sens: cs2 });
+  assert.ok(Math.abs(back - 0.382) < 1e-6);
+  const cmA = cm360("valorant", 0.382, 1600);
+  const cmB = cm360("cs2", cs2, 1600);
+  assert.ok(Math.abs(cmA - cmB) < 1e-6, "the two numbers are one turn");
+});
+
+test("a DPI change is folded into the target number", () => {
+  const half = convertSens("cs2", "cs2", { dpi: 1600, targetDpi: 800, sens: 1 });
+  assert.equal(half, 2, "half the DPI needs twice the sensitivity");
+  assert.ok(Math.abs(edpi(0.382, 1600) - 611.2) < 1e-9);
+  assert.equal(in360("valorant", 0.382, 1600), cm360("valorant", 0.382, 1600) / 2.54);
+});
+
+test("impossible input is null, never Infinity or NaN", () => {
+  assert.equal(cm360("cs2", 0, 1600), null);
+  assert.equal(cm360("nope", 1, 1600), null);
+  assert.equal(cm360("cs2", 1, 0), null);
+  assert.equal(convertSens("cs2", "nope", { sens: 1 }), null);
+  assert.equal(edpi(0, 1600), null);
+  assert.equal(formatSens(Number.NaN), "—");
+  assert.equal(formatSens(1.2145892), "1.2146");
+  assert.equal(formatSens(0.382), "0.382");
+});
+
+test("the matrix converts one source into every game at once", () => {
+  const rows = matrix("valorant", { dpi: 1600, sens: 0.382 });
+  assert.equal(rows.length, GAMES.length);
+  assert.equal(rows.filter((row) => row.same).length, 1);
+  const cs2 = rows.find((row) => row.game.id === "cs2");
+  assert.ok(Math.abs(cs2.sens - 1.2154545) < 1e-5);
+  assert.ok(Math.abs(cs2.cm - REFERENCE_CM360) < 0.06);
+});
+
+test("the engine's look gain is 1.0 at the reference feel and clamped outside it", () => {
+  assert.ok(Math.abs(lookGain({ game: "valorant", dpi: 1600, sens: 0.382 }) - 1) < 0.01);
+  assert.ok(lookGain({ game: "cs2", dpi: 32000, sens: 3 }) <= 4);
+  assert.ok(lookGain({ game: "valorant", dpi: 1600, sens: 0.382, sensitivity: 2 }) > 1.9);
+  assert.equal(lookGain({ game: "nope", sens: 1 }), 1, "an unknown game is neutral, not a crash");
+});
+
+/* ---------- device: what the panel is, and what the frame costs ---------- */
+
+test("refresh rates bucket to names a human recognises", () => {
+  assert.equal(bucketRefresh(59.94), 60);
+  assert.equal(bucketRefresh(143.9), 144);
+  assert.equal(bucketRefresh(164), 165);
+  assert.equal(bucketRefresh(0), 60);
+  assert.equal(refreshFromDeltas([16.67, 16.7, 16.6, 16.8]), 60);
+  assert.equal(refreshFromDeltas([6.94, 6.95, 6.93]), 144);
+  // One GC pause must not turn a 144 Hz panel into a 50 Hz one.
+  assert.equal(refreshFromDeltas([6.94, 6.94, 300, 6.95]), 144);
+  assert.equal(refreshFromDeltas([]), 60);
+});
+
+test("profiles fall where the hardware says they should", () => {
+  assert.equal(profileFor({ cores: 2, memory: 2 }).id, "potato");
+  assert.equal(profileFor({ cores: 4, memory: 4 }).id, "performance");
+  assert.equal(profileFor({ cores: 4, memory: 4, reduced: true }).id, "potato");
+  assert.equal(profileFor({ cores: 8, memory: 8, refresh: 60 }).id, "high");
+  assert.equal(profileFor({ cores: 8, memory: 8, refresh: 120 }).id, "high");
+  assert.equal(profileFor({ cores: 12, memory: 16, refresh: 240, gpuTier: 3 }).id, "ultra");
+  assert.equal(profileFor({ cores: 4, memory: 3, refresh: 120, mobile: true }).id, "potato");
+  for (const id of Object.keys(PROFILES)) {
+    assert.ok(PROFILES[id].targetFps >= 60, `${id} promises at least 60`);
+  }
+});
+
+test("a target follows the display unless it is explicit", () => {
+  assert.equal(targetFpsFor("auto", 144), 144);
+  assert.equal(targetFpsFor("uncapped", 240), 240);
+  assert.equal(targetFpsFor("60", 240), 60);
+  assert.equal(targetFpsFor(undefined, 60), 60);
+  assert.equal(targetFpsFor("nonsense", 60), 60);
+});
+
+test("the governor steps down after two bad windows and up after three good ones", () => {
+  const govern = createAdaptiveGovernor({ targetFps: 60, scale: 1, windowMs: 500 });
+  assert.ok(SCALE_LADDER.includes(govern.scale));
+  const decisions = [];
+  // Two seconds of 30 ms frames: way past a 16.6 ms budget.
+  for (let index = 0; index < 80; index += 1) {
+    const decision = govern.push(30);
+    if (decision) decisions.push(decision);
+  }
+  const first = decisions.find((decision) => decision.direction === "down");
+  assert.ok(first, "the governor demoted");
+  assert.ok(first.scale < 1, `scale fell to ${first.scale}`);
+  const demoted = govern.scale;
+
+  // Now plenty of headroom for three windows: it climbs back.
+  // Three clean windows after the polluted one: 500 ms each, 4 ms frames.
+  for (let index = 0; index < 620; index += 1) govern.push(4);
+  assert.ok(govern.scale > demoted, "the governor climbed after sustained headroom");
+  assert.ok(govern.scale <= SCALE_LADDER[SCALE_LADDER.length - 1]);
+});
+
+test("the governor ignores nonsense samples and resets cleanly", () => {
+  const govern = createAdaptiveGovernor({ targetFps: 60, windowMs: 100 });
+  assert.equal(govern.push(Number.NaN), null);
+  assert.equal(govern.push(0), null);
+  assert.equal(govern.push(-4), null);
+  assert.equal(govern.push(9999), null);
+  govern.reset();
+  assert.equal(govern.p95, 0);
+  assert.equal(percentile([], 95), 0);
+  assert.equal(percentile([1, 2, 3, 4, 5], 95), 5);
+});
+
+test("the new settings fields are part of the schema and the defaults", () => {
+  assert.equal(DEFAULT_SETTINGS.dpi, PRESET_DPI);
+  assert.equal(DEFAULT_SETTINGS.sensGame, "valorant");
+  assert.equal(DEFAULT_SETTINGS.sensValue, 0.382);
+  assert.equal(DEFAULT_SETTINGS.targetFps, "auto");
+  assert.equal(DEFAULT_SETTINGS.autoScale, true);
+  const safe = sanitizeSettings({ dpi: 5, sensValue: 999, targetFps: "9000", sensGame: "halo" });
+  assert.equal(safe.dpi, DEFAULT_SETTINGS.dpi);
+  assert.equal(safe.sensValue, DEFAULT_SETTINGS.sensValue);
+  assert.equal(safe.targetFps, DEFAULT_SETTINGS.targetFps);
+  assert.equal(safe.sensGame, DEFAULT_SETTINGS.sensGame);
+});
+
+/* ---------- procedural districts ---------- */
+
+test("a seed is a city, and the same city every time", () => {
+  const seed = worldSeed("bayshore");
+  assert.equal(seed, WORLD_PRESETS.bayshore.seed);
+  assert.deepEqual(generateChunk({ seed, cx: 2, cz: -1 }), generateChunk({ seed, cx: 2, cz: -1 }));
+  assert.notDeepEqual(generateChunk({ seed, cx: 2, cz: -1 }), generateChunk({ seed, cx: 2, cz: 0 }));
+});
+
+test("the shipped vector is pinned in both languages", () => {
+  // The Rust test asserts the same numbers; if either side drifts, one fails.
+  const chunk = generateChunk({ seed: 0x8a17c0de, cx: 0, cz: 0 });
+  assert.equal(chunk.zone, "beach");
+  assert.equal(chunk.blocks.length, 6);
+  assert.deepEqual(chunk.blocks.map((block) => block.height), [3, 3, 2, 6, 6, 4]);
+  assert.equal(chunk.palms.length, 6);
+  assert.equal(chunk.traffic.length, 2);
+  assert.equal(chunk.peds.length, 4);
+});
+
+test("world seeds accept presets, numbers and words", () => {
+  assert.equal(worldSeed("neon"), WORLD_PRESETS.neon.seed);
+  assert.equal(worldSeed("NEON"), WORLD_PRESETS.neon.seed);
+  assert.equal(worldSeed("12345"), 12345);
+  assert.equal(worldSeed(99), 99);
+  assert.equal(worldSeed("my-city"), worldSeed("my-city"));
+  assert.notEqual(worldSeed("my-city"), worldSeed("your-city"));
+  assert.equal(seedLabel("neon"), "Neon Midnight");
+  assert.match(seedLabel("my-city"), /^Seed \d+$/);
+});
+
+test("the generator is a function, not a stream", () => {
+  const seed = 0x1234;
+  const first = generateChunk({ seed, cx: 0, cz: 0 });
+  generateChunk({ seed, cx: 40, cz: -12 });
+  generateChunk({ seed, cx: 1, cz: 1 });
+  assert.deepEqual(generateChunk({ seed, cx: 0, cz: 0 }), first);
+});
+
+test("every block sits inside its chunk and every zone is known", () => {
+  const seed = worldSeed("keys");
+  for (let cx = -3; cx <= 3; cx += 1) {
+    for (let cz = -3; cz <= 3; cz += 1) {
+      const chunk = generateChunk({ seed, cx, cz });
+      assert.ok(["beach", "downtown", "port", "keys"].includes(chunk.zone));
+      assert.equal(chunk.zone, zoneAt(seed, cx, cz));
+      for (const block of chunk.blocks) {
+        assert.ok(block.x >= cx * 16 && block.x + block.w <= cx * 16 + 16, `${block.x} ${block.w}`);
+        assert.ok(block.z >= cz * 16 && block.z + block.d <= cz * 16 + 16);
+        assert.ok(block.height >= 1);
+      }
+    }
+  }
+});
+
+test("a ring is nine chunks, nearest first, and adds up", () => {
+  const seed = worldSeed("bayshore");
+  const ring = generateAround({ seed, radius: 1 });
+  assert.equal(ring.length, 9);
+  assert.equal(ring[0].cx, 0);
+  assert.equal(ring[0].cz, 0);
+  const summary = worldSummary(seed, 1);
+  assert.equal(summary.chunks, 9);
+  assert.equal(summary.blocks, ring.reduce((sum, chunk) => sum + chunk.blocks.length, 0));
+  assert.equal(summary.palms, ring.reduce((sum, chunk) => sum + chunk.palms.length, 0));
+  assert.equal(summary.traffic, ring.reduce((sum, chunk) => sum + chunk.traffic.length, 0));
+  assert.equal(summary.peds, ring.reduce((sum, chunk) => sum + chunk.peds.length, 0));
+  assert.ok(summary.zones.length >= 2);
+});
+
+test("the PRNG is the documented one", () => {
+  const random = mulberry32(1);
+  const values = [random(), random(), random()];
+  for (const value of values) assert.ok(value >= 0 && value < 1);
+  assert.notDeepEqual(values, [0, 0, 0]);
+  const repeat = mulberry32(1);
+  assert.deepEqual([repeat(), repeat(), repeat()], values);
+});
+
+/* ---------- the asset registry ---------- */
+
+test("the registry has unique ids and every interactive asset can be used", () => {
+  const ids = ASSETS.map((asset) => asset.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const asset of ASSETS) {
+    assert.ok(asset.label.length > 2, asset.id);
+    assert.ok(asset.collider > 0 && asset.collider <= 1, asset.id);
+    for (const zone of asset.zones) assert.ok(["beach", "downtown", "port", "keys", "any"].includes(zone));
+    if (asset.action && asset.action !== "talk") assert.ok(["atm", "vending", "payphone", "modbay", "charging", "hydrant"].includes(asset.action), asset.id);
+    if (asset.action === "talk") assert.ok(Array.isArray(asset.lines) && asset.lines.length >= 1, asset.id);
+  }
+  assert.ok(assetById("modbay")?.action === "modbay");
+  assert.equal(assetById("nope"), null);
+  assert.ok(interactiveAssets().length >= 10);
+  assert.ok(stations().every((asset) => asset.action));
+});
+
+test("every zone has something to place", () => {
+  for (const zone of ["beach", "downtown", "port", "keys"]) {
+    const pool = assetsInZone(zone);
+    assert.ok(pool.length >= 6, `${zone} has ${pool.length}`);
+    assert.ok(pool.some((asset) => asset.zones.includes(zone) || asset.zones.includes("any")));
+  }
+});
+
+test("scatter is deterministic, inside the chunk and never inside a building", () => {
+  const seed = worldSeed("neon");
+  const chunk = generateChunk({ seed, cx: 1, cz: 1 });
+  const first = scatterProps({ seed, chunk });
+  assert.deepEqual(scatterProps({ seed, chunk }), first);
+  assert.ok(first.length >= 1);
+  for (const prop of first) {
+    assert.ok(assetById(prop.id), prop.id);
+    assert.ok(prop.x >= chunk.originX && prop.x < chunk.originX + 16);
+    assert.ok(prop.z >= chunk.originZ && prop.z < chunk.originZ + 16);
+    const inside = chunk.blocks.some((block) => prop.x >= block.x - 1 && prop.x <= block.x + block.w && prop.z >= block.z - 1 && prop.z <= block.z + block.d);
+    assert.equal(inside, false, `${prop.id} at ${prop.x},${prop.z}`);
+  }
+});
+
+/* ---------- the garage ---------- */
+
+test("five vehicles, five arguments", () => {
+  assert.equal(VEHICLES.length, 5);
+  assert.equal(new Set(VEHICLES.map((vehicle) => vehicle.id)).size, 5);
+  assert.equal(new Set(VEHICLES.map((vehicle) => vehicle.top)).size, 5, "no two share a top speed");
+  assert.equal(vehicleById("speedboat")?.water, true);
+  assert.equal(nextVehicle("coupe"), "convertible");
+  assert.equal(nextVehicle("speedboat"), "coupe");
+  assert.equal(nextVehicle("nope"), "coupe");
+});
+
+test("a respray and a tune change the car's numbers, not the catalogue", () => {
+  const stock = vehicleById("muscle");
+  const tuned = applyMods(stock, { paint: "#ff5d8f", underglow: "#38e1ff", tune: "drift" });
+  assert.equal(tuned.color, "#ff5d8f");
+  assert.equal(tuned.underglow, "#38e1ff");
+  assert.ok(tuned.grip < stock.grip, "drift tune grips less");
+  assert.ok(tuned.drift > stock.drift);
+  assert.equal(stock.color, "#2f6b3f", "the catalogue is untouched");
+  const grip = applyMods(stock, { tune: "grip" });
+  assert.ok(grip.grip > stock.grip);
+  assert.equal(applyMods(stock, DEFAULT_MODS).color, stock.color);
+});
+
+test("a hand-edited mod falls back per field", () => {
+  assert.deepEqual(sanitizeMods(null), DEFAULT_MODS);
+  assert.equal(sanitizeMods({ paint: "red", tune: "rocket" }).paint, null);
+  assert.equal(sanitizeMods({ paint: "#abcdef", tune: "rocket" }).paint, "#abcdef");
+  assert.equal(sanitizeMods({ tune: "rocket" }).tune, "street");
+  assert.notEqual(nextPaint("#ff5d8f"), "#ff5d8f");
+});
+
+/* ---------- contracts, heat and the save ---------- */
+
+test("a contract advances and pays exactly once", () => {
+  let state = createContracts();
+  assert.equal(activeContract(state).id, "trial");
+  const one = advanceContract(state, { gates: 1 });
+  assert.equal(one.progress, 1);
+  const two = advanceContract(one, { gates: 2 });
+  assert.equal(two.progress, 2);
+  const done = advanceContract(two, { gates: 3 });
+  assert.deepEqual(done.done, ["trial"]);
+  assert.equal(done.completed, "trial");
+  assert.equal(done.index, 1);
+  assert.equal(activeContract(done).id, "drift");
+  // A repeat of the same event is not a second completion.
+  const again = advanceContract(done, { drift: 0 });
+  assert.equal(again.completed, undefined);
+  assert.equal(again.index, done.index);
+  assert.deepEqual(again.done, done.done);
+});
+
+test("stored contract state is clamped and de-duplicated", () => {
+  assert.deepEqual(sanitizeContracts("nope"), createContracts());
+  const safe = sanitizeContracts({ index: 99, progress: -4, done: ["trial", "nope", "trial"] });
+  assert.equal(safe.index, CONTRACTS.length - 1);
+  assert.equal(safe.progress, 0);
+  assert.deepEqual(safe.done, ["trial"]);
+});
+
+test("contract rewards are seed-aware and stable", () => {
+  const a = contractsFor(worldSeed("bayshore"));
+  const b = contractsFor(worldSeed("bayshore"));
+  const c = contractsFor(worldSeed("neon"));
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+  assert.equal(a[0].label, "Midnight Time-Trial");
+});
+
+test("heat rises from the things a chase is made of and cools when you behave", () => {
+  assert.equal(heatForEvent({}), 0);
+  assert.ok(heatForEvent({ speed: 80 }) >= 1);
+  assert.ok(heatForEvent({ drift: 200 }) >= 1);
+  assert.ok(heatForEvent({ speed: 80, drift: 200, air: 1 }) >= 3);
+  assert.equal(coolHeat(4, 1, 0), 4, "no cooling while still reckless");
+  assert.ok(coolHeat(4, 2, 5) < 4);
+  assert.ok(coolHeat(0.2, 3, 9) >= 0);
+  assert.equal(heatLabel(0), "☆☆☆☆☆");
+  assert.equal(heatLabel(3), "★★★☆☆");
+});
+
+test("the save is a schema, a guard and a fallback in one", () => {
+  assert.equal(SaveSchema.safeParse(DEFAULT_SAVE).success, true);
+  assert.equal(DEFAULT_SAVE.seed, "bayshore");
+  assert.equal(DEFAULT_SAVE.cash, 750);
+
+  const store = memoryStore();
+  const written = writeWorldSave({ ...DEFAULT_SAVE, cash: 4200, rep: 7, seed: "neon", vehicle: "muscle" }, store);
+  assert.equal(written.cash, 4200);
+  const loaded = readWorldSave(store);
+  assert.equal(loaded.cash, 4200);
+  assert.equal(loaded.seed, "neon");
+  assert.equal(loaded.vehicle, "muscle");
+  assert.ok(loaded.owned.includes("muscle"), "a saved car is in the garage");
+  assert.deepEqual(resetWorldSave(store), sanitizeSave(null));
+  assert.equal(store.dump()[SAVE_KEY], undefined);
+});
+
+test("a hand-edited save falls back per field and never breaks the world", () => {
+  const safe = sanitizeSave({
+    cash: -50,
+    rep: 400,
+    heat: 9,
+    seed: "!!!",
+    vehicle: "tank",
+    paint: "red",
+    tune: "rocket",
+    contracts: { index: 9, progress: -2, done: ["nope"] },
+    landmarks: ["helipad", "nope"],
+  });
+  assert.equal(safe.cash, DEFAULT_SAVE.cash);
+  assert.equal(safe.rep, DEFAULT_SAVE.rep);
+  assert.equal(safe.heat, DEFAULT_SAVE.heat);
+  assert.equal(safe.seed, DEFAULT_SAVE.seed);
+  assert.equal(safe.vehicle, DEFAULT_SAVE.vehicle);
+  assert.equal(safe.paint, null);
+  assert.equal(safe.tune, "street");
+  // The save's rule is per-field fallback, not clamping: an out-of-range index
+  // becomes the default rather than the nearest legal contract.
+  assert.equal(safe.contracts.index, DEFAULT_SAVE.contracts.index);
+  assert.deepEqual(safe.contracts.done, []);
+  assert.deepEqual(safe.landmarks, ["helipad"]);
+  assert.match(saveSummary(safe), /^\$/);
+  assert.doesNotThrow(() => writeWorldSave(DEFAULT_SAVE, { getItem: () => null, setItem: () => { throw new Error("quota"); }, removeItem: () => {} }));
+});
+
+test("generateNear streams only the chunks the radius touches", () => {
+  // At the origin a radius of 8 reaches the four chunks that meet there and no
+  // others; the streaming caller asks in world units, not chunk counts.
+  const near = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 8 });
+  assert.equal(near.length, 4);
+  const wide = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 });
+  assert.ok(wide.length > near.length);
+  for (const chunk of wide) {
+    const left = chunk.cx * CHUNK_SIZE;
+    const top = chunk.cz * CHUNK_SIZE;
+    const nx = Math.max(left, Math.min(0, left + CHUNK_SIZE));
+    const nz = Math.max(top, Math.min(0, top + CHUNK_SIZE));
+    assert.ok(Math.hypot(nx, nz) <= 40, `chunk (${chunk.cx},${chunk.cz}) is outside the radius`);
+  }
+  assert.deepEqual(generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 }), wide);
+});
+
+test("a save from before versions existed is migrated, not reset", () => {
+  const legacy = { ...DEFAULT_SAVE, cash: 420 };
+  delete legacy.version;
+  const safe = sanitizeSave(legacy);
+  assert.equal(safe.version, 1);
+  assert.equal(safe.cash, 420);
+  assert.equal(sanitizeSave(null).version, 1);
+  assert.equal(SaveSchema.safeParse(DEFAULT_SAVE).success, true);
+});
+
+test("the skyline is instanced: one facade pass and one per zone tint", async () => {
+  const THREE = await import("three");
+  const { createDistrictKit } = await import("../components/openworld/district3d.js");
+  const kit = createDistrictKit(THREE);
+  const chunks = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 });
+  const node = kit.skyline(chunks, { center: { x: 0, z: 0 } });
+  const meshes = node.children;
+  // Facades, one pass per zone tint (4 at most), trunk and crown for the palms
+  // and one for the planters: 8 is the ceiling for a full ring.
+  assert.ok(meshes.length >= 1 && meshes.length <= 8, `skyline drew ${meshes.length} passes`);
+  assert.ok(meshes.every((mesh) => mesh.isInstancedMesh === true));
+  assert.equal(meshes[0].count, node.userData.towers);
+  assert.equal(node.userData.draws, meshes.length);
+  // The thing this replaced: a facade mesh and a strip mesh per tower.
+  assert.ok(node.userData.draws * 20 < node.userData.towers * 2);
+
+  // The room is never grown through: every tower sits outside the hole.
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  for (let index = 0; index < meshes[0].count; index += 1) {
+    meshes[0].getMatrixAt(index, matrix);
+    matrix.decompose(position, rotation, scale);
+    assert.ok(Math.hypot(position.x, position.z) >= 30, `tower at ${position.x},${position.z} is inside the room`);
+  }
+});
+
+test("a re-centred ring keeps the towers it shares with the old one", () => {
+  const chunks = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 });
+  // Absolute chunk positions: the same chunk always answers with the same
+  // footprint, so streaming cannot slide the skyline under the visitor.
+  const at0 = chunks.find((chunk) => chunk.cx === 2 && chunk.cz === 1);
+  const at12 = generateNear({ seed: "bayshore", x: 12, z: 0, radius: 40 }).find((chunk) => chunk.cx === 2 && chunk.cz === 1);
+  assert.ok(at0 && at12);
+  assert.deepEqual(at0.blocks, at12.blocks);
+});
+
+test("200 seeds of streaming stay in the radius and out of the room", async () => {
+  const THREE = await import("three");
+  const { createDistrictKit } = await import("../components/openworld/district3d.js");
+  const kit = createDistrictKit(THREE);
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  const radius = 40;
+  for (let index = 0; index < 200; index += 1) {
+    const x = (index % 13) * 6 - 36;
+    const z = Math.floor(index / 13) * 5 - 38;
+    const chunks = generateNear({ seed: index * 7919, x, z, radius });
+    assert.ok(chunks.length > 0, `seed ${index} streamed nothing`);
+    for (const chunk of chunks) {
+      const left = chunk.cx * CHUNK_SIZE;
+      const top = chunk.cz * CHUNK_SIZE;
+      const nx = Math.max(left, Math.min(x, left + CHUNK_SIZE));
+      const nz = Math.max(top, Math.min(z, top + CHUNK_SIZE));
+      assert.ok(Math.hypot(nx - x, nz - z) <= radius + 1e-9);
+    }
+    const node = kit.skyline(chunks, { center: { x, z } });
+    assert.ok(node.userData.draws <= 8);
+    for (let tower = 0; tower < node.children[0].count; tower += 1) {
+      node.children[0].getMatrixAt(tower, matrix);
+      matrix.decompose(position, rotation, scale);
+      assert.ok(Math.hypot(position.x - x, position.z - z) >= 30);
+    }
+  }
+});
+
+test("the ring rebuilds on travel and holds still otherwise", () => {
+  assert.equal(shouldStream({ x: 0, z: 0 }, 0, 0), false);
+  assert.equal(shouldStream({ x: 0, z: 0 }, STREAM_STEP - 0.5, 0), false);
+  assert.equal(shouldStream({ x: 0, z: 0 }, STREAM_STEP, 0), true);
+  assert.equal(shouldStream({ x: 0, z: 0 }, 0, -STREAM_STEP), true);
+  // Nothing is rebuilt for a visitor whose position is not a number yet.
+  assert.equal(shouldStream({ x: 0, z: 0 }, NaN, 4), false);
+  // A ring that was never built is built immediately, at the origin included.
+  assert.equal(shouldStream(null, 0, 0), true);
+});
+
+test("streamRing is the skyline's chunk set, and it is deterministic", () => {
+  const ring = streamRing("bayshore", 4, -6);
+  assert.ok(ring.length > 0);
+  assert.deepEqual(streamRing("bayshore", 4, -6), ring);
+  for (const chunk of ring) {
+    const left = chunk.cx * CHUNK_SIZE;
+    const top = chunk.cz * CHUNK_SIZE;
+    const nx = Math.max(left, Math.min(4, left + CHUNK_SIZE));
+    const nz = Math.max(top, Math.min(-6, top + CHUNK_SIZE));
+    assert.ok(Math.hypot(nx - 4, nz + 6) <= 40);
+  }
+});
+
+test("a gate is passed once, and only inside its hoop", () => {
+  const gate = GATES[0];
+  assert.equal(gateAt(gate.x, gate.z, []), gate);
+  assert.equal(gateAt(gate.x + gate.r - 0.01, gate.z, []), gate);
+  assert.equal(gateAt(gate.x + gate.r + 0.1, gate.z, []), null);
+  // A cleared hoop does not fire again, and its neighbours still do.
+  assert.equal(gateAt(gate.x, gate.z, [gate.id]), null);
+  assert.equal(gateAt(GATES[1].x, GATES[1].z, [gate.id]).id, GATES[1].id);
+  // No position, no gate.
+  assert.equal(gateAt(NaN, 0, []), null);
+  assert.equal(gatesCleared([gate.id, "nope"]), 1);
+  assert.equal(gatesCleared(GATES.map((entry) => entry.id)), GATES.length);
+});
+
+test("the three hoops sit where the coupe can reach them", () => {
+  assert.equal(GATES.length, 3);
+  for (const gate of GATES) {
+    assert.ok(gate.x > 1 && gate.x < 15, `${gate.id} is off the boulevard`);
+    // Not on the coupe's spawn: entering the car must not clear a hoop.
+    assert.ok(Math.hypot(gate.x - 8.4, gate.z - 9.3) > gate.r, `${gate.id} covers the spawn`);
+    assert.ok(Math.abs(gate.z - 9.6) < 0.6, `${gate.id} drifted off the lane`);
+    assert.ok(gate.r >= 1.2 && gate.r <= 2.2, `${gate.id} hoop is the wrong size`);
+  }
+});
+
+test("per-chunk props are deterministic, in-bounds and clear of the blocks", () => {
+  const chunks = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 20 });
+  for (const chunk of chunks) {
+    const props = chunkProps({ seed: 0x8a17c0de, chunk });
+    assert.deepEqual(chunkProps({ seed: 0x8a17c0de, chunk }), props);
+    for (const prop of props) {
+      assert.ok(prop.x >= chunk.originX && prop.x < chunk.originX + CHUNK_SIZE, "prop left its chunk");
+      assert.ok(prop.z >= chunk.originZ && prop.z < chunk.originZ + CHUNK_SIZE, "prop left its chunk");
+      assert.ok(!chunk.blocks.some((block) => prop.x >= block.x - 1 && prop.x <= block.x + block.w && prop.z >= block.z - 1 && prop.z <= block.z + block.d), "prop inside a building");
+    }
+  }
+});
+
+test("the trial advances on gates, not airtime", () => {
+  const start = { index: 0, progress: 0, done: [] };
+  assert.equal(advanceContract(start, { gates: 2, air: 9 }).progress, 2);
+  const done = advanceContract({ index: 0, progress: 2, done: [] }, { gates: 3 });
+  assert.equal(done.completed, "trial");
+  assert.deepEqual(done.done, ["trial"]);
+  // A hoop count that goes backwards never rewinds a contract.
+  assert.equal(advanceContract({ index: 0, progress: 2, done: [] }, { gates: 1 }).progress, 2);
+});

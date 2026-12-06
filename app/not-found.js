@@ -43,7 +43,7 @@ export default function NotFound() {
                     <Link href={`/work/${study.slug}`}>{study.title}</Link>
                   </li>
                 ))}
-                <li><Link href="/os">Creator room</Link></li>
+                <li><Link href="/os">Open world</Link></li>
                 <li><Link href="/links">Links</Link></li>
               </ul>
             </>

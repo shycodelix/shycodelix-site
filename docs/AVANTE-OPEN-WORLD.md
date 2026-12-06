@@ -1,0 +1,288 @@
+# Avante Open World
+
+The `/os` surface is the shy district, walked in first person on Avante Engine.
+It is one raycaster at 320×200 upscaled nearest-neighbour, so it runs on a phone
+without a 3D dependency, and it is lit and dressed like a modern open world.
+
+## Addresses
+
+| Address | What you get |
+| --- | --- |
+| `/os` | The flat creator room: desk, monitor, chat rail, aim trainer. |
+| `/os?mode=room` | The walked district. The original address, unchanged. |
+| `/os?mode=world` | The same walk, under the name it answers to now. |
+| `/os?mode=open-world` | The same walk again. Old links never break. |
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `W A S D` / arrows | Walk (throttle and steer in the coupe) |
+| mouse | Look (pointer lock), or drag on a phone |
+| `E` | Use what is in front of you; advance dialogue; get out of the car |
+| `Space` | Jump on foot, handbrake in the car |
+| `C` | Crouch |
+| `F` | Swap protagonist (SHY ↔ CREW) |
+| `Q` / `Tab` | Quick-action wheel; `1`–`5` picks |
+| Mouse | Pointer lock is taken on the transparent 2D canvas, so it works over the WebGL view too |
+| `V` | Camera: chase, hood, bumper (in the car) |
+| `H` | Horn |
+| `L` | Headlights |
+| `R` | Next radio station |
+| `G` | Photo mode (the sim holds still) |
+| `P` / `Esc` | Pause menu |
+| `Esc` (in a menu) | Settings → pause menu, in that order |
+
+Touch controls appear on a coarse pointer **or at `max-width: 64rem` (1024px)**, so a
+landscape tablet cannot end up with no keyboard and no sticks.
+
+On a touch device the two sticks, **Use**, **Jump**, **Crouch**, **Cam**,
+**Persona** and **Pause** are always on, and the pause menu's *Force touch
+controls* setting turns them on for a desktop too.
+
+## The pause menu and its settings window
+
+`P` or `Esc` opens the pause menu: resume, photo mode, fast travel (penthouse,
+coastal boulevard, neon block, stunt ramp), the world's status (district, street,
+vehicle, top speed, drift score, look, engine backend, frame rate) and **Settings**.
+
+Settings opens as a window inside the pause menu, with four tabs:
+
+- **Graphics & Low-Poly** — Modern vs **PSX low-poly**, three presets, quality
+  tier, wet reflections, horizon fog, bloom, frame cap.
+- **Camera & Controls** — chase/hood/bumper, look sensitivity, head bob, force
+  touch controls.
+- **Audio & Radio** — sound, volume, station.
+- **Avante Engine** — automatic quality (the governor may only demote), backend
+  and artifact readout, HUD, radar, reset to defaults.
+
+Every setting applies immediately, is written through the zod schema in
+`lib/openworld/settings.js` to `shycodelix.openworld.settings.v1`, and a
+malformed stored value falls back per field rather than losing the object.
+Escape is layered through `components/escStack.js`: settings close first, then
+the menu, and the world only resumes when the menu is gone.
+
+## The world
+
+- **Two protagonists** — SHY (lead, low camera) and CREW · SHYBOT (taller,
+  faster, green HUD accent), each with its own remembered position and spawn
+  line.
+- **The coupe** — the Rust vehicle model owns the gearbox; the room integrates
+  its speed into floor metres. Handbrake slides score drift, which pays out in
+  hype when the car straightens. The ramp on the north end of the boulevard
+  launches the camera if you hit it with speed.
+- **Hype / heat** — five stars, persisted, raised by using props, driving,
+  drifting and using the boost tool. Reading a prop pauses the decay: attention
+  is not exploration.
+- **Radio** — three procedural stations; the step and blip pitch follow the one
+  that is on.
+- **Kiosks** — the street kiosk, the arcade and the sign launch
+  `AVANTE_ARENA.EXE`, `WMMTD_XYZ.EXE` and `LANE_CLASH.EXE` in the desktop.
+- **Photo / reel mode** — frames the district, freezes the sim without hiding the
+  HUD, and toggles a 16:9 frame or a 9:16 reel crop with one button.
+
+## Side activities
+
+Three rotating objectives, persisted in `shycodelix.openworld.missions.v1`:
+
+| Activity | Target | Progress counts |
+| --- | --- | --- |
+| Drift | 300 points in one slide | the best scored slide (handbrake + speed) |
+| Top speed | 120 km/h | the session's highest speed |
+| Air | 3 ramp launches | launches since the activity became active |
+
+Completing one pays +12 hype, says so on the HUD note, and advances to the next.
+The logic is pure (`lib/openworld/missions.js`) and covered by tests; the pause
+menu's *Activity* row and the HUD's side-activity card read the same state.
+
+## Camera
+
+The chase camera is a spring arm: in the coupe it lerps toward the car and snaps
+on foot, so a turn reads as weight rather than a pivot. `prefers-reduced-motion`
+gets the rigid camera, because the lag is the effect and the effect is decoration.
+
+
+## Mouse sensitivity, in centimetres
+
+The engine converts sensitivity the only way that transfers: by the distance a
+hand travels for one full turn.
+
+```
+cm/360° = (360 × 2.54) / (DPI × sensitivity × yaw)
+in/360° = cm/360° / 2.54
+eDPI    = DPI × sensitivity
+target  = source × (sourceYaw / targetYaw) × (sourceDPI / targetDPI)
+```
+
+`yaw` is degrees of camera rotation per mouse count. `packages/avante-engine/src/sensitivity.js`
+holds the catalogue (VALORANT, CS2, Apex, Farlight 84, Roblox, PUBG, Overwatch 2,
+Marvel Rivals, Fortnite, CoD/Warzone, Rainbow Six, Deadlock, Tarkov, Rust and
+Avante itself) and `crates/avante-engine/src/sens.rs` mirrors the same maths with
+its own tests. Every shipped preset is one feel at 1600 DPI, 21.38 cm/360°:
+
+| Game | Preset | eDPI |
+| --- | --- | --- |
+| VALORANT `[VAL]` | `0.382` | `611.2` |
+| CS2 / Apex / Farlight | `1.2145892` | `1943.34` |
+| Roblox | `0.094` | `150.4` |
+| PUBG | `39` | `62400` |
+
+Where it is used:
+
+- **`TOOLS/SENS_CONVERTER.EXE`** — swap games, change either DPI, copy a value,
+  read the whole matrix at once, and **Apply to Avante Open World & Arena**,
+  which writes the world's own settings and announces it (`avante:sens`) so an
+  already-open world picks it up on the next frame.
+- **Pause → Camera & Controls** — DPI, sensitivity profile, the number in that
+  game's units, the cm/360° and eDPI it implies, and the four calibrated presets.
+- **The world's mouse look** — `lookGain()` turns the profile into a camera
+  multiplier where 1.0 is the reference feel, so moving your VALORANT number
+  across moves your head the same distance per count. Clamped to 0.2–4×.
+
+## Adaptive 60–240+ FPS
+
+`packages/avante-engine/src/device.js` profiles the device and then keeps it honest.
+
+- **Profiling** (`measureRefresh`, `profileFor`) samples 26 animation frames after
+  mount, buckets the median to a real refresh rate (60/75/90/120/144/165/240/360)
+  and combines it with `hardwareConcurrency`, `deviceMemory`, DPR, mobile form
+  factor and reduced-motion to land on `potato`, `performance`, `balanced`, `high`
+  or `ultra`. No signal is required; a browser that answers nothing is a 60 Hz
+  desktop.
+- **Governing** (`createAdaptiveGovernor`) watches P95 frame time in two-second
+  windows. Two over-budget windows step the render scale down one rung
+  (1.35 → 1.15 → 1 → 0.85 → 0.75 → 0.6); three windows with real headroom step it
+  back up. A single hitch is not a verdict.
+- **Pacing** — the simulation keeps its fixed 20 Hz clock (12 under reduced
+  motion); WebGL renders every animation frame. `Target FPS: Auto` follows the
+  measured display, and `120`/`144`/`240` set an explicit ceiling without
+  speeding up the sim.
+- **Where to see it** — Pause → Avante Engine shows the detected device, display
+  refresh, render scale and P95 frame time; `Target FPS` and `Auto-detect &
+  adaptive scaling` live beside them and persist through the zod schema.
+
+
+## Procedural districts
+
+The city around the penthouse is generated, seeded and deterministic, in both
+languages:
+
+- `packages/avante-engine/src/procgen.js` — `worldSeed`, `generateNear` (the chunks inside a world-space radius, the streaming entry point), (preset, decimal or any
+  word), `mulberry32`, `chunkHash`, `generateChunk`, `generateAround`,
+  `worldSummary`. A 16×16-cell chunk is a pure function of `(seed, cx, cz)`:
+  blocks with footprints and heights, palm scatter, traffic lanes and
+  pedestrians, zoned into Bayshore Beachfront, Downtown Neon, Industrial Docks
+  and Causeway Keys by distance ring plus deterministic jitter.
+- `crates/avante-engine/src/procgen.rs` — the Rust twin, tested against vectors
+  taken from the JavaScript side (hash `2923302419` at chunk 0,0 of the default
+  seed; heights `[3, 3, 2, 6, 6, 4]`; six palms). If either implementation
+  drifts, one of the two test suites goes red.
+- `packages/avante-engine/src/assets.js` — the asset registry: 30 street assets
+  with zone affinity, collider size, `[E]` action and lines, plus deterministic
+  `scatterProps` that never places a prop inside a building.
+- `components/openworld/district3d.js` — one mesh builder per registry id, the
+  distant skyline from the generated blocks, and the ambient traffic and
+  pedestrians that walk the promenade. `render3d.js` rebuilds all of it when the
+  seed changes.
+- World seed, zone counts and the seed's summary live in **Pause → World &
+  Contracts**; the seed is stored in the save, so a link and a reload land in
+  the same city.
+
+## Contracts, heat and the save
+
+- `packages/avante-engine/src/contracts.js` — four contracts (Midnight
+  Time-Trial, Drift Zone, Creator Photo-Op, Hot Pursuit), each satisfied by a
+  number the world already measures. `advanceContract` returns the same object
+  when nothing moved (no re-render) and reports `completed` exactly once.
+  Rewards jitter deterministically per seed.
+- Heat rises from speed ≥ 70 km/h, a 140-point drift, airtime and a handbrake
+  slide; it cools after 2.5 s of calm. A mod bay clears it outright.
+- `packages/avante-engine/src/vehicles.js` — five vehicles (coupe, convertible,
+  muscle, van, speedboat), three tunes, paint and underglow; `applyMods` is a
+  pure transform, so a saved respray and the bay cannot disagree.
+- `lib/openworld/save.js` — the zod save (`shycodelix.openworld.save.v1`):
+  cash, rep, heat, seed, garage, paint, tune, contracts and landmarks. Unknown
+  array entries are filtered rather than dropping the list, and an invalid field
+  falls back alone.
+- **Street stations** — payout ATM, espresso bar, burner phone, Rideout mod bay
+  and EV charge post are real props with `[E]` actions, blips and consequences;
+  the promenade also gained a palm, bench, hydrant and shipping container.
+
+## Graphics
+
+**Two renderers, one simulation.** `Modern` draws through WebGL2 with three.js
+(`components/openworld/render3d.js`): perspective camera, PBR materials, shadows,
+a clock-driven sky shader, wet-look clearcoat asphalt, emissive signage and
+rain particles. `PSX low-poly` keeps the 320×200 raycaster exactly as it was.
+The raycaster is also the fallback: if three cannot load or no WebGL2 context
+exists, the 2D canvas keeps drawing and the pause menu's *Renderer* row says
+`Canvas · raycaster`.
+
+
+The default is the modern pipeline: a four-phase sky (dawn, day, dusk, night)
+picked from the district clock, a sun or moon wash near the vanishing point,
+horizon haze, wet-asphalt neon reflection, bloom over the street, and headlight
+spill. The PSX mode keeps the raycaster and adds quantised wall geometry,
+affine texture slide, dither and a scanline, and is available from the HUD's
+**Low-poly** switch, the settings window, or the **PSX low-poly** preset.
+
+## Engine packaging
+
+`packages/avante-engine/` is the engine package: `src/engine.js` (runtime),
+`src/facade.js` (tier detection, governor, dispose), `src/profiles.js` (the looks,
+quality tiers and three presets — renderer profiles belong to the engine, not to
+the site) and the public barrel. The
+Rust core is `crates/avante-engine/`. `packages/avante-engine/EXTRACTION.md`
+lists exactly what moves to a standalone repository, what stays, and
+`node packages/avante-engine/scripts/export.mjs --out ../avante-engine`
+assembles it (`--check` lists without writing).
+
+## What is simulated, what is rendered
+
+The honest split, so nothing here reads as more than it is:
+
+| System | State |
+| --- | --- |
+| Chunk generation (`generateChunk`, `chunkHash`, zones, blocks, palms, traffic and ped tables) | Real, deterministic, mirrored in Rust with pinned vectors |
+| Street asset registry (`assets.js`, 30 ids) | Real, and `check:room` refuses a prop id that is neither registered nor handcrafted |
+| District geometry (`district3d.js`) | Rendered from the generated blocks as a distant skyline; ambient cars slide the lane and pedestrians walk the promenade |
+| Walkable streets beyond the penthouse | Not yet: the room's floor remains the handcrafted map. The district is scenery around it, not a second playable block |
+| Vehicles | Five specs are simulated by the engine (`top`, `accel`, `grip`, `spool`, `drift`) and the bay's tune changes those numbers; the body, paint and underglow are rendered |
+| Pedestrians and traffic AI | Lane-following and promenade walking; a horn within nine units stops the pavement and turns walkers towards the car. No pathfinding graph yet |
+| Heat | Real: rises from speed, drift and handbrake, cools when calm, cleared by the mod bay, mirrored to the save |
+| Contracts | Real: four contracts folded from the numbers the world already measures, paying once, stored in the save |
+| Save | Real: zod-validated `localStorage`, per-field fallback, unknown array entries filtered |
+| Photo mode | Captures the current frame into the photo count that the photo contract reads |
+
+## Extracting the engine into another project
+
+The engine is two implementations of one contract, and the export is what proves
+they still agree. From a clean clone:
+
+```bash
+# 1. Build the Rust side and stamp its wasm into the JS barrel.
+export PATH="$HOME/.cargo/bin:$PATH"
+./scripts/build-avante.sh
+
+# 2. The JS mirror's own contract tests, then the app's.
+npm test
+npm run check:room
+npm run check:export
+
+# 3. Extract a self-contained engine and run the extraction's own smoke test.
+node packages/avante-engine/scripts/export.mjs --out /tmp/avante --verify
+```
+
+`--verify` runs `build-avante.sh` and `verify-avante.sh` inside the extracted
+tree: the crate's own tests, the artifact guard, and `smoke-avante.mjs`, which
+now drives the typed module and compares `chunk_data`/`chunks_near` against the
+extracted `procgen.js` block for block. The vehicle catalogue is still only
+tested on the JavaScript side — that is the one parity gap left.
+
+## The boulevard gates
+
+The time-trial contract counts hoops, not launches. `packages/avante-engine/src/gates.js`
+owns both the geometry and the rule (`gateAt`, `gatesCleared`), the sim checks
+them once per driving frame, and `render3d` draws the same three hoops from the
+same list — so the ring that lights up is the ring that counted. A cleared hoop
+turns mint and grows 8%; a completed trial resets all three.

@@ -11,11 +11,11 @@ const SECTIONS = [
   ["verified", "Verified record"], ["career", "Teams and people"], ["about", "About"],
   ["avante", "Avante Esports"], ["setup", "Setup"], ["lab", "Lab"], ["contact", "Contact"],
 ];
-const SURFACES = [["dark", "Dark"], ["sepia", "Sepia"], ["light", "Light"]];
+const SURFACES = [["dark", "Dark"], ["light", "Light"]];
 const SIZES = [["minus", "Smaller"], ["default", "Default"], ["plus", "Larger"]];
 const PAGES = [
   ["/", "Reader mode"], ["/work", "Selected work"], ["/os", "Creator room"],
-  ["/os?mode=room", "Walk the room"], ["/os/desktop", "Desktop"], ["/links", "Links"],
+  ["/os?mode=room", "Avante Open World"], ["/os/desktop", "Desktop"], ["/links", "Links"],
 ];
 
 // One fetch per tab, not one per open: the index is a file the build wrote, and
@@ -73,7 +73,7 @@ export default function ReaderPalette() {
     returnFocus.current = document.activeElement;
     const root = isReader ? document.querySelector(".page.rd") : null;
     setDisplay({
-      theme: root?.getAttribute("data-rd-theme") || "light",
+      theme: root?.getAttribute("data-rd-theme") || "dark",
       size: root?.getAttribute("data-size") || "default",
       field: root?.getAttribute("data-rd-field") || "full",
       sound: root?.getAttribute("data-rd-sound") === "on",

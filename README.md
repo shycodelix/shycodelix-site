@@ -10,7 +10,7 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 
 | Route | What it is |
 | --- | --- |
-| `/` | **Reader mode.** The serious CV: summary card, verified profiles, selected work, experience, capabilities, Avante, career strip, setup, contact. Three reading surfaces (dark/sepia/light), A-/A/A+ text size with a reset — set on the document root, so it moves the whole page and carries into print — a quiet-field switch for the animated ground, a ⌘K command palette over everything, an interface sound that is off until asked, a section rail that keeps its chapter hint on a second row on a phone, interludes, print-friendly. |
+| `/` | **Reader mode.** The serious CV: summary card, verified profiles, selected work, experience, capabilities, Avante, career strip, setup, contact. Two reading surfaces (dark by default, light on request; a stored sepia preference migrates to dark), A-/A/A+ text size with a reset — set on the document root, so it moves the whole page and carries into print — a quiet-field switch for the animated ground, a ⌘K command palette over everything, an interface sound that is off until asked, a section rail that keeps its chapter hint on a second row on a phone, interludes, print-friendly. |
 | `/work` | **Work index.** Six case studies in reading order, linking through to each, with a reading estimate and the year counted from the copy each one carries. |
 | `/work/red-bull-wings-cup`, `/work/pubg-mobile`, `/work/lilith`, `/work/ti11`, `/work/vcl-ph`, `/work/avante` | **Case studies.** Event operations, campaign editing and creator reels, alongside the existing team and production work. Includes local WebP media, source folders and embedded clip previews where available. |
 | `/os` | **The lab.** The creator room: desk props, a live monitor running the Pixels-3 scenes with the PNGTuber rig, a canned chat rail, and a playable aim trainer. The monitor boots the desktop. |
@@ -61,7 +61,8 @@ Every one of them answers `no-store`: a badge or a monitor must never read a cac
 - **TOUCH_GRASS.EXE** — one prompt at a time: touch grass or one more queue. `G` and `Q` (or the arrows) answer, the window to answer narrows as the streak grows, the ping on the readout gets worse the longer you play, and the best streak stays in this browser.
 - **SCREEN_SAVER.SYS** — four savers on one full-viewport canvas: flying toasters, a starfield, the logo bouncing off the edges, and rain of characters. Any key or a click wakes it, and nothing is downloaded.
 - **LOOK_BUSY.XLS** — F9 covers the desk with a quarterly forecast nobody asked for. F9 again, Esc or Tab returns; every other key is swallowed while it is up, so a stray press never fires a shortcut behind it.
-- **The lab is a doorway** — `03 lab` stays inside the reader and links to the creator room and the desktop rather than inlining them: the room is a full-viewport surface with its own scroll model and keyboard contract, so it keeps its own route (`app/reader.js`, `components/CreatorRoom.js`).
+- **The lab is a doorway** — `03 lab` stays inside the reader and links to Avante Open World and the desktop rather than inlining them: the room is a full-viewport surface with its own scroll model and keyboard contract, so it keeps its own route (`app/reader.js`, `components/CreatorRoom.js`).
+- **The district is Avante Open World** — `/os/?mode=room` walks it; `?mode=world` and `?mode=open-world` are aliases that keep old links alive. Controls, the pause-menu settings window, the two protagonists and the engine packaging are documented in [docs/AVANTE-OPEN-WORLD.md](docs/AVANTE-OPEN-WORLD.md).
 - **TOOLS** — the local workbench, with eight categories, six workflows, nine in-folder panels and the eight original windowed tools. It routes pasted text and local image, audio, video, PDF and text files to the tool that reads them; nothing is uploaded, and `Work.exe` has a shortcut to the folder. The tools are documented below.
 - **Tools stay tools** — the practical folder is kept apart from the parody: `TOOLS/` never opens a fake dialog, a meme popup or a screensaver over another window, while `NOT_A_VIRUS.EXE`, `LOOK_BUSY.XLS`, `SCREEN_SAVER.SYS` and the games keep their own windows and their own folders. A tool window has no shake, no scanline gag and no fake error state; the joke lives elsewhere.
 - **LEVEL CLEARED** — a cleared level or a beaten record raises one pixel banner and confetti. The Konami code is the separate, louder one: it turns the whole shell rainbow.
@@ -300,7 +301,7 @@ The index (`/work`) and the reader's own work section share one list (`app/work/
 Two oranges, and they are not interchangeable.
 
 - `--rd-reference-orange` (#ff4a00) is a **background**: it is 3.37:1 on white, so a label on it is set in `--rd-on-accent` (the ink, 5.6:1), never in white.
-- `--rd-accent-ink` is the same idea as **text**, per reading surface (`#c83b00` light, `#ff9974` dark, `#a74320` sepia). Orange text is that token; an orange fill is the bright one.
+- `--rd-accent-ink` is the same idea as **text**, per reading surface (`#c83b00` light, `#ff9974` dark). Orange text is that token; an orange fill is the bright one.
 
 `scripts/contrast-audit.mjs` is what enforces it, and it prints its failures worst last, one line per element, because a CI log is read from its tail: the failures worth seeing are the ones at the bottom.
 

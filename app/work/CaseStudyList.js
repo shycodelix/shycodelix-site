@@ -28,6 +28,12 @@ function clearPointer(event) {
 export default function CaseStudyList({ className = "cs-index" }) {
   const [active, setActive] = useState(ALL);
   const [query, setQuery] = useState("");
+  // The floating preview: the row's own picture, following the hand on a
+  // desktop. It is the one motion on this list that a reduced-motion visitor
+  // never sees — the row already carries the picture, so nothing is lost.
+  const [preview, setPreview] = useState(null);
+  const previewCard = useRef(null);
+  const follow = useRef({ x: 0, y: 0, tx: 0, ty: 0, on: false, still: false });
   // The disciplines, the search and the studies one shows are decided outside
   // this component (`lib/work.js`), so the index holds two states of its own —
   // the chosen filter and the search — and the rest has a test.
@@ -37,6 +43,51 @@ export default function CaseStudyList({ className = "cs-index" }) {
   const field = useRef(null);
   const filterGroup = useRef(null);
   const writeClock = useRef(null);
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => { follow.current.still = query.matches; if (query.matches) setPreview(null); };
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  // One rAF loop for the card, not one per pointer event: the card chases the
+  // pointer with a spring-ish ease and the pointer only writes a target.
+  useEffect(() => {
+    if (!preview) return undefined;
+    const point = follow.current;
+    let raf = 0;
+    const tick = () => {
+      const card = previewCard.current;
+      if (!card) return;
+      point.x += (point.tx - point.x) * 0.18;
+      point.y += (point.ty - point.y) * 0.18;
+      card.style.transform = `translate3d(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px, 0) translate(-14%, -50%)`;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [preview]);
+
+  const showPreview = (cs) => (event) => {
+    if (event.pointerType !== "mouse") return;
+    const point = follow.current;
+    if (point.still) return;
+    point.tx = event.clientX;
+    point.ty = event.clientY;
+    if (!point.on) {
+      point.on = true;
+      point.x = event.clientX;
+      point.y = event.clientY;
+    }
+    setPreview((prev) => (prev && prev.src === cs.lead.src ? prev : { src: cs.lead.src, kicker: cs.kicker, title: cs.title }));
+  };
+
+  const hidePreview = () => {
+    follow.current.on = false;
+    setPreview(null);
+  };
 
   // The filter and the search are places, not moments: a filtered index can be
   // shared and survives a reload. They are read from the address rather than
@@ -188,8 +239,8 @@ export default function CaseStudyList({ className = "cs-index" }) {
             <Link
               className="cs-index-item"
               href={`/work/${cs.slug}`}
-              onPointerMove={trackPointer}
-              onPointerLeave={clearPointer}
+              onPointerMove={(event) => { trackPointer(event); showPreview(cs)(event); }}
+              onPointerLeave={(event) => { clearPointer(event); hidePreview(); }}
             >
               <span className="cs-index-image">
                 <img
@@ -247,6 +298,13 @@ export default function CaseStudyList({ className = "cs-index" }) {
           </li>
         ))}
       </ol>
+      {preview && (
+        <div ref={previewCard} className="cs-hover-card" aria-hidden="true">
+          <img src={preview.src} alt="" loading="lazy" decoding="async" />
+          <span>{preview.kicker}</span>
+          <b>{preview.title}</b>
+        </div>
+      )}
     </>
   );
 }

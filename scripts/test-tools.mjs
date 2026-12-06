@@ -226,7 +226,7 @@ test("the address a panel writes is the panel a link reads", () => {
 });
 
 test("every panel a tool promises is one the workbench can mount", () => {
-  const PANEL_IDS = ["atlas", "raster", "studio", "imagelab", "medialab", "devlab", "codelab", "letters", "pdflab"];
+  const PANEL_IDS = ["atlas", "raster", "studio", "imagelab", "medialab", "devlab", "codelab", "letters", "pdflab", "sens"];
   for (const tool of TOOLS.filter((item) => item.panel)) {
     assert.ok(PANEL_IDS.includes(tool.id), `${tool.id} has a panel component`);
   }

@@ -295,9 +295,9 @@ export default function Nav() {
             className="rd-rail-room"
             href="/os/?mode=room"
             prefetch={false}
-            title="Enter the 3D room — press R"
+            title="Enter Avante Open World — press R"
           >
-            <span className="rd-rail-room-long">Enter 3D room</span>{" "}
+            <span className="rd-rail-room-long">Enter open world</span>{" "}
             <span className="rd-rail-room-short">Room</span>{" "}
             <kbd className="rd-rail-room-key">R</kbd>
           </Link>

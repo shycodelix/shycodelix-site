@@ -414,12 +414,6 @@
   border-color: #222;
   background: color-mix(in oklab, #000 42%, transparent);
 }
-.page.rd[data-rd-theme="sepia"] #avante,
-.page.rd[data-rd-theme="sepia"] #career,
-.page.rd[data-rd-theme="sepia"] #setup,
-.page.rd[data-rd-theme="sepia"] #lab,
-.page.rd[data-rd-theme="sepia"] .rd-contact,
-.page.rd[data-rd-theme="sepia"] .rd-foot,
 .page.rd[data-rd-theme="light"] #avante,
 .page.rd[data-rd-theme="light"] #career,
 .page.rd[data-rd-theme="light"] #setup,
@@ -431,21 +425,13 @@
 .page.rd[data-rd-theme="dark"] .rd-contact {
   background: color-mix(in oklab, #000 58%, transparent);
 }
-.page.rd[data-rd-theme="sepia"] .rd-inter.rd-inter-dark,
 .page.rd[data-rd-theme="light"] .rd-inter.rd-inter-dark {
   background: color-mix(in oklab, #000 82%, transparent);
 }
 /* These bands are near-black on the warm surfaces too, so the accent tuned for
    their paper is unreadable here: a hovered link in the contact block was dark
-   red on charcoal (1.7:1 sepia, 2.1:1 light). The dark surface's accent is the
+   red on charcoal (2.1:1 light). The dark surface's accent is the
    one tuned for ink on black, so those panels borrow it. */
-.page.rd[data-rd-theme="sepia"] #avante,
-.page.rd[data-rd-theme="sepia"] #career,
-.page.rd[data-rd-theme="sepia"] #setup,
-.page.rd[data-rd-theme="sepia"] #lab,
-.page.rd[data-rd-theme="sepia"] .rd-contact,
-.page.rd[data-rd-theme="sepia"] .rd-foot,
-.page.rd[data-rd-theme="sepia"] .rd-inter.rd-inter-dark,
 .page.rd[data-rd-theme="light"] #avante,
 .page.rd[data-rd-theme="light"] #career,
 .page.rd[data-rd-theme="light"] #setup,
@@ -764,7 +750,6 @@
   object-fit: contain;
   filter: grayscale(1) brightness(0) invert(1);
 }
-.page.rd[data-rd-theme="sepia"] .rd-brands .rd-ticker .rd-track b { color: #f3e9d2; }
 .page.rd[data-rd-theme="light"] .rd-brand-logo { filter: grayscale(1) brightness(0); }
 
 /* The credits list is the readable half of the strip: one line per
@@ -793,7 +778,6 @@
   letter-spacing: -0.015em;
 }
 .page.rd .rd-credit-role { min-width: 0; color: var(--rd-ink-soft); font-size: 0.78rem; line-height: 1.3; }
-.page.rd[data-rd-theme="sepia"] .rd-credit-brand .rd-brand-logo,
 .page.rd[data-rd-theme="light"] .rd-credit-brand .rd-brand-logo { filter: grayscale(1) brightness(0); }
 .page.rd .rd-case-index .cs-index-image { --spot-x: 50%; --spot-y: 50%; }
 .page.rd .rd-case-index .cs-index-hover { right: 0.6rem; bottom: 0.6rem; }
@@ -1302,7 +1286,7 @@
    type keeps its silhouette over the living canvas, the hero collage plates
    and the stream stills without becoming a poster. The halo follows the
    reading surface: light ink takes a dark edge on the dark paper, dark ink
-   takes a light one on sepia and white. Small copy gets the halo only — a
+   takes a light one on white. Small copy gets the halo only — a
    stroke at 0.7rem is what makes type look broken.
    --------------------------------------------------------------------------- */
 .page.rd {
@@ -1313,10 +1297,6 @@
 .page.rd[data-rd-theme="dark"] {
   --rd-halo: rgba(18, 18, 17, 0.6);
   --rd-halo-soft: rgba(18, 18, 17, 0.36);
-}
-.page.rd[data-rd-theme="sepia"] {
-  --rd-halo: rgba(250, 247, 238, 0.8);
-  --rd-halo-soft: rgba(250, 247, 238, 0.5);
 }
 .page.rd[data-rd-theme="light"] {
   --rd-halo: rgba(255, 253, 247, 0.85);
@@ -1339,7 +1319,7 @@
 }
 
 /* The contact band is dark on every reading surface, so its ink keeps a dark
-   edge even when the rest of the page has flipped to sepia or white. */
+   edge even when the rest of the page has flipped to white. */
 .page.rd .rd-contact-lead,
 .page.rd .rd-contact-line {
   --rd-halo: rgba(13, 13, 13, 0.7);

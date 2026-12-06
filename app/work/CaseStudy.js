@@ -166,7 +166,7 @@ export default function CaseStudy({ slug }) {
           </a>
           <div className="cs-foot-links">
             <Link href="/">Reader mode</Link>
-            <Link href="/os">Creator room</Link>
+            <Link href="/os">Open world</Link>
             <Link href="/links">Links</Link>
           </div>
         </footer>

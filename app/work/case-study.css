@@ -798,3 +798,61 @@
   border-radius: 999px;
   background: var(--cs-accent, var(--tang));
 }
+
+/* ---------------------------------------------------------------------------
+   The floating preview
+
+   A row already carries its picture. This is the same picture, larger, under
+   the hand on a desktop: the one flourish the ledger allows itself. It is
+   pointer-events:none and aria-hidden, so it never intercepts a click and never
+   joins the reading order; it is absent on a coarse pointer, where there is no
+   hover to preview, and on request for reduced motion.
+   --------------------------------------------------------------------------- */
+.cs-hover-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  width: clamp(13rem, 22vw, 19rem);
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0.55rem 0.6rem;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: color-mix(in oklab, #0b0b0f 88%, transparent);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  backdrop-filter: blur(14px);
+  pointer-events: none;
+  will-change: transform;
+  animation: csCardIn 0.18s ease both;
+}
+.cs-hover-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 0.45rem;
+  filter: saturate(1.05) contrast(1.02);
+}
+.cs-hover-card span {
+  font-family: var(--font-micro), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rd-dusk, #a9a49a);
+}
+.cs-hover-card b {
+  font-size: 0.86rem;
+  line-height: 1.15;
+  color: #f4f2ec;
+}
+@keyframes csCardIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (pointer: coarse), (max-width: 48rem) {
+  .cs-hover-card { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-hover-card { display: none; }
+}

@@ -21,19 +21,24 @@
     "check:api": "node scripts/api-docs.mjs",
     "check:llm": "node --test scripts/test-llm.mjs",
     "check:wasm": "node scripts/check-wasm.mjs",
+    "check:avante": "node scripts/check-avante.mjs && node scripts/smoke-avante.mjs",
     "bench:wasm": "node scripts/bench-wasm.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
-    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:llm && npm test && npm run build && npm run check:export",
+    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:room && npm run check:llm && npm test && npm run build && npm run check:export",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "check:room": "node scripts/check-room.mjs",
+    "engine:export": "node packages/avante-engine/scripts/export.mjs --check"
   },
   "dependencies": {
     "gsap": "^3.15.1",
     "lenis": "^1.3.0",
     "next": "^15.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.180.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "1.20.12",

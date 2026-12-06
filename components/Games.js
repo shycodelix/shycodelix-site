@@ -13,6 +13,10 @@ import { icons } from "../app/sprites";
    --------------------------------------------------------------------------- */
 
 const LIST = [
+  ["arena", "AVANTE_ARENA.EXE", "Aim duel on Avante Engine: raycasts, recoil, ranked MMR.", "star"],
+  ["clash", "LANE_CLASH.EXE", "Hold the lane: last hits, denies and a skillshot on a cooldown.", "block"],
+  ["studio", "AVANTE_STUDIO.EXE", "Inspect the scene, edit a transform live, export a cartridge.", "gear"],
+  ["wmmtd", "WMMTD_XYZ.EXE", "Four expressway routes, six gears, and a rival up the road.", "wave"],
   ["snake", "SNAKE_032.EXE", "20×20, three speeds, three snacks, a best per speed.", "snake"],
   ["nightrun", "NIGHT_RUN.EXE", "Three lanes, one corridor, and the speed only climbs.", "brick"],
   ["breakout", "BRICK_BREAKER.EXE", "One paddle, three lives, levels that rebuild.", "brick"],
@@ -31,8 +35,10 @@ export default function Games({ open }) {
       </div>
 
       <p className="tools-copy">
-        Six games, one folder, and every score kept in this browser. The tools
-        are next door, so a game window is never a tool window.
+        Ten games, one folder, and every score kept in this browser. The tools
+        are next door, so a game window is never a tool window. Three of them
+        run on Avante Engine — the aim duel, the lane, and the studio that
+        inspects both.
       </p>
 
       <ul className="tools-list">

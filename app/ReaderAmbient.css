@@ -33,13 +33,12 @@
    re-blended the whole hero on every scroll frame — profiling put nearly every
    dropped frame in the reader on these two marks. Opacity now carries what the
    blend did: screen lit the ink up on the dark surface, multiply deepened it on
-   the warm ones, so dark takes less alpha than light and sepia. */
+   the warm ones, so dark takes less alpha than light. */
 .rd-rider:not([hidden]) {
   opacity: 0.7;
 }
 
 .page.rd[data-rd-theme="light"] .rd-rider { opacity: 0.9; }
-.page.rd[data-rd-theme="sepia"] .rd-rider { opacity: 0.88; }
 
 /* Keep the rider inside the hero frame so it never leaks to the section
    column. The hero is the one place we want an "always-on" abstract object;

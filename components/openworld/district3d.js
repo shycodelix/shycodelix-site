@@ -1,0 +1,470 @@
+/* ---------------------------------------------------------------------------
+   Avante Open World — the district's geometric kit.
+
+   `render3d.js` owns the camera, the sky and the room. This file owns the city:
+   one builder per asset id in the engine's registry, a procedural skyline made
+   from the engine's chunk data, and the ambient traffic and pedestrians that
+   make a street read as lived-in rather than dressed.
+
+   Everything is built from boxes, cylinders and emissive panels on purpose: the
+   whole district has to fit in one chunk of JavaScript and still draw at 144 Hz,
+   and a low-poly silhouette with the right emissive sign beats a detailed mesh
+   nobody can afford to instance.
+   --------------------------------------------------------------------------- */
+
+import { CHUNK_SIZE } from "../../packages/avante-engine/src/procgen.js";
+import { chunkProps } from "../../packages/avante-engine/src/assets.js";
+
+const ZONE_TINT = { beach: 0xff8fb1, downtown: 0x38e1ff, port: 0xffb347, keys: 0x7cf0c0 };
+
+// How far the procedural district stretches per chunk unit. The ring is built
+// from chunks the renderer streams in, so this is a camera-scale choice: big
+// enough to read as a city behind the room, small enough to stay inside the fog
+// and the far plane.
+export const SKYLINE_SCALE = 1.7;
+
+// Nothing this close to the viewer is built: the room and the boulevard live
+// there, and a tower grown through the penthouse floor is not a skyline.
+const SKYLINE_HOLE = 30;
+
+export function createDistrictKit(THREE) {
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.18, ...options });
+  const glow = (color) => new THREE.MeshBasicMaterial({ color });
+
+  const palette = {
+    concrete: mat(0x6a6f78, { roughness: 0.9 }),
+    steel: mat(0x2a2f3a, { roughness: 0.42, metalness: 0.72 }),
+    dark: mat(0x14161d, { roughness: 0.72, metalness: 0.3 }),
+    wood: mat(0x5a4330, { roughness: 0.78 }),
+    canvas: mat(0xe8e2d4, { roughness: 0.85 }),
+    sand: mat(0xd9c2a8, { roughness: 0.95 }),
+    green: mat(0x2f7a3f, { roughness: 0.85 }),
+    glass: mat(0x0b1626, { roughness: 0.12, metalness: 0.4, emissive: new THREE.Color(0x0a1c33), emissiveIntensity: 0.8 }),
+    water: mat(0x0d3a52, { roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.86 }),
+  };
+
+  const neon = {
+    pink: glow(0xff5d8f),
+    cyan: glow(0x38e1ff),
+    amber: glow(0xffb347),
+    mint: glow(0x7cf0c0),
+    white: glow(0xfff3c4),
+    red: glow(0xff4a6b),
+  };
+
+  function group() {
+    const node = new THREE.Group();
+    return node;
+  }
+
+  function add(parent, geometry, material, position, scale) {
+    const mesh = new THREE.Mesh(geometry, material);
+    if (position) mesh.position.set(...position);
+    if (scale) mesh.scale.set(...scale);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  /** One asset, by registry id. Returns null when the id has no builder. */
+  function asset(id) {
+    const node = group();
+    switch (id) {
+      case "palm":
+        add(node, new THREE.CylinderGeometry(0.06, 0.1, 2.2, 7), palette.wood, [0, 1.1, 0]);
+        for (let index = 0; index < 6; index += 1) {
+          const leaf = add(node, box, palette.green, [0, 2.2, 0], [0.9, 0.03, 0.22]);
+          leaf.rotation.y = (index / 6) * Math.PI * 2;
+          leaf.rotation.z = -0.22;
+        }
+        break;
+      case "planter":
+        add(node, new THREE.CylinderGeometry(0.34, 0.28, 0.4, 10), palette.concrete, [0, 0.2, 0]);
+        add(node, new THREE.SphereGeometry(0.28, 10, 8), palette.green, [0, 0.62, 0]);
+        break;
+      case "bench":
+        add(node, box, palette.wood, [0, 0.42, 0], [1.4, 0.06, 0.42]);
+        add(node, box, palette.wood, [0, 0.62, -0.18], [1.4, 0.28, 0.05]);
+        add(node, box, palette.steel, [-0.55, 0.2, 0], [0.06, 0.4, 0.36]);
+        add(node, box, palette.steel, [0.55, 0.2, 0], [0.06, 0.4, 0.36]);
+        break;
+      case "hydrant":
+        add(node, new THREE.CylinderGeometry(0.1, 0.12, 0.5, 8), neon.red, [0, 0.25, 0]);
+        add(node, new THREE.SphereGeometry(0.1, 8, 6), neon.red, [0, 0.52, 0]);
+        add(node, box, neon.red, [0, 0.34, 0], [0.3, 0.06, 0.06]);
+        break;
+      case "bollard":
+        add(node, new THREE.CylinderGeometry(0.08, 0.08, 0.9, 8), palette.steel, [0, 0.45, 0]);
+        add(node, box, neon.amber, [0, 0.86, 0], [0.16, 0.04, 0.16]);
+        break;
+      case "cone":
+        add(node, new THREE.ConeGeometry(0.16, 0.42, 8), neon.amber, [0, 0.21, 0]);
+        add(node, box, palette.dark, [0, 0.02, 0], [0.3, 0.03, 0.3]);
+        break;
+      case "dumpster":
+        add(node, box, palette.steel, [0, 0.42, 0], [1.3, 0.7, 0.8]);
+        add(node, box, palette.dark, [0, 0.8, 0], [1.34, 0.06, 0.84]);
+        add(node, box, neon.mint, [0, 0.52, 0.42], [0.4, 0.06, 0.02]);
+        break;
+      case "busstop":
+        add(node, box, palette.glass, [0, 1.1, -0.5], [2.2, 1.5, 0.05]);
+        add(node, box, palette.steel, [0, 2.05, -0.5], [2.3, 0.08, 0.7]);
+        add(node, box, palette.steel, [-1.05, 0.9, -0.1], [0.07, 1.8, 0.7]);
+        add(node, box, glow(0xfff3c4), [0.6, 1.3, -0.45], [0.5, 0.7, 0.02]);
+        break;
+      case "trafficlight":
+        add(node, new THREE.CylinderGeometry(0.07, 0.09, 2.4, 8), palette.steel, [0, 1.2, 0]);
+        add(node, box, palette.dark, [0, 2.5, 0], [0.24, 0.66, 0.22]);
+        add(node, new THREE.SphereGeometry(0.07, 8, 6), neon.red, [0, 2.68, 0.13]);
+        add(node, new THREE.SphereGeometry(0.07, 8, 6), neon.amber, [0, 2.5, 0.13]);
+        add(node, new THREE.SphereGeometry(0.07, 8, 6), neon.mint, [0, 2.32, 0.13]);
+        break;
+      case "streetlamp":
+        add(node, new THREE.CylinderGeometry(0.05, 0.07, 2.6, 8), palette.steel, [0, 1.3, 0]);
+        add(node, box, palette.steel, [0.3, 2.58, 0], [0.6, 0.06, 0.08]);
+        add(node, new THREE.SphereGeometry(0.11, 10, 8), neon.white, [0.58, 2.52, 0]);
+        break;
+      case "parkingmeter":
+        add(node, new THREE.CylinderGeometry(0.04, 0.05, 1.1, 6), palette.steel, [0, 0.55, 0]);
+        add(node, box, palette.dark, [0, 1.2, 0], [0.18, 0.24, 0.14]);
+        add(node, box, neon.cyan, [0, 1.24, 0.08], [0.1, 0.06, 0.01]);
+        break;
+      case "barrier":
+        add(node, box, palette.concrete, [0, 0.35, 0], [1.6, 0.7, 0.4]);
+        add(node, box, neon.amber, [0, 0.62, 0], [1.5, 0.1, 0.06]);
+        break;
+      case "awning":
+        add(node, box, palette.canvas, [0, 0.94, 0], [1.8, 0.06, 0.8]);
+        add(node, box, neon.pink, [0, 0.9, 0.42], [1.8, 0.04, 0.04]);
+        break;
+      case "billboard":
+        add(node, box, palette.steel, [0, 1.4, 0], [0.14, 2.8, 0.14]);
+        add(node, box, palette.dark, [0, 2.6, 0], [1.8, 1.0, 0.1]);
+        add(node, box, neon.pink, [0, 2.6, 0.07], [1.6, 0.8, 0.02]);
+        break;
+      case "atm":
+        add(node, box, palette.dark, [0, 0.7, 0], [0.7, 1.4, 0.4]);
+        add(node, box, neon.mint, [0, 1.05, 0.22], [0.4, 0.28, 0.02]);
+        add(node, box, neon.white, [0, 0.55, 0.22], [0.3, 0.06, 0.02]);
+        break;
+      case "vending":
+        add(node, box, palette.dark, [0, 0.85, 0], [0.8, 1.7, 0.5]);
+        add(node, box, neon.amber, [0, 1.1, 0.26], [0.6, 0.8, 0.02]);
+        add(node, box, neon.white, [0, 1.75, 0], [0.86, 0.06, 0.56]);
+        break;
+      case "payphone":
+        add(node, box, palette.steel, [0, 0.9, 0], [0.3, 1.8, 0.3]);
+        add(node, box, palette.dark, [0, 1.35, 0.18], [0.34, 0.42, 0.1]);
+        add(node, box, neon.cyan, [0, 0.4, 0.18], [0.24, 0.16, 0.04]);
+        break;
+      case "modbay":
+        add(node, box, palette.steel, [0, 1.5, -1.0], [3.4, 0.2, 0.3]);
+        add(node, box, palette.steel, [-1.6, 0.9, -1.0], [0.2, 1.8, 0.3]);
+        add(node, box, palette.steel, [1.6, 0.9, -1.0], [0.2, 1.8, 0.3]);
+        add(node, box, neon.cyan, [0, 1.62, -0.86], [3.2, 0.06, 0.04]);
+        add(node, box, palette.concrete, [0, 0.02, 0], [3.2, 0.04, 2.4]);
+        break;
+      case "charging":
+        add(node, box, palette.dark, [0, 0.6, 0], [0.4, 1.2, 0.3]);
+        add(node, box, neon.mint, [0, 1.1, 0.17], [0.24, 0.3, 0.02]);
+        add(node, new THREE.CylinderGeometry(0.06, 0.06, 0.7, 6), palette.steel, [0, 1.4, 0]);
+        break;
+      case "container":
+        add(node, box, mat(0xb4462f, { roughness: 0.7, metalness: 0.35 }), [0, 1.15, 0], [3.2, 2.3, 1.4]);
+        add(node, box, palette.dark, [0, 1.15, 0.72], [3.0, 2.0, 0.04]);
+        break;
+      case "crane":
+        add(node, box, palette.steel, [0, 3.2, 0], [0.5, 6.4, 0.5]);
+        add(node, box, palette.steel, [2.4, 6.2, 0], [5.2, 0.4, 0.4]);
+        add(node, box, neon.amber, [4.7, 5.9, 0], [0.3, 0.3, 0.3]);
+        break;
+      case "cabana":
+        add(node, box, palette.canvas, [0, 1.6, 0], [2.2, 0.1, 2.2]);
+        for (const [x, z] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) {
+          add(node, new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), palette.wood, [x, 0.8, z]);
+        }
+        add(node, box, neon.pink, [0, 1.54, 0], [2.2, 0.06, 0.06]);
+        break;
+      case "lifeguard":
+        add(node, box, palette.wood, [0, 0.5, 0], [1.6, 0.12, 1.6]);
+        for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) {
+          add(node, box, palette.wood, [x, 0.25, z], [0.1, 0.5, 0.1]);
+        }
+        add(node, box, palette.canvas, [0, 1.1, 0], [1.6, 1.0, 1.2]);
+        add(node, box, neon.red, [0, 1.62, 0], [1.7, 0.06, 1.3]);
+        break;
+      case "jetty":
+        add(node, box, palette.wood, [0, 0.1, 0], [3.4, 0.12, 1.2]);
+        for (const x of [-1.4, -0.4, 0.6, 1.6]) {
+          add(node, new THREE.CylinderGeometry(0.07, 0.07, 0.8, 6), palette.wood, [x, 0.4, 0.5]);
+        }
+        break;
+      case "boat":
+        add(node, box, palette.canvas, [0, 0.35, 0], [2.4, 0.4, 0.9]);
+        add(node, box, palette.glass, [-0.2, 0.62, 0], [0.9, 0.3, 0.7]);
+        add(node, box, neon.cyan, [1.15, 0.4, 0], [0.1, 0.1, 0.5]);
+        break;
+      case "fountain":
+        add(node, new THREE.CylinderGeometry(1.2, 1.3, 0.3, 16), palette.concrete, [0, 0.15, 0]);
+        add(node, new THREE.CylinderGeometry(1.05, 1.05, 0.06, 16), palette.water, [0, 0.28, 0]);
+        add(node, new THREE.CylinderGeometry(0.16, 0.2, 0.8, 8), palette.concrete, [0, 0.6, 0]);
+        add(node, new THREE.SphereGeometry(0.18, 10, 8), neon.cyan, [0, 1.02, 0]);
+        break;
+      case "helipad":
+        add(node, new THREE.CylinderGeometry(2.6, 2.6, 0.12, 20), palette.concrete, [0, 0.06, 0]);
+        add(node, new THREE.TorusGeometry(2.2, 0.08, 8, 24), neon.amber, [0, 0.13, 0]);
+        add(node, box, neon.white, [0, 0.14, 0], [0.9, 0.02, 0.24]);
+        break;
+      case "skybridge":
+        add(node, box, palette.glass, [0, 3.2, 0], [4.2, 1.0, 1.0]);
+        add(node, box, neon.cyan, [0, 3.2, 0.52], [4.2, 0.08, 0.04]);
+        break;
+      case "storefront":
+        add(node, box, palette.dark, [0, 1.2, 0], [3.0, 2.4, 1.2]);
+        add(node, box, neon.amber, [0, 2.1, 0.62], [2.6, 0.3, 0.04]);
+        add(node, box, palette.glass, [0, 0.9, 0.61], [2.2, 1.2, 0.03]);
+        break;
+      default:
+        return null;
+    }
+    return node;
+  }
+
+  /**
+   * The procedural skyline, instanced.
+   *
+   * Two facts drive the shape of this: a ring around the car is a few hundred
+   * towers, and two meshes per tower is two draw calls per tower. So every
+   * facade is one `InstancedMesh`, and the roof strips are one per zone tint —
+   * zone tint is a material, and a material is a draw call, so four zones is the
+   * most this can ever cost.
+   *
+   * Positions are absolute: chunk index × `SKYLINE_SCALE`, block offset inside
+   * it. Streaming a new chunk in therefore never shifts the towers already on
+   * screen; it only adds and removes the ones at the edge of the ring.
+   *
+   * `center` is the point the hole is cut around, so the room is never grown
+   * through. Returns a group whose `userData` carries the counts and its own
+   * `dispose`, because instanced meshes share a geometry and a disposal that
+   * walked children would free it once per instance.
+   */
+  function skyline(chunks, { center = { x: 0, z: 0 }, scale = SKYLINE_SCALE, seed = 0 } = {}) {
+    const node = group();
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    const facade = new THREE.MeshStandardMaterial({
+      color: 0x121a26,
+      roughness: 0.55,
+      metalness: 0.3,
+      emissive: new THREE.Color(0x8fb6d8),
+      emissiveIntensity: 0.55,
+    });
+
+    const towers = [];
+    for (const chunk of chunks) {
+      for (const block of chunk.blocks) {
+        const height = Math.max(3, block.height * 1.6);
+        // `block.x` is already world-space (the origin is baked in), so the
+        // chunk index must not be added again or the ring gains gaps.
+        const x = (block.x + block.w / 2 - CHUNK_SIZE / 2) * scale;
+        const z = (block.z + block.d / 2 - CHUNK_SIZE / 2) * scale;
+        if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
+        towers.push({
+          x,
+          z,
+          height,
+          w: block.w * 1.9,
+          d: block.d * 1.9,
+          tint: ZONE_TINT[chunk.zone] || ZONE_TINT.downtown,
+        });
+      }
+    }
+
+    const dummy = new THREE.Object3D();
+    const bodies = new THREE.InstancedMesh(geometry, facade, Math.max(1, towers.length));
+    bodies.count = towers.length;
+    bodies.castShadow = false;
+    bodies.receiveShadow = false;
+    // One mesh spans the whole ring, so its bounding sphere is the ring; culling
+    // it as a unit would only ever remove the skyline while looking at it.
+    bodies.frustumCulled = false;
+    towers.forEach((tower, index) => {
+      dummy.position.set(tower.x, tower.height / 2, tower.z);
+      dummy.scale.set(tower.w, tower.height, tower.d);
+      dummy.updateMatrix();
+      bodies.setMatrixAt(index, dummy.matrix);
+    });
+    bodies.instanceMatrix.needsUpdate = true;
+    if (towers.length) node.add(bodies);
+
+    const byTint = new Map();
+    for (const tower of towers) {
+      if (!byTint.has(tower.tint)) byTint.set(tower.tint, []);
+      byTint.get(tower.tint).push(tower);
+    }
+    const stripMaterials = [];
+    for (const [tint, list] of byTint) {
+      const material = glow(tint);
+      stripMaterials.push(material);
+      const strips = new THREE.InstancedMesh(geometry, material, list.length);
+      strips.castShadow = false;
+      strips.receiveShadow = false;
+      strips.frustumCulled = false;
+      list.forEach((tower, index) => {
+        dummy.position.set(tower.x, tower.height - 0.6, tower.z + tower.d / 2 + 0.02);
+        dummy.scale.set(tower.w * 0.64, 0.18, 0.05);
+        dummy.updateMatrix();
+        strips.setMatrixAt(index, dummy.matrix);
+      });
+      strips.instanceMatrix.needsUpdate = true;
+      node.add(strips);
+    }
+
+    /* Flora: the palms a chunk already placed, and the planters the asset
+       scatter put there. Both lists are the same lists the rest of the engine
+       reads, so what is drawn is what is placed — not a second opinion. */
+    const palms = [];
+    const planters = [];
+    for (const chunk of chunks) {
+      for (const palm of chunk.palms) {
+        const x = (palm.x - CHUNK_SIZE / 2) * scale;
+        const z = (palm.z - CHUNK_SIZE / 2) * scale;
+        if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
+        palms.push({ x, z, scale: palm.scale || 1 });
+      }
+      for (const prop of chunkProps({ seed, chunk })) {
+        if (prop.kind !== "planter") continue;
+        const x = (prop.x - CHUNK_SIZE / 2) * scale;
+        const z = (prop.z - CHUNK_SIZE / 2) * scale;
+        if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
+        planters.push({ x, z });
+      }
+    }
+    const trunkGeometry = new THREE.CylinderGeometry(0.07, 0.11, 2.4, 5);
+    const crownGeometry = new THREE.ConeGeometry(0.72, 0.5, 5);
+    const trunkMaterial = palette.wood;
+    const crownMaterial = palette.green;
+    const trunkMesh = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, Math.max(1, palms.length));
+    const crownMesh = new THREE.InstancedMesh(crownGeometry, crownMaterial, Math.max(1, palms.length));
+    trunkMesh.count = palms.length;
+    crownMesh.count = palms.length;
+    trunkMesh.frustumCulled = false;
+    crownMesh.frustumCulled = false;
+    palms.forEach((palm, index) => {
+      dummy.position.set(palm.x, 1.2 * palm.scale, palm.z);
+      dummy.scale.set(palm.scale, palm.scale, palm.scale);
+      dummy.updateMatrix();
+      trunkMesh.setMatrixAt(index, dummy.matrix);
+      dummy.position.set(palm.x, 2.45 * palm.scale, palm.z);
+      dummy.scale.set(palm.scale, palm.scale, palm.scale);
+      dummy.updateMatrix();
+      crownMesh.setMatrixAt(index, dummy.matrix);
+    });
+    trunkMesh.instanceMatrix.needsUpdate = true;
+    crownMesh.instanceMatrix.needsUpdate = true;
+    if (palms.length) node.add(trunkMesh, crownMesh);
+
+    const planterMesh = new THREE.InstancedMesh(geometry, palette.concrete, Math.max(1, planters.length));
+    planterMesh.count = planters.length;
+    planterMesh.frustumCulled = false;
+    planters.forEach((planter, index) => {
+      dummy.position.set(planter.x, 0.25, planter.z);
+      dummy.scale.set(0.7, 0.5, 0.7);
+      dummy.updateMatrix();
+      planterMesh.setMatrixAt(index, dummy.matrix);
+    });
+    planterMesh.instanceMatrix.needsUpdate = true;
+    if (planters.length) node.add(planterMesh);
+
+    node.userData = {
+      chunks: chunks.length,
+      towers: towers.length,
+      palms: palms.length,
+      planters: planters.length,
+      // What this skyline actually costs: the facades, one strip pass per zone
+      // tint present, and the two flora passes (trunk + crown) plus planters.
+      draws: (towers.length ? 1 + byTint.size : 0) + (palms.length ? 2 : 0) + (planters.length ? 1 : 0),
+      dispose() {
+        geometry.dispose();
+        facade.dispose();
+        stripMaterials.forEach((material) => material.dispose());
+        bodies.dispose?.();
+        trunkGeometry.dispose();
+        crownGeometry.dispose();
+      },
+    };
+    return node;
+  }
+
+  /** Ambient traffic: three cars sliding along the street lane. */
+  function traffic(chunk) {
+    const node = group();
+    const cars = [];
+    const colors = [0xc8d2e0, 0x2b3448, 0xffd76a];
+    chunk.traffic.slice(0, 3).forEach((entry, index) => {
+      const car = group();
+      add(car, box, mat(colors[index % colors.length], { roughness: 0.3, metalness: 0.6 }), [0, 0.26, 0], [1.9, 0.24, 0.82]);
+      add(car, box, palette.glass, [-0.1, 0.42, 0], [0.9, 0.18, 0.7]);
+      add(car, box, neon.white, [0.96, 0.28, 0.26], [0.03, 0.06, 0.12]);
+      add(car, box, neon.white, [0.96, 0.28, -0.26], [0.03, 0.06, 0.12]);
+      // Tail lamps: without them a car sliding along the lane reads as sliding
+      // sideways, because nothing says which end leads.
+      add(car, box, neon.red, [-0.96, 0.28, 0.26], [0.03, 0.05, 0.1]);
+      add(car, box, neon.red, [-0.96, 0.28, -0.26], [0.03, 0.05, 0.1]);
+      car.userData.blinker = add(car, box, neon.amber, [-0.4, 0.4, 0.42], [0.05, 0.05, 0.05]);
+      car.position.set(2 + index * 5, 0, 9.6 + (index % 2) * 0.9);
+      car.userData.speed = entry.speed / 6;
+      node.add(car);
+      cars.push(car);
+    });
+    node.userData.cars = cars;
+    node.userData.kind = "traffic";
+    return node;
+  }
+
+  /** Pedestrians: capsules that walk the promenade and turn at the end. */
+  function pedestrians(chunk) {
+    const node = group();
+    const walkers = [];
+    for (let index = 0; index < Math.min(6, chunk.peds.length); index += 1) {
+      const walker = group();
+      const color = chunk.peds[index].shirt || "#38e1ff";
+      add(walker, new THREE.CapsuleGeometry(0.14, 0.34, 5, 10), mat(new THREE.Color(color).getHex(), { roughness: 0.8 }), [0, 0.42, 0]);
+      add(walker, new THREE.SphereGeometry(0.11, 10, 8), palette.canvas, [0, 0.74, 0]);
+      walker.position.set(1 + index * 2.3, 0, 7.6 + (index % 3) * 0.8);
+      walker.userData.dir = index % 2 ? 1 : -1;
+      walker.userData.phase = index * 0.9;
+      node.add(walker);
+      walkers.push(walker);
+    }
+    node.userData.walkers = walkers;
+    node.userData.kind = "pedestrians";
+    return node;
+  }
+
+  /**
+   * Re-seed a street node without rebuilding it. A pool of cars and walkers that
+   * outlives a seed change is the difference between "the city changed" and
+   * "the city was disposed and re-created while you were looking at it".
+   */
+  function retune(node, chunk) {
+    if (node.userData.kind === "traffic") {
+      (node.userData.cars || []).forEach((car, index) => {
+        const lane = chunk.traffic[index] || chunk.traffic[0];
+        car.userData.speed = lane ? lane.speed / 6 : 8 / 6;
+        car.visible = Boolean(lane);
+      });
+    } else if (node.userData.kind === "pedestrians") {
+      (node.userData.walkers || []).forEach((walker, index) => {
+        const ped = chunk.peds[index] || chunk.peds[0];
+        walker.visible = Boolean(ped);
+        const shirt = walker.children[0]?.material;
+        if (ped && ped.shirt && shirt) shirt.color.set(ped.shirt);
+      });
+    }
+    return node;
+  }
+
+  return { asset, skyline, traffic, pedestrians, retune, palette, neon, SKYLINE_SCALE };
+}

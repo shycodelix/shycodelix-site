@@ -59,7 +59,7 @@ import { existsSync } from "node:fs";
 // installed — the hard-coded path only ever worked on one Windows machine.
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const executablePath = existsSync(CHROME) ? CHROME : undefined;
-const THEMES = ["dark", "sepia", "light"];
+const THEMES = ["dark", "light"];
 const NORMAL = 4.5;
 const LARGE = 3;
 

@@ -5,7 +5,7 @@ import { subscribeDrift } from "./pointerDrift";
 /* ---------------------------------------------------------------------------
    Ambient reader rider — a single small SVG "rider" behind the reader that
    settles toward the cursor a little, in the reader's voice (soft accent is
-   the tang; calmer in dark/sepia).
+   the tang; calmer in dark).
 
    It is deliberately small and GPU-composited (transform-only on the rider
    group). The pointer and scroll velocity come from the shared drift in

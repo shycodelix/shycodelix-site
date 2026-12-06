@@ -67,10 +67,6 @@
   background: var(--rd-reader-bg, #171716);
   color: var(--rd-text, #f4f2ec);
 }
-.page.rd[data-rd-theme="sepia"] {
-  background: var(--rd-reader-bg, #e9e5dc);
-  color: var(--rd-text, #292824);
-}
 .page.rd[data-rd-theme="light"] {
   background: var(--rd-reader-bg, #f7f7f4);
   color: var(--rd-text, #1a1a18);
@@ -99,30 +95,6 @@
   --rd-accent-dim: #ffad8e;
   --rd-dusk-dim: #d1cec5;
   --rd-ghost: 0.32;
-}
-.page.rd[data-rd-theme="sepia"] {
-  --rd-paper: #f1eee6;
-  --rd-paper2: #f8f6ef;
-  --rd-ink: #292824;
-  --rd-ink-soft: #5f5b53;
-  --rd-dusk: #777268;
-  /* The sepia accent as a hover text colour was 3.8:1 on the surface; the
-     darker value clears AA and the identity (warm red-brown) stays. */
-  --rd-tang: #9d4526;
-  --rd-line: rgba(41, 40, 36, 0.18);
-  --rd-accent: #9d4526;
-  --rd-reader-bg: #e9e5dc;
-  --rd-text: #292824;
-  --rd-text-soft: #5f5b53;
-  --rd-on-accent: #fffaf1;
-  --rd-zone-cool: #aaa69c;
-  --rd-zone-blue: #959188;
-  --rd-zone-green: #93988a;
-  --rd-zone-warm: #c87550;
-  --rd-zone-gold: #b98262;
-  --rd-zone-pink: #ae7869;
-  --rd-accent-ink: #913c20;
-  --rd-ghost: 0.38;
 }
 .page.rd[data-rd-theme="light"] {
   --rd-paper: #f7f7f4;
@@ -184,7 +156,7 @@
   color: var(--rd-on-accent);
 }
 /* Everything painted on the accent shares one foreground per surface. The soft
-   paper ink used elsewhere fails there (2.35:1 light, 4.05:1 sepia), so each
+   paper ink used elsewhere fails there (2.35:1 light), so each
    surface declares --rd-on-accent instead of reusing --rd-paper. */
 .page.rd .rd-theme-btn[aria-pressed="true"],
 .page.rd .rd-kit .rd-kit-body em,
@@ -302,8 +274,7 @@
 }
 .rd-theme-btn[aria-pressed="true"] {
   background: var(--rd-accent);
-  /* Paper on accent is the same pair as accent on paper (2.35:1 on light,
-     4.04:1 on sepia) for an 11.5px label. --rd-on-accent is the token the rest
+  /* Paper on accent is the same pair as accent on paper (2.35:1 on light)
      of the reader uses for ink on an accent fill, and it already won here via
      .page.rd .rd-theme-btn[aria-pressed="true"]; this keeps the base rule from
      contradicting it. */
@@ -518,17 +489,11 @@
   color: #d8d4e6;
   border-block-color: rgba(243, 236, 247, 0.12);
 }
-.page.rd[data-rd-theme="sepia"] .rd-ticker {
-  background: rgba(120, 100, 70, 0.92);
-  color: #f3e9d2;
-  border-block-color: rgba(58, 47, 34, 0.22);
-}
 .page.rd[data-rd-theme="light"] .rd-ticker {
   background: rgba(255, 254, 250, 0.92);
   color: #1e1633;
   border-block-color: rgba(30, 22, 51, 0.16);
 }
-.page.rd[data-rd-theme="sepia"] .rd-ticker .rd-track b { color: #f3e9d2; }
 .page.rd[data-rd-theme="light"] .rd-ticker .rd-track b { color: #1e1633; }
 
 /* ---------- Reader hero: the type is the image ---------- */
@@ -755,8 +720,7 @@
 /* The numeral is a statement, not a watermark. At 0.55 no accent can clear 3:1
    on paper (measured 2.3:1 even with the ink accent), so the warm surfaces keep
    it fully opaque; the dark surface stays muted. */
-.page.rd[data-rd-theme="light"] h2 em,
-.page.rd[data-rd-theme="sepia"] h2 em {
+.page.rd[data-rd-theme="light"] h2 em {
   opacity: 1;
 }
 /* Dark keeps the muted translucency, so it needs a lighter source to composite
@@ -1157,8 +1121,7 @@
 /* The supplied mark is the white-on-dark artboard (#E8E8E8), which is invisible
    on both warm surfaces. It has no cream variant, and a second file for a
    monochrome silhouette is not worth the request: flip it to near-ink instead. */
-.page.rd[data-rd-theme="light"] .rd-av-logo,
-.page.rd[data-rd-theme="sepia"] .rd-av-logo {
+.page.rd[data-rd-theme="light"] .rd-av-logo {
   filter: invert(1) brightness(0.45);
 }
 .rd-av-tag {
@@ -1724,7 +1687,7 @@ body,
   border-radius: 999px;
   /* A plate, not a bare label: the rail floats over the canvas field and over
      the photo bands, where ink straight on the image would not clear 3:1 on the
-     light and sepia surfaces. The tint is the surface's own paper, so on plain
+     light surface. The tint is the surface's own paper, so on plain
      text it reads as nothing at all. */
   background: color-mix(in oklab, var(--rd-paper) 74%, transparent);
   backdrop-filter: blur(10px);
@@ -1929,9 +1892,12 @@ body,
 .page.rd .rd-ach-place { white-space: nowrap; }
 .page.rd .rd-ach-arrow { align-self: center; margin-top: 0; }
 
+/* The sign-off is a column, so a percentage flex-basis here is a height. The
+   mark grows into whatever the tag line, links and freshness stamp leave
+   instead of claiming a full-height share of them. */
 .page.rd .rd-foot-mark {
   grid-column: 1 / -1;
-  flex: 1 0 100%;
+  flex: 1 1 auto;
   width: 100%;
 }
 
@@ -2142,12 +2108,14 @@ body,
 .page.rd .rd-contact-links a { border-color: rgba(244, 242, 236, 0.28); }
 
 /* Scroll-masked signature swap: the older full name resolves into the shy* mark. */
-.page.rd .rd-foot-mark { position: relative; display: grid; }
+/* The mark fills the sign-off, so its single row has to sit in the middle of
+   that box instead of at its top with the bottom half left empty. */
+.page.rd .rd-foot-mark { position: relative; display: grid; align-content: center; }
 .page.rd .rd-foot-mark-old,
 .page.rd .rd-foot-mark-next { grid-area: 1 / 1; width: 100%; line-height: 0.84; }
-.page.rd .rd-foot-mark-old { color: #f4f2ec; clip-path: inset(0 0 0 0); }
+.page.rd .rd-foot-mark-old { color: #f4f2ec; opacity: 1; }
 .page.rd .rd-foot-mark-old > span { color: #e56537; }
-.page.rd .rd-foot-mark-next { color: #f4f2ec; clip-path: inset(100% 0 0 0); }
+.page.rd .rd-foot-mark-next { color: #f4f2ec; opacity: 0; }
 
 @media (max-width: 48rem) {
   .page.rd #verified .rd-verified { grid-template-columns: minmax(0, 1fr); }

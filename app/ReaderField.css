@@ -42,9 +42,6 @@
 .page.rd[data-rd-theme="dark"] {
   --rd-field-alpha: 0.92;
 }
-.page.rd[data-rd-theme="sepia"] {
-  --rd-field-alpha: 0.5;
-}
 .page.rd[data-rd-theme="light"] {
   --rd-field-alpha: 0.46;
 }
@@ -185,9 +182,6 @@
 @media (max-width: 48rem) {
   .page.rd {
     --rd-field-alpha: 0.78;
-  }
-  .page.rd[data-rd-theme="sepia"] {
-    --rd-field-alpha: 0.44;
   }
   .page.rd[data-rd-theme="light"] {
     --rd-field-alpha: 0.4;
