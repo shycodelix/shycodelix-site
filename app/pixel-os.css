@@ -2980,3 +2980,57 @@ html.has-cursor .px-cursor { display: none !important; }
   border-radius: 0.35rem; background: #070b12; border: 1px solid #1b2434;
   font-size: 0.6rem; color: #9fb0c8;
 }
+
+/* ---------- the command palette (Cmd/Ctrl + K) ---------- */
+/* A layer, not a window: no taskbar entry, no title bar, and it leaves the desk
+   exactly as it found it. The dim is heavy because the palette is the only thing
+   on screen that should be read. */
+.cmdk {
+  position: fixed; inset: 0; z-index: 900;
+  display: grid; align-content: start; justify-items: center;
+  padding: clamp(2.5rem, 12vh, 8rem) 1rem 1rem;
+  background: rgba(4, 5, 9, 0.72);
+  backdrop-filter: blur(3px);
+}
+.cmdk-box {
+  width: min(38rem, 100%);
+  display: grid; gap: 0;
+  background: #0c0d13;
+  border: 1px solid rgba(207, 214, 228, 0.35);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.9);
+}
+.cmdk-field { display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0.85rem; border-bottom: 1px solid #262a36; }
+.cmdk-glyph { color: #ffd76a; font-family: var(--font-pixel), monospace; font-size: 0.95rem; }
+.cmdk-field input {
+  flex: 1 1 auto; min-width: 0;
+  font-family: var(--font-pixel), monospace; font-size: 0.9rem; letter-spacing: 0.02em;
+  color: #f4f7ff; background: transparent; border: 0; outline: none; padding: 0.15rem 0;
+}
+.cmdk-field input::placeholder { color: #7d879c; }
+.cmdk-kbd, .cmdk-foot kbd {
+  font-family: var(--font-micro), monospace; font-size: 0.6rem; letter-spacing: 0.08em;
+  color: #cfd6e4; background: #161a24; border: 1px solid #2c3242;
+  padding: 0.1rem 0.3rem; border-radius: 0.2rem;
+}
+.cmdk-results { list-style: none; margin: 0; padding: 0.25rem; max-height: min(24rem, 52vh); overflow: auto; }
+.cmdk-results li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem;
+  padding: 0.42rem 0.55rem; cursor: pointer;
+  font-family: var(--font-pixel), monospace; font-size: 0.78rem; color: #e6ecf8;
+  border-left: 2px solid transparent;
+}
+.cmdk-results li[data-active="true"] { background: #ffd76a; color: #14120f; border-left-color: #fffdf7; }
+.cmdk-results li[data-active="true"] .cmdk-meta em,
+.cmdk-results li[data-active="true"] .cmdk-meta span { color: #3a2f14; }
+.cmdk-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-meta { display: flex; gap: 0.45rem; flex: none; font-family: var(--font-micro), monospace; font-size: 0.6rem; letter-spacing: 0.06em; }
+.cmdk-meta em { font-style: normal; color: #9fb0c8; text-transform: uppercase; }
+.cmdk-meta span { color: #6f7b91; }
+.cmdk-empty { color: #9fb0c8; cursor: default; font-family: var(--font-micro), monospace; font-size: 0.7rem; }
+.cmdk-foot {
+  display: flex; gap: 1rem; margin: 0; padding: 0.45rem 0.85rem;
+  border-top: 1px solid #262a36; color: #8b95a8;
+  font-family: var(--font-micro), monospace; font-size: 0.62rem; letter-spacing: 0.05em;
+}
+.cmdk-foot span { display: inline-flex; align-items: center; gap: 0.25rem; }
+@media (max-width: 48rem) { .cmdk { padding-top: 12vh; } .cmdk-foot span:nth-child(2) { display: none; } }

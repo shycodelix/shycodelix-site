@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import CommandPalette from "./CommandPalette";
 import Sprite from "./Sprite";
 import Wallpaper from "./Wallpaper";
 import Wordmark from "./Wordmark";
@@ -146,6 +148,13 @@ const OP_PANEL = {
 // are opened from inside their own folder, so the desktop says at a glance which
 // one is for working in.
 const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "freemilk", "tools", "games", "memes", "photos", "avante", "links"];
+
+// The palette's groups, named here rather than discovered: GAMES and TOOLS are
+// lazy chunks, and a command palette that waited for a folder to load before it
+// could list the folder would be a palette you cannot use to open it.
+const GAME_IDS = ["snake", "nightrun", "breakout", "tetris", "mines", "grass", "skullmug", "winamp", "scores", "achievements"];
+const TOOL_IDS = ["tooljson", "toolimage", "tooltext", "toolgen", "toolcolor", "tooldata", "tooldev", "toolmoney", "godmode"];
+const AVANTE_IDS = ["arena", "clash", "studio", "wmmtd"];
 const START_ONLY = ["work", "wins", "setup", "specs", "readme", "term", "notepad", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
@@ -361,6 +370,10 @@ export default function Desktop() {
   // Two overlays, not windows: the boss key and a screen saver cover the desk.
   const [boss, setBoss] = useState(false);
   const [saver, setSaver] = useState(null);
+  // The command palette is a layer over the desk, not a window: it owns no
+  // taskbar entry and closes back to wherever the visitor was.
+  const [palette, setPalette] = useState(false);
+  const router = useRouter();
   // The bin's entries: a closed window (undoable by reopening it) and a run the
   // ceiling or the visitor stopped (undoable by landing back on the tool). A
   // task's work is not kept — the engine's buffers are gone — but the place it
@@ -494,6 +507,34 @@ export default function Desktop() {
       return [...ws, { id, handoff, z: zi, hid: false, min: false, out: false, max: false, snap: null, x, y }];
     });
   }, [beep]);
+
+  // The command surface: every window the desk knows, then the routes that are
+  // scenes rather than windows. `DEFS` is the source of truth; this adds grouping
+  // and destinations, not a second registry of windows to keep in step.
+  const paletteItems = useMemo(() => {
+    const items = [];
+    const add = (id, group, hint) => {
+      const def = DEFS[id];
+      if (!def) return;
+      items.push({ key: id, group, label: def.title, hint, run: () => open(id) });
+    };
+    for (const id of ["tools", "games", "memes", "photos"]) add(id, "Folder", "folder");
+    for (const id of AVANTE_IDS) add(id, "Avante scene", "engine");
+    for (const id of GAME_IDS) add(id, "Game", "window");
+    for (const id of TOOL_IDS) add(id, "Tool", "window");
+    for (const id of ICON_IDS) add(id, "Window", "window");
+    for (const id of START_ONLY) add(id, "System", "window");
+    items.push({ key: "scene-room", group: "District", label: "Creator room · walk the district", hint: "?mode=room", run: () => router.push("/os/?mode=room") });
+    items.push({ key: "scene-reader", group: "Site", label: "Reader mode", hint: "/", run: () => router.push("/") });
+    items.push({ key: "scene-avante", group: "Avante", label: "Avante Engine case study", hint: "/work/avante", run: () => router.push("/work/avante/") });
+    // An id can appear in more than one list; the palette should show it once.
+    const seen = new Set();
+    return items.filter((item) => {
+      if (seen.has(item.key)) return false;
+      seen.add(item.key);
+      return true;
+    });
+  }, [open, router]);
 
   // A link into the folder is a request, and it wins over the layout that was
   // saved: `?win=tools&tool=raster` opens TOOLS/ on that panel. A link can also
@@ -789,6 +830,14 @@ export default function Desktop() {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "escape") {
         e.preventDefault();
         open("tasks");
+        return;
+      }
+      // Cmd/Ctrl+K, from anywhere including inside an input. It toggles, so the
+      // same chord that opened the palette closes it, and Escape is still the
+      // one a visitor reaches for first.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((value) => !value);
         return;
       }
       if (e.key === "Escape") {
@@ -1343,6 +1392,17 @@ export default function Desktop() {
           </button>
         </div>
       </footer>
+
+      <CommandPalette
+        open={palette}
+        label="Desktop"
+        entries={paletteItems}
+        onClose={() => setPalette(false)}
+        onPick={(entry) => {
+          beep(720);
+          entry.run();
+        }}
+      />
 
       <PixelCursor />
       {/* Minimised, the chat window leaves a door to itself in the corner the
