@@ -304,24 +304,30 @@ try {
   assert.ok(video.audioTracks > 0, "the video fixture includes audio so mute can be verified");
   const source = Buffer.from(video.base64, "base64");
   const infoId = Buffer.from([0x15, 0x49, 0xa9, 0x66]);
-  const infoAt = source.indexOf(infoId);
-  assert.ok(infoAt >= 0, "the WebM fixture has an Info element");
-  const sizeAt = infoAt + infoId.length;
-  const infoSize = source[sizeAt] & 0x7f;
-  assert.ok((source[sizeAt] & 0x80) && infoSize + 11 < 0x7f, "the fixture Info size fits a one-byte EBML size");
-  const infoEnd = sizeAt + 1 + infoSize;
   const segmentAt = source.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]));
   assert.ok(segmentAt >= 0, "the WebM fixture has a Segment element");
   const segmentSizeAt = segmentAt + 4;
   assert.equal(source[segmentSizeAt], 0x01, "the fixture Segment uses an eight-byte size");
   assert.ok(source.subarray(segmentSizeAt + 1, segmentSizeAt + 8).every((byte) => byte === 0xff), "the fixture Segment size is unknown");
+  const segmentPayloadAt = segmentSizeAt + 8;
+  const infoAt = source.indexOf(infoId, segmentPayloadAt);
   const duration = Buffer.alloc(11);
   duration.set([0x44, 0x89, 0x88]);
   duration.writeDoubleBE(1000, 3); // one second at WebM's default 1 ms timecode scale
+  let fixture;
+  if (infoAt >= segmentPayloadAt) {
+    const sizeAt = infoAt + infoId.length;
+    const infoSize = source[sizeAt] & 0x7f;
+    assert.ok((source[sizeAt] & 0x80) && infoSize + duration.length < 0x7f, "the fixture Info size fits a one-byte EBML size");
+    const infoEnd = sizeAt + 1 + infoSize;
+    fixture = Buffer.concat([source.subarray(0, infoEnd), duration, source.subarray(infoEnd)]);
+    fixture[sizeAt] = 0x80 | (infoSize + duration.length);
+  } else {
+    const info = Buffer.concat([infoId, Buffer.from([0x80 | duration.length]), duration]);
+    fixture = Buffer.concat([source.subarray(0, segmentPayloadAt), info, source.subarray(segmentPayloadAt)]);
+  }
   // `clip` above is the divider's clip-path reading; this is the video fixture
   // itself, so it keeps a name of its own.
-  const fixture = Buffer.concat([source.subarray(0, infoEnd), duration, source.subarray(infoEnd)]);
-  fixture[sizeAt] = 0x80 | (infoSize + duration.length);
   await tools.locator('.tools-smart input[type="file"]').setInputFiles({
     name: "test-clip.webm",
     mimeType: video.type,

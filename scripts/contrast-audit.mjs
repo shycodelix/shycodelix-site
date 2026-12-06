@@ -93,17 +93,14 @@ if (OPEN_DETAILS) {
   }
 }
 
-// Lenis owns the reader's scroll position. Wait for its handle, jump each
-// viewport immediately, and verify the browser reached it before measuring.
-if (!DESK && !ROOM) {
-  await page.waitForFunction(() => typeof window.__rdScrollTo === "function", undefined, { timeout: 15000 });
-}
+// The sweep samples static viewport states, not the reader's navigation motion.
+// Set the native scroll position directly so Lenis' animation clock cannot leave
+// the audit between positions while the contrast collector is waiting.
 const scrollToAudit = async (requested) => {
   const target = await page.evaluate((top) => {
     const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
     const destination = Math.max(0, Math.min(max, top));
-    if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(destination, { immediate: true, force: true });
-    else window.scrollTo({ top: destination, left: 0, behavior: "instant" });
+    window.scrollTo({ top: destination, left: 0, behavior: "instant" });
     return destination;
   }, requested);
   await page.waitForFunction((top) => Math.abs(window.scrollY - top) < 2, target, { timeout: 5000 });

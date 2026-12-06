@@ -2336,7 +2336,7 @@ export default function RoomWalk() {
         </button>
         <button type="button" className="rw-jump" onClick={jump}>Jump</button>
         <button type="button" className="rw-crouch" aria-pressed={crouch} onClick={toggleCrouch}>Crouch</button>
-        <button type="button" className="rw-persona-btn" onClick={swapPersona} aria-label="Swap protagonist. F on a keyboard.">
+        <button type="button" className="rw-persona-btn" onClick={swapPersona} aria-label={`${PERSONAS[persona].name}, swap protagonist. F on a keyboard.`}>
           {PERSONAS[persona].name}
         </button>
         <button type="button" className="rw-camera" onClick={() => setPhotoMode(!photo)} aria-pressed={photo}>Cam</button>
