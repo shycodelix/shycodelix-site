@@ -1844,7 +1844,7 @@ html.has-cursor .px-cursor { display: none !important; }
   line-height: 1.5;
 }
 .tool-area {
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: var(--font-micro), ui-monospace, Menlo, monospace;
   resize: vertical;
 }
 .tool-area:focus-visible,
@@ -1929,7 +1929,7 @@ html.has-cursor .px-cursor { display: none !important; }
   list-style: none;
   border: 2px solid var(--px-line);
   background: #fbf7ea;
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: var(--font-micro), ui-monospace, Menlo, monospace;
   font-size: calc(0.8rem * var(--px-type));
   line-height: 1.5;
 }
@@ -2000,7 +2000,7 @@ html.has-cursor .px-cursor { display: none !important; }
   border: 2px solid var(--px-line);
   background: #fbf7ea;
   color: #16111f;
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: var(--font-micro), ui-monospace, Menlo, monospace;
   font-size: calc(0.78rem * var(--px-type));
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -2314,7 +2314,7 @@ html.has-cursor .px-cursor { display: none !important; }
 .wb-grid3 { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
 .wb-hidden { display: none; }
 .wb-note { margin: 0; font-size: calc(0.78rem * var(--px-type)); line-height: 1.5; color: #454034; }
-.wb-area { min-height: 8rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.wb-area { min-height: 8rem; font-family: var(--font-micro), ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
 .wb-tall { min-height: 14rem; }
 .wb-preview { height: 3.2rem; border: 2px solid var(--px-ink); }
 .wb-band { padding: 0.9rem; border: 2px solid var(--px-ink); font-size: calc(0.9rem * var(--px-type)); font-weight: 700; }
@@ -2407,7 +2407,11 @@ html.has-cursor .px-cursor { display: none !important; }
 .wb-diff-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.3rem; align-items: start; }
 .wb-diff-pair .wb-diff-line { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 34rem) {
-  .wb-diff-pair { grid-template-columns: minmax(0, 1fr); }
+  /* The 8-bit rule above (`.desk[data-pixel="8bit"] .wb-diff-pair`) is more
+     specific than a bare `.wb-diff-pair`, so it kept two columns on a thumb no
+     matter what this query said. Both are listed here for that reason. */
+  .wb-diff-pair,
+  .desk[data-pixel="8bit"] .wb-diff-pair { grid-template-columns: minmax(0, 1fr); }
   .wb-diff-pair .wb-add { border-left: 3px solid #0d5427; }
   .wb-diff-pair .wb-del { border-left: 3px solid #7a1c12; }
 }
@@ -2416,7 +2420,7 @@ html.has-cursor .px-cursor { display: none !important; }
 .wb-table thead th { font-family: var(--font-micro), monospace; font-size: calc(0.7rem * var(--px-type)); letter-spacing: 0.04em; }
 .wb-table tbody th { white-space: nowrap; }
 .wb-diff { display: grid; gap: 1px; background: var(--px-line); border: 2px solid var(--px-ink); max-height: 18rem; overflow: auto; }
-.wb-diff-line { display: flex; gap: 0.5rem; margin: 0; padding: 0.15rem 0.4rem; background: #f4f1e4; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(0.74rem * var(--px-type)); white-space: pre-wrap; word-break: break-word; }
+.wb-diff-line { display: flex; gap: 0.5rem; margin: 0; padding: 0.15rem 0.4rem; background: #f4f1e4; font-family: var(--font-micro), ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(0.74rem * var(--px-type)); white-space: pre-wrap; word-break: break-word; }
 .wb-diff-line span { width: 1ch; color: #454034; }
 .wb-add { background: #dff0e2; color: #0d5427; }
 .wb-del { background: #f6e0dd; color: #7a1c12; }

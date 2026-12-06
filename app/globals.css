@@ -452,7 +452,7 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .study-motto { font-style: italic; color: #D2AE37; border-top: 1px solid rgba(210, 174, 55, 0.4); padding-top: 0.7rem; }
 
 /* terminal */
-.term { background: #0B0B10; color: #D7F7DE; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; line-height: 1.55; padding: 0.7rem; height: 17rem; overflow: auto; display: flex; flex-direction: column; }
+.term { background: #0B0B10; color: #D7F7DE; font-family: var(--font-micro), ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; line-height: 1.55; padding: 0.7rem; height: 17rem; overflow: auto; display: flex; flex-direction: column; }
 .term-line { white-space: pre-wrap; word-break: break-word; }
 .term-cmd { color: #7FD1FF; }
 .term-ok { color: #9BF7AE; }
