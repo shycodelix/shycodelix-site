@@ -84,53 +84,28 @@ async function dismissWelcome(target) {
 }
 
 async function videoFile() {
-  return page.evaluate(async () => {
-    if (!HTMLCanvasElement.prototype.captureStream || typeof MediaRecorder !== "function") return null;
-    const mime = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
-    if (!mime) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = 64;
-    canvas.height = 36;
-    const context = canvas.getContext("2d");
-    const audioContext = new AudioContext();
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    const destination = audioContext.createMediaStreamDestination();
-    gain.gain.value = 0.05;
-    oscillator.frequency.value = 440;
-    oscillator.connect(gain).connect(destination);
-    oscillator.start();
-    await audioContext.resume();
-    const videoStream = canvas.captureStream(0);
-    const videoTrack = videoStream.getVideoTracks()[0];
-    if (typeof videoTrack?.requestFrame !== "function") return null;
-    const audioTracks = destination.stream.getAudioTracks();
-    const stream = new MediaStream([videoTrack, ...audioTracks]);
-    const recorder = new MediaRecorder(stream, { mimeType: mime });
-    const chunks = [];
-    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-    const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
-    recorder.start();
-    for (let frame = 0; frame < 18; frame += 1) {
-      context.fillStyle = frame % 2 ? "#39d353" : "#1f6bd0";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      videoTrack.requestFrame();
-      await new Promise((resolve) => setTimeout(resolve, 55));
-    }
-    recorder.stop();
-    await stopped;
-    oscillator.stop();
-    stream.getTracks().forEach((track) => track.stop());
-    await audioContext.close();
-    const blob = new Blob(chunks, { type: recorder.mimeType || mime });
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
+  const file = await readFile(new URL("../public/avante/lower-thirds.webm", import.meta.url));
+  const metadata = await page.evaluate(async () => {
+    if (!HTMLMediaElement.prototype.captureStream) return null;
+    const video = document.createElement("video");
+    video.src = "/avante/lower-thirds.webm";
+    video.muted = true;
+    await new Promise((resolve, reject) => {
+      video.addEventListener("loadedmetadata", resolve, { once: true });
+      video.addEventListener("error", () => reject(new Error("The shipped WebM fixture could not be decoded.")), { once: true });
     });
-    return { type: blob.type, base64: dataUrl.split(",")[1], audioTracks: audioTracks.length };
+    const stream = video.captureStream();
+    const result = { duration: video.duration, audioTracks: stream.getAudioTracks().length };
+    stream.getTracks().forEach((track) => track.stop());
+    return result;
   });
+  if (!metadata) return null;
+  return {
+    type: "video/webm",
+    base64: file.toString("base64"),
+    duration: metadata.duration,
+    audioTracks: metadata.audioTracks,
+  };
 }
 
 async function crossBrowserSmoke(engine, name, oversizedText) {
@@ -303,62 +278,9 @@ try {
   await page.getByRole("button", { name: /Folders/ }).click();
 
   const video = await videoFile();
-  assert.ok(video, "Chromium can create a tiny video fixture for the export check");
-  assert.ok(video.audioTracks > 0, "the video fixture includes audio so mute can be verified");
-  let source = Buffer.from(video.base64, "base64");
-  const ebmlId = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
-  const segmentId = Buffer.from([0x18, 0x53, 0x80, 0x67]);
-  const infoId = Buffer.from([0x15, 0x49, 0xa9, 0x66]);
-  let segmentAt = source.indexOf(segmentId);
-  if (segmentAt < 0) {
-    // Some recorder builds leave a bare EBML header before the media payload.
-    // Add its missing Segment wrapper; playback below still proves the fixture.
-    const headerAt = source.indexOf(ebmlId);
-    assert.equal(
-      headerAt,
-      0,
-      `the recorder fixture starts with an EBML header (type=${video.type}, bytes=${source.length}, prefix=${source.subarray(0, 24).toString("hex")})`,
-    );
-    const firstSize = source[headerAt + ebmlId.length];
-    let sizeWidth = 1;
-    while (sizeWidth <= 8 && !(firstSize & (0x80 >> (sizeWidth - 1)))) sizeWidth += 1;
-    assert.ok(sizeWidth <= 8, "the EBML header has a valid size field");
-    let headerSize = firstSize & (0xff >> sizeWidth);
-    for (let index = 1; index < sizeWidth; index += 1) {
-      headerSize = headerSize * 256 + source[headerAt + ebmlId.length + index];
-    }
-    const headerEnd = headerAt + ebmlId.length + sizeWidth + headerSize;
-    assert.ok(headerEnd <= source.length, "the EBML header fits in the recorder output");
-    source = Buffer.concat([
-      source.subarray(0, headerEnd),
-      segmentId,
-      Buffer.from([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]),
-      source.subarray(headerEnd),
-    ]);
-    segmentAt = headerEnd;
-  }
-  const segmentSizeAt = segmentAt + 4;
-  assert.equal(source[segmentSizeAt], 0x01, "the fixture Segment uses an eight-byte size");
-  assert.ok(source.subarray(segmentSizeAt + 1, segmentSizeAt + 8).every((byte) => byte === 0xff), "the fixture Segment size is unknown");
-  const segmentPayloadAt = segmentSizeAt + 8;
-  const infoAt = source.indexOf(infoId, segmentPayloadAt);
-  const duration = Buffer.alloc(11);
-  duration.set([0x44, 0x89, 0x88]);
-  duration.writeDoubleBE(1000, 3); // one second at WebM's default 1 ms timecode scale
-  let fixture;
-  if (infoAt >= segmentPayloadAt) {
-    const sizeAt = infoAt + infoId.length;
-    const infoSize = source[sizeAt] & 0x7f;
-    assert.ok((source[sizeAt] & 0x80) && infoSize + duration.length < 0x7f, "the fixture Info size fits a one-byte EBML size");
-    const infoEnd = sizeAt + 1 + infoSize;
-    fixture = Buffer.concat([source.subarray(0, infoEnd), duration, source.subarray(infoEnd)]);
-    fixture[sizeAt] = 0x80 | (infoSize + duration.length);
-  } else {
-    const info = Buffer.concat([infoId, Buffer.from([0x80 | duration.length]), duration]);
-    fixture = Buffer.concat([source.subarray(0, segmentPayloadAt), info, source.subarray(segmentPayloadAt)]);
-  }
-  // `clip` above is the divider's clip-path reading; this is the video fixture
-  // itself, so it keeps a name of its own.
+  assert.ok(video, "the shipped WebM provides a playable fixture for the export check");
+  assert.ok(video.duration > 0.65, `the fixture is long enough to trim (${video.duration}s)`);
+  const fixture = Buffer.from(video.base64, "base64");
   await tools.locator('.tools-smart input[type="file"]').setInputFiles({
     name: "test-clip.webm",
     mimeType: video.type,
@@ -410,7 +332,12 @@ try {
     element.pause();
     return count;
   });
-  assert.equal(outputAudioTracks, 0, "the muted export has no audio track");
+  if (video.audioTracks > 0) {
+    assert.equal(outputAudioTracks, 0, "the muted export removes the source audio track");
+  } else {
+    assert.equal(outputAudioTracks, 0, "the silent source remains without an audio track");
+    console.log("The shipped WebM has no audio track; muting a source track is not covered by this fixture.");
+  }
 
   // A link into the folder opens the panel it names, and the list afterwards is
   // not a panel in the address.

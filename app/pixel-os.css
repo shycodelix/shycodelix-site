@@ -9,6 +9,8 @@
 
 .desk[data-pixel="8bit"] {
   --px-ink: #120b1e;
+  --px-bar: #123564;
+  --px-bar-light: #1b4c7f;
   --px-face: #efe9d8;
   --px-face-2: #fbf7ea;
   --px-line: #2a2140;
@@ -48,9 +50,8 @@
   margin: 0;
   border-radius: 0;
   padding: 0.3rem 0.35rem;
-  background:
-    repeating-linear-gradient(90deg, #1f6bd0 0 4px, #4a93e8 4px 8px),
-    linear-gradient(#4a93e8, #0a46a8);
+  background: repeating-linear-gradient(90deg, var(--px-bar) 0 4px, var(--px-bar-light) 4px 8px);
+  background-color: var(--px-bar);
   border-bottom: 2px solid var(--px-ink);
   text-shadow: none;
   cursor: grab;
@@ -133,13 +134,15 @@
 /* ---------- Taskbar, Start menu, tray ---------- */
 .desk[data-pixel="8bit"] .task {
   border-top: 3px solid var(--px-ink);
-  background:
-    repeating-linear-gradient(90deg, #1a63c4 0 6px, #2c7bd8 6px 12px);
+  background: repeating-linear-gradient(90deg, var(--px-bar) 0 6px, var(--px-bar-light) 6px 12px);
+  background-color: var(--px-bar);
 }
 .desk[data-pixel="8bit"] .startbtn {
   border: 2px solid var(--px-ink);
   border-radius: 0;
-  background: repeating-linear-gradient(0deg, #59c059 0 4px, #2f8b2f 4px 8px);
+  background: repeating-linear-gradient(0deg, #1f6529 0 4px, #267832 4px 8px);
+  background-color: #1f6529;
+  color: #fff;
   box-shadow: 2px 2px 0 var(--px-ink), inset 0 2px 0 rgba(255, 255, 255, 0.45);
   font-family: var(--font-pixel), monospace;
   font-size: 0.55rem;
@@ -152,7 +155,14 @@
 .desk[data-pixel="8bit"] .tabs button {
   border: 2px solid rgba(18, 11, 30, 0.55);
   border-radius: 0;
+  background: var(--px-face);
+  color: var(--px-ink);
+  text-shadow: none;
   font-family: var(--font-micro), monospace;
+}
+.desk[data-pixel="8bit"] .tabs button[aria-current="true"] {
+  background: var(--px-amber);
+  color: var(--px-ink);
 }
 .desk[data-pixel="8bit"] .tray {
   border: 2px solid rgba(18, 11, 30, 0.45);
@@ -160,6 +170,7 @@
   max-width: 58vw;
   flex-wrap: wrap;
   row-gap: 4px;
+  background-color: var(--px-bar);
 }
 .desk[data-pixel="8bit"] .tray a,
 .desk[data-pixel="8bit"] .tray button,
@@ -1041,7 +1052,28 @@ html.has-cursor .px-cursor { display: none !important; }
   line-height: 1.35;
   text-shadow: 0 1px 0 rgba(4, 10, 30, 0.9), 0 0 3px rgba(4, 10, 30, 0.55);
 }
-.desk[data-pixel="8bit"] .brand { font-size: calc(0.62rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .brand {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.3rem;
+  background-color: var(--px-bar);
+  color: #fff;
+  text-shadow: none;
+  font-size: calc(0.62rem * var(--px-type));
+}
+.desk[data-pixel="8bit"] .topbar a {
+  background: linear-gradient(var(--px-bar-light), var(--px-bar));
+  background-color: var(--px-bar);
+  color: #fff;
+}
+.desk[data-pixel="8bit"] .ico span {
+  width: fit-content;
+  max-width: 100%;
+  justify-self: center;
+  padding: 0.1em 0.25em;
+  background-color: rgba(18, 11, 30, 0.92);
+  border: 1px solid var(--px-face);
+}
 
 /* ---------- Taskbar ---------- */
 .desk[data-pixel="8bit"] .startbtn {
