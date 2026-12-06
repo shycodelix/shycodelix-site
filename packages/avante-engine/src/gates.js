@@ -57,8 +57,8 @@ export const TRIAL_SEEDS = 6;
 
 const CLOCK_CEILING = 3600;
 
-/** How many finished times a seed keeps, newest first. */
-export const TRIAL_TIMES = 3;
+/** How many finished times a seed keeps. A board of the fastest, not a log. */
+export const TRIAL_TIMES = 5;
 
 /** A fresh run on one seed: no hoops, a clock at zero, no best time yet. */
 export function createTrial(seed = "") {
@@ -79,10 +79,11 @@ export function sanitizeTrial(value, seed = "") {
   const best = Number.isFinite(run.best) && run.best > 0 ? Math.min(CLOCK_CEILING, run.best) : null;
   const runs = Number.isFinite(run.runs) ? Math.min(9999, Math.max(0, Math.trunc(run.runs))) : 0;
   const times = Array.isArray(run.times)
-    ? run.times
+    ? [...new Set(run.times
       .filter((time) => Number.isFinite(time) && time > 0)
+      .map((time) => Math.round(Math.min(CLOCK_CEILING, time) * 100) / 100))]
+      .sort((a, b) => a - b)
       .slice(0, TRIAL_TIMES)
-      .map((time) => Math.round(Math.min(CLOCK_CEILING, time) * 100) / 100)
     : [];
   return {
     seed: key.slice(0, 24),
@@ -136,8 +137,9 @@ export function finishTrial(trial) {
     elapsed: 0,
     best,
     runs: run.runs + 1,
-    // Newest first: the board is what you did recently, not a lifetime log.
-    times: [run.elapsed, ...run.times].slice(0, TRIAL_TIMES),
+    // Fastest first: the board is your five best laps on this seed. A slower
+    // finish still counts as a run, but it does not push a faster one out.
+    times: [...new Set([run.elapsed, ...run.times])].sort((a, b) => a - b).slice(0, TRIAL_TIMES),
   };
 }
 

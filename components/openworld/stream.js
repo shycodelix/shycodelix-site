@@ -56,22 +56,40 @@ export const RING_CACHE_QUANTUM = 4;
 
 const RING_CACHE = new Map();
 
+/** Hits, misses and evictions since the last seed change. A cache nobody can
+ *  measure is a cache nobody can trust, so the room reports these under
+ *  `?debug=1`. */
+const RING_STATS = { hits: 0, misses: 0, evictions: 0 };
+
+/** The cache's counters, plus its current size, for the debug snapshot. */
+export function ringStats() {
+  return { ...RING_STATS, size: RING_CACHE.size, cap: RING_CACHE_SIZE };
+}
+
 /** The ring for a place, remembered by seed, cell and radius (LRU). */
 export function ringFor(seed, x, z, radius = STREAM_RADIUS) {
   const key = `${seed}:${Math.round(x / RING_CACHE_QUANTUM)}:${Math.round(z / RING_CACHE_QUANTUM)}:${radius}`;
   const hit = RING_CACHE.get(key);
   if (hit) {
+    RING_STATS.hits += 1;
     RING_CACHE.delete(key);
     RING_CACHE.set(key, hit);
     return hit;
   }
+  RING_STATS.misses += 1;
   const ring = streamRing(seed, x, z, radius);
   RING_CACHE.set(key, ring);
-  while (RING_CACHE.size > RING_CACHE_SIZE) RING_CACHE.delete(RING_CACHE.keys().next().value);
+  while (RING_CACHE.size > RING_CACHE_SIZE) {
+    RING_CACHE.delete(RING_CACHE.keys().next().value);
+    RING_STATS.evictions += 1;
+  }
   return ring;
 }
 
 /** Forget every remembered ring; a new seed starts a new district. */
 export function clearRingCache() {
   RING_CACHE.clear();
+  RING_STATS.hits = 0;
+  RING_STATS.misses = 0;
+  RING_STATS.evictions = 0;
 }

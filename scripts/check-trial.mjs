@@ -10,7 +10,7 @@
 
 import assert from "node:assert/strict";
 import { DEFAULT_SAVE, SaveSchema, readWorldSave, sanitizeSave, writeWorldSave } from "../lib/openworld/save.js";
-import { GATES, TRIAL_SEEDS, createTrial, finishTrial, trialFor, withTrial } from "../packages/avante-engine/src/gates.js";
+import { GATES, TRIAL_SEEDS, TRIAL_TIMES, createTrial, finishTrial, sanitizeTrial, trialFor, withTrial } from "../packages/avante-engine/src/gates.js";
 
 function memoryStore() {
   const map = new Map();
@@ -44,6 +44,20 @@ const final = readWorldSave(store);
 assert.equal(Object.keys(final.trials).length, TRIAL_SEEDS, "the cap is exactly the kept seeds");
 assert.equal(Object.hasOwn(final.trials, seeds[0]), false, "the oldest seed was evicted");
 assert.equal(Object.hasOwn(final.trials, seeds.at(-1)), true, "the newest seed is kept");
+
+// The board is the fastest times on the seed, fastest first, and a slower lap
+// never displaces a faster one.
+const board = finishTrial({
+  ...createTrial("neon"),
+  elapsed: 31,
+  best: 30,
+  times: [72, 68, 55, 41, 33, 32],
+});
+assert.deepEqual(board.times.filter((time) => time !== 31).slice(0, 4), [32, 33, 41, 55], "a new lap slots into the board in order");
+assert.equal(board.times.length, TRIAL_TIMES, "the board keeps exactly its cap");
+assert.equal(board.times[0], 31, "the fastest lap leads the board");
+assert.deepEqual(sanitizeTrial({ times: [50, 50, 40, 61] }).times, [40, 50, 61], "duplicate and slow laps are trimmed");
+assert.equal(sanitizeTrial({ times: [10, 20, 30, 40, 50, 60, 70] }).times.length, TRIAL_TIMES, "a hand-edited board is capped");
 
 // A hand-written v1 save opens as v2 and keeps the hoops it had.
 const legacy = sanitizeSave({ version: 1, cash: 900, seed: "neon", gates: [GATES[0].id] });

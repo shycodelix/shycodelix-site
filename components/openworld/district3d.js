@@ -343,8 +343,10 @@ export function createDistrictKit(THREE) {
     }
     // Distant flora is silhouette, not detail: keep the nearest palms so the
     // two instanced passes stay bounded however wide the streamed ring gets.
-    palms.sort((a, b) => Math.hypot(a.x - center.x, a.z - center.z) - Math.hypot(b.x - center.x, b.z - center.z));
-    if (palms.length > palmCap) palms.length = palmCap;
+    if (palms.length > palmCap) {
+      palms.sort((a, b) => Math.hypot(a.x - center.x, a.z - center.z) - Math.hypot(b.x - center.x, b.z - center.z));
+      palms.length = palmCap;
+    }
 
     const trunkGeometry = new THREE.CylinderGeometry(0.07, 0.11, 2.4, 5);
     const crownGeometry = new THREE.ConeGeometry(0.72, 0.5, 5);

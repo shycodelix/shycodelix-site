@@ -46,7 +46,8 @@ const breadcrumb = {
       step: [
         { "@type": "HowToStep", name: "Get in the coupe", text: "Walk from the penthouse studio through the east doorway to the boulevard and press E at the Midnight Coupe." },
         { "@type": "HowToStep", name: "Clear the hoops", text: "Drive through the west, mid and east hoops on the boulevard. Each one turns mint as it counts." },
-        { "@type": "HowToStep", name: "Beat the clock", text: "The HUD runs a stopwatch while you are in the coupe. Finishing banks the time and keeps the best on that seed." },
+                  { "@type": "HowToStep", name: "Beat the clock", text: "The HUD runs a stopwatch while you are in the coupe. Finishing banks the time and keeps the five fastest laps and the best on that seed." },
+          { "@type": "HowToStep", name: "Try again", text: "Pause, open Settings, then World & Contracts and press Restart the time trial. The lane is clean and the clock is at zero; the best time stays." },
       ],
     },
     {

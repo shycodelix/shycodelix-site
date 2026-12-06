@@ -324,4 +324,19 @@ Hold `w`/`s`/`a`/`d` in bursts and re-read between bursts: the sim steps 0.2 s
 per frame at that rate, so a 3 s hold is roughly six steps. The doorway from the
 studio is at map columns 4–7, the coupe sits at (8.4, 9.3) and the hoops are at
 x 4.6 / 10.2 / 14.0 on z 9.6. `?contract=trial` selects the run without playing
-to it; `?stream=28` shrinks the streamed ring for a frame-budget review.
+to it; `?stream=28` shrinks the streamed ring for a frame-budget review, and the
+same snapshot carries `stream:{hits,misses,evictions,size,cap}` so the ring
+cache's LRU can be measured rather than assumed.
+
+The trial HUD shows the clock as text with a pace bar under it: the bar is how
+much of the seed's best time the run has spent, drawn with `transform` so it
+never touches layout. The stored board is the five fastest laps on the seed,
+fastest first; a slower finish counts as a run but does not displace a faster
+lap. Pause → Settings → *World & Contracts* holds the restart action and the
+best time, and neither the hoops you cleared nor the clock you were holding is
+lost on reload.
+
+One rule this page learned the hard way: a `useCallback` dependency array is
+evaluated during render, so it must never name a `const` declared further down
+the component. Doing so throws `Cannot access '…' before initialization` at
+mount, and the route's error boundary is all a visitor sees.

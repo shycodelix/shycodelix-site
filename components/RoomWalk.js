@@ -10,6 +10,7 @@ import PauseMenu from "./openworld/PauseMenu";
 import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "../lib/openworld/settings";
 import { MISSIONS, advanceMissions, createMissions, missionAt, sanitizeMissions } from "../lib/openworld/missions";
 import { createRenderer } from "./openworld/render3d";
+import { ringStats } from "./openworld/stream";
 import { lookGain } from "../packages/avante-engine/src/sensitivity.js";
 import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFpsFor } from "../packages/avante-engine/src/device.js";
 import { seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
@@ -553,6 +554,9 @@ export default function RoomWalk() {
           done: [...(state.contract?.done || [])],
         },
         paused: Boolean(state.paused),
+        // The ring cache's counters: a review of the streamed district can see
+        // whether the LRU is doing its job instead of guessing.
+        stream: ringStats(),
       };
     };
     return () => { delete window.__avante; };
@@ -936,8 +940,11 @@ export default function RoomWalk() {
           // A finished time trial banks its clock and clears the lane, in the
           // same write as the payout, so a reload never sees a paid trial with
           // its hoops still lit.
+          // The finishing clock, read before `finishTrial` clears it: the
+          // announcement is about this run, not the seed's fastest ever.
+          const runClock = state.trialSeconds;
           const finished = foldedContract.completed === "trial"
-            ? finishTrial({ ...state.trial, gates: state.gates, elapsed: state.trialSeconds })
+            ? finishTrial({ ...state.trial, gates: state.gates, elapsed: runClock })
             : null;
           const next = patchSaveRef.current({
             cash: saveRef.current.cash + (paid?.reward || 0),
@@ -957,7 +964,7 @@ export default function RoomWalk() {
           state.hype = Math.min(100, state.hype + 6);
           const best = finished?.best ? ` Best ${trialClock(finished.best)}.` : "";
           say(`${paid?.label || "Contract"} complete: +$${paid?.reward || 0} · +${paid?.rep || 0} rep.${best} Next: ${activeContract(foldedContract).label}.`);
-          if (finished?.best) setTrialAnnounce(`Time trial complete in ${trialClock(finished.times[0] || finished.best)}. Best on this seed ${trialClock(finished.best)}.`);
+          if (finished) setTrialAnnounce(`Time trial complete in ${trialClock(runClock)}. Best on this seed ${trialClock(finished.best ?? runClock)}.`);
           play("coin");
         } else {
           setContract(foldedContract);
@@ -2229,9 +2236,12 @@ export default function RoomWalk() {
               </p>
             )}
             {activeContract(contract).unit === "gates" && trialBest !== null && (
-              <span className="rw-trial-pace" aria-hidden="true">
-                <i style={{ width: `${trialPace}%` }} />
-              </span>
+              <>
+                <span className="rw-trial-pace" aria-hidden="true">
+                  <i style={{ transform: `scaleX(${trialPace / 100})` }} />
+                </span>
+                <span className="sr-only">{Math.round(trialPace)}% of the best time used</span>
+              </>
             )}
           </div>
 

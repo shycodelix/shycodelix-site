@@ -799,13 +799,13 @@ test("a time-trial run is a per-seed stopwatch the save can hold", () => {
   assert.deepEqual(finished.times, [41.25], "a finished run joins the board");
   const slower = finishTrial({ ...finished, elapsed: 50, gates: [GATES[0].id] });
   assert.equal(slower.best, 41.25, "a slower run keeps the best");
-  assert.deepEqual(slower.times, [50, 41.25], "newest first");
+  assert.deepEqual(slower.times, [41.25, 50], "the fastest lap leads the board");
   assert.equal(slower.runs, 2);
   assert.equal(finishTrial({ ...two, elapsed: 0, best: 41.25 }).best, 41.25, "a run with no clock does not count");
   assert.equal(finishTrial({ ...two, elapsed: 0, best: 41.25 }).runs, 0);
-  const board = [1, 2, 3, 4].reduce((run, time) => finishTrial({ ...run, gates: [GATES[0].id], elapsed: time, best: run.best, times: run.times, runs: run.runs }), createTrial("bayshore"));
-  assert.equal(board.times.length, 3, "the board keeps three times");
-  assert.deepEqual(board.times, [4, 3, 2]);
+  const board = [1, 2, 3, 4, 5, 6, 7].reduce((run, time) => finishTrial({ ...run, gates: [GATES[0].id], elapsed: time, best: run.best, times: run.times, runs: run.runs }), createTrial("bayshore"));
+  assert.equal(board.times.length, 5, "the board keeps five times");
+  assert.deepEqual(board.times, [1, 2, 3, 4, 5], "fastest first, slow laps left off");
 
   const junk = sanitizeTrial({ seed: "Neon", gates: [GATES[0].id, GATES[0].id, "nope"], elapsed: -3, best: "fast", runs: -9, times: [4, "x", -1, 9, 8, 7] }, "Neon");
   assert.deepEqual(junk.gates, [GATES[0].id]);
@@ -813,7 +813,7 @@ test("a time-trial run is a per-seed stopwatch the save can hold", () => {
   assert.equal(junk.best, null);
   assert.equal(junk.seed, "Neon");
   assert.equal(junk.runs, 0);
-  assert.deepEqual(junk.times, [4, 9, 8], "only positive numbers, three of them");
+  assert.deepEqual(junk.times, [4, 7, 8, 9], "only positive numbers, sorted, five kept");
 
   // The board's rule, over 500 random runs: a best never goes backwards and a
   // time is always positive.
@@ -826,7 +826,10 @@ test("a time-trial run is a per-seed stopwatch the save can hold", () => {
     propertyRun = finishTrial({ ...propertyRun, gates: [GATES[index % GATES.length].id], elapsed });
     if (elapsed > 0) propertyBest = propertyBest === null ? elapsed : Math.min(propertyBest, elapsed);
     assert.equal(propertyRun.best, propertyBest, `best moved the wrong way at run ${index}`);
-    assert.ok(propertyRun.times.length <= 3);
+    assert.ok(propertyRun.times.length <= 5, "the board never grows past its cap");
+    for (let index = 1; index < propertyRun.times.length; index += 1) {
+      assert.ok(propertyRun.times[index] >= propertyRun.times[index - 1], "the board stays fastest first");
+    }
     for (const time of propertyRun.times) assert.ok(time > 0, "a board time is positive");
   }
 
