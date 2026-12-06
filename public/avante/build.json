@@ -1,8 +1,12 @@
 {
-  "bytes": 63328,
+  "bytes": 63350,
   "budgetKb": 69,
-  "sha256": "9d2d3368e8535275989d76b69cbb6c33281cf32ad8ddd17e0104c98ba338f7bf",
-  "sources": "76c8c88bbf008bca",
+  "sha256": "9dab1bee16ce684c718c1342cbc6da932aecc78fb3f7dc785c796747531eae07",
+  "sources": "15df006a9fda0a9e",
+  "upstream": {
+    "repository": "shycodelix/avante",
+    "revision": "cf6c6874db3545cf351a89e9ece452bf74884b45"
+  },
   "files": 7,
   "exports": [
     "av_advance",
@@ -24,8 +28,8 @@
     "memory"
   ],
   "bindings": {
-    "bytes": 92515,
-    "sha256": "286cd6a575215c614236a6cb46a159a20062a8fb56e1cb0322a5208ab3dc6f24",
+    "bytes": 92537,
+    "sha256": "8f8bf0bde33e4cc3011871de8fa0b7f75d028e52d8a5027871f53739bdd6c7d2",
     "glueBytes": 12893,
     "imports": [
       "__wbg___wbindgen_throw_4c88d8bf264fd984",

@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
+const LOCK = "engine.lock.json";
 const SOURCES = [
   "crates/avante-engine/Cargo.toml",
   "crates/avante-engine/src/lib.rs",
@@ -41,6 +42,7 @@ const stamp = {
   budgetKb: Math.ceil((wasm.length / 1024) * 1.1),
   sha256: createHash("sha256").update(wasm).digest("hex"),
   sources: sources.digest("hex").slice(0, 16),
+  upstream: JSON.parse(readFileSync(LOCK, "utf8")),
   files: SOURCES.length,
   exports,
 };

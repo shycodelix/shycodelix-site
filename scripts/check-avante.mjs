@@ -12,6 +12,7 @@ import { readFileSync, statSync } from "node:fs";
 
 const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
+const LOCK = "engine.lock.json";
 const BIND_WASM = "public/avante/pkg/avante_engine_bg.wasm";
 const BIND_GLUE = "public/avante/pkg/avante_engine.js";
 const SDK = "packages/avante-engine/src/engine.js";
@@ -76,6 +77,16 @@ for (const name of ABI) {
 }
 if (!exports.includes("memory")) note("ABI export missing: memory");
 
+let lock = null;
+try {
+  lock = JSON.parse(readFileSync(LOCK, "utf8"));
+  if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revision)) {
+    note(`${LOCK} must name shycodelix/avante and pin a full commit SHA`);
+  }
+} catch {
+  note(`${LOCK} is missing or not JSON`);
+}
+
 let stamp = null;
 try {
   stamp = JSON.parse(readFileSync(STAMP, "utf8"));
@@ -84,6 +95,9 @@ try {
 }
 
 if (stamp) {
+  if (lock && (stamp.upstream?.repository !== lock.repository || stamp.upstream?.revision !== lock.revision)) {
+    note(`${STAMP} upstream pin does not match ${LOCK} — run scripts/build-avante.sh`);
+  }
   const bytes = statSync(WASM).size;
   if (stamp.bytes !== bytes) note(`${STAMP} says ${stamp.bytes} bytes, the module is ${bytes}`);
   const digest = createHash("sha256").update(wasm).digest("hex");

@@ -871,3 +871,13 @@ test("the trial advances on gates, not airtime", () => {
   // A hoop count that goes backwards never rewinds a contract.
   assert.equal(advanceContract({ index: 0, progress: 2, done: [] }, { gates: 1 }).progress, 2);
 });
+
+test("Avante advance reports fixed steps so HUD clocks need no state snapshots", async () => {
+  const { createEngine } = await import("../packages/avante-engine/src/engine.js");
+  const engine = await createEngine({ seed: 0x1a3e, tier: "performance" });
+  let ticks = 0;
+  for (let frame = 0; frame < 60; frame += 1) ticks += engine.advance(1 / 60, {});
+  assert.ok(ticks > 0);
+  assert.equal(ticks, engine.state().ticks);
+  engine.dispose();
+});
