@@ -318,12 +318,12 @@ try {
   const duration = Buffer.alloc(11);
   duration.set([0x44, 0x89, 0x88]);
   duration.writeDoubleBE(1000, 3); // one second at WebM's default 1 ms timecode scale
-  const clip = Buffer.concat([source.subarray(0, infoEnd), duration, source.subarray(infoEnd)]);
-  clip[sizeAt] = 0x80 | (infoSize + duration.length);
+  const timedClip = Buffer.concat([source.subarray(0, infoEnd), duration, source.subarray(infoEnd)]);
+  timedClip[sizeAt] = 0x80 | (infoSize + duration.length);
   await tools.locator('.tools-smart input[type="file"]').setInputFiles({
     name: "test-clip.webm",
     mimeType: video.type,
-    buffer: clip,
+    buffer: timedClip,
   });
   await page.getByRole("button", { name: "Trim", exact: true }).click();
   await page.locator("#vd-end").waitFor();
