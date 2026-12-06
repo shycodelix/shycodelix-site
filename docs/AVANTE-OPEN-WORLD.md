@@ -341,6 +341,19 @@ evaluated during render, so it must never name a `const` declared further down
 the component. Doing so throws `Cannot access '…' before initialization` at
 mount, and the route's error boundary is all a visitor sees.
 
+## The garage, and the reference class
+
+Pause → Settings → *World & Contracts* → **Garage** lists two groups: the five
+district machines (coupe, convertible, muscle, van, boat) and the **Asakura 6
+reference class** — 18 cars whose handling was recompiled from a folder of
+specification sheets by `packages/avante-engine/src/asakura.js` and
+`scripts/import-asakura.mjs`. They drive the district's coupe body; what differs
+is the curve (top speed, acceleration, grip, spool, drift), and the menu prints
+the selected car's real figures rather than leaving the provenance to guess.
+`lib/openworld/garage.js` is the single list the save enum, the bay, the renderer
+and the HUD all read. See `ASAKURA6-INGEST.md` for what was imported and what
+deliberately was not.
+
 ## The asset manifest
 
 `lib/openworld/manifest.js` is the contract between "the engine knows a prop"

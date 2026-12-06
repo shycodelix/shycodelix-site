@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  GARAGE,
+  REFERENCE_CARS,
+  REFERENCE_NOTE,
+  REFERENCE_PREFIX,
+  garageById,
+  garageClasses,
+  nextGarageId,
+} from "../lib/openworld/garage.js";
+import {
   DEFAULT_SETTINGS,
   PRESETS,
   SETTINGS_KEY,
@@ -1096,4 +1105,63 @@ test("a roster keeps the facts, derives the feel, and reports what it lost", () 
   assert.equal(summary.byDrive.AWD, 1);
   assert.equal(summary.turbo, 1);
   assert.equal(summary.na, 1);
+});
+
+test("the garage is the stock five plus a validated reference class", () => {
+  assert.equal(REFERENCE_CARS.length, 18, "every recompiled car is offered");
+  assert.equal(GARAGE.length, VEHICLES.length + REFERENCE_CARS.length);
+  const ids = GARAGE.map((vehicle) => vehicle.id);
+  assert.equal(new Set(ids).size, ids.length, "one id per car");
+  for (const car of REFERENCE_CARS) {
+    assert.ok(car.id.startsWith(REFERENCE_PREFIX), `${car.id} is namespaced apart from the stock cars`);
+    assert.ok(VEHICLES.every((stock) => stock.id !== car.id), `${car.id} does not shadow a stock car`);
+    for (const key of ["top", "accel", "grip", "spool", "drift"]) {
+      assert.ok(Number.isFinite(car[key]), `${car.id} has no ${key}`);
+    }
+    assert.ok(car.top > 40 && car.top <= 104, `${car.id} top speed is off the map`);
+    assert.ok(car.grip >= 0.5 && car.grip <= 1, `${car.id} grip is off the model`);
+    assert.ok(car.drift >= 0.5 && car.drift <= 1.7, `${car.id} drift is off the model`);
+    assert.match(car.color, /^#[0-9a-f]{6}$/i);
+    assert.match(car.underglow, /^#[0-9a-f]{6}$/i);
+    assert.equal(car.body, "coupe", "the district has one drivable body");
+    assert.equal(car.reference, true);
+    assert.ok(car.blurb.includes(String(car.hp)), "the reference blurb states the real numbers");
+  }
+});
+
+test("the garage lookup, its cycling and its groups agree", () => {
+  assert.equal(garageById("coupe")?.id, "coupe");
+  assert.equal(garageById("ref:M6")?.id, "ref:M6");
+  assert.equal(garageById("ref:nope"), null);
+  assert.equal(garageById(null), null);
+  // Cycling walks the whole garage in both directions and wraps.
+  let id = GARAGE[0].id;
+  const seen = new Set();
+  for (let index = 0; index < GARAGE.length; index += 1) {
+    seen.add(id);
+    id = nextGarageId(id);
+  }
+  assert.equal(seen.size, GARAGE.length, "cycling reaches every car");
+  assert.equal(id, GARAGE[0].id, "and wraps to the start");
+  assert.equal(nextGarageId(GARAGE[0].id, -1), GARAGE[GARAGE.length - 1].id);
+  assert.equal(nextGarageId("ref:gone"), GARAGE[0].id, "an unknown id starts the garage over");
+  const groups = garageClasses();
+  assert.deepEqual(groups.map((group) => group.id), ["district", "reference"]);
+  assert.equal(groups[0].cars.length, VEHICLES.length);
+  assert.equal(groups[1].cars.length, REFERENCE_CARS.length);
+  assert.ok(REFERENCE_NOTE.length > 0, "the menu can state where the numbers came from");
+});
+
+test("a save stores a reference car, and junk ids still cost only themselves", () => {
+  const chosen = REFERENCE_CARS[0].id;
+  const saved = sanitizeSave({ vehicle: chosen, owned: [chosen, "ref:bogus", "coupe"] });
+  assert.equal(saved.vehicle, chosen, "a reference car survives a reload");
+  assert.deepEqual(saved.owned, [chosen, "coupe"], "an unknown id is dropped, not the garage");
+  assert.equal(SaveSchema.safeParse(saved).success, true, "the stored save validates");
+  // A reference car selected but missing from `owned` is added back, exactly as
+  // a stock car is.
+  const repaired = sanitizeSave({ vehicle: REFERENCE_CARS[3].id, owned: [] });
+  assert.ok(repaired.owned.includes(REFERENCE_CARS[3].id));
+  // The old default still loads untouched.
+  assert.equal(sanitizeSave(null).vehicle, "coupe");
 });

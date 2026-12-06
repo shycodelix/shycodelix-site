@@ -4,13 +4,14 @@ import { pushEscape } from "../escStack";
 import { LOOKS, PRESETS, QUALITIES, TARGET_FPS } from "../../lib/openworld/settings";
 import { GAMES, cm360, edpi, formatCm, formatSens, gameById } from "../../packages/avante-engine/src/sensitivity.js";
 import { WORLD_PRESETS } from "../../packages/avante-engine/src/procgen.js";
-import { PAINTS, TUNES, VEHICLES, applyMods, vehicleById } from "../../packages/avante-engine/src/vehicles.js";
+import { PAINTS, TUNES, applyMods } from "../../packages/avante-engine/src/vehicles.js";
+import { GARAGE, garageById, garageClasses } from "../../lib/openworld/garage";
 import { CONTRACTS, activeContract, heatLabel } from "../../packages/avante-engine/src/contracts.js";
 import { trialClock } from "../../packages/avante-engine/src/gates.js";
 
 /** The car the bay would hand back, so the garage can state real numbers. */
 function tunedOf(status) {
-  const spec = vehicleById(status?.save?.vehicle || "coupe") || VEHICLES[0];
+  const spec = garageById(status?.save?.vehicle || "coupe") || GARAGE[0];
   return applyMods(spec, {
     paint: status?.save?.paint,
     underglow: status?.save?.underglow,
@@ -337,7 +338,7 @@ export default function PauseMenu({
                     <div><dt>Zones</dt><dd>{status.world?.zones?.length} active</dd></div>
                   </dl>
 
-                  <Row label="Garage" hint="Coupe, convertible, muscle, van or boat — each has its own top speed and handling.">
+                  <Row label="Garage" hint="The district's five, plus the Asakura 6 reference class: handling recompiled from spec sheets, not ported.">
                     <select
                       value={status.save?.vehicle || "coupe"}
                       onChange={(event) => {
@@ -346,11 +347,20 @@ export default function PauseMenu({
                         onSave?.({ vehicle, owned });
                       }}
                     >
-                      {VEHICLES.map((vehicle) => (
-                        <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>
+                      {garageClasses().map((group) => (
+                        <optgroup key={group.id} label={group.label}>
+                          {group.cars.map((vehicle) => (
+                            <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
                   </Row>
+                  {/* The reference class is only honest if the menu says where
+                      the numbers came from, on the car that is selected. */}
+                  {garageById(status.save?.vehicle)?.reference ? (
+                    <p className="ow-note">{garageById(status.save.vehicle).blurb}</p>
+                  ) : null}
                   <Row label="Paint" hint="A respray is free at the bay; the bay is where you lose a chase too.">
                     <select
                       value={status.save?.paint || "factory"}

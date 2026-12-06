@@ -96,3 +96,26 @@ If the goal is to *drive* cars that feel like that game, the extension point is
 `data/asakura6.json` in the garage: `profileFromFields` already returns the five
 numbers the vehicle model reads, so a future pass can add a reference class
 alongside the five fictional machines without touching the physics.
+
+## Driving them: the reference class
+
+`lib/openworld/garage.js` is what makes the recompiled cars usable. It reads
+`data/asakura6.json`, gives every row the three things the vehicle model and the
+renderer actually ask for — an id (`ref:AE86`), a body (the district's coupe
+mesh) and a paint (a deterministic colour per id, so the same car looks the same
+after a reload) — and appends them to the stock five.
+
+The garage is then one list for four consumers:
+
+- `lib/openworld/save.js` builds its `vehicle`/`owned` enums from `GARAGE_IDS`,
+  so a reference car survives a reload and an unknown id still costs only itself.
+- `components/openworld/PauseMenu.js` renders the select in two groups,
+  *District* and *Asakura 6 reference*, and prints the selected car's blurb.
+- `components/RoomWalk.js` looks the car up through `garageById` for the paint,
+  the underglow, the bodyscale and the HUD line.
+- `?debug=1` reports `garage` and `garageReference` beside the rest of the state.
+
+A reference car is a handling profile, not a model: the district has one
+drivable body, and what changes between an AE86 and an R35 is the five numbers
+`profileFromFields` derived. The blurb says so on the menu, so nobody has to
+guess where the numbers came from.

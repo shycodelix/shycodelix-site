@@ -288,16 +288,25 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
      own specular response, which `applyMood` sets from the wetness of the hour,
      and a pool of stretched additive quads under each source. The pools are one
      instanced draw, so the effect costs a matrix set once and nothing per frame. */
+  // Positioned against the lane the visitor actually walks and drives, and long
+  // side is along the lane: a reflection on asphalt is a streak toward the
+  // light, and a square patch reads as a decal instead.
   const POOLS = [
-    { x: 3.5, z: 9.4, color: 0xff7a1a, w: 1.1, d: 2.6 },
-    { x: 12.2, z: 9.4, color: 0x38e1ff, w: 1.1, d: 2.6 },
-    { x: 5.2, z: 11.2, color: 0xfff3c4, w: 0.8, d: 1.8 },
-    { x: 10.4, z: 11.6, color: 0xff4a6b, w: 0.9, d: 2.0 },
-    { x: 7.6, z: 12.4, color: 0x38e1ff, w: 0.7, d: 1.4 },
-    { x: 1.8, z: 8.4, color: 0xffd76a, w: 0.6, d: 1.2 },
-    { x: 14.0, z: 8.6, color: 0x7cf0c0, w: 0.6, d: 1.2 },
-    { x: 8.4, z: 10.2, color: 0xffffff, w: 0.5, d: 1.0 },
+    { x: 3.5, z: 9.5, color: 0xff7a1a, w: 1.5, d: 4.2 },
+    { x: 12.2, z: 9.5, color: 0x38e1ff, w: 1.5, d: 4.2 },
+    { x: 4.6, z: 9.6, color: 0xffb347, w: 2.2, d: 2.6 },
+    { x: 10.2, z: 9.6, color: 0xffb347, w: 2.2, d: 2.6 },
+    { x: 14.0, z: 9.6, color: 0xffb347, w: 1.8, d: 2.2 },
+    { x: 7.4, z: 10.6, color: 0xfff3c4, w: 1.2, d: 3.2 },
+    { x: 9.2, z: 8.8, color: 0xff4a6b, w: 1.1, d: 2.8 },
+    { x: 1.9, z: 8.6, color: 0xffd76a, w: 1.0, d: 2.6 },
+    { x: 6.0, z: 11.4, color: 0x38e1ff, w: 0.9, d: 2.2 },
+    { x: 11.4, z: 10.8, color: 0xc48bff, w: 0.9, d: 2.2 },
   ];
+  // A wet street reflects the sign above it more than it reflects the sky, so
+  // the streaks are additive and bright rather than a dark puddle texture.
+  const POOL_BASE_OPACITY = 0.12;
+  const POOL_WET_OPACITY = 0.62;
   const poolGeometry = new THREE.PlaneGeometry(1, 1);
   const poolMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const pools = new THREE.InstancedMesh(poolGeometry, poolMaterial, POOLS.length);
@@ -813,7 +822,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     streetFloor.metalness = lerp(0.06, 0.3, wet);
     // Two toggles, two effects: each one is a frame-budget decision, not a mood.
     pools.visible = state.reflections !== false;
-    poolMaterial.opacity = 0.06 + wet * 0.5;
+    poolMaterial.opacity = POOL_BASE_OPACITY + wet * POOL_WET_OPACITY;
     glows.visible = state.bloom !== false;
     vignette.visible = state.bloom !== false;
     phase = nextPhase;

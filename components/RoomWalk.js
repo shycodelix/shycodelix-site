@@ -15,7 +15,10 @@ import { manifestStats } from "../lib/openworld/manifest";
 import { lookGain } from "../packages/avante-engine/src/sensitivity.js";
 import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFpsFor } from "../packages/avante-engine/src/device.js";
 import { seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
-import { DEFAULT_MODS, VEHICLES, applyMods, nextPaint, vehicleById } from "../packages/avante-engine/src/vehicles.js";
+import { DEFAULT_MODS, applyMods, nextPaint } from "../packages/avante-engine/src/vehicles.js";
+// The garage is stock plus the recompiled reference class; the save, the bay and
+// the renderer all read this one list.
+import { GARAGE, garageById } from "../lib/openworld/garage";
 import { activeContract, advanceContract, contractsFor, coolHeat, heatForEvent, heatLabel } from "../packages/avante-engine/src/contracts.js";
 import { GATES, clearTrialGate, createTrial, finishTrial, gateAt, gatesCleared, trialClock, trialFor, withTrial } from "../packages/avante-engine/src/gates.js";
 import { DEFAULT_SAVE, readWorldSave, resetWorldSave, writeWorldSave } from "../lib/openworld/save";
@@ -829,7 +832,7 @@ export default function RoomWalk() {
   }, [save.seed, renderBackend]);
 
   useEffect(() => {
-    const spec = vehicleById(save.vehicle) || VEHICLES[0];
+    const spec = garageById(save.vehicle) || GARAGE[0];
     const tuned = applyMods(spec, { paint: save.paint, underglow: save.underglow, tune: save.tune });
     renderer3d.current?.setVehicle({
       color: tuned.color,
@@ -1363,7 +1366,7 @@ export default function RoomWalk() {
       setHype(Math.round(world.current.hype));
       say("Espresso bar: +8 hype. It takes vibes, not cash.");
     } else if (prop.action === "modbay") {
-      const spec = vehicleById(saveRef.current.vehicle) || VEHICLES[0];
+      const spec = garageById(saveRef.current.vehicle) || GARAGE[0];
       const paint = nextPaint(saveRef.current.paint || spec.color);
       const next = patchSaveRef.current({ paint, heat: 0 });
       world.current.heat = 0;
@@ -2388,7 +2391,8 @@ export default function RoomWalk() {
           cash: save.cash,
           rep: save.rep,
           seed: seedLabel(save.seed),
-          garage: (vehicleById(save.vehicle) || VEHICLES[0]).label,
+          garage: (garageById(save.vehicle) || GARAGE[0]).label,
+          garageReference: Boolean((garageById(save.vehicle) || GARAGE[0]).reference),
           contract: activeContract(contract),
           contractProgress: contract.progress || 0,
           contractDone: contract.done || [],
