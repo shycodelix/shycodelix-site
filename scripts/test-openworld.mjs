@@ -32,6 +32,26 @@ import {
 } from "../packages/avante-engine/src/procgen.js";
 import { ASSETS, assetById, assetsInZone, chunkProps, interactiveAssets, scatterProps, stations } from "../packages/avante-engine/src/assets.js";
 import {
+  DRIVE_BY_CODE,
+  driveFromComment,
+  profileFromFields,
+  parseSpecificationText,
+  rosterFromSpecifications,
+  rosterSummary,
+} from "../packages/avante-engine/src/asakura.js";
+import {
+  LOD_BANDS,
+  MANIFEST,
+  MANIFEST_CATEGORIES,
+  OPEN_KITS,
+  buildManifest,
+  detailAt,
+  lodAt,
+  manifestById,
+  manifestCategory,
+  manifestStats,
+} from "../lib/openworld/manifest.js";
+import {
   DEFAULT_MODS,
   VEHICLES,
   applyMods,
@@ -883,4 +903,197 @@ test("Avante advance reports fixed steps so HUD clocks need no state snapshots",
   assert.ok(ticks > 0);
   assert.equal(ticks, engine.state().ticks);
   engine.dispose();
+});
+
+test("the asset manifest validates every registry asset, once, with a licence and a box", () => {
+  assert.equal(MANIFEST.length, ASSETS.length, "every registry asset is in the manifest");
+  const ids = new Set(MANIFEST.map((entry) => entry.id));
+  assert.equal(ids.size, MANIFEST.length, "no id appears twice");
+  for (const asset of ASSETS) {
+    const entry = manifestById(asset.id);
+    assert.ok(entry, `${asset.id} is missing from the manifest`);
+    assert.ok(MANIFEST_CATEGORIES.includes(entry.category), `${asset.id} has an unknown category`);
+    assert.equal(entry.sourceLicense, "custom", `${asset.id} is built here, so it is not CC0`);
+    assert.equal(entry.source, "procedural");
+    assert.ok(entry.collisionBox.w > 0 && entry.collisionBox.h > 0 && entry.collisionBox.d > 0, `${asset.id} has no collision box`);
+    assert.equal(entry.transform.scale, 1);
+    // Bands ascend, so `lodAt` can stop at the first match.
+    for (let index = 1; index < entry.lodTiers.length; index += 1) {
+      assert.ok(entry.lodTiers[index].distance > entry.lodTiers[index - 1].distance, `${asset.id} LOD bands are out of order`);
+    }
+  }
+  // The categories are the engine's, translated once: signage is a reading
+  // distance choice, not a new registry field.
+  assert.equal(manifestCategory({ id: "billboard", category: "structure" }), "signage");
+  assert.equal(manifestCategory({ id: "palm", category: "foliage" }), "foliage");
+  assert.equal(manifestCategory({ id: "coupe", category: "vehicle" }), "vehicle");
+  assert.equal(manifestCategory({ id: "bench", category: "furniture" }), "prop");
+  assert.equal(manifestCategory(null), "prop");
+});
+
+test("LOD answers by distance, and past the last band it culls", () => {
+  const palm = manifestById("palm");
+  const bands = LOD_BANDS.foliage;
+  assert.equal(lodAt(palm, 0), "near");
+  assert.equal(lodAt(palm, bands[0].distance), "near", "the band edge is still inside the band");
+  assert.equal(lodAt(palm, bands[0].distance + 0.01), "mid");
+  assert.equal(lodAt(palm, bands[1].distance + 0.01), "far");
+  assert.equal(lodAt(palm, bands[2].distance + 0.01), "cull");
+  assert.equal(lodAt(palm, Number.NaN), "cull", "a bad distance is not a reason to draw at full detail");
+  assert.equal(lodAt(null, 3), "cull");
+  assert.equal(detailAt(palm, 1), 1);
+  assert.ok(detailAt(palm, bands[1].distance + 0.01) < 1, "a far tier draws fewer parts");
+  assert.equal(detailAt(palm, 10_000), 0);
+});
+
+test("a CC0 drop is validated before it reaches a renderer", () => {
+  const good = {
+    id: "kit-tower",
+    category: "building",
+    sourceLicense: "CC0",
+    source: "glb",
+    kit: OPEN_KITS[0].id,
+    path: "/models/kit-tower.glb",
+  };
+  const accepted = buildManifest({ drops: [good] });
+  assert.deepEqual(accepted.errors, []);
+  assert.equal(accepted.manifest.length, ASSETS.length + 1);
+  const drop = accepted.manifest.find((entry) => entry.id === "kit-tower");
+  assert.equal(drop?.source, "glb");
+  assert.equal(drop?.lodTiers.length, LOD_BANDS.building.length, "a drop inherits its category's LOD bands");
+  assert.equal(manifestStats(accepted.manifest).drops, 1);
+
+  // A CC0 row that does not name a known kit is provenance the manifest cannot
+  // check, so it is rejected rather than trusted.
+  const unknownKit = buildManifest({ drops: [{ ...good, kit: "made-up-kit" }] });
+  assert.equal(unknownKit.manifest.length, 0);
+  assert.match(unknownKit.errors.join(" "), /known kit/);
+
+  // A drop with no file is a row pointing at nothing.
+  const noPath = buildManifest({ drops: [{ ...good, path: undefined }] });
+  assert.equal(noPath.manifest.length, 0);
+  assert.match(noPath.errors.join(" "), /needs a path/);
+
+  // A path is a public .glb path, not an arbitrary URL or an escape.
+  const sneaky = buildManifest({ drops: [{ ...good, path: "../../etc/passwd" }] });
+  assert.equal(sneaky.manifest.length, 0);
+
+  // Duplicates are caught against the registry, not only against each other.
+  const duplicate = buildManifest({ drops: [{ ...good, id: "bench" }] });
+  assert.equal(duplicate.manifest.length, 0);
+  assert.match(duplicate.errors.join(" "), /duplicate asset id/);
+
+  // A band that does not widen would freeze `lodAt` at the near tier.
+  const backwards = buildManifest({
+    drops: [{
+      ...good,
+      lodTiers: [{ tier: "near", distance: 40, detail: 1 }, { tier: "mid", distance: 12, detail: 0.5 }],
+    }],
+  });
+  assert.equal(backwards.manifest.length, 0);
+  assert.match(backwards.errors.join(" "), /ascend/);
+
+  // A bad drop must cost that drop, not the world: the errors come back as
+  // data so the caller can log them and keep the procedural district.
+  assert.ok(Array.isArray(buildManifest({ drops: "nonsense" }).errors));
+});
+
+test("a specification sheet is parsed as data, never evaluated", () => {
+  const sheet = [
+    "-- a comment before anything",
+    'CarNameFor2Dtest = "SPRINTER TRUENO GT APEX",',
+    'CarMakerName = "TOYOTA",',
+    "Horsepower1st = 130, --130 ps",
+    "DriveSystem = 0, --FR",
+    "MissionNumber = 1, --5-speed",
+    'EngineDisplacement = "1587",',
+    "ExistSupercharger = 0, --NA",
+    "PureTireWidthFront = 185,",
+    'SomethingDangerous = os.execute("rm -rf /"),',
+  ].join("\r\n");
+  const parsed = parseSpecificationText(sheet);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.fields.Horsepower1st, 130);
+  assert.equal(parsed.fields.CarNameFor2Dtest, "SPRINTER TRUENO GT APEX");
+  assert.equal(parsed.fields.EngineDisplacement, "1587", "a numeric string stays a string");
+  assert.equal(parsed.comments.DriveSystem, "FR");
+  assert.equal(parsed.fields.SomethingDangerous, 'os.execute("rm -rf /")', "a value is not code that runs");
+  assert.equal(parseSpecificationText("").ok, false);
+  assert.equal(parseSpecificationText("no assignments here").ok, false);
+});
+
+test("the drivetrain is read from the sheet's own words before its code table", () => {
+  assert.equal(driveFromComment("FR"), "RWD");
+  assert.equal(driveFromComment("4WD"), "AWD");
+  assert.equal(driveFromComment("M4WD"), "AWD");
+  assert.equal(driveFromComment("FF"), "FWD");
+  assert.equal(driveFromComment("MR"), "MR");
+  assert.equal(driveFromComment(""), null);
+  // Codes that occur in the sheets: 0 FR, 2 MR, 3 4WD, 4 M4WD, 6 FF.
+  assert.equal(DRIVE_BY_CODE[0], "RWD");
+  assert.equal(DRIVE_BY_CODE[2], "MR");
+  assert.equal(DRIVE_BY_CODE[3], "AWD");
+  assert.equal(DRIVE_BY_CODE[4], "AWD");
+  assert.equal(DRIVE_BY_CODE[6], "FWD");
+  // A code the table does not know is a rear-drive car, not a crash.
+  assert.equal(profileFromFields({ Horsepower1st: 280, DriveSystem: 99 }).drive, "RWD");
+});
+
+test("a spec becomes the engine's five numbers, and the curves point the right way", () => {
+  const slow = profileFromFields({ Horsepower1st: 130, DriveSystem: 0, MissionNumber: 1, ExistSupercharger: 0 }, { DriveSystem: "FR" });
+  const fast = profileFromFields({ Horsepower1st: 560, DriveSystem: 0, MissionNumber: 3, ExistSupercharger: 1 }, { DriveSystem: "FR" });
+  assert.ok(fast.top > slow.top, "more power is a higher ceiling");
+  assert.ok(fast.accel > slow.accel, "more power is quicker");
+  assert.ok(fast.drift > slow.drift, "more power is looser");
+  assert.ok(fast.top <= 104 && slow.top >= 46, "the ceiling is clamped to the map");
+  assert.ok(fast.accel <= 14.5 && slow.accel >= 5.2);
+
+  // The drivetrain is the argument: four driven wheels grip, two driven wheels
+  // slide, and a mid engine sits between them.
+  const awd = profileFromFields({ Horsepower1st: 280, DriveSystem: 3 }, { DriveSystem: "4WD" });
+  const rwd = profileFromFields({ Horsepower1st: 280, DriveSystem: 0 }, { DriveSystem: "FR" });
+  const fwd = profileFromFields({ Horsepower1st: 280, DriveSystem: 6 }, { DriveSystem: "FF" });
+  const mr = profileFromFields({ Horsepower1st: 280, DriveSystem: 2 }, { DriveSystem: "MR" });
+  assert.equal(awd.drive, "AWD");
+  assert.equal(fwd.drive, "FWD");
+  assert.equal(mr.drive, "MR");
+  assert.ok(awd.grip > rwd.grip && rwd.grip > fwd.grip, "grip is 4WD > FR > FF");
+  assert.ok(rwd.drift > mr.drift && mr.drift > awd.drift && awd.drift > fwd.drift, "drift is FR > MR > 4WD > FF");
+  assert.ok(awd.accel > rwd.accel, "four driven wheels launch harder");
+  assert.ok(awd.grip <= 0.95 && fwd.drift >= 0.6, "drivetrain terms stay inside the model's limits");
+
+  // Wider rubber is grip, and only a little.
+  const narrow = profileFromFields({ Horsepower1st: 280, PureTireWidthFront: 185 });
+  const wide = profileFromFields({ Horsepower1st: 280, PureTireWidthFront: 295 });
+  assert.ok(wide.grip > narrow.grip, "wider tyres grip more");
+  assert.ok(wide.grip - narrow.grip < 0.15, "and not so much that it is a different car");
+
+  // Induction: a turbo spools later than an engine with nothing to spool.
+  const turbo = profileFromFields({ Horsepower1st: 280, ExistSupercharger: 1 });
+  const na = profileFromFields({ Horsepower1st: 280, ExistSupercharger: 0 });
+  assert.ok(na.spool > turbo.spool);
+});
+
+test("a roster keeps the facts, derives the feel, and reports what it lost", () => {
+  const awdSheet = 'CarNameFor2Dtest = "TEST AWD",\nCarMakerName = "TEST",\nModelIDName = "s_TST1",\nHorsepower1st = 280,\nDriveSystem = 3, --4WD\nMissionNumber = 2,\nEngineDisplacement = "2000",\nExistSupercharger = 1,\nPureTireWidthFront = 235,';
+  const fwdSheet = 'CarNameFor2Dtest = "TEST FWD",\nModelIDName = "s_TST2",\nHorsepower1st = 200,\nDriveSystem = 6, --FF\nMissionNumber = 1,\nEngineDisplacement = "1600",\nExistSupercharger = 0,';
+  const { roster, errors } = rosterFromSpecifications([
+    { file: "a.lua", text: awdSheet },
+    { file: "b.lua", text: fwdSheet },
+    { file: "c.lua", text: "no horsepower here = 0," },
+  ]);
+  assert.equal(roster.length, 2);
+  assert.equal(errors.length, 1, "a sheet without power is reported, not invented");
+  assert.deepEqual(roster.map((car) => car.id), ["TST1", "TST2"], "the roster is stable and sorted");
+  assert.equal(roster[0].drive, "AWD");
+  assert.equal(roster[0].driveBy, "comment");
+  assert.equal(roster[1].driveBy, "comment");
+  assert.equal(roster[0].hp, 280);
+  assert.equal(roster[0].gears, 6);
+  assert.ok(roster[0].notes.length === 0, "a complete sheet has nothing to report");
+  const summary = rosterSummary(roster);
+  assert.equal(summary.cars, 2);
+  assert.equal(summary.byDrive.AWD, 1);
+  assert.equal(summary.turbo, 1);
+  assert.equal(summary.na, 1);
 });

@@ -340,3 +340,86 @@ One rule this page learned the hard way: a `useCallback` dependency array is
 evaluated during render, so it must never name a `const` declared further down
 the component. Doing so throws `Cannot access '…' before initialization` at
 mount, and the route's error boundary is all a visitor sees.
+
+## The asset manifest
+
+`lib/openworld/manifest.js` is the contract between "the engine knows a prop"
+and "a renderer may draw it". It is built from the registry in
+`packages/avante-engine/src/assets.js` and validated with `zod` the moment the
+module loads, so a malformed row fails at import instead of at 2 a.m. in a
+district with no benches.
+
+Every row carries the five fields a pipeline actually needs:
+
+- `id`, `label` — the registry's own id and the HUD's name for it.
+- `category` — `vehicle | building | prop | foliage | signage`. It is derived
+  once, from the engine's category, and signage is a reading-distance choice
+  (billboards, awnings, storefronts) rather than a second registry field.
+- `sourceLicense` — `custom` for geometry this repo builds, `CC0` for a free
+  drop. A `CC0` row must name its kit in `OPEN_KITS` (Kenney city/car kits,
+  Quaternius modular city), so provenance is a validated field and not a comment
+  someone deletes.
+- `lodTiers` — `near`/`mid`/`far` bands with a far edge in world units and a
+  `detail` share. The bands are the district's real scale: the streamed ring
+  reaches ~70 units and the fog closes at ~1/density (~33 at night). Bands are
+  required to widen, because a nearer tier that reaches further would freeze
+  `lodAt` on the wrong answer.
+- `collisionBox` and `transform` — width/depth from the asset's own collider
+  (the radius the sim already collides against), height per category, and the
+  stock transform.
+
+Dropping in a free kit is a one-line row, and it never touches the build:
+
+```js
+buildManifest({ drops: [{
+  id: "kit-tower",
+  category: "building",
+  sourceLicense: "CC0",
+  source: "glb",
+  kit: "kenney-city",
+  path: "/models/kit-tower.glb",   // a /public path, not a URL
+}] });
+```
+
+Nothing is fetched at build time and no drop ships by default, so a `.glb` that
+has not been dropped into `public/` yet is one validated row and a procedural
+fallback rather than a broken build or a blank prop. `buildManifest` returns
+`{ manifest, errors }` instead of throwing: a bad drop costs that drop, not the
+world.
+
+The renderer reads the bands: `district3d.skyline` keeps a palm's crown only
+inside its `mid` band and drops the palm entirely past `far`, and reports what
+it did under `userData.lod` (`trunks`, `crowns`, `culled`). `?debug=1` carries
+`manifest:{entries,drops,byCategory,byLicense}` so a review can count the world
+it is looking at.
+
+## Atmosphere: haze, bounce and wet asphalt
+
+The 3D picture has four moods — dawn, day, dusk, night — and each one is more
+than a sky gradient:
+
+- **Humid haze.** The sky shader keeps its three stops; the hemisphere light
+  takes the mood's `haze` as its sky colour and its `bounce` (a warm ground
+  colour) as its floor. The warm floor is the golden-hour trick: it lifts every
+  underside in frame, which is what makes late light read as light bouncing
+  around the street instead of an orange filter on the lens.
+- **Fog is a setting, in 3D too.** The pause menu's *Fog* toggle scales the
+  scene's exponential density down to a third rather than removing it: a
+  horizon with no atmosphere is a horizon with no distance.
+- **Wet asphalt.** Each mood carries a `wet` constant, and rain overrides it.
+  Wetness drives the street material directly — roughness 0.44 → 0.055,
+  clearcoat roughness 0.18 → 0.03, metalness 0.06 → 0.3 — so the road gives the
+  sky and the signs back instead of just being darker.
+- **Neon on the road.** Eight stretched additive quads under the lane's light
+  sources, plus a headlight beam and a tail-lamp streak that follow the coupe
+  and only appear when the street is wet. One instanced draw for the pools, two
+  planes for the car.
+- **Subtle bloom and vignette.** A radial camera-facing sprite per sign is the
+  cheapest bloom there is (no second render target), and a vignette plane on the
+  lens multiplies the frame at the corners. Both are wired to the *Bloom* toggle,
+  and the pools are wired to *Reflections*; *PSX Low-Poly* still swaps the whole
+  pipeline for the raycaster, exactly as before.
+
+`?debug=1` reports the result as `atmosphere:{phase,wet,reflections,glow,scale}`,
+which is how `check:boot` proves the mood settled on a legal phase and a wetness
+between dry and soaked.

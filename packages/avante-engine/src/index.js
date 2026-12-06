@@ -12,4 +12,5 @@ export * from "./device.js";
 export * from "./procgen.js";
 export * from "./assets.js";
 export * from "./vehicles.js";
+export * from "./asakura.js";
 export * from "./contracts.js";
