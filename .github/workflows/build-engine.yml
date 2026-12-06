@@ -12,6 +12,10 @@ on:
       revision:
         description: Full 40-character commit SHA of shycodelix/avante this build claims
         required: true
+      dry_run:
+        description: Build and verify the artifacts without committing the pin
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -109,7 +113,17 @@ jobs:
       - name: Verify the artifacts, the pin and the stamps
         run: npm run check:avante
 
+      # A dispatch that only wants to know whether a pin would build should not
+      # have to revert a commit to find out.
+      - name: Show what a real run would commit
+        if: ${{ inputs.dry_run }}
+        run: |
+          git add engine.lock.json public/avante
+          git diff --cached --stat
+          echo "dry_run: verified, nothing committed"
+
       - name: Commit the pin and the artifacts together
+        if: ${{ !inputs.dry_run }}
         run: |
           git config user.name "engine build"
           git config user.email "actions@users.noreply.github.com"
