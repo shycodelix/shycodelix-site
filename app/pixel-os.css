@@ -79,7 +79,7 @@
   transform: translate(2px, 2px);
   box-shadow: none;
 }
-.desk[data-pixel="8bit"] .wbtns .x { background: var(--px-red); color: #fff; }
+.desk[data-pixel="8bit"] .wbtns .x { background: var(--px-red); color: var(--px-ink); }
 .desk[data-pixel="8bit"] .wbody {
   border-top: 2px solid var(--px-ink);
   background: var(--px-face-2);
@@ -116,13 +116,15 @@
 /* ---------- Desktop icons ---------- */
 .desk[data-pixel="8bit"] .ico {
   border: 2px solid transparent;
+  color: var(--px-ink);
   image-rendering: pixelated;
 }
 .desk[data-pixel="8bit"] .ico:hover,
 .desk[data-pixel="8bit"] .ico:focus-visible {
   border: 2px dashed rgba(255, 255, 255, 0.85);
   border-radius: 0;
-  background: rgba(10, 60, 140, 0.4);
+  background: rgba(10, 60, 140, 0.55);
+  color: #fff;
 }
 .desk[data-pixel="8bit"] .ico:active { transform: translate(1px, 1px); }
 .desk[data-pixel="8bit"] .ico span {
@@ -2179,7 +2181,7 @@ html.has-cursor .px-cursor { display: none !important; }
   font-family: var(--font-micro), monospace;
   font-size: calc(0.72rem * var(--px-type));
   letter-spacing: 0.04em;
-  color: #454034;
+  color: var(--px-face-2);
   font-variant-numeric: tabular-nums;
 }
 /* The CPU reading is the same kind of honest: open windows plus whatever busy
@@ -2188,7 +2190,7 @@ html.has-cursor .px-cursor { display: none !important; }
   font-family: var(--font-micro), monospace;
   font-size: calc(0.72rem * var(--px-type));
   letter-spacing: 0.04em;
-  color: #454034;
+  color: var(--px-face-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2199,7 +2201,7 @@ html.has-cursor .px-cursor { display: none !important; }
 .win-grow {
   position: absolute;
   top: 2rem;
-  right: -5px;
+  right: 0;
   bottom: 0.4rem;
   width: 10px;
   cursor: nwse-resize;
