@@ -220,7 +220,7 @@ const collect = (selector) =>
       });
     }
     return { rows, overMedia, animated };
-  });
+  }, selector);
 
 const srgb = (c) => {
   c /= 255;
@@ -418,7 +418,10 @@ if (total < 2) {
         const style = getComputedStyle(el);
         const opacityChain = [];
         for (let node = el; node; node = node.parentElement) {
-          opacityChain.push(`${node.tagName.toLowerCase()}${typeof node.className === "string" && node.className ? `.${node.className.trim().split(/\s+/).slice(0, 2).join(".")}` : ""}:${getComputedStyle(node).opacity}`);
+          const nodeClass = typeof node.className === "string" ? node.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+          opacityChain.push(
+            `${node.tagName.toLowerCase()}${nodeClass ? `.${nodeClass}` : ""}:${getComputedStyle(node).opacity}`,
+          );
           if (node === root) break;
         }
         return {
