@@ -110,6 +110,18 @@ if (stamp) {
   if (lock && (stamp.upstream?.repository !== lock.repository || stamp.upstream?.revision !== lock.revision)) {
     note(`${STAMP} upstream pin does not match ${LOCK} — run scripts/build-avante.sh`);
   }
+  // Digest and bytes tie the lock to the module; the source hash ties it to the
+  // Rust that produced it, so a lock cannot be hand-edited into claiming a build
+  // that never happened.
+  if (lock?.artifact && typeof lock.artifact === "object") {
+    if (!lock.artifact.sources) note(`${LOCK} artifact.sources is missing — the artifact cannot be rebuilt from the pin`);
+    else if (lock.artifact.sources !== stamp.sources) {
+      note(`${LOCK} artifact.sources (${lock.artifact.sources}) is not the build in ${STAMP} (${stamp.sources})`);
+    }
+    if (lock.artifact.origin && stamp.origin && lock.artifact.origin !== stamp.origin) {
+      note(`${LOCK} artifact.origin says ${lock.artifact.origin}, ${STAMP} says ${stamp.origin}`);
+    }
+  }
   const bytes = statSync(WASM).size;
   if (stamp.bytes !== bytes) note(`${STAMP} says ${stamp.bytes} bytes, the module is ${bytes}`);
   const digest = createHash("sha256").update(wasm).digest("hex");

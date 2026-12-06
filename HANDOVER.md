@@ -218,5 +218,22 @@ Three things now say it:
    job that checks out the consumers and fails on a digest mismatch, so this
    repository is currently red there until a real rebuild lands.
 
-A real rebuild needs `cargo` + `wasm32-unknown-unknown`, which this environment
-does not have. That is the blocking dependency for the next engine sync.
+**The rebuild happened, and it settled the question.** With rustup, the wasm32
+target, and wasm-bindgen 0.2.130 installed, `cargo clean` plus
+`scripts/build-avante.sh` reproduces the committed module exactly — 63 350 B,
+`9dab1bee` — so the served artifact really is this repo's Rust and nothing else.
+
+The pin is the part that was wrong. `crates/avante-engine` is a **fork**: it has
+`gates.rs` and `sens.rs`, upstream has `broadphase.rs`, and its `[profile.release]`
+is sized and stripped where upstream's is default. Upstream at the pinned
+`4e3edd33` publishes 84 339 B / `c518c825`; this fork cannot produce those bytes.
+Every re-pin since `fb41fc81` (`90a085aa`, `5c9beb0`, `4e3edd3`) moved the
+revision and restamped `build.json` without changing a single byte of Rust, which
+is why the drift job stayed red through all of them.
+
+So the lock now says both things: `revision` is the upstream contract this fork
+follows, and `artifact.origin: "site-fork"` with `artifact.sources` is what is
+actually served. `stamp-avante.mjs` records the toolchain that made the bytes,
+and `check:avante` fails if the lock's source hash, digest or byte count is not
+the module's. Equalling upstream's digest requires vendoring upstream's crate
+instead of this fork — a real migration, tracked in `docs/engine.md`.

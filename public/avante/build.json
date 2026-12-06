@@ -3,6 +3,11 @@
   "budgetKb": 69,
   "sha256": "9dab1bee16ce684c718c1342cbc6da932aecc78fb3f7dc785c796747531eae07",
   "sources": "15df006a9fda0a9e",
+  "origin": "site-fork",
+  "toolchain": {
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "wasmBindgen": "wasm-bindgen 0.2.130"
+  },
   "upstream": {
     "repository": "shycodelix/avante",
     "revision": "4e3edd335838ffc6126f41a603028e57ba8ef0b1"

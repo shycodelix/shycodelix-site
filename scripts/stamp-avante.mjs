@@ -8,6 +8,7 @@
    --------------------------------------------------------------------------- */
 
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const WASM = "public/avante/avante_engine.wasm";
@@ -37,12 +38,33 @@ for (const file of SOURCES) {
   sources.update(readFileSync(file));
 }
 
+// The pin is an identity, not a copy of the lock: embedding the whole file here
+// once swallowed the consumers' pins into a public JSON file, where they went
+// stale without anybody noticing.
+const lock = JSON.parse(readFileSync(LOCK, "utf8"));
+
+// Written by the build, so a rebuild is reproducible from the stamp alone. Both
+// tools are named because the bytes depend on them: wasm-bindgen fixes the
+// bindings module, rustc fixes the instruction selection in both.
+const tool = (name) => {
+  try {
+    return execFileSync(name, ["--version"], { encoding: "utf8" }).trim();
+  } catch {
+    return null;
+  }
+};
+
 const stamp = {
   bytes: wasm.length,
   budgetKb: Math.ceil((wasm.length / 1024) * 1.1),
   sha256: createHash("sha256").update(wasm).digest("hex"),
   sources: sources.digest("hex").slice(0, 16),
-  upstream: JSON.parse(readFileSync(LOCK, "utf8")),
+  // `crates/avante-engine` is not upstream's crate: it carries the desk's gates
+  // and sensitivity modules and its own size profile, so its artifact can never
+  // equal the published one. The specifier says so instead of implying parity.
+  origin: "site-fork",
+  toolchain: { rustc: tool("rustc"), wasmBindgen: tool("wasm-bindgen") },
+  upstream: { repository: lock.repository, revision: lock.revision },
   files: SOURCES.length,
   exports,
 };

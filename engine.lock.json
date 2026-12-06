@@ -4,7 +4,9 @@
   "artifact": {
     "path": "public/avante/avante_engine.wasm",
     "sha256": "9dab1bee16ce684c718c1342cbc6da932aecc78fb3f7dc785c796747531eae07",
-    "bytes": 63350
+    "bytes": 63350,
+    "origin": "site-fork",
+    "sources": "15df006a9fda0a9e"
   },
   "consumers": [
     {

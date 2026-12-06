@@ -125,6 +125,28 @@ or `artifact.bytes` disagrees with `public/avante/avante_engine.wasm`, and
 A consumer that agrees on revision and disagrees on bytes is the dangerous one,
 and it now has a name instead of being invisible.
 
+## Why the served bytes are not upstream's bytes
+
+`crates/avante-engine` here is a fork, not a copy of upstream's crate:
+
+| | this repository | `shycodelix/avante@4e3edd33` |
+| --- | --- | --- |
+| modules | `gates.rs`, `sens.rs`, `procgen.rs` | `broadphase.rs`, no `gates.rs`, a different `procgen.rs` |
+| release profile | `opt-level = "s"`, `lto`, `codegen-units = 1`, `strip` | none, so the default profile |
+| artifact | 63 350 B, `9dab1bee` | 84 339 B, `c518c825` |
+
+Rebuilding the fork is deterministic: `cargo clean` then `scripts/build-avante.sh`
+on rustc 1.100.1 with wasm-bindgen 0.2.130 reproduces `9dab1bee` byte for byte.
+It also cannot produce upstream's digest, because the Rust going in is different.
+So `engine.lock.json` separates the two facts it used to conflate:`revision` is
+the upstream commit whose contract this fork follows, and
+`artifact.origin`/`artifact.sources` describe what is actually served.
+`check:avante` fails when the lock's source hash is not the stamp's.
+
+Equalling upstream's digest is a different job — replacing the fork with
+upstream's crate and accepting its ABI and behaviour. Until that happens the
+drift audit reports `pin 4e3edd33 → artifact digest differs`, and it is right.
+
 ## `check:boot -- --install-deps`
 
 Playwright will install its own Chromium but not the shared libraries that
