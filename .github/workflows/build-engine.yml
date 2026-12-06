@@ -66,9 +66,13 @@ jobs:
             console.log("engine.lock.json now pins " + process.env.REV);
           '
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
+      # `rust-toolchain.toml` pins the compiler the committed bytes came from. A
+      # build here on `stable` produces a different module, and the commit this
+      # job pushes would then fail the `Engine rebuild` guard for everybody.
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install --profile minimal
+          rustup target add wasm32-unknown-unknown
 
       # The crate names the bindings version; installing another one produces a
       # module whose glue does not match it, which looks like a working page until
