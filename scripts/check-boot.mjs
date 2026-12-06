@@ -15,7 +15,7 @@
    --------------------------------------------------------------------------- */
 
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { access } from "node:fs/promises";
 import { chromium } from "playwright";
 import { ASSETS } from "../packages/avante-engine/src/assets.js";
@@ -67,15 +67,33 @@ try {
   const reason = String(error?.message || error);
   if (/shared libraries|Cannot run|Executable doesn't exist/i.test(reason)) {
     const line = `check:boot cannot start Playwright's Chromium on this host (${reason.split("\n")[0]})`;
+    // `--install-deps` is the one-command fix for a host that has Playwright but
+    // not the libraries its Chromium links against. It installs them once and
+    // re-runs this file in a child, so the check stays a skip only when the
+    // visitor asked for it.
+    if (process.argv.includes("--install-deps") && !process.env.CHECK_BOOT_RETRIED) {
+      console.warn(`${line}. Installing the browser's shared libraries, then retrying once.`);
+      const install = spawnSync("npx", ["--yes", "playwright", "install-deps", "chromium"], { stdio: "inherit" });
+      if (install.status !== 0) {
+        console.error("check:boot — install-deps failed; nothing was booted.");
+        process.exit(1);
+      }
+      const retry = spawnSync(process.execPath, [process.argv[1], ...process.argv.slice(2)], {
+        stdio: "inherit",
+        env: { ...process.env, CHECK_BOOT_RETRIED: "1" },
+      });
+      process.exit(retry.status ?? 1);
+    }
     // On a runner, a browser that will not start is a broken check, not a quiet
     // pass — the open world would ship unverified. On a laptop missing the
     // shared libraries it is a skip, and it says so in the same breath.
     if (process.env.CI) {
-      console.error(`${line}. On CI this is a failure. Run: npx playwright install-deps chromium`);
+      console.error(`${line}. On CI this is a failure. Run: npm run check:boot -- --install-deps`);
       process.exit(1);
     }
     console.warn(`${line}.`);
     console.warn("  Install the shared libraries (npx playwright install-deps chromium) or export LD_LIBRARY_PATH,");
+    console.warn("  or run `npm run check:boot -- --install-deps` to install them and retry once.");
     console.warn("check:boot skipped — the open world was NOT booted in this pass.");
     process.exit(0);
   }

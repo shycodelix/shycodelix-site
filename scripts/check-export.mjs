@@ -473,6 +473,21 @@ if (existsSync(chunkDir)) {
 console.log(
   `  + ${deferred.count} lazy chunk${deferred.count === 1 ? "" : "s"} (${Math.round(deferred.bytes / 1024)} KiB gzip) no page links: the windows, folders and games the app fetches on demand`
 );
+// The warmed list in `components/windowPreload.js` names six windows and a
+// claim that they are the heaviest. This is the measurement behind that claim:
+// the six largest chunks nobody links, by name and size, so the list can be
+// re-chosen from numbers instead of memory.
+const lazyFiles = (await readdir(chunkDir)).filter((file) => file.endsWith(".js"));
+const lazySized = await Promise.all(
+  lazyFiles.map(async (file) => ({
+    file,
+    kb: gzipSync(await readFile(join(chunkDir, file))).byteLength / 1024,
+  }))
+);
+lazySized.sort((a, b) => b.kb - a.kb);
+console.log(
+  `  the six heaviest lazy chunks: ${lazySized.slice(0, 6).map((entry) => `${entry.file} ${entry.kb.toFixed(1)} KiB`).join(", ")}`
+);
 
 // More contrast on request is a promise the sheets make, and a `@media
 // (prefers-contrast: more)` block that a rebuild dropped is invisible until a
