@@ -26,8 +26,12 @@ export default function ReaderFooterMark() {
           scrub: 0.8,
         },
       });
-      swap.to(oldMark, { clipPath: "inset(0 0 100% 0)", ease: "none" }, 0);
-      swap.to(newMark, { clipPath: "inset(0 0 0% 0)", ease: "none" }, 0);
+      // A staggered fade, not a clip wipe: both marks share one grid cell, so a
+      // wipe left two different wordmarks superimposed in the same band and the
+      // sign-off read as garbled type. The old mark leaves before the new one
+      // starts, so the two are never legible at once.
+      swap.to(oldMark, { opacity: 0, duration: 0.42, ease: "power1.in" }, 0);
+      swap.to(newMark, { opacity: 1, duration: 0.42, ease: "power1.out" }, 0.58);
     }, mark);
     return () => ctx.revert();
   }, []);

@@ -479,6 +479,12 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     return group;
   }
 
+  /* ---------- the district outside the room ---------- */
+  // Built before the prop loop: `buildProp` falls back to `kit.asset` for every
+  // registry id it does not handcraft, and a `const` reached before its own
+  // declaration is a temporal dead zone — the room threw on boot.
+  const kit = createDistrictKit(THREE);
+
   for (const prop of props) {
     if (!prop || !prop.id) continue;
     const mesh = buildProp(prop.id);
@@ -487,8 +493,6 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     propMeshes.set(prop.id, mesh);
   }
 
-  /* ---------- the district outside the room ---------- */
-  const kit = createDistrictKit(THREE);
   let chunkCenter = generateAround({ seed: worldSeed(seed), radius: 1 })[0];
   let skyline = kit.skyline(worldSeed(seed), [chunkCenter]);
   scene.add(skyline);

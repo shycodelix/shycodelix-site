@@ -609,6 +609,15 @@ export default function RoomWalk() {
     return () => { alive = false; };
   }, []);
 
+  // Lives above the effects that take it as a dependency: a `const` read from a
+  // dependency array is evaluated during render, so declaring it further down
+  // the component put the whole room in a temporal dead zone at boot.
+  const say = useCallback((message) => {
+    setNote(message);
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(""), 3400);
+  }, []);
+
   // TOOLS/SENS_CONVERTER.EXE writes the same settings blob and announces it, so
   // a conversion applied in the workbench reaches a world that is already open.
   useEffect(() => {
@@ -709,6 +718,9 @@ export default function RoomWalk() {
   useEffect(() => {
     const id = setInterval(() => {
       const state = world.current;
+      // The meter ticks four times a second, so its timestep is a quarter of a
+      // second — the heat model needs one and the interval has no clock.
+      const dt = 0.25;
       // Reading a prop pauses the meter: attention is not exploration, and a
       // visitor should never be punished for stopping to listen to the mug.
       if (!dialogueRef.current) state.hype = Math.max(12, state.hype - 1.1);
@@ -790,12 +802,6 @@ export default function RoomWalk() {
       });
     }, 250);
     return () => clearInterval(id);
-  }, []);
-
-  const say = useCallback((message) => {
-    setNote(message);
-    clearTimeout(noteTimer.current);
-    noteTimer.current = setTimeout(() => setNote(""), 3400);
   }, []);
 
   // Movement and looking never re-render: the loop reads them from the ref.

@@ -2113,9 +2113,9 @@ body,
 .page.rd .rd-foot-mark { position: relative; display: grid; align-content: center; }
 .page.rd .rd-foot-mark-old,
 .page.rd .rd-foot-mark-next { grid-area: 1 / 1; width: 100%; line-height: 0.84; }
-.page.rd .rd-foot-mark-old { color: #f4f2ec; clip-path: inset(0 0 0 0); }
+.page.rd .rd-foot-mark-old { color: #f4f2ec; opacity: 1; }
 .page.rd .rd-foot-mark-old > span { color: #e56537; }
-.page.rd .rd-foot-mark-next { color: #f4f2ec; clip-path: inset(100% 0 0 0); }
+.page.rd .rd-foot-mark-next { color: #f4f2ec; opacity: 0; }
 
 @media (max-width: 48rem) {
   .page.rd #verified .rd-verified { grid-template-columns: minmax(0, 1fr); }
