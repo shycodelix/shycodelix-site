@@ -101,9 +101,11 @@ async function videoFile() {
     oscillator.connect(gain).connect(destination);
     oscillator.start();
     await audioContext.resume();
-    const videoStream = canvas.captureStream(12);
+    const videoStream = canvas.captureStream(0);
+    const videoTrack = videoStream.getVideoTracks()[0];
+    if (typeof videoTrack?.requestFrame !== "function") return null;
     const audioTracks = destination.stream.getAudioTracks();
-    const stream = new MediaStream([...videoStream.getVideoTracks(), ...audioTracks]);
+    const stream = new MediaStream([videoTrack, ...audioTracks]);
     const recorder = new MediaRecorder(stream, { mimeType: mime });
     const chunks = [];
     recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
@@ -112,6 +114,7 @@ async function videoFile() {
     for (let frame = 0; frame < 18; frame += 1) {
       context.fillStyle = frame % 2 ? "#39d353" : "#1f6bd0";
       context.fillRect(0, 0, canvas.width, canvas.height);
+      videoTrack.requestFrame();
       await new Promise((resolve) => setTimeout(resolve, 55));
     }
     recorder.stop();
