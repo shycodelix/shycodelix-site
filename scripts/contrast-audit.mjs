@@ -53,7 +53,7 @@ const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[d
 // first-person surface the way `?mode=room` does.
 const START = ROOM
   ? `${URL.replace(/\/$/, "")}/os/?mode=room`
-  : DESK ? (URL.includes("?") ? URL : `${URL}/os/desktop/?win=tools&tool=raster`) : URL;
+  : DESK ? (URL.includes("?") ? URL : `${URL.replace(/\/$/, "")}/os/desktop/?win=tools&tool=raster`) : URL;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.

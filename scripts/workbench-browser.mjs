@@ -311,7 +311,11 @@ try {
     // Some recorder builds leave a bare EBML header before the media payload.
     // Add its missing Segment wrapper; playback below still proves the fixture.
     const headerAt = source.indexOf(ebmlId);
-    assert.equal(headerAt, 0, "the recorder fixture starts with an EBML header");
+    assert.equal(
+      headerAt,
+      0,
+      `the recorder fixture starts with an EBML header (type=${video.type}, bytes=${source.length}, prefix=${source.subarray(0, 24).toString("hex")})`,
+    );
     const firstSize = source[headerAt + ebmlId.length];
     let sizeWidth = 1;
     while (sizeWidth <= 8 && !(firstSize & (0x80 >> (sizeWidth - 1)))) sizeWidth += 1;
