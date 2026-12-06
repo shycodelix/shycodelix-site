@@ -2473,9 +2473,15 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .wb-thumbs code { font-size: calc(0.64rem * var(--px-type)); color: #454034; }
 .wb-kv { display: grid; gap: 0.1rem; margin: 0; }
+/* A grid, not `flex` with `space-between`: as a flex item the value column
+   could resolve its base size to zero (its `overflow-wrap: anywhere` makes the
+   min-content contribution zero), so the table rendered its labels and dropped
+   every value — `innerText` omitted them entirely and the workbench flow read
+   the header row only. Two explicit tracks cannot collapse. */
 .wb-kv div {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
   gap: 0.6rem;
   padding: 0.22rem 0.4rem;
   border-bottom: 1px dashed rgba(18, 11, 30, 0.16);
@@ -2488,9 +2494,18 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .wb-kv dd {
   margin: 0;
-  font-family: ui-monospace, Menlo, monospace;
+  /* Not `ui-monospace, Menlo, monospace`: where that stack resolves to a font
+     with no metrics the value keeps its place in the DOM and gets no line box,
+     so the table reads as labels with empty columns and `innerText` says
+     nothing. The loaded face always has glyphs. */
+  font-family: var(--font-micro), monospace;
+  font-variant-numeric: tabular-nums;
   font-size: calc(0.74rem * var(--px-type));
   text-align: right;
+  /* Not `justify-self: end`: as a grid item that resolved to fit-content and
+     Chrome laid the value out at zero width, so the cell was blank. */
+  justify-self: stretch;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 /* A value that is the tool's answer, at a reading size rather than a caption. */
@@ -3278,10 +3293,16 @@ html.has-cursor .px-cursor { display: none !important; }
   /* White labels sat straight on the aurora at 2.4:1. The scrim has to live on
      the tile, not on the label inside it: the contrast sweep composites down to
      the element it measures, and the element is the tile. */
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   color: #fff;
-  background: rgba(10, 14, 20, 0.55);
+  /* Blur plus a lit top edge is what separates glass from a dark chip. The
+     alpha is held at 0.42 for the sweep: white on the aurora's mid-blue
+     composites to about 4.9:1, which passes without going opaque. */
+  background: rgba(12, 16, 24, 0.42);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   transition: background 140ms ease, transform 140ms ease;
 }
 .desk[data-shell="glass"] .ico:hover,
@@ -3478,12 +3499,18 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 /* The mark sits on the wallpaper like the links do, and measured 2.49:1 for it. */
 .desk[data-shell="glass"] .topbar .brand {
-  background: rgba(10, 14, 20, 0.55);
+  background: rgba(12, 16, 24, 0.45);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   padding: 0.18rem 0.6rem;
 }
 .desk[data-shell="glass"] .topbar a {
   color: #fff;
-  background: rgba(10, 14, 20, 0.55);
+  background: rgba(12, 16, 24, 0.45);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
   padding: 0.22rem 0.55rem;
 }
