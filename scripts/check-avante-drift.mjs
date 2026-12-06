@@ -2,9 +2,9 @@
 /* ---------------------------------------------------------------------------
    check:avante:drift — `engine.lock.json` is a promise, and a promise nobody
    reads rots. The engine is vendored, so nothing fails when upstream moves on
-   or when a second consumer pins an older commit than this one: the site keeps
-   building against a snapshot while the SDK contract it was extracted from
-   drifts underneath it.
+   or when a second consumer pins a different commit than this one: the site
+   keeps building against a snapshot while the SDK contract it was extracted
+   from drifts underneath it.
 
    This reads all four sides and prints them side by side:
 
@@ -13,6 +13,12 @@
      - upstream's branch head     (git ls-remote, which needs no token)
      - every consumer's pin       (raw.githubusercontent.com, so it reads the
                                    repositories this chat cannot push to)
+
+   A consumer pins the engine in one of two shapes, and the audit has to know
+   both or it invents drift that is not there: `engine.lock.json` (this repo,
+   `avanteesports`) and `avante.manifest.json` (`clipfarm`, which stamps its
+   adapter contract beside the revision). The second one is why a report that
+   only knew the first called clipfarm unpinned.
 
    It also hashes the committed WASM and compares it with the digest in
    upstream's manifest, which is the one check that can tell "the pin is old"
@@ -32,6 +38,7 @@ import { execFileSync } from "node:child_process";
 const UPSTREAM = "shycodelix/avante";
 const BRANCH = "master";
 const LOCK = "engine.lock.json";
+const MANIFEST = "avante.manifest.json";
 const WASM = "public/avante/avante_engine.wasm";
 // The ledger in the lock file is the list of consumers when it is there; this
 // constant is only the fallback for a lock written before the ledger existed.
@@ -60,6 +67,17 @@ async function getJson(url) {
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${response.status} on ${url}`);
   return response.json();
+}
+
+/** A consumer's pin, in whichever of the two shapes it keeps one. */
+async function discoverPin(repository, branches) {
+  for (const branch of branches) {
+    const lock = await getJson(raw(repository, branch, LOCK));
+    if (lock?.revision) return { revision: lock.revision, source: LOCK, branch };
+    const manifest = await getJson(raw(repository, branch, MANIFEST));
+    if (manifest?.engine?.revision) return { revision: manifest.engine.revision, source: MANIFEST, branch };
+  }
+  return null;
 }
 
 function headCommit() {
@@ -95,7 +113,7 @@ let manifest = null;
 let head = null;
 let unreachable = null;
 try {
-  manifest = await getJson(raw(UPSTREAM, BRANCH, "avante.manifest.json"));
+  manifest = await getJson(raw(UPSTREAM, BRANCH, MANIFEST));
   head = headCommit();
 } catch (error) {
   unreachable = error.message;
@@ -133,31 +151,24 @@ if (unreachable) {
 
 for (const consumer of consumers) {
   let found = null;
-  let branchUsed = null;
   try {
-    for (const branch of consumer.branches) {
-      found = await getJson(raw(consumer.repository, branch, LOCK));
-      if (found) {
-        branchUsed = branch;
-        break;
-      }
-    }
+    found = await discoverPin(consumer.repository, consumer.branches);
   } catch (error) {
     lines.push(`  ${consumer.repository.padEnd(column)}unreadable — ${error.message}`);
-    report.consumers.push({ repository: consumer.repository, revision: null, branch: null, error: error.message });
+    report.consumers.push({ repository: consumer.repository, revision: null, source: null, branch: null, error: error.message });
     continue;
   }
 
   if (!found) {
-    lines.push(`  ${consumer.repository.padEnd(column)}no ${LOCK} tracked`);
+    lines.push(`  ${consumer.repository.padEnd(column)}pins nothing (no ${LOCK} or ${MANIFEST})`);
     note(`${consumer.repository} does not pin the engine`);
-    report.consumers.push({ repository: consumer.repository, revision: null, branch: null, error: null });
+    report.consumers.push({ repository: consumer.repository, revision: null, source: null, branch: null, error: null });
     continue;
   }
 
   const state = found.revision === local.revision ? "in sync with this repo" : "different pin";
-  lines.push(`  ${consumer.repository.padEnd(column)}${short(found.revision)}  (${branchUsed}, ${state})`);
-  report.consumers.push({ repository: consumer.repository, revision: found.revision, branch: branchUsed, error: null });
+  lines.push(`  ${consumer.repository.padEnd(column)}${short(found.revision)}  (${found.branch} ${found.source}, ${state})`);
+  report.consumers.push({ repository: consumer.repository, revision: found.revision, source: found.source, branch: found.branch, error: null });
   if (found.revision !== local.revision) {
     note(`${consumer.repository} pins ${short(found.revision)}, this repo pins ${short(local.revision)}`);
   }
