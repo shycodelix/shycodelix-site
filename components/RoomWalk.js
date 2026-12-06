@@ -13,7 +13,8 @@ import { ringStats } from "./openworld/stream";
 import { manifestStats } from "../lib/openworld/manifest";
 import { lookGain } from "../packages/avante-engine/src/sensitivity.js";
 import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFpsFor } from "../packages/avante-engine/src/device.js";
-import { seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
+import { ZONE_LABELS, seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
+import { blockedAt, districtAt, districtSpawn } from "../packages/avante-engine/src/city.js";
 import { DEFAULT_MODS, applyMods, nextPaint } from "../packages/avante-engine/src/vehicles.js";
 import { createVehicle, stepVehicle } from "../packages/avante-engine/src/physics.js";
 // The garage is stock plus the recompiled reference class; the save, the bay and
@@ -63,7 +64,10 @@ const MAP = [
   "3000000000000003",
   "3000000000000003",
   "3000000000000003",
-  "1111111111111111",
+  // The street's far side opens onto the expressway: two cells of doorway in
+  // the tower wall, which is the road out of the room and into the generated
+  // city. Everything past this line is `city.js` collision, not a wall.
+  "1111100000111111",
 ];
 
 // Small, blocky, hand-placed: the wall and floor dressing the room was missing.
@@ -299,6 +303,18 @@ const solid = (x, y) => {
   const row = MAP[Math.floor(y)];
   return !row || row[Math.floor(x)] !== "0";
 };
+
+/* The room is one block; the district is the rest of the city. Inside the floor
+   plan the hand-drawn walls have the last word, and past them the road is the
+   generated city: a building footprint stops a wheel exactly where the renderer
+   drew a building, so driving out of town is a drive and not a slide through a
+   tower. Walking keeps to the same rule, because a car left on a street with a
+   driver who cannot step out of it is a trap. */
+const insideMap = (x, y) => {
+  const row = MAP[Math.floor(y)];
+  return Boolean(row) && Math.floor(x) >= 0 && Math.floor(x) < row.length;
+};
+const wall = (seed, x, y) => (insideMap(x, y) ? solid(x, y) : blockedAt(seed, x, y));
 
 export default function RoomWalk() {
 
@@ -882,9 +898,16 @@ export default function RoomWalk() {
       // Reading a prop pauses the meter: attention is not exploration, and a
       // visitor should never be punished for stopping to listen to the mug.
       if (!dialogueRef.current) state.hype = Math.max(12, state.hype - 1.1);
-      const where = state.y > 7
-        ? state.x < 6 ? "NEON STRIP" : state.x > 11 ? "TOWER CROSSING" : "BAYSHORE DRIVE"
-        : "PENTHOUSE STUDIO";
+      // Past the room's walls the district is the answer: the HUD names the
+      // zone the car is standing in, which is the same `zoneAt` the streamer
+      // and the generator use.
+      const offMap = !insideMap(state.x, state.y);
+      const zone = offMap ? districtAt(saveRef.current.seed, state.x, state.y).zone : null;
+      const where = offMap
+        ? (ZONE_LABELS[zone] || "THE CITY").toUpperCase()
+        : state.y > 7
+          ? state.x < 6 ? "NEON STRIP" : state.x > 11 ? "TOWER CROSSING" : "BAYSHORE DRIVE"
+          : "PENTHOUSE STUDIO";
       setPlace((current) => (current === where ? current : where));
       setDrift((current) => {
         const live = Math.round(state.drift);
@@ -1239,7 +1262,7 @@ export default function RoomWalk() {
         state.car.dir += side * dt * (0.7 + Math.min(2.1, Math.abs(speed) * 2.4));
         const nx = state.car.x + Math.cos(state.car.dir) * speed * dt;
         const ny = state.car.y + Math.sin(state.car.dir) * speed * dt;
-        const blocked = solid(nx, state.car.y) || solid(state.car.x, ny);
+        const blocked = wall(saveRef.current.seed, nx, state.car.y) || wall(saveRef.current.seed, state.car.x, ny);
         if (!blocked) {
           state.car.x = nx;
           state.car.y = ny;
@@ -1265,8 +1288,8 @@ export default function RoomWalk() {
           const nx = state.x + (dirX * forward - dirY * side * 0.7) * speed;
           const ny = state.y + (dirY * forward + dirX * side * 0.7) * speed;
           // Slide along the wall rather than stop dead at it.
-          if (!solid(nx, state.y)) state.x = nx;
-          if (!solid(state.x, ny)) state.y = ny;
+          if (!wall(saveRef.current.seed, nx, state.y)) state.x = nx;
+          if (!wall(saveRef.current.seed, state.x, ny)) state.y = ny;
           state.walk += speed;
           if (state.walk >= state.nextStep) {
             state.nextStep = state.walk + 0.82;
@@ -1990,7 +2013,7 @@ export default function RoomWalk() {
     const side = state.car.dir + Math.PI / 2;
     const outX = state.car.x + Math.cos(side) * 0.85;
     const outY = state.car.y + Math.sin(side) * 0.85;
-    if (!solid(outX, outY)) {
+    if (!wall(saveRef.current.seed, outX, outY)) {
       state.x = outX;
       state.y = outY;
     } else {
@@ -2130,6 +2153,35 @@ export default function RoomWalk() {
 
   const travel = useCallback((id) => {
     const state = world.current;
+    // A district is a drive away, so travelling to one puts the visitor in the
+    // car on the first open road of that zone. The promise is only made where
+    // it can be kept: no seed, no district, no move.
+    if (id.startsWith("district:")) {
+      const district = id.slice("district:".length);
+      const spawn = districtSpawn(saveRef.current.seed, district);
+      if (!spawn) {
+        say(`No road reaches ${ZONE_LABELS[district] || district} on this seed.`);
+        return;
+      }
+      if (!state.car.active) vehicleRef.current?.();
+      state.car.active = true;
+      state.car.x = spawn.x;
+      state.car.y = spawn.z;
+      state.car.dir = 0;
+      state.x = spawn.x;
+      state.y = spawn.z;
+      state.dir = 0;
+      state.cam.x = spawn.x;
+      state.cam.y = spawn.z;
+      state.cam.dir = 0;
+      state.personaAt[state.persona] = { x: spawn.x, y: spawn.z, dir: 0 };
+      state.photo = false;
+      setPhoto(false);
+      setPause(false);
+      play("use");
+      say(`Moved: ${ZONE_LABELS[district]}. Chunk ${spawn.cx},${spawn.cz} — the card stays with the car.`);
+      return;
+    }
     if (state.car.active) vehicleRef.current?.();
     const spots = {
       penthouse: { x: 8, y: 3.4, dir: -Math.PI / 2 },

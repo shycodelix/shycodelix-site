@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushEscape } from "../escStack";
 import { LOOKS, PRESETS, QUALITIES, TARGET_FPS } from "../../lib/openworld/settings";
 import { GAMES, cm360, edpi, formatCm, formatSens, gameById } from "../../packages/avante-engine/src/sensitivity.js";
-import { WORLD_PRESETS } from "../../packages/avante-engine/src/procgen.js";
+import { WORLD_PRESETS, ZONE_IDS, ZONE_LABELS } from "../../packages/avante-engine/src/procgen.js";
 import { PAINTS, TUNES, applyMods } from "../../packages/avante-engine/src/vehicles.js";
 import { GARAGE, garageById, garageClasses } from "../../lib/openworld/garage";
 import { CONTRACTS, activeContract, heatLabel } from "../../packages/avante-engine/src/contracts.js";
@@ -49,6 +49,19 @@ const TRAVEL = [
   { id: "block", label: "Neon city block", note: "under the towers" },
   { id: "ramp", label: "Stunt ramp", note: "the north end" },
 ];
+
+/* The districts are not room corners: each one is a different `zoneAt` ring of
+   the generated city, and travelling there puts the visitor in the car on the
+   first open road of that zone. The id carries the prefix so one `onTravel` can
+   tell a room spot from a district without a second callback. */
+const DISTRICT_NOTES = {
+  downtown: "towers and the strip",
+  beach: "the bayshore run",
+  port: "docks and containers",
+  keys: "the causeways",
+  hills: "the switchbacks",
+};
+const DISTRICTS = ZONE_IDS.map((id) => ({ id, label: ZONE_LABELS[id], note: DISTRICT_NOTES[id] || "a drive out" }));
 
 function Row({ label, hint, children }) {
   return (
@@ -194,6 +207,20 @@ export default function PauseMenu({
                     <button type="button" onClick={() => onTravel(place.id)}>
                       <b>{place.label}</b>
                       <em>{place.note}</em>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="ow-pause-panel" aria-labelledby="ow-districts">
+              <h3 id="ow-districts">Districts</h3>
+              <ul className="ow-travel">
+                {DISTRICTS.map((place) => (
+                  <li key={place.id}>
+                    <button type="button" onClick={() => onTravel(`district:${place.id}`)}>
+                      <b>{place.label}</b>
+                      <em>{place.note} · puts you in the car</em>
                     </button>
                   </li>
                 ))}

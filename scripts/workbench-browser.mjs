@@ -499,6 +499,36 @@ try {
   await page.locator(".room").waitFor({ timeout: 20000 });
   assert.equal(await page.locator(".rw").count(), 0, "the door back leaves the walk");
 
+  // The city past the room's doorway is the generated one. Fast travel is how a
+  // visitor reaches a district without driving there, and the district it lands
+  // in has to be the district the menu named: the HUD label and the car's
+  // position are two readings of the same `zoneAt`.
+  await page.goto(`${base}/os/?mode=room&debug=1`, { waitUntil: "domcontentloaded" });
+  const placeLabel = page.locator(".rw-district .rw-card-label");
+  await placeLabel.waitFor({ timeout: 25000 });
+  await page.locator(".rw-actions .rw-btn").first().waitFor({ timeout: 20000 });
+  assert.equal(await placeLabel.innerText(), "PENTHOUSE STUDIO", "the room is where the walk starts");
+  await page.keyboard.press("Escape");
+  await page.locator(".ow-pause").waitFor({ timeout: 15000 });
+  await page.locator('.ow-travel button', { hasText: "Hillside Switchbacks" }).click();
+  await page.waitForTimeout(1200);
+  assert.equal(await placeLabel.innerText(), "HILLSIDE SWITCHBACKS", "the district card names the district travelled to");
+  const landed = await page.evaluate(() => window.__avante?.());
+  assert.ok(landed?.car?.active, "district travel puts the visitor in the car");
+  assert.ok(Math.hypot(landed.car.x, landed.car.z) > 24, `the car left the room (${landed.car.x}, ${landed.car.z})`);
+  // A held throttle has to move the car on generated ground, not just in the
+  // room: collision here comes from the chunk the car is standing in.
+  const before = { x: landed.car.x, z: landed.car.z };
+  await page.evaluate(async () => {
+    for (let index = 0; index < 40; index += 1) {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "w", repeat: true }));
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    }
+  });
+  const driven = await page.evaluate(() => window.__avante?.());
+  const travelled = Math.hypot(driven.car.x - before.x, driven.car.z - before.z);
+  assert.ok(travelled > 0.5, `the car drives on the streamed city (${travelled.toFixed(2)} units)`);
+
   // The props the room promises are on the desk as well as in the room: the rig
   // opens the specs window, and its deep link is the address the prop promises.
   // The TV's skit is read in its own section below, from the same address.
@@ -661,7 +691,7 @@ try {
     "Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, " +
       "the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming, " +
       "muted video export, the room's BOOT prompt and its door back, a window's fault and its reload, the skit's " +
-      "sticker and its isolation, the cabinet reaching speed through its gears, and the cross-browser smoke."
+      "sticker and its isolation, the cabinet reaching speed through its gears, a district reached and driven, and the cross-browser smoke."
   );
 } catch (error) {
   // A failure two hundred lines in is a step, not a cause: the page's own
