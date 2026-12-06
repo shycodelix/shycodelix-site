@@ -250,7 +250,7 @@ export function createDistrictKit(THREE) {
    * `dispose`, because instanced meshes share a geometry and a disposal that
    * walked children would free it once per instance.
    */
-  function skyline(chunks, { center = { x: 0, z: 0 }, scale = SKYLINE_SCALE, seed = 0 } = {}) {
+  function skyline(chunks, { center = { x: 0, z: 0 }, scale = SKYLINE_SCALE, seed = 0, palmCap = 60 } = {}) {
     const node = group();
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     const facade = new THREE.MeshStandardMaterial({
@@ -341,6 +341,11 @@ export function createDistrictKit(THREE) {
         planters.push({ x, z });
       }
     }
+    // Distant flora is silhouette, not detail: keep the nearest palms so the
+    // two instanced passes stay bounded however wide the streamed ring gets.
+    palms.sort((a, b) => Math.hypot(a.x - center.x, a.z - center.z) - Math.hypot(b.x - center.x, b.z - center.z));
+    if (palms.length > palmCap) palms.length = palmCap;
+
     const trunkGeometry = new THREE.CylinderGeometry(0.07, 0.11, 2.4, 5);
     const crownGeometry = new THREE.ConeGeometry(0.72, 0.5, 5);
     const trunkMaterial = palette.wood;

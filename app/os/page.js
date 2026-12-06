@@ -37,6 +37,19 @@ const breadcrumb = {
       ],
     },
     {
+      // The time trial is a thing you can do here, so it is described as a
+      // thing you can do: the three hoops, in order, and the saved clock.
+      "@type": "HowTo",
+      name: "Run the Midnight Time-Trial in Avante Open World",
+      description: "Clear the three boulevard hoops in one run. Each hoop turns mint, and the run is saved per seed, so a reload resumes the same clock.",
+      totalTime: "PT3M",
+      step: [
+        { "@type": "HowToStep", name: "Get in the coupe", text: "Walk from the penthouse studio through the east doorway to the boulevard and press E at the Midnight Coupe." },
+        { "@type": "HowToStep", name: "Clear the hoops", text: "Drive through the west, mid and east hoops on the boulevard. Each one turns mint as it counts." },
+        { "@type": "HowToStep", name: "Beat the clock", text: "The HUD runs a stopwatch while you are in the coupe. Finishing banks the time and keeps the best on that seed." },
+      ],
+    },
+    {
       // The four seeded districts are the thing this page is about; naming them
       // in the structured data is the difference between "a game" and "a place
       // with a penthouse, a boulevard and a block".
@@ -49,6 +62,7 @@ const breadcrumb = {
         { "@type": "Place", name: "Coastal boulevard", description: "Wet asphalt, palms, ambient traffic and the promenade." },
         { "@type": "Place", name: "Neon city block", description: "The strip, the kiosk and the mod bay." },
         { "@type": "Place", name: "Stunt ramp", description: "The north end launch, counted by the air contract." },
+        { "@type": "Place", name: "Boulevard hoops", description: "Three time-trial gates on the coastal boulevard, counted in order by the Midnight Time-Trial." },
       ],
     },
   ],

@@ -19,7 +19,7 @@
 
 import { createDistrictKit } from "./district3d";
 import { generateAround, worldSeed } from "../../packages/avante-engine/src/procgen.js";
-import { shouldStream, streamRing } from "./stream";
+import { parseStreamRadius, ringFor, shouldStream } from "./stream";
 import { GATES } from "../../packages/avante-engine/src/gates.js";
 
 const CELL = 1;
@@ -510,13 +510,15 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   // the frame it happens rather than deferring it.
   let streamAt = { x: 0, z: 0 };
   let skyline = null;
-  const gateRings = new Map();
+  // `?stream=28` shrinks the ring for a frame-budget review; the default is
+  // the shipped radius, and the override is clamped before it reaches a query.
+  const streamRadius = parseStreamRadius(typeof window === "undefined" ? "" : window.location.search);
 
   function stream(x, z, force = false) {
     if (!force && !shouldStream(streamAt, x, z)) return;
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     streamAt = { x, z };
-    const next = kit.skyline(streamRing(seedValue, x, z), { center: { x, z }, seed: seedValue });
+    const next = kit.skyline(ringFor(seedValue, x, z, streamRadius), { center: { x, z }, seed: seedValue });
     if (skyline) {
       scene.remove(skyline);
       skyline.userData.dispose?.();
@@ -532,25 +534,87 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   // hoop is a torus standing across the lane: the car passes through it, so it
   // has no collider and no wall.
   // The hoop's radius is the gate's radius: what is drawn is what is checked.
+  // All three are one instanced pass with a per-instance colour, so a cleared
+  // hoop costs a colour write rather than a material swap and a draw.
   const gateGeometry = new THREE.TorusGeometry(GATES[0].r, 0.07, 8, 28);
-  const gateMaterialOff = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.75 });
-  const gateMaterialOn = new THREE.MeshBasicMaterial({ color: 0x7cf0c0, transparent: true, opacity: 0.95 });
-  for (const gate of GATES) {
-    const ring = new THREE.Mesh(gateGeometry, gateMaterialOff);
-    ring.position.set(gate.x, 1.5, gate.z);
-    ring.rotation.y = Math.PI / 2;
-    ring.userData.gate = gate.id;
-    scene.add(ring);
-    gateRings.set(gate.id, ring);
+  const gateMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+  const gateMesh = new THREE.InstancedMesh(gateGeometry, gateMaterial, GATES.length);
+  gateMesh.frustumCulled = false;
+  const GATE_OFF = new THREE.Color(0xffb347);
+  const GATE_ON = new THREE.Color(0x7cf0c0);
+  const gateDummy = new THREE.Object3D();
+  let gateDone = new Set();
+  let gateKey = "";
+
+  function paintGates(done) {
+    GATES.forEach((gate, index) => {
+      const on = done.has(gate.id);
+      gateDummy.position.set(gate.x, 1.5, gate.z);
+      gateDummy.rotation.set(0, Math.PI / 2, 0);
+      gateDummy.scale.setScalar(on ? 1.08 : 1);
+      gateDummy.updateMatrix();
+      gateMesh.setMatrixAt(index, gateDummy.matrix);
+      gateMesh.setColorAt(index, on ? GATE_ON : GATE_OFF);
+    });
+    gateMesh.instanceMatrix.needsUpdate = true;
+    if (gateMesh.instanceColor) gateMesh.instanceColor.needsUpdate = true;
   }
+
+  paintGates(gateDone);
+  scene.add(gateMesh);
 
   /** Light the hoops the visitor has already passed. */
   function setGates(cleared = []) {
-    const done = new Set(cleared);
-    for (const [id, ring] of gateRings) {
-      ring.material = done.has(id) ? gateMaterialOn : gateMaterialOff;
-      ring.scale.setScalar(done.has(id) ? 1.08 : 1);
+    const list = Array.isArray(cleared) ? cleared : [];
+    // The sim calls this once per cleared gate; a repeated call with the same
+    // list must not rewrite three matrices and three colours.
+    const key = [...list].sort().join(",");
+    if (key === gateKey) return;
+    gateKey = key;
+    const done = new Set(list);
+    // Only a hoop that just turned is worth a puff: a reload restoring three
+    // cleared hoops should not kick up dust in an empty street.
+    const fresh = GATES.filter((gate) => done.has(gate.id) && !gateDone.has(gate.id));
+    gateDone = done;
+    paintGates(done);
+    if (fresh.length) puffAt(fresh[0].x, fresh[0].z);
+  }
+
+  /* ---------- the dust a cleared hoop kicks up ---------- */
+  const puffCount = 16;
+  const puffPositions = new Float32Array(puffCount * 3);
+  const puffGeometry = new THREE.BufferGeometry();
+  puffGeometry.setAttribute("position", new THREE.BufferAttribute(puffPositions, 3));
+  const puffMaterial = new THREE.PointsMaterial({ color: 0xd9e2f0, size: 0.11, transparent: true, opacity: 0, depthWrite: false });
+  const puff = new THREE.Points(puffGeometry, puffMaterial);
+  puff.visible = false;
+  scene.add(puff);
+  const puffSeed = Array.from({ length: puffCount }, () => [Math.random() - 0.5, Math.random(), Math.random() - 0.5]);
+  let puffLife = 0;
+  let puffAtX = 0;
+  let puffAtZ = 0;
+
+  function puffAt(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    puffAtX = x;
+    puffAtZ = z;
+    puffLife = 1;
+    puff.visible = true;
+    tickPuff(0);
+  }
+
+  function tickPuff(dt) {
+    if (!puff.visible) return;
+    puffLife = Math.max(0, puffLife - dt * 1.5);
+    const spread = (1 - puffLife) * 1.5 + 0.05;
+    for (let index = 0; index < puffCount; index += 1) {
+      puffPositions[index * 3] = puffAtX + puffSeed[index][0] * spread;
+      puffPositions[index * 3 + 1] = 0.08 + puffSeed[index][1] * spread * 0.7;
+      puffPositions[index * 3 + 2] = puffAtZ + puffSeed[index][2] * spread;
     }
+    puffGeometry.getAttribute("position").needsUpdate = true;
+    puffMaterial.opacity = puffLife * 0.75;
+    if (puffLife === 0) puff.visible = false;
   }
 
   /* ---------- rain ---------- */
@@ -718,6 +782,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       const source = props.find((prop) => prop.id === "bot");
       if (source) bot.position.set(source.x, 0, source.y);
     }
+
+    tickPuff(Math.min(dt, 0.08));
 
     if (glowPulse > 0 && coupe?.userData.underglow) {
       glowPulse = Math.max(0, glowPulse - Math.min(dt, 0.08));

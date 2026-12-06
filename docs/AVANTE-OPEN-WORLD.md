@@ -294,3 +294,34 @@ same clock. The HUD prints the clock (`mm:ss.cc`, running only while the coupe
 is moving under it) and the best time on the seed. `?debug=1` exposes a
 read-only `window.__avante()` snapshot — car position, cleared gates, contract
 progress — for scripted review; it never writes and is absent without the flag.
+
+A finished run also keeps its last three times and a run count (`runs`, `times`),
+printed in Pause → World & Contracts beside a **Restart the time trial** button
+that clears the lane without losing the seed's best. The save is version 2: a v1
+save gains the field, and a stray top-level `gates` list from the first cut is
+folded into the seed's run instead of being thrown away.
+
+The hoops themselves are one instanced pass with a per-instance colour, so a
+cleared hoop is a colour write and a 1.08 scale in the same draw; `setGates`
+diffs the list, so the sim's repeated call is free. Clearing one kicks a short
+puff of dust. `scripts/check-room.mjs` now searches the map from the visitor's
+start to the coupe, because a prop that is on floor but walled off is just as
+dead as one in a wall.
+
+### Driving a trial from a script
+
+`?debug=1` exposes a read-only snapshot; the cloud browser is software-rendered,
+so a review script needs closed-loop control at ~2 FPS:
+
+```js
+// In the page (Playwright), read the sim without touching it.
+const state = await page.evaluate(() => window.__avante());
+// { player:{x,z,dir}, car:{active,x,z,dir,speed}, gates:[...],
+//   trial:{seed,seconds}, contract:{index,progress,done}, paused }
+```
+
+Hold `w`/`s`/`a`/`d` in bursts and re-read between bursts: the sim steps 0.2 s
+per frame at that rate, so a 3 s hold is roughly six steps. The doorway from the
+studio is at map columns 4–7, the coupe sits at (8.4, 9.3) and the hoops are at
+x 4.6 / 10.2 / 14.0 on z 9.6. `?contract=trial` selects the run without playing
+to it; `?stream=28` shrinks the streamed ring for a frame-budget review.

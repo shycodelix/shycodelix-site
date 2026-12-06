@@ -57,9 +57,12 @@ export const TRIAL_SEEDS = 6;
 
 const CLOCK_CEILING = 3600;
 
+/** How many finished times a seed keeps, newest first. */
+export const TRIAL_TIMES = 3;
+
 /** A fresh run on one seed: no hoops, a clock at zero, no best time yet. */
 export function createTrial(seed = "") {
-  return { seed: String(seed || "").slice(0, 24), gates: [], elapsed: 0, best: null };
+  return { seed: String(seed || "").slice(0, 24), gates: [], elapsed: 0, best: null, runs: 0, times: [] };
 }
 
 /**
@@ -74,11 +77,20 @@ export function sanitizeTrial(value, seed = "") {
     : [];
   const elapsed = Number.isFinite(run.elapsed) ? Math.min(CLOCK_CEILING, Math.max(0, run.elapsed)) : 0;
   const best = Number.isFinite(run.best) && run.best > 0 ? Math.min(CLOCK_CEILING, run.best) : null;
+  const runs = Number.isFinite(run.runs) ? Math.min(9999, Math.max(0, Math.trunc(run.runs))) : 0;
+  const times = Array.isArray(run.times)
+    ? run.times
+      .filter((time) => Number.isFinite(time) && time > 0)
+      .slice(0, TRIAL_TIMES)
+      .map((time) => Math.round(Math.min(CLOCK_CEILING, time) * 100) / 100)
+    : [];
   return {
     seed: key.slice(0, 24),
     gates,
     elapsed: Math.round(elapsed * 100) / 100,
     best: best === null ? null : Math.round(best * 100) / 100,
+    runs,
+    times,
   };
 }
 
@@ -96,7 +108,7 @@ export function withTrial(trials, trial, cap = TRIAL_SEEDS) {
   if (trials && typeof trials === "object") {
     for (const [seed, value] of Object.entries(trials)) map[seed] = value;
   }
-  map[run.seed] = { gates: run.gates, elapsed: run.elapsed, best: run.best };
+  map[run.seed] = { gates: run.gates, elapsed: run.elapsed, best: run.best, runs: run.runs, times: run.times };
   const seeds = Object.keys(map);
   // Insertion order is age order: a new run appends, so drop from the front.
   while (seeds.length > Math.max(1, cap)) delete map[seeds.shift()];
@@ -116,8 +128,17 @@ export function clearTrialGate(trial, gateId) {
  */
 export function finishTrial(trial) {
   const run = sanitizeTrial(trial, trial?.seed);
-  const best = run.elapsed > 0 ? (run.best === null ? run.elapsed : Math.min(run.best, run.elapsed)) : run.best;
-  return { ...run, gates: [], elapsed: 0, best };
+  if (!(run.elapsed > 0)) return { ...run, gates: [], elapsed: 0 };
+  const best = run.best === null ? run.elapsed : Math.min(run.best, run.elapsed);
+  return {
+    ...run,
+    gates: [],
+    elapsed: 0,
+    best,
+    runs: run.runs + 1,
+    // Newest first: the board is what you did recently, not a lifetime log.
+    times: [run.elapsed, ...run.times].slice(0, TRIAL_TIMES),
+  };
 }
 
 /** The HUD's clock: `mm:ss.cc`, because a time trial is won in hundredths. */

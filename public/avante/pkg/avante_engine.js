@@ -211,6 +211,40 @@ export function chunks_near(seed, x, z, radius) {
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
     return v1;
 }
+
+/**
+ * The gate a position passes, or `-1`. `cleared` is a bitmask, gate `n` is bit `n`.
+ * @param {number} x
+ * @param {number} z
+ * @param {number} cleared
+ * @returns {number}
+ */
+export function gate_at(x, z, cleared) {
+    const ret = wasm.gate_at(x, z, cleared);
+    return ret;
+}
+
+/**
+ * The hoop geometry as flat floats: `[x, z, r]` per gate, in `gates.js` order.
+ * A renderer or a test can then compare positions instead of trusting a copy.
+ * @returns {Float32Array}
+ */
+export function gate_data() {
+    const ret = wasm.gate_data();
+    var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
+ * How many hoops a mask has cleared.
+ * @param {number} cleared
+ * @returns {number}
+ */
+export function gates_cleared(cleared) {
+    const ret = wasm.gates_cleared(cleared);
+    return ret >>> 0;
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,

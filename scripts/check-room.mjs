@@ -65,6 +65,33 @@ if (start) {
   if (cell !== "0") problems.push(`the visitor starts at (${start[1]}, ${start[2]}) on cell "${cell ?? "void"}"`);
 }
 
+// The browser playtest had to route from the studio, through the east doorway,
+// to the coupe. A prop that is on floor but walled off is just as dead, so the
+// map is searched rather than trusted: four-neighbour BFS from the start.
+const coupe = props.find((prop) => prop.id === "coupe");
+if (start && coupe) {
+  const from = [Math.floor(Number(start[1])), Math.floor(Number(start[2]))];
+  const goal = `${Math.floor(coupe.x)},${Math.floor(coupe.y)}`;
+  const seen = new Set([`${from[0]},${from[1]}`]);
+  const queue = [from];
+  let reached = false;
+  while (queue.length) {
+    const [x, y] = queue.shift();
+    if (`${x},${y}` === goal) { reached = true; break; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || ny >= rows.length || nx >= width) continue;
+      if (rows[ny][nx] !== "0") continue;
+      const key = `${nx},${ny}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      queue.push([nx, ny]);
+    }
+  }
+  if (!reached) problems.push("the coupe is on floor but unreachable on foot from the visitor's start");
+}
+
 // Every prop must have geometry: either a handcrafted case in the 3D kit or an id
 // in the engine's street registry. Without this, a typo in a prop id quietly
 // becomes a crate in the corner and nobody notices.

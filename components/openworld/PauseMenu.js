@@ -6,6 +6,7 @@ import { GAMES, cm360, edpi, formatCm, formatSens, gameById } from "../../packag
 import { WORLD_PRESETS } from "../../packages/avante-engine/src/procgen.js";
 import { PAINTS, TUNES, VEHICLES, applyMods, vehicleById } from "../../packages/avante-engine/src/vehicles.js";
 import { CONTRACTS, activeContract, heatLabel } from "../../packages/avante-engine/src/contracts.js";
+import { trialClock } from "../../packages/avante-engine/src/gates.js";
 
 /** The car the bay would hand back, so the garage can state real numbers. */
 function tunedOf(status) {
@@ -82,6 +83,7 @@ export default function PauseMenu({
   status,
   onChange,
   onReset,
+  onRestartTrial,
   onResume,
   onTravel,
   onLeave,
@@ -156,6 +158,7 @@ export default function PauseMenu({
   ), [settings]);
 
   if (!open) return null;
+  const trialRun = status.save?.trials?.[status.save?.seed] || null;
 
   const time = status.time || "--:--";
   const stars = Math.max(0, Math.min(5, Math.round((status.hype || 0) / 20)));
@@ -410,8 +413,24 @@ export default function PauseMenu({
                       </dd>
                     </div>
                   </dl>
+                  <h3 className="ow-subhead">Time trial</h3>
+                  <p className="ow-note">
+                    {trialRun?.best
+                      ? `Best on ${status.save?.seed}: ${trialClock(trialRun.best)}${trialRun.runs ? ` · ${trialRun.runs} run${trialRun.runs === 1 ? "" : "s"}` : ""}.`
+                      : `No finished run on ${status.save?.seed} yet — the boulevard hoops are amber until you clear them.`}
+                  </p>
+                  {trialRun?.times?.length ? (
+                    <ol className="ow-trials" aria-label="Recent times on this seed">
+                      {trialRun.times.map((time, index) => (
+                        <li key={`${time}-${index}`}>{trialClock(time)}</li>
+                      ))}
+                    </ol>
+                  ) : null}
+                  <p className="ow-note">A run survives a reload: the hoops you cleared and the clock you were holding are saved per seed.</p>
+                  <button type="button" className="ow-btn" onClick={onRestartTrial}>Restart the time trial</button>
+
                   <button type="button" className="ow-btn ow-reset" onClick={onResetSave}>Reset the save</button>
-                  <p className="ow-note">The save holds cash, rep, heat, the seed, the garage and the contracts. Settings are separate and reset from the Engine tab.</p>
+                  <p className="ow-note">The save holds cash, rep, heat, the seed, the garage, the contracts and one time-trial record per seed. Settings are separate and reset from the Engine tab.</p>
                 </>
               )}
 

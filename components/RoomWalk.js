@@ -367,6 +367,9 @@ export default function RoomWalk() {
   const [heat, setHeat] = useState(0);
   const [contract, setContract] = useState(DEFAULT_SAVE.contracts);
   const [trialSeconds, setTrialSeconds] = useState(0);
+  // What a screen reader hears when a hoop turns or a run finishes. The note is
+  // visual; this is the same news, once, in its own polite region.
+  const [trialAnnounce, setTrialAnnounce] = useState("");
   const governor = useRef(null);
   // Pause, settings, the wheel, the two protagonists and the photo frame.
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
@@ -646,6 +649,31 @@ export default function RoomWalk() {
   const patchSaveRef = useRef(patchSave);
   patchSaveRef.current = patchSave;
 
+  // Pause → World & Contracts: a clean lane for the next attempt, keeping the
+  // seed's best and its history. The contract's progress comes back to zero
+  // too, so the HUD never claims gates the lane no longer has.
+  const restartTrial = useCallback(() => {
+    const state = world.current;
+    const seed = state.trial?.seed || saveRef.current.seed;
+    const run = { ...(state.trial || createTrial(seed)), seed, gates: [], elapsed: 0 };
+    state.trial = run;
+    state.trialSeconds = 0;
+    state.trialTickAt = 0;
+    state.gates = [];
+    state.gateCount = 0;
+    setTrialSeconds(0);
+    setTrialAnnounce("Time trial restarted. The lane is clean and the clock is at zero.");
+    renderer3d.current?.setGates([]);
+    const patch = { trials: withTrial(saveRef.current.trials, run) };
+    if (activeContract(state.contract).id === "trial" && state.contract.progress !== 0) {
+      state.contract = { ...state.contract, progress: 0 };
+      setContract(state.contract);
+      patch.contracts = { ...state.contract };
+    }
+    patchSaveRef.current(patch);
+    say("Time trial restarted: the lane is clean and the clock is at zero.");
+  }, [say]);
+
   const resetAll = useCallback(() => {
     const cleared = resetWorldSave();
     saveRef.current = cleared;
@@ -878,7 +906,9 @@ export default function RoomWalk() {
           state.trialSeconds = Math.round((state.trialSeconds + Math.min(1, (nowMs - since) / 1000)) * 100) / 100;
           setTrialSeconds(state.trialSeconds);
         }
-        if (state.trialSeconds !== state.trial.elapsed && nowMs - (state.trialWrittenAt || 0) >= 5000) {
+        // Only a running clock is worth a write: coasting in the menu must not
+        // keep allocating a save object every five seconds.
+        if (state.car.active && !state.paused && state.trialSeconds !== state.trial.elapsed && nowMs - (state.trialWrittenAt || 0) >= 5000) {
           state.trialWrittenAt = nowMs;
           state.trial = { ...state.trial, elapsed: state.trialSeconds };
           patchSaveRef.current({ trials: withTrial(saveRef.current.trials, state.trial) });
@@ -920,6 +950,7 @@ export default function RoomWalk() {
           state.hype = Math.min(100, state.hype + 6);
           const best = finished?.best ? ` Best ${trialClock(finished.best)}.` : "";
           say(`${paid?.label || "Contract"} complete: +$${paid?.reward || 0} · +${paid?.rep || 0} rep.${best} Next: ${activeContract(foldedContract).label}.`);
+          if (finished?.best) setTrialAnnounce(`Time trial complete in ${trialClock(finished.times[0] || finished.best)}. Best on this seed ${trialClock(finished.best)}.`);
           play("coin");
         } else {
           setContract(foldedContract);
@@ -1152,6 +1183,7 @@ export default function RoomWalk() {
           renderer3d.current?.setGates(state.gates);
           play("coin");
           say(`${gate.label} cleared · ${gatesCleared(state.gates)}/${GATES.length} boulevard gates · ${trialClock(state.trialSeconds || 0)}.`);
+          setTrialAnnounce(`${gate.label} cleared. ${gatesCleared(state.gates)} of ${GATES.length} gates, ${trialClock(state.trialSeconds || 0)}.`);
         }
         // Steering authority grows with speed, exactly like a real rack: at a
         // standstill the wheel does nothing.
@@ -1792,6 +1824,15 @@ export default function RoomWalk() {
       context.arc(prop.x * scale, prop.y * scale, prop.id === "coupe" ? 2.6 : 1.7, 0, Math.PI * 2);
       context.fill();
     }
+    // The trial hoops, so a lap can be planned without remembering where they
+    // are: amber ahead, mint once they have been cleared.
+    const clearedGates = new Set(state.gates || []);
+    for (const gate of GATES) {
+      context.fillStyle = clearedGates.has(gate.id) ? "#7cf0c0" : "#ffb347";
+      context.beginPath();
+      context.arc(gate.x * scale, gate.z * scale, 1.9, 0, Math.PI * 2);
+      context.fill();
+    }
     const botProp = PROPS.find((prop) => prop.id === "bot");
     context.fillStyle = "#39d353";
     context.beginPath();
@@ -2048,6 +2089,13 @@ export default function RoomWalk() {
   // The render loop reads the phase through the ref for its sky.
   world.current.phase = phase;
   const stars = Math.max(0, Math.min(5, Math.round(hype / 20)));
+  // The trial's HUD numbers: the best on this seed, the gap to it, and how far
+  // round the dial that gap puts the clock.
+  const trialBest = save.trials?.[save.seed]?.best ?? null;
+  const trialDelta = trialBest && trialSeconds > 0 ? Math.round((trialSeconds - trialBest) * 100) / 100 : null;
+  const trialArc = trialBest && trialSeconds > 0
+    ? Math.max(0, Math.min(1, trialSeconds / trialBest)) * 360
+    : 360;
 
   const dialogueLine = dialogue ? dialogue.prop.lines[dialogue.at].slice(0, dialogue.chars) : "";
   return (
@@ -2071,6 +2119,7 @@ export default function RoomWalk() {
           ? `In the coupe, ${CAMERAS[world.current.car.camera || 0]} camera, gear ${vitals.gear}, ${vitals.speed} kilometres per hour.`
           : "On foot in the penthouse studio."}
       </p>
+      <p className="sr-only" role="status" aria-live="polite" data-trial-announce>{trialAnnounce}</p>
       <ul className="sr-only">
         {PROPS.filter((prop) => prop.id !== "bot").map((prop) => (
           <li key={prop.id}>{prop.label}</li>
@@ -2122,7 +2171,7 @@ export default function RoomWalk() {
                 width={112}
                 height={112}
                 role="img"
-                aria-label="Heading-up radar: streets, the stunt ramp in amber, the kiosk in green, colour-coded blips for the desk, the arcade, the arena, the lane, the studio and the mug, ShyBot in green, and the coupe when you are in it."
+                aria-label="Heading-up radar: streets, the three time-trial hoops in amber or mint, the stunt ramp in amber, the kiosk in green, colour-coded blips for the desk, the arcade, the arena, the lane, the studio and the mug, ShyBot in green, and the coupe when you are in it."
               />
             </div>
           )}
@@ -2150,16 +2199,25 @@ export default function RoomWalk() {
             </p>
             {activeContract(contract).unit === "gates" && (
               <p className="rw-card-sub rw-trial-row">
-                <b
-                  className="rw-trial-clock"
-                  role="timer"
-                  aria-live="off"
-                  aria-label={`Time trial clock ${trialClock(trialSeconds)}`}
-                >
-                  {trialClock(trialSeconds)}
-                </b>
-                <span>
-                  BEST {save.trials?.[save.seed]?.best ? trialClock(save.trials[save.seed].best) : "--:--.--"}
+                <span className="rw-trial-dial" style={{ "--trial-arc": `${trialArc}deg` }} aria-hidden="true">
+                  <b
+                    className="rw-trial-clock"
+                    role="timer"
+                    aria-live="off"
+                    aria-label={`Time trial clock ${trialClock(trialSeconds)}${trialBest ? `, best ${trialClock(trialBest)}` : ", no best time on this seed yet"}`}
+                  >
+                    {trialClock(trialSeconds)}
+                  </b>
+                </span>
+                <span className="rw-trial-best">
+                  BEST {trialBest ? trialClock(trialBest) : "\u2014"}
+                  {!trialBest && <span className="sr-only"> no best time on this seed yet</span>}
+                  {trialDelta !== null && trialDelta !== 0 && (
+                    <i className="rw-trial-delta" data-ahead={trialDelta < 0 ? "true" : undefined}>
+                      {trialDelta < 0 ? "\u2212" : "+"}{trialClock(Math.abs(trialDelta))}
+                      <span className="sr-only">{trialDelta < 0 ? " ahead of" : " behind"} the best</span>
+                    </i>
+                  )}
                 </span>
               </p>
             )}
@@ -2311,6 +2369,7 @@ export default function RoomWalk() {
         }}
         onSave={patchSave}
         onResetSave={resetAll}
+        onRestartTrial={restartTrial}
         onChange={patchSettings}
         onReset={resetSettings}
         onResume={() => setPause(false)}

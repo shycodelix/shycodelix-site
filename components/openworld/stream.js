@@ -29,3 +29,49 @@ export function shouldStream(at, x, z, step = STREAM_STEP) {
 export function streamRing(seed, x, z, radius = STREAM_RADIUS) {
   return generateNear({ seed, x, z, radius });
 }
+
+/* ---------- the radius override, and the ring cache ---------- */
+
+/** A review radius is a review radius: clamped so a URL cannot erase the world. */
+export const STREAM_MIN_RADIUS = 12;
+export const STREAM_MAX_RADIUS = 80;
+
+/** `?stream=28` for a perf review. A bad value is the default, not an error. */
+export function parseStreamRadius(search, fallback = STREAM_RADIUS) {
+  const raw = new URLSearchParams(search || "").get("stream");
+  if (raw === null || raw === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(STREAM_MAX_RADIUS, Math.max(STREAM_MIN_RADIUS, value));
+}
+
+/** How many rings are remembered. One ring is ~9 chunks, so 32 is a minute of
+ *  driving back and forth through the same blocks. */
+export const RING_CACHE_SIZE = 32;
+
+/** The quantum the cache key is rounded to, in world units. Four units keeps a
+ *  revisited block free while a rim chunk can never be more than two units out
+ *  of place — a gap this side of visible, against a chunk query per rebuild. */
+export const RING_CACHE_QUANTUM = 4;
+
+const RING_CACHE = new Map();
+
+/** The ring for a place, remembered by seed, cell and radius (LRU). */
+export function ringFor(seed, x, z, radius = STREAM_RADIUS) {
+  const key = `${seed}:${Math.round(x / RING_CACHE_QUANTUM)}:${Math.round(z / RING_CACHE_QUANTUM)}:${radius}`;
+  const hit = RING_CACHE.get(key);
+  if (hit) {
+    RING_CACHE.delete(key);
+    RING_CACHE.set(key, hit);
+    return hit;
+  }
+  const ring = streamRing(seed, x, z, radius);
+  RING_CACHE.set(key, ring);
+  while (RING_CACHE.size > RING_CACHE_SIZE) RING_CACHE.delete(RING_CACHE.keys().next().value);
+  return ring;
+}
+
+/** Forget every remembered ring; a new seed starts a new district. */
+export function clearRingCache() {
+  RING_CACHE.clear();
+}

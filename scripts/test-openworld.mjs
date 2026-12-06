@@ -635,7 +635,7 @@ test("a half-cleared time trial survives a reload, per seed", () => {
   assert.deepEqual(saved.trials.neon.gates, run.gates);
 
   const loaded = readWorldSave(store);
-  assert.deepEqual(trialFor(loaded.trials, "neon"), { seed: "neon", gates: run.gates, elapsed: 19.5, best: 33 });
+  assert.deepEqual(trialFor(loaded.trials, "neon"), { seed: "neon", gates: run.gates, elapsed: 19.5, best: 33, runs: 0, times: [] });
   assert.deepEqual(trialFor(loaded.trials, "bayshore").gates, []);
 
   // Garbage in one run costs that run only, and the whole object still parses.
@@ -644,7 +644,7 @@ test("a half-cleared time trial survives a reload, per seed", () => {
   assert.equal(junk.trials.neon.elapsed, 0);
   assert.equal(Object.hasOwn(junk.trials, "!!"), false);
   assert.equal(SaveSchema.safeParse(sanitizeSave({ trials: { neon: { gates: ["nope"] } } })).success, true);
-  const many = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`seed-${index}`, { gates: [], elapsed: 0, best: null }]));
+  const many = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`seed-${index}`, { gates: [], elapsed: 0, best: null, runs: 0, times: [] }]));
   assert.equal(Object.keys(sanitizeSave({ trials: many }).trials).length, TRIAL_SEEDS);
 });
 
@@ -652,9 +652,13 @@ test("a save from before versions existed is migrated, not reset", () => {
   const legacy = { ...DEFAULT_SAVE, cash: 420 };
   delete legacy.version;
   const safe = sanitizeSave(legacy);
-  assert.equal(safe.version, 1);
+  assert.equal(safe.version, 2);
   assert.equal(safe.cash, 420);
-  assert.equal(sanitizeSave(null).version, 1);
+  assert.equal(sanitizeSave(null).version, 2);
+  // A v1 save with the old top-level gate list keeps its hoops under its seed.
+  const v1 = sanitizeSave({ version: 1, seed: "neon", gates: [GATES[0].id, GATES[1].id] });
+  assert.equal(v1.version, 2);
+  assert.deepEqual(v1.trials.neon.gates, [GATES[0].id, GATES[1].id]);
   assert.equal(SaveSchema.safeParse(DEFAULT_SAVE).success, true);
 });
 
@@ -791,14 +795,40 @@ test("a time-trial run is a per-seed stopwatch the save can hold", () => {
   assert.equal(finished.best, 41.25);
   assert.deepEqual(finished.gates, []);
   assert.equal(finished.elapsed, 0);
-  assert.equal(finishTrial({ ...two, elapsed: 50, best: 41.25 }).best, 41.25, "a slower run keeps the best");
-  assert.equal(finishTrial({ ...two, elapsed: 0, best: 41.25 }).best, 41.25);
+  assert.equal(finished.runs, 1);
+  assert.deepEqual(finished.times, [41.25], "a finished run joins the board");
+  const slower = finishTrial({ ...finished, elapsed: 50, gates: [GATES[0].id] });
+  assert.equal(slower.best, 41.25, "a slower run keeps the best");
+  assert.deepEqual(slower.times, [50, 41.25], "newest first");
+  assert.equal(slower.runs, 2);
+  assert.equal(finishTrial({ ...two, elapsed: 0, best: 41.25 }).best, 41.25, "a run with no clock does not count");
+  assert.equal(finishTrial({ ...two, elapsed: 0, best: 41.25 }).runs, 0);
+  const board = [1, 2, 3, 4].reduce((run, time) => finishTrial({ ...run, gates: [GATES[0].id], elapsed: time, best: run.best, times: run.times, runs: run.runs }), createTrial("bayshore"));
+  assert.equal(board.times.length, 3, "the board keeps three times");
+  assert.deepEqual(board.times, [4, 3, 2]);
 
-  const junk = sanitizeTrial({ seed: "Neon", gates: [GATES[0].id, GATES[0].id, "nope"], elapsed: -3, best: "fast" }, "Neon");
+  const junk = sanitizeTrial({ seed: "Neon", gates: [GATES[0].id, GATES[0].id, "nope"], elapsed: -3, best: "fast", runs: -9, times: [4, "x", -1, 9, 8, 7] }, "Neon");
   assert.deepEqual(junk.gates, [GATES[0].id]);
   assert.equal(junk.elapsed, 0);
   assert.equal(junk.best, null);
   assert.equal(junk.seed, "Neon");
+  assert.equal(junk.runs, 0);
+  assert.deepEqual(junk.times, [4, 9, 8], "only positive numbers, three of them");
+
+  // The board's rule, over 500 random runs: a best never goes backwards and a
+  // time is always positive.
+  let propertyRun = createTrial("bayshore");
+  let propertyBest = null;
+  let state = 7;
+  for (let index = 0; index < 500; index += 1) {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    const elapsed = Math.round((state / 2147483648) * 400 * 100) / 100;
+    propertyRun = finishTrial({ ...propertyRun, gates: [GATES[index % GATES.length].id], elapsed });
+    if (elapsed > 0) propertyBest = propertyBest === null ? elapsed : Math.min(propertyBest, elapsed);
+    assert.equal(propertyRun.best, propertyBest, `best moved the wrong way at run ${index}`);
+    assert.ok(propertyRun.times.length <= 3);
+    for (const time of propertyRun.times) assert.ok(time > 0, "a board time is positive");
+  }
 
   // The map is a cache with a ceiling: the oldest seed goes first.
   let capped = {};

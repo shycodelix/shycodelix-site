@@ -1,9 +1,9 @@
 {
   "bytes": 63328,
   "budgetKb": 69,
-  "sha256": "8d1fafb22f4b76a10b612c9e598ae3b6500135447eccf6126ff68d1dbf27e358",
-  "sources": "16b7d3322ab667a5",
-  "files": 6,
+  "sha256": "9d2d3368e8535275989d76b69cbb6c33281cf32ad8ddd17e0104c98ba338f7bf",
+  "sources": "76c8c88bbf008bca",
+  "files": 7,
   "exports": [
     "av_advance",
     "av_init",
@@ -24,9 +24,9 @@
     "memory"
   ],
   "bindings": {
-    "bytes": 90304,
-    "sha256": "a7169997a71dd0c1a105513560677e2024a98de49a4a2996267f2e62e51b23a5",
-    "glueBytes": 12016,
+    "bytes": 92515,
+    "sha256": "286cd6a575215c614236a6cb46a159a20062a8fb56e1cb0322a5208ab3dc6f24",
+    "glueBytes": 12893,
     "imports": [
       "__wbg___wbindgen_throw_4c88d8bf264fd984",
       "__wbindgen_init_externref_table"
@@ -73,6 +73,9 @@
       "avante_ticks",
       "chunk_data",
       "chunks_near",
+      "gate_at",
+      "gate_data",
+      "gates_cleared",
       "memory"
     ]
   }

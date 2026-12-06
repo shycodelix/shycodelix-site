@@ -24,11 +24,12 @@
     "check:avante": "node scripts/check-avante.mjs && node scripts/smoke-avante.mjs",
     "bench:wasm": "node scripts/bench-wasm.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
-    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:room && npm run check:llm && npm test && npm run build && npm run check:export",
+    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:room && npm run check:trial && npm run check:llm && npm test && npm run build && npm run check:export",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "check:room": "node scripts/check-room.mjs",
+    "check:trial": "node scripts/check-trial.mjs",
     "engine:export": "node packages/avante-engine/scripts/export.mjs --check"
   },
   "dependencies": {

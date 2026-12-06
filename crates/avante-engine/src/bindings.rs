@@ -18,7 +18,7 @@
 //! should use the raw ABI's view over linear memory instead — that is exactly
 //! why the raw module is still shipped.
 
-use crate::{generate_chunk, generate_near, Chunk, Input, Ray, World};
+use crate::{generate_chunk, generate_near, Chunk, Input, Ray, World, GATES};
 use wasm_bindgen::prelude::*;
 
 /// One chunk as flat ints: `[cx, cz, zone, blocks, palms, traffic, peds, then
@@ -45,6 +45,25 @@ fn pack(chunk: &Chunk) -> Vec<i32> {
 #[wasm_bindgen]
 pub fn chunk_data(seed: u32, cx: i32, cz: i32) -> Vec<i32> {
     pack(&generate_chunk(seed, cx, cz))
+}
+
+/// The hoop geometry as flat floats: `[x, z, r]` per gate, in `gates.js` order.
+/// A renderer or a test can then compare positions instead of trusting a copy.
+#[wasm_bindgen]
+pub fn gate_data() -> Vec<f32> {
+    GATES.iter().flat_map(|gate| [gate.x, gate.z, gate.r]).collect()
+}
+
+/// The gate a position passes, or `-1`. `cleared` is a bitmask, gate `n` is bit `n`.
+#[wasm_bindgen]
+pub fn gate_at(x: f32, z: f32, cleared: u32) -> i32 {
+    crate::gate_at(x, z, cleared)
+}
+
+/// How many hoops a mask has cleared.
+#[wasm_bindgen]
+pub fn gates_cleared(cleared: u32) -> u32 {
+    crate::gates_cleared(cleared)
 }
 
 /// `[count, then for each chunk: len, ...data]`, in the same order the
