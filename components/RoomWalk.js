@@ -6,6 +6,7 @@ import { createAvante } from "../lib/avante/facade";
 import { TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
 import PauseMenu from "./openworld/PauseMenu";
+import Phone from "./openworld/Phone";
 import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "../lib/openworld/settings";
 import { MISSIONS, advanceMissions, createMissions, missionAt, sanitizeMissions } from "../lib/openworld/missions";
 import { createRenderer } from "./openworld/render3d";
@@ -414,6 +415,7 @@ export default function RoomWalk() {
   const [reel, setReel] = useState(false);
   const [tool, setTool] = useState(0);
   const [wheel, setWheel] = useState(false);
+  const [phone, setPhone] = useState(false);
   const [photo, setPhoto] = useState(false);
   const [lights, setLights] = useState(true);
   const [drift, setDrift] = useState({ live: 0, best: 0 });
@@ -1061,6 +1063,7 @@ export default function RoomWalk() {
       if (onControl && key !== "e" && !state.wheel) return;
       if (key === "p") { event.preventDefault(); controlRef.current?.pause(true); return; }
       if (key === "g") { event.preventDefault(); controlRef.current?.photo(!state.photo); return; }
+      if (key === "m") { event.preventDefault(); controlRef.current?.phone(); return; }
       if (key === "f") { event.preventDefault(); controlRef.current?.swap(); return; }
       if (key === "h") { event.preventDefault(); controlRef.current?.horn(); return; }
       if (key === "l") { event.preventDefault(); controlRef.current?.lights(); return; }
@@ -2142,6 +2145,7 @@ export default function RoomWalk() {
   const controlRef = useRef(null);
   controlRef.current = {
     pause: setPause,
+    phone: () => setPhone((open) => !open),
     photo: setPhotoMode,
     swap: swapPersona,
     horn,
@@ -2388,6 +2392,7 @@ export default function RoomWalk() {
             <div className="rw-actions">
               <button type="button" className="rw-btn rw-btn-key" onClick={() => setPause(true)}>Pause <kbd>P</kbd></button>
               <button type="button" className="rw-btn" onClick={toggleWheel} aria-pressed={wheel}>Tools <kbd>Q</kbd></button>
+              <button type="button" className="rw-btn" onClick={() => setPhone((open) => !open)} aria-pressed={phone} aria-label="Phone">Phone <kbd>M</kbd></button>
               <button type="button" className="rw-btn" onClick={() => setPhotoMode(true)}>Photo <kbd>G</kbd></button>
               {driving ? (
                 <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
@@ -2509,6 +2514,17 @@ export default function RoomWalk() {
         onLeave={() => go("/os")}
         onPhoto={() => { setPause(false); setPhotoMode(true); world.current.frames = (world.current.frames || 0) + 1; }}
       />
+
+      {phone ? (
+        <Phone
+          seed={save.seed}
+          x={world.current.car.active ? world.current.car.x : world.current.x}
+          z={world.current.car.active ? world.current.car.y : world.current.y}
+          dir={world.current.car.active ? world.current.car.dir : world.current.dir}
+          onTravel={travel}
+          onClose={() => setPhone(false)}
+        />
+      ) : null}
 
       <div className="rw-touch" data-dialogue={Boolean(dialogue)} role="group" aria-label="Touch controls">
         <button

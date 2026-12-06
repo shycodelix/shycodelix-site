@@ -1552,3 +1552,103 @@
   .rw-trial-pace i { background: #d8fff1; }
   .ow-trials { color: #d8fff1; }
 }
+
+/* ---------- the phone ----------
+   A small glass slab over the district. Same tokens as the pause menu, because
+   it is the same machine showing a different screen, and the map is drawn from
+   the generator rather than an image so it cannot drift from the road. */
+.ow-phone {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: radial-gradient(120% 90% at 50% 100%, rgba(8, 12, 20, 0.72), rgba(2, 3, 6, 0.86));
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.ow-phone-shell {
+  position: relative;
+  width: min(27rem, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 0.9rem 0.95rem 0.8rem;
+  border: 1px solid rgba(186, 206, 236, 0.28);
+  border-radius: 1.4rem;
+  background: linear-gradient(180deg, rgba(16, 23, 36, 0.96), rgba(6, 9, 15, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #e8eef8;
+  font-family: var(--font-micro), monospace;
+  display: grid;
+  gap: 0.55rem;
+}
+.ow-phone-head h2 {
+  margin: 0.1rem 0 0.15rem;
+  font-family: var(--font-pixel), monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.05em;
+  color: #fff;
+}
+.ow-phone-sub {
+  margin: 0;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: #a9b8cd;
+  font-variant-numeric: tabular-nums;
+}
+.ow-phone-glass {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem;
+  border-radius: 1rem;
+  background: radial-gradient(80% 70% at 50% 0, rgba(124, 240, 192, 0.08), transparent 70%), #04060b;
+  border: 1px solid rgba(186, 206, 236, 0.16);
+}
+.ow-phone-map {
+  display: block;
+  width: 224px;
+  height: 224px;
+  max-width: 100%;
+  border-radius: 0.75rem;
+}
+.ow-phone-panel h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #9fb0c8;
+}
+.ow-phone-foot {
+  margin: 0;
+  font-size: 0.54rem;
+  line-height: 1.5;
+  color: #93a2b8;
+}
+.ow-phone-foot kbd {
+  border: 1px solid rgba(186, 206, 236, 0.4);
+  border-radius: 0.2rem;
+  padding: 0 0.2rem;
+  color: #cfd9e8;
+}
+.ow-phone-close {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  min-height: 32px;
+  min-width: 32px;
+  cursor: pointer;
+  background: transparent;
+  color: #e8eef8;
+  border: 1px solid rgba(186, 206, 236, 0.32);
+  border-radius: 0.5rem;
+}
+.ow-phone-close:hover,
+.ow-phone-close:focus-visible {
+  background: #ffd76a;
+  color: #14120f;
+  border-color: #ffd76a;
+}
+@media (max-width: 30rem) {
+  .ow-phone-map { width: 180px; height: 180px; }
+}

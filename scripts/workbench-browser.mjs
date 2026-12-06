@@ -529,6 +529,23 @@ try {
   const travelled = Math.hypot(driven.car.x - before.x, driven.car.z - before.z);
   assert.ok(travelled > 0.5, `the car drives on the streamed city (${travelled.toFixed(2)} units)`);
 
+  // The phone is where the map lives, and the map is drawn from the generator
+  // rather than shipped as a picture: a canvas with nothing on it is a phone
+  // showing a blank sheet, which is what this checks against.
+  await page.keyboard.press("m");
+  await page.locator(".ow-phone").waitFor({ timeout: 15000 });
+  const lit = await page.evaluate(() => {
+    const canvas = document.querySelector(".ow-phone-map");
+    const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+    let painted = 0;
+    for (let index = 3; index < data.length; index += 4) if (data[index] > 0) painted += 1;
+    return painted / (canvas.width * canvas.height);
+  });
+  assert.ok(lit > 0.5, `the phone draws the city (${Math.round(lit * 100)}% of the glass)`);
+  assert.equal(await page.locator(".ow-phone .ow-travel button").count(), 5, "every district is on the phone");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".ow-phone"), undefined, { timeout: 5000 });
+
   // The props the room promises are on the desk as well as in the room: the rig
   // opens the specs window, and its deep link is the address the prop promises.
   // The TV's skit is read in its own section below, from the same address.
@@ -691,7 +708,7 @@ try {
     "Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, " +
       "the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming, " +
       "muted video export, the room's BOOT prompt and its door back, a window's fault and its reload, the skit's " +
-      "sticker and its isolation, the cabinet reaching speed through its gears, a district reached and driven, and the cross-browser smoke."
+      "sticker and its isolation, the cabinet reaching speed through its gears, a district reached and driven, the phone's map, and the cross-browser smoke."
   );
 } catch (error) {
   // A failure two hundred lines in is a step, not a cause: the page's own
