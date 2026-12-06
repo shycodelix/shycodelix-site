@@ -604,7 +604,18 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       car.position.x += car.userData.speed * step;
       if (car.position.x > 18) car.position.x = -2;
     }
+    // A horn within reach stops the pavement and turns the walkers towards it.
+    // The sim stamps `hornAt` when the horn actually sounds (sound on), so the
+    // reaction can only happen for a horn the visitor heard.
+    const sinceHorn = state.hornAt ? (performance.now() - state.hornAt) / 1000 : 99;
     for (const walker of ambientPeds.userData.walkers || []) {
+      const near = walker.position.distanceTo(camera.position) < 9;
+      if (sinceHorn < 1.4 && near) {
+        walker.rotation.y = Math.atan2(camera.position.x - walker.position.x, camera.position.z - walker.position.z);
+        walker.position.y = Math.min(0.06, walker.position.y + step * 0.4);
+        continue;
+      }
+      walker.position.y = Math.max(0, walker.position.y - step * 0.6);
       walker.position.z += walker.userData.dir * step * 0.5;
       if (walker.position.z > 11.4 || walker.position.z < 7.2) walker.userData.dir *= -1;
     }

@@ -10,6 +10,7 @@
    --------------------------------------------------------------------------- */
 
 import { readFileSync } from "node:fs";
+import { ASSETS } from "../packages/avante-engine/src/assets.js";
 
 const FILE = "components/RoomWalk.js";
 const source = readFileSync(FILE, "utf8");
@@ -62,6 +63,18 @@ if (start) {
   const column = Math.floor(Number(start[1]));
   const cell = rows[row] ? rows[row][column] : undefined;
   if (cell !== "0") problems.push(`the visitor starts at (${start[1]}, ${start[2]}) on cell "${cell ?? "void"}"`);
+}
+
+// Every prop must have geometry: either a handcrafted case in the 3D kit or an id
+// in the engine's street registry. Without this, a typo in a prop id quietly
+// becomes a crate in the corner and nobody notices.
+const renderSource = readFileSync("components/openworld/render3d.js", "utf8");
+const handcrafted = new Set([...renderSource.matchAll(/case\s+"([a-z]+)"/g)].map((match) => match[1]));
+const registered = new Set(ASSETS.map((asset) => asset.id));
+for (const prop of props) {
+  if (!handcrafted.has(prop.id) && !registered.has(prop.id)) {
+    problems.push(`${prop.id} has no builder: not in render3d's switch and not in the engine asset registry`);
+  }
 }
 
 if (problems.length) {

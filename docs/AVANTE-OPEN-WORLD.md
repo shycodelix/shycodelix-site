@@ -236,3 +236,20 @@ Rust core is `crates/avante-engine/`. `packages/avante-engine/EXTRACTION.md`
 lists exactly what moves to a standalone repository, what stays, and
 `node packages/avante-engine/scripts/export.mjs --out ../avante-engine`
 assembles it (`--check` lists without writing).
+
+## What is simulated, what is rendered
+
+The honest split, so nothing here reads as more than it is:
+
+| System | State |
+| --- | --- |
+| Chunk generation (`generateChunk`, `chunkHash`, zones, blocks, palms, traffic and ped tables) | Real, deterministic, mirrored in Rust with pinned vectors |
+| Street asset registry (`assets.js`, 30 ids) | Real, and `check:room` refuses a prop id that is neither registered nor handcrafted |
+| District geometry (`district3d.js`) | Rendered from the generated blocks as a distant skyline; ambient cars slide the lane and pedestrians walk the promenade |
+| Walkable streets beyond the penthouse | Not yet: the room's floor remains the handcrafted map. The district is scenery around it, not a second playable block |
+| Vehicles | Five specs are simulated by the engine (`top`, `accel`, `grip`, `spool`, `drift`) and the bay's tune changes those numbers; the body, paint and underglow are rendered |
+| Pedestrians and traffic AI | Lane-following and promenade walking; a horn within nine units stops the pavement and turns walkers towards the car. No pathfinding graph yet |
+| Heat | Real: rises from speed, drift and handbrake, cools when calm, cleared by the mod bay, mirrored to the save |
+| Contracts | Real: four contracts folded from the numbers the world already measures, paying once, stored in the save |
+| Save | Real: zod-validated `localStorage`, per-field fallback, unknown array entries filtered |
+| Photo mode | Captures the current frame into the photo count that the photo contract reads |

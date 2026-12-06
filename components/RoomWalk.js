@@ -1803,6 +1803,8 @@ export default function RoomWalk() {
     }
     if (!audio.current) audio.current = createEngine(0.15);
     audio.current?.resume();
+    // The renderer reads this stamp to turn the pavement towards the car.
+    world.current.hornAt = performance.now();
     const level = 0.35 + (world.current.volume ?? 0.6);
     audio.current?.tone({ freq: 392, to: 392, type: "square", dur: 0.12, gain: 0.14 * level });
     setTimeout(() => audio.current?.tone({ freq: 523, to: 523, type: "square", dur: 0.16, gain: 0.12 * level }), 130);

@@ -7,6 +7,16 @@ import { WORLD_PRESETS } from "../../packages/avante-engine/src/procgen.js";
 import { PAINTS, TUNES, VEHICLES, applyMods, vehicleById } from "../../packages/avante-engine/src/vehicles.js";
 import { CONTRACTS, activeContract, heatLabel } from "../../packages/avante-engine/src/contracts.js";
 
+/** The car the bay would hand back, so the garage can state real numbers. */
+function tunedOf(status) {
+  const spec = vehicleById(status?.save?.vehicle || "coupe") || VEHICLES[0];
+  return applyMods(spec, {
+    paint: status?.save?.paint,
+    underglow: status?.save?.underglow,
+    tune: status?.save?.tune,
+  });
+}
+
 const PRESET_SENS = ["valorant", "cs2", "roblox", "pubg"];
 
 /* ---------------------------------------------------------------------------
@@ -382,7 +392,13 @@ export default function PauseMenu({
                     <div><dt>Cash</dt><dd>${(status.cash || 0).toLocaleString("en-US")}</dd></div>
                     <div><dt>Rep</dt><dd>{status.rep}</dd></div>
                     <div><dt>Contracts cleared</dt><dd>{status.save?.contracts?.done?.length || 0}/{CONTRACTS.length}</dd></div>
-                    <div><dt>Garage</dt><dd>{(status.save?.owned || []).length} · {applyMods(vehicleById(status.save?.vehicle || "coupe") || VEHICLES[0], { paint: status.save?.paint, underglow: status.save?.underglow, tune: status.save?.tune }).label}</dd></div>
+                    <div><dt>Garage</dt><dd>{(status.save?.owned || []).length} · {tunedOf(status).label}</dd></div>
+                    <div>
+                      <dt>Tuned</dt>
+                      <dd>
+                        {tunedOf(status).top} km/h · grip {tunedOf(status).grip} · drift {tunedOf(status).drift}
+                      </dd>
+                    </div>
                   </dl>
                   <button type="button" className="ow-btn ow-reset" onClick={onResetSave}>Reset the save</button>
                   <p className="ow-note">The save holds cash, rep, heat, the seed, the garage and the contracts. Settings are separate and reset from the Engine tab.</p>
