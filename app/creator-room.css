@@ -1195,7 +1195,7 @@
   .rw-hype { bottom: 8.6rem; width: 9rem; }
   .rw-side { bottom: 8.6rem; max-width: 11rem; }
   .rw-radio, .rw-quality { display: none; }
-  .rw-mission-card { bottom: 12.4rem; width: 9rem; }
+  .rw-mission-card { bottom: 15rem; width: 9rem; }
   /* The era toggles are desktop indulgences; the actions are not. */
   .rw-actions .rw-btn:nth-child(n + 6) { display: none; }
 }
@@ -1457,7 +1457,7 @@
 }
 
 /* ---------- side activities, the reel frame ---------- */
-.rw-mission-card { position: absolute; left: 0.85rem; bottom: 9.7rem; width: 11rem; display: grid; gap: 0.18rem; }
+.rw-mission-card { position: absolute; left: 0.85rem; bottom: 12.3rem; width: 11rem; display: grid; gap: 0.18rem; }
 .rw-mission-bar { display: block; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .rw-mission-bar i {
   display: block; height: 100%; border-radius: 999px;
@@ -1503,34 +1503,30 @@
 }
 .rw-trial-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.4rem;
-}
-.rw-trial-dial {
-  --trial-arc: 360deg;
-  display: inline-grid;
-  place-items: center;
-  width: 2.05rem;
-  height: 2.05rem;
-  border-radius: 50%;
-  background: conic-gradient(#7cf0c0 var(--trial-arc), rgba(124, 240, 192, 0.16) 0);
-  position: relative;
-}
-.rw-trial-dial::before {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  border-radius: 50%;
-  background: rgba(10, 12, 20, 0.86);
+  flex-wrap: wrap;
+  gap: 0.3rem 0.45rem;
 }
 .rw-trial-clock {
-  position: relative;
   font-family: var(--font-micro), monospace;
-  font-size: 0.6rem;
+  font-size: 0.78rem;
   letter-spacing: 0.02em;
   color: #7cf0c0;
   font-variant-numeric: tabular-nums;
+}
+.rw-trial-pace {
+  display: block;
+  height: 2px;
+  margin: 0.1rem 0 0.05rem;
+  border-radius: 2px;
+  background: rgba(124, 240, 192, 0.16);
+  overflow: hidden;
+}
+.rw-trial-pace i {
+  display: block;
+  height: 100%;
+  background: #7cf0c0;
 }
 .rw-trial-best {
   display: inline-flex;
@@ -1558,6 +1554,7 @@
   .rw-trial-clock,
   .rw-trial-best,
   .rw-trial-delta { color: #d8fff1; }
-  .rw-trial-dial { background: conic-gradient(#d8fff1 var(--trial-arc), rgba(216, 255, 241, 0.3) 0); }
+  .rw-trial-pace { background: rgba(216, 255, 241, 0.3); }
+  .rw-trial-pace i { background: #d8fff1; }
   .ow-trials { color: #d8fff1; }
 }

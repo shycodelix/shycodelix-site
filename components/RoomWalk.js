@@ -2100,9 +2100,11 @@ export default function RoomWalk() {
   // round the dial that gap puts the clock.
   const trialBest = save.trials?.[save.seed]?.best ?? null;
   const trialDelta = trialBest && trialSeconds > 0 ? Math.round((trialSeconds - trialBest) * 100) / 100 : null;
-  const trialArc = trialBest && trialSeconds > 0
-    ? Math.max(0, Math.min(1, trialSeconds / trialBest)) * 360
-    : 360;
+  // How much of the best time this run has spent: the pace bar fills towards
+  // 100% as the clock closes on the seed's best.
+  const trialPace = trialBest && trialSeconds > 0
+    ? Math.max(0, Math.min(1, trialSeconds / trialBest)) * 100
+    : 0;
 
   const dialogueLine = dialogue ? dialogue.prop.lines[dialogue.at].slice(0, dialogue.chars) : "";
   return (
@@ -2206,16 +2208,14 @@ export default function RoomWalk() {
             </p>
             {activeContract(contract).unit === "gates" && (
               <p className="rw-card-sub rw-trial-row">
-                <span className="rw-trial-dial" style={{ "--trial-arc": `${trialArc}deg` }} aria-hidden="true">
-                  <b
-                    className="rw-trial-clock"
-                    role="timer"
-                    aria-live="off"
-                    aria-label={`Time trial clock ${trialClock(trialSeconds)}${trialBest ? `, best ${trialClock(trialBest)}` : ", no best time on this seed yet"}`}
-                  >
-                    {trialClock(trialSeconds)}
-                  </b>
-                </span>
+                <b
+                  className="rw-trial-clock"
+                  role="timer"
+                  aria-live="off"
+                  aria-label={`Time trial clock ${trialClock(trialSeconds)}${trialBest ? `, best ${trialClock(trialBest)}` : ", no best time on this seed yet"}`}
+                >
+                  {trialClock(trialSeconds)}
+                </b>
                 <span className="rw-trial-best">
                   BEST {trialBest ? trialClock(trialBest) : "\u2014"}
                   {!trialBest && <span className="sr-only"> no best time on this seed yet</span>}
@@ -2227,6 +2227,11 @@ export default function RoomWalk() {
                   )}
                 </span>
               </p>
+            )}
+            {activeContract(contract).unit === "gates" && trialBest !== null && (
+              <span className="rw-trial-pace" aria-hidden="true">
+                <i style={{ width: `${trialPace}%` }} />
+              </span>
             )}
           </div>
 
