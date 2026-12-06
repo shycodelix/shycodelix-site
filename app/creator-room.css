@@ -1652,3 +1652,47 @@
 @media (max-width: 30rem) {
   .ow-phone-map { width: 180px; height: 180px; }
 }
+
+/* ---------- motion, from the token layer ----------
+   The springs are Rune's (see lib/motion.js): a surface arrives on `settle`, the
+   slab that carries it on `pop`, and the controls inside answer on `snap`. The
+   durations and the easings are the generated custom properties, so a reader
+   who asked for less motion gets the same layout in one millisecond instead. */
+.ow-pause { animation: runeSettle var(--rune-duration-settle) var(--rune-spring-settle) both; }
+.ow-pause-box { animation: runePop var(--rune-duration-pop) var(--rune-spring-pop) both; }
+.ow-phone { animation: runeSettle var(--rune-duration-settle) var(--rune-spring-settle) both; }
+.ow-phone-shell { animation: runePop var(--rune-duration-pop) var(--rune-spring-pop) both; }
+.ow-travel button {
+  transition:
+    border-color var(--rune-duration-snap) var(--rune-spring-snap),
+    background var(--rune-duration-snap) var(--rune-spring-snap),
+    transform var(--rune-duration-snap) var(--rune-spring-snap);
+}
+.ow-travel button:hover,
+.ow-travel button:focus-visible { transform: translateY(-1px); }
+.ow-btn,
+.ow-primary,
+.ow-phone-close {
+  transition:
+    background var(--rune-duration-snap) var(--rune-spring-snap),
+    color var(--rune-duration-snap) var(--rune-spring-snap),
+    border-color var(--rune-duration-snap) var(--rune-spring-snap);
+}
+@keyframes runeSettle {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes runePop {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ow-pause,
+  .ow-pause-box,
+  .ow-phone,
+  .ow-phone-shell { animation: none; }
+  .ow-travel button,
+  .ow-btn,
+  .ow-primary,
+  .ow-phone-close { transition: none; }
+}
