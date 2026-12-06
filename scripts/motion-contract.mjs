@@ -97,6 +97,7 @@ try {
   keys.on("console", (message) => {
     if (message.type() === "error") keyConsole.push(message.text());
   });
+  await keys.addInitScript(() => sessionStorage.setItem("welcomed", "1"));
   await keys.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
   await keys.waitForTimeout(2400);
   // A desktop that does not render is not a motion question, so it fails here
@@ -127,12 +128,8 @@ try {
 
   // The bin is the one undo on the desk, so it gets the one flow a visitor
   // would regret losing: open a window, close it, restore it from the bin.
-  // The welcome note is dismissed first, now that its button closes anything:
-  // an open dialog the flow never asked for is noise behind every click.
-  const welcome = keys.locator('.win[data-win="welcome"]');
-  await welcome.waitFor({ state: "attached", timeout: 10000 });
-  await welcome.getByRole("button", { name: "Just looking around" }).click();
-  await welcome.waitFor({ state: "detached", timeout: 5000 });
+  // The workbench flow tests the welcome action; keep this restore test focused
+  // by marking the one-per-session note as seen before this page loads.
   await keys.click('.ico:has-text("about_me.txt")');
   await keys.locator('.win[data-win="about"]:not(.hid):not(.out)').waitFor({ state: "visible", timeout: 5000 });
   await keys.click('.win[data-win="about"] button[aria-label="Close"]');

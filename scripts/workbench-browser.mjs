@@ -302,10 +302,28 @@ try {
   const video = await videoFile();
   assert.ok(video, "Chromium can create a tiny video fixture for the export check");
   assert.ok(video.audioTracks > 0, "the video fixture includes audio so mute can be verified");
+  const source = Buffer.from(video.base64, "base64");
+  const infoId = Buffer.from([0x15, 0x49, 0xa9, 0x66]);
+  const infoAt = source.indexOf(infoId);
+  assert.ok(infoAt >= 0, "the WebM fixture has an Info element");
+  const sizeAt = infoAt + infoId.length;
+  const infoSize = source[sizeAt] & 0x7f;
+  assert.ok((source[sizeAt] & 0x80) && infoSize + 11 < 0x7f, "the fixture Info size fits a one-byte EBML size");
+  const infoEnd = sizeAt + 1 + infoSize;
+  const segmentAt = source.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]));
+  assert.ok(segmentAt >= 0, "the WebM fixture has a Segment element");
+  const segmentSizeAt = segmentAt + 4;
+  assert.equal(source[segmentSizeAt], 0x01, "the fixture Segment uses an eight-byte size");
+  assert.ok(source.subarray(segmentSizeAt + 1, segmentSizeAt + 8).every((byte) => byte === 0xff), "the fixture Segment size is unknown");
+  const duration = Buffer.alloc(11);
+  duration.set([0x44, 0x89, 0x88]);
+  duration.writeDoubleBE(1000, 3); // one second at WebM's default 1 ms timecode scale
+  const clip = Buffer.concat([source.subarray(0, infoEnd), duration, source.subarray(infoEnd)]);
+  clip[sizeAt] = 0x80 | (infoSize + duration.length);
   await tools.locator('.tools-smart input[type="file"]').setInputFiles({
     name: "test-clip.webm",
     mimeType: video.type,
-    buffer: Buffer.from(video.base64, "base64"),
+    buffer: clip,
   });
   await page.getByRole("button", { name: "Trim", exact: true }).click();
   await page.locator("#vd-end").waitFor();
@@ -332,12 +350,17 @@ try {
   }
   const output = page.locator('video[aria-label="Trimmed video preview"]');
   await output.waitFor();
-  await page.waitForFunction(() => {
-    const video = document.querySelector('video[aria-label="Trimmed video preview"]');
-    return video && Number.isFinite(video.duration) && video.duration > 0;
-  }, undefined, { timeout: 10000 });
-  const outputDuration = await output.evaluate((element) => element.duration);
-  assert.ok(outputDuration > 0.3 && outputDuration < 0.9, `the exported video is trimmed to the requested range (${outputDuration}s)`);
+  const playback = await output.evaluate(async (element) => {
+    element.muted = true;
+    const ended = new Promise((resolve) => element.addEventListener("ended", () => resolve(true), { once: true }));
+    await element.play();
+    const reachedEnd = await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve(false), 5000))]);
+    const duration = element.currentTime;
+    element.pause();
+    return { reachedEnd, duration };
+  });
+  assert.ok(playback.reachedEnd, `the exported clip reaches EOF at ${playback.duration}s`);
+  assert.ok(playback.duration > 0.3 && playback.duration < 0.9, `the exported video is trimmed to the requested range (${playback.duration}s)`);
   const outputAudioTracks = await output.evaluate(async (element) => {
     const stream = element.captureStream();
     element.muted = true;

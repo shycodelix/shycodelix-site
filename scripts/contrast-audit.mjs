@@ -93,21 +93,26 @@ if (OPEN_DETAILS) {
   }
 }
 
-// Walk the whole document once so scroll-reveal content has settled at its
-// resting opacity; measuring mid-reveal reports everything as 1.00:1.
-await page.evaluate(async () => {
-  const step = innerHeight * 0.8;
-  const jump = (top) => {
-    if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(top, { immediate: true });
-    else window.scrollTo({ top, left: 0, behavior: "instant" });
-  };
-  for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
-    jump(y);
-    await new Promise(requestAnimationFrame);
-  }
-  jump(0);
-  await new Promise(requestAnimationFrame);
-});
+// Lenis owns the reader's scroll position. Wait for its handle, jump each
+// viewport immediately, and verify the browser reached it before measuring.
+if (!DESK && !ROOM) {
+  await page.waitForFunction(() => typeof window.__rdScrollTo === "function", undefined, { timeout: 15000 });
+}
+const scrollToAudit = async (requested) => {
+  const target = await page.evaluate((top) => {
+    const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+    const destination = Math.max(0, Math.min(max, top));
+    if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(destination, { immediate: true, force: true });
+    else window.scrollTo({ top: destination, left: 0, behavior: "instant" });
+    return destination;
+  }, requested);
+  await page.waitForFunction((top) => Math.abs(window.scrollY - top) < 2, target, { timeout: 5000 });
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+};
+const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+const pageStep = Math.max(240, Math.floor(HEIGHT * 0.8));
+for (let top = 0; top < pageHeight; top += pageStep) await scrollToAudit(top);
+await scrollToAudit(0);
 await page.waitForTimeout(1200);
 
 /** Collect every text element with its composited colour, background, opacity and size. */
@@ -271,10 +276,7 @@ for (const theme of SURFACES) {
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   const step = Math.max(240, Math.floor(HEIGHT * 0.75));
   for (let top = 0; top < height; top += step) {
-    await page.evaluate((y) => {
-      if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(y, { immediate: true });
-      else window.scrollTo({ top: y, left: 0, behavior: "instant" });
-    }, top);
+    await scrollToAudit(top);
     await page.waitForTimeout(140);
     const pass = await collect(ROOT);
     if (pass.error) continue;
@@ -285,10 +287,7 @@ for (const theme of SURFACES) {
       if (!merged.has(key)) merged.set(key, row);
     }
   }
-  await page.evaluate(() => {
-    if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(0, { immediate: true });
-    else window.scrollTo(0, 0);
-  });
+  await scrollToAudit(0);
   await page.waitForTimeout(300);
   const rows = [...merged.values()];
   total += rows.length;

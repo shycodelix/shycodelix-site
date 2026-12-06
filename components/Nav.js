@@ -296,11 +296,10 @@ export default function Nav() {
             href="/os/?mode=room"
             prefetch={false}
             title="Enter the 3D room — press R"
-            aria-label="Enter 3D room — Room — press R"
           >
-            <span className="rd-rail-room-long">Enter 3D room</span>
-            <span className="rd-rail-room-short" aria-hidden="true">Room</span>
-            <kbd className="rd-rail-room-key" aria-hidden="true">R</kbd>
+            <span className="rd-rail-room-long">Enter 3D room</span>{" "}
+            <span className="rd-rail-room-short">Room</span>{" "}
+            <kbd className="rd-rail-room-key">R</kbd>
           </Link>
         </div>
       </nav>
