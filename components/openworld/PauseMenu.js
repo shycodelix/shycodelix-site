@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushEscape } from "../escStack";
+import { createSurfaceSpring } from "../../lib/openworld/motion";
 import { LOOKS, PRESETS, QUALITIES, TARGET_FPS } from "../../lib/openworld/settings";
 import { GAMES, cm360, edpi, formatCm, formatSens, gameById } from "../../packages/avante-engine/src/sensitivity.js";
 import { WORLD_PRESETS, ZONE_IDS, ZONE_LABELS } from "../../packages/avante-engine/src/procgen.js";
@@ -91,6 +92,45 @@ function Switch({ label, hint, checked, onChange }) {
   );
 }
 
+/**
+ * The inline style for a surface that is opening, driven by the engine's spring
+ * rather than a CSS transition: a spring retargets, so reopening mid-flight
+ * continues from where it is, and a visitor who asked for reduced motion is
+ * already at the final frame before the first paint.
+ *
+ * Only the settings window uses it. The pause box arrives on the stylesheet's
+ * own `runePop` (the Rune spring sampled into a CSS animation, see
+ * `lib/motion.js`), and an animation outranks inline style while it runs, so
+ * giving the box both would leave whichever one lost invisible. The window is
+ * the case CSS cannot do: it opens and closes inside a box that is already
+ * open, and it has to turn around mid-flight.
+ */
+function useSurfaceStyle(active) {
+  const [style, setStyle] = useState(null);
+  useEffect(() => {
+    if (!active) {
+      setStyle(null);
+      return undefined;
+    }
+    const spring = createSurfaceSpring();
+    spring.open();
+    setStyle(spring.style());
+    if (spring.settled) return undefined;
+    let frame = 0;
+    let last = null;
+    const tick = (now) => {
+      const dt = last === null ? 1 / 60 : Math.min((now - last) / 1000, 0.05);
+      last = now;
+      spring.step(dt);
+      setStyle(spring.style());
+      if (!spring.settled) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+  return style;
+}
+
 export default function PauseMenu({
   open,
   settings,
@@ -109,6 +149,8 @@ export default function PauseMenu({
   const returnTo = useRef(null);
   const [tab, setTab] = useState("graphics");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Above the early return: a hook may not live behind a condition.
+  const windowStyle = useSurfaceStyle(settingsOpen);
 
   const close = useCallback(() => {
     if (settingsOpen) setSettingsOpen(false);
@@ -248,7 +290,7 @@ export default function PauseMenu({
             </section>
           </div>
         ) : (
-          <div className="ow-window" role="group" aria-label="Settings window">
+          <div className="ow-window" role="group" aria-label="Settings window" style={windowStyle ?? undefined}>
             <div className="ow-window-bar">
               <span className="ow-window-dot" aria-hidden="true" />
               <p>SETTINGS.EXE</p>
