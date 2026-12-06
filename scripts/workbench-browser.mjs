@@ -584,6 +584,61 @@ try {
   assert.equal(await page.locator('.win[data-win="tools"] .sm-box').count(), 0, "the skit stays out of the workbench");
   await skit.locator('button[aria-label="Close"]').click();
 
+  // WANGAN.EXE: the cabinet drives on the engine's one vehicle solver, and its
+  // race view draws through the same 2D pass every frame. A held throttle has
+  // to reach real speed through the gearbox, and the draw loop has to survive
+  // it: a first-frame throw used to leave this HUD at zero forever, which is
+  // exactly what this section is here to catch.
+  await page.goto(`${base}/os/desktop/?win=wangan`, { waitUntil: "domcontentloaded" });
+  // A background tab gets its animation frames throttled to about one a second,
+  // and the cabinet's step is capped per frame: seven seconds of held throttle
+  // in a background tab is a few metres of road. The tab is brought forward so
+  // the run is measured at the frame rate a visitor actually gets.
+  await page.bringToFront();
+  const cabinet = page.locator('.win[data-win="wangan"]');
+  await cabinet.waitFor({ timeout: 20000 });
+  await page.evaluate(() => {
+    const dialog = document.querySelector('.win[data-win="welcome"]');
+    if (dialog) [...dialog.querySelectorAll("button")].at(-1)?.click();
+  });
+  // The frame mounts before its program does (every window is a lazy chunk), so
+  // the card is waited for, then clicked through the DOM: the welcome dialog
+  // can still be over the desk at this point.
+  await cabinet.getByRole("button", { name: /Insert card/i }).waitFor({ timeout: 20000 });
+  const carded = await page.evaluate(() => {
+    const start = [...document.querySelectorAll('.win[data-win="wangan"] button')]
+      .find((button) => /Insert card/i.test(button.textContent));
+    start?.click();
+    return Boolean(start);
+  });
+  assert.ok(carded, "the cabinet offers its card");
+  // A saved desktop can come back with the cabinet behind another window, and
+  // the arcade games only take the keyboard when they are the top window: the
+  // window is clicked shut-cap first, the way a visitor brings one forward.
+  await cabinet.locator(".wmm-head").click({ timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  // A held key repeats itself, so the throttle is held the same way a keyboard
+  // holds it, and the run is watched rather than clocked: a headless tab can
+  // have its frames throttled, and the cabinet's step is capped per frame, so
+  // the only honest target is the speed itself, not a number of seconds.
+  const raced = await page.evaluate(async () => {
+    const read = () => {
+      const node = document.querySelector('.win[data-win="wangan"] [role="status"]');
+      const found = /(\d+) kilometres per hour, gear (\d+)/.exec(node?.textContent || "");
+      return found ? { kmh: Number(found[1]), gear: Number(found[2]), text: node.textContent } : null;
+    };
+    const deadline = performance.now() + 45000;
+    let seen = read() || { kmh: 0, gear: 0, text: "" };
+    while (performance.now() < deadline) {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "w", repeat: true }));
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      seen = read() || seen;
+      if (seen.kmh > 150 && seen.gear >= 3) return { ...seen, ok: true };
+    }
+    return { ...seen, ok: false };
+  });
+  assert.ok(raced.ok, `a held throttle reaches speed (${raced.kmh} km/h in gear ${raced.gear}: "${raced.text}")`);
+
   // The taskbar's tab at 360px: the engine tag is whole and the bar scrolls
   // rather than clipping the name mid-word.
   await page.setViewportSize({ width: 360, height: 800 });
@@ -606,7 +661,7 @@ try {
     "Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, " +
       "the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming, " +
       "muted video export, the room's BOOT prompt and its door back, a window's fault and its reload, the skit's " +
-      "sticker and its isolation, and the cross-browser smoke."
+      "sticker and its isolation, the cabinet reaching speed through its gears, and the cross-browser smoke."
   );
 } catch (error) {
   // A failure two hundred lines in is a step, not a cause: the page's own

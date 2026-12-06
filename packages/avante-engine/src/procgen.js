@@ -139,42 +139,6 @@ export function zoneAt(seed, cx, cz) {
 }
 
 /**
- * Where a district starts, so a visitor can be sent to one.
- *
- * A zone is a property of a chunk, not a coordinate, so the spawn is found the
- * same way a driver would: walk the rings out from the middle and take the
- * first chunk that is that district. Ties break on the coordinates, which is
- * what makes this a function of the seed rather than of iteration order.
- *
- * @param {number} seed @param {string} district
- * @returns {{ district: string, zone: string, cx: number, cz: number, x: number, z: number } | null}
- */
-export function districtSpawn(seed, district, { reach = 8 } = {}) {
-  const id = String(district || "");
-  if (!ZONE_IDS.includes(id)) return null;
-  const key = worldSeed(seed);
-  let best = null;
-  for (let cz = -reach; cz <= reach; cz += 1) {
-    for (let cx = -reach; cx <= reach; cx += 1) {
-      if (zoneAt(key, cx, cz) !== id) continue;
-      const distance = Math.hypot(cx, cz);
-      if (!best || distance < best.distance || (distance === best.distance && (cx < best.cx || (cx === best.cx && cz < best.cz)))) {
-        best = { cx, cz, distance };
-      }
-    }
-  }
-  if (!best) return null;
-  return {
-    district: id,
-    zone: id,
-    cx: best.cx,
-    cz: best.cz,
-    x: best.cx * CHUNK_SIZE + CHUNK_SIZE / 2,
-    z: best.cz * CHUNK_SIZE + CHUNK_SIZE / 2,
-  };
-}
-
-/**
  * One chunk, as data. Same inputs, same output — always.
  * @param {{ seed: number, cx?: number, cz?: number }} input
  */
