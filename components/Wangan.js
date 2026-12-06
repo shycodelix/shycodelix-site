@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createEngine } from "./Chiptune";
+import { createVehicle, draftStrength, shiftVehicle, stepVehicle } from "../packages/avante-engine/src/physics.js";
 import { isTopWindow } from "./desktopFocus";
 
 /* ---------------------------------------------------------------------------
@@ -26,6 +27,19 @@ const DRAW = 200;
 // One displayed km/h is this many world units per second: the projection keeps
 // its own scale, and this is the only place the two are tied together.
 const PER_KMH = 32;
+// The cabinet draws in its own units (32 to a kilometre an hour). The engine's
+// solver is metres and seconds, so every step crosses the bridge once.
+const WANGAN_UNITS_PER_METRE = PER_KMH * 3.6;
+
+/** A cabinet car as the engine's solver reads a car: m/s, m/s², grip, spool. */
+function wanganSpec(car) {
+  return {
+    top: (car.top * PER_KMH) / WANGAN_UNITS_PER_METRE,
+    accel: car.accel / WANGAN_UNITS_PER_METRE,
+    grip: car.grip,
+    spool: car.spool,
+  };
+}
 const CARD_KEY = "shycodelix.wangan.card";
 // The cabinet was WMMTD_XYZ before it was WANGAN, so the card it wrote then is
 // still this browser's card. The old key is read once and copied forward: a
@@ -109,7 +123,9 @@ function projectPoint(p, camX, camY, camZ) {
   p.screen.x = W / 2 + scale * -camX * (W / 2);
   p.screen.y = H / 2 - scale * (p.world.y - camY) * (H / 2);
   p.screen.w = scale * ROAD * (W / 2);
-  return p.screen;
+  // The point, not just its screen rect: the draw loop reads `camera.z` to drop
+  // segments behind the eye, and a screen rect has no camera on it.
+  return p;
 }
 
 function quad(ctx, colour, x1, y1, x2, y2, x3, y3, x4, y4) {
@@ -214,6 +230,11 @@ export default function Wangan({ sound, say, celebrate }) {
       speed: 0,
       gear: 1,
       boost: 0,
+      slip: 0,
+      rpm: 900,
+      draft: 0,
+      // The cabinet's car is the engine's car: one solver, one gearbox.
+      veh: createVehicle(wanganSpec(CARS[carId])),
       throttle: false,
       brake: false,
       steer: 0,
@@ -329,7 +350,7 @@ export default function Wangan({ sound, say, celebrate }) {
         setHud({
           kmh: Math.round(state.speed / PER_KMH),
           gear: state.gear,
-          rpm: auto ? clamp((pct * 6) % 1, 0.06, 1) : clamp(((pct * 6) - (state.gear - 1)), 0.05, 1),
+          rpm: clamp((state.rpm || 900) / 9000, 0.05, 1),
           boost: state.boost,
           distance: Math.round(state.distance),
           delta: rival ? Math.round((rival.z - state.position) / 100) : 0,
@@ -612,11 +633,11 @@ function spawnTraffic(state, track, car) {
 
 function shift(state, direction, auto, play) {
   if (auto) return;
-  const next = clamp(state.gear + direction, 1, 6);
+  const next = shiftVehicle(state.veh, direction);
   if (next === state.gear) return;
   state.gear = next;
   state.shiftFlash = 1;
-  state.boost = clamp(state.boost - 0.12, 0, 1);
+  state.boost = state.veh.boost;
   play("bounce");
 }
 
@@ -629,22 +650,29 @@ function resetCar(state) {
 function stepPhysics(state, track, car, dt, auto) {
   if (!track || !dt) return;
   const top = car.top * PER_KMH;
-  const pct = clamp(state.speed / top, 0, 1);
   const segment = track.segments[Math.floor((state.position + CAM_H * DEPTH) / SEG) % track.segments.length];
+  const veh = state.veh || (state.veh = createVehicle(wanganSpec(car)));
 
-  // Power, brake and the drag that makes a throttle lift feel like one.
-  if (state.throttle) state.speed += car.accel * dt * (1 - pct * 0.82);
-  if (state.brake) state.speed -= 5600 * dt;
-  state.speed -= state.speed * 0.32 * dt;
-  state.speed = clamp(state.speed, 0, top * 1.02);
+  // Power, gearbox, turbo, tyres and tow: the engine's one vehicle solver, the
+  // same one the district's car steps, reached across the cabinet's units.
+  stepVehicle(veh, {
+    throttle: state.throttle ? 1 : 0,
+    brake: state.brake ? 1 : 0,
+    steer: state.steer,
+    auto,
+    draft: state.draft || 0,
+  }, wanganSpec(car), dt);
+  state.speed = veh.speed * WANGAN_UNITS_PER_METRE;
+  state.gear = veh.gear;
+  state.rpm = veh.rpm;
+  state.boost = veh.boost;
+  state.slip = veh.slip;
 
-  // Boost spools under load, drains off it, and buys a little top end.
-  if (state.throttle) state.boost = clamp(state.boost + dt * car.spool * 0.55, 0, 1);
-  else state.boost = clamp(state.boost - dt * 0.6, 0, 1);
-  state.speed = Math.min(top * 1.02, state.speed + state.boost * 220 * dt);
-
-  // Steering loses authority with speed, the way a heavy car does.
-  if (state.steer) state.playerX += state.steer * dt * (1.5 + car.grip * 1.6) * (1 - pct * 0.42);
+  const pct = clamp(state.speed / top, 0, 1);
+  // Steering loses authority with speed, the way a heavy car does — and a car
+  // that is already sliding has less of it left, because the tyres are busy.
+  const authority = (1.5 + car.grip * 1.6) * (1 - pct * 0.42) * (1 - Math.abs(veh.slip) * 0.35);
+  if (state.steer) state.playerX += state.steer * dt * authority;
   state.playerX -= segment.curve * pct * dt * 0.46;
   state.playerX = clamp(state.playerX, -1.8, 1.8);
   if (Math.abs(state.playerX) > 1) {
@@ -664,19 +692,9 @@ function stepPhysics(state, track, car, dt, auto) {
     if (state.splitAt === 1) state.splitMs = performance.now() - state.startedAt;
   }
 
-  // Gears. AT follows the needle; MT is the visitor's, and still redlines.
-  if (auto) {
-    state.gear = clamp(1 + Math.floor(pct * 6), 1, 6);
-  } else {
-    const band = pct * 6 - (state.gear - 1);
-    if (band > 0.94 && state.gear < 6) {
-      state.gear += 1;
-      state.shiftFlash = 1;
-    }
-  }
-
   // Traffic: it drives, it is passed, it is hit.
   const playerZ = state.position + CAM_H * DEPTH;
+  let draft = 0;
   for (const item of state.traffic) {
     item.z += item.speed * dt;
     if (item.z >= track.length) item.z -= track.length;
@@ -697,8 +715,11 @@ function stepPhysics(state, track, car, dt, auto) {
         item.passed = true;
         state.passed += 1;
       }
-      // Slipstream: close behind a car and the turbo fills faster.
-      if (rel > 300 && rel < 2200 && gap < 0.3) state.boost = clamp(state.boost + dt * 0.7, 0, 1);
+      // Slipstream: close behind a car and the air is doing half the work.
+      // The gap is measured in metres, which is what the solver's wake is in.
+      if (rel > 260 && rel < 2200 && gap < 0.3) {
+        draft = Math.max(draft, draftStrength(rel / WANGAN_UNITS_PER_METRE));
+      }
     } else if (rel > 260) {
       item.passed = false;
       item.hit = false;
@@ -710,6 +731,12 @@ function stepPhysics(state, track, car, dt, auto) {
       item.offset = Math.sin(state.position / 9000) * 0.4;
     }
   }
+
+  // The tow is measured here and spent on the next step, and anything the road
+  // did to the car — a hit, a wall — becomes the solver's new state.
+  state.draft = draft;
+  veh.speed = state.speed / WANGAN_UNITS_PER_METRE;
+  veh.boost = state.boost;
 }
 
 /* ---------------------------------------------------------------------------
@@ -736,8 +763,8 @@ function render(ctx, state, track, course, car, camera) {
     const segment = track.segments[(base.index + n) % track.segments.length];
     const looped = segment.index < base.index;
     const camZ = state.position - (looped ? track.length : 0);
-    const p1 = { ...projectPoint(segment.p1, camX - x, camY, camZ) };
-    const p2 = { ...projectPoint(segment.p2, camX - x - dx, camY, camZ) };
+    const p1 = projectPoint(segment.p1, camX - x, camY, camZ);
+    const p2 = projectPoint(segment.p2, camX - x - dx, camY, camZ);
     projected.push({ segment, p1, p2, fog: Math.exp(-1.1 * Math.pow(n / DRAW, 2)) });
     x += dx;
     dx += segment.curve;

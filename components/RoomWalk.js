@@ -15,6 +15,7 @@ import { lookGain } from "../packages/avante-engine/src/sensitivity.js";
 import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFpsFor } from "../packages/avante-engine/src/device.js";
 import { seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
 import { DEFAULT_MODS, applyMods, nextPaint } from "../packages/avante-engine/src/vehicles.js";
+import { createVehicle, stepVehicle } from "../packages/avante-engine/src/physics.js";
 // The garage is stock plus the recompiled reference class; the save, the bay and
 // the renderer all read this one list.
 import { GARAGE, garageById } from "../lib/openworld/garage";
@@ -348,6 +349,8 @@ export default function RoomWalk() {
     cam: { x: 8, y: 6.5, dir: -Math.PI / 2 },
   });
   const engineRef = useRef(null);
+  // The car's own solver state, rebuilt when the garage car or its tune changes.
+  const driveRef = useRef(null);
   const vehicleRef = useRef(null);
   const [prompt, setPrompt] = useState(null);
   const [note, setNote] = useState("");
@@ -559,7 +562,7 @@ export default function RoomWalk() {
           x: state.car.x,
           z: state.car.y,
           dir: state.car.dir,
-          speed: engineRef.current?.state().speed || 0,
+          speed: driveRef.current?.car.speed || 0,
         },
         gates: [...(state.gates || [])],
         trial: { seed: state.trial?.seed || "", seconds: state.trialSeconds || 0 },
@@ -871,8 +874,8 @@ export default function RoomWalk() {
   useEffect(() => {
     const id = setInterval(() => {
       const state = world.current;
-      const engineState = engineRef.current?.state();
-      const speed = engineState?.speed || 0;
+      const driveState = driveRef.current?.car;
+      const speed = driveState?.speed || 0;
       // The meter ticks four times a second, so its timestep is a quarter of a
       // second — the heat model needs one and the interval has no clock.
       const dt = 0.25;
@@ -990,8 +993,8 @@ export default function RoomWalk() {
           setContract(foldedContract);
         }
       }
-      const gear = engineState?.gear || 1;
-      const rpm = engineState?.rpm || 0;
+      const gear = driveState?.gear || 1;
+      const rpm = driveState?.rpm || 0;
       setVitals((current) => {
         const kmh = Math.round(speed * 3.6);
         return current.speed === kmh && current.gear === gear && Math.abs(current.rpm - rpm) < 40
@@ -1160,15 +1163,27 @@ export default function RoomWalk() {
         // Driving: the engine integrates the vehicle (gear, boost, drift) and
         // hands back a speed; the room turns that speed into floor metres. The
         // car keeps its own heading so the camera follows the wheels.
-        const engine = engineRef.current;
         const handbrake = Boolean(state.keys[" "]) || Boolean(state.keys.spacebar);
-        engine?.advance(dt, {
+        // The car is the engine's vehicle solver — the same one WANGAN.EXE
+        // steps — so a tune felt on the boulevard is the tune on the bayshore.
+        // The room still owns the heading and turns speed into floor metres.
+        const garage = applyMods(garageById(state.vehicle) || GARAGE[0], state.mods);
+        const key = `${garage.id}|${garage.tune}`;
+        if (!driveRef.current || driveRef.current.key !== key) {
+          driveRef.current = {
+            key,
+            car: createVehicle({ top: garage.top, accel: garage.accel, grip: garage.grip, spool: garage.spool }),
+          };
+        }
+        const vehicle = driveRef.current.car;
+        stepVehicle(vehicle, {
           throttle: Math.max(0, forward),
           brake: Math.max(0, -forward),
           steer: side,
           handbrake,
-        });
-        const rawSpeed = engine?.state().speed || 0;
+          draft: 0,
+        }, vehicle.spec, dt);
+        const rawSpeed = vehicle.speed;
         const speed = rawSpeed * CAR_SCALE;
         // Drift is a held handbrake with speed under it. It scores while it
         // lasts and pays out when the car straightens, so the meter is the
