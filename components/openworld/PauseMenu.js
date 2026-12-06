@@ -97,6 +97,13 @@ function Switch({ label, hint, checked, onChange }) {
  * rather than a CSS transition: a spring retargets, so reopening mid-flight
  * continues from where it is, and a visitor who asked for reduced motion is
  * already at the final frame before the first paint.
+ *
+ * Only the settings window uses it. The pause box arrives on the stylesheet's
+ * own `runePop` (the Rune spring sampled into a CSS animation, see
+ * `lib/motion.js`), and an animation outranks inline style while it runs, so
+ * giving the box both would leave whichever one lost invisible. The window is
+ * the case CSS cannot do: it opens and closes inside a box that is already
+ * open, and it has to turn around mid-flight.
  */
 function useSurfaceStyle(active) {
   const [style, setStyle] = useState(null);
@@ -143,7 +150,6 @@ export default function PauseMenu({
   const [tab, setTab] = useState("graphics");
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Above the early return: a hook may not live behind a condition.
-  const boxStyle = useSurfaceStyle(open);
   const windowStyle = useSurfaceStyle(settingsOpen);
 
   const close = useCallback(() => {
@@ -215,7 +221,7 @@ export default function PauseMenu({
 
   return (
     <div className="ow-pause" role="presentation" onKeyDown={onKeyDown}>
-      <div className="ow-pause-box" ref={shell} role="dialog" aria-modal="true" aria-labelledby="ow-pause-title" style={boxStyle ?? undefined}>
+      <div className="ow-pause-box" ref={shell} role="dialog" aria-modal="true" aria-labelledby="ow-pause-title">
         <header className="ow-pause-head">
           <p className="ow-kicker">AVANTE OPEN WORLD</p>
           <h2 id="ow-pause-title">Paused</h2>
