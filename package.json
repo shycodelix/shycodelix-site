@@ -32,7 +32,8 @@
     "check:room": "node scripts/check-room.mjs",
     "check:trial": "node scripts/check-trial.mjs",
     "check:boot": "node scripts/check-boot.mjs",
-    "engine:export": "node packages/avante-engine/scripts/export.mjs --check"
+    "engine:export": "node packages/avante-engine/scripts/export.mjs --check",
+    "engine:rebuild": "bash scripts/build-avante.sh"
   },
   "dependencies": {
     "gsap": "^3.15.1",

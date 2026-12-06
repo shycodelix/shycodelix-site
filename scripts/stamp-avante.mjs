@@ -87,6 +87,18 @@ try {
   stamp.bindings = null;
 }
 
+// The builder is the only thing that knows these numbers, so it writes them into
+// the lock as well. Otherwise a legitimate Rust edit fails `check:avante` until
+// somebody hand-edits a digest — exactly the habit the ledger exists to stop.
+lock.artifact = {
+  path: WASM,
+  sha256: stamp.sha256,
+  bytes: stamp.bytes,
+  origin: stamp.origin,
+  sources: stamp.sources,
+};
+writeFileSync(LOCK, `${JSON.stringify(lock, null, 2)}\n`);
+
 writeFileSync(STAMP, `${JSON.stringify(stamp, null, 2)}\n`);
 console.log(
   `stamped ${STAMP}: raw ${stamp.bytes} bytes / ${exports.length} exports, ` +

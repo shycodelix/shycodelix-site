@@ -237,3 +237,16 @@ actually served. `stamp-avante.mjs` records the toolchain that made the bytes,
 and `check:avante` fails if the lock's source hash, digest or byte count is not
 the module's. Equalling upstream's digest requires vendoring upstream's crate
 instead of this fork — a real migration, tracked in `docs/engine.md`.
+
+**Upstream's digest reproduces, so the migration is proven before it starts.**
+A scratch checkout of `avante@d92a46af` built with the workspace manifest on
+rustc 1.100.1 yields 84 406 B / `90cefa95` — the published artifact, byte for
+byte. The profile is identical to this crate's, so the size difference is code
+(`broadphase.rs`, `av_biome`, `av_height`, `av_sector`) and not flags. One trap
+worth remembering: copying only `crates/avante-engine` drops the workspace
+`[profile.release]` and produces 105 280 B, which reads as irreproducible.
+
+`rust-toolchain.toml` now pins 1.100.1 plus the wasm target, `npm run
+engine:rebuild` names the build, and the `Engine rebuild` CI job rebuilds from
+source on every push and fails if `public/avante` or `engine.lock.json` changed
+— the only check that catches Rust edited without a rebuild.

@@ -145,7 +145,36 @@ the upstream commit whose contract this fork follows, and
 
 Equalling upstream's digest is a different job — replacing the fork with
 upstream's crate and accepting its ABI and behaviour. Until that happens the
-drift audit reports `pin 4e3edd33 → artifact digest differs`, and it is right.
+drift audit reports `pin d92a46af → artifact digest differs`, and it is right.
+
+### Upstream's artifact does reproduce here
+
+Built in a scratch checkout of `shycodelix/avante@d92a46af`, on rustc 1.100.1 and
+wasm-bindgen 0.2.130:
+
+```
+cargo build --release --locked -p avante-engine --target wasm32-unknown-unknown
+# 84 406 bytes, 90cefa95…  (the published digest, byte for byte)
+```
+
+The recipe has one trap: `[profile.release]` lives in upstream's **workspace**
+manifest, not in `crates/avante-engine/Cargo.toml`. Copy only the crate and the
+build lands at 105 280 bytes with default flags and looks irreproducible; build
+it from the workspace root and the published digest appears exactly.
+
+The profile is the same one this repo pins (`opt-level = "s"`, `lto`,
+`codegen-units = 1`, `panic = "abort"`, `strip`), so the 84 406 vs 63 350 gap is
+the code — `broadphase.rs`, `av_biome`, `av_height`, `av_sector` — and not the
+optimiser. Adopting that crate would therefore reproduce `90cefa95` here and
+close the drift line honestly, which is the migration the roadmap tracks.
+
+## Rebuilding: the toolchain is part of the recipe
+
+`rust-toolchain.toml` pins `1.100.1` and the wasm target, because the bytes are
+an artifact of one compiler. `npm run engine:rebuild` is `scripts/build-avante.sh`
+behind a name, and the `Engine rebuild` CI job runs it on every push and fails
+when `public/avante` or `engine.lock.json` differs from a fresh build — the only
+check that notices Rust edited without a rebuild.
 
 ## `check:boot -- --install-deps`
 

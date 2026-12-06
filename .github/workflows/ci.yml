@@ -293,3 +293,37 @@ jobs:
           path: drift.json
           retention-days: 30
       - run: node scripts/check-avante-drift.mjs --strict
+
+  rebuild:
+    name: Engine rebuild
+    # The committed module is an artifact, and every other job treats it as one:
+    # they hash it, count its exports and compare its pin. None of them would
+    # notice Rust edited without a rebuild, or a rebuild nobody committed. This
+    # is the only job that builds the crate from source and diffs the result.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The bytes depend on the compiler, so the compiler is pinned in
+      # rust-toolchain.toml; a rebuild under a different rustc proves nothing.
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install --profile minimal
+          rustup target add wasm32-unknown-unknown
+      - name: Cache cargo, wasm-bindgen and the wasm target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/wasm-bindgen
+            crates/avante-engine/target
+          key: engine-rebuild-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'crates/avante-engine/Cargo.lock') }}
+      - name: Install wasm-bindgen
+        run: command -v wasm-bindgen || cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: Rebuild
+        run: npm run engine:rebuild
+      - name: The committed module is what the crate builds
+        run: |
+          if ! git diff --exit-code -- public/avante engine.lock.json; then
+            echo "::error::public/avante does not match a fresh build of crates/avante-engine — run npm run engine:rebuild and commit the result"
+            exit 1
+          fi
