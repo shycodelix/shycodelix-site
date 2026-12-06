@@ -10,7 +10,7 @@ Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical h
 
 | Route | What it is |
 | --- | --- |
-| `/` | **Reader mode.** The serious CV: summary card, verified profiles, selected work, experience, capabilities, Avante, career strip, setup, contact. Three reading surfaces (dark/sepia/light), A-/A/A+ text size with a reset — set on the document root, so it moves the whole page and carries into print — a quiet-field switch for the animated ground, a ⌘K command palette over everything, an interface sound that is off until asked, a section rail that keeps its chapter hint on a second row on a phone, interludes, print-friendly. |
+| `/` | **Reader mode.** The serious CV: summary card, verified profiles, selected work, experience, capabilities, Avante, career strip, setup, contact. Two reading surfaces (dark by default, light on request; a stored sepia preference migrates to dark), A-/A/A+ text size with a reset — set on the document root, so it moves the whole page and carries into print — a quiet-field switch for the animated ground, a ⌘K command palette over everything, an interface sound that is off until asked, a section rail that keeps its chapter hint on a second row on a phone, interludes, print-friendly. |
 | `/work` | **Work index.** Six case studies in reading order, linking through to each, with a reading estimate and the year counted from the copy each one carries. |
 | `/work/red-bull-wings-cup`, `/work/pubg-mobile`, `/work/lilith`, `/work/ti11`, `/work/vcl-ph`, `/work/avante` | **Case studies.** Event operations, campaign editing and creator reels, alongside the existing team and production work. Includes local WebP media, source folders and embedded clip previews where available. |
 | `/os` | **The lab.** The creator room: desk props, a live monitor running the Pixels-3 scenes with the PNGTuber rig, a canned chat rail, and a playable aim trainer. The monitor boots the desktop. |
@@ -300,7 +300,7 @@ The index (`/work`) and the reader's own work section share one list (`app/work/
 Two oranges, and they are not interchangeable.
 
 - `--rd-reference-orange` (#ff4a00) is a **background**: it is 3.37:1 on white, so a label on it is set in `--rd-on-accent` (the ink, 5.6:1), never in white.
-- `--rd-accent-ink` is the same idea as **text**, per reading surface (`#c83b00` light, `#ff9974` dark, `#a74320` sepia). Orange text is that token; an orange fill is the bright one.
+- `--rd-accent-ink` is the same idea as **text**, per reading surface (`#c83b00` light, `#ff9974` dark). Orange text is that token; an orange fill is the bright one.
 
 `scripts/contrast-audit.mjs` is what enforces it, and it prints its failures worst last, one line per element, because a CI log is read from its tail: the failures worth seeing are the ones at the bottom.
 

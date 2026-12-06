@@ -306,7 +306,7 @@
 }
 
 /* The contact band is dark on every reading surface, so its ink keeps a dark
-   edge even when the rest of the page has flipped to sepia or white. */
+   edge even when the rest of the page has flipped to white. */
 .page.rd .rd-contact-lead,
 .page.rd .rd-contact-line {
   --rd-halo: rgba(13, 13, 13, 0.7);

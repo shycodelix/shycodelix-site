@@ -28,6 +28,7 @@ const LOADERS = {
   breakout: () => import("./Breakout"),
   tetris: () => import("./Tetris"),
   mines: () => import("./Minesweeper"),
+  wmmtd: () => import("./Wangan"),
   winamp: () => import("./Winamp8"),
   avante: () => import("./AvanteStudy"),
   achievements: () => import("./Achievements"),

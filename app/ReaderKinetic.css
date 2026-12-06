@@ -124,8 +124,7 @@
   object-fit: contain;
   filter: grayscale(1) brightness(0) invert(1);
 }
-.page.rd[data-rd-theme="light"] .rd-brand-preview .rd-brand-logo,
-.page.rd[data-rd-theme="sepia"] .rd-brand-preview .rd-brand-logo {
+.page.rd[data-rd-theme="light"] .rd-brand-preview .rd-brand-logo {
   filter: grayscale(1) brightness(0);
 }
 .page.rd .rd-brand-preview b {

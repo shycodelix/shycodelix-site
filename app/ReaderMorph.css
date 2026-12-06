@@ -9,7 +9,6 @@
 }
 
 .page.rd[data-rd-theme="light"] .rd-morph { opacity: 0.95; }
-.page.rd[data-rd-theme="sepia"] .rd-morph { opacity: 0.92; }
 
 /* Sit the morph in open negative space: full bleed of its parent, behind
    everything else in that parent. The parent (e.g. .rd-avante) provides the

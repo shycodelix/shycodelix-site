@@ -13,6 +13,7 @@ import { icons } from "../app/sprites";
    --------------------------------------------------------------------------- */
 
 const LIST = [
+  ["wmmtd", "WMMTD_XYZ.EXE", "Four expressway routes, six gears, and a rival up the road.", "wave"],
   ["snake", "SNAKE_032.EXE", "20×20, three speeds, three snacks, a best per speed.", "snake"],
   ["nightrun", "NIGHT_RUN.EXE", "Three lanes, one corridor, and the speed only climbs.", "brick"],
   ["breakout", "BRICK_BREAKER.EXE", "One paddle, three lives, levels that rebuild.", "brick"],
@@ -31,8 +32,9 @@ export default function Games({ open }) {
       </div>
 
       <p className="tools-copy">
-        Six games, one folder, and every score kept in this browser. The tools
-        are next door, so a game window is never a tool window.
+        Seven games, one folder, and every score kept in this browser. The tools
+        are next door, so a game window is never a tool window. WMMTD_XYZ.EXE is
+        the cabinet: a card, a car, four routes and sixty frames.
       </p>
 
       <ul className="tools-list">

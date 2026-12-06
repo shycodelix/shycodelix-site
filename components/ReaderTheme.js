@@ -25,27 +25,6 @@ const THEMES = {
     marqueeAccent: "#ef7042",
     glass: "rgba(32, 32, 30, 0.76)",
   },
-  sepia: {
-    label: "Sepia",
-    root: "#e9e5dc",
-    paper: "#f1eee6",
-    paper2: "#f8f6ef",
-    ink: "#292824",
-    inkSoft: "#5f5b53",
-    dusk: "#777268",
-    tang: "#b9552f",
-    line: "rgba(41, 40, 36, 0.18)",
-    accent: "#b9552f",
-    readerBg: "#e9e5dc",
-    readerSurface: "rgba(248, 246, 239, 0.82)",
-    readerText: "#292824",
-    readerTextSoft: "#5f5b53",
-    readerEdge: "rgba(41, 40, 36, 0.18)",
-    marqueeBg: "rgba(83, 77, 66, 0.94)",
-    marqueeText: "#f8f6ef",
-    marqueeAccent: "#b9552f",
-    glass: "rgba(248, 246, 239, 0.78)",
-  },
   light: {
     label: "Light",
     root: "#f7f7f4",
@@ -111,7 +90,7 @@ function readDisplay() {
 }
 
 export default function ReaderTheme() {
-  const [theme, setTheme] = useState("light");
+  const [theme, setTheme] = useState("dark");
   const [size, setSize] = useState("default");
   const [field, setField] = useState("full");
   const [sound, setSound] = useState(false);
@@ -124,11 +103,13 @@ export default function ReaderTheme() {
   useEffect(() => {
     const stored = readDisplay();
     if (!stored) {
-      // A dark OS gets the dark surface on the first visit only. From then on
-      // the record is the visitor's, and the effect below writes it.
-      if (window.matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark");
+      // Dark is the page, not a preference: a first visit opens dark on every
+      // machine, light or dark OS alike. The record takes over from here.
       return;
     }
+    // The record can still name the retired sepia surface. `readDisplay` has
+    // already dropped it to null, so the default stands and the write below
+    // replaces it — a returning reader with sepia stored lands on dark, once.
     if (stored.theme) setTheme(stored.theme);
     setSize(stored.size);
     setField(stored.field);

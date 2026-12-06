@@ -22,7 +22,7 @@ Global roles in `app/globals.css`: paper `--paper` (#F6F3EA), raised paper `--pa
 
 Each surface owns its own semantic layer and keeps these role names:
 
-- Reader: `app/ReaderTheme.js`, `app/v2-reader.css`, and the `app/Reader*.css` passes; use `--rd-*` roles. Light, dark, and sepia are supported, with readable accent roles distinct from decorative accents.
+- Reader: `app/ReaderTheme.js`, `app/v2-reader.css`, and the `app/Reader*.css` passes; use `--rd-*` roles. Dark is the default surface and light is the alternate; the retired sepia surface is gone, and accent roles stay distinct from decorative accents.
 - Case studies: `.cs` tokens in `app/work/case-study.css` (`--cs-bg`, `--cs-paper`, `--cs-ink`, `--cs-soft`, `--cs-muted`, `--cs-accent`, `--cs-line`).
 - Creator room: `.room` tokens in `app/creator-room.css` (`--room-bg`, `--room-wall*`, `--room-desk*`, `--room-line`, `--room-bone`, `--room-dim`).
 - Pixel desktop: `.desk[data-pixel="8bit"]` tokens in `app/pixel-os.css` (`--px-ink`, `--px-face*`, `--px-line`, and status colors).

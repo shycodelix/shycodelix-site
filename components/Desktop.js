@@ -28,6 +28,7 @@ const StreamKit = dynamic(() => import("./StreamKit"), { loading: WindowLoading 
 const AvanteStudy = dynamic(() => import("./AvanteStudy"), { loading: WindowLoading });
 const Snake = dynamic(() => import("./Snake"), { loading: WindowLoading });
 const NightRun = dynamic(() => import("./NightRun"), { loading: WindowLoading });
+const Wangan = dynamic(() => import("./Wangan"), { loading: WindowLoading });
 const Breakout = dynamic(() => import("./Breakout"), { loading: WindowLoading });
 const Winamp8 = dynamic(() => import("./Winamp8"), { loading: WindowLoading });
 const SkullMug = dynamic(() => import("./SkullMug"), { loading: WindowLoading });
@@ -85,6 +86,7 @@ const DEFS = {
   clippy: { title: "Clippy.exe", icon: "doc", w: 390, body: null },
   snake: { title: "SNAKE_032.EXE", icon: "snake", w: 470, body: Snake },
   nightrun: { title: "NIGHT_RUN.EXE", icon: "snake", w: 320, body: NightRun },
+  wmmtd: { title: "WMMTD_XYZ.EXE", icon: "wave", w: 800, body: Wangan },
   breakout: { title: "BRICK_BREAKER.EXE", icon: "brick", w: 540, body: Breakout },
   winamp: { title: "WINAMP_8BIT.EXE", icon: "wave", w: 440, body: Winamp8 },
   skullmug: { title: "SKULLMUG_TV.EXE", icon: "skull", w: 520, body: SkullMug },
