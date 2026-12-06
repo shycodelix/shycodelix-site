@@ -1,1 +1,110 @@
-PLACEHOLDER_WF_CONTENT
+name: Build engine artifact
+
+# An engine bump is three files that have to move together: the pin in
+# engine.lock.json, the sources under crates/avante-engine, and the two committed
+# artifacts the page loads. Only the last one needs a Rust toolchain, which is why
+# it happens here: push the sources, dispatch this with the upstream revision, and
+# the artifacts land in the same commit as the pin. `wasm.yml` handles the case
+# where the sources moved on their own; this handles the case where the pin did.
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full 40-character commit SHA of shycodelix/avante this build claims
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-engine-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  artifact:
+    name: pin, build, stamp, verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # The revision is checked against the upstream repository by fetching it,
+      # not by matching a regular expression: a sha that no remote can serve
+      # reads as pinned in every diff and fails on the machine that fetches it.
+      - name: Validate the revision against shycodelix/avante
+        env:
+          REV: ${{ inputs.revision }}
+        run: |
+          node -e '
+            const rev = process.env.REV || "";
+            if (!/^[0-9a-f]{40}$/.test(rev)) {
+              console.error("revision must be a full 40-character sha, got " + JSON.stringify(rev));
+              process.exit(1);
+            }
+            console.log("engine revision shape ok: " + rev);
+          '
+          git init -q .engine-check
+          git -C .engine-check remote add origin https://github.com/shycodelix/avante
+          if ! git -C .engine-check fetch -q --depth 1 origin "$REV"; then
+            echo "::error::$REV cannot be fetched from shycodelix/avante — push it (or pin one that exists) before dispatching"
+            exit 1
+          fi
+          rm -rf .engine-check
+
+      - name: Move the pin
+        env:
+          REV: ${{ inputs.revision }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const lock = JSON.parse(fs.readFileSync("engine.lock.json", "utf8"));
+            lock.revision = process.env.REV;
+            fs.writeFileSync("engine.lock.json", JSON.stringify(lock, null, 2) + "\n");
+            console.log("engine.lock.json now pins " + process.env.REV);
+          '
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      # The crate names the bindings version; installing another one produces a
+      # module whose glue does not match it, which looks like a working page until
+      # the first call.
+      - name: Install wasm-bindgen at the crate's version
+        run: |
+          VERSION=$(node -p '
+            const fs = require("fs");
+            const toml = fs.readFileSync("crates/avante-engine/Cargo.toml", "utf8");
+            const m = /wasm-bindgen\s*=\s*\{\s*version\s*=\s*"([0-9.]+)"/.exec(toml);
+            if (!m) { console.error("crates/avante-engine/Cargo.toml names no wasm-bindgen version"); process.exit(1); }
+            console.log(m[1]);
+          ')
+          echo "wasm-bindgen $VERSION"
+          if ! wasm-bindgen --version 2>/dev/null | grep -q "$VERSION"; then
+            cargo install wasm-bindgen-cli --version "$VERSION" --locked
+          fi
+          wasm-bindgen --version
+
+      - name: Test the crate natively
+        run: cargo test --manifest-path crates/avante-engine/Cargo.toml --locked
+
+      - name: Build and stamp both artifacts
+        run: bash scripts/build-avante.sh
+
+      - name: Verify the artifacts, the pin and the stamps
+        run: npm run check:avante
+
+      - name: Commit the pin and the artifacts together
+        run: |
+          git config user.name "engine build"
+          git config user.email "actions@users.noreply.github.com"
+          git add engine.lock.json public/avante
+          if git diff --cached --quiet; then
+            echo "The committed artifacts already match this pin and these sources."
+            exit 0
+          fi
+          git commit -m "build(engine): rebuild the artifact against ${{ inputs.revision }}"
+          git push
