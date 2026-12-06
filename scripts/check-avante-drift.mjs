@@ -73,9 +73,16 @@ async function getJson(url) {
 async function discoverPin(repository, branches) {
   for (const branch of branches) {
     const lock = await getJson(raw(repository, branch, LOCK));
-    if (lock?.revision) return { revision: lock.revision, source: LOCK, branch };
+    if (lock?.revision) {
+      return { revision: lock.revision, source: LOCK, branch, digest: lock.artifact?.sha256 ?? null };
+    }
     const manifest = await getJson(raw(repository, branch, MANIFEST));
-    if (manifest?.engine?.revision) return { revision: manifest.engine.revision, source: MANIFEST, branch };
+    if (manifest?.engine?.revision) {
+      // `clipfarm` stamps a digest of its adapter contract body beside the
+      // revision, so the audit can report three states, not two: same revision,
+      // same bytes, same contract.
+      return { revision: manifest.engine.revision, source: MANIFEST, branch, digest: manifest.digest ?? null };
+    }
   }
   return null;
 }
@@ -167,8 +174,16 @@ for (const consumer of consumers) {
   }
 
   const state = found.revision === local.revision ? "in sync with this repo" : "different pin";
-  lines.push(`  ${consumer.repository.padEnd(column)}${short(found.revision)}  (${found.branch} ${found.source}, ${state})`);
-  report.consumers.push({ repository: consumer.repository, revision: found.revision, source: found.source, branch: found.branch, error: null });
+  const contract = found.digest ? `, contract ${String(found.digest).slice(7, 15)}` : "";
+  lines.push(`  ${consumer.repository.padEnd(column)}${short(found.revision)}  (${found.branch} ${found.source}, ${state}${contract})`);
+  report.consumers.push({
+    repository: consumer.repository,
+    revision: found.revision,
+    source: found.source,
+    branch: found.branch,
+    digest: found.digest,
+    error: null,
+  });
   if (found.revision !== local.revision) {
     note(`${consumer.repository} pins ${short(found.revision)}, this repo pins ${short(local.revision)}`);
   }

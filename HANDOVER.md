@@ -198,3 +198,25 @@ The prose below is the history; this is the current state, so a handover does no
 - **Checks that could not run:** `npm run check:boot` skips here — Playwright's
   Chromium cannot start on this host — and now says so loudly, and fails on CI
   (`process.env.CI`) instead of passing quietly.
+
+## The pin that moved without the bytes
+
+`ca044ed` restamped `public/avante/build.json` and `engine.lock.json` to
+`90a085aa` with the message "this repository's own build restamps the served
+module". It did not: `public/avante/avante_engine.wasm` is still 63 350 bytes /
+`9dab1bee`, while upstream's `90a085aa` artifact is 84 217 bytes / `d0f3d3ce`
+with 22 exports (the site's stamp lists 17). The local stamp agrees with the
+local bytes, so `check:avante` passed and nothing said the engine was stale.
+
+Three things now say it:
+
+1. `engine.lock.json` records `artifact.sha256` + `artifact.bytes`, and
+   `check-avante.mjs` fails when either disagrees with the module on disk.
+2. `check-avante-drift.mjs` compares that digest with upstream's published one
+   and names the mismatch instead of only comparing revisions.
+3. `avante/.github/workflows/engine.yml` already has a nightly `consumer-drift`
+   job that checks out the consumers and fails on a digest mismatch, so this
+   repository is currently red there until a real rebuild lands.
+
+A real rebuild needs `cargo` + `wasm32-unknown-unknown`, which this environment
+does not have. That is the blocking dependency for the next engine sync.

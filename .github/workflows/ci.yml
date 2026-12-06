@@ -284,4 +284,12 @@ jobs:
       - name: Summarise the drift
         if: always()
         run: cat drift.json >> "$GITHUB_STEP_SUMMARY"
+      # The summary is for the run that is open; the artifact is for the run
+      # nobody was watching. A week of drift should be a file you can diff.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-drift
+          path: drift.json
+          retention-days: 30
       - run: node scripts/check-avante-drift.mjs --strict

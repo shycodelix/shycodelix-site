@@ -102,3 +102,33 @@ opens is the same as no report.
 
 It is not part of `npm run verify` for the same reason: verify must be
 reproducible offline.
+
+## The ledger: a revision is not the artifact
+
+`engine.lock.json` stopped being one string. It now carries the artifact's
+`sha256` and byte count beside the revision, and each consumer's observed pin
+with the digest that consumer stamps (null where its shape has none).
+
+That is on purpose: a revision says where the *sources* came from, and nothing
+about the bytes being served. A re-pin that moves the revision without a rebuild
+passes every check that compares revision to revision and ships an engine that
+is not the one it names. `check:avante` now refuses a lock whose `artifact.sha256`
+or `artifact.bytes` disagrees with `public/avante/avante_engine.wasm`, and
+`check:avante:drift` reports the three states separately:
+
+| State | What it means |
+| --- | --- |
+| same revision | the consumer names the same upstream commit |
+| same bytes | the committed module matches upstream's published digest |
+| same contract | the consumer's adapter digest matches what it stamped |
+
+A consumer that agrees on revision and disagrees on bytes is the dangerous one,
+and it now has a name instead of being invisible.
+
+## `check:boot -- --install-deps`
+
+Playwright will install its own Chromium but not the shared libraries that
+Chromium links against, so a fresh Linux host can have a browser that refuses to
+start. `npm run check:boot -- --install-deps` runs `playwright install-deps
+chromium` once and re-runs the check in a child process; if the install fails it
+exits non-zero rather than skipping.

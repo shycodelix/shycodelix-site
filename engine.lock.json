@@ -2,18 +2,22 @@
   "repository": "shycodelix/avante",
   "revision": "90a085aa8faed129280134fee6e252aa0246ad82",
   "artifact": {
-    "path": "public/avante/avante_engine.wasm"
+    "path": "public/avante/avante_engine.wasm",
+    "sha256": "9dab1bee16ce684c718c1342cbc6da932aecc78fb3f7dc785c796747531eae07",
+    "bytes": 63350
   },
   "consumers": [
     {
       "repository": "shycodelix/avanteesports",
       "branch": "main",
-      "revision": "90a085aa8faed129280134fee6e252aa0246ad82"
+      "revision": "90a085aa8faed129280134fee6e252aa0246ad82",
+      "digest": null
     },
     {
       "repository": "shycodelix/clipfarm",
       "branch": "main",
-      "revision": null
+      "revision": "90a085aa8faed129280134fee6e252aa0246ad82",
+      "digest": "sha256:76a702c35a28d84b05ca81af392b7b58f88e719e7374d51b189e0dae7cd435bb"
     }
   ]
 }

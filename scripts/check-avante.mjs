@@ -83,6 +83,18 @@ try {
   if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revision)) {
     note(`${LOCK} must name shycodelix/avante and pin a full commit SHA`);
   }
+  // A revision alone says where the sources came from; it does not say which
+  // bytes are being served. Recording the digest here is what makes a cosmetic
+  // re-pin (revision moved, artifact not rebuilt) impossible to miss locally.
+  if (lock.artifact && typeof lock.artifact === "object") {
+    const moduleDigest = createHash("sha256").update(wasm).digest("hex");
+    if (lock.artifact.sha256 && lock.artifact.sha256 !== moduleDigest) {
+      note(`${LOCK} artifact.sha256 does not match ${WASM}`);
+    }
+    if (Number.isFinite(lock.artifact.bytes) && lock.artifact.bytes !== statSync(WASM).size) {
+      note(`${LOCK} artifact.bytes says ${lock.artifact.bytes}, the module is ${statSync(WASM).size}`);
+    }
+  }
 } catch {
   note(`${LOCK} is missing or not JSON`);
 }
