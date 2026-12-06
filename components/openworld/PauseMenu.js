@@ -374,7 +374,10 @@ export default function PauseMenu({
 
                   <h3 className="ow-subhead">Street contracts</h3>
                   <ul className="ow-contracts" role="list" aria-label="Street contracts">
-                    {CONTRACTS.map((contract) => {
+                    {[...CONTRACTS].sort((a, b) => {
+                      const done = status.save?.contracts?.done || [];
+                      return Number(done.includes(a.id)) - Number(done.includes(b.id));
+                    }).map((contract) => {
                       const active = activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).id === contract.id;
                       const done = (status.save?.contracts?.done || []).includes(contract.id);
                       const progress = active ? Math.round(status.contractProgress || 0) : done ? contract.target : 0;
@@ -388,6 +391,12 @@ export default function PauseMenu({
                       );
                     })}
                   </ul>
+                  <p className="ow-note" aria-live="polite">
+                    {activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).label}:{" "}
+                    {Math.round(status.contractProgress || 0)}/
+                    {activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).target}{" "}
+                    {activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).unit}
+                  </p>
 
                   <dl className="ow-status ow-status-inline">
                     <div><dt>Cash</dt><dd>${(status.cash || 0).toLocaleString("en-US")}</dd></div>

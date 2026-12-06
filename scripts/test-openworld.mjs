@@ -51,6 +51,7 @@ import {
   heatLabel,
   sanitizeContracts,
 } from "../packages/avante-engine/src/contracts.js";
+import { STREAM_STEP, shouldStream, streamRing } from "../components/openworld/stream.js";
 import { DEFAULT_SAVE, SAVE_KEY, SaveSchema, readWorldSave, resetWorldSave, saveSummary, sanitizeSave, writeWorldSave } from "../lib/openworld/save.js";
 import {
   GAMES,
@@ -621,4 +622,96 @@ test("a save from before versions existed is migrated, not reset", () => {
   assert.equal(safe.cash, 420);
   assert.equal(sanitizeSave(null).version, 1);
   assert.equal(SaveSchema.safeParse(DEFAULT_SAVE).success, true);
+});
+
+test("the skyline is instanced: one facade pass and one per zone tint", async () => {
+  const THREE = await import("three");
+  const { createDistrictKit } = await import("../components/openworld/district3d.js");
+  const kit = createDistrictKit(THREE);
+  const chunks = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 });
+  const node = kit.skyline(chunks, { center: { x: 0, z: 0 } });
+  const meshes = node.children;
+  assert.ok(meshes.length >= 1 && meshes.length <= 5, `skyline drew ${meshes.length} passes`);
+  assert.ok(meshes.every((mesh) => mesh.isInstancedMesh === true));
+  assert.equal(meshes[0].count, node.userData.towers);
+  assert.equal(meshes.slice(1).reduce((sum, mesh) => sum + mesh.count, 0), node.userData.towers);
+  assert.equal(node.userData.draws, meshes.length);
+  // The thing this replaced: a facade mesh and a strip mesh per tower.
+  assert.ok(node.userData.draws * 20 < node.userData.towers * 2);
+
+  // The room is never grown through: every tower sits outside the hole.
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  for (let index = 0; index < meshes[0].count; index += 1) {
+    meshes[0].getMatrixAt(index, matrix);
+    matrix.decompose(position, rotation, scale);
+    assert.ok(Math.hypot(position.x, position.z) >= 30, `tower at ${position.x},${position.z} is inside the room`);
+  }
+});
+
+test("a re-centred ring keeps the towers it shares with the old one", () => {
+  const chunks = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 });
+  // Absolute chunk positions: the same chunk always answers with the same
+  // footprint, so streaming cannot slide the skyline under the visitor.
+  const at0 = chunks.find((chunk) => chunk.cx === 2 && chunk.cz === 1);
+  const at12 = generateNear({ seed: "bayshore", x: 12, z: 0, radius: 40 }).find((chunk) => chunk.cx === 2 && chunk.cz === 1);
+  assert.ok(at0 && at12);
+  assert.deepEqual(at0.blocks, at12.blocks);
+});
+
+test("200 seeds of streaming stay in the radius and out of the room", async () => {
+  const THREE = await import("three");
+  const { createDistrictKit } = await import("../components/openworld/district3d.js");
+  const kit = createDistrictKit(THREE);
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  const radius = 40;
+  for (let index = 0; index < 200; index += 1) {
+    const x = (index % 13) * 6 - 36;
+    const z = Math.floor(index / 13) * 5 - 38;
+    const chunks = generateNear({ seed: index * 7919, x, z, radius });
+    assert.ok(chunks.length > 0, `seed ${index} streamed nothing`);
+    for (const chunk of chunks) {
+      const left = chunk.cx * CHUNK_SIZE;
+      const top = chunk.cz * CHUNK_SIZE;
+      const nx = Math.max(left, Math.min(x, left + CHUNK_SIZE));
+      const nz = Math.max(top, Math.min(z, top + CHUNK_SIZE));
+      assert.ok(Math.hypot(nx - x, nz - z) <= radius + 1e-9);
+    }
+    const node = kit.skyline(chunks, { center: { x, z } });
+    assert.ok(node.userData.draws <= 5);
+    for (let tower = 0; tower < node.children[0].count; tower += 1) {
+      node.children[0].getMatrixAt(tower, matrix);
+      matrix.decompose(position, rotation, scale);
+      assert.ok(Math.hypot(position.x - x, position.z - z) >= 30);
+    }
+  }
+});
+
+test("the ring rebuilds on travel and holds still otherwise", () => {
+  assert.equal(shouldStream({ x: 0, z: 0 }, 0, 0), false);
+  assert.equal(shouldStream({ x: 0, z: 0 }, STREAM_STEP - 0.5, 0), false);
+  assert.equal(shouldStream({ x: 0, z: 0 }, STREAM_STEP, 0), true);
+  assert.equal(shouldStream({ x: 0, z: 0 }, 0, -STREAM_STEP), true);
+  // Nothing is rebuilt for a visitor whose position is not a number yet.
+  assert.equal(shouldStream({ x: 0, z: 0 }, NaN, 4), false);
+  // A ring that was never built is built immediately, at the origin included.
+  assert.equal(shouldStream(null, 0, 0), true);
+});
+
+test("streamRing is the skyline's chunk set, and it is deterministic", () => {
+  const ring = streamRing("bayshore", 4, -6);
+  assert.ok(ring.length > 0);
+  assert.deepEqual(streamRing("bayshore", 4, -6), ring);
+  for (const chunk of ring) {
+    const left = chunk.cx * CHUNK_SIZE;
+    const top = chunk.cz * CHUNK_SIZE;
+    const nx = Math.max(left, Math.min(4, left + CHUNK_SIZE));
+    const nz = Math.max(top, Math.min(-6, top + CHUNK_SIZE));
+    assert.ok(Math.hypot(nx - 4, nz + 6) <= 40);
+  }
 });

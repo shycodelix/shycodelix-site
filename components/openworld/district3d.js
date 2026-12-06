@@ -12,6 +12,20 @@
    nobody can afford to instance.
    --------------------------------------------------------------------------- */
 
+import { CHUNK_SIZE } from "../../packages/avante-engine/src/procgen.js";
+
+const ZONE_TINT = { beach: 0xff8fb1, downtown: 0x38e1ff, port: 0xffb347, keys: 0x7cf0c0 };
+
+// How far the procedural district stretches per chunk unit. The ring is built
+// from chunks the renderer streams in, so this is a camera-scale choice: big
+// enough to read as a city behind the room, small enough to stay inside the fog
+// and the far plane.
+export const SKYLINE_SCALE = 1.7;
+
+// Nothing this close to the viewer is built: the room and the boulevard live
+// there, and a tower grown through the penthouse floor is not a skyline.
+const SKYLINE_HOLE = 30;
+
 export function createDistrictKit(THREE) {
   const box = new THREE.BoxGeometry(1, 1, 1);
   const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.18, ...options });
@@ -217,9 +231,27 @@ export function createDistrictKit(THREE) {
     return node;
   }
 
-  /** Distant towers from the engine's chunk data, placed beyond the north wall. */
-  function skyline(seed, chunks) {
+  /**
+   * The procedural skyline, instanced.
+   *
+   * Two facts drive the shape of this: a ring around the car is a few hundred
+   * towers, and two meshes per tower is two draw calls per tower. So every
+   * facade is one `InstancedMesh`, and the roof strips are one per zone tint —
+   * zone tint is a material, and a material is a draw call, so four zones is the
+   * most this can ever cost.
+   *
+   * Positions are absolute: chunk index × `SKYLINE_SCALE`, block offset inside
+   * it. Streaming a new chunk in therefore never shifts the towers already on
+   * screen; it only adds and removes the ones at the edge of the ring.
+   *
+   * `center` is the point the hole is cut around, so the room is never grown
+   * through. Returns a group whose `userData` carries the counts and its own
+   * `dispose`, because instanced meshes share a geometry and a disposal that
+   * walked children would free it once per instance.
+   */
+  function skyline(chunks, { center = { x: 0, z: 0 }, scale = SKYLINE_SCALE } = {}) {
     const node = group();
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
     const facade = new THREE.MeshStandardMaterial({
       color: 0x121a26,
       roughness: 0.55,
@@ -227,21 +259,78 @@ export function createDistrictKit(THREE) {
       emissive: new THREE.Color(0x8fb6d8),
       emissiveIntensity: 0.55,
     });
+
+    const towers = [];
     for (const chunk of chunks) {
-      const zoneTint = { beach: 0xff8fb1, downtown: 0x38e1ff, port: 0xffb347, keys: 0x7cf0c0 }[chunk.zone] || 0x38e1ff;
       for (const block of chunk.blocks) {
         const height = Math.max(3, block.height * 1.6);
-        const mesh = add(node, box, facade, [
-          (block.x + block.w / 2 - 8) * 2.2,
-          height / 2,
-          -20 - Math.abs(chunk.cz) * 22 - (block.z % 6),
-        ], [block.w * 1.9, height, block.d * 1.9]);
-        mesh.castShadow = false;
-        const strip = add(node, box, glow(zoneTint), [mesh.position.x, height - 0.6, mesh.position.z + block.d * 0.95], [block.w * 1.2, 0.18, 0.04]);
-        strip.castShadow = false;
+        const x = (chunk.cx * CHUNK_SIZE + block.x + block.w / 2 - CHUNK_SIZE / 2) * scale;
+        const z = (chunk.cz * CHUNK_SIZE + block.z + block.d / 2 - CHUNK_SIZE / 2) * scale;
+        if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
+        towers.push({
+          x,
+          z,
+          height,
+          w: block.w * 1.9,
+          d: block.d * 1.9,
+          tint: ZONE_TINT[chunk.zone] || ZONE_TINT.downtown,
+        });
       }
     }
-    node.userData.seed = seed;
+
+    const dummy = new THREE.Object3D();
+    const bodies = new THREE.InstancedMesh(geometry, facade, Math.max(1, towers.length));
+    bodies.count = towers.length;
+    bodies.castShadow = false;
+    bodies.receiveShadow = false;
+    // One mesh spans the whole ring, so its bounding sphere is the ring; culling
+    // it as a unit would only ever remove the skyline while looking at it.
+    bodies.frustumCulled = false;
+    towers.forEach((tower, index) => {
+      dummy.position.set(tower.x, tower.height / 2, tower.z);
+      dummy.scale.set(tower.w, tower.height, tower.d);
+      dummy.updateMatrix();
+      bodies.setMatrixAt(index, dummy.matrix);
+    });
+    bodies.instanceMatrix.needsUpdate = true;
+    if (towers.length) node.add(bodies);
+
+    const byTint = new Map();
+    for (const tower of towers) {
+      if (!byTint.has(tower.tint)) byTint.set(tower.tint, []);
+      byTint.get(tower.tint).push(tower);
+    }
+    const stripMaterials = [];
+    for (const [tint, list] of byTint) {
+      const material = glow(tint);
+      stripMaterials.push(material);
+      const strips = new THREE.InstancedMesh(geometry, material, list.length);
+      strips.castShadow = false;
+      strips.receiveShadow = false;
+      strips.frustumCulled = false;
+      list.forEach((tower, index) => {
+        dummy.position.set(tower.x, tower.height - 0.6, tower.z + tower.d / 2 + 0.02);
+        dummy.scale.set(tower.w * 0.64, 0.18, 0.05);
+        dummy.updateMatrix();
+        strips.setMatrixAt(index, dummy.matrix);
+      });
+      strips.instanceMatrix.needsUpdate = true;
+      node.add(strips);
+    }
+
+    node.userData = {
+      chunks: chunks.length,
+      towers: towers.length,
+      // What this skyline actually costs: the facades, plus one strip pass per
+      // zone tint present in the ring.
+      draws: towers.length ? 1 + byTint.size : 0,
+      dispose() {
+        geometry.dispose();
+        facade.dispose();
+        stripMaterials.forEach((material) => material.dispose());
+        bodies.dispose?.();
+      },
+    };
     return node;
   }
 
@@ -256,6 +345,10 @@ export function createDistrictKit(THREE) {
       add(car, box, palette.glass, [-0.1, 0.42, 0], [0.9, 0.18, 0.7]);
       add(car, box, neon.white, [0.96, 0.28, 0.26], [0.03, 0.06, 0.12]);
       add(car, box, neon.white, [0.96, 0.28, -0.26], [0.03, 0.06, 0.12]);
+      // Tail lamps: without them a car sliding along the lane reads as sliding
+      // sideways, because nothing says which end leads.
+      add(car, box, neon.red, [-0.96, 0.28, 0.26], [0.03, 0.05, 0.1]);
+      add(car, box, neon.red, [-0.96, 0.28, -0.26], [0.03, 0.05, 0.1]);
       car.position.set(2 + index * 5, 0, 9.6 + (index % 2) * 0.9);
       car.userData.speed = entry.speed / 6;
       node.add(car);
@@ -284,5 +377,5 @@ export function createDistrictKit(THREE) {
     return node;
   }
 
-  return { asset, skyline, traffic, pedestrians, palette, neon };
+  return { asset, skyline, traffic, pedestrians, palette, neon, SKYLINE_SCALE };
 }

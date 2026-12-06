@@ -347,6 +347,10 @@ export default function RoomWalk() {
   const [stream, setStream] = useState(false);
   const [crouch, setCrouch] = useState(false);
   const [fps, setFps] = useState(20);
+  // One stats object for the life of the room: the 4 Hz fold reads it and never
+  // keeps it, so a fresh literal per tick was four allocations a second for
+  // numbers that are already on the state object.
+  const tickStats = useRef({ drift: 0, speed: 0, air: 0 });
   // What this device turned out to be. The profile is a starting point, not a
   // verdict: the governor moves the render scale underneath it.
   const [device, setDevice] = useState(PROFILES.high);
@@ -475,6 +479,21 @@ export default function RoomWalk() {
     } catch {}
     // The open-world save: cash, rep, heat, seed, garage and contracts.
     const savedWorld = readWorldSave();
+    // Review links: `?seed=neon&heat=4&contract=drift` puts any state on screen
+    // without playing to it. It changes this session only — nothing is written
+    // back, so a shared link cannot rewrite a visitor's save.
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const seedParam = params?.get("seed");
+    if (seedParam) savedWorld.seed = seedParam;
+    const heatParam = Number(params?.get("heat"));
+    if (params?.get("heat") !== null && Number.isFinite(heatParam)) {
+      savedWorld.heat = Math.min(5, Math.max(0, heatParam));
+    }
+    const contractParam = params?.get("contract");
+    if (contractParam) {
+      const index = contractsFor(worldSeed(savedWorld.seed)).findIndex((entry) => entry.id === contractParam);
+      if (index >= 0) savedWorld.contracts = { ...savedWorld.contracts, index, progress: 0 };
+    }
     setSave(savedWorld);
     setHeat(Math.round(savedWorld.heat));
     setContract(savedWorld.contracts);
@@ -736,7 +755,10 @@ export default function RoomWalk() {
       });
       // The side activity folds in here, at 4 Hz: it reads the same stats the
       // HUD does, and it only re-renders when something actually moved.
-      const stats = { drift: state.lastDrift || 0, speed: state.topSpeed || 0, air: state.airCount || 0 };
+      const stats = tickStats.current;
+      stats.drift = state.lastDrift || 0;
+      stats.speed = state.topSpeed || 0;
+      stats.air = state.airCount || 0;
       const folded = advanceMissions(state.mission, stats);
       if (folded !== state.mission) {
         const finished = (folded.done?.length || 0) > (state.mission.done?.length || 0);
@@ -1972,7 +1994,10 @@ export default function RoomWalk() {
           <div className="rw-card rw-hype">
             <p className="rw-card-label">HEAT · HYPE</p>
             <span className="rw-hype-bar" aria-hidden="true"><i style={{ width: `${hype}%` }} /></span>
-            <p className="rw-card-sub">
+            <p
+              className="rw-card-sub"
+              aria-label={`Heat ${stars ? heatLabel(world.current.heat) : "clear"}, hype ${hype} percent.`}
+            >
               <span aria-hidden="true">{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span> {hype}%
               {drift.live > 0 && <b className="rw-drift"> · DRIFT +{drift.live}</b>}
             </p>

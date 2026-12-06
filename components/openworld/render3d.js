@@ -19,6 +19,7 @@
 
 import { createDistrictKit } from "./district3d";
 import { generateAround, worldSeed } from "../../packages/avante-engine/src/procgen.js";
+import { shouldStream, streamRing } from "./stream";
 
 const CELL = 1;
 const WALL_HEIGHT = 2.6;
@@ -493,13 +494,36 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     propMeshes.set(prop.id, mesh);
   }
 
-  let chunkCenter = generateAround({ seed: worldSeed(seed), radius: 1 })[0];
-  let skyline = kit.skyline(worldSeed(seed), [chunkCenter]);
-  scene.add(skyline);
+  let seedValue = worldSeed(seed);
+  let chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
   let ambientTraffic = kit.traffic(chunkCenter);
   scene.add(ambientTraffic);
   let ambientPeds = kit.pedestrians(chunkCenter);
-  scene.add(ambientPeds);
+  scene.add(ambientTraffic, ambientPeds);
+
+  /* ---------- the streamed skyline ---------- */
+  // The district is not a diorama: the ring of towers is what `generateNear`
+  // says is within reach of wherever the visitor actually is, rebuilt only when
+  // they travel far enough for a new chunk to matter. Rebuilding costs one
+  // chunk query and a few instanced matrices, which is cheap enough to do on
+  // the frame it happens rather than deferring it.
+  let streamAt = { x: 0, z: 0 };
+  let skyline = null;
+
+  function stream(x, z, force = false) {
+    if (!force && !shouldStream(streamAt, x, z)) return;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    streamAt = { x, z };
+    const next = kit.skyline(streamRing(seedValue, x, z), { center: { x, z } });
+    if (skyline) {
+      scene.remove(skyline);
+      skyline.userData.dispose?.();
+    }
+    skyline = next;
+    scene.add(skyline);
+  }
+
+  stream(0, 0, true);
 
   /* ---------- rain ---------- */
   const rainCount = 1400;
@@ -547,20 +571,26 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
 
   /** A new seed rebuilds the skyline and the ambient street, in place. */
   function setWorld(nextSeed) {
-    const value = worldSeed(nextSeed);
-    chunkCenter = generateAround({ seed: value, radius: 1 })[0];
-    for (const node of [skyline, ambientTraffic, ambientPeds]) {
+    seedValue = worldSeed(nextSeed);
+    chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
+    for (const node of [ambientTraffic, ambientPeds]) {
       scene.remove(node);
       node.traverse((object) => {
         object.geometry?.dispose?.();
         object.material?.dispose?.();
       });
     }
-    skyline = kit.skyline(value, [chunkCenter]);
     ambientTraffic = kit.traffic(chunkCenter);
     ambientPeds = kit.pedestrians(chunkCenter);
-    scene.add(skyline, ambientTraffic, ambientPeds);
+    scene.add(ambientTraffic, ambientPeds);
+    // Same place, new city: the ring is rebuilt from the last streamed point so
+    // a seed change does not teleport the visitor back to the origin.
+    stream(streamAt.x, streamAt.z, true);
   }
+
+  // Seconds of underglow pulse left after a respray, so the purchase reads in
+  // the world instead of only in the wallet.
+  let glowPulse = 0;
 
   /** A respray or a different body: the coupe is the only car with a body tag. */
   function setVehicle(look) {
@@ -573,6 +603,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     });
     if (coupe.userData.underglow && look.underglow) {
       coupe.userData.underglow.material.color.set(look.underglow);
+      glowPulse = 1.2;
     }
     if (Number.isFinite(look.scale) && look.scale > 0) {
       coupe.scale.set(look.scale, 1, look.scale);
@@ -661,6 +692,12 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       if (source) bot.position.set(source.x, 0, source.y);
     }
 
+    if (glowPulse > 0 && coupe?.userData.underglow) {
+      glowPulse = Math.max(0, glowPulse - Math.min(dt, 0.08));
+      const material = coupe.userData.underglow.material;
+      material.opacity = glowPulse > 0 ? 0.35 + Math.abs(Math.sin(glowPulse * 16)) * 0.6 : 0.5;
+    }
+
     const driving = Boolean(state.car.active);
     const persona = state.persona === 1 ? 0.09 : 0;
     const eye = (state.crouch ? 1.1 : 1.55 + persona) - (state.up || 0) * 0.18;
@@ -687,6 +724,12 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       camera.fov = 68;
     }
     camera.updateProjectionMatrix();
+
+    // The ring follows whichever body the visitor is driving or walking. This
+    // is the only per-frame cost of streaming: two subtractions and a hypot,
+    // and a rebuild only every three quarters of a chunk.
+    if (driving) stream(state.car.x, state.car.y);
+    else stream(state.x, state.y);
 
     renderer.render(scene, camera);
   }

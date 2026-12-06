@@ -253,3 +253,26 @@ The honest split, so nothing here reads as more than it is:
 | Contracts | Real: four contracts folded from the numbers the world already measures, paying once, stored in the save |
 | Save | Real: zod-validated `localStorage`, per-field fallback, unknown array entries filtered |
 | Photo mode | Captures the current frame into the photo count that the photo contract reads |
+
+## Extracting the engine into another project
+
+The engine is two implementations of one contract, and the export is what proves
+they still agree. From a clean clone:
+
+```bash
+# 1. Build the Rust side and stamp its wasm into the JS barrel.
+export PATH="$HOME/.cargo/bin:$PATH"
+./scripts/build-avante.sh
+
+# 2. The JS mirror's own contract tests, then the app's.
+npm test
+npm run check:room
+npm run check:export
+
+# 3. Extract a self-contained engine and run the extraction's own smoke test.
+node packages/avante-engine/scripts/export.mjs --out /tmp/avante --verify
+```
+
+`--verify` imports the extracted `procgen`/`vehicles` modules and checks them
+against the same vectors the app tests use, so a rename that only the app knows
+about fails there rather than in the next project.

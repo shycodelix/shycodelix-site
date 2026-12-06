@@ -28,10 +28,29 @@ export const metadata = {
 // trail the rail draws, in the same order.
 const breadcrumb = {
   "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
-    { "@type": "ListItem", position: 2, name: "Avante Open World", item: "https://shy-jble.freemilk.app/os" },
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
+        { "@type": "ListItem", position: 2, name: "Avante Open World", item: "https://shy-jble.freemilk.app/os" },
+      ],
+    },
+    {
+      // The four seeded districts are the thing this page is about; naming them
+      // in the structured data is the difference between "a game" and "a place
+      // with a penthouse, a boulevard and a block".
+      "@type": "Place",
+      name: "Avante Open World — the shy district",
+      description: "Four seeded procedural districts around a walkable penthouse studio, coastal boulevard and neon city block.",
+      url: "https://shy-jble.freemilk.app/os",
+      containsPlace: [
+        { "@type": "Place", name: "Penthouse studio", description: "The creator's desk, the radio and the rig." },
+        { "@type": "Place", name: "Coastal boulevard", description: "Wet asphalt, palms, ambient traffic and the promenade." },
+        { "@type": "Place", name: "Neon city block", description: "The strip, the kiosk and the mod bay." },
+        { "@type": "Place", name: "Stunt ramp", description: "The north end launch, counted by the air contract." },
+      ],
+    },
   ],
 };
 

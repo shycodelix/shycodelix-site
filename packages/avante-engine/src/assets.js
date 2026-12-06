@@ -46,9 +46,9 @@ export const ASSETS = [
   { id: "streetlamp", label: "STREET LAMP", kind: "streetlamp", category: "furniture", zones: ["any"], collider: 0.2, action: "talk", lines: ["Sodium, then LED, then whatever the city could afford this year.", "I am on a timer. The timer is a rumour."], note: "Pole with a warm light pool." },
   { id: "trafficlight", label: "TRAFFIC SIGNAL", kind: "trafficlight", category: "furniture", zones: ["downtown", "any"], collider: 0.22, note: "Three-lamp signal on a mast." },
   { id: "bench", label: "BENCH", kind: "bench", category: "furniture", zones: ["beach", "downtown", "keys", "any"], collider: 0.35, action: "talk", lines: ["Somebody carved a name into me in 2011. It is still the best thing about me.", "Sitting is free. Staying is free. Leaving is the hard part."], note: "Slatted bench with a steel frame." },
-  { id: "hydrant", label: "FIRE HYDRANT", kind: "hydrant", category: "furniture", zones: ["any"], collider: 0.2, action: "hydrant", note: "Knockable; sprays when hit." },
-  { id: "bollard", label: "BOLLARD", kind: "bollard", category: "furniture", zones: ["any"], collider: 0.18, note: "Knockable steel post." },
-  { id: "cone", label: "TRAFFIC CONE", kind: "cone", category: "furniture", zones: ["port", "any"], collider: 0.14, note: "Knockable cone." },
+  { id: "hydrant", label: "FIRE HYDRANT", kind: "hydrant", category: "furniture", zones: ["any"], collider: 0.2, action: "hydrant", destructible: true, note: "Knockable; sprays when hit." },
+  { id: "bollard", label: "BOLLARD", kind: "bollard", category: "furniture", zones: ["any"], collider: 0.18, destructible: true, note: "Knockable steel post." },
+  { id: "cone", label: "TRAFFIC CONE", kind: "cone", category: "furniture", zones: ["port", "any"], collider: 0.14, destructible: true, note: "Knockable cone." },
   { id: "dumpster", label: "DUMPSTER", kind: "dumpster", category: "furniture", zones: ["port", "downtown", "any"], collider: 0.45, action: "talk", lines: ["The city's most honest archive.", "Everything you threw away is in here, alphabetised by regret."], note: "Lidded steel skip." },
   { id: "busstop", label: "BUS STOP", kind: "busstop", category: "furniture", zones: ["downtown", "beach", "any"], collider: 0.4, note: "Shelter with a lit timetable." },
   { id: "parkingmeter", label: "PARKING METER", kind: "parkingmeter", category: "furniture", zones: ["downtown", "beach", "any"], collider: 0.16, note: "Small pole with a lit head." },
@@ -57,7 +57,7 @@ export const ASSETS = [
   // Port & highway
   { id: "container", label: "SHIPPING CONTAINER", kind: "container", category: "structure", zones: ["port"], collider: 0.7, action: "talk", lines: ["Manila to Mandaue, then someone drove me here and forgot.", "I have been to eleven countries. I remember none of them."], note: "Stackable steel box." },
   { id: "crane", label: "DOCK CRANE", kind: "crane", category: "landmark", zones: ["port"], collider: 0.65, note: "Gantry crane silhouette." },
-  { id: "barrier", label: "CONCRETE BARRIER", kind: "barrier", category: "furniture", zones: ["port", "downtown", "any"], collider: 0.4, note: "Jersey barrier, knockable." },
+  { id: "barrier", label: "CONCRETE BARRIER", kind: "barrier", category: "furniture", zones: ["port", "downtown", "any"], collider: 0.4, destructible: true, note: "Jersey barrier, knockable." },
   { id: "charging", label: "EV CHARGE POST", kind: "charging", category: "station", zones: ["downtown", "port", "any"], collider: 0.26, action: "charging", note: "Tops up boost charge." },
 ];
 
