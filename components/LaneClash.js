@@ -34,7 +34,7 @@ export default function LaneClash({ sound }) {
   const [record, setRecord] = useState(() => readRecord("clash"));
   const [phase, setPhase] = useState("ready");
   const [prop, setProp] = useState("blade");
-  const [hud, setHud] = useState({ gold: 0, lastHits: 0, denies: 0, skill: 0, left: ROUND_MS, ticks: 0, streak: 0 });
+  const [hud, setHud] = useState({ gold: 0, lastHits: 0, denies: 0, denied: 0, skill: 0, left: ROUND_MS, ticks: 0, streak: 0 });
   const [note, setNote] = useState("");
   const rank = rankOf(record.mmr);
 
@@ -64,6 +64,8 @@ export default function LaneClash({ sound }) {
       gold: 0,
       lastHits: 0,
       denies: 0,
+      denied: 0,
+      enemyGold: 0,
       missed: 0,
       skillAt: 0,
       over: false,
@@ -78,7 +80,7 @@ export default function LaneClash({ sound }) {
     const state = game.current;
     if (!state || state.over) return;
     state.over = true;
-    const score = state.lastHits + state.denies * 2;
+    const score = state.lastHits + Math.round((state.denied || 0) / 8);
     const won = score >= 14;
     const next = applyResult(readRecord("clash"), { won, score, accuracy: state.lastHits + state.missed ? Math.round((state.lastHits / (state.lastHits + state.missed)) * 100) : 0 });
     writeRecord("clash", next);
@@ -132,21 +134,39 @@ export default function LaneClash({ sound }) {
             target: null,
             dead: false,
             born: now,
+            // Every creep carries its own bounty. A deny moves that number out
+            // of the enemy's purse; it does not print new gold.
+            bounty: 30 + Math.round(Math.random() * 12),
           });
         }
       }
 
       for (const minion of state.minions) {
         if (minion.dead) continue;
-        const enemy = state.minions.find((other) => !other.dead && other.side !== minion.side);
-        const gap = enemy ? Math.abs(enemy.x - minion.x) : Infinity;
-        if (gap > 54) {
+        // Each creep holds its own target until that target dies or drifts out
+        // of reach. A wave is not one shared aggro pool: two creeps on the same
+        // side can fight two different enemies, which is what makes the lane
+        // equilibrium read as a lane instead of a tug of war.
+        let enemy = minion.target && !minion.target.dead ? minion.target : null;
+        if (!enemy || Math.abs(enemy.x - minion.x) > 64) {
+          enemy = null;
+          let nearest = 64;
+          for (const other of state.minions) {
+            if (other.dead || other.side === minion.side) continue;
+            const gap = Math.abs(other.x - minion.x);
+            if (gap < nearest) { nearest = gap; enemy = other; }
+          }
+          minion.target = enemy;
+        }
+        if (!enemy) {
           // Toward the river, whichever side of it you spawned on.
+          minion.x -= minion.side * minion.speed * dt;
+        } else if (Math.abs(enemy.x - minion.x) > 54) {
           minion.x -= minion.side * minion.speed * dt;
         } else if (now - (minion.hitAt || 0) > 900) {
           minion.hitAt = now;
-          minion.hp -= 9;
-          if (minion.hp <= 0) finishLane(state, minion, false);
+          enemy.hp -= 9;
+          if (enemy.hp <= 0 && !enemy.dead) finishLane(state, enemy, false);
         }
       }
       state.minions = state.minions.filter((minion) => !minion.dead || now - minion.diedAt < 500);
@@ -160,6 +180,7 @@ export default function LaneClash({ sound }) {
         gold: state.gold,
         lastHits: state.lastHits,
         denies: state.denies,
+        denied: state.denied || 0,
         skill: Math.max(0, SKILLSHOT_COOLDOWN - (now - state.skillAt)),
         left: Math.max(0, ROUND_MS - elapsed),
         ticks,
@@ -171,16 +192,13 @@ export default function LaneClash({ sound }) {
       minion.dead = true;
       minion.diedAt = performance.now();
       if (byPlayer) {
-        const payout = PROPS[prop] || PROPS.blade;
         if (minion.side > 0) {
-          state.gold += payout.gold;
+          state.gold += minion.bounty || 34;
           state.lastHits += 1;
           state.streak += 1;
           play("coin");
         } else {
-          state.denies += 1;
-          state.gold += 18;
-          play("bounce");
+          denyBounty(state, minion);
         }
       }
     };
@@ -188,6 +206,16 @@ export default function LaneClash({ sound }) {
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [phase, prop, finish, play]);
+
+  // A deny is a transfer, not a bonus: the enemy loses exactly the bounty the
+  // creep carried, and the player's purse does not grow from it.
+  function denyBounty(state, minion) {
+    const bounty = minion.bounty || 30;
+    state.denies += 1;
+    state.denied = (state.denied || 0) + bounty;
+    state.enemyGold = Math.max(0, (state.enemyGold || 0) - bounty);
+    play("bounce");
+  }
 
   useEffect(() => {
     if (phase !== "live") return undefined;
@@ -229,7 +257,7 @@ export default function LaneClash({ sound }) {
     if (minion.side > 0 && minion.hp <= LAST_HIT_HP) {
       minion.dead = true;
       minion.diedAt = performance.now();
-      state.gold += PROPS[prop]?.gold || 34;
+      state.gold += minion.bounty || 34;
       state.lastHits += 1;
       state.streak += 1;
       play("coin");
@@ -238,9 +266,7 @@ export default function LaneClash({ sound }) {
     if (minion.side < 0 && minion.hp <= LAST_HIT_HP) {
       minion.dead = true;
       minion.diedAt = performance.now();
-      state.denies += 1;
-      state.gold += 18;
-      play("bounce");
+      denyBounty(state, minion);
       return;
     }
     minion.hp -= damage;
@@ -284,6 +310,7 @@ export default function LaneClash({ sound }) {
         <span><small>gold</small><b>{hud.gold}</b></span>
         <span><small>last hits</small><b>{hud.lastHits}</b></span>
         <span><small>denies</small><b>{hud.denies}</b></span>
+        <span><small>bounty taken</small><b>{hud.denied}</b></span>
         <span><small>streak</small><b>{hud.streak}</b></span>
         <span><small>skill</small><b>{hud.skill ? `${(hud.skill / 1000).toFixed(1)}s` : "ready"}</b></span>
         <span><small>clock</small><b>{(hud.left / 1000).toFixed(0)}s</b></span>

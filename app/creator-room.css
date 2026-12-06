@@ -1123,3 +1123,67 @@
   .rw[data-dutch] .rw-view { transform: none; }
 }
 
+
+/* ---------- the district HUD ---------- */
+/* Corner cards, translucent, readable over a moving picture. The room moved to
+   a modern read: glass instead of bevels, a circular heading-up radar instead
+   of a rectangle, and a clock that says which district's clock it is. */
+.rw-hud { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.rw-hud button, .rw-hud select, .rw-hud label { pointer-events: auto; }
+.rw-card {
+  background: linear-gradient(180deg, rgba(10, 14, 22, 0.84), rgba(8, 10, 17, 0.92));
+  border: 1px solid rgba(186, 206, 236, 0.2);
+  border-radius: 0.65rem;
+  padding: 0.35rem 0.55rem;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.rw-card-label {
+  margin: 0; font: 600 0.58rem/1.3 var(--font-micro), monospace;
+  letter-spacing: 0.18em; color: #9fb0c8;
+}
+.rw-card-sub {
+  margin: 0; font: 0.6rem/1.35 var(--font-micro), monospace;
+  letter-spacing: 0.06em; color: #c8d4e6; font-variant-numeric: tabular-nums;
+}
+.rw-district { position: absolute; top: 0.75rem; left: 0.85rem; }
+.rw-district .rw-card-label { color: #fff; font-size: 0.68rem; letter-spacing: 0.2em; }
+.rw-radar { position: absolute; top: 0.75rem; right: 0.85rem; display: grid; gap: 0.4rem; justify-items: end; }
+.rw-clockcard { text-align: right; }
+.rw-clock-time {
+  margin: 0; font: 0.95rem/1.2 var(--font-micro), monospace;
+  letter-spacing: 0.12em; color: #fff; font-variant-numeric: tabular-nums;
+}
+.rw-hud .rw-map {
+  display: block; width: 112px; height: 112px; border: 0; border-radius: 50%;
+  background: #060910; image-rendering: auto;
+  box-shadow: 0 0 0 1px rgba(190, 210, 240, 0.35), 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+.rw-hype { position: absolute; left: 0.85rem; bottom: 6.2rem; width: 11rem; display: grid; gap: 0.2rem; }
+.rw-hype-bar { display: block; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.rw-hype-bar i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #7cf0c0, #ffd76a 60%, #ff7a1a);
+  transition: width 0.3s ease;
+}
+.rw-side { position: absolute; right: 0.85rem; bottom: 6.2rem; display: grid; gap: 0.35rem; justify-items: end; max-width: 17rem; }
+.rw-radio button {
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: right;
+  font: 600 0.6rem/1.3 var(--font-micro), monospace; letter-spacing: 0.14em; color: #ffd76a;
+}
+.rw-quality { display: flex; align-items: center; gap: 0.35rem; }
+.rw-quality select {
+  font: 0.6rem/1.2 var(--font-micro), monospace; color: #e8eef8; background: #0b111c;
+  border: 1px solid rgba(186, 206, 236, 0.24); border-radius: 0.35rem; padding: 0.12rem 0.25rem;
+}
+.rw-actions { display: flex; flex-wrap: wrap; gap: 0.28rem; justify-content: flex-end; pointer-events: auto; }
+.rw-prompt { font: inherit; cursor: pointer; text-align: left; }
+@media (max-width: 48rem) {
+  .rw-hud .rw-map { width: 84px; height: 84px; }
+  .rw-district .rw-card-sub { display: none; }
+  .rw-hype { bottom: 8.6rem; width: 9rem; }
+  .rw-side { bottom: 8.6rem; max-width: 11rem; }
+  .rw-radio, .rw-quality { display: none; }
+  /* The era toggles are desktop indulgences; the actions are not. */
+  .rw-actions .rw-btn:nth-child(n + 6) { display: none; }
+}

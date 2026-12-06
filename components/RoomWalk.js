@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { icons, skull, bot } from "../app/sprites";
 import { createEngine } from "./Chiptune";
+import { createEngine as createAvante, TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
 
 /* ---------------------------------------------------------------------------
@@ -19,6 +20,9 @@ import { unlock } from "./achievementStore";
    --------------------------------------------------------------------------- */
 
 // One wall is a window onto the street at night: type "2".
+// One wall is a window onto the street at night: type "2". The south wall has a
+// doorway where the penthouse opens onto the block: type "3" is a tower facade,
+// so the street is bounded by buildings instead of an invisible edge.
 const MAP = [
   "1111122111111111",
   "1000000000000001",
@@ -27,6 +31,10 @@ const MAP = [
   "1000000000000001",
   "1000000000000001",
   "1000000000000001",
+  "1111000011111111",
+  "3000000000000003",
+  "3000000000000003",
+  "3000000000000003",
   "1111111111111111",
 ];
 
@@ -65,6 +73,26 @@ bbbbbb
 bkbkbk
 bbbbbb
 dddddd`,
+  coupe: `..kkkk..
+.kwyywk.
+kwwwwwwk
+kooooook
+kkkkkkkk
+.k.kk.k.`,
+  lamp: `.k.
+.k.
+.k.
+.k.
+kkk
+.y.
+.y.
+.y.`,
+  sign: `oooooooo
+okwwwwko
+okwkkwko
+okwwwwko
+oooooooo`,
+
 };
 
 const PROPS = [
@@ -87,8 +115,14 @@ const PROPS = [
   ] },
   { id: "tv", x: 2.0, y: 6.4, label: "TUNE SKULLMUG_TV.EXE", action: "memes", art: icons.play },
   { id: "arcade", x: 3.4, y: 6.6, label: "BOOT WMMTD_XYZ.EXE", action: "wmmtd", art: icons.wave },
-  { id: "arena", x: 1.4, y: 8.4, label: "BOOT AVANTE_ARENA.EXE", action: "arena", art: icons.star },
-  { id: "clash", x: 4.6, y: 8.4, label: "BOOT LANE_CLASH.EXE", action: "clash", art: icons.block },
+  { id: "arena", x: 1.3, y: 5.9, label: "BOOT AVANTE_ARENA.EXE", action: "arena", art: icons.star },
+  { id: "clash", x: 6.2, y: 6.3, label: "BOOT LANE_CLASH.EXE", action: "clash", art: icons.block },
+  { id: "coupe", x: 8.4, y: 9.3, label: "ENTER THE COUPE", action: "vehicle", art: ART.coupe },
+  { id: "lamp", x: 2.6, y: 9.6, label: "THE STREET LAMP", art: ART.lamp, speaker: "LAMP_07", lines: [
+    "I am on a timer. The timer is a lie; I am on whenever someone walks under me.",
+    "Forty years of sodium, then someone swapped me for LED and called it progress.",
+  ] },
+  { id: "sign", x: 12.0, y: 8.8, label: "BOOT WMMTD_XYZ.EXE", action: "wmmtd", art: ART.sign },
   { id: "chair", x: 4.8, y: 5.0, label: "THE BEANBAG", art: ART.chair, speaker: "THE BEANBAG", lines: [
     "Occupied for eleven hours a day. The other five it is rehearsing.",
     "The beanbag takes the weight of a person who is not sitting in it. It is very good at that.",
@@ -121,6 +155,30 @@ const PROPS = [
 const W = 320;
 const H = 200;
 
+// Three stations, three tempos: the step and blip pitch follow whichever one is
+// on, so the radio is the room's sound and not a label.
+const STATIONS = [
+  { name: "NIGHT SHIFT", step: 105 },
+  { name: "BAYSHORE DRIVE", step: 84 },
+  { name: "PENTHOUSE LOUNGE", step: 132 },
+];
+
+// Blip colours on the radar, keyed to what a visitor would walk to.
+// The room is sixteen metres wide and the coupe's top gear is 83 m/s. This is
+// the coupe's size on this floor: it keeps the engine's real gearing and torque
+// while the street stays a room.
+const CAR_SCALE = 0.085;
+
+const BLIPS = {
+  monitor: "#7cf0c0",
+  arcade: "#38e1ff",
+  arena: "#ff7a1a",
+  clash: "#c48bff",
+  coupe: "#ffd76a",
+  mug: "#ff4d6d",
+  door: "#8b93a7",
+};
+
 const tone = (hex, shade) => {
   const at = (i) => Math.round(Number.parseInt(hex.slice(i, i + 2), 16) * shade);
   return `rgb(${at(1)},${at(3)},${at(5)})`;
@@ -141,9 +199,15 @@ export default function RoomWalk() {
   const world = useRef({
     x: 8, y: 6.5, dir: -Math.PI / 2, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
     touch: null, move: { x: 0, y: 0 }, look: { x: 0, y: 0, lastX: null }, sticks: { move: null, look: null },
-    reduce: false, sound: false, psx: true, bobOn: true,
+    reduce: false, sound: false, psx: false, bobOn: true,
     up: 0, crouch: false, botT: 0, stream: false,
+    // The district layer: a quality tier, a hype meter, a station, and a car
+    // that the engine owns the gearbox of.
+    quality: "high", hype: 14, seen: {}, radio: 0,
+    car: { active: false, x: 8.4, y: 9.3, dir: -Math.PI / 2 },
   });
+  const engineRef = useRef(null);
+  const vehicleRef = useRef(null);
   const [prompt, setPrompt] = useState(null);
   const [note, setNote] = useState("");
   const [dialogue, setDialogue] = useState(null);
@@ -152,8 +216,14 @@ export default function RoomWalk() {
   // The two switches the era had no name for yet: the texture wobble and the
   // step bounce. Both are on by default because they are the point, and both
   // are remembered, because a visitor who turned the wobble off meant it.
-  const [psx, setPsx] = useState(true);
+  const [psx, setPsx] = useState(false);
   const [bobOn, setBobOn] = useState(true);
+  const [quality, setQuality] = useState("high");
+  const [hype, setHype] = useState(14);
+  const [radio, setRadio] = useState(0);
+  const [clock, setClock] = useState("--:--:--");
+  const [driving, setDriving] = useState(false);
+  const [vitals, setVitals] = useState({ speed: 0, gear: 1, rpm: 0 });
   const [stream, setStream] = useState(false);
   const [crouch, setCrouch] = useState(false);
   const [fps, setFps] = useState(20);
@@ -212,8 +282,15 @@ export default function RoomWalk() {
     try {
       fx = localStorage.getItem("shycodelix.room.fx");
       bob = localStorage.getItem("shycodelix.room.bob");
+      // The district opens modern; the PSX switch is now an option a visitor
+      // turns *on*, not the default they have to turn off.
+      const stored = localStorage.getItem("shycodelix.room.quality");
+      if (stored && TIERS[stored]) {
+        world.current.quality = stored;
+        setQuality(stored);
+      }
     } catch {}
-    const nextPsx = fx !== "off";
+    const nextPsx = fx === "on";
     const nextBob = bob !== "off";
     world.current.psx = nextPsx;
     world.current.bobOn = nextBob;
@@ -225,6 +302,56 @@ export default function RoomWalk() {
     clearTimeout(noteTimer.current);
     audio.current?.close();
     audio.current = null;
+  }, []);
+
+  // The engine behind the district. It owns the coupe's gearbox and returns a
+  // speed the room integrates into floor space; if the module cannot load, the
+  // JS mirror answers the same calls and the car still drives.
+  useEffect(() => {
+    let alive = true;
+    void createAvante({ tier: world.current.quality, seed: 0x30ab1e }).then((engine) => {
+      if (!alive) return;
+      engineRef.current = engine;
+      // A floor collider, so the engine's body has something to stand on.
+      engine.spawnBox({ x: -40, y: 0, z: -40 }, { x: 40, y: 0.12, z: 40 });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // GMT+8, because the district is in Mandaue and the clock should not lie
+  // about that. It ticks once a second; a second is all a clock needs.
+  useEffect(() => {
+    const tick = () => {
+      const now = new Date();
+      const district = new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60000);
+      const pad = (value) => String(value).padStart(2, "0");
+      setClock(`${pad(district.getHours())}:${pad(district.getMinutes())}:${pad(district.getSeconds())}`);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Hype and the vitals are read four times a second from the sim, not per
+  // frame: a HUD that re-renders at 60 is a HUD that costs more than the room.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const state = world.current;
+      state.hype = Math.max(12, state.hype - 1.1);
+      const speed = engineRef.current?.state().speed || 0;
+      setHype(Math.round(state.hype));
+      setVitals((current) => {
+        const gear = engineRef.current?.state().gear || 1;
+        const rpm = engineRef.current?.state().rpm || 0;
+        const kmh = Math.round(speed * 3.6);
+        return current.speed === kmh && current.gear === gear && Math.abs(current.rpm - rpm) < 40
+          ? current
+          : { speed: kmh, gear, rpm };
+      });
+    }, 250);
+    return () => clearInterval(id);
   }, []);
 
   const say = useCallback((message) => {
@@ -261,7 +388,10 @@ export default function RoomWalk() {
       }
       if (key === " " || key === "spacebar") {
         event.preventDefault();
-        state.up = 1;
+        // On foot a space is a jump; in the car it is the handbrake, which is a
+        // slide rather than a hop.
+        if (!state.car.active) state.up = 1;
+        else state.keys[" "] = true;
         primeSound();
         return;
       }
@@ -274,6 +404,11 @@ export default function RoomWalk() {
       if (key === "e" || key === "x" || key === "enter") {
         if (key === "enter" && onControl) return;
         event.preventDefault();
+        // In the car, E is the door: there is nothing in front of you to use.
+        if (state.car.active) {
+          vehicleRef.current?.();
+          return;
+        }
         if (dialogueRef.current) advanceRef.current?.();
         else if (promptRef.current) actRef.current?.(promptRef.current);
       }
@@ -315,29 +450,74 @@ export default function RoomWalk() {
       // and a shorter stride — the two things a Doom-era room let you do with
       // the thumb that is not steering.
       state.up = Math.max(0, state.up - dt * 3.2);
-      const speed = (state.crouch ? 1.25 : 2.1) * dt;
       let forward = (state.keys.w || state.keys.arrowup ? 1 : 0) - (state.keys.s || state.keys.arrowdown ? 1 : 0) - state.move.y;
       let side = (state.keys.d ? 1 : 0) - (state.keys.a ? 1 : 0) + state.move.x;
       const magnitude = Math.hypot(forward, side);
       if (magnitude > 1) { forward /= magnitude; side /= magnitude; }
-      const turn = (state.keys.arrowright ? 1 : 0) - (state.keys.arrowleft ? 1 : 0);
-      state.dir += turn * 2.2 * dt;
-      const dirX = Math.cos(state.dir);
-      const dirY = Math.sin(state.dir);
-      const moving = Math.abs(forward) + Math.abs(side) > 0.02;
-      if (moving) {
-        const nx = state.x + (dirX * forward - dirY * side * 0.7) * speed;
-        const ny = state.y + (dirY * forward + dirX * side * 0.7) * speed;
-        // Slide along the wall rather than stop dead at it.
-        if (!solid(nx, state.y)) state.x = nx;
-        if (!solid(state.x, ny)) state.y = ny;
-        state.walk += speed;
-        if (state.walk >= state.nextStep) {
-          state.nextStep = state.walk + 0.82;
+      let moving;
+      let dirX;
+      let dirY;
+
+      if (state.car.active) {
+        // Driving: the engine integrates the vehicle (gear, boost, drift) and
+        // hands back a speed; the room turns that speed into floor metres. The
+        // car keeps its own heading so the camera follows the wheels.
+        const engine = engineRef.current;
+        const handbrake = Boolean(state.keys[" "]) || Boolean(state.keys.spacebar);
+        engine?.advance(dt, {
+          throttle: Math.max(0, forward),
+          brake: Math.max(0, -forward),
+          steer: side,
+          handbrake,
+        });
+        const speed = (engine?.state().speed || 0) * CAR_SCALE;
+        // Steering authority grows with speed, exactly like a real rack: at a
+        // standstill the wheel does nothing.
+        state.car.dir += side * dt * (0.7 + Math.min(2.1, Math.abs(speed) * 2.4));
+        const nx = state.car.x + Math.cos(state.car.dir) * speed * dt;
+        const ny = state.car.y + Math.sin(state.car.dir) * speed * dt;
+        const blocked = solid(nx, state.car.y) || solid(state.car.x, ny);
+        if (!blocked) {
+          state.car.x = nx;
+          state.car.y = ny;
+        } else if (now - (state.car.bumpAt || 0) > 420) {
+          state.car.bumpAt = now;
           play("step");
         }
+        state.x = state.car.x;
+        state.y = state.car.y;
+        state.dir = state.car.dir;
+        moving = Math.abs(speed) > 0.05;
+        state.bob = 0;
+        dirX = Math.cos(state.dir);
+        dirY = Math.sin(state.dir);
+      } else {
+        const speed = (state.crouch ? 1.25 : 2.1) * dt;
+        const turn = (state.keys.arrowright ? 1 : 0) - (state.keys.arrowleft ? 1 : 0);
+        state.dir += turn * 2.2 * dt;
+        dirX = Math.cos(state.dir);
+        dirY = Math.sin(state.dir);
+        moving = Math.abs(forward) + Math.abs(side) > 0.02;
+        if (moving) {
+          const nx = state.x + (dirX * forward - dirY * side * 0.7) * speed;
+          const ny = state.y + (dirY * forward + dirX * side * 0.7) * speed;
+          // Slide along the wall rather than stop dead at it.
+          if (!solid(nx, state.y)) state.x = nx;
+          if (!solid(state.x, ny)) state.y = ny;
+          state.walk += speed;
+          if (state.walk >= state.nextStep) {
+            state.nextStep = state.walk + 0.82;
+            play("step");
+          }
+        }
+        state.bob = moving && !state.reduce ? Math.sin(state.walk * 6) * 2 : 0;
       }
-      state.bob = moving && !state.reduce ? Math.sin(state.walk * 6) * 2 : 0;
+
+      // The coupe is a prop when you are on foot and the camera when you are
+      // not, so its billboard follows the car wherever it is parked or driven.
+      const carProp = PROPS.find((prop) => prop.id === "coupe");
+      carProp.x = state.car.x;
+      carProp.y = state.car.y;
 
       // ShyBot patrols the room's south side on two slow clocks — a closed
       // loop in open floor, so it never walks through a wall.
@@ -359,10 +539,11 @@ export default function RoomWalk() {
         watch.since = now;
         setFps(measured);
       }
-      // The nearest prop that is roughly where the visitor is looking.
+      // The nearest prop that is roughly where the visitor is looking. In the
+      // car there is nothing to use, so the scanner stays quiet.
       let best = null;
       let bestScore = 0.72;
-      for (const prop of PROPS) {
+      for (const prop of state.car.active ? [] : PROPS) {
         const dx = prop.x - state.x;
         const dy = prop.y - state.y;
         const dist = Math.hypot(dx, dy);
@@ -394,6 +575,11 @@ export default function RoomWalk() {
     play("use");
     // The desk is booted from the room, and the desk remembers the room it came
     // from: `?from=room` is the door back, so walking in is not a one-way trip.
+    if (prop.action === "vehicle") {
+      toggleVehicle();
+      return;
+    }
+    bump(prop.id);
     if (prop.action === "boot") router.push("/os/desktop/?from=room");
     else if (prop.action === "specs") router.push("/os/desktop/?win=specs");
     else if (prop.action === "memes") router.push("/os/desktop/?win=skullmug");
@@ -566,13 +752,52 @@ export default function RoomWalk() {
     const dirY = Math.sin(state.dir);
     const planeX = -dirY * 0.75;
     const planeY = dirX * 0.75;
-    const crouch = state.crouch ? 14 : 0;
+    // The eye drops into the car: three texels, but it is what makes the room
+    // read as a street from a driver's seat instead of a person's height.
+    const crouch = state.car.active ? 10 : state.crouch ? 14 : 0;
     const horizon = Math.floor(H / 2 + (state.bobOn ? state.bob : 0) - state.up * 7 + crouch);
+    const tier = TIERS[state.quality] || TIERS.high;
 
-    context.fillStyle = "#0c0b10";
+    // The room is lit now: a cool ceiling wash, a warm bounce off the floor,
+    // and the window's dusk bleeding in from the west wall. Two gradients do
+    // more for the picture than another thousand polygons would.
+    // Two rooms' worth of light: the penthouse is warm and close, the block is
+    // cold and wet. The threshold is the doorway, and crossing it changes the
+    // wash, which is the cheapest way to sell an indoor-to-outdoor move.
+    const outside = state.y > 7;
+    const ceiling = context.createLinearGradient(0, 0, 0, horizon || 1);
+    if (outside) {
+      ceiling.addColorStop(0, "#05070f");
+      ceiling.addColorStop(0.6, "#0a1020");
+      ceiling.addColorStop(1, "#16233d");
+    } else {
+      ceiling.addColorStop(0, "#080b14");
+      ceiling.addColorStop(0.72, "#131024");
+      ceiling.addColorStop(1, "#241a2e");
+    }
+    context.fillStyle = ceiling;
     context.fillRect(0, 0, W, horizon);
-    context.fillStyle = "#221c14";
+    const floor = context.createLinearGradient(0, horizon, 0, H);
+    if (outside) {
+      floor.addColorStop(0, "#1a2333");
+      floor.addColorStop(0.5, "#101722");
+      floor.addColorStop(1, "#070a10");
+    } else {
+      floor.addColorStop(0, "#2a1f1a");
+      floor.addColorStop(0.55, "#1b1618");
+      floor.addColorStop(1, "#0d0c12");
+    }
+    context.fillStyle = floor;
     context.fillRect(0, horizon, W, H - horizon);
+    // Wet asphalt picks up the neon: one warm reflection band down the street.
+    if (outside) {
+      const wet = context.createLinearGradient(0, horizon, 0, H);
+      wet.addColorStop(0, "rgba(255,122,26,0.14)");
+      wet.addColorStop(0.35, "rgba(56,225,255,0.05)");
+      wet.addColorStop(1, "rgba(0,0,0,0)");
+      context.fillStyle = wet;
+      context.fillRect(0, horizon, W, H - horizon);
+    }
 
     // Walls, one column at a time; a lit window is a band of night on the wall.
     for (let col = 0; col < W; col += 1) {
@@ -607,8 +832,13 @@ export default function RoomWalk() {
         lineH = Math.max(2, Math.round(lineH / 2) * 2);
         top = Math.round(top / 2) * 2;
       }
-      const dither = (col % 2) * 0.09;
-      const shade = Math.max(0.34, Math.min(1, 1.15 - perp / 9)) + (side ? -0.08 : 0) + dither;
+      const dither = state.psx ? (col % 2) * 0.09 : 0;
+      // Distance falloff is the atmosphere: near surfaces catch the key light,
+      // far ones sink into the district's haze. `potato` drops the haze and
+      // keeps the falloff, because the falloff is the part that reads as depth.
+      const haze = tier.fog ? Math.min(0.42, perp / 18) : 0;
+      const near = Math.min(1, 2.4 / Math.max(0.6, perp));
+      const shade = Math.max(0.3, Math.min(1, (1.02 - perp / 11) * (0.86 + near * 0.22)) - haze) + (side ? -0.07 : 0) + dither;
 
       if (type === "2") {
         // The window: night, a skyline band, apartment lights, a neon
@@ -649,6 +879,24 @@ export default function RoomWalk() {
             }
           }
         }
+      } else if (type === "3") {
+        // The block outside: a tower facade of dark glass with a grid of lit
+        // rooms. One column at a time, so it reads as a building at speed.
+        const surface = (side === 0 ? state.y + perp * rayY : state.x + perp * rayX) % 1;
+        context.fillStyle = tone("#10141f", shade);
+        context.fillRect(col, top, 1, lineH);
+        const cellX = Math.floor(surface * 8);
+        const rows = Math.max(3, Math.floor(lineH / Math.max(3, lineH / 6)));
+        for (let row = 0; row < Math.min(9, rows); row += 1) {
+          const lit = (cellX * 13 + row * 7 + Math.floor(state.time * 0.3)) % 5 === 0;
+          const y = top + Math.floor((row + 0.25) * (lineH / rows));
+          const h = Math.max(1, Math.floor(lineH / rows * 0.42));
+          context.fillStyle = tone(lit ? "#f2c777" : "#1b2434", shade);
+          context.fillRect(col, y, 1, h);
+        }
+        // The district's own neon, running along the tower's second floor.
+        context.fillStyle = tone(Math.floor(state.time * 0.4) % 2 ? "#ff4a6b" : "#38e1ff", shade);
+        context.fillRect(col, top + Math.floor(lineH * 0.3), 1, Math.max(1, Math.floor(lineH * 0.014)));
       } else {
         // The interior wall is panels, sampled from a 12-texel pattern. With PSX
         // off the sampler is perspective-correct and the panels sit still; with
@@ -678,7 +926,8 @@ export default function RoomWalk() {
       const sy = prop.y - state.y;
       const depth = (-planeY * sx + planeX * sy) / (planeX * dirY - dirX * planeY);
       return { prop, sx, sy, depth };
-    }).filter((item) => item.depth > 0.2).sort((a, b) => b.depth - a.depth);
+    }).filter((item) => item.depth > 0.2 && !(item.prop.id === "coupe" && state.car.active))
+      .sort((a, b) => b.depth - a.depth);
 
     const invDet = 1 / (planeX * dirY - dirX * planeY);
     for (const { prop, sx, sy, depth } of visible) {
@@ -704,44 +953,188 @@ export default function RoomWalk() {
         });
       });
     }
+
+    // In the coupe the frame sits lower and the hood is in it: a dark band with
+    // a specular lip and the dashboard's glow. That band is the whole trick to
+    // reading "you are driving" without a second renderer.
+    if (state.car.active) {
+      const hoodTop = Math.floor(H * 0.62);
+      const hood = context.createLinearGradient(0, hoodTop, 0, H);
+      hood.addColorStop(0, "rgba(18,20,30,0)");
+      hood.addColorStop(0.34, "rgba(14,16,24,0.88)");
+      hood.addColorStop(1, "rgba(6,7,11,1)");
+      context.fillStyle = hood;
+      context.fillRect(0, hoodTop, W, H - hoodTop);
+      context.fillStyle = "rgba(255,215,106,0.18)";
+      context.fillRect(0, hoodTop + 1, W, 1);
+      const gauge = context.createRadialGradient(W * 0.5, H * 0.96, 2, W * 0.5, H * 0.96, W * 0.2);
+      gauge.addColorStop(0, "rgba(120,200,255,0.3)");
+      gauge.addColorStop(1, "rgba(120,200,255,0)");
+      context.fillStyle = gauge;
+      context.fillRect(W * 0.3, H * 0.82, W * 0.4, H * 0.18);
+    }
+
+    // Vignette: the district's night presses in at the corners. Skipped under
+    // reduced motion, because a static wash is fine and a pulsing one is not.
+    if (!state.reduce) {
+      const vignette = context.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, H * 0.8);
+      vignette.addColorStop(0, "rgba(0,0,0,0)");
+      vignette.addColorStop(1, "rgba(2,3,6,0.6)");
+      context.fillStyle = vignette;
+      context.fillRect(0, 0, W, H);
+    }
   }
 
-  // The radar: the room's walls, every prop and the visitor's own cone, drawn
-  // small enough to read in a glance rather than studied.
+  // The radar: heading-up, so whatever is ahead of the coupe is ahead on the
+  // dial. Walls, the room's doors, colour-coded blips for everything worth
+  // walking to, ShyBot, and — when it matters — the car.
   function drawMap(state) {
     const element = map.current;
     const context = element?.getContext("2d");
     if (!element || !context) return;
-    const scale = element.width / MAP[0].length;
-    context.fillStyle = "#0b0b12";
-    context.fillRect(0, 0, element.width, element.height);
+    const size = element.width;
+    const radius = size / 2;
+    const scale = (size - 14) / Math.max(MAP[0].length, MAP.length);
+
+    context.clearRect(0, 0, size, size);
+    context.save();
+    context.beginPath();
+    context.arc(radius, radius, radius - 1, 0, Math.PI * 2);
+    context.clip();
+    context.fillStyle = "#060910";
+    context.fillRect(0, 0, size, size);
+
+    context.translate(radius, radius);
+    context.rotate(-state.dir - Math.PI / 2);
+    context.translate(-state.x * scale, -state.y * scale);
+
     MAP.forEach((row, y) => {
       [...row].forEach((cell, x) => {
         if (cell === "0") return;
-        context.fillStyle = cell === "2" ? "#26406b" : "#3a3348";
+        context.fillStyle = cell === "2" ? "rgba(56,120,190,0.5)" : "rgba(120,132,160,0.32)";
         context.fillRect(x * scale, y * scale, scale, scale);
+        context.strokeStyle = "rgba(150,170,200,0.22)";
+        context.lineWidth = 0.6;
+        context.strokeRect(x * scale, y * scale, scale, scale);
       });
     });
+
     for (const prop of PROPS) {
       if (prop.id === "bot") continue;
-      context.fillStyle = prop.id === "door" ? "#e5484d" : "#ffd76a";
-      context.fillRect(prop.x * scale - 1, prop.y * scale - 1, 2, 2);
+      const colour = BLIPS[prop.id];
+      if (!colour) continue;
+      context.fillStyle = colour;
+      context.beginPath();
+      context.arc(prop.x * scale, prop.y * scale, prop.id === "coupe" ? 2.6 : 1.7, 0, Math.PI * 2);
+      context.fill();
     }
-    // The bot: a dot that moves, which is the point of it.
     const botProp = PROPS.find((prop) => prop.id === "bot");
     context.fillStyle = "#39d353";
-    context.fillRect(botProp.x * scale - 1, botProp.y * scale - 1, 2, 2);
-    // The visitor: a dot and the direction it faces.
-    const px = state.x * scale;
-    const py = state.y * scale;
-    context.fillStyle = "#ffffff";
-    context.fillRect(px - 1.5, py - 1.5, 3, 3);
-    context.strokeStyle = "rgba(255, 255, 255, 0.85)";
     context.beginPath();
-    context.moveTo(px, py);
-    context.lineTo(px + Math.cos(state.dir) * 7, py + Math.sin(state.dir) * 7);
+    context.arc(botProp.x * scale, botProp.y * scale, 1.8, 0, Math.PI * 2);
+    context.fill();
+
+    context.restore();
+
+    // The player and its heading cone sit in the middle and never rotate: the
+    // map turns under them, which is the whole point of heading-up.
+    context.save();
+    context.translate(radius, radius);
+    const cone = context.createLinearGradient(0, 0, 0, -radius * 0.8);
+    cone.addColorStop(0, "rgba(255,215,106,0.34)");
+    cone.addColorStop(1, "rgba(255,215,106,0)");
+    context.fillStyle = cone;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.arc(0, 0, radius * 0.78, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5);
+    context.closePath();
+    context.fill();
+    context.fillStyle = state.car.active ? "#ffd76a" : "#ffffff";
+    context.beginPath();
+    context.moveTo(0, -4);
+    context.lineTo(3, 3.4);
+    context.lineTo(-3, 3.4);
+    context.closePath();
+    context.fill();
+    context.restore();
+
+    // Rim, and the north tick the old dial had.
+    context.strokeStyle = "rgba(190,210,240,0.5)";
+    context.lineWidth = 1.4;
+    context.beginPath();
+    context.arc(radius, radius, radius - 1, 0, Math.PI * 2);
     context.stroke();
   }
+
+  // Hype is the district's pulse: every prop talked to and every metre driven
+  // raises it, and it settles back down when a visitor stops exploring.
+  const bump = (id) => {
+    const state = world.current;
+    const fresh = !state.seen[id];
+    if (fresh) state.seen[id] = true;
+    state.hype = Math.min(100, state.hype + (fresh ? 7 : 2.5));
+    setHype(Math.round(state.hype));
+  };
+
+  const cycleRadio = () => {
+    const state = world.current;
+    state.radio = (state.radio + 1) % STATIONS.length;
+    setRadio(state.radio);
+    play("click");
+  };
+
+  const setTier = (next) => {
+    if (!TIERS[next]) return;
+    world.current.quality = next;
+    setQuality(next);
+    engineRef.current?.setTier(next);
+    try { localStorage.setItem("shycodelix.room.quality", next); } catch {}
+    play("click");
+  };
+
+  // Getting in and out of the coupe. The engine is told the player is driving
+  // so its own body steps the vehicle instead of the walker; on the way out the
+  // room looks for a free patch of floor beside the door.
+  const toggleVehicle = () => {
+    const state = world.current;
+    const engine = engineRef.current;
+    if (!state.car.active) {
+      state.car.active = true;
+      state.car.dir = state.dir;
+      state.x = state.car.x;
+      state.y = state.car.y;
+      engine?.setDriving(true);
+      setDriving(true);
+      bump("coupe");
+      play("use");
+      say("Door shut. W throttle, S brake, A and D steer, Space handbrake.");
+      return;
+    }
+    state.car.active = false;
+    engine?.setDriving(false);
+    const side = state.car.dir + Math.PI / 2;
+    const outX = state.car.x + Math.cos(side) * 0.85;
+    const outY = state.car.y + Math.sin(side) * 0.85;
+    if (!solid(outX, outY)) {
+      state.x = outX;
+      state.y = outY;
+    } else {
+      state.x = state.car.x;
+      state.y = state.car.y;
+    }
+    setDriving(false);
+    play("use");
+    say("Out. The coupe idles down and the street gets its noise back.");
+  };
+  vehicleRef.current = toggleVehicle;
+
+  // The clock decides the light description; the district is on GMT+8 and the
+  // banner says so rather than pretending everyone is on the visitor's clock.
+  const hour = Number(clock.slice(0, 2));
+  const phase = Number.isFinite(hour)
+    ? hour >= 19 || hour < 5 ? "NIGHT" : hour < 7 ? "DAWN" : hour < 17 ? "DAY" : "DUSK"
+    : "NIGHT";
+  const stars = Math.max(0, Math.min(5, Math.round(hype / 20)));
 
   const dialogueLine = dialogue ? dialogue.prop.lines[dialogue.at].slice(0, dialogue.chars) : "";
   return (
@@ -770,44 +1163,83 @@ export default function RoomWalk() {
       <i className="rw-reticle" aria-hidden="true" />
       <p className="rw-hint">{touchUi ? "Move · Look · Use · Jump" : "WASD walk · mouse look · [E] use · Space jump · C crouch · Esc step back"}</p>
 
-      <div className="rw-top-controls">
-        <p className="rw-badge" role="status">
-          {/* The badge is the room's memory card: which room, how fast it is
-              drawing, and whether the stream is on. */}
-          <span>ROOM 03_LAB</span>
-          <span>{fps} FPS</span>
-          <span>STREAM {stream ? "LIVE" : "OFF"}</span>
-        </p>
-        <div className="rw-buttons">
-          <button type="button" className="rw-btn" onClick={() => router.push("/os")}>Step back</button>
-          <button type="button" className="rw-btn" onClick={() => router.push("/")}>Reader</button>
-          <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?from=room")}>Boot OS</button>
-          <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
-          <button
-            type="button"
-            className="rw-btn"
-            aria-pressed={psx}
-            onClick={togglePsx}
-            title="PS1 texture slide and vertex snapping"
-          >
-            PSX {psx ? "on" : "off"}
-          </button>
-          <button type="button" className="rw-btn" aria-pressed={bobOn} onClick={toggleBob}>Bob {bobOn ? "on" : "off"}</button>
+      {/* The district HUD. Corner cards, translucent, readable over a moving
+          picture: where you are, when it is, how hot the room is, and what is
+          on the radio. */}
+      <div className="rw-hud">
+        <div className="rw-card rw-district">
+          <p className="rw-card-label">PENTHOUSE STUDIO</p>
+          <p className="rw-card-sub">MANDAUE · BAYSHORE DISTRICT</p>
         </div>
-        <canvas
-          ref={map}
-          className="rw-map"
-          width={80}
-          height={40}
-          role="img"
-          aria-label="Mini-map of the room: walls, the props in amber, ShyBot in green, and your position facing forward."
-        />
+
+        <div className="rw-radar">
+          <div className="rw-card rw-clockcard">
+            <p className="rw-clock-time">{clock}</p>
+            <p className="rw-card-sub">GMT+8 · {phase}</p>
+          </div>
+          <canvas
+            ref={map}
+            className="rw-map"
+            width={112}
+            height={112}
+            role="img"
+            aria-label="Heading-up radar: streets, colour-coded blips for the desk, the arcade, the arena, the lane, the studio and the mug, ShyBot in green, and the coupe when you are in it."
+          />
+        </div>
+
+        <div className="rw-card rw-hype">
+          <p className="rw-card-label">HYPE</p>
+          <span className="rw-hype-bar" aria-hidden="true"><i style={{ width: `${hype}%` }} /></span>
+          <p className="rw-card-sub">
+            <span aria-hidden="true">{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span> {hype}%
+          </p>
+        </div>
+
+        <div className="rw-side">
+          <div className="rw-card rw-radio">
+            <button type="button" onClick={cycleRadio}>RADIO · {STATIONS[radio].name}</button>
+            <p className="rw-card-sub">
+              {driving
+                ? `GEAR ${vitals.gear} · ${vitals.speed} KM/H`
+                : `ON FOOT · ${fps} FPS · STREAM ${stream ? "LIVE" : "OFF"}`}
+            </p>
+          </div>
+          <label className="rw-card rw-quality">
+            <span className="rw-card-label">QUALITY</span>
+            <select value={quality} onChange={(event) => setTier(event.target.value)}>
+              {Object.entries(TIERS).map(([id, value]) => (
+                <option key={id} value={id}>{value.label}</option>
+              ))}
+            </select>
+          </label>
+          <div className="rw-actions">
+            {driving ? (
+              <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
+            ) : (
+              <button type="button" className="rw-btn" onClick={() => router.push("/os")}>Step back</button>
+            )}
+            <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?from=room")}>Boot OS</button>
+            <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?win=studio")}>Avante Studio</button>
+            <button type="button" className="rw-btn" onClick={() => router.push("/")}>Reader mode</button>
+            <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
+            <button
+              type="button"
+              className="rw-btn"
+              aria-pressed={psx}
+              onClick={togglePsx}
+              title="Optional: PS1 texture slide and vertex snapping"
+            >
+              PSX {psx ? "on" : "off"}
+            </button>
+            <button type="button" className="rw-btn" aria-pressed={bobOn} onClick={toggleBob}>Bob {bobOn ? "on" : "off"}</button>
+          </div>
+        </div>
       </div>
 
       {prompt && (
-        <p className="rw-prompt" role="status">
+        <button type="button" className="rw-prompt" onClick={useInFront}>
           <b>[E]</b> {prompt.label}
-        </p>
+        </button>
       )}
       {dialogue && (
         <div className="rw-dialog" role="group" aria-label={`${dialogue.prop.speaker} says: ${dialogue.prop.lines[dialogue.at]}`}>
