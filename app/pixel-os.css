@@ -3439,3 +3439,135 @@ html.has-cursor .px-cursor { display: none !important; }
   letter-spacing: -0.01em;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 12px rgba(0, 0, 0, 0.4);
 }
+
+/* ---------- Interiors: the paper inside the pane ----------
+
+   The chrome is not the only thing a shell owns. A window's frame can be
+   frosted glass over a rounded pane and still hold 8-bit paper: prose in the
+   display face, inputs with a hard two-pixel bevel, rules in `#fff` on `#c0c0c0`.
+   This block gives the productivity windows the same surface as their frame.
+
+   Two deliberate limits. It never touches `.termwin` or `.avante`, which paint
+   their own dark bodies and would get ink-on-ink text from a light rule. And it
+   styles elements, not buttons: the games inside windows own `.px-*` classes and
+   a `button` selector broad enough to reach a game's controls would repaint a
+   cabinet's front panel. Inputs, prose, rules, tables and scrollbars are the
+   parts a game does not draw, so those are the parts that change. */
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(p, li, dd, dt, label, figcaption) {
+  color: #2c313c;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(h1, h2, h3, h4) {
+  color: var(--gl-ink);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody a {
+  color: #0a63d6;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .note {
+  color: #6a7280;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(input, select, textarea) {
+  border: 1px solid rgba(15, 18, 26, 0.16);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: inset 0 1px 2px rgba(15, 18, 26, 0.06);
+  color: var(--gl-ink);
+  font-family: inherit;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  padding: 0.4rem 0.55rem;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(input, select, textarea):focus-visible {
+  outline: 2px solid #0a63d6;
+  outline-offset: 1px;
+  border-color: rgba(10, 99, 214, 0.55);
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(th, td) {
+  border-color: rgba(15, 18, 26, 0.1);
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody hr {
+  border: 0;
+  border-top: 1px solid rgba(15, 18, 26, 0.12);
+  height: 0;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(code, kbd, samp) {
+  border-radius: 5px;
+  background: rgba(15, 18, 26, 0.06);
+  padding: 0.05em 0.3em;
+}
+/* The three controls a window actually puts in front of a visitor — the action
+   button, its primary variant, and the tag chip — keep their 8-bit drop shadows
+   and hard borders from `globals.css`. On glass they lose the bevel and keep the
+   colour: ink on a quiet surface, one accent for the action that matters. */
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn {
+  border: 1px solid rgba(15, 18, 26, 0.14);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 1px 1px rgba(15, 18, 26, 0.06);
+  color: var(--gl-ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding: 0.52rem 0.85rem;
+  transition: background 140ms ease, transform 100ms ease;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn:hover {
+  background: #f3f5f9;
+  filter: none;
+  transform: none;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn:active {
+  transform: scale(0.985);
+  box-shadow: none;
+  background: #eaeef4;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn.primary {
+  border-color: #0a5cc6;
+  background: #0a63d6;
+  box-shadow: 0 1px 3px rgba(10, 99, 214, 0.35);
+  color: #fff;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn.primary:hover {
+  background: #0b6ee9;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .chip,
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .chips a,
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .chips span {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(10, 99, 214, 0.1);
+  box-shadow: none;
+  color: #0a4fa0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding: 0.26rem 0.7rem;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .chips a:hover {
+  background: rgba(10, 99, 214, 0.18);
+}
+.desk[data-shell="glass"] .wbody ::selection { background: rgba(10, 99, 214, 0.22); }
+.desk[data-shell="glass"] .win .wbody {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 18, 26, 0.28) transparent;
+}
+.desk[data-shell="glass"] .win .wbody::-webkit-scrollbar { width: 10px; height: 10px; }
+.desk[data-shell="glass"] .win .wbody::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: rgba(15, 18, 26, 0.28) padding-box;
+}
+.desk[data-shell="glass"] .win .wbody::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 18, 26, 0.42) padding-box;
+}
+.desk[data-shell="glass"] .win .wbody::-webkit-scrollbar-track { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .desk[data-shell="glass"] .win,
+  .desk[data-shell="glass"] .ico { animation: none; transition: none; }
+}

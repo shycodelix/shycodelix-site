@@ -172,7 +172,7 @@ const WALLPAPER_LABEL = { bliss: "Wall: hills", grid: "Wall: grid", midnight: "W
 const CRTS = ["soft", "hard", "off"];
 const CRT_LABEL = { soft: "CRT soft", hard: "CRT hard", off: "CRT off" };
 // Two shells, one desk. The 8-bit chrome is the desk as it shipped; the glass
-// chrome is the modern rebuild landing piece by piece. Both are the same
+// chrome is the modern rebuild and the one a visitor lands on. Both are the same
 // windows, the same programs and the same keyboard, so the choice is a skin and
 // it is remembered per browser rather than per session.
 const SHELLS = ["glass", "classic"];
@@ -343,7 +343,7 @@ export default function Desktop() {
   const [startQuery, setStartQuery] = useState("");
   const [sound, setSound] = useState(false);
   const [crt, setCrt] = useState("soft");
-  const [shell, setShell] = useState("classic");
+  const [shell, setShell] = useState("glass");
   const [typeSize, setTypeSize] = useState("md");
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
