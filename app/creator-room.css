@@ -1075,7 +1075,10 @@
   position: absolute; left: 0; right: 0; bottom: 0; padding: 0 0.9rem 1rem;
   display: none; align-items: flex-end; justify-content: space-between; gap: 0.7rem;
 }
-@media (pointer: coarse), (max-width: 48rem) { .rw-touch { display: flex; } }
+/* The sticks appear at tablet width as well as on a touch pointer: a 1024px
+   landscape tablet has no keyboard, and a rule that waits for 768px hides them
+   on exactly the device that needs them most. */
+@media (pointer: coarse), (max-width: 64rem) { .rw-touch { display: flex; } }
 .rw-stick {
   width: 7rem; height: 7rem; border-radius: 50%;
   background: rgba(20, 18, 15, 0.55); border: 2px solid rgba(255, 253, 247, 0.6);
@@ -1184,6 +1187,7 @@
   .rw-hype { bottom: 8.6rem; width: 9rem; }
   .rw-side { bottom: 8.6rem; max-width: 11rem; }
   .rw-radio, .rw-quality { display: none; }
+  .rw-mission-card { bottom: 12.4rem; width: 9rem; }
   /* The era toggles are desktop indulgences; the actions are not. */
   .rw-actions .rw-btn:nth-child(n + 6) { display: none; }
 }
@@ -1419,3 +1423,23 @@
   .ow-pause, .ow-pause-box, .ow-window { transition: none; animation: none; }
   .rw[data-look="psx"]::after { opacity: 0.35; }
 }
+
+/* ---------- side activities, the reel frame ---------- */
+.rw-mission-card { position: absolute; left: 0.85rem; bottom: 9.7rem; width: 11rem; display: grid; gap: 0.18rem; }
+.rw-mission-bar { display: block; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.rw-mission-bar i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #38e1ff, #7cf0c0);
+  transition: width 0.3s ease;
+}
+/* The reel frame: the same picture, cropped to the shape a vertical clip wants.
+   It is a framing aid, not a second renderer. */
+.rw[data-reel="true"] .rw-photo-frame { inset: 2.5% 27%; }
+.rw-photo-reel {
+  position: absolute; right: 7%; bottom: 7.6rem; pointer-events: auto;
+  font-family: var(--font-micro), monospace; font-size: 0.6rem; letter-spacing: 0.1em;
+  min-height: 36px; padding: 0.4rem 0.6rem; cursor: pointer;
+  color: #14120f; background: #ffd76a; border: 2px solid #14120f; border-radius: 0.3rem;
+}
+.rw-photo-reel[aria-pressed="true"] { background: #38e1ff; }
+@media (prefers-reduced-motion: reduce) { .rw-mission-bar i { transition: none; } }

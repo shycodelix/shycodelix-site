@@ -185,6 +185,7 @@ export default function PauseMenu({
                 <div><dt>Vehicle</dt><dd>{status.vehicle}</dd></div>
                 <div><dt>Top speed</dt><dd>{status.topSpeed} km/h</dd></div>
                 <div><dt>Drift score</dt><dd>{status.drift}</dd></div>
+                <div><dt>Activity</dt><dd>{status.mission}</dd></div>
                 <div><dt>Weather</dt><dd>{settings.rain ? "Rain" : "Clear"}</dd></div>
                 <div><dt>Look</dt><dd>{settings.look === "psx" ? "PSX low-poly" : "Modern"}</dd></div>
                 <div><dt>Engine</dt><dd>{status.backend} · {status.tier}</dd></div>

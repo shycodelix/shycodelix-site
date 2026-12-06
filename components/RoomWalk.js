@@ -8,6 +8,7 @@ import { TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
 import PauseMenu from "./openworld/PauseMenu";
 import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "../lib/openworld/settings";
+import { MISSIONS, advanceMissions, createMissions, missionAt, sanitizeMissions } from "../lib/openworld/missions";
 
 /* ---------------------------------------------------------------------------
    RoomWalk — Avante Open World, walked in first person.
@@ -271,6 +272,10 @@ export default function RoomWalk() {
     reflections: true, fog: true, bloom: true, rain: false, frameCap: 20,
     sensitivity: 1, volume: 0.6, phase: "NIGHT",
     personaAt: [{ x: 8, y: 6.5, dir: -Math.PI / 2 }, null],
+    // Side activities, and the numbers they read.
+    lastDrift: 0, airCount: 0, mission: createMissions(),
+    // The spring arm: where the chase camera currently is, not where the car is.
+    cam: { x: 8, y: 6.5, dir: -Math.PI / 2 },
   });
   const engineRef = useRef(null);
   const vehicleRef = useRef(null);
@@ -297,6 +302,8 @@ export default function RoomWalk() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [paused, setPaused] = useState(false);
   const [persona, setPersona] = useState(0);
+  const [mission, setMission] = useState(() => createMissions());
+  const [reel, setReel] = useState(false);
   const [tool, setTool] = useState(0);
   const [wheel, setWheel] = useState(false);
   const [photo, setPhoto] = useState(false);
@@ -337,7 +344,7 @@ export default function RoomWalk() {
   }, []);
 
   useEffect(() => {
-    const query = window.matchMedia("(pointer: coarse), (max-width: 48rem)");
+    const query = window.matchMedia("(pointer: coarse), (max-width: 64rem)");
     // The setting can force the sticks on a desktop; it can never take them
     // away from a touch device.
     const sync = () => setTouchUi(query.matches || Boolean(settings.touch));
@@ -394,6 +401,12 @@ export default function RoomWalk() {
       if (savedSeen) {
         const parsed = JSON.parse(savedSeen);
         if (parsed && typeof parsed === "object") world.current.seen = parsed;
+      }
+      const savedMission = localStorage.getItem("shycodelix.openworld.missions.v1");
+      if (savedMission) {
+        const folded = sanitizeMissions(JSON.parse(savedMission));
+        world.current.mission = folded;
+        setMission(folded);
       }
     } catch {}
   }, []);
@@ -508,6 +521,24 @@ export default function RoomWalk() {
         const best = Math.round(state.driftBest);
         return current.live === live && current.best === best ? current : { live, best };
       });
+      // The side activity folds in here, at 4 Hz: it reads the same stats the
+      // HUD does, and it only re-renders when something actually moved.
+      const stats = { drift: state.lastDrift || 0, speed: state.topSpeed || 0, air: state.airCount || 0 };
+      const folded = advanceMissions(state.mission, stats);
+      if (folded !== state.mission) {
+        const finished = (folded.done?.length || 0) > (state.mission.done?.length || 0);
+        state.mission = folded;
+        setMission(folded);
+        try { localStorage.setItem("shycodelix.openworld.missions.v1", JSON.stringify(folded)); } catch {}
+        if (finished) {
+          state.hype = Math.min(100, state.hype + 12);
+          const cleared = MISSIONS.find((entry) => entry.id === folded.done[folded.done.length - 1]);
+          setNote(`${cleared?.short || "Activity"} cleared. +12 hype · next: ${missionAt(folded).label}.`);
+          clearTimeout(noteTimer.current);
+          noteTimer.current = setTimeout(() => setNote(""), 4200);
+          play("coin");
+        }
+      }
       setHype(Math.round(state.hype));
       setVitals((current) => {
         const gear = engineRef.current?.state().gear || 1;
@@ -690,6 +721,7 @@ export default function RoomWalk() {
           state.drift = 0;
           if (scored > 30) {
             state.driftBest = Math.max(state.driftBest, scored);
+            state.lastDrift = scored;
             state.hype = Math.min(100, state.hype + Math.min(12, scored / 16));
             bump("drift");
             say(`Drift +${scored}. The block is watching.`);
@@ -704,6 +736,7 @@ export default function RoomWalk() {
           state.car.airAt = now;
           state.up = 1;
           state.hype = Math.min(100, state.hype + 8);
+          state.airCount = (state.airCount || 0) + 1;
           bump("ramp");
           say("AIR. Two seconds of the block looking up at you.");
         }
@@ -747,6 +780,21 @@ export default function RoomWalk() {
           }
         }
         state.bob = moving && !state.reduce ? Math.sin(state.walk * 6) * 2 : 0;
+      }
+
+      // Spring arm: the chase camera trails the car instead of being welded to
+      // it, which is what makes a turn read as weight. Reduced motion gets the
+      // rigid camera, because lag is the effect and the effect is decoration.
+      if (state.car.active && !state.reduce) {
+        const k = Math.min(1, dt * 7);
+        state.cam.x += (state.x - state.cam.x) * k;
+        state.cam.y += (state.y - state.cam.y) * k;
+        const delta = Math.atan2(Math.sin(state.dir - state.cam.dir), Math.cos(state.dir - state.cam.dir));
+        state.cam.dir += delta * k;
+      } else {
+        state.cam.x = state.x;
+        state.cam.y = state.y;
+        state.cam.dir = state.dir;
       }
 
       // The coupe is a prop when you are on foot and the camera when you are
@@ -984,8 +1032,11 @@ export default function RoomWalk() {
     const context = element?.getContext("2d");
     if (!element || !context) return;
     const state = world.current;
-    const dirX = Math.cos(state.dir);
-    const dirY = Math.sin(state.dir);
+    // The chase camera is the spring arm's position, everything else reads the
+    // car's. Same renderer, one lerped vector, and a turn that has weight.
+    const view = state.car.active && !state.reduce ? state.cam : state;
+    const dirX = Math.cos(view.dir);
+    const dirY = Math.sin(view.dir);
     const planeX = -dirY * 0.75;
     const planeY = dirX * 0.75;
     // The eye drops into the car: three texels, but it is what makes the room
@@ -1064,14 +1115,14 @@ export default function RoomWalk() {
       const cameraX = (col / W) * 2 - 1;
       const rayX = dirX + planeX * cameraX;
       const rayY = dirY + planeY * cameraX;
-      let mapX = Math.floor(state.x);
-      let mapY = Math.floor(state.y);
+      let mapX = Math.floor(view.x);
+      let mapY = Math.floor(view.y);
       const deltaX = Math.abs(1 / (rayX || 1e-9));
       const deltaY = Math.abs(1 / (rayY || 1e-9));
       const stepX = rayX < 0 ? -1 : 1;
       const stepY = rayY < 0 ? -1 : 1;
-      let sideX = (rayX < 0 ? state.x - mapX : mapX + 1 - state.x) * deltaX;
-      let sideY = (rayY < 0 ? state.y - mapY : mapY + 1 - state.y) * deltaY;
+      let sideX = (rayX < 0 ? view.x - mapX : mapX + 1 - view.x) * deltaX;
+      let sideY = (rayY < 0 ? view.y - mapY : mapY + 1 - view.y) * deltaY;
       let side = 0;
       let type = "1";
       for (let hit = 0; hit < 64; hit += 1) {
@@ -1103,7 +1154,7 @@ export default function RoomWalk() {
       if (type === "2") {
         // The window: night, a skyline band, apartment lights, a neon
         // billboard and blocky cars.
-        let wallX = side === 0 ? state.y + perp * rayY : state.x + perp * rayX;
+        let wallX = side === 0 ? view.y + perp * rayY : view.x + perp * rayX;
         wallX -= Math.floor(wallX);
         context.fillStyle = tone("#101a30", shade);
         context.fillRect(col, top, 1, lineH);
@@ -1142,7 +1193,7 @@ export default function RoomWalk() {
       } else if (type === "3") {
         // The block outside: a tower facade of dark glass with a grid of lit
         // rooms. One column at a time, so it reads as a building at speed.
-        const surface = (side === 0 ? state.y + perp * rayY : state.x + perp * rayX) % 1;
+        const surface = (side === 0 ? view.y + perp * rayY : view.x + perp * rayX) % 1;
         context.fillStyle = tone("#10141f", shade);
         context.fillRect(col, top, 1, lineH);
         const cellX = Math.floor(surface * 8);
@@ -1164,7 +1215,7 @@ export default function RoomWalk() {
         // pattern slides against the wall as its depth changes. That slide is
         // the affine mapping the console's hardware could not afford, and it is
         // the reason its textures look like they are breathing.
-        const surface = (side === 0 ? state.y + perp * rayY : state.x + perp * rayX) % 1;
+        const surface = (side === 0 ? view.y + perp * rayY : view.x + perp * rayX) % 1;
         const slid = state.psx ? (surface + (perp - 5) * 0.045 * cameraX + 1) % 1 : (surface + 1) % 1;
         const texel = Math.floor(slid * 12) % 3;
         const panel = state.psx ? (texel === 0 ? 1.16 : texel === 1 ? 1 : 0.86) : 1;
@@ -1182,8 +1233,8 @@ export default function RoomWalk() {
 
     // Props, far to near, as billboards standing on the floor.
     const visible = PROPS.map((prop) => {
-      const sx = prop.x - state.x;
-      const sy = prop.y - state.y;
+      const sx = prop.x - view.x;
+      const sy = prop.y - view.y;
       const depth = (-planeY * sx + planeX * sy) / (planeX * dirY - dirX * planeY);
       return { prop, sx, sy, depth };
     }).filter((item) => item.depth > 0.2 && !(item.prop.id === "coupe" && state.car.active))
@@ -1557,6 +1608,7 @@ export default function RoomWalk() {
       className="rw"
       data-look={settings.look}
       data-photo={photo ? "true" : undefined}
+      data-reel={reel ? "true" : undefined}
       data-paused={paused ? "true" : undefined}
       data-aim={prompt ? "on" : "off"}
       /* The room leans while something is talking, and rights itself when the
@@ -1624,6 +1676,15 @@ export default function RoomWalk() {
               <span aria-hidden="true">{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span> {hype}%
               {drift.live > 0 && <b className="rw-drift"> · DRIFT +{drift.live}</b>}
             </p>
+          </div>
+
+          <div className="rw-card rw-mission-card">
+            <p className="rw-card-label">SIDE ACTIVITY</p>
+            <p className="rw-card-sub">{missionAt(mission).label}</p>
+            <span className="rw-mission-bar" aria-hidden="true">
+              <i style={{ width: `${Math.round((mission.progress / missionAt(mission).target) * 100)}%` }} />
+            </span>
+            <p className="rw-card-sub">{mission.progress} / {missionAt(mission).target} {missionAt(mission).unit}</p>
           </div>
 
           <div className="rw-side">
@@ -1712,9 +1773,17 @@ export default function RoomWalk() {
       )}
 
       {photo && (
-        <div className="rw-photo" aria-hidden="true">
+        <div className="rw-photo" role="group" aria-label="Photo mode">
           <span className="rw-photo-frame" />
           <p>PHOTO MODE · <kbd>G</kbd> or <kbd>esc</kbd> to release</p>
+          <button
+            type="button"
+            className="rw-photo-reel"
+            aria-pressed={reel}
+            onClick={() => setReel((value) => !value)}
+          >
+            {reel ? "9:16 reel" : "16:9 frame"}
+          </button>
         </div>
       )}
 
@@ -1726,6 +1795,7 @@ export default function RoomWalk() {
           street: place,
           phase,
           weather: settings.rain ? "Rain" : "Clear",
+          mission: `${missionAt(mission).short} · ${mission.progress}/${missionAt(mission).target}`,
           time: clock,
           hype,
           vehicle: driving ? `Coupe · ${vitals.speed} km/h` : "On foot",

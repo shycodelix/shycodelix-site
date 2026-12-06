@@ -32,6 +32,9 @@ without a 3D dependency, and it is lit and dressed like a modern open world.
 | `P` / `Esc` | Pause menu |
 | `Esc` (in a menu) | Settings → pause menu, in that order |
 
+Touch controls appear on a coarse pointer **or at `max-width: 64rem` (1024px)**, so a
+landscape tablet cannot end up with no keyboard and no sticks.
+
 On a touch device the two sticks, **Use**, **Jump**, **Crouch**, **Cam**,
 **Persona** and **Pause** are always on, and the pause menu's *Force touch
 controls* setting turns them on for a desktop too.
@@ -74,8 +77,28 @@ the menu, and the world only resumes when the menu is gone.
   that is on.
 - **Kiosks** — the street kiosk, the arcade and the sign launch
   `AVANTE_ARENA.EXE`, `WMMTD_XYZ.EXE` and `LANE_CLASH.EXE` in the desktop.
-- **Photo mode** — frames the district and freezes the sim without hiding the
-  HUD.
+- **Photo / reel mode** — frames the district, freezes the sim without hiding the
+  HUD, and toggles a 16:9 frame or a 9:16 reel crop with one button.
+
+## Side activities
+
+Three rotating objectives, persisted in `shycodelix.openworld.missions.v1`:
+
+| Activity | Target | Progress counts |
+| --- | --- | --- |
+| Drift | 300 points in one slide | the best scored slide (handbrake + speed) |
+| Top speed | 120 km/h | the session's highest speed |
+| Air | 3 ramp launches | launches since the activity became active |
+
+Completing one pays +12 hype, says so on the HUD note, and advances to the next.
+The logic is pure (`lib/openworld/missions.js`) and covered by tests; the pause
+menu's *Activity* row and the HUD's side-activity card read the same state.
+
+## Camera
+
+The chase camera is a spring arm: in the coupe it lerps toward the car and snaps
+on foot, so a turn reads as weight rather than a pivot. `prefers-reduced-motion`
+gets the rigid camera, because the lag is the effect and the effect is decoration.
 
 ## Graphics
 
@@ -89,7 +112,9 @@ affine texture slide, dither and a scanline, and is available from the HUD's
 ## Engine packaging
 
 `packages/avante-engine/` is the engine package: `src/engine.js` (runtime),
-`src/facade.js` (tier detection, governor, dispose) and the public barrel. The
+`src/facade.js` (tier detection, governor, dispose), `src/profiles.js` (the looks,
+quality tiers and three presets — renderer profiles belong to the engine, not to
+the site) and the public barrel. The
 Rust core is `crates/avante-engine/`. `packages/avante-engine/EXTRACTION.md`
 lists exactly what moves to a standalone repository, what stays, and
 `node packages/avante-engine/scripts/export.mjs --out ../avante-engine`

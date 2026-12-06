@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.js",
     "./engine": "./src/engine.js",
-    "./facade": "./src/facade.js"
+    "./facade": "./src/facade.js",
+    "./profiles": "./src/profiles.js"
   },
   "sideEffects": false,
   "scripts": {

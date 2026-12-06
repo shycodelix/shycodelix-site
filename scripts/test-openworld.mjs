@@ -11,6 +11,13 @@ import {
   sanitizeSettings,
   writeSettings,
 } from "../lib/openworld/settings.js";
+import {
+  MISSIONS,
+  advanceMissions,
+  createMissions,
+  missionAt,
+  sanitizeMissions,
+} from "../lib/openworld/missions.js";
 
 function memoryStore(seed = {}) {
   const map = new Map(Object.entries(seed));
@@ -84,6 +91,52 @@ test("reset forgets the key and returns the defaults", () => {
   const next = clearSettings(store);
   assert.equal(store.getItem(SETTINGS_KEY), null);
   assert.deepEqual(next, DEFAULT_SETTINGS);
+});
+
+test("a fresh mission set starts on the drift activity at zero", () => {
+  const state = createMissions();
+  assert.equal(missionAt(state).id, "drift");
+  assert.equal(state.progress, 0);
+  assert.deepEqual(state.done, []);
+  assert.equal(MISSIONS.length, 3);
+});
+
+test("progress takes the best value and never moves backwards", () => {
+  const first = advanceMissions(createMissions(), { drift: 120 });
+  assert.notEqual(first, createMissions());
+  assert.equal(first.progress, 120);
+  const smaller = advanceMissions(first, { drift: 40 });
+  assert.equal(smaller, first, "a smaller drift must return the same object, so no render happens");
+});
+
+test("completing an activity advances it and records it", () => {
+  const done = advanceMissions({ ...createMissions(), progress: 280 }, { drift: 302 });
+  assert.equal(done.index, 1);
+  assert.equal(done.progress, 0);
+  assert.deepEqual(done.done, ["drift"]);
+  assert.equal(missionAt(done).id, "speed");
+});
+
+test("the air activity counts launches since it started, not all of them", () => {
+  // Two launches happened before the activity became active.
+  const state = { index: 2, progress: 0, baseline: 2, done: [] };
+  const one = advanceMissions(state, { air: 3 });
+  assert.equal(one.progress, 1, "one launch after the baseline counts as one, not three");
+  assert.notEqual(one, state);
+  const two = advanceMissions(state, { air: 4 });
+  assert.equal(two.progress, 2);
+  const three = advanceMissions(two, { air: 5 });
+  assert.equal(three.index, 0);
+  assert.deepEqual(three.done, ["air"]);
+});
+
+test("stored mission state is clamped and de-duplicated", () => {
+  assert.deepEqual(sanitizeMissions("nope"), createMissions());
+  const safe = sanitizeMissions({ index: 9, progress: -4, baseline: "x", done: ["drift", "nope", "drift"] });
+  assert.equal(safe.index, 0);
+  assert.equal(safe.progress, 0);
+  assert.equal(safe.baseline, 0);
+  assert.deepEqual(safe.done, ["drift"], "unknown ids dropped and duplicates folded");
 });
 
 test("a store that refuses writes is not a crash", () => {
