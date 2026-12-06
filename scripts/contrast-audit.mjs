@@ -408,9 +408,19 @@ if (total < 2) {
       scrollY,
       height: document.documentElement.scrollHeight,
       candidateCount: candidates.length,
+      rootStyle: {
+        opacity: getComputedStyle(root).opacity,
+        visibility: getComputedStyle(root).visibility,
+        display: getComputedStyle(root).display,
+      },
       sample: candidates.slice(0, 8).map((el) => {
         const box = el.getBoundingClientRect();
         const style = getComputedStyle(el);
+        const opacityChain = [];
+        for (let node = el; node; node = node.parentElement) {
+          opacityChain.push(`${node.tagName.toLowerCase()}${typeof node.className === "string" && node.className ? `.${node.className.trim().split(/\s+/).slice(0, 2).join(".")}` : ""}:${getComputedStyle(node).opacity}`);
+          if (node === root) break;
+        }
         return {
           tag: el.tagName,
           className: typeof el.className === "string" ? el.className : "",
@@ -418,7 +428,10 @@ if (total < 2) {
           display: style.display,
           visibility: style.visibility,
           opacity: style.opacity,
+          color: style.color,
+          backgroundClip: style.backgroundClip,
           box: [box.x, box.y, box.width, box.height],
+          opacityChain,
           hiddenAncestor: Boolean(el.closest("[aria-hidden='true'], [hidden], details:not([open])")),
         };
       }),
