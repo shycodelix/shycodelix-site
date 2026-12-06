@@ -368,7 +368,7 @@ try {
   await page.getByText(/One sample: \d+ms/).waitFor({ timeout: 30000 });
   const sample = await page.locator(".tools-engine-title").innerText();
   assert.match(sample, /Rust|JS/, `the engine panel names the engine (${sample})`);
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
 
   // A thumb-width bar with three tabs is the one width where the folder could
   // scroll sideways instead of wrapping: 320px is where that would show.
