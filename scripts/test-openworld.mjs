@@ -19,6 +19,38 @@ import {
   sanitizeMissions,
 } from "../lib/openworld/missions.js";
 import {
+  WORLD_PRESETS,
+  generateAround,
+  generateChunk,
+  mulberry32,
+  seedLabel,
+  worldSeed,
+  worldSummary,
+  zoneAt,
+} from "../packages/avante-engine/src/procgen.js";
+import { ASSETS, assetById, assetsInZone, interactiveAssets, scatterProps, stations } from "../packages/avante-engine/src/assets.js";
+import {
+  DEFAULT_MODS,
+  VEHICLES,
+  applyMods,
+  nextPaint,
+  nextVehicle,
+  sanitizeMods,
+  vehicleById,
+} from "../packages/avante-engine/src/vehicles.js";
+import {
+  CONTRACTS,
+  activeContract,
+  advanceContract,
+  contractsFor,
+  coolHeat,
+  createContracts,
+  heatForEvent,
+  heatLabel,
+  sanitizeContracts,
+} from "../packages/avante-engine/src/contracts.js";
+import { DEFAULT_SAVE, SAVE_KEY, SaveSchema, readWorldSave, resetWorldSave, saveSummary, sanitizeSave, writeWorldSave } from "../lib/openworld/save.js";
+import {
   GAMES,
   GAME_IDS,
   PRESET_DPI,
@@ -312,4 +344,252 @@ test("the new settings fields are part of the schema and the defaults", () => {
   assert.equal(safe.sensValue, DEFAULT_SETTINGS.sensValue);
   assert.equal(safe.targetFps, DEFAULT_SETTINGS.targetFps);
   assert.equal(safe.sensGame, DEFAULT_SETTINGS.sensGame);
+});
+
+/* ---------- procedural districts ---------- */
+
+test("a seed is a city, and the same city every time", () => {
+  const seed = worldSeed("bayshore");
+  assert.equal(seed, WORLD_PRESETS.bayshore.seed);
+  assert.deepEqual(generateChunk({ seed, cx: 2, cz: -1 }), generateChunk({ seed, cx: 2, cz: -1 }));
+  assert.notDeepEqual(generateChunk({ seed, cx: 2, cz: -1 }), generateChunk({ seed, cx: 2, cz: 0 }));
+});
+
+test("the shipped vector is pinned in both languages", () => {
+  // The Rust test asserts the same numbers; if either side drifts, one fails.
+  const chunk = generateChunk({ seed: 0x8a17c0de, cx: 0, cz: 0 });
+  assert.equal(chunk.zone, "beach");
+  assert.equal(chunk.blocks.length, 6);
+  assert.deepEqual(chunk.blocks.map((block) => block.height), [3, 3, 2, 6, 6, 4]);
+  assert.equal(chunk.palms.length, 6);
+  assert.equal(chunk.traffic.length, 2);
+  assert.equal(chunk.peds.length, 4);
+});
+
+test("world seeds accept presets, numbers and words", () => {
+  assert.equal(worldSeed("neon"), WORLD_PRESETS.neon.seed);
+  assert.equal(worldSeed("NEON"), WORLD_PRESETS.neon.seed);
+  assert.equal(worldSeed("12345"), 12345);
+  assert.equal(worldSeed(99), 99);
+  assert.equal(worldSeed("my-city"), worldSeed("my-city"));
+  assert.notEqual(worldSeed("my-city"), worldSeed("your-city"));
+  assert.equal(seedLabel("neon"), "Neon Midnight");
+  assert.match(seedLabel("my-city"), /^Seed \d+$/);
+});
+
+test("the generator is a function, not a stream", () => {
+  const seed = 0x1234;
+  const first = generateChunk({ seed, cx: 0, cz: 0 });
+  generateChunk({ seed, cx: 40, cz: -12 });
+  generateChunk({ seed, cx: 1, cz: 1 });
+  assert.deepEqual(generateChunk({ seed, cx: 0, cz: 0 }), first);
+});
+
+test("every block sits inside its chunk and every zone is known", () => {
+  const seed = worldSeed("keys");
+  for (let cx = -3; cx <= 3; cx += 1) {
+    for (let cz = -3; cz <= 3; cz += 1) {
+      const chunk = generateChunk({ seed, cx, cz });
+      assert.ok(["beach", "downtown", "port", "keys"].includes(chunk.zone));
+      assert.equal(chunk.zone, zoneAt(seed, cx, cz));
+      for (const block of chunk.blocks) {
+        assert.ok(block.x >= cx * 16 && block.x + block.w <= cx * 16 + 16, `${block.x} ${block.w}`);
+        assert.ok(block.z >= cz * 16 && block.z + block.d <= cz * 16 + 16);
+        assert.ok(block.height >= 1);
+      }
+    }
+  }
+});
+
+test("a ring is nine chunks, nearest first, and adds up", () => {
+  const seed = worldSeed("bayshore");
+  const ring = generateAround({ seed, radius: 1 });
+  assert.equal(ring.length, 9);
+  assert.equal(ring[0].cx, 0);
+  assert.equal(ring[0].cz, 0);
+  const summary = worldSummary(seed, 1);
+  assert.equal(summary.chunks, 9);
+  assert.equal(summary.blocks, ring.reduce((sum, chunk) => sum + chunk.blocks.length, 0));
+  assert.equal(summary.palms, ring.reduce((sum, chunk) => sum + chunk.palms.length, 0));
+  assert.equal(summary.traffic, ring.reduce((sum, chunk) => sum + chunk.traffic.length, 0));
+  assert.equal(summary.peds, ring.reduce((sum, chunk) => sum + chunk.peds.length, 0));
+  assert.ok(summary.zones.length >= 2);
+});
+
+test("the PRNG is the documented one", () => {
+  const random = mulberry32(1);
+  const values = [random(), random(), random()];
+  for (const value of values) assert.ok(value >= 0 && value < 1);
+  assert.notDeepEqual(values, [0, 0, 0]);
+  const repeat = mulberry32(1);
+  assert.deepEqual([repeat(), repeat(), repeat()], values);
+});
+
+/* ---------- the asset registry ---------- */
+
+test("the registry has unique ids and every interactive asset can be used", () => {
+  const ids = ASSETS.map((asset) => asset.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const asset of ASSETS) {
+    assert.ok(asset.label.length > 2, asset.id);
+    assert.ok(asset.collider > 0 && asset.collider <= 1, asset.id);
+    for (const zone of asset.zones) assert.ok(["beach", "downtown", "port", "keys", "any"].includes(zone));
+    if (asset.action && asset.action !== "talk") assert.ok(["atm", "vending", "payphone", "modbay", "charging", "hydrant"].includes(asset.action), asset.id);
+    if (asset.action === "talk") assert.ok(Array.isArray(asset.lines) && asset.lines.length >= 1, asset.id);
+  }
+  assert.ok(assetById("modbay")?.action === "modbay");
+  assert.equal(assetById("nope"), null);
+  assert.ok(interactiveAssets().length >= 10);
+  assert.ok(stations().every((asset) => asset.action));
+});
+
+test("every zone has something to place", () => {
+  for (const zone of ["beach", "downtown", "port", "keys"]) {
+    const pool = assetsInZone(zone);
+    assert.ok(pool.length >= 6, `${zone} has ${pool.length}`);
+    assert.ok(pool.some((asset) => asset.zones.includes(zone) || asset.zones.includes("any")));
+  }
+});
+
+test("scatter is deterministic, inside the chunk and never inside a building", () => {
+  const seed = worldSeed("neon");
+  const chunk = generateChunk({ seed, cx: 1, cz: 1 });
+  const first = scatterProps({ seed, chunk });
+  assert.deepEqual(scatterProps({ seed, chunk }), first);
+  assert.ok(first.length >= 1);
+  for (const prop of first) {
+    assert.ok(assetById(prop.id), prop.id);
+    assert.ok(prop.x >= chunk.originX && prop.x < chunk.originX + 16);
+    assert.ok(prop.z >= chunk.originZ && prop.z < chunk.originZ + 16);
+    const inside = chunk.blocks.some((block) => prop.x >= block.x - 1 && prop.x <= block.x + block.w && prop.z >= block.z - 1 && prop.z <= block.z + block.d);
+    assert.equal(inside, false, `${prop.id} at ${prop.x},${prop.z}`);
+  }
+});
+
+/* ---------- the garage ---------- */
+
+test("five vehicles, five arguments", () => {
+  assert.equal(VEHICLES.length, 5);
+  assert.equal(new Set(VEHICLES.map((vehicle) => vehicle.id)).size, 5);
+  assert.equal(new Set(VEHICLES.map((vehicle) => vehicle.top)).size, 5, "no two share a top speed");
+  assert.equal(vehicleById("speedboat")?.water, true);
+  assert.equal(nextVehicle("coupe"), "convertible");
+  assert.equal(nextVehicle("speedboat"), "coupe");
+  assert.equal(nextVehicle("nope"), "coupe");
+});
+
+test("a respray and a tune change the car's numbers, not the catalogue", () => {
+  const stock = vehicleById("muscle");
+  const tuned = applyMods(stock, { paint: "#ff5d8f", underglow: "#38e1ff", tune: "drift" });
+  assert.equal(tuned.color, "#ff5d8f");
+  assert.equal(tuned.underglow, "#38e1ff");
+  assert.ok(tuned.grip < stock.grip, "drift tune grips less");
+  assert.ok(tuned.drift > stock.drift);
+  assert.equal(stock.color, "#2f6b3f", "the catalogue is untouched");
+  const grip = applyMods(stock, { tune: "grip" });
+  assert.ok(grip.grip > stock.grip);
+  assert.equal(applyMods(stock, DEFAULT_MODS).color, stock.color);
+});
+
+test("a hand-edited mod falls back per field", () => {
+  assert.deepEqual(sanitizeMods(null), DEFAULT_MODS);
+  assert.equal(sanitizeMods({ paint: "red", tune: "rocket" }).paint, null);
+  assert.equal(sanitizeMods({ paint: "#abcdef", tune: "rocket" }).paint, "#abcdef");
+  assert.equal(sanitizeMods({ tune: "rocket" }).tune, "street");
+  assert.notEqual(nextPaint("#ff5d8f"), "#ff5d8f");
+});
+
+/* ---------- contracts, heat and the save ---------- */
+
+test("a contract advances and pays exactly once", () => {
+  let state = createContracts();
+  assert.equal(activeContract(state).id, "trial");
+  const one = advanceContract(state, { gates: 1 });
+  assert.equal(one.progress, 1);
+  const two = advanceContract(one, { gates: 2 });
+  assert.equal(two.progress, 2);
+  const done = advanceContract(two, { gates: 3 });
+  assert.deepEqual(done.done, ["trial"]);
+  assert.equal(done.completed, "trial");
+  assert.equal(done.index, 1);
+  assert.equal(activeContract(done).id, "drift");
+  // A repeat of the same event is not a second completion.
+  const again = advanceContract(done, { drift: 0 });
+  assert.equal(again.completed, undefined);
+  assert.equal(again.index, done.index);
+  assert.deepEqual(again.done, done.done);
+});
+
+test("stored contract state is clamped and de-duplicated", () => {
+  assert.deepEqual(sanitizeContracts("nope"), createContracts());
+  const safe = sanitizeContracts({ index: 99, progress: -4, done: ["trial", "nope", "trial"] });
+  assert.equal(safe.index, CONTRACTS.length - 1);
+  assert.equal(safe.progress, 0);
+  assert.deepEqual(safe.done, ["trial"]);
+});
+
+test("contract rewards are seed-aware and stable", () => {
+  const a = contractsFor(worldSeed("bayshore"));
+  const b = contractsFor(worldSeed("bayshore"));
+  const c = contractsFor(worldSeed("neon"));
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+  assert.equal(a[0].label, "Midnight Time-Trial");
+});
+
+test("heat rises from the things a chase is made of and cools when you behave", () => {
+  assert.equal(heatForEvent({}), 0);
+  assert.ok(heatForEvent({ speed: 80 }) >= 1);
+  assert.ok(heatForEvent({ drift: 200 }) >= 1);
+  assert.ok(heatForEvent({ speed: 80, drift: 200, air: 1 }) >= 3);
+  assert.equal(coolHeat(4, 1, 0), 4, "no cooling while still reckless");
+  assert.ok(coolHeat(4, 2, 5) < 4);
+  assert.ok(coolHeat(0.2, 3, 9) >= 0);
+  assert.equal(heatLabel(0), "☆☆☆☆☆");
+  assert.equal(heatLabel(3), "★★★☆☆");
+});
+
+test("the save is a schema, a guard and a fallback in one", () => {
+  assert.equal(SaveSchema.safeParse(DEFAULT_SAVE).success, true);
+  assert.equal(DEFAULT_SAVE.seed, "bayshore");
+  assert.equal(DEFAULT_SAVE.cash, 750);
+
+  const store = memoryStore();
+  const written = writeWorldSave({ ...DEFAULT_SAVE, cash: 4200, rep: 7, seed: "neon", vehicle: "muscle" }, store);
+  assert.equal(written.cash, 4200);
+  const loaded = readWorldSave(store);
+  assert.equal(loaded.cash, 4200);
+  assert.equal(loaded.seed, "neon");
+  assert.equal(loaded.vehicle, "muscle");
+  assert.ok(loaded.owned.includes("muscle"), "a saved car is in the garage");
+  assert.deepEqual(resetWorldSave(store), sanitizeSave(null));
+  assert.equal(store.dump()[SAVE_KEY], undefined);
+});
+
+test("a hand-edited save falls back per field and never breaks the world", () => {
+  const safe = sanitizeSave({
+    cash: -50,
+    rep: 400,
+    heat: 9,
+    seed: "!!!",
+    vehicle: "tank",
+    paint: "red",
+    tune: "rocket",
+    contracts: { index: 9, progress: -2, done: ["nope"] },
+    landmarks: ["helipad", "nope"],
+  });
+  assert.equal(safe.cash, DEFAULT_SAVE.cash);
+  assert.equal(safe.rep, DEFAULT_SAVE.rep);
+  assert.equal(safe.heat, DEFAULT_SAVE.heat);
+  assert.equal(safe.seed, DEFAULT_SAVE.seed);
+  assert.equal(safe.vehicle, DEFAULT_SAVE.vehicle);
+  assert.equal(safe.paint, null);
+  assert.equal(safe.tune, "street");
+  // The save's rule is per-field fallback, not clamping: an out-of-range index
+  // becomes the default rather than the nearest legal contract.
+  assert.equal(safe.contracts.index, DEFAULT_SAVE.contracts.index);
+  assert.deepEqual(safe.contracts.done, []);
+  assert.deepEqual(safe.landmarks, ["helipad"]);
+  assert.match(saveSummary(safe), /^\$/);
+  assert.doesNotThrow(() => writeWorldSave(DEFAULT_SAVE, { getItem: () => null, setItem: () => { throw new Error("quota"); }, removeItem: () => {} }));
 });

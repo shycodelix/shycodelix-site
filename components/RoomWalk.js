@@ -12,6 +12,10 @@ import { MISSIONS, advanceMissions, createMissions, missionAt, sanitizeMissions 
 import { createRenderer } from "./openworld/render3d";
 import { lookGain } from "../packages/avante-engine/src/sensitivity.js";
 import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFpsFor } from "../packages/avante-engine/src/device.js";
+import { seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
+import { DEFAULT_MODS, VEHICLES, applyMods, nextPaint, vehicleById } from "../packages/avante-engine/src/vehicles.js";
+import { activeContract, advanceContract, contractsFor, coolHeat, heatForEvent, heatLabel } from "../packages/avante-engine/src/contracts.js";
+import { DEFAULT_SAVE, readWorldSave, resetWorldSave, writeWorldSave } from "../lib/openworld/save";
 
 /** The engine wants a game, a DPI and a number; settings carry exactly those. */
 const lookGainFor = (settings) => lookGain({
@@ -156,6 +160,25 @@ const PROPS = [
   { id: "sign", x: 12.0, y: 8.8, label: "BOOT WMMTD_XYZ.EXE", action: "wmmtd", art: ART.sign },
   { id: "ramp", x: 6.5, y: 9.5, label: "STUNT RAMP · HIT IT AT SPEED", action: "ramp", art: ART.ramp },
   { id: "kiosk", x: 10.4, y: 8.4, label: "STREET KIOSK · BOOT AVANTE_ARENA", action: "arena", art: ART.kiosk },
+  // The street the district was missing: places to spend, tune, bank and start
+  // a contract, plus the furniture that makes walking somewhere feel like a street.
+  { id: "modbay", x: 2.2, y: 10.9, label: "RIDEOUT MOD BAY · RESPRAY & CLEAR HEAT", action: "modbay", art: icons.gear },
+  { id: "atm", x: 12.8, y: 10.4, label: "CREATOR PAYOUT ATM · [E] CASH OUT", action: "atm", art: icons.cal },
+  { id: "vending", x: 10.1, y: 10.9, label: "ESPRESSO BAR · +8 HYPE", action: "vending", art: icons.wave },
+  { id: "payphone", x: 4.4, y: 10.6, label: "BURNER PHONE · READ THE CONTRACT", action: "payphone", art: icons.doc },
+  { id: "palm", x: 1.2, y: 8.1, label: "PROMENADE PALM", action: "talk", art: ART.plant, speaker: "THE PALM", lines: [
+    "Planted the year the pier reopened. Nobody remembers which year that was.",
+    "The wind is doing all the work. I am doing the standing.",
+  ] },
+  { id: "bench", x: 13.6, y: 8.2, label: "THE BENCH", action: "talk", art: ART.chair, speaker: "THE BENCH", lines: [
+    "Somebody carved a name into me in 2011. It is still the best thing about me.",
+    "Sitting is free. Staying is free. Leaving is the hard part.",
+  ] },
+  { id: "hydrant", x: 7.2, y: 10.2, label: "FIRE HYDRANT", action: "hydrant", art: icons.danger },
+  { id: "container", x: 14.7, y: 10.9, label: "SHIPPING CONTAINER", action: "talk", art: ART.cases, speaker: "THE CONTAINER", lines: [
+    "Manila to Mandaue, then someone drove me here and forgot.",
+    "I have been to eleven countries. I remember none of them.",
+  ] },
   { id: "chair", x: 4.8, y: 5.0, label: "THE BEANBAG", art: ART.chair, speaker: "THE BEANBAG", lines: [
     "Occupied for eleven hours a day. The other five it is rehearsing.",
     "The beanbag takes the weight of a person who is not sitting in it. It is very good at that.",
@@ -219,6 +242,15 @@ const BLIPS = {
   door: "#8b93a7",
   ramp: "#ffb347",
   kiosk: "#39d353",
+  // The stations and furniture the living street added.
+  modbay: "#ff7a1a",
+  atm: "#7cf0c0",
+  vending: "#ffb347",
+  payphone: "#38e1ff",
+  hydrant: "#ff4d6d",
+  container: "#c8d2e0",
+  palm: "#2f7a3f",
+  bench: "#8b93a7",
 };
 
 // The two protagonists. Same street, different framing: the lead is the quiet
@@ -287,6 +319,10 @@ export default function RoomWalk() {
     personaAt: [{ x: 8, y: 6.5, dir: -Math.PI / 2 }, null],
     // Side activities, and the numbers they read.
     lastDrift: 0, airCount: 0, mission: createMissions(),
+    // The living city: heat, the active contract, the garage, the frames taken
+    // and the seed the district was generated from.
+    heat: 0, heatStars: 0, calm: 0, frames: 0, vehicle: "coupe", mods: { ...DEFAULT_MODS },
+    contract: { index: 0, progress: 0, done: [] }, seed: "bayshore",
     // The spring arm: where the chase camera currently is, not where the car is.
     cam: { x: 8, y: 6.5, dir: -Math.PI / 2 },
   });
@@ -317,6 +353,10 @@ export default function RoomWalk() {
   const [refresh, setRefresh] = useState(60);
   const [scale, setScale] = useState(1);
   const [frameMs, setFrameMs] = useState(0);
+  // The save is the world's memory: cash, rep, heat, seed, garage, contracts.
+  const [save, setSave] = useState(DEFAULT_SAVE);
+  const [heat, setHeat] = useState(0);
+  const [contract, setContract] = useState(DEFAULT_SAVE.contracts);
   const governor = useRef(null);
   // Pause, settings, the wheel, the two protagonists and the photo frame.
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
@@ -433,6 +473,17 @@ export default function RoomWalk() {
         setMission(folded);
       }
     } catch {}
+    // The open-world save: cash, rep, heat, seed, garage and contracts.
+    const savedWorld = readWorldSave();
+    setSave(savedWorld);
+    setHeat(Math.round(savedWorld.heat));
+    setContract(savedWorld.contracts);
+    world.current.heat = savedWorld.heat;
+    world.current.heatStars = Math.round(savedWorld.heat);
+    world.current.vehicle = savedWorld.vehicle;
+    world.current.mods = { paint: savedWorld.paint, underglow: savedWorld.underglow, tune: savedWorld.tune };
+    world.current.contract = savedWorld.contracts;
+    world.current.seed = savedWorld.seed;
   }, []);
 
   // One place that turns settings into sim state. Called on load and on every
@@ -484,6 +535,39 @@ export default function RoomWalk() {
     pushSettings(next);
   }, [pushSettings]);
   settingsRef.current = settings;
+
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const patchSave = useCallback((patch) => {
+    const next = writeWorldSave({ ...saveRef.current, ...patch });
+    saveRef.current = next;
+    setSave(next);
+    if (Object.hasOwn(patch, "heat")) setHeat(Math.round(next.heat));
+    if (Object.hasOwn(patch, "contracts")) {
+      setContract(next.contracts);
+      world.current.contract = next.contracts;
+    }
+    return next;
+  }, []);
+  const patchSaveRef = useRef(patchSave);
+  patchSaveRef.current = patchSave;
+
+  const resetAll = useCallback(() => {
+    const cleared = resetWorldSave();
+    saveRef.current = cleared;
+    setSave(cleared);
+    setHeat(0);
+    setContract(cleared.contracts);
+    world.current.heat = 0;
+    world.current.heatStars = 0;
+    world.current.contract = cleared.contracts;
+    world.current.seed = cleared.seed;
+    world.current.vehicle = cleared.vehicle;
+    world.current.mods = { ...DEFAULT_MODS };
+    setNote("Save reset: cash, rep, heat, garage and contracts are back to the start.");
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(""), 3600);
+  }, []);
 
   const resetSettings = useCallback(() => {
     const next = writeSettings(clearSettings());
@@ -571,7 +655,7 @@ export default function RoomWalk() {
     let alive = true;
     const element = canvas3d.current;
     if (!element) return undefined;
-    void createRenderer(element, { props: PROPS, map: MAP }).then((created) => {
+    void createRenderer(element, { props: PROPS, map: MAP, seed: saveRef.current.seed }).then((created) => {
       if (!alive) {
         created?.dispose();
         return;
@@ -590,6 +674,21 @@ export default function RoomWalk() {
       setRenderBackend((current) => (current === "webgl" ? null : current));
     };
   }, [settings.look]);
+
+  // A new seed or a new paint reaches the renderer without remounting it.
+  useEffect(() => {
+    renderer3d.current?.setWorld(save.seed);
+  }, [save.seed, renderBackend]);
+
+  useEffect(() => {
+    const spec = vehicleById(save.vehicle) || VEHICLES[0];
+    const tuned = applyMods(spec, { paint: save.paint, underglow: save.underglow, tune: save.tune });
+    renderer3d.current?.setVehicle({
+      color: tuned.color,
+      underglow: tuned.underglow,
+      scale: spec.body === "van" ? 1.18 : spec.body === "boat" ? 1.12 : 1,
+    });
+  }, [save.vehicle, save.paint, save.underglow, save.tune, renderBackend]);
 
   // GMT+8, because the district is in Mandaue and the clock should not lie
   // about that. It ticks once a second; a second is all a clock needs.
@@ -642,6 +741,45 @@ export default function RoomWalk() {
         }
       }
       setHype(Math.round(state.hype));
+
+      // Heat rises from speed, drift and air, and cools when you behave. Only a
+      // whole star re-renders or writes, so a chase does not hammer the store.
+      const speedKmh = Math.round(Math.abs(speed) * 3.6);
+      const gain = heatForEvent({ speed: speedKmh, drift: state.lastDrift || 0, handbrake: Boolean(state.keys[" "]) });
+      state.calm = gain > 0 ? 0 : (state.calm || 0) + dt;
+      state.heat = Math.min(5, coolHeat(state.heat + (gain > 0 ? dt * 0.6 * gain : 0), dt, state.calm));
+      const stars = Math.round(state.heat);
+      if (stars !== state.heatStars) {
+        state.heatStars = stars;
+        setHeat(stars);
+        patchSaveRef.current({ heat: state.heat });
+        if (stars >= 1) say(`Heat ${heatLabel(state.heat)}. ${stars >= 3 ? "Interceptors are looking for you — a mod bay clears it." : "Keep it tidy."}`);
+      }
+
+      // Contracts: the same numbers the HUD already reads, folded once per step.
+      const foldedContract = advanceContract(state.contract, {
+        gates: state.airCount || 0,
+        drift: Math.max(state.lastDrift || 0, Math.round(state.drift)),
+        frames: state.frames || 0,
+        stars,
+      });
+      if (foldedContract !== state.contract) {
+        state.contract = foldedContract;
+        if (foldedContract.completed) {
+          const paid = contractsFor(worldSeed(saveRef.current.seed)).find((entry) => entry.id === foldedContract.completed);
+          const next = patchSaveRef.current({
+            cash: saveRef.current.cash + (paid?.reward || 0),
+            rep: saveRef.current.rep + (paid?.rep || 0),
+            contracts: { index: foldedContract.index, progress: foldedContract.progress, done: foldedContract.done },
+          });
+          setContract(next.contracts);
+          state.hype = Math.min(100, state.hype + 6);
+          say(`${paid?.label || "Contract"} complete: +$${paid?.reward || 0} · +${paid?.rep || 0} rep. Next: ${activeContract(foldedContract).label}.`);
+          play("coin");
+        } else {
+          setContract(foldedContract);
+        }
+      }
       setVitals((current) => {
         const gear = engineRef.current?.state().gear || 1;
         const rpm = engineRef.current?.state().rpm || 0;
@@ -1007,6 +1145,33 @@ export default function RoomWalk() {
       say(next
         ? "Scene switched. The mic is live, the light is red, and ShyBot sits up."
         : "Scene off air. The room is a room again.");
+    } else if (prop.action === "atm") {
+      const next = patchSaveRef.current({ cash: saveRef.current.cash + 120, rep: saveRef.current.rep + 1 });
+      say(`Payout cleared: +$120 · rep ${next.rep}. The meter runs on attention.`);
+    } else if (prop.action === "vending") {
+      world.current.hype = Math.min(100, world.current.hype + 8);
+      setHype(Math.round(world.current.hype));
+      say("Espresso bar: +8 hype. It takes vibes, not cash.");
+    } else if (prop.action === "modbay") {
+      const spec = vehicleById(saveRef.current.vehicle) || VEHICLES[0];
+      const paint = nextPaint(saveRef.current.paint || spec.color);
+      const next = patchSaveRef.current({ paint, heat: 0 });
+      world.current.heat = 0;
+      world.current.heatStars = 0;
+      setHeat(0);
+      renderer3d.current?.setVehicle({ color: paint, underglow: next.underglow || spec.underglow });
+      say(`Resprayed ${paint}. Heat cleared, repaint dry by the time you reach the boulevard.`);
+      play("coin");
+    } else if (prop.action === "payphone") {
+      const current = activeContract(world.current.contract);
+      say(`${current.label}: ${current.blurb} (${Math.round(world.current.contract.progress || 0)}/${current.target} ${current.unit}).`);
+    } else if (prop.action === "charging") {
+      world.current.hype = Math.min(100, world.current.hype + 4);
+      setHype(Math.round(world.current.hype));
+      say("Charge post: boost topped up, hype +4.");
+    } else if (prop.action === "hydrant") {
+      world.current.hype = Math.min(100, world.current.hype + 1);
+      say("The hydrant is bolted to the city. It has opinions about that.");
     } else if (prop.lines) {
       if (prop.id === "bot") unlock("bot");
       setDialogue({ prop, at: 0, chars: 0 });
@@ -1938,13 +2103,25 @@ export default function RoomWalk() {
           scale: scale.toFixed(2),
           frameMs: frameMs ? frameMs.toFixed(1) : "—",
           stations: STATIONS.map((station) => station.name),
+          heat,
+          cash: save.cash,
+          rep: save.rep,
+          seed: seedLabel(save.seed),
+          garage: (vehicleById(save.vehicle) || VEHICLES[0]).label,
+          contract: activeContract(contract),
+          contractProgress: contract.progress || 0,
+          contractDone: contract.done || [],
+          world: worldSummary(worldSeed(save.seed)),
+          save,
         }}
+        onSave={patchSave}
+        onResetSave={resetAll}
         onChange={patchSettings}
         onReset={resetSettings}
         onResume={() => setPause(false)}
         onTravel={travel}
         onLeave={() => router.push("/os")}
-        onPhoto={() => { setPause(false); setPhotoMode(true); }}
+        onPhoto={() => { setPause(false); setPhotoMode(true); world.current.frames = (world.current.frames || 0) + 1; }}
       />
 
       <div className="rw-touch" data-dialogue={Boolean(dialogue)} role="group" aria-label="Touch controls">

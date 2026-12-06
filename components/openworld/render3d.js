@@ -17,6 +17,9 @@
    2D canvas. A missing GPU is a quality downgrade, not a blank screen.
    --------------------------------------------------------------------------- */
 
+import { createDistrictKit } from "./district3d";
+import { generateAround, worldSeed } from "../../packages/avante-engine/src/procgen.js";
+
 const CELL = 1;
 const WALL_HEIGHT = 2.6;
 const TOWER_HEIGHT = 6.4;
@@ -156,7 +159,7 @@ function screenTexture(THREE, { title = "SHYCODELIX", accent = "#7cf0c0" } = {})
  * available — the caller then keeps the 2D canvas, which is exactly what the
  * low-poly mode draws anyway.
  */
-export async function createRenderer(canvas, { props = [], map = [] } = {}) {
+export async function createRenderer(canvas, { props = [], map = [], seed = "bayshore" } = {}) {
   let THREE;
   try {
     THREE = await import("three");
@@ -393,7 +396,14 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
         add(new THREE.PlaneGeometry(0.9, 0.8), screenFor(id === "arena" ? "AVANTE ARENA" : "LANE CLASH", id === "arena" ? "#ff7a1a" : "#c48bff"), [0, 0.45, 0.065]);
         break;
       case "coupe":
-        add(box, new THREE.MeshPhysicalMaterial({ color: 0x2b3448, roughness: 0.25, metalness: 0.7, clearcoat: 1, clearcoatRoughness: 0.08 }), [0, 0.26, 0], [1.9, 0.24, 0.82]);
+        const bodyMaterial = new THREE.MeshPhysicalMaterial({ color: 0x2b3448, roughness: 0.25, metalness: 0.7, clearcoat: 1, clearcoatRoughness: 0.08 });
+        bodyMaterial.userData.body = true;
+        add(box, bodyMaterial, [0, 0.26, 0], [1.9, 0.24, 0.82]);
+        const underglow = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.0), new THREE.MeshBasicMaterial({ color: 0x38e1ff, transparent: true, opacity: 0.5 }));
+        underglow.rotation.x = -Math.PI / 2;
+        underglow.position.y = 0.02;
+        group.add(underglow);
+        group.userData.underglow = underglow;
         add(box, new THREE.MeshPhysicalMaterial({ color: 0x0d1220, roughness: 0.1, metalness: 0.4, clearcoat: 1 }), [-0.1, 0.42, 0], [0.9, 0.2, 0.7]);
         for (const [wx, wz] of [[-0.62, 0.42], [0.62, 0.42], [-0.62, -0.42], [0.62, -0.42]]) {
           const wheel = add(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 14), dark, [wx, 0.16, wz]);
@@ -453,9 +463,18 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
         add(box, neonMat(0xffb347), [0, 0.46, -0.62], [1.4, 0.03, 0.05]);
         break;
       }
-      default:
+      default: {
+        // Anything the engine's asset registry knows is built by the district
+        // kit; only an id neither knows becomes a crate (and the tests forbid
+        // that from happening silently).
+        const built = kit.asset(id);
+        if (built) {
+          group.add(built);
+          break;
+        }
         add(box, dark, [0, 0.3, 0], [0.5, 0.6, 0.5]);
         add(box, neonMat(0x9fb0c8), [0, 0.62, 0.26], [0.3, 0.02, 0.01]);
+      }
     }
     return group;
   }
@@ -467,6 +486,16 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
     scene.add(mesh);
     propMeshes.set(prop.id, mesh);
   }
+
+  /* ---------- the district outside the room ---------- */
+  const kit = createDistrictKit(THREE);
+  let chunkCenter = generateAround({ seed: worldSeed(seed), radius: 1 })[0];
+  let skyline = kit.skyline(worldSeed(seed), [chunkCenter]);
+  scene.add(skyline);
+  let ambientTraffic = kit.traffic(chunkCenter);
+  scene.add(ambientTraffic);
+  let ambientPeds = kit.pedestrians(chunkCenter);
+  scene.add(ambientPeds);
 
   /* ---------- rain ---------- */
   const rainCount = 1400;
@@ -512,6 +541,40 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
     phase = nextPhase;
   }
 
+  /** A new seed rebuilds the skyline and the ambient street, in place. */
+  function setWorld(nextSeed) {
+    const value = worldSeed(nextSeed);
+    chunkCenter = generateAround({ seed: value, radius: 1 })[0];
+    for (const node of [skyline, ambientTraffic, ambientPeds]) {
+      scene.remove(node);
+      node.traverse((object) => {
+        object.geometry?.dispose?.();
+        object.material?.dispose?.();
+      });
+    }
+    skyline = kit.skyline(value, [chunkCenter]);
+    ambientTraffic = kit.traffic(chunkCenter);
+    ambientPeds = kit.pedestrians(chunkCenter);
+    scene.add(skyline, ambientTraffic, ambientPeds);
+  }
+
+  /** A respray or a different body: the coupe is the only car with a body tag. */
+  function setVehicle(look) {
+    const coupe = propMeshes.get("coupe");
+    if (!coupe || !look) return;
+    coupe.traverse((object) => {
+      if (object.isMesh && object.material?.userData?.body && look.color) {
+        object.material.color.set(look.color);
+      }
+    });
+    if (coupe.userData.underglow && look.underglow) {
+      coupe.userData.underglow.material.color.set(look.underglow);
+    }
+    if (Number.isFinite(look.scale) && look.scale > 0) {
+      coupe.scale.set(look.scale, 1, look.scale);
+    }
+  }
+
   let lastSize = initial;
   // The adaptive governor owns this: one rung of the scale ladder at a time.
   // It is a multiplier on the pixel ratio, not a resize, so the CSS box and the
@@ -530,6 +593,17 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
 
   function render(state, dt) {
     if (!state) return;
+    // The street moves: traffic slides along the lane and pedestrians walk the
+    // promenade. Cheap, but an empty street reads as a diorama.
+    const step = Math.min(dt, 0.08);
+    for (const car of ambientTraffic.userData.cars || []) {
+      car.position.x += car.userData.speed * step;
+      if (car.position.x > 18) car.position.x = -2;
+    }
+    for (const walker of ambientPeds.userData.walkers || []) {
+      walker.position.z += walker.userData.dir * step * 0.5;
+      if (walker.position.z > 11.4 || walker.position.z < 7.2) walker.userData.dir *= -1;
+    }
     // The canvas starts hidden (the 2D view draws until a context exists), so
     // its first measured size can be 0. Re-measure on the way in rather than
     // trusting the mount-time dimensions.
@@ -618,6 +692,8 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
     render,
     resize,
     setScale,
+    setWorld,
+    setVehicle,
     dispose() {
       observer?.disconnect();
       scene.traverse((object) => {

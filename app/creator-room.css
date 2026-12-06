@@ -1407,6 +1407,18 @@
 }
 .ow-chip:hover { border-color: #ffd76a; color: #ffd76a; }
 .ow-chip[aria-pressed="true"] { background: #ffd76a; border-color: #ffd76a; color: #14120f; }
+.ow-row input[type="text"] {
+  min-width: 9rem; padding: 0.25rem 0.4rem; border: 1px solid rgba(186, 206, 236, 0.3);
+  border-radius: 0.3rem; background: #0d1018; color: #eef3fb; font: inherit; font-size: 0.6rem;
+}
+.ow-subhead { margin: 0.5rem 0.6rem 0.2rem; font-family: var(--font-micro), monospace; font-size: 0.58rem; letter-spacing: 0.14em; color: #93a2b8; }
+.ow-contracts { list-style: none; margin: 0 0 0.5rem; padding: 0 0.6rem; display: grid; gap: 0.3rem; }
+.ow-contracts li { border: 1px solid rgba(186, 206, 236, 0.16); border-radius: 0.35rem; padding: 0.35rem 0.45rem; display: grid; gap: 0.1rem; }
+.ow-contracts li[aria-current="step"] { border-color: #ffd76a; }
+.ow-contracts li[data-done="true"] { opacity: 0.6; }
+.ow-contracts b { font-size: 0.62rem; color: #eef3fb; }
+.ow-contracts span { font-size: 0.56rem; color: #ffd76a; font-variant-numeric: tabular-nums; }
+.ow-contracts em { font-style: normal; font-size: 0.54rem; line-height: 1.45; color: #93a2b8; }
 .ow-row input[type="number"] {
   min-width: 7rem; padding: 0.25rem 0.4rem; border: 1px solid rgba(186, 206, 236, 0.3);
   border-radius: 0.3rem; background: #0d1018; color: #eef3fb; font: inherit; font-size: 0.6rem;

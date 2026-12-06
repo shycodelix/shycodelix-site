@@ -11,7 +11,11 @@
     "./facade": "./src/facade.js",
     "./profiles": "./src/profiles.js",
     "./sensitivity": "./src/sensitivity.js",
-    "./device": "./src/device.js"
+    "./device": "./src/device.js",
+    "./procgen": "./src/procgen.js",
+    "./assets": "./src/assets.js",
+    "./vehicles": "./src/vehicles.js",
+    "./contracts": "./src/contracts.js"
   },
   "sideEffects": false,
   "scripts": {

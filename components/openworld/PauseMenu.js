@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushEscape } from "../escStack";
 import { LOOKS, PRESETS, QUALITIES, TARGET_FPS } from "../../lib/openworld/settings";
 import { GAMES, cm360, edpi, formatCm, formatSens, gameById } from "../../packages/avante-engine/src/sensitivity.js";
+import { WORLD_PRESETS } from "../../packages/avante-engine/src/procgen.js";
+import { PAINTS, TUNES, VEHICLES, applyMods, vehicleById } from "../../packages/avante-engine/src/vehicles.js";
+import { CONTRACTS, activeContract, heatLabel } from "../../packages/avante-engine/src/contracts.js";
 
 const PRESET_SENS = ["valorant", "cs2", "roblox", "pubg"];
 
@@ -22,6 +25,7 @@ const PRESET_SENS = ["valorant", "cs2", "roblox", "pubg"];
 
 const TABS = [
   { id: "graphics", label: "Graphics & Low-Poly" },
+  { id: "world", label: "World & Contracts" },
   { id: "controls", label: "Camera & Controls" },
   { id: "audio", label: "Audio & Radio" },
   { id: "engine", label: "Avante Engine" },
@@ -72,6 +76,8 @@ export default function PauseMenu({
   onTravel,
   onLeave,
   onPhoto,
+  onSave,
+  onResetSave,
 }) {
   const shell = useRef(null);
   const returnTo = useRef(null);
@@ -193,6 +199,10 @@ export default function PauseMenu({
                 <div><dt>Look</dt><dd>{settings.look === "psx" ? "PSX low-poly" : "Modern"}</dd></div>
                 <div><dt>Engine</dt><dd>{status.backend} · {status.tier}</dd></div>
                 <div><dt>Frame</dt><dd>{status.fps} fps</dd></div>
+                <div><dt>Cash</dt><dd>${(status.cash || 0).toLocaleString("en-US")}</dd></div>
+                <div><dt>Rep</dt><dd>{status.rep}</dd></div>
+                <div><dt>Heat</dt><dd>{heatLabel(status.heat)}</dd></div>
+                <div><dt>Seed</dt><dd>{status.seed}</dd></div>
               </dl>
             </section>
           </div>
@@ -278,6 +288,104 @@ export default function PauseMenu({
                       onChange={(event) => onChange({ frameCap: Number(event.target.value) })}
                     />
                   </Row>
+                </>
+              )}
+
+              {tab === "world" && (
+                <>
+                  <Row label="World seed" hint="Every seed is the same city every time: the skyline, the palms and the contracts are a pure function of it.">
+                    <select
+                      value={WORLD_PRESETS[status.save?.seed] ? status.save.seed : "custom"}
+                      onChange={(event) => {
+                        if (event.target.value === "custom") return;
+                        onSave?.({ seed: event.target.value });
+                      }}
+                    >
+                      {Object.values(WORLD_PRESETS).map((preset) => (
+                        <option key={preset.id} value={preset.id}>{preset.label}</option>
+                      ))}
+                      <option value="custom">Custom seed…</option>
+                    </select>
+                  </Row>
+                  <Row label="Custom seed" hint="Any word or number becomes a stable district.">
+                    <input
+                      type="text"
+                      value={status.save?.seed || ""}
+                      spellCheck="false"
+                      autoComplete="off"
+                      onChange={(event) => onSave?.({ seed: event.target.value })}
+                    />
+                  </Row>
+                  <dl className="ow-status ow-status-inline">
+                    <div><dt>Seed</dt><dd>{status.seed}</dd></div>
+                    <div><dt>Chunks</dt><dd>{status.world?.chunks} · {status.world?.blocks} blocks</dd></div>
+                    <div><dt>Foliage</dt><dd>{status.world?.palms} palms</dd></div>
+                    <div><dt>Life</dt><dd>{status.world?.traffic} cars · {status.world?.peds} peds</dd></div>
+                    <div><dt>Zones</dt><dd>{status.world?.zones?.length} active</dd></div>
+                  </dl>
+
+                  <Row label="Garage" hint="Coupe, convertible, muscle, van or boat — each has its own top speed and handling.">
+                    <select
+                      value={status.save?.vehicle || "coupe"}
+                      onChange={(event) => {
+                        const vehicle = event.target.value;
+                        const owned = [...new Set([...(status.save?.owned || []), vehicle])];
+                        onSave?.({ vehicle, owned });
+                      }}
+                    >
+                      {VEHICLES.map((vehicle) => (
+                        <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>
+                      ))}
+                    </select>
+                  </Row>
+                  <Row label="Paint" hint="A respray is free at the bay; the bay is where you lose a chase too.">
+                    <select
+                      value={status.save?.paint || "factory"}
+                      onChange={(event) => onSave?.({ paint: event.target.value === "factory" ? null : event.target.value })}
+                    >
+                      <option value="factory">Factory</option>
+                      {PAINTS.map((paint) => (
+                        <option key={paint} value={paint}>{paint}</option>
+                      ))}
+                    </select>
+                  </Row>
+                  <Row label="Tune" hint="Grip trades drift for cornering; drift trades both for the slide.">
+                    <select value={status.save?.tune || "street"} onChange={(event) => onSave?.({ tune: event.target.value })}>
+                      {Object.values(TUNES).map((tune) => (
+                        <option key={tune.id} value={tune.id}>{tune.label}</option>
+                      ))}
+                    </select>
+                  </Row>
+
+                  <h3 className="ow-subhead">Heat</h3>
+                  <p className="ow-note">
+                    <span aria-hidden="true">{heatLabel(status.heat)}</span> {Math.round((status.heat || 0) * 10) / 10} stars · speed, drift and air raise it; a slow minute or a mod bay clears it.
+                  </p>
+
+                  <h3 className="ow-subhead">Street contracts</h3>
+                  <ul className="ow-contracts">
+                    {CONTRACTS.map((contract) => {
+                      const active = activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).id === contract.id;
+                      const done = (status.save?.contracts?.done || []).includes(contract.id);
+                      const progress = active ? Math.round(status.contractProgress || 0) : done ? contract.target : 0;
+                      return (
+                        <li key={contract.id} aria-current={active ? "step" : undefined} data-done={done ? "true" : undefined}>
+                          <b>{contract.label}</b>
+                          <span>{progress}/{contract.target} {contract.unit} · ${contract.reward} · +{contract.rep} rep</span>
+                          <em>{contract.blurb}</em>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  <dl className="ow-status ow-status-inline">
+                    <div><dt>Cash</dt><dd>${(status.cash || 0).toLocaleString("en-US")}</dd></div>
+                    <div><dt>Rep</dt><dd>{status.rep}</dd></div>
+                    <div><dt>Contracts cleared</dt><dd>{status.save?.contracts?.done?.length || 0}/{CONTRACTS.length}</dd></div>
+                    <div><dt>Garage</dt><dd>{(status.save?.owned || []).length} · {applyMods(vehicleById(status.save?.vehicle || "coupe") || VEHICLES[0], { paint: status.save?.paint, underglow: status.save?.underglow, tune: status.save?.tune }).label}</dd></div>
+                  </dl>
+                  <button type="button" className="ow-btn ow-reset" onClick={onResetSave}>Reset the save</button>
+                  <p className="ow-note">The save holds cash, rep, heat, the seed, the garage and the contracts. Settings are separate and reset from the Engine tab.</p>
                 </>
               )}
 

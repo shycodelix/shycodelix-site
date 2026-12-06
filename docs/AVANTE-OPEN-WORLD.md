@@ -161,6 +161,53 @@ Where it is used:
   refresh, render scale and P95 frame time; `Target FPS` and `Auto-detect &
   adaptive scaling` live beside them and persist through the zod schema.
 
+
+## Procedural districts
+
+The city around the penthouse is generated, seeded and deterministic, in both
+languages:
+
+- `packages/avante-engine/src/procgen.js` — `worldSeed` (preset, decimal or any
+  word), `mulberry32`, `chunkHash`, `generateChunk`, `generateAround`,
+  `worldSummary`. A 16×16-cell chunk is a pure function of `(seed, cx, cz)`:
+  blocks with footprints and heights, palm scatter, traffic lanes and
+  pedestrians, zoned into Bayshore Beachfront, Downtown Neon, Industrial Docks
+  and Causeway Keys by distance ring plus deterministic jitter.
+- `crates/avante-engine/src/procgen.rs` — the Rust twin, tested against vectors
+  taken from the JavaScript side (hash `2923302419` at chunk 0,0 of the default
+  seed; heights `[3, 3, 2, 6, 6, 4]`; six palms). If either implementation
+  drifts, one of the two test suites goes red.
+- `packages/avante-engine/src/assets.js` — the asset registry: 30 street assets
+  with zone affinity, collider size, `[E]` action and lines, plus deterministic
+  `scatterProps` that never places a prop inside a building.
+- `components/openworld/district3d.js` — one mesh builder per registry id, the
+  distant skyline from the generated blocks, and the ambient traffic and
+  pedestrians that walk the promenade. `render3d.js` rebuilds all of it when the
+  seed changes.
+- World seed, zone counts and the seed's summary live in **Pause → World &
+  Contracts**; the seed is stored in the save, so a link and a reload land in
+  the same city.
+
+## Contracts, heat and the save
+
+- `packages/avante-engine/src/contracts.js` — four contracts (Midnight
+  Time-Trial, Drift Zone, Creator Photo-Op, Hot Pursuit), each satisfied by a
+  number the world already measures. `advanceContract` returns the same object
+  when nothing moved (no re-render) and reports `completed` exactly once.
+  Rewards jitter deterministically per seed.
+- Heat rises from speed ≥ 70 km/h, a 140-point drift, airtime and a handbrake
+  slide; it cools after 2.5 s of calm. A mod bay clears it outright.
+- `packages/avante-engine/src/vehicles.js` — five vehicles (coupe, convertible,
+  muscle, van, speedboat), three tunes, paint and underglow; `applyMods` is a
+  pure transform, so a saved respray and the bay cannot disagree.
+- `lib/openworld/save.js` — the zod save (`shycodelix.openworld.save.v1`):
+  cash, rep, heat, seed, garage, paint, tune, contracts and landmarks. Unknown
+  array entries are filtered rather than dropping the list, and an invalid field
+  falls back alone.
+- **Street stations** — payout ATM, espresso bar, burner phone, Rideout mod bay
+  and EV charge post are real props with `[E]` actions, blips and consequences;
+  the promenade also gained a palm, bench, hydrant and shipping container.
+
 ## Graphics
 
 **Two renderers, one simulation.** `Modern` draws through WebGL2 with three.js
