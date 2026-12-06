@@ -436,3 +436,11 @@ than a sky gradient:
 `?debug=1` reports the result as `atmosphere:{phase,wet,reflections,glow,scale}`,
 which is how `check:boot` proves the mood settled on a legal phase and a wetness
 between dry and soaked.
+
+## The phone and the map
+
+`M` (or the HUD's *Phone* button) opens `components/openworld/Phone.js`. Its map is **painted from the generator**: `generateAround` at the car's position, each chunk tinted with its `ZONE_STYLE.ground`, buildings as footprints, the lane cross each chunk keeps clear, every district pinned at its own `districtSpawn` in its own accent, and the car as an arrow pointing where it points. Nothing in it is a shipped picture, so it cannot disagree with the road.
+
+Its five district buttons call the same `travel("district:…")` the pause menu does: the visitor is put in the car on that district's first open road. Escape goes through `escStack`, so the phone is one rung of the same ladder as the pause menu and the photo frame.
+
+The overlay's motion is the token layer's (`settle` for the scrim, `pop` for the slab, `glide` for the map), which is why it also answers `prefers-reduced-motion` without a second code path.

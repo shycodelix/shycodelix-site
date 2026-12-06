@@ -1696,3 +1696,32 @@
   .ow-primary,
   .ow-phone-close { transition: none; }
 }
+
+/* ---------- the phone, on the token layer ----------
+   The slab and its type come from Rune's theme now instead of from hexes copied
+   out of the pause menu: one surface, one line colour, one muted ink, and the
+   accent for the kicker. The map settles on `glide` so the glass lands after the
+   slab, and a press answers on `instant`. */
+.ow-phone-shell {
+  background: linear-gradient(180deg, var(--rune-surface) 0%, var(--rune-bg) 100%);
+  border-color: var(--rune-line);
+  color: var(--rune-text);
+}
+.ow-phone .ow-kicker { color: var(--rune-accent-orange); }
+.ow-phone-sub,
+.ow-phone-foot,
+.ow-phone-panel h3 { color: var(--rune-muted); }
+.ow-phone-close { border-color: var(--rune-line); color: var(--rune-text); }
+.ow-phone-map { animation: runeGlide var(--rune-duration-glide) var(--rune-spring-glide) both; }
+.ow-travel button:active {
+  transform: translateY(1px);
+  transition-duration: var(--rune-duration-instant);
+}
+@keyframes runeGlide {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ow-phone-map { animation: none; }
+  .ow-travel button:active { transform: none; }
+}

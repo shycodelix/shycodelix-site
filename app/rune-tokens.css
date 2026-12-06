@@ -7,6 +7,10 @@
   --rune-control-off: oklch(1 0 0 / 0.085);
   --rune-knob: oklch(0.985 0 0);
   --rune-knob-shadow: oklch(0 0 0 / 0.3);
+  --rune-surface: color-mix(in oklab, var(--rune-bg) 86%, var(--rune-text) 14%);
+  --rune-surface-raised: color-mix(in oklab, var(--rune-bg) 72%, var(--rune-text) 28%);
+  --rune-line: color-mix(in oklab, var(--rune-bg) 62%, var(--rune-text) 38%);
+  --rune-muted: color-mix(in oklab, var(--rune-bg) 34%, var(--rune-text) 66%);
   --rune-accent-blue: oklch(0.66 0.17 256);
   --rune-accent-purple: oklch(0.66 0.18 300);
   --rune-accent-pink: oklch(0.68 0.19 357);
@@ -62,12 +66,38 @@
   --rune-control-off: oklch(0.2 0.01 265 / 0.24);
   --rune-knob: oklch(1 0 0);
   --rune-knob-shadow: oklch(0.2 0.02 265 / 0.3);
+  --rune-surface: color-mix(in oklab, var(--rune-bg) 86%, var(--rune-text) 14%);
+  --rune-surface-raised: color-mix(in oklab, var(--rune-bg) 72%, var(--rune-text) 28%);
+  --rune-line: color-mix(in oklab, var(--rune-bg) 62%, var(--rune-text) 38%);
+  --rune-muted: color-mix(in oklab, var(--rune-bg) 34%, var(--rune-text) 66%);
   --rune-accent-blue: oklch(0.6 0.17 256);
   --rune-accent-purple: oklch(0.6 0.18 300);
   --rune-accent-pink: oklch(0.62 0.19 357);
-  --rune-accent-orange: oklch(0.68 0.16 58);
-  --rune-accent-green: oklch(0.64 0.16 152);
+  --rune-accent-orange: oklch(0.62 0.16 58);
+  --rune-accent-green: oklch(0.62 0.16 152);
   --rune-accent-graphite: oklch(0.58 0.012 265);
+}
+
+/* Density is a scale, not a second design: the same tokens, closer together. */
+:root[data-rune-density="compact"] {
+  --rune-space-s1: 2px;
+  --rune-space-sm: 4px;
+  --rune-space-s2: 6px;
+  --rune-space-md: 6px;
+  --rune-space-s3: 9px;
+  --rune-space-lg: 9px;
+  --rune-space-s6: 18px;
+}
+
+/* A window forced into system colours has no OKLCH to offer: keep the shapes. */
+@media (forced-colors: active) {
+  :root {
+    --rune-bg: Canvas;
+    --rune-text: CanvasText;
+    --rune-control-off: ButtonFace;
+    --rune-line: GrayText;
+    --rune-muted: GrayText;
+  }
 }
 
 /* Rune has no spring for a reader who asked for less motion: everything settles at once. */

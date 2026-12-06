@@ -52,6 +52,11 @@ export default function Phone({ seed, x, z, dir = 0, onTravel, onClose }) {
     element.height = GLASS * ratio;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, GLASS, GLASS);
+    // The ring is chunk-aligned, so its edge lands inside the glass wherever the
+    // car sits in a chunk. Painting the glass first turns that edge into a soft
+    // beyond-the-map tone instead of a ragged transparent band.
+    context.fillStyle = "#05070c";
+    context.fillRect(0, 0, GLASS, GLASS);
 
     const pinList = ZONE_IDS.map((id) => {
       const spawn = districtSpawn(seed, id);

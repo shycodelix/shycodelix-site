@@ -92,3 +92,112 @@ test("the stylesheet carries the theme, the scale and every spring", () => {
   assert.match(css, /prefers-reduced-motion: reduce/, "and a reader who asked for less motion is answered");
   assert.deepEqual(Object.keys(accentRamp(true)), ["blue", "purple", "pink", "orange", "green", "graphite"]);
 });
+
+/* ---------- the pairing, the tween, and the colour that carries the motion ---------- */
+
+import { gsapSpring, SPRING_PAIRS, springPair } from "../lib/motion.js";
+import { readdirSync } from "node:fs";
+
+test("every pair has two springs, and a plain one leaves no slower", () => {
+  for (const [name, pair] of Object.entries(SPRING_PAIRS)) {
+    const enter = springDuration(pair.enter);
+    const exit = springDuration(pair.exit);
+    assert.ok(enter > 0 && exit > 0, `${name} has a duration both ways`);
+    // The damped tokens leave faster than they arrive. The two bouncy ones are
+    // Rune's own exception: their exit is *tighter* (less bounce) rather than
+    // shorter, which measures a little longer because it rings less.
+    if (pair.enter.bounce === 0) {
+      assert.ok(exit <= enter, `${name} leaves no slower than it arrives (${exit}ms / ${enter}ms)`);
+    } else {
+      assert.ok(pair.exit.bounce < pair.enter.bounce, `${name} leaves with less bounce`);
+    }
+  }
+  const custom = springPair(SPRINGS.drift, SPRINGS.snap);
+  assert.equal(custom.enter.response, 0.85);
+  assert.equal(custom.exit.response, 0.25);
+});
+
+test("a GSAP tween follows the same spring as the stylesheet", () => {
+  const tween = gsapSpring(SPRINGS.settle);
+  assert.ok(tween.duration > 0.1 && tween.duration < 2, `duration in seconds (${tween.duration})`);
+  assert.ok(Math.abs(tween.ease(0)) < 0.02, "starts at rest");
+  assert.ok(Math.abs(tween.ease(1) - 1) < 0.002, "ends at the target");
+  const midway = tween.ease(0.5);
+  assert.ok(midway > 0.3 && midway < 1.1, `and passes through the middle (${midway.toFixed(3)})`);
+  assert.equal(tween.css.duration, `${springDuration(SPRINGS.settle)}ms`);
+});
+
+/* OKLCH → sRGB, so contrast is measured rather than assumed. The conversion is
+   the standard Oklab matrix set; if Rune's tokens ever move into a range that
+   cannot be read on their own background, this is where it is caught. */
+function oklchToLinearRgb([lightness, chroma, hue]) {
+  const h = (hue * Math.PI) / 180;
+  const a = chroma * Math.cos(h);
+  const b = chroma * Math.sin(h);
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const rgb = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return rgb.map((value) => Math.min(1, Math.max(0, value)));
+}
+
+function luminance(linear) {
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function parseOklch(value) {
+  const found = /oklch\(\s*([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s*\)/.exec(value);
+  return found ? [Number(found[1]), Number(found[2]), Number(found[3])] : null;
+}
+
+test("every accent is readable on the background of its own mode", () => {
+  const css = tokensCss();
+  const halves = [
+    ["dark", css.slice(0, css.indexOf('[data-rune-theme="light"]'))],
+    ["light", css.slice(css.indexOf('[data-rune-theme="light"]'))],
+  ];
+  for (const [mode, block] of halves) {
+    const bg = parseOklch(/--rune-bg:\s*([^;]+);/.exec(block)[1]);
+    assert.ok(bg, `the ${mode} background is an OKLCH colour`);
+    const bgLum = luminance(oklchToLinearRgb(bg));
+    const accents = [...block.matchAll(/--rune-accent-([a-z]+):\s*([^;]+);/g)];
+    assert.equal(accents.length, 6, `six accent slots in ${mode}`);
+    for (const [, name, value] of accents) {
+      // Ordering matters: on a light background the accent is the darker of the
+      // two, and a ratio written one way round would read as a failure and the
+      // other as a pass for the same pair of colours.
+      const accentLum = luminance(oklchToLinearRgb(parseOklch(value)));
+      const contrast = (Math.max(accentLum, bgLum) + 0.05) / (Math.min(accentLum, bgLum) + 0.05);
+      assert.ok(contrast >= 3, `${mode} accent ${name} reads at ${contrast.toFixed(2)}:1`);
+    }
+    const text = parseOklch(/--rune-text:\s*([^;]+);/.exec(block)[1]);
+    const textLum = luminance(oklchToLinearRgb(text));
+    const textContrast = (Math.max(textLum, bgLum) + 0.05) / (Math.min(textLum, bgLum) + 0.05);
+    assert.ok(textContrast >= 7, `${mode} body text reads at ${textContrast.toFixed(2)}:1`);
+  }
+});
+
+test("no stylesheet names a rune token the sheet does not define", () => {
+  const defined = new Set([...tokensCss().matchAll(/(--rune-[a-z0-9-]+):/g)].map((match) => match[1]));
+  const missing = [];
+  for (const file of readdirSync(new URL("../app", import.meta.url)).filter((name) => name.endsWith(".css"))) {
+    const source = readFileSync(new URL(`../app/${file}`, import.meta.url), "utf8");
+    for (const match of source.matchAll(/var\((--rune-[a-z0-9-]+)/g)) {
+      if (!defined.has(match[1])) missing.push(`${file}: ${match[1]}`);
+    }
+  }
+  assert.deepEqual(missing, [], "every var() is a token the generated sheet carries");
+});
+
+test("the compact density and the forced-colours fallback are in the sheet", () => {
+  const css = tokensCss();
+  assert.match(css, /:root\[data-rune-density="compact"\]/);
+  assert.match(css, /--rune-space-s6: 18px;/);
+  assert.match(css, /@media \(forced-colors: active\)/);
+  assert.match(css, /--rune-text: CanvasText;/);
+  assert.match(css, /--rune-surface: color-mix\(in oklab/);
+});

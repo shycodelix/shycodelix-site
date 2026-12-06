@@ -543,6 +543,33 @@ try {
   });
   assert.ok(lit > 0.5, `the phone draws the city (${Math.round(lit * 100)}% of the glass)`);
   assert.equal(await page.locator(".ow-phone .ow-travel button").count(), 5, "every district is on the phone");
+  // The overlay's motion is Rune's spring, sampled into a CSS `linear()` easing:
+  // if the token sheet ever stops loading, this is a cubic-bezier again.
+  // The flow runs under reduced motion, so the springs are asked for with the
+  // preference lifted and then put back: both halves of the contract are the
+  // point — a spring when it is wanted, nothing when it is not.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const motion = await page.evaluate(() => {
+    const style = getComputedStyle(document.querySelector(".ow-phone"));
+    const root = getComputedStyle(document.documentElement);
+    return {
+      name: style.animationName,
+      ease: style.animationTimingFunction,
+      token: root.getPropertyValue("--rune-spring-snap").trim().length,
+      duration: root.getPropertyValue("--rune-duration-snap").trim(),
+    };
+  });
+  assert.equal(motion.name, "runeSettle", "the overlay arrives on the token's spring");
+  assert.ok(motion.ease.startsWith("linear("), `the easing is the sampled spring (${motion.ease.slice(0, 24)}…)`);
+  assert.ok(motion.token > 20, "the token sheet is loaded, not a fallback");
+  assert.match(motion.duration, /^\d+ms$/, `and the duration is a real one (${motion.duration})`);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const still = await page.evaluate(() => ({
+    name: getComputedStyle(document.querySelector(".ow-phone")).animationName,
+    duration: getComputedStyle(document.documentElement).getPropertyValue("--rune-duration-settle").trim(),
+  }));
+  assert.equal(still.name, "none", "a reader who asked for less motion gets none of the spring");
+  assert.equal(still.duration, "1ms", "and the tokens collapse rather than disappear");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector(".ow-phone"), undefined, { timeout: 5000 });
 
