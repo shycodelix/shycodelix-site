@@ -1136,7 +1136,12 @@ export default function RoomWalk() {
         }
         // The boulevard hoops. A hoop is passed, not used: no prompt, no key,
         // just the ring lighting up and the contract moving.
-        const gate = gateAt(state.car.x, state.car.y, state.gates || []);
+        // The hoops belong to the trial contract. Another contract does not own
+        // them, and a finished run must not re-light a hoop the car happens to
+        // still be parked inside when the reset happens.
+        const gate = activeContract(state.contract).id === "trial"
+          ? gateAt(state.car.x, state.car.y, state.gates || [])
+          : null;
         if (gate) {
           state.gates = [...(state.gates || []), gate.id];
           state.gateCount = state.gates.length;
