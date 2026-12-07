@@ -23,7 +23,20 @@
    root resolves to whichever surface is nearer, and the default (light)
    surface once read that dark section paper against light ink: hundreds of
    1.08:1 pairs that were the audit's composite, not the page. A section owns
-   its own background and its own ink; the root stays out of it. */
+   its own background and its own ink; the root stays out of it.
+
+   By name, the two lists are:
+   - a section MAY re-declare a surface and what sits on it — `--rd-paper`,
+     `--rd-paper2`, `--rd-ink`, `--rd-ink-soft`, `--rd-text`,
+     `--rd-text-soft`, `--rd-line`, `--rd-dusk`, `--rd-accent`,
+     `--rd-accent-ink`, `--rd-on-accent`, `--rd-halo`, `--rd-halo-soft`,
+     `--rd-outline-color`, `--rd-outline-glow`. The outline names are on this
+     list because a dark card's edge on a light page has to stay dark.
+   - a section MAY NOT re-declare page geometry or tempo — `--rd-motion-fast`,
+     `--rd-motion-settle`, `--rd-motion-ease`, `--rd-copy-measure`,
+     `--rd-nav-height`, `--rd-outline-width`, `--rd-body-outline-width`,
+     `--rd-tab-ink`. A card that sets its own cadence stops the page's one
+     motion, and a card that sets its own measure stops the one grid. */
 .page.rd {
   --rd-motion-fast: 180ms;
   --rd-motion-settle: 420ms;
