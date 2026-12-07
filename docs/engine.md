@@ -72,6 +72,23 @@ same `budgetKb` for anyone reading the artifact alone.
 Node via `initSync`, printing both a median and a ratio. "Accelerated" is then a
 number in a log, not a claim in a README.
 
+The numbers land here without anyone's hand: the Monday schedule runs the
+`Engine benchmark` job beside the drift audit (a manual dispatch does the same
+on demand), and `scripts/bench-record.mjs` rewrites the record between the
+markers below instead of appending forever.
+
+<!-- bench:start -->
+Recorded 2026-12-07 by the `Engine benchmark` job
+on commit `d3ba4bb561421d3bd36257c47e3a40135a146b3a`:
+
+| Fixture | JavaScript | Module (Rust) | Ratio |
+| --- | --- | --- | --- |
+| 640×480, block 3, blind 2, dither 2 | 8.7ms | 11.0ms | 0.8× |
+
+Median of the job's rounds, on the runner the job chose — so the ratio is
+what the same machine thought of both roads, not two machines compared.
+<!-- bench:end -->
+
 ## Reading the pin: `check:avante:drift`
 
 `engine.lock.json` records the upstream commit the vendored engine came from,
