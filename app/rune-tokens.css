@@ -57,6 +57,9 @@
   --rune-spring-camera: linear(0, 0.058, 0.18, 0.321, 0.455, 0.573, 0.671, 0.75, 0.812, 0.86, 0.897, 0.924, 0.945, 0.96, 0.971, 0.979, 0.985, 0.989, 0.992, 0.994, 0.996, 0.997, 0.998, 0.999, 1);
   --rune-duration-lead: 294ms;
   --rune-spring-lead: linear(0, 0.058, 0.18, 0.321, 0.455, 0.573, 0.671, 0.75, 0.812, 0.86, 0.897, 0.924, 0.945, 0.96, 0.971, 0.979, 0.985, 0.989, 0.992, 0.994, 0.996, 0.997, 0.998, 0.999, 1);
+
+  /* One device pixel, whatever the display calls it. */
+  --rune-hairline: 1px;
 }
 
 /* The light half, for anything that opts into it rather than sniffing the OS. */
@@ -87,6 +90,11 @@
   --rune-space-s3: 9px;
   --rune-space-lg: 9px;
   --rune-space-s6: 18px;
+}
+
+/* A 1px rule on a 2x display is two device pixels; half of it is a hairline. */
+@media (min-resolution: 2dppx) {
+  :root { --rune-hairline: 0.5px; }
 }
 
 /* A window forced into system colours has no OKLCH to offer: keep the shapes. */

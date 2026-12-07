@@ -22,3 +22,4 @@ export * from "./pool.js";
 export * from "./camera.js";
 export * from "./design.js";
 export * from "./interactions.js";
+export * from "./craft.js";

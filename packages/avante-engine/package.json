@@ -21,7 +21,8 @@
     "./pool": "./src/pool.js",
     "./camera": "./src/camera.js",
     "./design": "./src/design.js",
-    "./interactions": "./src/interactions.js"
+    "./interactions": "./src/interactions.js",
+    "./craft": "./src/craft.js"
   },
   "sideEffects": false,
   "scripts": {
