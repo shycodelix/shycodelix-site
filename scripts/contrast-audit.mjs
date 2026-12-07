@@ -246,6 +246,33 @@ const failures = [];
 // first dozen are named inline.
 let hoverQuiet = 0;
 
+// A surface switch replays the page's own reveal, so the sweep that starts on
+// the fixed 600ms wait measures the old ground under the new ink — six hero
+// lines read 1.5:1 in light, at 0.91 opacity, and nothing was wrong with the
+// page. The wait is for the motion itself: the reveal's finite animations have
+// finished and the hero copy is fully opaque, or the cap passes and the sweep
+// goes ahead on whatever is on screen.
+async function settleReveal(cap = 6000) {
+  await page.evaluate(
+    (limit) =>
+      new Promise((resolve) => {
+        const start = performance.now();
+        const check = () => {
+          const copy = document.querySelector(".rd-hero-copy");
+          const faded = !copy || Number(getComputedStyle(copy).opacity) > 0.99;
+          const running = document.getAnimations().filter((animation) => {
+            const timing = animation.effect?.getComputedTiming?.();
+            return animation.playState === "running" && timing && Number.isFinite(timing.endTime);
+          });
+          if ((faded && !running.length) || performance.now() - start > limit) resolve();
+          else requestAnimationFrame(check);
+        };
+        check();
+      }),
+    cap,
+  );
+}
+
 const SURFACES = ROOM ? ["room"] : DESK ? ["off", "soft", "hard"] : THEMES;
 for (const theme of SURFACES) {
   // The desk's three settings are an attribute on the shell, set here the way
@@ -284,6 +311,8 @@ for (const theme of SURFACES) {
       console.error(`contrast-audit: the ${theme} surface chip did not switch the page to it.`);
       process.exit(1);
     }
+    // The switch replays the reveal: measure the surface, not the fade to it.
+    await settleReveal();
   }
 
   // Park the pointer so no element is measured mid-:hover.
