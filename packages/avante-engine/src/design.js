@@ -1,14 +1,15 @@
 /* ---------------------------------------------------------------------------
-   Avante Engine — the design rules, as arithmetic.
+   Avante Engine — the design rules that can be checked.
 
-   A design guideline that lives only in a document is a guideline nobody runs.
-   These are the parts that can be checked: WCAG's contrast ratio, Impeccable's
-   measure and rhythm, and the minimum shape of a focus ring. The site's colour
-   tool and the engines both call these, so a ratio printed in a panel and a
-   ratio enforced in an audit cannot disagree.
+   Two rules earn a module: contrast, because a ratio is arithmetic, and the
+   audit record around it, because "the caption failed" should say by how much.
+   Everything else a design guide says (spacing, measure, focus rings) is already
+   expressible in CSS and is enforced by the stylesheet and the audit scripts;
+   repeating it here as exportable constants would make a second source of truth
+   that nothing reads.
 
-   The rules are deliberately small and boring. A button that fails AA is not a
-   style choice, it is a bug with a number.
+   The site's colour tool and the engine both call these, so a ratio printed in a
+   panel and a ratio enforced by an audit cannot disagree.
    --------------------------------------------------------------------------- */
 
 /** WCAG 2.1 thresholds. `AA_LARGE` is 18.66px bold or 24px regular and up. */
@@ -16,29 +17,8 @@ export const AA = 4.5;
 export const AA_LARGE = 3;
 export const AAA = 7;
 
-/** Impeccable's craft floor: a paragraph that runs longer than this is a wall. */
-export const MEASURE = Object.freeze({ min: 45, max: 75 });
-
-/** One spacing rhythm, in pixels. Every gap on a surface is a step on it. */
-export const SPACING_RHYTHM = Object.freeze([4, 8, 12, 16, 24, 32, 48, 64]);
-
-/** A modular type scale, ratio 1.25, starting at 13px (the desk's body size). */
-export const TYPE_SCALE = Object.freeze(
-  [0.72, 0.82, 0.92, 1, 1.25, 1.563, 1.953, 2.441].map((factor) => Math.round(13 * factor * 100) / 100)
-);
-
-/** The rules, named once so a document and a test can point at the same list. */
-export const CRAFT_RULES = Object.freeze({
-  contrast: Object.freeze({ body: AA, large: AA_LARGE, enhanced: AAA }),
-  measure: MEASURE,
-  spacing: SPACING_RHYTHM,
-  type: TYPE_SCALE,
-  focus: Object.freeze({ minWidth: 2, minOffset: 2 }),
-  motion: Object.freeze({ reduced: "instant", default: "settle" }),
-});
-
 /** One sRGB channel, linearised the way WCAG 2.1 defines it. */
-export function linearChannel(value) {
+function linearChannel(value) {
   const channel = Math.min(255, Math.max(0, Number(value) || 0)) / 255;
   return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
 }
@@ -78,61 +58,18 @@ export function passesAA(ratio, { large = false } = {}) {
 }
 
 /**
- * The readable ink for a background: the first candidate that clears AA, or the
- * candidate with the highest ratio when none does (a surface can be a bad
- * surface, but it can always be legible).
- */
-export function readableInk(background, candidates = []) {
-  let best = null;
-  for (const candidate of candidates) {
-    const ratio = contrastRatio(background, candidate);
-    if (!best || ratio > best.ratio) best = { color: candidate, ratio };
-    if (ratio >= AA) return { color: candidate, ratio, pass: true };
-  }
-  return best ? { ...best, pass: false } : null;
-}
-
-/**
- * The full audit record for one piece of text. This is what an audit prints and
- * what a test asserts, so "the caption failed" can say by how much.
+ * The audit record for one piece of text: the ratio, its grade, and the floor it
+ * was held to. A size of 24px (or 18.66px at 700) moves the floor, which is the
+ * one place WCAG's "large text" exception is allowed to apply.
  */
 export function auditText({ ratio, sizePx = 16, weight = 400 } = {}) {
   const large = Number(sizePx) >= 24 || (Number(sizePx) >= 18.66 && Number(weight) >= 700);
-  const r = Number(ratio) || 0;
+  const value = Number(ratio) || 0;
   return {
-    ratio: Math.round(r * 100) / 100,
-    grade: grade(r),
+    ratio: Math.round(value * 100) / 100,
+    grade: grade(value),
     large,
-    pass: passesAA(r, { large }),
+    pass: passesAA(value, { large }),
     threshold: large ? AA_LARGE : AA,
   };
-}
-
-/** Whether a paragraph's character measure sits inside Impeccable's 45–75. */
-export function withinMeasure(characters) {
-  const count = Number(characters) || 0;
-  return count >= MEASURE.min && count <= MEASURE.max;
-}
-
-/** A step on the spacing rhythm, clamped to the ends rather than invented. */
-export function space(step) {
-  const index = Math.min(SPACING_RHYTHM.length - 1, Math.max(0, Math.round(Number(step) || 0)));
-  return SPACING_RHYTHM[index];
-}
-
-/** A step on the type scale, clamped the same way. */
-export function typeStep(step) {
-  const index = Math.min(TYPE_SCALE.length - 1, Math.max(0, Math.round(Number(step) || 0)));
-  return TYPE_SCALE[index];
-}
-
-/**
- * A focus ring that is visible on both light and dark surfaces: two pixels,
- * two of offset, currentColor so the surface decides the hue.
- */
-export function focusRing({ width = CRAFT_RULES.focus.minWidth, offset = CRAFT_RULES.focus.minOffset } = {}) {
-  return `${Math.max(CRAFT_RULES.focus.minWidth, Number(width) || 0)}px solid currentColor; outline-offset: ${Math.max(
-    CRAFT_RULES.focus.minOffset,
-    Number(offset) || 0
-  )}px`;
 }

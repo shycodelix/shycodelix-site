@@ -1297,7 +1297,7 @@ export default function Desktop() {
         const shown = q ? ids.filter((id) => DEFS[id].title.toLowerCase().includes(q)) : ids;
         return (
         <div
-          className="start"
+          className="start ui-sheet"
           role="menu"
           ref={menuRef}
           onKeyDown={(e) => {
@@ -1365,7 +1365,7 @@ export default function Desktop() {
       <footer className="task">
         <button
           type="button"
-          className="startbtn"
+          className="startbtn ui-press"
           ref={startRef}
           aria-expanded={startOpen}
           aria-haspopup="menu"
@@ -1380,6 +1380,7 @@ export default function Desktop() {
               <button
                 key={w.id}
                 type="button"
+                className="ui-press ui-lift"
                 aria-current={!w.hid ? "true" : undefined}
                 aria-label={w.hid ? `Show ${title}` : `${title} — press to minimise`}
                 onClick={() => (w.hid ? (patch(w.id, { hid: false, min: false }), activate(w.id)) : patch(w.id, { hid: true }))}

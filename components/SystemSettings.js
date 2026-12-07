@@ -47,7 +47,7 @@ function Choice({ active, onClick, children, note }) {
   return (
     <button
       type="button"
-      className="btn settings-choice"
+      className="btn settings-choice ui-press ui-lift"
       aria-pressed={active}
       title={note || undefined}
       onClick={onClick}

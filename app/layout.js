@@ -2,6 +2,8 @@ import localFont from "next/font/local";
 import "./globals.css";
 // Rune's token layer: theme, spacing, type and springs as custom properties.
 import "./rune-tokens.css";
+// The generated micro-interaction utilities: press, lift, sheet.
+import "./ui-motion.css";
 import Cursor from "../components/Cursor";
 import Curtain from "../components/Curtain";
 import AchievementToast from "../components/AchievementToast";

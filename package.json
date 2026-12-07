@@ -36,7 +36,8 @@
     "assets:sync": "node scripts/sync-openworld-assets.mjs --fetch --pin --notices",
     "engine:export": "node packages/avante-engine/scripts/export.mjs --check",
     "engine:rebuild": "bash scripts/build-avante.sh",
-    "check:fidelity": "node scripts/check-fidelity.mjs"
+    "check:fidelity": "node scripts/check-fidelity.mjs",
+    "gen:ui": "node scripts/gen-interactions.mjs"
   },
   "dependencies": {
     "gsap": "^3.15.1",
