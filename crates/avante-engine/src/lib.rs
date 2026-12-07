@@ -6,7 +6,9 @@
 //! floats across the boundary.
 
 pub mod ecs;
+pub mod gates;
 pub mod physics;
+pub mod procgen;
 pub mod sens;
 pub mod vehicle;
 
@@ -20,7 +22,9 @@ pub mod abi;
 pub mod bindings;
 
 pub use ecs::{Allocator, BoxBody, Entity, Rng, Target};
+pub use gates::{gate_at, gates_cleared, Gate, GATES};
 pub use physics::{ray_aabb, ray_sphere, step_body, Aabb, Ray, Sphere};
+pub use procgen::{chunk_hash, generate_around, generate_chunk, generate_near, zone_at, Block, Chunk, Mulberry32, Zone, CHUNK_SIZE};
 pub use sens::{cm_per_360, convert_sensitivity, edpi, in_per_360, look_gain, yaw_for};
 pub use vehicle::{Vehicle, GEARS};
 
@@ -221,11 +225,12 @@ impl World {
     /// One fixed step of walking. `walls` are the box colliders.
     pub fn step_walk(&mut self, input: &Input) {
         let speed = 5.4;
-        let accel = if input.jump { 9.0 } else { 0.0 };
         self.velocity[0] = input.right * speed;
         self.velocity[2] = input.forward * speed;
-        if input.jump && self.velocity[1] <= 0.0 {
-            self.velocity[1] = accel;
+        // Launch from the ground only. Re-arming in the air made a held jump climb
+        // forever, since every falling step reset the upward speed.
+        if input.jump && self.player[1] <= self.radius + 1e-3 {
+            self.velocity[1] = 9.0;
         }
         let ground = 0.0;
         let walls: Vec<Aabb> = self.boxes.iter().map(|body| Aabb::new(body.min, body.max)).collect();

@@ -68,6 +68,10 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
   const recorder = useRef(null);
   const videoRecorder = useRef(null);
   const videoStream = useRef(null);
+  // Which clock is watching for the end of a trimmed export: a video frame
+  // callback where the browser has one, a paint frame otherwise.
+  const videoFrame = useRef(0);
+  const videoFrameKind = useRef("rvfc");
 
   // Every blob this window made goes when the window does. A per-render
   // cleanup would revoke the file still on screen, which is exactly the kind of
@@ -276,8 +280,15 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
   }
 
   function stopVideoExport() {
+    const frame = videoFrame.current;
+    videoFrame.current = 0;
+    if (frame && videoFrameKind.current === "rvfc") video.current?.cancelVideoFrameCallback?.(frame);
+    else if (frame) cancelAnimationFrame(frame);
     const made = videoRecorder.current;
-    if (!made || made.state === "inactive") return;
+    if (!made || made.state === "inactive") {
+      video.current?.pause();
+      return;
+    }
     made.stop();
     video.current?.pause();
   }
@@ -383,10 +394,29 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
     videoStream.current = stream;
     setVideoOutput(null);
     try {
-      made.start(250);
+      made.start(100);
       setVideoExporting(true);
       await element.play();
       setNote(`Exporting ${start.toFixed(2)}–${end.toFixed(2)}s${videoCut.mute ? " without audio" : " with audio"}…`);
+      /* `timeupdate` fires about four times a second, so a clip asked for half
+         a second could run a quarter second past its end and the recorder writes
+         whatever it was given. The picture's own frame clock is the only clock
+         that knows when the requested range has been shown. */
+      const watch = () => {
+        if (videoRecorder.current !== made) return;
+        if (element.ended || (Number.isFinite(end) && element.currentTime >= end)) {
+          stopVideoExport();
+          return;
+        }
+        if (typeof element.requestVideoFrameCallback === "function") {
+          videoFrameKind.current = "rvfc";
+          videoFrame.current = element.requestVideoFrameCallback(watch);
+        } else {
+          videoFrameKind.current = "raf";
+          videoFrame.current = requestAnimationFrame(watch);
+        }
+      };
+      watch();
     } catch {
       videoRecorder.current = null;
       videoStream.current = null;

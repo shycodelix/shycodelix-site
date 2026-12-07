@@ -42,6 +42,7 @@ export default function AvanteArena({ sound }) {
     audio.current = null;
   }, []);
   const engineRef = useRef(null);
+  const engineTicks = useRef(0);
   const aim = useRef({ yaw: 0, pitch: 0, recoil: 0 });
   const duel = useRef(null);
   const [record, setRecord] = useState(() => readRecord("arena"));
@@ -74,6 +75,7 @@ export default function AvanteArena({ sound }) {
       engine.spawnTarget(-5 + index * 5, 1.6, -9 - index * 2, 0.42);
     }
     engineRef.current = engine;
+    engineTicks.current = 0;
     setBackend(engine.backend);
     return engine;
   }, [tier]);
@@ -164,7 +166,7 @@ export default function AvanteArena({ sound }) {
       // Movement: in a duel the feet matter as much as the aim.
       const keys = state.keys || {};
       const right = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
-      engine.advance(dt, { right, fire: false });
+      engineTicks.current += engine.advance(dt, { right, fire: false });
 
       if (mode === "strafe" && now > state.rivalAt) {
         state.rivalAt = now + 1400;
@@ -179,7 +181,6 @@ export default function AvanteArena({ sound }) {
 
       const elapsed = now - state.startedAt;
       if (mode === "flick" && elapsed >= ROUND_MS) finish("Thirty seconds.");
-      const live = engine.state();
       aim.current.recoil *= 0.86;
       if (now - scene.at > 240) {
         scene.at = now;
@@ -197,7 +198,7 @@ export default function AvanteArena({ sound }) {
         rival: Math.round(state.rival),
         left: Math.max(0, ROUND_MS - elapsed),
         ttk: state.ttk.length ? Math.round(state.ttk.reduce((a, b) => a + b, 0) / state.ttk.length) : 0,
-        ticks: live.ticks,
+        ticks: engineTicks.current,
       });
     };
     raf = requestAnimationFrame(frame);

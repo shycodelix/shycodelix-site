@@ -48,6 +48,10 @@ export default function SkullMug({ onBack }) {
   }, []);
 
   const line = LINES[at];
+  // Declared before the effect that depends on it: a dependency array is read
+  // during render, so a const declared under the effect is a const that is
+  // still in its temporal dead zone when React asks for its value.
+  const full = typed >= (line ? line[1].length : 0);
 
   // One glyph at a time, the way a low-bit voice would read it out: a line that
   // appeared whole is a line that arrived without being said.
@@ -110,8 +114,6 @@ export default function SkullMug({ onBack }) {
     setSeen(nextSeen);
     try { localStorage.setItem(KEY, JSON.stringify({ seen: nextSeen, found: next })); } catch {}
   }, [full, at, found, seen]);
-
-  const full = typed >= (line ? line[1].length : 0);
 
   return (
     <div className="wb sm">

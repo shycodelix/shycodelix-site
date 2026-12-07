@@ -53,7 +53,7 @@ const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[d
 // first-person surface the way `?mode=room` does.
 const START = ROOM
   ? `${URL.replace(/\/$/, "")}/os/?mode=room`
-  : DESK ? (URL.includes("?") ? URL : `${URL}/os/desktop/?win=tools&tool=raster`) : URL;
+  : DESK ? (URL.includes("?") ? URL : `${URL.replace(/\/$/, "")}/os/desktop/?win=tools&tool=raster`) : URL;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -93,17 +93,14 @@ if (OPEN_DETAILS) {
   }
 }
 
-// Lenis owns the reader's scroll position. Wait for its handle, jump each
-// viewport immediately, and verify the browser reached it before measuring.
-if (!DESK && !ROOM) {
-  await page.waitForFunction(() => typeof window.__rdScrollTo === "function", undefined, { timeout: 15000 });
-}
+// The sweep samples static viewport states, not the reader's navigation motion.
+// Set the native scroll position directly so Lenis' animation clock cannot leave
+// the audit between positions while the contrast collector is waiting.
 const scrollToAudit = async (requested) => {
   const target = await page.evaluate((top) => {
     const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
     const destination = Math.max(0, Math.min(max, top));
-    if (typeof window.__rdScrollTo === "function") window.__rdScrollTo(destination, { immediate: true, force: true });
-    else window.scrollTo({ top: destination, left: 0, behavior: "instant" });
+    window.scrollTo({ top: destination, left: 0, behavior: "instant" });
     return destination;
   }, requested);
   await page.waitForFunction((top) => Math.abs(window.scrollY - top) < 2, target, { timeout: 5000 });
@@ -223,7 +220,7 @@ const collect = (selector) =>
       });
     }
     return { rows, overMedia, animated };
-  });
+  }, selector);
 
 const srgb = (c) => {
   c /= 255;
@@ -249,6 +246,33 @@ const failures = [];
 // first dozen are named inline.
 let hoverQuiet = 0;
 
+// A surface switch replays the page's own reveal, so the sweep that starts on
+// the fixed 600ms wait measures the old ground under the new ink — six hero
+// lines read 1.5:1 in light, at 0.91 opacity, and nothing was wrong with the
+// page. The wait is for the motion itself: the reveal's finite animations have
+// finished and the hero copy is fully opaque, or the cap passes and the sweep
+// goes ahead on whatever is on screen.
+async function settleReveal(cap = 6000) {
+  await page.evaluate(
+    (limit) =>
+      new Promise((resolve) => {
+        const start = performance.now();
+        const check = () => {
+          const copy = document.querySelector(".rd-hero-copy");
+          const faded = !copy || Number(getComputedStyle(copy).opacity) > 0.99;
+          const running = document.getAnimations().filter((animation) => {
+            const timing = animation.effect?.getComputedTiming?.();
+            return animation.playState === "running" && timing && Number.isFinite(timing.endTime);
+          });
+          if ((faded && !running.length) || performance.now() - start > limit) resolve();
+          else requestAnimationFrame(check);
+        };
+        check();
+      }),
+    cap,
+  );
+}
+
 const SURFACES = ROOM ? ["room"] : DESK ? ["off", "soft", "hard"] : THEMES;
 for (const theme of SURFACES) {
   // The desk's three settings are an attribute on the shell, set here the way
@@ -260,9 +284,36 @@ for (const theme of SURFACES) {
       theme,
     );
   } else if (!ROOM) {
-    await page.locator(`.rd-theme-chip[aria-label="${theme[0].toUpperCase() + theme.slice(1)} reading surface"]`).click({ force: true });
+    // Below 48rem the chip row folds behind the HUD's "Aa" toggle, so the chip
+    // is in the page but has no box for the pointer: Playwright refused it as
+    // "not visible" and the 320px sweep died before measuring anything. The
+    // click is dispatched inside the page instead, where a hidden button still
+    // receives it and the surface changes as it would for a reader.
+    const found = await page.evaluate((aria) => {
+      const chip = document.querySelector(`.rd-theme-chip[aria-label="${aria}"]`);
+      chip?.click();
+      return Boolean(chip);
+    }, `${theme[0].toUpperCase() + theme.slice(1)} reading surface`);
+    if (!found) {
+      console.error(`contrast-audit: the reader has no "${theme}" surface chip.`);
+      process.exit(1);
+    }
   }
   await page.waitForTimeout(600);
+  // A surface that did not switch measures the same theme under another name,
+  // which reads as a pass: the pressed chip is the proof that it did.
+  if (!DESK && !ROOM) {
+    const pressed = await page.evaluate(
+      (aria) => document.querySelector(`.rd-theme-chip[aria-label="${aria}"]`)?.getAttribute("aria-pressed"),
+      `${theme[0].toUpperCase() + theme.slice(1)} reading surface`,
+    );
+    if (pressed !== "true") {
+      console.error(`contrast-audit: the ${theme} surface chip did not switch the page to it.`);
+      process.exit(1);
+    }
+    // The switch replays the reveal: measure the surface, not the fade to it.
+    await settleReveal();
+  }
 
   // Park the pointer so no element is measured mid-:hover.
   await page.mouse.move(2, 2);
@@ -411,9 +462,22 @@ if (total < 2) {
       scrollY,
       height: document.documentElement.scrollHeight,
       candidateCount: candidates.length,
+      rootStyle: {
+        opacity: getComputedStyle(root).opacity,
+        visibility: getComputedStyle(root).visibility,
+        display: getComputedStyle(root).display,
+      },
       sample: candidates.slice(0, 8).map((el) => {
         const box = el.getBoundingClientRect();
         const style = getComputedStyle(el);
+        const opacityChain = [];
+        for (let node = el; node; node = node.parentElement) {
+          const nodeClass = typeof node.className === "string" ? node.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+          opacityChain.push(
+            `${node.tagName.toLowerCase()}${nodeClass ? `.${nodeClass}` : ""}:${getComputedStyle(node).opacity}`,
+          );
+          if (node === root) break;
+        }
         return {
           tag: el.tagName,
           className: typeof el.className === "string" ? el.className : "",
@@ -421,7 +485,10 @@ if (total < 2) {
           display: style.display,
           visibility: style.visibility,
           opacity: style.opacity,
+          color: style.color,
+          backgroundClip: style.backgroundClip,
           box: [box.x, box.y, box.width, box.height],
+          opacityChain,
           hiddenAncestor: Boolean(el.closest("[aria-hidden='true'], [hidden], details:not([open])")),
         };
       }),

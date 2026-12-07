@@ -3,6 +3,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushEscape } from "../escStack";
 import { LOOKS, PRESETS, QUALITIES, TARGET_FPS } from "../../lib/openworld/settings";
 import { GAMES, cm360, edpi, formatCm, formatSens, gameById } from "../../packages/avante-engine/src/sensitivity.js";
+import { WORLD_PRESETS, ZONE_IDS, ZONE_LABELS } from "../../packages/avante-engine/src/procgen.js";
+import { PAINTS, TUNES, applyMods } from "../../packages/avante-engine/src/vehicles.js";
+import { GARAGE, garageById, garageClasses } from "../../lib/openworld/garage";
+import { CONTRACTS, activeContract, heatLabel } from "../../packages/avante-engine/src/contracts.js";
+import { trialClock } from "../../packages/avante-engine/src/gates.js";
+
+/** The car the bay would hand back, so the garage can state real numbers. */
+function tunedOf(status) {
+  const spec = garageById(status?.save?.vehicle || "coupe") || GARAGE[0];
+  return applyMods(spec, {
+    paint: status?.save?.paint,
+    underglow: status?.save?.underglow,
+    tune: status?.save?.tune,
+  });
+}
 
 const PRESET_SENS = ["valorant", "cs2", "roblox", "pubg"];
 
@@ -22,6 +37,7 @@ const PRESET_SENS = ["valorant", "cs2", "roblox", "pubg"];
 
 const TABS = [
   { id: "graphics", label: "Graphics & Low-Poly" },
+  { id: "world", label: "World & Contracts" },
   { id: "controls", label: "Camera & Controls" },
   { id: "audio", label: "Audio & Radio" },
   { id: "engine", label: "Avante Engine" },
@@ -33,6 +49,19 @@ const TRAVEL = [
   { id: "block", label: "Neon city block", note: "under the towers" },
   { id: "ramp", label: "Stunt ramp", note: "the north end" },
 ];
+
+/* The districts are not room corners: each one is a different `zoneAt` ring of
+   the generated city, and travelling there puts the visitor in the car on the
+   first open road of that zone. The id carries the prefix so one `onTravel` can
+   tell a room spot from a district without a second callback. */
+const DISTRICT_NOTES = {
+  downtown: "towers and the strip",
+  beach: "the bayshore run",
+  port: "docks and containers",
+  keys: "the causeways",
+  hills: "the switchbacks",
+};
+const DISTRICTS = ZONE_IDS.map((id) => ({ id, label: ZONE_LABELS[id], note: DISTRICT_NOTES[id] || "a drive out" }));
 
 function Row({ label, hint, children }) {
   return (
@@ -68,10 +97,13 @@ export default function PauseMenu({
   status,
   onChange,
   onReset,
+  onRestartTrial,
   onResume,
   onTravel,
   onLeave,
   onPhoto,
+  onSave,
+  onResetSave,
 }) {
   const shell = useRef(null);
   const returnTo = useRef(null);
@@ -140,6 +172,7 @@ export default function PauseMenu({
   ), [settings]);
 
   if (!open) return null;
+  const trialRun = status.save?.trials?.[status.save?.seed] || null;
 
   const time = status.time || "--:--";
   const stars = Math.max(0, Math.min(5, Math.round((status.hype || 0) / 20)));
@@ -180,6 +213,20 @@ export default function PauseMenu({
               </ul>
             </section>
 
+            <section className="ow-pause-panel" aria-labelledby="ow-districts">
+              <h3 id="ow-districts">Districts</h3>
+              <ul className="ow-travel">
+                {DISTRICTS.map((place) => (
+                  <li key={place.id}>
+                    <button type="button" onClick={() => onTravel(`district:${place.id}`)}>
+                      <b>{place.label}</b>
+                      <em>{place.note} · puts you in the car</em>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
             <section className="ow-pause-panel" aria-labelledby="ow-status">
               <h3 id="ow-status">World status</h3>
               <dl className="ow-status">
@@ -193,6 +240,10 @@ export default function PauseMenu({
                 <div><dt>Look</dt><dd>{settings.look === "psx" ? "PSX low-poly" : "Modern"}</dd></div>
                 <div><dt>Engine</dt><dd>{status.backend} · {status.tier}</dd></div>
                 <div><dt>Frame</dt><dd>{status.fps} fps</dd></div>
+                <div><dt>Cash</dt><dd>${(status.cash || 0).toLocaleString("en-US")}</dd></div>
+                <div><dt>Rep</dt><dd>{status.rep}</dd></div>
+                <div><dt>Heat</dt><dd>{heatLabel(status.heat)}</dd></div>
+                <div><dt>Seed</dt><dd>{status.seed}</dd></div>
               </dl>
             </section>
           </div>
@@ -278,6 +329,145 @@ export default function PauseMenu({
                       onChange={(event) => onChange({ frameCap: Number(event.target.value) })}
                     />
                   </Row>
+                </>
+              )}
+
+              {tab === "world" && (
+                <>
+                  <Row label="World seed" hint="Every seed is the same city every time: the skyline, the palms and the contracts are a pure function of it.">
+                    <select
+                      value={WORLD_PRESETS[status.save?.seed] ? status.save.seed : "custom"}
+                      onChange={(event) => {
+                        if (event.target.value === "custom") return;
+                        onSave?.({ seed: event.target.value });
+                      }}
+                    >
+                      {Object.values(WORLD_PRESETS).map((preset) => (
+                        <option key={preset.id} value={preset.id}>{preset.label}</option>
+                      ))}
+                      <option value="custom">Custom seed…</option>
+                    </select>
+                  </Row>
+                  <Row label="Custom seed" hint="Any word or number becomes a stable district.">
+                    <input
+                      type="text"
+                      value={status.save?.seed || ""}
+                      spellCheck="false"
+                      autoComplete="off"
+                      onChange={(event) => onSave?.({ seed: event.target.value })}
+                    />
+                  </Row>
+                  <dl className="ow-status ow-status-inline">
+                    <div><dt>Seed</dt><dd>{status.seed}</dd></div>
+                    <div><dt>Chunks</dt><dd>{status.world?.chunks} · {status.world?.blocks} blocks</dd></div>
+                    <div><dt>Foliage</dt><dd>{status.world?.palms} palms</dd></div>
+                    <div><dt>Life</dt><dd>{status.world?.traffic} cars · {status.world?.peds} peds</dd></div>
+                    <div><dt>Zones</dt><dd>{status.world?.zones?.length} active</dd></div>
+                  </dl>
+
+                  <Row label="Garage" hint="The district's five, plus the Asakura 6 reference class: handling recompiled from spec sheets, not ported.">
+                    <select
+                      value={status.save?.vehicle || "coupe"}
+                      onChange={(event) => {
+                        const vehicle = event.target.value;
+                        const owned = [...new Set([...(status.save?.owned || []), vehicle])];
+                        onSave?.({ vehicle, owned });
+                      }}
+                    >
+                      {garageClasses().map((group) => (
+                        <optgroup key={group.id} label={group.label}>
+                          {group.cars.map((vehicle) => (
+                            <option key={vehicle.id} value={vehicle.id}>{vehicle.label}</option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </Row>
+                  {/* The reference class is only honest if the menu says where
+                      the numbers came from, on the car that is selected. */}
+                  {garageById(status.save?.vehicle)?.reference ? (
+                    <p className="ow-note">{garageById(status.save.vehicle).blurb}</p>
+                  ) : null}
+                  <Row label="Paint" hint="A respray is free at the bay; the bay is where you lose a chase too.">
+                    <select
+                      value={status.save?.paint || "factory"}
+                      onChange={(event) => onSave?.({ paint: event.target.value === "factory" ? null : event.target.value })}
+                    >
+                      <option value="factory">Factory</option>
+                      {PAINTS.map((paint) => (
+                        <option key={paint} value={paint}>{paint}</option>
+                      ))}
+                    </select>
+                  </Row>
+                  <Row label="Tune" hint="Grip trades drift for cornering; drift trades both for the slide.">
+                    <select value={status.save?.tune || "street"} onChange={(event) => onSave?.({ tune: event.target.value })}>
+                      {Object.values(TUNES).map((tune) => (
+                        <option key={tune.id} value={tune.id}>{tune.label}</option>
+                      ))}
+                    </select>
+                  </Row>
+
+                  <h3 className="ow-subhead">Heat</h3>
+                  <p className="ow-note">
+                    <span aria-hidden="true">{heatLabel(status.heat)}</span> {Math.round((status.heat || 0) * 10) / 10} stars · speed, drift and air raise it; a slow minute or a mod bay clears it.
+                  </p>
+
+                  <h3 className="ow-subhead">Street contracts</h3>
+                  <ul className="ow-contracts" role="list" aria-label="Street contracts">
+                    {[...CONTRACTS].sort((a, b) => {
+                      const done = status.save?.contracts?.done || [];
+                      return Number(done.includes(a.id)) - Number(done.includes(b.id));
+                    }).map((contract) => {
+                      const active = activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).id === contract.id;
+                      const done = (status.save?.contracts?.done || []).includes(contract.id);
+                      const progress = active ? Math.round(status.contractProgress || 0) : done ? contract.target : 0;
+                      return (
+                        <li key={contract.id} aria-current={active ? "step" : undefined} data-done={done ? "true" : undefined}>
+                          <b>{contract.label}</b>
+                          <i className="ow-contract-state">{done ? "cleared" : active ? "active" : "locked"}</i>
+                          <span>{progress}/{contract.target} {contract.unit} · ${contract.reward} · +{contract.rep} rep</span>
+                          <em>{contract.blurb}</em>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="ow-note" aria-live="polite">
+                    {activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).label}:{" "}
+                    {Math.round(status.contractProgress || 0)}/
+                    {activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).target}{" "}
+                    {activeContract(status.save?.contracts || { index: 0, progress: 0, done: [] }).unit}
+                  </p>
+
+                  <dl className="ow-status ow-status-inline">
+                    <div><dt>Cash</dt><dd>${(status.cash || 0).toLocaleString("en-US")}</dd></div>
+                    <div><dt>Rep</dt><dd>{status.rep}</dd></div>
+                    <div><dt>Contracts cleared</dt><dd>{status.save?.contracts?.done?.length || 0}/{CONTRACTS.length}</dd></div>
+                    <div><dt>Garage</dt><dd>{(status.save?.owned || []).length} · {tunedOf(status).label}</dd></div>
+                    <div>
+                      <dt>Tuned</dt>
+                      <dd>
+                        {tunedOf(status).top} km/h · grip {tunedOf(status).grip} · drift {tunedOf(status).drift}
+                      </dd>
+                    </div>
+                  </dl>
+                  <h3 className="ow-subhead">Time trial</h3>
+                  <p className="ow-note">
+                    {trialRun?.best
+                      ? `Best on ${status.save?.seed}: ${trialClock(trialRun.best)}${trialRun.runs ? ` · ${trialRun.runs} run${trialRun.runs === 1 ? "" : "s"}` : ""}.`
+                      : `No finished run on ${status.save?.seed} yet — the boulevard hoops are amber until you clear them.`}
+                  </p>
+                  {trialRun?.times?.length ? (
+                    <ol className="ow-trials" aria-label="Recent times on this seed">
+                      {trialRun.times.map((time, index) => (
+                        <li key={`${time}-${index}`}>{trialClock(time)}</li>
+                      ))}
+                    </ol>
+                  ) : null}
+                  <p className="ow-note">A run survives a reload: the hoops you cleared and the clock you were holding are saved per seed.</p>
+                  <button type="button" className="ow-btn" onClick={onRestartTrial}>Restart the time trial</button>
+
+                  <button type="button" className="ow-btn ow-reset" onClick={onResetSave}>Reset the save</button>
+                  <p className="ow-note">The save holds cash, rep, heat, the seed, the garage, the contracts and one time-trial record per seed. Settings are separate and reset from the Engine tab.</p>
                 </>
               )}
 

@@ -36,7 +36,15 @@ export default function ReaderSectionScrub({ target }) {
     const root = readerRoot();
 
     const ctx = gsap.context(() => {
-      const blocks = el.querySelectorAll(":scope > :not(h2):not(.rd-frames-head):not(.rd-frames-strip)");
+      // Never lift a pin's spacer: ScrollTrigger pins with position: fixed, and a
+      // transform on any ancestor (the spacer is the strip's parent) makes that
+      // fixed box resolve against the spacer instead of the viewport. The strip
+      // then scrolls away while the spacer keeps the gap, which is what the
+      // frames strip used to do. The spacer exists by now because the strip's
+      // own effect runs before this one.
+      const blocks = el.querySelectorAll(
+        ":scope > :not(h2):not(.rd-frames-head):not(.rd-frames-strip):not(.pin-spacer)"
+      );
       // Only framed media. Both selectors have clipping parents, so scaling
       // reads as a crop instead of spilling over neighbouring content.
       const media = el.querySelectorAll(".pimg img, .cs-index-image img");

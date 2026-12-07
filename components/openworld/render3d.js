@@ -17,16 +17,25 @@
    2D canvas. A missing GPU is a quality downgrade, not a blank screen.
    --------------------------------------------------------------------------- */
 
+import { createDistrictKit } from "./district3d";
+import { generateAround, worldSeed } from "../../packages/avante-engine/src/procgen.js";
+import { parseStreamRadius, ringFor, shouldStream } from "./stream";
+import { GATES } from "../../packages/avante-engine/src/gates.js";
+
 const CELL = 1;
 const WALL_HEIGHT = 2.6;
 const TOWER_HEIGHT = 6.4;
 
-/* The same four light states the 2D pipeline uses, in 3D terms. */
+/* The same four light states the 2D pipeline uses, in 3D terms — plus the three
+   numbers that make a street read as a place rather than a lighting test: the
+   `haze` the hemisphere sky takes on, the `bounce` warm light the ground throws
+   back up (the golden-hour trick), and `wet`, how much of the world the asphalt
+   is willing to give back. */
 const SKY = {
-  DAWN: { top: "#1a2b46", mid: "#5a6a86", low: "#d8a274", fog: "#7c8298", sun: "#ffd2a0", density: 0.028, sunY: 0.18, sunI: 1.5, amb: 0.5 },
-  DAY: { top: "#1f4f82", mid: "#6ea3cd", low: "#dbeaf5", fog: "#a9c6da", sun: "#fff6e0", density: 0.018, sunY: 0.75, sunI: 2.1, amb: 0.8 },
-  DUSK: { top: "#2a1730", mid: "#9b4652", low: "#ffab63", fog: "#8c5a54", density: 0.026, sunY: 0.14, sun: "#ff8f45", sunI: 1.7, amb: 0.45 },
-  NIGHT: { top: "#04060e", mid: "#0a1224", low: "#1b2b4a", fog: "#0b1322", density: 0.034, sunY: 0.35, sun: "#9fc0ff", sunI: 0.35, amb: 0.22 },
+  DAWN: { top: "#1a2b46", mid: "#5a6a86", low: "#d8a274", fog: "#7c8298", haze: "#c9a281", bounce: "#ffb27a", sun: "#ffd2a0", density: 0.028, sunY: 0.18, sunI: 1.5, amb: 0.5, exposure: 1.08, wet: 0.45 },
+  DAY: { top: "#1f4f82", mid: "#6ea3cd", low: "#dbeaf5", fog: "#a9c6da", haze: "#cfe4f2", bounce: "#9fc6e8", sun: "#fff6e0", density: 0.018, sunY: 0.75, sunI: 2.1, amb: 0.8, exposure: 1.02, wet: 0.16 },
+  DUSK: { top: "#2a1730", mid: "#9b4652", low: "#ffab63", fog: "#8c5a54", haze: "#ff9a5a", bounce: "#ff8a4a", sun: "#ff8f45", density: 0.026, sunY: 0.14, sunI: 1.7, amb: 0.45, exposure: 1.14, wet: 0.58 },
+  NIGHT: { top: "#04060e", mid: "#0a1224", low: "#1b2b4a", fog: "#0b1322", haze: "#173055", bounce: "#2b4a8c", sun: "#9fc0ff", density: 0.034, sunY: 0.35, sunI: 0.35, amb: 0.22, exposure: 1.25, wet: 0.72 },
 };
 
 function skyMaterial(THREE, uniforms) {
@@ -126,6 +135,43 @@ function facadeTexture(THREE, { base = "#0d1522", lit = "#f2c777", cool = "#7fd8
   return texture;
 }
 
+/**
+ * A soft radial falloff. This is the cheapest bloom there is: one additive
+ * camera-facing sprite per light, against a second render target and a blur
+ * pass the district does not have the budget for on a phone.
+ */
+function glowTexture(THREE) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, "rgba(255,255,255,1)");
+  gradient.addColorStop(0.35, "rgba(255,255,255,0.42)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** White in the middle, dim at the corners: multiplied over the frame, it is a
+ *  vignette without a post-process pass. */
+function vignetteTexture(THREE) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 92);
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.62, "#efeff3");
+  gradient.addColorStop(1, "#7a7d88");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(canvas);
+}
+
 /** A small emissive terminal screen, so props glow instead of being flat. */
 function screenTexture(THREE, { title = "SHYCODELIX", accent = "#7cf0c0" } = {}) {
   const canvas = document.createElement("canvas");
@@ -156,7 +202,7 @@ function screenTexture(THREE, { title = "SHYCODELIX", accent = "#7cf0c0" } = {})
  * available — the caller then keeps the 2D canvas, which is exactly what the
  * low-poly mode draws anyway.
  */
-export async function createRenderer(canvas, { props = [], map = [] } = {}) {
+export async function createRenderer(canvas, { props = [], map = [], seed = "bayshore" } = {}) {
   let THREE;
   try {
     THREE = await import("three");
@@ -235,6 +281,92 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
   const neonB = new THREE.PointLight(0x38e1ff, 0, 12, 1.5);
   neonB.position.set(12.2, 2, 9.2);
   scene.add(neonA, neonB);
+
+  /* ---------- wet asphalt ----------
+     What makes a night street read as a place is not more lights: it is what the
+     road does with the ones already there. Two pieces carry it — the asphalt's
+     own specular response, which `applyMood` sets from the wetness of the hour,
+     and a pool of stretched additive quads under each source. The pools are one
+     instanced draw, so the effect costs a matrix set once and nothing per frame. */
+  // Positioned against the lane the visitor actually walks and drives, and long
+  // side is along the lane: a reflection on asphalt is a streak toward the
+  // light, and a square patch reads as a decal instead.
+  const POOLS = [
+    { x: 3.5, z: 9.5, color: 0xff7a1a, w: 1.5, d: 4.2 },
+    { x: 12.2, z: 9.5, color: 0x38e1ff, w: 1.5, d: 4.2 },
+    { x: 4.6, z: 9.6, color: 0xffb347, w: 2.2, d: 2.6 },
+    { x: 10.2, z: 9.6, color: 0xffb347, w: 2.2, d: 2.6 },
+    { x: 14.0, z: 9.6, color: 0xffb347, w: 1.8, d: 2.2 },
+    { x: 7.4, z: 10.6, color: 0xfff3c4, w: 1.2, d: 3.2 },
+    { x: 9.2, z: 8.8, color: 0xff4a6b, w: 1.1, d: 2.8 },
+    { x: 1.9, z: 8.6, color: 0xffd76a, w: 1.0, d: 2.6 },
+    { x: 6.0, z: 11.4, color: 0x38e1ff, w: 0.9, d: 2.2 },
+    { x: 11.4, z: 10.8, color: 0xc48bff, w: 0.9, d: 2.2 },
+  ];
+  // A wet street reflects the sign above it more than it reflects the sky, so
+  // the streaks are additive and bright rather than a dark puddle texture.
+  const POOL_BASE_OPACITY = 0.12;
+  const POOL_WET_OPACITY = 0.62;
+  const poolGeometry = new THREE.PlaneGeometry(1, 1);
+  const poolMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const pools = new THREE.InstancedMesh(poolGeometry, poolMaterial, POOLS.length);
+  pools.frustumCulled = false;
+  {
+    const dummy = new THREE.Object3D();
+    const tint = new THREE.Color();
+    POOLS.forEach((spot, index) => {
+      dummy.position.set(spot.x, 0.012, spot.z);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.scale.set(spot.w, spot.d, 1);
+      dummy.updateMatrix();
+      pools.setMatrixAt(index, dummy.matrix);
+      pools.setColorAt(index, tint.set(spot.color));
+    });
+    pools.instanceMatrix.needsUpdate = true;
+    if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
+  }
+  scene.add(pools);
+
+  /* Sign glow: the halo the fog and the exposure cannot fake on their own. */
+  const glows = new THREE.Group();
+  const glowMap = glowTexture(THREE);
+  for (const [x, z, color, size] of [[3.5, 9.2, 0xff7a1a, 3.6], [12.2, 9.2, 0x38e1ff, 3.4], [8, 12.4, 0xffd7a0, 2.4]]) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    sprite.position.set(x, 2.1, z);
+    sprite.scale.setScalar(size);
+    glows.add(sprite);
+  }
+  scene.add(glows);
+
+  /* The car's own light on the road: headlights ahead, tail lamps behind. They
+     only exist on a wet street, which is what tells a visitor it is wet without
+     a splash effect anywhere in the frame. */
+  const carWet = new THREE.Group();
+  const beamGeometry = new THREE.PlaneGeometry(2.6, 1.4);
+  const tailGeometry = new THREE.PlaneGeometry(1.2, 0.9);
+  const beam = new THREE.Mesh(beamGeometry, new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  beam.rotation.x = -Math.PI / 2;
+  beam.position.set(2.4, 0.014, 0);
+  const tailStreak = new THREE.Mesh(tailGeometry, new THREE.MeshBasicMaterial({ color: 0xff3344, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  tailStreak.rotation.x = -Math.PI / 2;
+  tailStreak.position.set(-1.4, 0.014, 0);
+  carWet.add(beam, tailStreak);
+  carWet.visible = false;
+  scene.add(carWet);
+
+  /* Vignette: a plane on the lens that multiplies the frame. It is sized from
+     the lens in `render`, because a vignette that does not follow the fov is a
+     grey band at the edge of a wide shot. */
+  const vignetteGeometry = new THREE.PlaneGeometry(1, 1);
+  // `premultipliedAlpha` is not optional here: three's multiply blend assumes
+  // premultiplied colour and warns on every draw without it.
+  const vignetteMaterial = new THREE.MeshBasicMaterial({ map: vignetteTexture(THREE), transparent: true, premultipliedAlpha: true, blending: THREE.MultiplyBlending, depthTest: false, depthWrite: false, fog: false });
+  const vignette = new THREE.Mesh(vignetteGeometry, vignetteMaterial);
+  vignette.position.set(0, 0, -0.6);
+  vignette.frustumCulled = false;
+  vignette.renderOrder = 999;
+  camera.add(vignette);
+  scene.add(camera);
 
   /* ---------- materials ---------- */
   const interiorWall = new THREE.MeshStandardMaterial({ map: panelTexture(THREE), color: 0xd8c6a8, roughness: 0.82, metalness: 0.04 });
@@ -384,7 +516,7 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
         break;
       case "arcade":
         add(box, new THREE.MeshStandardMaterial({ color: 0x1b2233, roughness: 0.6, metalness: 0.3 }), [0, 0.6, 0], [0.55, 1.2, 0.45]);
-        add(new THREE.PlaneGeometry(0.42, 0.34), screenFor("WMMTD", "#38e1ff"), [0, 0.86, 0.23]);
+        add(new THREE.PlaneGeometry(0.42, 0.34), screenFor("WANGAN", "#38e1ff"), [0, 0.86, 0.23]);
         add(box, neonMat(0xff7a1a), [0, 1.16, 0.23], [0.5, 0.03, 0.02]);
         break;
       case "arena":
@@ -393,7 +525,14 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
         add(new THREE.PlaneGeometry(0.9, 0.8), screenFor(id === "arena" ? "AVANTE ARENA" : "LANE CLASH", id === "arena" ? "#ff7a1a" : "#c48bff"), [0, 0.45, 0.065]);
         break;
       case "coupe":
-        add(box, new THREE.MeshPhysicalMaterial({ color: 0x2b3448, roughness: 0.25, metalness: 0.7, clearcoat: 1, clearcoatRoughness: 0.08 }), [0, 0.26, 0], [1.9, 0.24, 0.82]);
+        const bodyMaterial = new THREE.MeshPhysicalMaterial({ color: 0x2b3448, roughness: 0.25, metalness: 0.7, clearcoat: 1, clearcoatRoughness: 0.08 });
+        bodyMaterial.userData.body = true;
+        add(box, bodyMaterial, [0, 0.26, 0], [1.9, 0.24, 0.82]);
+        const underglow = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.0), new THREE.MeshBasicMaterial({ color: 0x38e1ff, transparent: true, opacity: 0.5 }));
+        underglow.rotation.x = -Math.PI / 2;
+        underglow.position.y = 0.02;
+        group.add(underglow);
+        group.userData.underglow = underglow;
         add(box, new THREE.MeshPhysicalMaterial({ color: 0x0d1220, roughness: 0.1, metalness: 0.4, clearcoat: 1 }), [-0.1, 0.42, 0], [0.9, 0.2, 0.7]);
         for (const [wx, wz] of [[-0.62, 0.42], [0.62, 0.42], [-0.62, -0.42], [0.62, -0.42]]) {
           const wheel = add(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 14), dark, [wx, 0.16, wz]);
@@ -410,7 +549,7 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
         break;
       case "sign":
         add(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), metal, [0, 0.8, 0]);
-        add(new THREE.PlaneGeometry(0.9, 0.5), screenFor("WMMTD_XYZ", "#ffd76a"), [0, 1.55, 0.03]);
+        add(new THREE.PlaneGeometry(0.9, 0.5), screenFor("WANGAN.EXE", "#ffd76a"), [0, 1.55, 0.03]);
         break;
       case "kiosk":
         add(box, wood, [0, 0.5, 0], [1.0, 1.0, 0.7]);
@@ -453,12 +592,27 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
         add(box, neonMat(0xffb347), [0, 0.46, -0.62], [1.4, 0.03, 0.05]);
         break;
       }
-      default:
+      default: {
+        // Anything the engine's asset registry knows is built by the district
+        // kit; only an id neither knows becomes a crate (and the tests forbid
+        // that from happening silently).
+        const built = kit.asset(id);
+        if (built) {
+          group.add(built);
+          break;
+        }
         add(box, dark, [0, 0.3, 0], [0.5, 0.6, 0.5]);
         add(box, neonMat(0x9fb0c8), [0, 0.62, 0.26], [0.3, 0.02, 0.01]);
+      }
     }
     return group;
   }
+
+  /* ---------- the district outside the room ---------- */
+  // Built before the prop loop: `buildProp` falls back to `kit.asset` for every
+  // registry id it does not handcraft, and a `const` reached before its own
+  // declaration is a temporal dead zone — the room threw on boot.
+  const kit = createDistrictKit(THREE);
 
   for (const prop of props) {
     if (!prop || !prop.id) continue;
@@ -466,6 +620,128 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
     mesh.position.set(prop.x, 0, prop.y);
     scene.add(mesh);
     propMeshes.set(prop.id, mesh);
+  }
+
+  let seedValue = worldSeed(seed);
+  let chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
+  let ambientTraffic = kit.traffic(chunkCenter);
+  scene.add(ambientTraffic);
+  let ambientPeds = kit.pedestrians(chunkCenter);
+  scene.add(ambientTraffic, ambientPeds);
+
+  /* ---------- the streamed skyline ---------- */
+  // The district is not a diorama: the ring of towers is what `generateNear`
+  // says is within reach of wherever the visitor actually is, rebuilt only when
+  // they travel far enough for a new chunk to matter. Rebuilding costs one
+  // chunk query and a few instanced matrices, which is cheap enough to do on
+  // the frame it happens rather than deferring it.
+  let streamAt = { x: 0, z: 0 };
+  let skyline = null;
+  // `?stream=28` shrinks the ring for a frame-budget review; the default is
+  // the shipped radius, and the override is clamped before it reaches a query.
+  const streamRadius = parseStreamRadius(typeof window === "undefined" ? "" : window.location.search);
+
+  function stream(x, z, force = false) {
+    if (!force && !shouldStream(streamAt, x, z)) return;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    streamAt = { x, z };
+    const next = kit.skyline(ringFor(seedValue, x, z, streamRadius), { center: { x, z }, seed: seedValue });
+    if (skyline) {
+      scene.remove(skyline);
+      skyline.userData.dispose?.();
+    }
+    skyline = next;
+    scene.add(skyline);
+  }
+
+  stream(0, 0, true);
+
+  /* ---------- the boulevard hoops ---------- */
+  // The geometry of the time-trial contract, drawn where the sim checks it. A
+  // hoop is a torus standing across the lane: the car passes through it, so it
+  // has no collider and no wall.
+  // The hoop's radius is the gate's radius: what is drawn is what is checked.
+  // All three are one instanced pass with a per-instance colour, so a cleared
+  // hoop costs a colour write rather than a material swap and a draw.
+  const gateGeometry = new THREE.TorusGeometry(GATES[0].r, 0.07, 8, 28);
+  const gateMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+  const gateMesh = new THREE.InstancedMesh(gateGeometry, gateMaterial, GATES.length);
+  gateMesh.frustumCulled = false;
+  const GATE_OFF = new THREE.Color(0xffb347);
+  const GATE_ON = new THREE.Color(0x7cf0c0);
+  const gateDummy = new THREE.Object3D();
+  let gateDone = new Set();
+  let gateKey = "";
+
+  function paintGates(done) {
+    GATES.forEach((gate, index) => {
+      const on = done.has(gate.id);
+      gateDummy.position.set(gate.x, 1.5, gate.z);
+      gateDummy.rotation.set(0, Math.PI / 2, 0);
+      gateDummy.scale.setScalar(on ? 1.08 : 1);
+      gateDummy.updateMatrix();
+      gateMesh.setMatrixAt(index, gateDummy.matrix);
+      gateMesh.setColorAt(index, on ? GATE_ON : GATE_OFF);
+    });
+    gateMesh.instanceMatrix.needsUpdate = true;
+    if (gateMesh.instanceColor) gateMesh.instanceColor.needsUpdate = true;
+  }
+
+  paintGates(gateDone);
+  scene.add(gateMesh);
+
+  /** Light the hoops the visitor has already passed. */
+  function setGates(cleared = []) {
+    const list = Array.isArray(cleared) ? cleared : [];
+    // The sim calls this once per cleared gate; a repeated call with the same
+    // list must not rewrite three matrices and three colours.
+    const key = [...list].sort().join(",");
+    if (key === gateKey) return;
+    gateKey = key;
+    const done = new Set(list);
+    // Only a hoop that just turned is worth a puff: a reload restoring three
+    // cleared hoops should not kick up dust in an empty street.
+    const fresh = GATES.filter((gate) => done.has(gate.id) && !gateDone.has(gate.id));
+    gateDone = done;
+    paintGates(done);
+    if (fresh.length) puffAt(fresh[0].x, fresh[0].z);
+  }
+
+  /* ---------- the dust a cleared hoop kicks up ---------- */
+  const puffCount = 16;
+  const puffPositions = new Float32Array(puffCount * 3);
+  const puffGeometry = new THREE.BufferGeometry();
+  puffGeometry.setAttribute("position", new THREE.BufferAttribute(puffPositions, 3));
+  const puffMaterial = new THREE.PointsMaterial({ color: 0xd9e2f0, size: 0.11, transparent: true, opacity: 0, depthWrite: false });
+  const puff = new THREE.Points(puffGeometry, puffMaterial);
+  puff.visible = false;
+  scene.add(puff);
+  const puffSeed = Array.from({ length: puffCount }, () => [Math.random() - 0.5, Math.random(), Math.random() - 0.5]);
+  let puffLife = 0;
+  let puffAtX = 0;
+  let puffAtZ = 0;
+
+  function puffAt(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    puffAtX = x;
+    puffAtZ = z;
+    puffLife = 1;
+    puff.visible = true;
+    tickPuff(0);
+  }
+
+  function tickPuff(dt) {
+    if (!puff.visible) return;
+    puffLife = Math.max(0, puffLife - dt * 1.5);
+    const spread = (1 - puffLife) * 1.5 + 0.05;
+    for (let index = 0; index < puffCount; index += 1) {
+      puffPositions[index * 3] = puffAtX + puffSeed[index][0] * spread;
+      puffPositions[index * 3 + 1] = 0.08 + puffSeed[index][1] * spread * 0.7;
+      puffPositions[index * 3 + 2] = puffAtZ + puffSeed[index][2] * spread;
+    }
+    puffGeometry.getAttribute("position").needsUpdate = true;
+    puffMaterial.opacity = puffLife * 0.75;
+    if (puffLife === 0) puff.visible = false;
   }
 
   /* ---------- rain ---------- */
@@ -486,15 +762,39 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
   /* ---------- per-frame ---------- */
   let phase = "";
   let rainOn = null;
+  /** 0 is a dry street, 1 is a street reflecting the sign above it. */
+  let wetness = 0;
 
-  function applyPhase(nextPhase, state) {
+  const clamp01 = (value) => Math.min(1, Math.max(0, value));
+  const lerp = (from, to, t) => from + (to - from) * t;
+
+  /**
+   * How wet the asphalt is. Rain dominates; the hour sets the base, because a
+   * humid night holds a sheen a dry noon does not. The potato tier still gets
+   * gloss, just less of it — a dry street is the look the frame budget is
+   * allowed to fall back to.
+   */
+  function wetFor(palette, state) {
+    const base = state.rain ? 1 : (palette?.wet ?? 0.2) * 0.55;
+    return clamp01(base) * (state.quality === "potato" ? 0.55 : 1);
+  }
+
+  /**
+   * Everything a change of hour, weather or toggle changes about the light. One
+   * function on purpose: the sky, the fog, the bounce, the asphalt and the two
+   * effects toggles all have to agree, and a second entry point is how they stop
+   * agreeing.
+   */
+  function applyMood(nextPhase, state, wet) {
     const palette = SKY[nextPhase] || SKY.NIGHT;
     skyUniforms.uTop.value.set(palette.top);
     skyUniforms.uMid.value.set(palette.mid);
     skyUniforms.uLow.value.set(palette.low);
     skyUniforms.uSun.value.set(palette.sun);
     scene.fog.color.set(palette.fog);
-    scene.fog.density = palette.density;
+    // The fog toggle is a 3D setting too: off is a thinner haze, not an absent
+    // world, because a horizon with no atmosphere is a horizon with no distance.
+    scene.fog.density = palette.density * (state.fog === false ? 0.32 : 1);
     const angle = nextPhase === "DAY" ? 0.9 : nextPhase === "DAWN" ? 2.3 : nextPhase === "DUSK" ? 3.9 : 5.2;
     const dir = new THREE.Vector3(Math.cos(angle), palette.sunY, Math.sin(angle)).normalize();
     skyUniforms.uSunDir.value.copy(dir);
@@ -504,12 +804,71 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
     key.position.copy(dir).multiplyScalar(18).add(new THREE.Vector3(8, 0, 6));
     key.intensity = palette.sunI;
     key.color.set(palette.sun);
+    // The warm bounce is the golden-hour trick: a lit hemisphere floor lifts
+    // every underside in frame, which is what makes late light read as light
+    // bouncing around the street rather than as an orange filter on the lens.
+    hemi.color.set(palette.haze || palette.mid);
+    hemi.groundColor.set(palette.bounce || palette.low);
     hemi.intensity = palette.amb;
     neonA.intensity = nextPhase === "NIGHT" ? 18 : nextPhase === "DUSK" ? 12 : 3;
     neonB.intensity = nextPhase === "NIGHT" ? 16 : nextPhase === "DUSK" ? 10 : 2;
     warmFill.intensity = nextPhase === "NIGHT" || nextPhase === "DUSK" ? 9 : 4;
-    renderer.toneMappingExposure = nextPhase === "NIGHT" ? 1.25 : 1.05;
+    renderer.toneMappingExposure = palette.exposure ?? (nextPhase === "NIGHT" ? 1.25 : 1.05);
+    wetness = wet;
+    // Asphalt is a different material wet: rough when dry, close to a mirror
+    // when wet, with a clearcoat that gives the sky and the signs back.
+    streetFloor.roughness = lerp(0.44, 0.055, wet);
+    streetFloor.clearcoatRoughness = lerp(0.18, 0.03, wet);
+    streetFloor.metalness = lerp(0.06, 0.3, wet);
+    // Two toggles, two effects: each one is a frame-budget decision, not a mood.
+    pools.visible = state.reflections !== false;
+    poolMaterial.opacity = POOL_BASE_OPACITY + wet * POOL_WET_OPACITY;
+    glows.visible = state.bloom !== false;
+    vignette.visible = state.bloom !== false;
     phase = nextPhase;
+  }
+
+  /** Everything the mood depends on, so a toggle restyles the next frame. */
+  function moodKeyFor(nextPhase, state) {
+    return `${nextPhase}:${state.rain ? 1 : 0}:${state.fog === false ? 0 : 1}:${state.reflections === false ? 0 : 1}:${state.bloom === false ? 0 : 1}:${state.quality || ""}`;
+  }
+
+  let moodKey = "";
+
+  /** A new seed rebuilds the skyline and the ambient street, in place. */
+  function setWorld(nextSeed) {
+    seedValue = worldSeed(nextSeed);
+    chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
+    // The street is pooled, not rebuilt: same cars and walkers, new seed's
+    // speeds and shirts. Disposing them would drop a frame and re-upload every
+    // geometry for a change the visitor should read as the city changing.
+    kit.retune(ambientTraffic, chunkCenter);
+    kit.retune(ambientPeds, chunkCenter);
+    // Same place, new city: the ring is rebuilt from the last streamed point so
+    // a seed change does not teleport the visitor back to the origin.
+    stream(streamAt.x, streamAt.z, true);
+  }
+
+  // Seconds of underglow pulse left after a respray, so the purchase reads in
+  // the world instead of only in the wallet.
+  let glowPulse = 0;
+
+  /** A respray or a different body: the coupe is the only car with a body tag. */
+  function setVehicle(look) {
+    const coupe = propMeshes.get("coupe");
+    if (!coupe || !look) return;
+    coupe.traverse((object) => {
+      if (object.isMesh && object.material?.userData?.body && look.color) {
+        object.material.color.set(look.color);
+      }
+    });
+    if (coupe.userData.underglow && look.underglow) {
+      coupe.userData.underglow.material.color.set(look.underglow);
+      glowPulse = 1.2;
+    }
+    if (Number.isFinite(look.scale) && look.scale > 0) {
+      coupe.scale.set(look.scale, 1, look.scale);
+    }
   }
 
   let lastSize = initial;
@@ -530,6 +889,32 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
 
   function render(state, dt) {
     if (!state) return;
+    // The street moves: traffic slides along the lane and pedestrians walk the
+    // promenade. Cheap, but an empty street reads as a diorama.
+    const step = Math.min(dt, 0.08);
+    // A blinker is the cheapest way to make traffic read as traffic: one lamp
+    // blinking at the lane's edge says the car is going somewhere on purpose.
+    const blinkOn = Math.floor(performance.now() / 460) % 2 === 0;
+    for (const car of ambientTraffic.userData.cars || []) {
+      car.position.x += car.userData.speed * step;
+      if (car.position.x > 18) car.position.x = -2;
+      if (car.userData.blinker) car.userData.blinker.visible = blinkOn;
+    }
+    // A horn within reach stops the pavement and turns the walkers towards it.
+    // The sim stamps `hornAt` when the horn actually sounds (sound on), so the
+    // reaction can only happen for a horn the visitor heard.
+    const sinceHorn = state.hornAt ? (performance.now() - state.hornAt) / 1000 : 99;
+    for (const walker of ambientPeds.userData.walkers || []) {
+      const near = walker.position.distanceTo(camera.position) < 9;
+      if (sinceHorn < 1.4 && near) {
+        walker.rotation.y = Math.atan2(camera.position.x - walker.position.x, camera.position.z - walker.position.z);
+        walker.position.y = Math.min(0.06, walker.position.y + step * 0.4);
+        continue;
+      }
+      walker.position.y = Math.max(0, walker.position.y - step * 0.6);
+      walker.position.z += walker.userData.dir * step * 0.5;
+      if (walker.position.z > 11.4 || walker.position.z < 7.2) walker.userData.dir *= -1;
+    }
     // The canvas starts hidden (the 2D view draws until a context exists), so
     // its first measured size can be 0. Re-measure on the way in rather than
     // trusting the mount-time dimensions.
@@ -541,7 +926,11 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
       camera.updateProjectionMatrix();
     }
     const palettePhase = SKY[state.phase] ? state.phase : "NIGHT";
-    if (palettePhase !== phase) applyPhase(palettePhase, state);
+    const nextMood = moodKeyFor(palettePhase, state);
+    if (nextMood !== moodKey) {
+      moodKey = nextMood;
+      applyMood(palettePhase, state, wetFor(SKY[palettePhase], state));
+    }
 
     if (rainOn !== Boolean(state.rain)) {
       rainOn = Boolean(state.rain);
@@ -572,7 +961,24 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
       if (source) bot.position.set(source.x, 0, source.y);
     }
 
+    tickPuff(Math.min(dt, 0.08));
+
+    if (glowPulse > 0 && coupe?.userData.underglow) {
+      glowPulse = Math.max(0, glowPulse - Math.min(dt, 0.08));
+      const material = coupe.userData.underglow.material;
+      material.opacity = glowPulse > 0 ? 0.35 + Math.abs(Math.sin(glowPulse * 16)) * 0.6 : 0.5;
+    }
+
     const driving = Boolean(state.car.active);
+    // The coupe's own light only lands on a wet road, and only from inside the
+    // car: a parked car does not shine its headlights at the pavement.
+    carWet.visible = driving && wetness > 0.05;
+    if (carWet.visible) {
+      carWet.position.set(state.car.x, 0, state.car.y);
+      carWet.rotation.y = -state.car.dir;
+      beam.material.opacity = wetness * 0.3;
+      tailStreak.material.opacity = wetness * 0.45;
+    }
     const persona = state.persona === 1 ? 0.09 : 0;
     const eye = (state.crouch ? 1.1 : 1.55 + persona) - (state.up || 0) * 0.18;
     const bob = state.bobOn && !state.reduce ? Math.sin((state.walk || 0) * 6) * 0.012 : 0;
@@ -598,6 +1004,16 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
       camera.fov = 68;
     }
     camera.updateProjectionMatrix();
+    // The vignette sits on the lens, so it is sized from the lens: 6 cm in front
+    // of the camera, as wide as the frustum is at that distance.
+    const vignetteHeight = 2 * 0.6 * Math.tan((camera.fov * Math.PI) / 360) * 1.08;
+    vignette.scale.set(vignetteHeight * camera.aspect, vignetteHeight, 1);
+
+    // The ring follows whichever body the visitor is driving or walking. This
+    // is the only per-frame cost of streaming: two subtractions and a hypot,
+    // and a rebuild only every three quarters of a chunk.
+    if (driving) stream(state.car.x, state.car.y);
+    else stream(state.x, state.y);
 
     renderer.render(scene, camera);
   }
@@ -618,8 +1034,28 @@ export async function createRenderer(canvas, { props = [], map = [] } = {}) {
     render,
     resize,
     setScale,
+    setWorld,
+    setVehicle,
+    setGates,
+    /** What the atmosphere actually settled on, for the debug snapshot. */
+    stats() {
+      return {
+        phase,
+        wet: Math.round(wetness * 100) / 100,
+        reflections: pools.visible,
+        glow: glows.visible,
+        scale: renderScale,
+      };
+    },
     dispose() {
       observer?.disconnect();
+      vignetteGeometry.dispose();
+      vignetteMaterial.dispose();
+      poolGeometry.dispose();
+      poolMaterial.dispose();
+      glowMap.dispose();
+      beamGeometry.dispose();
+      tailGeometry.dispose();
       scene.traverse((object) => {
         if (object.geometry) object.geometry.dispose();
         const material = object.material;

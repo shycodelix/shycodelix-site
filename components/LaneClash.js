@@ -29,6 +29,7 @@ const PROPS = {
 export default function LaneClash({ sound }) {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
+  const engineTicks = useRef(0);
   const audio = useRef(null);
   const game = useRef(null);
   const [record, setRecord] = useState(() => readRecord("clash"));
@@ -53,6 +54,7 @@ export default function LaneClash({ sound }) {
     setRecord(readRecord("clash"));
     void createEngine({ tier: "performance", seed: 0x1a3e }).then((engine) => {
       engineRef.current = engine;
+      engineTicks.current = 0;
     });
   }, []);
 
@@ -118,9 +120,9 @@ export default function LaneClash({ sound }) {
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
 
-      // The engine is the clock: its fixed tick is the lane's tick.
-      engine.advance(dt, {});
-      const ticks = engine.state().ticks;
+      // The engine is the clock: its fixed-step return keeps HUD ticks
+      // without allocating a state snapshot.
+      engineTicks.current += engine.advance(dt, {});
 
       if (now > state.nextWave && state.minions.length < 14) {
         state.nextWave = now + 2600;
@@ -183,7 +185,7 @@ export default function LaneClash({ sound }) {
         denied: state.denied || 0,
         skill: Math.max(0, SKILLSHOT_COOLDOWN - (now - state.skillAt)),
         left: Math.max(0, ROUND_MS - elapsed),
-        ticks,
+        ticks: engineTicks.current,
         streak: state.streak,
       });
     };

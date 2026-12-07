@@ -9,6 +9,8 @@
 
 .desk[data-pixel="8bit"] {
   --px-ink: #120b1e;
+  --px-bar: #123564;
+  --px-bar-light: #1b4c7f;
   --px-face: #efe9d8;
   --px-face-2: #fbf7ea;
   --px-line: #2a2140;
@@ -48,9 +50,8 @@
   margin: 0;
   border-radius: 0;
   padding: 0.3rem 0.35rem;
-  background:
-    repeating-linear-gradient(90deg, #1f6bd0 0 4px, #4a93e8 4px 8px),
-    linear-gradient(#4a93e8, #0a46a8);
+  background: repeating-linear-gradient(90deg, var(--px-bar) 0 4px, var(--px-bar-light) 4px 8px);
+  background-color: var(--px-bar);
   border-bottom: 2px solid var(--px-ink);
   text-shadow: none;
   cursor: grab;
@@ -78,7 +79,7 @@
   transform: translate(2px, 2px);
   box-shadow: none;
 }
-.desk[data-pixel="8bit"] .wbtns .x { background: var(--px-red); color: #fff; }
+.desk[data-pixel="8bit"] .wbtns .x { background: var(--px-red); color: var(--px-ink); }
 .desk[data-pixel="8bit"] .wbody {
   border-top: 2px solid var(--px-ink);
   background: var(--px-face-2);
@@ -115,13 +116,15 @@
 /* ---------- Desktop icons ---------- */
 .desk[data-pixel="8bit"] .ico {
   border: 2px solid transparent;
+  color: var(--px-ink);
   image-rendering: pixelated;
 }
 .desk[data-pixel="8bit"] .ico:hover,
 .desk[data-pixel="8bit"] .ico:focus-visible {
   border: 2px dashed rgba(255, 255, 255, 0.85);
   border-radius: 0;
-  background: rgba(10, 60, 140, 0.4);
+  background: rgba(10, 60, 140, 0.55);
+  color: #fff;
 }
 .desk[data-pixel="8bit"] .ico:active { transform: translate(1px, 1px); }
 .desk[data-pixel="8bit"] .ico span {
@@ -133,13 +136,15 @@
 /* ---------- Taskbar, Start menu, tray ---------- */
 .desk[data-pixel="8bit"] .task {
   border-top: 3px solid var(--px-ink);
-  background:
-    repeating-linear-gradient(90deg, #1a63c4 0 6px, #2c7bd8 6px 12px);
+  background: repeating-linear-gradient(90deg, var(--px-bar) 0 6px, var(--px-bar-light) 6px 12px);
+  background-color: var(--px-bar);
 }
 .desk[data-pixel="8bit"] .startbtn {
   border: 2px solid var(--px-ink);
   border-radius: 0;
-  background: repeating-linear-gradient(0deg, #59c059 0 4px, #2f8b2f 4px 8px);
+  background: repeating-linear-gradient(0deg, #1f6529 0 4px, #267832 4px 8px);
+  background-color: #1f6529;
+  color: #fff;
   box-shadow: 2px 2px 0 var(--px-ink), inset 0 2px 0 rgba(255, 255, 255, 0.45);
   font-family: var(--font-pixel), monospace;
   font-size: 0.55rem;
@@ -152,7 +157,14 @@
 .desk[data-pixel="8bit"] .tabs button {
   border: 2px solid rgba(18, 11, 30, 0.55);
   border-radius: 0;
+  background: var(--px-face);
+  color: var(--px-ink);
+  text-shadow: none;
   font-family: var(--font-micro), monospace;
+}
+.desk[data-pixel="8bit"] .tabs button[aria-current="true"] {
+  background: var(--px-amber);
+  color: var(--px-ink);
 }
 .desk[data-pixel="8bit"] .tray {
   border: 2px solid rgba(18, 11, 30, 0.45);
@@ -160,6 +172,7 @@
   max-width: 58vw;
   flex-wrap: wrap;
   row-gap: 4px;
+  background-color: var(--px-bar);
 }
 .desk[data-pixel="8bit"] .tray a,
 .desk[data-pixel="8bit"] .tray button,
@@ -399,6 +412,25 @@
 @keyframes pxToast {
   from { transform: translate(-50%, 12px); opacity: 0; }
   to { transform: translate(-50%, 0); opacity: 1; }
+}
+/* The toast is the same toast on both shells: the 8-bit one is a bordered slab,
+   and the glass one is a card shaped like the windows it appears over. */
+.desk[data-shell="glass"] .toast {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(18, 22, 30, 0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.75);
+  color: #eef2f8;
+  font-family: inherit;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+.desk[data-shell="glass"] .toast:focus-visible {
+  outline: 2px solid rgba(120, 190, 255, 0.95);
+  outline-offset: 2px;
 }
 .desk[data-pixel="8bit"] .conf {
   width: 8px;
@@ -675,6 +707,13 @@
   align-items: flex-end;
   gap: 0.3rem;
   max-width: min(20rem, calc(100vw - 1.4rem));
+  /* The companion floats over the desk, so its box must not swallow a click
+     meant for the icon underneath the bubble text. Only the controls that can
+     actually be used take the pointer back. */
+  pointer-events: none;
+}
+.shybot-actions,
+.shybot-body {
   pointer-events: auto;
 }
 .shybot-bubble {
@@ -687,7 +726,47 @@
   font-family: var(--font-micro), monospace;
   font-size: 0.72rem;
   line-height: 1.55;
-  animation: pxBadge 0.4s steps(3, end) both;
+  /* This is not a badge. `pxBadge` is the toast's keyframe and it shifts its
+     element by -50% of its own width, which is right for a popup centred over
+     an icon and wrong here: the bubble is laid out in a flex row at the left
+     edge, so `fill-mode: both` parked half of it off the outline for good —
+     the beige slab in the bottom-left corner of every screenshot. A bubble
+     rises instead of sliding sideways. */
+  animation: pxBubbleIn 0.32s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@keyframes pxBubbleIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shybot-bubble { animation: none; }
+}
+/* The companion floats over the wallpaper, not inside a window, so it is the
+   one piece of chrome a shell has to repaint on its own. */
+.desk[data-shell="glass"] .shybot-bubble {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: rgba(18, 22, 30, 0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.7);
+  color: #eef2f8;
+  font-family: inherit;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+.desk[data-shell="glass"] .shybot-actions button {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #eef2f8;
+  font-family: inherit;
+  font-size: 0.72rem;
+  padding: 0.22rem 0.55rem;
+}
+.desk[data-shell="glass"] .shybot-actions button:hover {
+  background: rgba(255, 255, 255, 0.18);
 }
 .shybot-actions { display: flex; gap: 0.35rem; margin-top: 0.35rem; }
 .shybot-actions button {
@@ -701,6 +780,16 @@
   cursor: pointer;
 }
 .shybot-actions button:active { transform: translate(1px, 1px); }
+.shybot-actions button:focus-visible {
+  outline: 3px solid var(--px-ink);
+  outline-offset: 2px;
+}
+/* The glass bubble is a dark translucent card, so its buttons need a focus ring
+   the desk's ink colour would disappear into. */
+.desk[data-shell="glass"] .shybot-actions button:focus-visible {
+  outline: 2px solid rgba(120, 190, 255, 0.95);
+  outline-offset: 2px;
+}
 .shybot-body {
   flex: 0 0 auto;
   padding: 0.2rem;
@@ -1041,7 +1130,28 @@ html.has-cursor .px-cursor { display: none !important; }
   line-height: 1.35;
   text-shadow: 0 1px 0 rgba(4, 10, 30, 0.9), 0 0 3px rgba(4, 10, 30, 0.55);
 }
-.desk[data-pixel="8bit"] .brand { font-size: calc(0.62rem * var(--px-type)); }
+.desk[data-pixel="8bit"] .brand {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.3rem;
+  background-color: var(--px-bar);
+  color: #fff;
+  text-shadow: none;
+  font-size: calc(0.62rem * var(--px-type));
+}
+.desk[data-pixel="8bit"] .topbar a {
+  background: linear-gradient(var(--px-bar-light), var(--px-bar));
+  background-color: var(--px-bar);
+  color: #fff;
+}
+.desk[data-pixel="8bit"] .ico span {
+  width: fit-content;
+  max-width: 100%;
+  justify-self: center;
+  padding: 0.1em 0.25em;
+  background-color: rgba(18, 11, 30, 0.92);
+  border: 1px solid var(--px-face);
+}
 
 /* ---------- Taskbar ---------- */
 .desk[data-pixel="8bit"] .startbtn {
@@ -1763,7 +1873,7 @@ html.has-cursor .px-cursor { display: none !important; }
   line-height: 1.5;
 }
 .tool-area {
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: var(--font-micro), ui-monospace, Menlo, monospace;
   resize: vertical;
 }
 .tool-area:focus-visible,
@@ -1848,7 +1958,7 @@ html.has-cursor .px-cursor { display: none !important; }
   list-style: none;
   border: 2px solid var(--px-line);
   background: #fbf7ea;
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: var(--font-micro), ui-monospace, Menlo, monospace;
   font-size: calc(0.8rem * var(--px-type));
   line-height: 1.5;
 }
@@ -1919,7 +2029,7 @@ html.has-cursor .px-cursor { display: none !important; }
   border: 2px solid var(--px-line);
   background: #fbf7ea;
   color: #16111f;
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: var(--font-micro), ui-monospace, Menlo, monospace;
   font-size: calc(0.78rem * var(--px-type));
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -2147,7 +2257,7 @@ html.has-cursor .px-cursor { display: none !important; }
   font-family: var(--font-micro), monospace;
   font-size: calc(0.72rem * var(--px-type));
   letter-spacing: 0.04em;
-  color: #454034;
+  color: var(--px-face-2);
   font-variant-numeric: tabular-nums;
 }
 /* The CPU reading is the same kind of honest: open windows plus whatever busy
@@ -2156,7 +2266,7 @@ html.has-cursor .px-cursor { display: none !important; }
   font-family: var(--font-micro), monospace;
   font-size: calc(0.72rem * var(--px-type));
   letter-spacing: 0.04em;
-  color: #454034;
+  color: var(--px-face-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2167,7 +2277,7 @@ html.has-cursor .px-cursor { display: none !important; }
 .win-grow {
   position: absolute;
   top: 2rem;
-  right: -5px;
+  right: 0;
   bottom: 0.4rem;
   width: 10px;
   cursor: nwse-resize;
@@ -2233,7 +2343,7 @@ html.has-cursor .px-cursor { display: none !important; }
 .wb-grid3 { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
 .wb-hidden { display: none; }
 .wb-note { margin: 0; font-size: calc(0.78rem * var(--px-type)); line-height: 1.5; color: #454034; }
-.wb-area { min-height: 8rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+.wb-area { min-height: 8rem; font-family: var(--font-micro), ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
 .wb-tall { min-height: 14rem; }
 .wb-preview { height: 3.2rem; border: 2px solid var(--px-ink); }
 .wb-band { padding: 0.9rem; border: 2px solid var(--px-ink); font-size: calc(0.9rem * var(--px-type)); font-weight: 700; }
@@ -2326,7 +2436,11 @@ html.has-cursor .px-cursor { display: none !important; }
 .wb-diff-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.3rem; align-items: start; }
 .wb-diff-pair .wb-diff-line { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 34rem) {
-  .wb-diff-pair { grid-template-columns: minmax(0, 1fr); }
+  /* The 8-bit rule above (`.desk[data-pixel="8bit"] .wb-diff-pair`) is more
+     specific than a bare `.wb-diff-pair`, so it kept two columns on a thumb no
+     matter what this query said. Both are listed here for that reason. */
+  .wb-diff-pair,
+  .desk[data-pixel="8bit"] .wb-diff-pair { grid-template-columns: minmax(0, 1fr); }
   .wb-diff-pair .wb-add { border-left: 3px solid #0d5427; }
   .wb-diff-pair .wb-del { border-left: 3px solid #7a1c12; }
 }
@@ -2335,7 +2449,7 @@ html.has-cursor .px-cursor { display: none !important; }
 .wb-table thead th { font-family: var(--font-micro), monospace; font-size: calc(0.7rem * var(--px-type)); letter-spacing: 0.04em; }
 .wb-table tbody th { white-space: nowrap; }
 .wb-diff { display: grid; gap: 1px; background: var(--px-line); border: 2px solid var(--px-ink); max-height: 18rem; overflow: auto; }
-.wb-diff-line { display: flex; gap: 0.5rem; margin: 0; padding: 0.15rem 0.4rem; background: #f4f1e4; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(0.74rem * var(--px-type)); white-space: pre-wrap; word-break: break-word; }
+.wb-diff-line { display: flex; gap: 0.5rem; margin: 0; padding: 0.15rem 0.4rem; background: #f4f1e4; font-family: var(--font-micro), ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(0.74rem * var(--px-type)); white-space: pre-wrap; word-break: break-word; }
 .wb-diff-line span { width: 1ch; color: #454034; }
 .wb-add { background: #dff0e2; color: #0d5427; }
 .wb-del { background: #f6e0dd; color: #7a1c12; }
@@ -2392,9 +2506,15 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .wb-thumbs code { font-size: calc(0.64rem * var(--px-type)); color: #454034; }
 .wb-kv { display: grid; gap: 0.1rem; margin: 0; }
+/* A grid, not `flex` with `space-between`: as a flex item the value column
+   could resolve its base size to zero (its `overflow-wrap: anywhere` makes the
+   min-content contribution zero), so the table rendered its labels and dropped
+   every value — `innerText` omitted them entirely and the workbench flow read
+   the header row only. Two explicit tracks cannot collapse. */
 .wb-kv div {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
   gap: 0.6rem;
   padding: 0.22rem 0.4rem;
   border-bottom: 1px dashed rgba(18, 11, 30, 0.16);
@@ -2407,9 +2527,18 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .wb-kv dd {
   margin: 0;
-  font-family: ui-monospace, Menlo, monospace;
+  /* Not `ui-monospace, Menlo, monospace`: where that stack resolves to a font
+     with no metrics the value keeps its place in the DOM and gets no line box,
+     so the table reads as labels with empty columns and `innerText` says
+     nothing. The loaded face always has glyphs. */
+  font-family: var(--font-micro), monospace;
+  font-variant-numeric: tabular-nums;
   font-size: calc(0.74rem * var(--px-type));
   text-align: right;
+  /* Not `justify-self: end`: as a grid item that resolved to fit-content and
+     Chrome laid the value out at zero width, so the cell was blank. */
+  justify-self: stretch;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 /* A value that is the tool's answer, at a reading size rather than a caption. */
@@ -2780,7 +2909,48 @@ html.has-cursor .px-cursor { display: none !important; }
   }
 }
 
-/* ---------- WMMTD_XYZ.EXE: the cabinet, drawn smooth ---------- */
+/* The glass desk had the 8-bit door's rules only, so on the default shell the
+   way back to the room sat in the desk's own flow in the bottom-left corner —
+   under the companion, where a click never reached it. It is a fixed chip above
+   the taskbar on the right, clear of ShyBot on the left. */
+.desk[data-shell="glass"] .room-back {
+  position: fixed;
+  right: 12px;
+  bottom: calc(3.4rem + env(safe-area-inset-bottom, 0px));
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(18, 22, 30, 0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.7);
+  color: #eef2f8;
+  font-family: inherit;
+  font-size: 0.76rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  animation: glWinIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.desk[data-shell="glass"] .room-back:hover,
+.desk[data-shell="glass"] .room-back:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+}
+.desk[data-shell="glass"] .room-back:focus-visible {
+  outline: 2px solid rgba(120, 190, 255, 0.95);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .desk[data-shell="glass"] .room-back { min-height: 44px; }
+}
+@media print {
+  .desk[data-shell="glass"] .room-back { display: none; }
+}
+
+/* ---------- WANGAN.EXE: the cabinet, drawn smooth ---------- */
 /* The one window on this desk that is not pixel art. Its canvas keeps the
    browser's own image smoothing and its type is the micro face at reading size,
    because the arcade it stands in for is a modern one. */
@@ -3046,3 +3216,687 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .cmdk-foot span { display: inline-flex; align-items: center; gap: 0.25rem; }
 @media (max-width: 48rem) { .cmdk { padding-top: 12vh; } .cmdk-foot span:nth-child(2) { display: none; } }
+
+/* ==========================================================================
+   GLASS SHELL — the modern rebuild, worn on the same desk
+
+   Every rule above is scoped to [data-pixel="8bit"], which is still on the
+   element because the desk is the same desk: the windows, the programs, the
+   keyboard and the pixel sprite icons do not change when the chrome does. This
+   block only repaints the frame around them — rounded translucent panes, a
+   floating dock, a quiet menubar — and it is appended last so it wins the
+   cascade against the 8-bit rules it is replacing.
+
+   [data-shell="glass"] is the default; the tray's Chrome button flips back to
+   the 8-bit shell, and the choice is remembered in localStorage.
+   ========================================================================== */
+.desk[data-shell="glass"] {
+  --gl-ink: #10131a;
+  --gl-line: rgba(15, 18, 26, 0.12);
+  --gl-pane: rgba(249, 249, 253, 0.8);
+  --gl-pane-solid: rgba(255, 255, 255, 0.94);
+  --gl-on-glass: rgba(255, 255, 255, 0.9);
+  /* 18px, not 24: the frame samples the wallpaper once and a 24px radius on a
+     large window was the most expensive effect on the desk. */
+  --gl-blur: saturate(150%) blur(18px);
+  font-family: var(--font-body), -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+/* ---------- Windows: frosted panes that float ---------- */
+.desk[data-shell="glass"] .win {
+  /* The pane is clipped to its radius, so the browser can stop painting its
+     contents outside the frame instead of compositing the whole subtree. */
+  contain: paint;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 14px;
+  background: var(--gl-pane);
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+  box-shadow:
+    0 30px 70px -24px rgba(0, 0, 0, 0.66),
+    0 2px 8px -2px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  animation: glWinIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  overflow: hidden;
+}
+.desk[data-shell="glass"] .win:focus-visible {
+  outline: 2px solid rgba(120, 190, 255, 0.95);
+  outline-offset: 2px;
+  box-shadow:
+    0 30px 70px -24px rgba(0, 0, 0, 0.66),
+    0 2px 8px -2px rgba(0, 0, 0, 0.34);
+}
+@keyframes glWinIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.desk[data-shell="glass"] .win.out,
+.desk[data-shell="glass"] .win.min {
+  animation: glWinOut 0.16s ease-in forwards;
+}
+@keyframes glWinOut {
+  to { opacity: 0; transform: translateY(6px) scale(0.97); }
+}
+.desk[data-shell="glass"] .win.max {
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+}
+.desk[data-shell="glass"] .win.snap-l { border-radius: 0 14px 14px 0; }
+.desk[data-shell="glass"] .win.snap-r { border-radius: 14px 0 0 14px; }
+
+.desk[data-shell="glass"] .wbar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-bottom: 1px solid var(--gl-line);
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.62);
+  text-shadow: none;
+  cursor: default;
+}
+.desk[data-shell="glass"] .wbar:active { cursor: default; }
+.desk[data-shell="glass"] .wbar > svg,
+.desk[data-shell="glass"] .wbar > img,
+.desk[data-shell="glass"] .wbar > canvas { display: none; }
+.desk[data-shell="glass"] .wbar span {
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  color: var(--gl-ink);
+  flex: 1;
+  text-align: center;
+  margin-right: 3.6rem; /* keeps the title centred against the traffic lights */
+}
+
+/* Traffic lights, left to right: close, minimise, zoom. The markup is
+   minimise, zoom, close, so close is pulled to the front rather than the row
+   being reversed — the buttons keep their own reading order for a screen
+   reader and only the paint moves. */
+.desk[data-shell="glass"] .wbtns {
+  order: -1;
+  flex-direction: row;
+  gap: 8px;
+  margin-right: 0;
+}
+.desk[data-shell="glass"] .wbtns .x { order: -1; }
+.desk[data-shell="glass"] .wbtns button {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.22);
+  background: #c6c9d0;
+  color: rgba(0, 0, 0, 0.42);
+  font-family: inherit;
+  font-size: 0.5rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.desk[data-shell="glass"] .wbtns button:active {
+  transform: none;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.35);
+}
+.desk[data-shell="glass"] .wbtns button:nth-child(1) { background: #febc2e; }
+.desk[data-shell="glass"] .wbtns button:nth-child(2) { background: #28c840; }
+.desk[data-shell="glass"] .wbtns .x { background: #ff5f57; }
+.desk[data-shell="glass"] .wbtns:hover button { color: rgba(0, 0, 0, 0.5); }
+
+.desk[data-shell="glass"] .wbody {
+  border-top: 0;
+  background: var(--gl-pane-solid);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--gl-ink);
+}
+.desk[data-shell="glass"] .win.termwin .wbody {
+  background: #0b0b10;
+  border-radius: 0 0 13px 13px;
+}
+.desk[data-shell="glass"] .win.avante .wbar {
+  background: rgba(16, 16, 18, 0.9);
+  border-bottom: 1px solid rgba(210, 174, 55, 0.5);
+  color: #d2ae37;
+}
+.desk[data-shell="glass"] .win.avante .wbar span { color: #d2ae37; }
+.desk[data-shell="glass"] .win.avante .wbody {
+  background: #101010;
+  color: #e8e8e8;
+  border-top: 0;
+}
+
+/* ---------- Icons: the sprites stay pixel, the selection does not ---------- */
+.desk[data-shell="glass"] .ico {
+  /* White labels sat straight on the aurora at 2.4:1. The scrim has to live on
+     the tile, not on the label inside it: the contrast sweep composites down to
+     the element it measures, and the element is the tile. */
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: #fff;
+  /* Blur plus a lit top edge is what separates glass from a dark chip. The
+     alpha is held at 0.42 for the sweep: white on the aurora's mid-blue
+     composites to about 4.9:1, which passes without going opaque. */
+  background: rgba(12, 16, 24, 0.42);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: background 140ms ease, transform 140ms ease;
+}
+.desk[data-shell="glass"] .ico:hover,
+.desk[data-shell="glass"] .ico:focus-visible {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+  background: rgba(10, 14, 20, 0.74);
+  outline: 1px solid rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+.desk[data-shell="glass"] .ico:active { transform: scale(0.97); }
+.desk[data-shell="glass"] .ico span {
+  font-family: inherit;
+  font-size: 0.7rem;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+
+/* ---------- The dock, where the taskbar was ---------- */
+.desk[data-shell="glass"] .task {
+  position: fixed;
+  left: 50%;
+  right: auto;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 640;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 22px);
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 20px;
+  background: rgba(18, 21, 28, 0.5);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 22px 48px -16px rgba(0, 0, 0, 0.72);
+}
+.desk[data-shell="glass"] .startbtn {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--gl-on-glass);
+  box-shadow: none;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 540;
+  letter-spacing: 0;
+  padding: 0.42rem 0.72rem;
+}
+.desk[data-shell="glass"] .startbtn:active {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+.desk[data-shell="glass"] .tabs button {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: none;
+  font-family: inherit;
+  font-size: 0.72rem;
+  letter-spacing: -0.01em;
+  padding: 0.28rem 0.68rem;
+}
+.desk[data-shell="glass"] .tabs button[aria-current="true"] {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--gl-ink);
+}
+.desk[data-shell="glass"] .tray {
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  padding: 0 4px;
+  gap: 2px;
+}
+.desk[data-shell="glass"] .tray a,
+.desk[data-shell="glass"] .tray button,
+.desk[data-shell="glass"] .tray span {
+  font-family: inherit;
+  font-size: 0.7rem;
+  letter-spacing: -0.01em;
+  text-shadow: none;
+  color: rgba(255, 255, 255, 0.86);
+}
+.desk[data-shell="glass"] .tray button {
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  padding: 0.32rem 0.5rem;
+}
+.desk[data-shell="glass"] .tray button:hover { background: rgba(255, 255, 255, 0.14); }
+.desk[data-shell="glass"] .tray button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--gl-ink);
+  text-shadow: none;
+}
+.desk[data-shell="glass"] .tray .mail {
+  border-radius: 9px;
+  background: #ff7a1a;
+  color: #241000;
+  padding: 0.3rem 0.55rem;
+  font-weight: 560;
+}
+.desk[data-shell="glass"] .tray-toggle {
+  display: none;
+}
+
+/* ---------- Start / Launchpad, and the right-click menu ---------- */
+.desk[data-shell="glass"] .start {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  background: rgba(20, 23, 30, 0.62);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  box-shadow: 0 34px 70px -22px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+}
+.desk[data-shell="glass"] .start::before {
+  font-family: inherit;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.7rem 0.85rem;
+  background: rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.62);
+}
+.desk[data-shell="glass"] .start button,
+.desk[data-shell="glass"] .start a {
+  font-family: inherit;
+  font-size: 0.82rem;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+}
+.desk[data-shell="glass"] .start button:hover,
+.desk[data-shell="glass"] .start a:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.desk[data-shell="glass"] .start .lab {
+  font-family: inherit;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+.desk[data-shell="glass"] .desk-menu {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(22, 25, 32, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 26px 58px -18px rgba(0, 0, 0, 0.75);
+  padding: 6px;
+}
+.desk[data-shell="glass"] .desk-menu button {
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.9);
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+}
+.desk[data-shell="glass"] .desk-menu button:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+/* ---------- Menubar ---------- */
+.desk[data-shell="glass"] .brand {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--gl-on-glass);
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+  padding: 0.2rem 0.15rem;
+}
+.desk[data-shell="glass"] .topbar a,
+.desk[data-shell="glass"] .topbar .brand {
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+/* The mark sits on the wallpaper like the links do, and measured 2.49:1 for it. */
+.desk[data-shell="glass"] .topbar .brand {
+  background: rgba(12, 16, 24, 0.45);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  padding: 0.18rem 0.6rem;
+}
+.desk[data-shell="glass"] .topbar a {
+  color: #fff;
+  background: rgba(12, 16, 24, 0.45);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+  padding: 0.22rem 0.55rem;
+}
+.desk[data-shell="glass"] .topbar a:hover {
+  /* White on a white hover wash is a 1.4:1 label, so hover darkens instead. */
+  background: rgba(10, 14, 20, 0.78);
+  color: #fff;
+}
+/* The 8-bit desk outlines every icon label in four pixels of navy so it can be
+   read on a bright wallpaper. On glass that turns each label into a pill, which
+   is the one thing this shell is not, so the label gets a single soft shadow. */
+.desk[data-shell="glass"] .icons .ico span {
+  /* A shadow is not a background: white on the aurora's mid-blue measured
+     2.4:1 through the sweep, which is not a label anybody can read. A scrim
+     keeps the label glass instead of turning it back into the 8-bit pill. */
+  background: none;
+  padding: 0.06rem 0.36rem;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- Interiors: the paper inside the pane ----------
+
+   The chrome is not the only thing a shell owns. A window's frame can be
+   frosted glass over a rounded pane and still hold 8-bit paper: prose in the
+   display face, inputs with a hard two-pixel bevel, rules in `#fff` on `#c0c0c0`.
+   This block gives the productivity windows the same surface as their frame.
+
+   Two deliberate limits. It never touches `.termwin` or `.avante`, which paint
+   their own dark bodies and would get ink-on-ink text from a light rule. And it
+   styles elements, not buttons: the games inside windows own `.px-*` classes and
+   a `button` selector broad enough to reach a game's controls would repaint a
+   cabinet's front panel. Inputs, prose, rules, tables and scrollbars are the
+   parts a game does not draw, so those are the parts that change. */
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(p, li, dd, dt, label, figcaption) {
+  color: #2c313c;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(h1, h2, h3, h4) {
+  color: var(--gl-ink);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody a {
+  color: #0a63d6;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .note {
+  color: #6a7280;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(input, select, textarea) {
+  border: 1px solid rgba(15, 18, 26, 0.16);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: inset 0 1px 2px rgba(15, 18, 26, 0.06);
+  color: var(--gl-ink);
+  font-family: inherit;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  padding: 0.4rem 0.55rem;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(input, select, textarea):focus-visible {
+  outline: 2px solid #0a63d6;
+  outline-offset: 1px;
+  border-color: rgba(10, 99, 214, 0.55);
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(th, td) {
+  border-color: rgba(15, 18, 26, 0.1);
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody hr {
+  border: 0;
+  border-top: 1px solid rgba(15, 18, 26, 0.12);
+  height: 0;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(code, kbd, samp) {
+  border-radius: 5px;
+  background: rgba(15, 18, 26, 0.06);
+  padding: 0.05em 0.3em;
+}
+/* The three controls a window actually puts in front of a visitor — the action
+   button, its primary variant, and the tag chip — keep their 8-bit drop shadows
+   and hard borders from `globals.css`. On glass they lose the bevel and keep the
+   colour: ink on a quiet surface, one accent for the action that matters. */
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn {
+  border: 1px solid rgba(15, 18, 26, 0.14);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 1px 1px rgba(15, 18, 26, 0.06);
+  color: var(--gl-ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding: 0.52rem 0.85rem;
+  transition: background 140ms ease, transform 100ms ease;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn:hover {
+  background: #f3f5f9;
+  filter: none;
+  transform: none;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn:active {
+  transform: scale(0.985);
+  box-shadow: none;
+  background: #eaeef4;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn.primary {
+  border-color: #0a5cc6;
+  background: #0a63d6;
+  box-shadow: 0 1px 3px rgba(10, 99, 214, 0.35);
+  color: #fff;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .btn.primary:hover {
+  background: #0b6ee9;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .chip,
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .chips a,
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .chips span {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(10, 99, 214, 0.1);
+  box-shadow: none;
+  color: #0a4fa0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding: 0.26rem 0.7rem;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .chips a:hover {
+  background: rgba(10, 99, 214, 0.18);
+}
+.desk[data-shell="glass"] .wbody ::selection { background: rgba(10, 99, 214, 0.22); }
+.desk[data-shell="glass"] .win .wbody {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 18, 26, 0.28) transparent;
+}
+.desk[data-shell="glass"] .win .wbody::-webkit-scrollbar { width: 10px; height: 10px; }
+.desk[data-shell="glass"] .win .wbody::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: rgba(15, 18, 26, 0.28) padding-box;
+}
+.desk[data-shell="glass"] .win .wbody::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 18, 26, 0.42) padding-box;
+}
+.desk[data-shell="glass"] .win .wbody::-webkit-scrollbar-track { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .desk[data-shell="glass"] .win,
+  .desk[data-shell="glass"] .ico { animation: none; transition: none; }
+}
+
+/* ==========================================================================
+   GLASS, SECOND PASS: the details a shell is judged on
+   ========================================================================== */
+
+/* ---------- Traffic lights: a dot you can hit ----------
+   The dots are 12 px, which is the size the real ones are and half the size a
+   pointer target is allowed to be. The button keeps its painted size and grows
+   an invisible 24 px circle around itself, so the row does not get heavier. */
+.desk[data-shell="glass"] .wbtns button {
+  position: relative;
+  color: transparent;
+}
+.desk[data-shell="glass"] .wbtns button::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+/* The old rule lit every glyph when the pointer entered the row; macOS lights
+   the one under the pointer only, so the row reads as three controls and not
+   as a strip of symbols. */
+.desk[data-shell="glass"] .wbtns:hover button,
+.desk[data-shell="glass"] .wbtns button:hover,
+.desk[data-shell="glass"] .wbtns button:focus-visible { color: rgba(0, 0, 0, 0.55); }
+.desk[data-shell="glass"] .wbtns:hover button:not(:hover):not(:focus-visible) { color: transparent; }
+
+/* ---------- The dock: a running window is a dot, not a slab ---------- */
+.desk[data-shell="glass"] .tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+.desk[data-shell="glass"] .tabs button[aria-current="true"] {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.desk[data-shell="glass"] .tabs button[aria-current="true"]::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: #6fb6ff;
+  box-shadow: 0 0 6px rgba(111, 182, 255, 0.8);
+}
+
+/* ---------- The dock's own contrast ----------
+   `rgba(18,21,28,0.5)` over the sky composited to rgb(70,92,118) and white text
+   measured 3.9:1 — under AA for the 11 px labels it carries. At 0.68 the same
+   text measures 6.6:1 over the same sky and 9.4:1 over the hills. */
+.desk[data-shell="glass"] .task {
+  background: rgba(14, 17, 23, 0.78);
+}
+.desk[data-shell="glass"] .tray a,
+.desk[data-shell="glass"] .tray button,
+.desk[data-shell="glass"] .tray span {
+  color: rgba(255, 255, 255, 0.94);
+}
+
+/* ---------- One blur per surface ----------
+   The frame samples the wallpaper; a body inside it sampling it again is a
+   second full-screen pass for a surface nobody reads through. `check:export`
+   counts `backdrop-filter` declarations so a nested one cannot land quietly. */
+.desk[data-shell="glass"] .win .win,
+.desk[data-shell="glass"] .win .wbody {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ---------- The two written shapes inside a window ---------- */
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .flag {
+  border: 0;
+  border-left: 3px solid #0a63d6;
+  border-radius: 6px;
+  background: rgba(10, 99, 214, 0.08);
+  box-shadow: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 0.45rem 0.6rem;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .lab {
+  color: #6a7280;
+  font-family: inherit;
+  font-size: 0.74rem;
+  letter-spacing: -0.01em;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(.chip, .chips a, .chips span, .btn):focus-visible {
+  outline: 2px solid #0a63d6;
+  outline-offset: 2px;
+}
+
+/* ---------- The aurora wallpaper ----------
+   The glass shell's default backdrop: four gradients, no SVG, no image. It is
+   deliberately quiet at the edges, because a dock and a menubar sit on it. */
+.wall.aurora {
+  background:
+    radial-gradient(120% 90% at 16% 8%, rgba(120, 180, 255, 0.5), transparent 55%),
+    radial-gradient(95% 80% at 84% 16%, rgba(178, 138, 255, 0.42), transparent 62%),
+    radial-gradient(120% 110% at 50% 118%, rgba(16, 34, 70, 0.92), transparent 72%),
+    linear-gradient(162deg, #0b1226 0%, #16203a 46%, #26304f 100%);
+}
+.wall.aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 50% at 50% 100%, rgba(0, 0, 0, 0.35), transparent 70%);
+  pointer-events: none;
+}
+/* The same contract as aurora with a different hand: four soft meshes, no SVG,
+   so a wallpaper costs one painted layer rather than a hundred `<rect>`s. */
+.wall.mesh {
+  background:
+    radial-gradient(60% 50% at 22% 24%, rgba(88, 196, 255, 0.55), transparent 62%),
+    radial-gradient(55% 45% at 78% 18%, rgba(255, 138, 196, 0.38), transparent 60%),
+    radial-gradient(70% 60% at 68% 82%, rgba(126, 96, 255, 0.5), transparent 64%),
+    radial-gradient(80% 70% at 12% 88%, rgba(20, 214, 184, 0.34), transparent 66%),
+    linear-gradient(200deg, #0a1020 0%, #1a1f3a 55%, #2b2447 100%);
+}
+
+/* ---------- The dock tab arriving ----------
+   A tab mounts when its window opens, so a mount animation is exactly "the
+   first time this window opened": one hop, then still. */
+@keyframes glTabIn {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-4px) scale(1.03); }
+  100% { transform: translateY(0) scale(1); }
+}
+.desk[data-shell="glass"] .tabs button {
+  animation: glTabIn 0.28s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk[data-shell="glass"] .tabs button { animation: none; }
+}
+
+/* ---------- The title at 320px ----------
+   The title is centred against the traffic lights with 3.6rem of reserved space
+   on the right, which is more than a 320px window can spare: the label lost its
+   own ending before it ever wrapped. The reservation drops to the actual width
+   of the dots, and the row keeps its 24px targets. */
+@media (max-width: 30rem) {
+  .desk[data-shell="glass"] .wbar { padding: 0.45rem 0.5rem; gap: 0.4rem; }
+  .desk[data-shell="glass"] .wbar span {
+    margin-right: 2.6rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

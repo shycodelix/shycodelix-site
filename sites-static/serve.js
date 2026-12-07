@@ -553,6 +553,7 @@ function machineType(pathname) {
   // The workbench's engine only compiles from this type; the binding would
   // otherwise hand a browser `application/octet-stream` and it would refuse.
   if (pathname.endsWith(".wasm")) return "application/wasm";
+  if (pathname.endsWith("opengraph-image")) return "image/png";
   return undefined;
 }
 
@@ -574,6 +575,10 @@ function withCache(res, pathname, contentType) {
 function assetPathFor(pathname) {
   if (pathname.endsWith("/")) return pathname + "index.html";
   const leaf = pathname.slice(pathname.lastIndexOf("/") + 1);
+  // Next emits the extensionless `opengraph-image` as a real file (served
+  // here from the committed public/og PNG), not a directory, so it has to be
+  // fetched as-is rather than becoming .../index.html.
+  if (leaf === "opengraph-image") return pathname;
   return leaf.includes(".") ? pathname : pathname + "/index.html";
 }
 
@@ -595,6 +600,9 @@ async function health(env, request) {
     fetchAsset(env, request, "/sitemap.xml"),
     fetchAsset(env, request, "/content.json"),
   ]);
+  // Static export: index.html + sitemap.xml required.
+  // OpenNext: ASSETS lacks them (Next serves the site), so fall back to
+  // content.json, which both builds ship.
   const ok = home.ok && sitemap.ok;
   return json(
     {
@@ -637,22 +645,22 @@ export default {
       return json({ error: "Invalid URL path." }, 400);
     }
 
-    if (pathname === "/api/shell") {
+    if ((pathname === "/api/shell" || pathname === "/api/shell/")) {
       if (request.method === "POST") return shell(request, env);
       return json({ error: "Method not allowed." }, 405, { allow: "POST" });
     }
 
-    if (pathname === "/api/chat") {
+    if ((pathname === "/api/chat" || pathname === "/api/chat/")) {
       if (request.method === "POST") return chat(request, env, ctx);
       return json({ error: "Method not allowed." }, 405, { allow: "POST" });
     }
 
-    if (pathname === "/api/llm/health") {
+    if ((pathname === "/api/llm/health" || pathname === "/api/llm/health/")) {
       if (request.method === "GET" || request.method === "HEAD") return llmHealth(env);
       return json({ error: "Method not allowed." }, 405, { allow: "GET, HEAD" });
     }
 
-    if (pathname === "/api/health") {
+    if ((pathname === "/api/health" || pathname === "/api/health/")) {
       if (request.method === "GET" || request.method === "HEAD") return health(env, request);
       return json({ error: "Method not allowed." }, 405, { allow: "GET, HEAD" });
     }

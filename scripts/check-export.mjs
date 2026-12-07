@@ -168,8 +168,10 @@ for (const page of pages) {
   const route = normalizedPath(pagePath(at));
   // `trailingSlash: true` may write this as a folder index or a .html file;
   // neither not-found variant carries a canonical.
-  const isNotFound = /^\/(?:404|not-found)\/?$/i.test(route)
-    || /(?:^|\/)(?:404|not-found)(?:\/index)?\.html$/i.test(at);
+  // `_not-found` is the name Next 16 exports the same page under; it is the
+  // framework's copy of `404.html`, not a second page with its own metadata.
+  const isNotFound = /^\/_?(?:404|not-found)\/?$/i.test(route)
+    || /(?:^|\/)_?(?:404|not-found)(?:\/index)?\.html$/i.test(at);
   if (!isNotFound) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));
@@ -394,6 +396,10 @@ const BUDGETS = {
 };
 const DEFAULT_BUDGET = 360;
 const CEILING = 700;
+// The glass shell's stylesheet is one file and the desk pays for it on every
+// visit, so it gets a number: 24 KiB gzip, measured with the same gzip the
+// JavaScript budgets use.
+const GLASS_CSS_BUDGET = 24;
 const weights = [];
 // Every chunk any page links, so the ones nobody links can be named as what
 // they are: the windows the app fetches when a visitor opens something.
@@ -469,6 +475,21 @@ if (existsSync(chunkDir)) {
 console.log(
   `  + ${deferred.count} lazy chunk${deferred.count === 1 ? "" : "s"} (${Math.round(deferred.bytes / 1024)} KiB gzip) no page links: the windows, folders and games the app fetches on demand`
 );
+// The warmed list in `components/windowPreload.js` names six windows and a
+// claim that they are the heaviest. This is the measurement behind that claim:
+// the six largest chunks nobody links, by name and size, so the list can be
+// re-chosen from numbers instead of memory.
+const lazyFiles = (await readdir(chunkDir)).filter((file) => file.endsWith(".js"));
+const lazySized = await Promise.all(
+  lazyFiles.map(async (file) => ({
+    file,
+    kb: gzipSync(await readFile(join(chunkDir, file))).byteLength / 1024,
+  }))
+);
+lazySized.sort((a, b) => b.kb - a.kb);
+console.log(
+  `  the six heaviest lazy chunks: ${lazySized.slice(0, 6).map((entry) => `${entry.file} ${entry.kb.toFixed(1)} KiB`).join(", ")}`
+);
 
 // More contrast on request is a promise the sheets make, and a `@media
 // (prefers-contrast: more)` block that a rebuild dropped is invisible until a
@@ -519,7 +540,50 @@ const ownership = [];
 }
 
 if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
+  // ---- The shell's own facts, which no other check can see -------------------
+  //
+  // Three things the desktop claims that only the build output can prove: the
+  // desk ships on the glass shell, the glass stylesheet it links is the one that
+  // carries the shell's rules, and the renderer (three.js) stayed inside the
+  // room's lazy chunk instead of riding along on /os's first load.
+  const deskHtml = await readFile(join(ROOT, "os/desktop/index.html"), "utf8");
+  if (!deskHtml.includes('data-shell="glass"')) {
+    console.error("check:export — /os/desktop does not boot on the glass shell (no data-shell=\"glass\" in the markup).");
+    process.exit(1);
+  }
+
+  const deskStyles = [...new Set([...deskHtml.matchAll(STYLE)].map(([, ref]) => ref))]
+    .map((ref) => join(ROOT, ref))
+    .filter((file) => existsSync(file));
+  let glassCss = null;
+  for (const file of deskStyles) {
+    if ((await readFile(file, "utf8")).includes("[data-shell=glass]")) {
+      glassCss = file;
+      break;
+    }
+  }
+  if (!glassCss) {
+    console.error("check:export — none of the stylesheets /os/desktop links carries the glass shell's rules.");
+    process.exit(1);
+  }
+  const glassKb = gzipSync(await readFile(glassCss)).byteLength / 1024;
+  if (glassKb > GLASS_CSS_BUDGET) {
+    console.error(`check:export — the glass stylesheet is ${glassKb.toFixed(1)} KiB gzip, over its ${GLASS_CSS_BUDGET} KiB budget.`);
+    process.exit(1);
+  }
+
+  const osHtml = await readFile(join(ROOT, "os/index.html"), "utf8");
+  for (const [, ref] of osHtml.matchAll(SCRIPT)) {
+    const file = join(ROOT, ref);
+    if (!existsSync(file)) continue;
+    if (/THREE\.WebGLRenderer|WebGLRenderer:"|three\.module/.test(await readFile(file, "utf8"))) {
+      console.error(`check:export — three.js is in ${ref}, which /os loads eagerly; it belongs in the room's dynamic chunk.`);
+      process.exit(1);
+    }
+  }
+
   console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data, sitemap entries, both feeds and the tool engine resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
+  console.log(`  the desk ships on the glass shell; its stylesheet is ${glassKb.toFixed(1)} KiB gzip of ${GLASS_CSS_BUDGET} KiB, and three.js stays out of /os's eager chunks`);
   process.exit(0);
 }
 

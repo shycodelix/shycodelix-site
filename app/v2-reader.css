@@ -1892,9 +1892,12 @@ body,
 .page.rd .rd-ach-place { white-space: nowrap; }
 .page.rd .rd-ach-arrow { align-self: center; margin-top: 0; }
 
+/* The sign-off is a column, so a percentage flex-basis here is a height. The
+   mark grows into whatever the tag line, links and freshness stamp leave
+   instead of claiming a full-height share of them. */
 .page.rd .rd-foot-mark {
   grid-column: 1 / -1;
-  flex: 1 0 100%;
+  flex: 1 1 auto;
   width: 100%;
 }
 
@@ -2105,12 +2108,14 @@ body,
 .page.rd .rd-contact-links a { border-color: rgba(244, 242, 236, 0.28); }
 
 /* Scroll-masked signature swap: the older full name resolves into the shy* mark. */
-.page.rd .rd-foot-mark { position: relative; display: grid; }
+/* The mark fills the sign-off, so its single row has to sit in the middle of
+   that box instead of at its top with the bottom half left empty. */
+.page.rd .rd-foot-mark { position: relative; display: grid; align-content: center; }
 .page.rd .rd-foot-mark-old,
 .page.rd .rd-foot-mark-next { grid-area: 1 / 1; width: 100%; line-height: 0.84; }
-.page.rd .rd-foot-mark-old { color: #f4f2ec; clip-path: inset(0 0 0 0); }
+.page.rd .rd-foot-mark-old { color: #f4f2ec; opacity: 1; }
 .page.rd .rd-foot-mark-old > span { color: #e56537; }
-.page.rd .rd-foot-mark-next { color: #f4f2ec; clip-path: inset(100% 0 0 0); }
+.page.rd .rd-foot-mark-next { color: #f4f2ec; opacity: 0; }
 
 @media (max-width: 48rem) {
   .page.rd #verified .rd-verified { grid-template-columns: minmax(0, 1fr); }

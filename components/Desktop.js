@@ -8,7 +8,7 @@ import Sprite from "./Sprite";
 import Wallpaper from "./Wallpaper";
 import Wordmark from "./Wordmark";
 import PixelCursor from "./PixelCursor";
-import { preloadHandlers, preloadIdle } from "./windowPreload";
+import { modernWindowId, preloadHandlers, preloadIdle } from "./windowPreload";
 import BossKey from "./BossKey";
 import WindowBoundary from "./desk/WindowBoundary";
 import BootBoundary from "./BootBoundary";
@@ -91,7 +91,7 @@ const DEFS = {
   clippy: { title: "Clippy.exe", icon: "doc", w: 390, body: null },
   snake: { title: "SNAKE_032.EXE", icon: "snake", w: 470, body: Snake },
   nightrun: { title: "NIGHT_RUN.EXE", icon: "snake", w: 320, body: NightRun },
-  wmmtd: { title: "WMMTD_XYZ.EXE", icon: "wave", w: 800, body: Wangan },
+  wangan: { title: "WANGAN.EXE", icon: "wave", w: 800, body: Wangan },
   arena: { title: "AVANTE_ARENA.EXE", icon: "star", w: 760, body: AvanteArena },
   clash: { title: "LANE_CLASH.EXE", icon: "block", w: 760, body: LaneClash },
   studio: { title: "AVANTE_STUDIO.EXE", icon: "gear", w: 820, body: AvanteStudio },
@@ -154,7 +154,7 @@ const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "freemilk
 // could list the folder would be a palette you cannot use to open it.
 const GAME_IDS = ["snake", "nightrun", "breakout", "tetris", "mines", "grass", "skullmug", "winamp", "scores", "achievements"];
 const TOOL_IDS = ["tooljson", "toolimage", "tooltext", "toolgen", "toolcolor", "tooldata", "tooldev", "toolmoney", "godmode"];
-const AVANTE_IDS = ["arena", "clash", "studio", "wmmtd"];
+const AVANTE_IDS = ["arena", "clash", "studio", "wangan"];
 const START_ONLY = ["work", "wins", "setup", "specs", "readme", "term", "notepad", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
@@ -164,13 +164,30 @@ const LAYOUT_KEY = "shycodelix.desktop";
 
 // Three pixel scenes, chosen from the taskbar. The first one is the 2001 hills,
 // so an existing desktop looks like it did before the switch existed.
-const WALLPAPERS = ["bliss", "grid", "midnight"];
-const WALLPAPER_LABEL = { bliss: "Wall: hills", grid: "Wall: grid", midnight: "Wall: night" };
+// `aurora` is the one wallpaper that is not a pixel scene: the glass shell is a
+// frosted surface, and a frosted surface over eight-bit hills shows every seam.
+// It is a CSS gradient, painted by `Wallpaper.js` without the SVG the other
+// three draw, and it is the default on a first visit to the glass desk.
+const WALLPAPERS = ["aurora", "mesh", "bliss", "grid", "midnight"];
+const WALLPAPER_LABEL = {
+  aurora: "Wall: aurora",
+  mesh: "Wall: mesh",
+  bliss: "Wall: hills",
+  grid: "Wall: grid",
+  midnight: "Wall: night",
+};
 
 // The scanlines have three settings rather than two: off, the readable one, and
 // the one that is a joke at the expense of the text.
 const CRTS = ["soft", "hard", "off"];
 const CRT_LABEL = { soft: "CRT soft", hard: "CRT hard", off: "CRT off" };
+// Two shells, one desk. The 8-bit chrome is the desk as it shipped; the glass
+// chrome is the modern rebuild and the one a visitor lands on. Both are the same
+// windows, the same programs and the same keyboard, so the choice is a skin and
+// it is remembered per browser rather than per session.
+const SHELLS = ["glass", "classic"];
+const SHELL_LABEL = { glass: "Chrome: glass", classic: "Chrome: 8-bit" };
+const SHELL_KEY = "shycodelix.shell";
 
 // The wallpaper's lean with the pointer has three depths, because a desktop
 // that drifts as the cursor moves is a look, not a law: the tray carries none,
@@ -201,6 +218,7 @@ function loadLayout() {
     // A "task failed successfully" pop-up is not decor, and the welcome note is
     // a first-run artefact — restoring it would reopen a stale greeting forever
     // while the code promises it appears once per session.
+    .map((w) => ({ ...w, id: modernWindowId(w.id) }))
     .filter((w) => DEFS[w.id] && w.id !== "error" && w.id !== "welcome")
     .map((w, i) => ({
       id: w.id,
@@ -329,13 +347,21 @@ export default function Desktop() {
   // The three folders are one chunk each, warmed when the browser is otherwise
   // idle: a visitor who never hovers an icon still gets the folder they are most
   // likely to open, and the desk's first paint is not held for it.
-  useEffect(() => preloadIdle(["desk:bodies", "tools", "games", "memes"]), []);
+  // The idle warm covers the folders a visit is most likely to open, and now
+  // the six windows that cost the most to fetch: the AI desk, the stream kit,
+  // the photo folder, the two cabinets and the studio. They are named here by
+  // measured weight (`check:export` prints the lazy chunks), not by guesswork.
+  useEffect(
+    () => preloadIdle(["desk:bodies", "tools", "games", "memes", "freemilk", "kit", "photos", "wangan", "clash", "studio"]),
+    []
+  );
   const [wins, setWins] = useState([]);
   const [startOpen, setStartOpen] = useState(false);
   // The Start menu's search: typed, filtered, and cleared when the menu closes.
   const [startQuery, setStartQuery] = useState("");
   const [sound, setSound] = useState(false);
   const [crt, setCrt] = useState("soft");
+  const [shell, setShell] = useState("glass");
   const [typeSize, setTypeSize] = useState("md");
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
@@ -386,6 +412,9 @@ export default function Desktop() {
   const wall = useRef(null);
   const winRefs = useRef({});
   const winsRef = useRef([]);
+  // The window the shell last put away, so the shortcut that hides a window can
+  // also bring one back when there is nothing left on screen to hide.
+  const lastMin = useRef(null);
   const pendingFocus = useRef(null);
   const lastTrigger = useRef(null);
   const startRef = useRef(null);
@@ -433,6 +462,9 @@ export default function Desktop() {
     try {
       const stored = localStorage.getItem("shycodelix.wallpaper");
       if (WALLPAPERS.includes(stored)) setWallpaper(stored);
+      // Nobody has chosen yet: the glass shell opens on aurora, the 8-bit one
+      // on the hills it shipped with. A choice, once made, beats both.
+      else if (localStorage.getItem(SHELL_KEY) !== "classic") setWallpaper("aurora");
       const crtStored = localStorage.getItem("shycodelix.crt");
       if (CRTS.includes(crtStored)) setCrt(crtStored);
       const typeStored = localStorage.getItem("shycodelix.type");
@@ -442,6 +474,8 @@ export default function Desktop() {
       // The mute survives a reload like the wallpaper does: an OS that forgot
       // it was muted would chime at whoever opens it.
       if (localStorage.getItem("shycodelix.sound") === "on") setSound(true);
+      const shellStored = localStorage.getItem(SHELL_KEY);
+      if (SHELLS.includes(shellStored)) setShell(shellStored);
     } catch {}
   }, []);
 
@@ -452,8 +486,9 @@ export default function Desktop() {
       localStorage.setItem("shycodelix.type", typeSize);
       localStorage.setItem("shycodelix.sway", sway);
       localStorage.setItem("shycodelix.sound", sound ? "on" : "off");
+      localStorage.setItem(SHELL_KEY, shell);
     } catch {}
-  }, [wallpaper, crt, typeSize, sway, sound]);
+  }, [wallpaper, crt, typeSize, sway, sound, shell]);
 
   const beep = useCallback((f = 520) => {
     if (!sound) return;
@@ -552,7 +587,7 @@ export default function Desktop() {
       open("tools", { panel, token: 0 });
       return;
     }
-    const win = new URLSearchParams(window.location.search).get("win");
+    const win = modernWindowId(new URLSearchParams(window.location.search).get("win"));
     // The error window stays out of links, except as the boundary's fixture:
     // `?win=error&fault=1` is how a check opens a window that throws.
     const faulting = new URLSearchParams(window.location.search).get("fault") === "1";
@@ -863,6 +898,35 @@ export default function Desktop() {
         beep(600);
         activate(target.id);
       }
+      // Cmd/Ctrl+M minimises the focused window, the chord the modern shell's
+      // visitors already have in their fingers. It deliberately stops there:
+      // Cmd/Ctrl+W closes the browser's tab and Cmd/Ctrl+Q quits the browser on
+      // macOS, and a shell that steals either is a shell that loses a visitor's
+      // work. Closing stays on Ctrl+F4, which no browser claims.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !editing && e.key.toLowerCase() === "m") {
+        const focused = document.activeElement && document.activeElement.closest(".win");
+        const winId = focused ? focused.getAttribute("data-win") : null;
+        const top = winsRef.current.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0];
+        const id = winId || top?.id;
+        if (!id) {
+          // Nothing is on screen, so the press is the undo: the window this
+          // shortcut last put away comes back instead of doing nothing.
+          const back = lastMin.current;
+          if (back && winsRef.current.some((w) => w.id === back)) {
+            e.preventDefault();
+            beep(523);
+            patch(back, { hid: false, min: false, out: false });
+            activate(back);
+          }
+          return;
+        }
+        e.preventDefault();
+        beep(392);
+        lastMin.current = id;
+        setWins((list) => list.map((w) => (w.id === id ? { ...w, min: true } : w)));
+        setTimeout(() => setWins((list) => list.map((w) => (w.id === id ? { ...w, hid: true, min: false } : w))), 120);
+        return;
+      }
       // Ctrl+F4 closes the focused window, the way it closed an MDI child. It is
       // Ctrl+F4 and not Ctrl+W because every browser keeps Ctrl+W for its own
       // tab: a shortcut the browser eats is not a shortcut the shell has.
@@ -876,7 +940,7 @@ export default function Desktop() {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [activate, beep, bsod, close, cycle, menu, open, restart, startBoss, startOpen, trayOpen]);
+  }, [activate, beep, bsod, close, cycle, menu, open, patch, restart, startBoss, startOpen, trayOpen]);
 
   // The Start menu is a menu, so the keyboard enters it and comes back to the button.
   const wasStartOpen = useRef(false);
@@ -996,6 +1060,13 @@ export default function Desktop() {
     patch(w.id, { size: { w: (w.size && w.size.w) || DEFS[w.id].w, h: height } });
   }
 
+  // A pointer fires far more often than a screen paints, and every call here
+  // writes a transform on a full-screen layer. The last event wins and the next
+  // frame does the writing, so a fast drag costs one style write per frame
+  // instead of one per event.
+  const swayFrame = useRef(0);
+  const swayPoint = useRef({ x: 0, y: 0 });
+
   function parallax(e) {
     if (!wall.current) return;
     // The tray's setting scales how far the wallpaper leans: full is what the
@@ -1003,13 +1074,29 @@ export default function Desktop() {
     // switched-off sway does not leave the last lean in place.
     const depth = sway === "off" ? 0 : sway === "subtle" ? 0.4 : 1;
     if (!depth) {
+      if (swayFrame.current) {
+        cancelAnimationFrame(swayFrame.current);
+        swayFrame.current = 0;
+      }
       wall.current.style.transform = "";
       return;
     }
-    const nx = (e.clientX / window.innerWidth - 0.5) * -16 * depth;
-    const ny = (e.clientY / window.innerHeight - 0.5) * -10 * depth;
-    wall.current.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
+    swayPoint.current = { x: e.clientX, y: e.clientY };
+    if (swayFrame.current) return;
+    swayFrame.current = requestAnimationFrame(() => {
+      swayFrame.current = 0;
+      if (!wall.current) return;
+      const { x, y } = swayPoint.current;
+      const nx = (x / window.innerWidth - 0.5) * -16 * depth;
+      const ny = (y / window.innerHeight - 0.5) * -10 * depth;
+      wall.current.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
+    });
   }
+
+  // A frame queued when the desk unmounts must not paint into a dead wall.
+  useEffect(() => () => {
+    if (swayFrame.current) cancelAnimationFrame(swayFrame.current);
+  }, []);
 
   // The window on top, so the desktop buddy can react to what was just opened.
   const topWin = wins.filter((w) => !w.hid && !w.out).sort((a, b) => b.z - a.z)[0]?.id || "";
@@ -1041,6 +1128,7 @@ export default function Desktop() {
       tabIndex={-1}
       className={`desk ${entering ? "entering" : ""}`}
       data-pixel="8bit"
+      data-shell={shell}
       data-crt={crt}
       data-sway={sway}
       data-px-type={typeSize}
@@ -1181,7 +1269,19 @@ export default function Desktop() {
               </div>
             </div>
             <div className="wbody" data-lenis-prevent>
-              <WindowBoundary key={w.id} title={d.title} onResetSession={resetSession}>
+              <WindowBoundary
+                  key={w.id}
+                  title={d.title}
+                  onResetSession={resetSession}
+                  onReload={() => {
+                    // The fault fixture asks for itself in the address; reloading
+                    // the app takes that request back out of it.
+                    const url = new URL(window.location.href);
+                    if (!url.searchParams.has("fault")) return;
+                    url.searchParams.delete("fault");
+                    window.history.replaceState(null, "", url);
+                  }}
+                >
                 {Body ? <Body {...ctx} handoff={w.handoff} /> : <BodyFor id={w.id} {...ctx} handoff={w.handoff} />}
               </WindowBoundary>
             </div>
@@ -1370,6 +1470,22 @@ export default function Desktop() {
               title="Change the wallpaper"
             >
               {WALLPAPER_LABEL[wallpaper]}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                // The label changes under the pointer, so the change is also
+                // said: the desk's toast is its live region, and a visitor on
+                // a keyboard hears which shell they are now on.
+                const next = SHELLS[(SHELLS.indexOf(shell) + 1) % SHELLS.length];
+                setShell(next);
+                beep(500);
+                say(next === "glass" ? "Chrome: glass. The modern shell." : "Chrome: 8-bit. The desk as it shipped.");
+              }}
+              aria-pressed={shell !== "classic"}
+              title="Desktop chrome: the modern glass shell, or the 8-bit one it replaced"
+            >
+              {SHELL_LABEL[shell]}
             </button>
           </div>
           <button

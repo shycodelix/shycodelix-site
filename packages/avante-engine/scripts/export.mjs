@@ -106,7 +106,7 @@ scripts in \`scripts/\` run here unchanged.
 
 | Path | What it is |
 | --- | --- |
-| \`packages/avante-engine/src/\` | The JavaScript runtime (\`engine.js\`), the device/tier facade (\`facade.js\`), the sensitivity catalogue (\`sensitivity.js\`), the adaptive device profiler and frame governor (\`device.js\`) and the barrel. |
+| \`packages/avante-engine/src/\` | The JavaScript runtime (\`engine.js\`), the device/tier facade (\`facade.js\`), the sensitivity catalogue (\`sensitivity.js\`), the adaptive device profiler and frame governor (\`device.js\`), the procedural districts (\`procgen.js\`), the asset registry (\`assets.js\`), the vehicle catalogue (\`vehicles.js\`), contracts and heat (\`contracts.js\`), the spec-sheet recompiler (\`asakura.js\`) and the barrel. |
 | \`crates/avante-engine/\` | The Rust core: ECS, physics, vehicle model, the raw ABI, optional wasm-bindgen bindings. |
 | \`public/avante/\` | The committed artifacts: the import-free raw module, the wasm-bindgen pair, and \`build.json\`. |
 | \`lib/avante/\` | Two-line re-export shims kept so the site's imports stayed unchanged. |

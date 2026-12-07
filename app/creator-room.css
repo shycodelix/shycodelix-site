@@ -1001,22 +1001,9 @@
 }
 @media (max-width: 30rem) { .rw-hint { display: none; } }
 
-/* The HUD's two halves: the telemetry badge on the left, the controls and the
-   radar on the right. Both are panels, not overlays, so their text keeps its
-   contrast against whatever the wall behind is doing. */
-.rw-top-controls {
-  position: absolute; top: 0.7rem; left: 0.8rem; right: 0.8rem;
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem;
-  pointer-events: none;
-}
-.rw-top-controls > * { pointer-events: auto; }
-.rw-badge {
-  margin: 0; display: grid; gap: 0.15rem; align-content: start;
-  font-family: var(--font-micro), monospace; font-size: 0.62rem; letter-spacing: 0.08em;
-  color: #cfd6e4; background: rgba(5, 6, 10, 0.85); border: 1px solid rgba(207, 214, 228, 0.35);
-  padding: 0.4rem 0.55rem; font-variant-numeric: tabular-nums;
-}
-.rw-badge span:first-child { color: #ffd76a; }
+/* The controls and the radar live in `.rw-hud` now; the badge they used to sit
+   beside went with the HUD rebuild, so its rules are gone rather than left to
+   match nothing. */
 .rw-buttons { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: flex-end; max-width: 22rem; }
 .rw-btn {
   font-family: var(--font-micro), monospace; font-size: 0.68rem;
@@ -1030,9 +1017,7 @@
   flex: none; margin-top: 0.15rem;
 }
 @media (max-width: 48rem) {
-  .rw-top-controls { flex-wrap: wrap; align-content: flex-start; }
   .rw-buttons { max-width: none; }
-  .rw-badge { display: none; }
   .rw-map { position: absolute; top: 0.7rem; right: 0.8rem; margin-top: 0; }
   /* The radar sits clear of the wrapped buttons on a thumb-width screen. */
   .rw-buttons { padding-right: 5.6rem; }
@@ -1195,7 +1180,7 @@
   .rw-hype { bottom: 8.6rem; width: 9rem; }
   .rw-side { bottom: 8.6rem; max-width: 11rem; }
   .rw-radio, .rw-quality { display: none; }
-  .rw-mission-card { bottom: 12.4rem; width: 9rem; }
+  .rw-mission-card { bottom: 15rem; width: 9rem; }
   /* The era toggles are desktop indulgences; the actions are not. */
   .rw-actions .rw-btn:nth-child(n + 6) { display: none; }
 }
@@ -1407,6 +1392,18 @@
 }
 .ow-chip:hover { border-color: #ffd76a; color: #ffd76a; }
 .ow-chip[aria-pressed="true"] { background: #ffd76a; border-color: #ffd76a; color: #14120f; }
+.ow-row input[type="text"] {
+  min-width: 9rem; padding: 0.25rem 0.4rem; border: 1px solid rgba(186, 206, 236, 0.3);
+  border-radius: 0.3rem; background: #0d1018; color: #eef3fb; font: inherit; font-size: 0.6rem;
+}
+.ow-subhead { margin: 0.5rem 0.6rem 0.2rem; font-family: var(--font-micro), monospace; font-size: 0.58rem; letter-spacing: 0.14em; color: #93a2b8; }
+.ow-contracts { list-style: none; margin: 0 0 0.5rem; padding: 0 0.6rem; display: grid; gap: 0.3rem; }
+.ow-contracts li { border: 1px solid rgba(186, 206, 236, 0.16); border-radius: 0.35rem; padding: 0.35rem 0.45rem; display: grid; gap: 0.1rem; }
+.ow-contracts li[aria-current="step"] { border-color: #ffd76a; }
+.ow-contracts li[data-done="true"] { opacity: 0.6; }
+.ow-contracts b { font-size: 0.62rem; color: #eef3fb; }
+.ow-contracts span { font-size: 0.56rem; color: #ffd76a; font-variant-numeric: tabular-nums; }
+.ow-contracts em { font-style: normal; font-size: 0.54rem; line-height: 1.45; color: #93a2b8; }
 .ow-row input[type="number"] {
   min-width: 7rem; padding: 0.25rem 0.4rem; border: 1px solid rgba(186, 206, 236, 0.3);
   border-radius: 0.3rem; background: #0d1018; color: #eef3fb; font: inherit; font-size: 0.6rem;
@@ -1445,7 +1442,7 @@
 }
 
 /* ---------- side activities, the reel frame ---------- */
-.rw-mission-card { position: absolute; left: 0.85rem; bottom: 9.7rem; width: 11rem; display: grid; gap: 0.18rem; }
+.rw-mission-card { position: absolute; left: 0.85rem; bottom: 12.3rem; width: 11rem; display: grid; gap: 0.18rem; }
 .rw-mission-bar { display: block; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .rw-mission-bar i {
   display: block; height: 100%; border-radius: 999px;
@@ -1462,4 +1459,269 @@
   color: #14120f; background: #ffd76a; border: 2px solid #14120f; border-radius: 0.3rem;
 }
 .rw-photo-reel[aria-pressed="true"] { background: #38e1ff; }
-@media (prefers-reduced-motion: reduce) { .rw-mission-bar i { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .rw-mission-bar i { transition: none; }
+  .rw-trial-pace i { transition: none; }
+}
+
+.ow-contracts .ow-contract-state {
+  margin-left: 0.4rem;
+  font-family: var(--font-micro, monospace);
+  font-style: normal;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.ow-contracts li[aria-current="step"] .ow-contract-state { opacity: 1; color: var(--tang, #ff7a1a); }
+.ow-contracts li[data-done="true"] .ow-contract-state { color: #7cf0c0; }
+
+.rw-contract-bar {
+  display: block;
+  height: 3px;
+  margin: 0.35rem 0 0.25rem;
+  background: rgba(124, 240, 192, 0.16);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.rw-contract-bar i {
+  display: block;
+  height: 100%;
+  background: var(--tang, #ff7a1a);
+}
+.rw-trial-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.45rem;
+}
+.rw-trial-clock {
+  font-family: var(--font-micro), monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  color: #7cf0c0;
+  font-variant-numeric: tabular-nums;
+}
+.rw-trial-pace {
+  display: block;
+  height: 2px;
+  margin: 0.1rem 0 0.05rem;
+  border-radius: 2px;
+  background: rgba(124, 240, 192, 0.16);
+  overflow: hidden;
+}
+/* The fill is a transform, not a width: a per-second width change would put the
+   card back on the layout path for a decorative scale. */
+.rw-trial-pace i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #7cf0c0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.3s ease;
+}
+.rw-trial-best {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28rem;
+  font-variant-numeric: tabular-nums;
+}
+.rw-trial-delta {
+  font-style: normal;
+  color: #ffb347;
+}
+.rw-trial-delta[data-ahead="true"] { color: #7cf0c0; }
+.ow-trials {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 0.3rem;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.68rem;
+  color: #7cf0c0;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-contrast: more) {
+  .rw-trial-clock,
+  .rw-trial-best,
+  .rw-trial-delta { color: #d8fff1; }
+  .rw-trial-pace { background: rgba(216, 255, 241, 0.3); }
+  .rw-trial-pace i { background: #d8fff1; }
+  .ow-trials { color: #d8fff1; }
+}
+
+/* ---------- the phone ----------
+   A small glass slab over the district. Same tokens as the pause menu, because
+   it is the same machine showing a different screen, and the map is drawn from
+   the generator rather than an image so it cannot drift from the road. */
+.ow-phone {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: radial-gradient(120% 90% at 50% 100%, rgba(8, 12, 20, 0.72), rgba(2, 3, 6, 0.86));
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.ow-phone-shell {
+  position: relative;
+  width: min(27rem, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 0.9rem 0.95rem 0.8rem;
+  border: 1px solid rgba(186, 206, 236, 0.28);
+  border-radius: 1.4rem;
+  background: linear-gradient(180deg, rgba(16, 23, 36, 0.96), rgba(6, 9, 15, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #e8eef8;
+  font-family: var(--font-micro), monospace;
+  display: grid;
+  gap: 0.55rem;
+}
+.ow-phone-head h2 {
+  margin: 0.1rem 0 0.15rem;
+  font-family: var(--font-pixel), monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.05em;
+  color: #fff;
+}
+.ow-phone-sub {
+  margin: 0;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: #a9b8cd;
+  font-variant-numeric: tabular-nums;
+}
+.ow-phone-glass {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem;
+  border-radius: 1rem;
+  background: radial-gradient(80% 70% at 50% 0, rgba(124, 240, 192, 0.08), transparent 70%), #04060b;
+  border: 1px solid rgba(186, 206, 236, 0.16);
+}
+.ow-phone-map {
+  display: block;
+  width: 224px;
+  height: 224px;
+  max-width: 100%;
+  border-radius: 0.75rem;
+}
+.ow-phone-panel h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #9fb0c8;
+}
+.ow-phone-foot {
+  margin: 0;
+  font-size: 0.54rem;
+  line-height: 1.5;
+  color: #93a2b8;
+}
+.ow-phone-foot kbd {
+  border: 1px solid rgba(186, 206, 236, 0.4);
+  border-radius: 0.2rem;
+  padding: 0 0.2rem;
+  color: #cfd9e8;
+}
+.ow-phone-close {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  min-height: 32px;
+  min-width: 32px;
+  cursor: pointer;
+  background: transparent;
+  color: #e8eef8;
+  border: 1px solid rgba(186, 206, 236, 0.32);
+  border-radius: 0.5rem;
+}
+.ow-phone-close:hover,
+.ow-phone-close:focus-visible {
+  background: #ffd76a;
+  color: #14120f;
+  border-color: #ffd76a;
+}
+@media (max-width: 30rem) {
+  .ow-phone-map { width: 180px; height: 180px; }
+}
+
+/* ---------- motion, from the token layer ----------
+   The springs are Rune's (see lib/motion.js): a surface arrives on `settle`, the
+   slab that carries it on `pop`, and the controls inside answer on `snap`. The
+   durations and the easings are the generated custom properties, so a reader
+   who asked for less motion gets the same layout in one millisecond instead. */
+.ow-pause { animation: runeSettle var(--rune-duration-settle) var(--rune-spring-settle) both; }
+.ow-pause-box { animation: runePop var(--rune-duration-pop) var(--rune-spring-pop) both; }
+.ow-phone { animation: runeSettle var(--rune-duration-settle) var(--rune-spring-settle) both; }
+.ow-phone-shell { animation: runePop var(--rune-duration-pop) var(--rune-spring-pop) both; }
+.ow-travel button {
+  transition:
+    border-color var(--rune-duration-snap) var(--rune-spring-snap),
+    background var(--rune-duration-snap) var(--rune-spring-snap),
+    transform var(--rune-duration-snap) var(--rune-spring-snap);
+}
+.ow-travel button:hover,
+.ow-travel button:focus-visible { transform: translateY(-1px); }
+.ow-btn,
+.ow-primary,
+.ow-phone-close {
+  transition:
+    background var(--rune-duration-snap) var(--rune-spring-snap),
+    color var(--rune-duration-snap) var(--rune-spring-snap),
+    border-color var(--rune-duration-snap) var(--rune-spring-snap);
+}
+@keyframes runeSettle {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes runePop {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ow-pause,
+  .ow-pause-box,
+  .ow-phone,
+  .ow-phone-shell { animation: none; }
+  .ow-travel button,
+  .ow-btn,
+  .ow-primary,
+  .ow-phone-close { transition: none; }
+}
+
+/* ---------- the phone, on the token layer ----------
+   The slab and its type come from Rune's theme now instead of from hexes copied
+   out of the pause menu: one surface, one line colour, one muted ink, and the
+   accent for the kicker. The map settles on `glide` so the glass lands after the
+   slab, and a press answers on `instant`. */
+.ow-phone-shell {
+  background: linear-gradient(180deg, var(--rune-surface) 0%, var(--rune-bg) 100%);
+  border-color: var(--rune-line);
+  color: var(--rune-text);
+}
+.ow-phone .ow-kicker { color: var(--rune-accent-orange); }
+.ow-phone-sub,
+.ow-phone-foot,
+.ow-phone-panel h3 { color: var(--rune-muted); }
+.ow-phone-close { border-color: var(--rune-line); color: var(--rune-text); }
+.ow-phone-map { animation: runeGlide var(--rune-duration-glide) var(--rune-spring-glide) both; }
+.ow-travel button:active {
+  transform: translateY(1px);
+  transition-duration: var(--rune-duration-instant);
+}
+@keyframes runeGlide {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ow-phone-map { animation: none; }
+  .ow-travel button:active { transform: none; }
+}

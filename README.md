@@ -2,7 +2,8 @@
 
 The reader is the front door: `/` is the editorial, hiring-first version of the same person. `/os` is the retro desktop and the creator side of the site — the streaming rig, the overlay pack, the clips. `/links` is the link-in-bio page.
 
-Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical host; still mirrored at [shycodelix.vercel.app](https://shycodelix.vercel.app)
+Production: the Freebuff Sites project `shycodelix-site` — [production](https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site) and [preview](https://shycodelix-site-reader-motion-review-4e4c6q-preview.freebuff.site) — published from `deploy.json`.
+[`shy-jble.freemilk.app`](https://shy-jble.freemilk.app) is retired: it still answers, with a build from November, and nothing in this repository deploys it any more.
 
 `HANDOVER.md` sits beside this README: where the work stopped, what is uncommitted and why, and what has not been verified. It is linked from the foot of the site's own case study (`/work/shycodelix-site`, in "Source material"). This README explains how the site works; that file explains what it does not know yet.
 
@@ -242,7 +243,7 @@ Six jobs run on every push, and a red run is only useful if it says what broke. 
 
 ## Publishing the canonical host
 
-`shy-jble.freemilk.app` is a Cloudflare Worker built by `opennextjs-cloudflare` from this repo's `out/`. It does not deploy on its own: only a push to `main` reaches GitHub, Vercel picks that up by itself, and the Worker keeps serving whatever it was last given — which is how the canonical host fell behind the mirror twice.
+The retired Worker on `shy-jble.freemilk.app` is not deployed by anything here. Its configuration was the OpenNext one, and the OpenNext build cannot package this app (it is a static export), so the host has been serving a November build with no `/api/*` routes since — retiring it is the honest state rather than a workflow that pretends to maintain it. The Worker that *is* maintained is `sites-static/serve.js`, deployed to Freebuff Sites through `deploy.json`. If the owned domain is ever pointed at that deployment, the canonical URL in `app/layout.js` and `scripts/check-export.mjs` moves with it in the same commit.
 
 `.github/workflows/deploy.yml` closes that gap. It runs on every push to `main` and does nothing until the repository has two secrets:
 

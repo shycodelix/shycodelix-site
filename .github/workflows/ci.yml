@@ -10,6 +10,11 @@ on:
       - "trends/**"
   pull_request:
   workflow_dispatch:
+  # The engine pin rots without a push: upstream moves, a consumer stays behind,
+  # and nothing goes red because nothing reads the four sides. This runs the
+  # drift audit once a week, and it is the only place it is allowed to fail.
+  schedule:
+    - cron: "0 6 * * 1"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -36,6 +41,11 @@ jobs:
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
       - run: npm run lint
+      # The token sheet is generated: drift between it and lib/runeTokens.js is a bug.
+      - run: node scripts/gen-rune-css.mjs --check
+      # The free-asset catalogue: licences, provenance and pinned checksums. No
+      # network, and a drop that is not on disk is a fallback rather than a fail.
+      - run: npm run assets:check
       - run: npm run typecheck
       # The content boundary: photo paths, share cards, Drive ids, section ids
       # and case-study order, all checked before a build ships them.
@@ -59,11 +69,15 @@ jobs:
       - run: npm run check:llm
       # Unit coverage includes the storage schemas and workbench utilities.
       - run: npm test
-      - run: npm run build
+      - run: npm run build:export
       # A build on its own can be fine while the mirror is broken: the HTML and
       # the chunk it asks for can come from two different builds. This fails the
       # push when any page in the export asks for a file the export has not got.
       - run: node scripts/check-export.mjs
+      # The publish manifest resolves against this tree: a module that moved, an
+      # `out/` that was not built, or a secret sitting in the asset directory
+      # fails here instead of turning into a refused publish request later.
+      - run: npm run check:deploy
       - uses: actions/upload-artifact@v4
         with:
           name: out
@@ -268,3 +282,63 @@ jobs:
             sleep 0.25
           done
       - run: node scripts/workbench-browser.mjs
+
+  drift:
+    name: Engine drift
+    # Only on the schedule and by hand: a pull request must never go red because
+    # GitHub was slow to answer raw.githubusercontent.com.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No npm ci: the audit reads JSON, runs git ls-remote and hashes one file.
+      - run: node scripts/check-avante-drift.mjs --json > drift.json
+      - name: Summarise the drift
+        if: always()
+        run: cat drift.json >> "$GITHUB_STEP_SUMMARY"
+      # The summary is for the run that is open; the artifact is for the run
+      # nobody was watching. A week of drift should be a file you can diff.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-drift
+          path: drift.json
+          retention-days: 30
+      - run: node scripts/check-avante-drift.mjs --strict
+
+  rebuild:
+    name: Engine rebuild
+    # The committed module is an artifact, and every other job treats it as one:
+    # they hash it, count its exports and compare its pin. None of them would
+    # notice Rust edited without a rebuild, or a rebuild nobody committed. This
+    # is the only job that builds the crate from source and diffs the result.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The bytes depend on the compiler, so the compiler is pinned in
+      # rust-toolchain.toml; a rebuild under a different rustc proves nothing.
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install --profile minimal
+          rustup target add wasm32-unknown-unknown
+      - name: Cache cargo, wasm-bindgen and the wasm target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/wasm-bindgen
+            crates/avante-engine/target
+          key: engine-rebuild-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'crates/avante-engine/Cargo.lock') }}
+      - name: Install wasm-bindgen
+        run: command -v wasm-bindgen || cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: Rebuild
+        run: npm run engine:rebuild
+      - name: The committed module is what the crate builds
+        run: |
+          if ! git diff --exit-code -- public/avante engine.lock.json; then
+            echo "::error::public/avante does not match a fresh build of crates/avante-engine — run npm run engine:rebuild and commit the result"
+            exit 1
+          fi

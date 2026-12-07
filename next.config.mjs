@@ -19,13 +19,23 @@ function contentStamp() {
   return new Date(newest || Date.now()).toISOString();
 }
 
+// Two builds of one app.
+// `NEXT_BUILD_MODE=export` writes the static export every gate reads (out/).
+// A plain `next build` is the server build OpenNext bundles: standalone output,
+// and it keeps route.server.js (the /api delegation). The card routes no longer
+// import next/og, so they build cleanly in both modes.
+const exporting = process.env.NEXT_BUILD_MODE === "export";
+
 const nextConfig = {
   env: { CONTENT_STAMP: contentStamp() },
   // The reader became the front door; keep old résumé links working.
   async redirects() {
     return [{ source: "/profile", destination: "/", permanent: true }];
   },
-  output: "export",
+  output: exporting ? "export" : "standalone",
+  pageExtensions: exporting
+    ? ["js", "jsx", "ts", "tsx"]
+    : ["js", "jsx", "ts", "tsx", "server.js"],
   // Folder-per-route in the export (/os/index.html) instead of flat files
   // (/os.html). Static hosts other than Vercel do not rewrite clean URLs to the
   // flat form, so every link on the reader — /os, /work/<slug>, /links — 404s
@@ -38,4 +48,4 @@ const nextConfig = {
 };
 export default nextConfig;
 
-import('@opennextjs/cloudflare').then(m => m.initOpenNextCloudflareForDev());
+

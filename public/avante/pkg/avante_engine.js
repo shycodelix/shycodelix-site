@@ -180,6 +180,71 @@ export class Avante {
     }
 }
 if (Symbol.dispose) Avante.prototype[Symbol.dispose] = Avante.prototype.free;
+
+/**
+ * The district generator, over the typed ABI: same seed, same chunk as the
+ * JavaScript mirror — asserted against it by `smoke-avante`.
+ * @param {number} seed
+ * @param {number} cx
+ * @param {number} cz
+ * @returns {Int32Array}
+ */
+export function chunk_data(seed, cx, cz) {
+    const ret = wasm.chunk_data(seed, cx, cz);
+    var v1 = getArrayI32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
+ * `[count, then for each chunk: len, ...data]`, in the same order the
+ * JavaScript `generateNear` returns.
+ * @param {number} seed
+ * @param {number} x
+ * @param {number} z
+ * @param {number} radius
+ * @returns {Int32Array}
+ */
+export function chunks_near(seed, x, z, radius) {
+    const ret = wasm.chunks_near(seed, x, z, radius);
+    var v1 = getArrayI32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
+ * The gate a position passes, or `-1`. `cleared` is a bitmask, gate `n` is bit `n`.
+ * @param {number} x
+ * @param {number} z
+ * @param {number} cleared
+ * @returns {number}
+ */
+export function gate_at(x, z, cleared) {
+    const ret = wasm.gate_at(x, z, cleared);
+    return ret;
+}
+
+/**
+ * The hoop geometry as flat floats: `[x, z, r]` per gate, in `gates.js` order.
+ * A renderer or a test can then compare positions instead of trusting a copy.
+ * @returns {Float32Array}
+ */
+export function gate_data() {
+    const ret = wasm.gate_data();
+    var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
+ * How many hoops a mask has cleared.
+ * @param {number} cleared
+ * @returns {number}
+ */
+export function gates_cleared(cleared) {
+    const ret = wasm.gates_cleared(cleared);
+    return ret >>> 0;
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
@@ -210,12 +275,25 @@ function getArrayF32FromWasm0(ptr, len) {
     return getFloat32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
 }
 
+function getArrayI32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getInt32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
 let cachedFloat32ArrayMemory0 = null;
 function getFloat32ArrayMemory0() {
     if (cachedFloat32ArrayMemory0 === null || cachedFloat32ArrayMemory0.byteLength === 0) {
         cachedFloat32ArrayMemory0 = new Float32Array(wasm.memory.buffer);
     }
     return cachedFloat32ArrayMemory0;
+}
+
+let cachedInt32ArrayMemory0 = null;
+function getInt32ArrayMemory0() {
+    if (cachedInt32ArrayMemory0 === null || cachedInt32ArrayMemory0.byteLength === 0) {
+        cachedInt32ArrayMemory0 = new Int32Array(wasm.memory.buffer);
+    }
+    return cachedInt32ArrayMemory0;
 }
 
 function getStringFromWasm0(ptr, len) {
@@ -251,6 +329,7 @@ function __wbg_finalize_init(instance, module) {
     wasm = instance.exports;
     wasmModule = module;
     cachedFloat32ArrayMemory0 = null;
+    cachedInt32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

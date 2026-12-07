@@ -50,7 +50,12 @@ const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
 await page.goto("http://127.0.0.1:3001/", { waitUntil: "load", timeout: 45000 });
 await page.waitForTimeout(1800);
-await page.locator(`.rd-theme-chip[aria-label="${THEME_LABEL}"]`).click({ force: true });
+// Below 48rem the chip row folds behind the HUD's "Aa" toggle, so the chip has
+// no box for the pointer: the click is dispatched inside the page, where a
+// hidden button still receives it.
+await page.evaluate((aria) => {
+  document.querySelector(`.rd-theme-chip[aria-label="${aria}"]`)?.click();
+}, THEME_LABEL);
 await page.waitForTimeout(700);
 
 /** Canvas as a coarse grid of [r,g,b,a], plus the page colour and layer opacity. */

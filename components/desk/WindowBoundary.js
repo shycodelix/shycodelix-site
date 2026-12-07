@@ -32,6 +32,9 @@ export default class WindowBoundary extends Component {
   }
 
   reset = () => {
+    // A body whose fault came from the address cannot recover while the address
+    // still asks for it, so the reload gives it a clean one.
+    this.props.onReload?.();
     this.setState((state) => ({ failed: false, attempt: state.attempt + 1 }));
   };
 

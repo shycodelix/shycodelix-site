@@ -30,7 +30,10 @@ export const caseStudies = {
     ],
     lead: {
       src: "/photos/archive/me-studio-01.webp",
-      alt: "shycodelix at the studio desk the site is built from",
+      alt: "shycodelix in a black windbreaker, studio portrait",
+      // The lead is a tall portrait in a wide 1.62 card: without a top-weighted
+      // focal point the crop lands on the chest and severs the head.
+      objectPosition: "center 12%",
       ar: 0.8,
       width: 900,
       height: 1125,

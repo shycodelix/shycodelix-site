@@ -1,17 +1,29 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { icons, skull, bot } from "../app/sprites";
 import { createEngine } from "./Chiptune";
 import { createAvante } from "../lib/avante/facade";
 import { TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
 import PauseMenu from "./openworld/PauseMenu";
+import Phone from "./openworld/Phone";
 import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "../lib/openworld/settings";
 import { MISSIONS, advanceMissions, createMissions, missionAt, sanitizeMissions } from "../lib/openworld/missions";
 import { createRenderer } from "./openworld/render3d";
+import { ringStats } from "./openworld/stream";
+import { manifestStats } from "../lib/openworld/manifest";
 import { lookGain } from "../packages/avante-engine/src/sensitivity.js";
 import { PROFILES, createAdaptiveGovernor, measureRefresh, profileFor, targetFpsFor } from "../packages/avante-engine/src/device.js";
+import { ZONE_LABELS, seedLabel, worldSeed, worldSummary } from "../packages/avante-engine/src/procgen.js";
+import { blockedAt, districtAt, districtSpawn } from "../packages/avante-engine/src/city.js";
+import { DEFAULT_MODS, applyMods, nextPaint } from "../packages/avante-engine/src/vehicles.js";
+import { createVehicle, stepVehicle } from "../packages/avante-engine/src/physics.js";
+// The garage is stock plus the recompiled reference class; the save, the bay and
+// the renderer all read this one list.
+import { GARAGE, garageById } from "../lib/openworld/garage";
+import { activeContract, advanceContract, contractsFor, coolHeat, heatForEvent, heatLabel } from "../packages/avante-engine/src/contracts.js";
+import { GATES, clearTrialGate, createTrial, finishTrial, gateAt, gatesCleared, trialClock, trialFor, withTrial } from "../packages/avante-engine/src/gates.js";
+import { DEFAULT_SAVE, readWorldSave, resetWorldSave, writeWorldSave } from "../lib/openworld/save";
 
 /** The engine wants a game, a DPI and a number; settings carry exactly those. */
 const lookGainFor = (settings) => lookGain({
@@ -53,7 +65,10 @@ const MAP = [
   "3000000000000003",
   "3000000000000003",
   "3000000000000003",
-  "1111111111111111",
+  // The street's far side opens onto the expressway: two cells of doorway in
+  // the tower wall, which is the road out of the room and into the generated
+  // city. Everything past this line is `city.js` collision, not a wall.
+  "1111100000111111",
 ];
 
 // Small, blocky, hand-placed: the wall and floor dressing the room was missing.
@@ -126,6 +141,9 @@ oooooooo`,
 
 };
 
+// How long a prop's prompt survives the step that walked past it, in ms.
+const PROMPT_HOLD = 2500;
+
 const PROPS = [
   { id: "monitor", x: 7.5, y: 1.7, label: "BOOT SHYCODELIX OS", action: "boot", art: icons.monitor },
   { id: "tower", x: 5.4, y: 1.7, label: "INSPECT THE RIG", action: "specs", art: icons.tower },
@@ -145,7 +163,7 @@ const PROPS = [
     "W, A, S, D. You knew that already. I am proud of you anyway.",
   ] },
   { id: "tv", x: 2.0, y: 6.4, label: "TUNE SKULLMUG_TV.EXE", action: "memes", art: icons.play },
-  { id: "arcade", x: 3.4, y: 6.6, label: "BOOT WMMTD_XYZ.EXE", action: "wmmtd", art: icons.wave },
+  { id: "arcade", x: 3.4, y: 6.6, label: "BOOT WANGAN.EXE", action: "wangan", art: icons.wave },
   { id: "arena", x: 1.3, y: 5.9, label: "BOOT AVANTE_ARENA.EXE", action: "arena", art: icons.star },
   { id: "clash", x: 6.2, y: 6.3, label: "BOOT LANE_CLASH.EXE", action: "clash", art: icons.block },
   { id: "coupe", x: 8.4, y: 9.3, label: "ENTER THE COUPE", action: "vehicle", art: ART.coupe },
@@ -153,9 +171,28 @@ const PROPS = [
     "I am on a timer. The timer is a lie; I am on whenever someone walks under me.",
     "Forty years of sodium, then someone swapped me for LED and called it progress.",
   ] },
-  { id: "sign", x: 12.0, y: 8.8, label: "BOOT WMMTD_XYZ.EXE", action: "wmmtd", art: ART.sign },
+  { id: "sign", x: 12.0, y: 8.8, label: "BOOT WANGAN.EXE", action: "wangan", art: ART.sign },
   { id: "ramp", x: 6.5, y: 9.5, label: "STUNT RAMP · HIT IT AT SPEED", action: "ramp", art: ART.ramp },
   { id: "kiosk", x: 10.4, y: 8.4, label: "STREET KIOSK · BOOT AVANTE_ARENA", action: "arena", art: ART.kiosk },
+  // The street the district was missing: places to spend, tune, bank and start
+  // a contract, plus the furniture that makes walking somewhere feel like a street.
+  { id: "modbay", x: 2.2, y: 10.9, label: "RIDEOUT MOD BAY · RESPRAY & CLEAR HEAT", action: "modbay", art: icons.gear },
+  { id: "atm", x: 12.8, y: 10.4, label: "CREATOR PAYOUT ATM · [E] CASH OUT", action: "atm", art: icons.cal },
+  { id: "vending", x: 10.1, y: 10.9, label: "ESPRESSO BAR · +8 HYPE", action: "vending", art: icons.wave },
+  { id: "payphone", x: 4.4, y: 10.6, label: "BURNER PHONE · READ THE CONTRACT", action: "payphone", art: icons.doc },
+  { id: "palm", x: 1.2, y: 8.1, label: "PROMENADE PALM", action: "talk", art: ART.plant, speaker: "THE PALM", lines: [
+    "Planted the year the pier reopened. Nobody remembers which year that was.",
+    "The wind is doing all the work. I am doing the standing.",
+  ] },
+  { id: "bench", x: 13.6, y: 8.2, label: "THE BENCH", action: "talk", art: ART.chair, speaker: "THE BENCH", lines: [
+    "Somebody carved a name into me in 2011. It is still the best thing about me.",
+    "Sitting is free. Staying is free. Leaving is the hard part.",
+  ] },
+  { id: "hydrant", x: 7.2, y: 10.2, label: "FIRE HYDRANT", action: "hydrant", art: icons.danger },
+  { id: "container", x: 14.7, y: 10.9, label: "SHIPPING CONTAINER", action: "talk", art: ART.cases, speaker: "THE CONTAINER", lines: [
+    "Manila to Mandaue, then someone drove me here and forgot.",
+    "I have been to eleven countries. I remember none of them.",
+  ] },
   { id: "chair", x: 4.8, y: 5.0, label: "THE BEANBAG", art: ART.chair, speaker: "THE BEANBAG", lines: [
     "Occupied for eleven hours a day. The other five it is rehearsing.",
     "The beanbag takes the weight of a person who is not sitting in it. It is very good at that.",
@@ -219,6 +256,15 @@ const BLIPS = {
   door: "#8b93a7",
   ramp: "#ffb347",
   kiosk: "#39d353",
+  // The stations and furniture the living street added.
+  modbay: "#ff7a1a",
+  atm: "#7cf0c0",
+  vending: "#ffb347",
+  payphone: "#38e1ff",
+  hydrant: "#ff4d6d",
+  container: "#c8d2e0",
+  palm: "#2f7a3f",
+  bench: "#8b93a7",
 };
 
 // The two protagonists. Same street, different framing: the lead is the quiet
@@ -259,8 +305,29 @@ const solid = (x, y) => {
   return !row || row[Math.floor(x)] !== "0";
 };
 
+/* The room is one block; the district is the rest of the city. Inside the floor
+   plan the hand-drawn walls have the last word, and past them the road is the
+   generated city: a building footprint stops a wheel exactly where the renderer
+   drew a building, so driving out of town is a drive and not a slide through a
+   tower. Walking keeps to the same rule, because a car left on a street with a
+   driver who cannot step out of it is a trap. */
+const insideMap = (x, y) => {
+  const row = MAP[Math.floor(y)];
+  return Boolean(row) && Math.floor(x) >= 0 && Math.floor(x) < row.length;
+};
+const wall = (seed, x, y) => (insideMap(x, y) ? solid(x, y) : blockedAt(seed, x, y));
+
 export default function RoomWalk() {
-  const router = useRouter();
+
+  // Leaving the room is leaving the scene: the district holds a WebGL context,
+  // a simulation loop and an audio graph, and a client-side transition started
+  // from inside that loop can fetch its payload and then never commit, leaving
+  // the visitor in a room that will not open. The address is changed outright,
+  // which also tears the scene down instead of keeping it running behind the
+  // desk.
+  const go = useCallback((href) => {
+    window.location.assign(new URL(href, window.location.origin).href);
+  }, []);
   const canvas = useRef(null);
   const canvas3d = useRef(null);
   const renderer3d = useRef(null);
@@ -287,10 +354,20 @@ export default function RoomWalk() {
     personaAt: [{ x: 8, y: 6.5, dir: -Math.PI / 2 }, null],
     // Side activities, and the numbers they read.
     lastDrift: 0, airCount: 0, mission: createMissions(),
+    // The living city: heat, the active contract, the garage, the frames taken
+    // and the seed the district was generated from.
+    heat: 0, heatStars: 0, calm: 0, frames: 0, vehicle: "coupe", mods: { ...DEFAULT_MODS },
+    contract: { index: 0, progress: 0, done: [] }, seed: "bayshore",
+    // The time trial: the hoops this run has cleared, its stopwatch, and the
+    // best time this seed has seen. The save holds one run per seed, so a
+    // reload mid-trial comes back to the same hoops and the same clock.
+    trial: createTrial("bayshore"), trialSeconds: 0, trialTickAt: 0, trialWrittenAt: 0,
     // The spring arm: where the chase camera currently is, not where the car is.
     cam: { x: 8, y: 6.5, dir: -Math.PI / 2 },
   });
   const engineRef = useRef(null);
+  // The car's own solver state, rebuilt when the garage car or its tune changes.
+  const driveRef = useRef(null);
   const vehicleRef = useRef(null);
   const [prompt, setPrompt] = useState(null);
   const [note, setNote] = useState("");
@@ -311,12 +388,24 @@ export default function RoomWalk() {
   const [stream, setStream] = useState(false);
   const [crouch, setCrouch] = useState(false);
   const [fps, setFps] = useState(20);
+  // One stats object for the life of the room: the 4 Hz fold reads it and never
+  // keeps it, so a fresh literal per tick was four allocations a second for
+  // numbers that are already on the state object.
+  const tickStats = useRef({ drift: 0, speed: 0, air: 0 });
   // What this device turned out to be. The profile is a starting point, not a
   // verdict: the governor moves the render scale underneath it.
   const [device, setDevice] = useState(PROFILES.high);
   const [refresh, setRefresh] = useState(60);
   const [scale, setScale] = useState(1);
   const [frameMs, setFrameMs] = useState(0);
+  // The save is the world's memory: cash, rep, heat, seed, garage, contracts.
+  const [save, setSave] = useState(DEFAULT_SAVE);
+  const [heat, setHeat] = useState(0);
+  const [contract, setContract] = useState(DEFAULT_SAVE.contracts);
+  const [trialSeconds, setTrialSeconds] = useState(0);
+  // What a screen reader hears when a hoop turns or a run finishes. The note is
+  // visual; this is the same news, once, in its own polite region.
+  const [trialAnnounce, setTrialAnnounce] = useState("");
   const governor = useRef(null);
   // Pause, settings, the wheel, the two protagonists and the photo frame.
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
@@ -326,6 +415,7 @@ export default function RoomWalk() {
   const [reel, setReel] = useState(false);
   const [tool, setTool] = useState(0);
   const [wheel, setWheel] = useState(false);
+  const [phone, setPhone] = useState(false);
   const [photo, setPhoto] = useState(false);
   const [lights, setLights] = useState(true);
   const [drift, setDrift] = useState({ live: 0, best: 0 });
@@ -337,7 +427,7 @@ export default function RoomWalk() {
   // The one thing the HUD reports that the room does not need React for.
   const frames = useRef({ count: 0, since: 0 });
 
-  backRef.current = () => router.push("/os");
+  backRef.current = () => go("/os");
 
   const primeSound = useCallback(() => {
     if (!world.current.sound) return;
@@ -433,6 +523,97 @@ export default function RoomWalk() {
         setMission(folded);
       }
     } catch {}
+    // The open-world save: cash, rep, heat, seed, garage and contracts.
+    const savedWorld = readWorldSave();
+    // Review links: `?seed=neon&heat=4&contract=drift` puts any state on screen
+    // without playing to it. It changes this session only — nothing is written
+    // back, so a shared link cannot rewrite a visitor's save.
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const seedParam = params?.get("seed");
+    if (seedParam) savedWorld.seed = seedParam;
+    const heatParam = Number(params?.get("heat"));
+    if (params?.get("heat") !== null && Number.isFinite(heatParam)) {
+      savedWorld.heat = Math.min(5, Math.max(0, heatParam));
+    }
+    const contractParam = params?.get("contract");
+    if (contractParam) {
+      const index = contractsFor(worldSeed(savedWorld.seed)).findIndex((entry) => entry.id === contractParam);
+      if (index >= 0) savedWorld.contracts = { ...savedWorld.contracts, index, progress: 0 };
+    }
+    setSave(savedWorld);
+    setHeat(Math.round(savedWorld.heat));
+    setContract(savedWorld.contracts);
+    world.current.heat = savedWorld.heat;
+    world.current.heatStars = Math.round(savedWorld.heat);
+    world.current.vehicle = savedWorld.vehicle;
+    world.current.mods = { paint: savedWorld.paint, underglow: savedWorld.underglow, tune: savedWorld.tune };
+    world.current.contract = savedWorld.contracts;
+    world.current.seed = savedWorld.seed;
+    // The time trial survives the reload: only the trial contract owns the
+    // hoops, so another contract starts on a clean boulevard.
+    const trialActive = activeContract(savedWorld.contracts).id === "trial";
+    const storedTrial = trialActive ? trialFor(savedWorld.trials, savedWorld.seed) : createTrial(savedWorld.seed);
+    world.current.trial = storedTrial;
+    world.current.trialSeconds = storedTrial.elapsed;
+    world.current.gates = [...storedTrial.gates];
+    world.current.gateCount = storedTrial.gates.length;
+    setTrialSeconds(storedTrial.elapsed);
+    if (trialActive && savedWorld.contracts.progress < storedTrial.gates.length) {
+      const resumed = { ...savedWorld.contracts, progress: storedTrial.gates.length };
+      world.current.contract = resumed;
+      setContract(resumed);
+    }
+  }, []);
+
+  // A read-only window for automated review: `?debug=1` exposes numbers the
+  // world already keeps, so a script can drive the coupe without guessing. It
+  // never writes, and it is not there unless the URL asks for it.
+  useEffect(() => {
+    const params = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
+    if (params?.get("debug") !== "1") return undefined;
+    window.__avante = () => {
+      const state = world.current;
+      return {
+        player: { x: state.x, z: state.y, dir: state.dir },
+        car: {
+          active: state.car.active,
+          x: state.car.x,
+          z: state.car.y,
+          dir: state.car.dir,
+          speed: driveRef.current?.car.speed || 0,
+        },
+        gates: [...(state.gates || [])],
+        trial: { seed: state.trial?.seed || "", seconds: state.trialSeconds || 0 },
+        contract: {
+          index: state.contract?.index || 0,
+          progress: state.contract?.progress || 0,
+          done: [...(state.contract?.done || [])],
+        },
+        paused: Boolean(state.paused),
+        // The ring cache's counters: a review of the streamed district can see
+        // whether the LRU is doing its job instead of guessing.
+        stream: ringStats(),
+        // The validated asset manifest, and what the atmosphere settled on: a
+        // review can check that the world is drawn from the manifest it says it
+        // is drawn from, at the wetness the hour actually produced.
+        manifest: manifestStats(),
+        atmosphere: renderer3d.current?.stats?.() || null,
+      };
+    };
+    return () => { delete window.__avante; };
+  }, []);
+
+  // A run that is still open when the page goes away keeps its clock: the last
+  // act of the page is to write the stopwatch it was holding.
+  useEffect(() => {
+    const flush = () => {
+      const state = world.current;
+      if (!state.trial || (state.gates.length === 0 && !state.trialSeconds)) return;
+      state.trial = { ...state.trial, elapsed: state.trialSeconds };
+      patchSaveRef.current({ trials: withTrial(saveRef.current.trials, state.trial) });
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
   }, []);
 
   // One place that turns settings into sim state. Called on load and on every
@@ -485,6 +666,82 @@ export default function RoomWalk() {
   }, [pushSettings]);
   settingsRef.current = settings;
 
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const patchSave = useCallback((patch) => {
+    const previous = saveRef.current;
+    const next = writeWorldSave({ ...previous, ...patch });
+    saveRef.current = next;
+    setSave(next);
+    // A new seed is a new district, so the boulevard starts clean there: the
+    // hoops, the clock and the best time all belong to the seed they were run on.
+    if (Object.hasOwn(patch, "seed") && next.seed !== previous.seed) {
+      const fresh = createTrial(next.seed);
+      world.current.trial = fresh;
+      world.current.trialSeconds = 0;
+      world.current.gates = [];
+      world.current.gateCount = 0;
+      setTrialSeconds(0);
+      renderer3d.current?.setGates([]);
+    }
+    if (Object.hasOwn(patch, "heat")) setHeat(Math.round(next.heat));
+    if (Object.hasOwn(patch, "contracts")) {
+      setContract(next.contracts);
+      world.current.contract = next.contracts;
+    }
+    return next;
+  }, []);
+  const patchSaveRef = useRef(patchSave);
+  patchSaveRef.current = patchSave;
+
+  // Pause → World & Contracts: a clean lane for the next attempt, keeping the
+  // seed's best and its history. The contract's progress comes back to zero
+  // too, so the HUD never claims gates the lane no longer has.
+  const restartTrial = useCallback(() => {
+    const state = world.current;
+    const seed = state.trial?.seed || saveRef.current.seed;
+    const run = { ...(state.trial || createTrial(seed)), seed, gates: [], elapsed: 0 };
+    state.trial = run;
+    state.trialSeconds = 0;
+    state.trialTickAt = 0;
+    state.gates = [];
+    state.gateCount = 0;
+    setTrialSeconds(0);
+    setTrialAnnounce("Time trial restarted. The lane is clean and the clock is at zero.");
+    renderer3d.current?.setGates([]);
+    const patch = { trials: withTrial(saveRef.current.trials, run) };
+    if (activeContract(state.contract).id === "trial" && state.contract.progress !== 0) {
+      state.contract = { ...state.contract, progress: 0 };
+      setContract(state.contract);
+      patch.contracts = { ...state.contract };
+    }
+    patchSaveRef.current(patch);
+    // `say` is declared further down the component, and a dependency array is
+    // evaluated during render: depending on it here put the whole room in a
+    // temporal dead zone at boot. The note below is the same message without
+    // the ordering hazard.
+    setNote("Time trial restarted: the lane is clean and the clock is at zero.");
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(""), 3600);
+  }, []);
+
+  const resetAll = useCallback(() => {
+    const cleared = resetWorldSave();
+    saveRef.current = cleared;
+    setSave(cleared);
+    setHeat(0);
+    setContract(cleared.contracts);
+    world.current.heat = 0;
+    world.current.heatStars = 0;
+    world.current.contract = cleared.contracts;
+    world.current.seed = cleared.seed;
+    world.current.vehicle = cleared.vehicle;
+    world.current.mods = { ...DEFAULT_MODS };
+    setNote("Save reset: cash, rep, heat, garage and contracts are back to the start.");
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(""), 3600);
+  }, []);
+
   const resetSettings = useCallback(() => {
     const next = writeSettings(clearSettings());
     pushSettings(next);
@@ -523,6 +780,15 @@ export default function RoomWalk() {
       governor.current?.setTarget(targetFpsFor(settingsRef.current.targetFps, hz));
     });
     return () => { alive = false; };
+  }, []);
+
+  // Lives above the effects that take it as a dependency: a `const` read from a
+  // dependency array is evaluated during render, so declaring it further down
+  // the component put the whole room in a temporal dead zone at boot.
+  const say = useCallback((message) => {
+    setNote(message);
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(""), 3400);
   }, []);
 
   // TOOLS/SENS_CONVERTER.EXE writes the same settings blob and announces it, so
@@ -571,7 +837,7 @@ export default function RoomWalk() {
     let alive = true;
     const element = canvas3d.current;
     if (!element) return undefined;
-    void createRenderer(element, { props: PROPS, map: MAP }).then((created) => {
+    void createRenderer(element, { props: PROPS, map: MAP, seed: saveRef.current.seed }).then((created) => {
       if (!alive) {
         created?.dispose();
         return;
@@ -581,6 +847,7 @@ export default function RoomWalk() {
         return;
       }
       renderer3d.current = created;
+      created.setGates(world.current.gates || []);
       setRenderBackend("webgl");
     });
     return () => {
@@ -590,6 +857,21 @@ export default function RoomWalk() {
       setRenderBackend((current) => (current === "webgl" ? null : current));
     };
   }, [settings.look]);
+
+  // A new seed or a new paint reaches the renderer without remounting it.
+  useEffect(() => {
+    renderer3d.current?.setWorld(save.seed);
+  }, [save.seed, renderBackend]);
+
+  useEffect(() => {
+    const spec = garageById(save.vehicle) || GARAGE[0];
+    const tuned = applyMods(spec, { paint: save.paint, underglow: save.underglow, tune: save.tune });
+    renderer3d.current?.setVehicle({
+      color: tuned.color,
+      underglow: tuned.underglow,
+      scale: spec.body === "van" ? 1.18 : spec.body === "boat" ? 1.12 : 1,
+    });
+  }, [save.vehicle, save.paint, save.underglow, save.tune, renderBackend]);
 
   // GMT+8, because the district is in Mandaue and the clock should not lie
   // about that. It ticks once a second; a second is all a clock needs.
@@ -610,13 +892,24 @@ export default function RoomWalk() {
   useEffect(() => {
     const id = setInterval(() => {
       const state = world.current;
+      const driveState = driveRef.current?.car;
+      const speed = driveState?.speed || 0;
+      // The meter ticks four times a second, so its timestep is a quarter of a
+      // second — the heat model needs one and the interval has no clock.
+      const dt = 0.25;
       // Reading a prop pauses the meter: attention is not exploration, and a
       // visitor should never be punished for stopping to listen to the mug.
       if (!dialogueRef.current) state.hype = Math.max(12, state.hype - 1.1);
-      const speed = engineRef.current?.state().speed || 0;
-      const where = state.y > 7
-        ? state.x < 6 ? "NEON STRIP" : state.x > 11 ? "TOWER CROSSING" : "BAYSHORE DRIVE"
-        : "PENTHOUSE STUDIO";
+      // Past the room's walls the district is the answer: the HUD names the
+      // zone the car is standing in, which is the same `zoneAt` the streamer
+      // and the generator use.
+      const offMap = !insideMap(state.x, state.y);
+      const zone = offMap ? districtAt(saveRef.current.seed, state.x, state.y).zone : null;
+      const where = offMap
+        ? (ZONE_LABELS[zone] || "THE CITY").toUpperCase()
+        : state.y > 7
+          ? state.x < 6 ? "NEON STRIP" : state.x > 11 ? "TOWER CROSSING" : "BAYSHORE DRIVE"
+          : "PENTHOUSE STUDIO";
       setPlace((current) => (current === where ? current : where));
       setDrift((current) => {
         const live = Math.round(state.drift);
@@ -625,7 +918,10 @@ export default function RoomWalk() {
       });
       // The side activity folds in here, at 4 Hz: it reads the same stats the
       // HUD does, and it only re-renders when something actually moved.
-      const stats = { drift: state.lastDrift || 0, speed: state.topSpeed || 0, air: state.airCount || 0 };
+      const stats = tickStats.current;
+      stats.drift = state.lastDrift || 0;
+      stats.speed = state.topSpeed || 0;
+      stats.air = state.airCount || 0;
       const folded = advanceMissions(state.mission, stats);
       if (folded !== state.mission) {
         const finished = (folded.done?.length || 0) > (state.mission.done?.length || 0);
@@ -642,9 +938,89 @@ export default function RoomWalk() {
         }
       }
       setHype(Math.round(state.hype));
+
+      // Heat rises from speed, drift and air, and cools when you behave. Only a
+      // whole star re-renders or writes, so a chase does not hammer the store.
+      const speedKmh = Math.round(Math.abs(speed) * 3.6);
+      const gain = heatForEvent({ speed: speedKmh, drift: state.lastDrift || 0, handbrake: Boolean(state.keys[" "]) });
+      state.calm = gain > 0 ? 0 : (state.calm || 0) + dt;
+      state.heat = Math.min(5, coolHeat(state.heat + (gain > 0 ? dt * 0.6 * gain : 0), dt, state.calm));
+      const stars = Math.round(state.heat);
+      if (stars !== state.heatStars) {
+        state.heatStars = stars;
+        setHeat(stars);
+        patchSaveRef.current({ heat: state.heat });
+        if (stars >= 1) say(`Heat ${heatLabel(state.heat)}. ${stars >= 3 ? "Interceptors are looking for you — a mod bay clears it." : "Keep it tidy."}`);
+      }
+
+      // The time trial's clock. It runs while the visitor is in the coupe and
+      // the run is still open — a stopwatch for driving, not for the menu — and
+      // it is written back with the save every few seconds so a reload resumes
+      // the same clock instead of starting a new run.
+      if (activeContract(state.contract).id === "trial") {
+        const nowMs = performance.now();
+        const since = state.trialTickAt || nowMs;
+        state.trialTickAt = nowMs;
+        if (state.car.active && !state.paused && !state.photo && state.gates.length < GATES.length) {
+          state.trialSeconds = Math.round((state.trialSeconds + Math.min(1, (nowMs - since) / 1000)) * 100) / 100;
+          setTrialSeconds(state.trialSeconds);
+        }
+        // Only a running clock is worth a write: coasting in the menu must not
+        // keep allocating a save object every five seconds.
+        if (state.car.active && !state.paused && state.trialSeconds !== state.trial.elapsed && nowMs - (state.trialWrittenAt || 0) >= 5000) {
+          state.trialWrittenAt = nowMs;
+          state.trial = { ...state.trial, elapsed: state.trialSeconds };
+          patchSaveRef.current({ trials: withTrial(saveRef.current.trials, state.trial) });
+        }
+      }
+
+      // Contracts: the same numbers the HUD already reads, folded once per step.
+      const foldedContract = advanceContract(state.contract, {
+        gates: state.gateCount || 0,
+        drift: Math.max(state.lastDrift || 0, Math.round(state.drift)),
+        frames: state.frames || 0,
+        stars,
+      });
+      if (foldedContract !== state.contract) {
+        state.contract = foldedContract;
+        if (foldedContract.completed) {
+          const paid = contractsFor(worldSeed(saveRef.current.seed)).find((entry) => entry.id === foldedContract.completed);
+          // A finished time trial banks its clock and clears the lane, in the
+          // same write as the payout, so a reload never sees a paid trial with
+          // its hoops still lit.
+          // The finishing clock, read before `finishTrial` clears it: the
+          // announcement is about this run, not the seed's fastest ever.
+          const runClock = state.trialSeconds;
+          const finished = foldedContract.completed === "trial"
+            ? finishTrial({ ...state.trial, gates: state.gates, elapsed: runClock })
+            : null;
+          const next = patchSaveRef.current({
+            cash: saveRef.current.cash + (paid?.reward || 0),
+            rep: saveRef.current.rep + (paid?.rep || 0),
+            contracts: { index: foldedContract.index, progress: foldedContract.progress, done: foldedContract.done },
+            ...(finished ? { trials: withTrial(saveRef.current.trials, finished) } : {}),
+          });
+          setContract(next.contracts);
+          if (finished) {
+            state.trial = finished;
+            state.trialSeconds = 0;
+            setTrialSeconds(0);
+            state.gates = [];
+            state.gateCount = 0;
+            renderer3d.current?.setGates([]);
+          }
+          state.hype = Math.min(100, state.hype + 6);
+          const best = finished?.best ? ` Best ${trialClock(finished.best)}.` : "";
+          say(`${paid?.label || "Contract"} complete: +$${paid?.reward || 0} · +${paid?.rep || 0} rep.${best} Next: ${activeContract(foldedContract).label}.`);
+          if (finished) setTrialAnnounce(`Time trial complete in ${trialClock(runClock)}. Best on this seed ${trialClock(finished.best ?? runClock)}.`);
+          play("coin");
+        } else {
+          setContract(foldedContract);
+        }
+      }
+      const gear = driveState?.gear || 1;
+      const rpm = driveState?.rpm || 0;
       setVitals((current) => {
-        const gear = engineRef.current?.state().gear || 1;
-        const rpm = engineRef.current?.state().rpm || 0;
         const kmh = Math.round(speed * 3.6);
         return current.speed === kmh && current.gear === gear && Math.abs(current.rpm - rpm) < 40
           ? current
@@ -652,12 +1028,6 @@ export default function RoomWalk() {
       });
     }, 250);
     return () => clearInterval(id);
-  }, []);
-
-  const say = useCallback((message) => {
-    setNote(message);
-    clearTimeout(noteTimer.current);
-    noteTimer.current = setTimeout(() => setNote(""), 3400);
   }, []);
 
   // Movement and looking never re-render: the loop reads them from the ref.
@@ -693,6 +1063,7 @@ export default function RoomWalk() {
       if (onControl && key !== "e" && !state.wheel) return;
       if (key === "p") { event.preventDefault(); controlRef.current?.pause(true); return; }
       if (key === "g") { event.preventDefault(); controlRef.current?.photo(!state.photo); return; }
+      if (key === "m") { event.preventDefault(); controlRef.current?.phone(); return; }
       if (key === "f") { event.preventDefault(); controlRef.current?.swap(); return; }
       if (key === "h") { event.preventDefault(); controlRef.current?.horn(); return; }
       if (key === "l") { event.preventDefault(); controlRef.current?.lights(); return; }
@@ -818,15 +1189,27 @@ export default function RoomWalk() {
         // Driving: the engine integrates the vehicle (gear, boost, drift) and
         // hands back a speed; the room turns that speed into floor metres. The
         // car keeps its own heading so the camera follows the wheels.
-        const engine = engineRef.current;
         const handbrake = Boolean(state.keys[" "]) || Boolean(state.keys.spacebar);
-        engine?.advance(dt, {
+        // The car is the engine's vehicle solver — the same one WANGAN.EXE
+        // steps — so a tune felt on the boulevard is the tune on the bayshore.
+        // The room still owns the heading and turns speed into floor metres.
+        const garage = applyMods(garageById(state.vehicle) || GARAGE[0], state.mods);
+        const key = `${garage.id}|${garage.tune}`;
+        if (!driveRef.current || driveRef.current.key !== key) {
+          driveRef.current = {
+            key,
+            car: createVehicle({ top: garage.top, accel: garage.accel, grip: garage.grip, spool: garage.spool }),
+          };
+        }
+        const vehicle = driveRef.current.car;
+        stepVehicle(vehicle, {
           throttle: Math.max(0, forward),
           brake: Math.max(0, -forward),
           steer: side,
           handbrake,
-        });
-        const rawSpeed = engine?.state().speed || 0;
+          draft: 0,
+        }, vehicle.spec, dt);
+        const rawSpeed = vehicle.speed;
         const speed = rawSpeed * CAR_SCALE;
         // Drift is a held handbrake with speed under it. It scores while it
         // lasts and pays out when the car straightens, so the meter is the
@@ -857,12 +1240,32 @@ export default function RoomWalk() {
           bump("ramp");
           say("AIR. Two seconds of the block looking up at you.");
         }
+        // The boulevard hoops. A hoop is passed, not used: no prompt, no key,
+        // just the ring lighting up and the contract moving.
+        // The hoops belong to the trial contract. Another contract does not own
+        // them, and a finished run must not re-light a hoop the car happens to
+        // still be parked inside when the reset happens.
+        const gate = activeContract(state.contract).id === "trial"
+          ? gateAt(state.car.x, state.car.y, state.gates || [])
+          : null;
+        if (gate) {
+          state.gates = [...(state.gates || []), gate.id];
+          state.gateCount = state.gates.length;
+          // A cleared hoop is saved with its clock, per seed, the moment it is
+          // cleared: reloading mid-trial comes back to this exact run.
+          state.trial = { ...clearTrialGate(state.trial, gate.id), elapsed: state.trialSeconds || 0 };
+          patchSaveRef.current({ trials: withTrial(saveRef.current.trials, state.trial) });
+          renderer3d.current?.setGates(state.gates);
+          play("coin");
+          say(`${gate.label} cleared · ${gatesCleared(state.gates)}/${GATES.length} boulevard gates · ${trialClock(state.trialSeconds || 0)}.`);
+          setTrialAnnounce(`${gate.label} cleared. ${gatesCleared(state.gates)} of ${GATES.length} gates, ${trialClock(state.trialSeconds || 0)}.`);
+        }
         // Steering authority grows with speed, exactly like a real rack: at a
         // standstill the wheel does nothing.
         state.car.dir += side * dt * (0.7 + Math.min(2.1, Math.abs(speed) * 2.4));
         const nx = state.car.x + Math.cos(state.car.dir) * speed * dt;
         const ny = state.car.y + Math.sin(state.car.dir) * speed * dt;
-        const blocked = solid(nx, state.car.y) || solid(state.car.x, ny);
+        const blocked = wall(saveRef.current.seed, nx, state.car.y) || wall(saveRef.current.seed, state.car.x, ny);
         if (!blocked) {
           state.car.x = nx;
           state.car.y = ny;
@@ -888,8 +1291,8 @@ export default function RoomWalk() {
           const nx = state.x + (dirX * forward - dirY * side * 0.7) * speed;
           const ny = state.y + (dirY * forward + dirX * side * 0.7) * speed;
           // Slide along the wall rather than stop dead at it.
-          if (!solid(nx, state.y)) state.x = nx;
-          if (!solid(state.x, ny)) state.y = ny;
+          if (!wall(saveRef.current.seed, nx, state.y)) state.x = nx;
+          if (!wall(saveRef.current.seed, state.x, ny)) state.y = ny;
           state.walk += speed;
           if (state.walk >= state.nextStep) {
             state.nextStep = state.walk + 0.82;
@@ -960,8 +1363,24 @@ export default function RoomWalk() {
         const dy = prop.y - state.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 1.6) continue;
-        const facing = (dx * dirX + dy * dirY) / (dist || 1);
+        // Standing on a prop is not standing behind it: at a hair's distance the
+        // direction to it is noise, so a visitor who walks right up keeps the
+        // prompt instead of losing it at the moment they arrive.
+        const facing = dist < 0.35 ? 1 : (dx * dirX + dy * dirY) / dist;
         if (facing > bestScore) { bestScore = facing; best = prop; }
+      }
+      // The prompt holds for a moment after its prop leaves the cone or the
+      // range. Walking up to a desk and stopping is not a reason to lose the
+      // thing you walked to on the last centimetre of travel — and the key that
+      // uses it is pressed after the walking has stopped.
+      if (best) {
+        lastPrompt.current = best;
+        promptAt.current = performance.now();
+      } else if (lastPrompt.current) {
+        const last = lastPrompt.current;
+        const away = Math.hypot(last.x - state.x, last.y - state.y);
+        if (away <= 2.4 && performance.now() - promptAt.current < PROMPT_HOLD) best = last;
+        else lastPrompt.current = null;
       }
       if ((best?.id || null) !== (promptRef.current?.id || null)) {
         promptRef.current = best || null;
@@ -992,14 +1411,14 @@ export default function RoomWalk() {
       return;
     }
     bump(prop.id);
-    if (prop.action === "boot") router.push("/os/desktop/?from=room");
-    else if (prop.action === "specs") router.push("/os/desktop/?win=specs");
-    else if (prop.action === "memes") router.push("/os/desktop/?win=skullmug");
-    else if (prop.action === "games") router.push("/os/desktop/?win=nightrun");
-    else if (prop.action === "wmmtd") router.push("/os/desktop/?win=wmmtd");
-    else if (prop.action === "arena") router.push("/os/desktop/?win=arena");
-    else if (prop.action === "clash") router.push("/os/desktop/?win=clash");
-    else if (prop.action === "avante") router.push("/work/avante/");
+    if (prop.action === "boot") go("/os/desktop/?from=room");
+    else if (prop.action === "specs") go("/os/desktop/?win=specs");
+    else if (prop.action === "memes") go("/os/desktop/?win=skullmug");
+    else if (prop.action === "games") go("/os/desktop/?win=nightrun");
+    else if (prop.action === "wangan") go("/os/desktop/?win=wangan");
+    else if (prop.action === "arena") go("/os/desktop/?win=arena");
+    else if (prop.action === "clash") go("/os/desktop/?win=clash");
+    else if (prop.action === "avante") go("/work/avante/");
     else if (prop.action === "stream") {
       const next = !world.current.stream;
       world.current.stream = next;
@@ -1007,6 +1426,33 @@ export default function RoomWalk() {
       say(next
         ? "Scene switched. The mic is live, the light is red, and ShyBot sits up."
         : "Scene off air. The room is a room again.");
+    } else if (prop.action === "atm") {
+      const next = patchSaveRef.current({ cash: saveRef.current.cash + 120, rep: saveRef.current.rep + 1 });
+      say(`Payout cleared: +$120 · rep ${next.rep}. The meter runs on attention.`);
+    } else if (prop.action === "vending") {
+      world.current.hype = Math.min(100, world.current.hype + 8);
+      setHype(Math.round(world.current.hype));
+      say("Espresso bar: +8 hype. It takes vibes, not cash.");
+    } else if (prop.action === "modbay") {
+      const spec = garageById(saveRef.current.vehicle) || GARAGE[0];
+      const paint = nextPaint(saveRef.current.paint || spec.color);
+      const next = patchSaveRef.current({ paint, heat: 0 });
+      world.current.heat = 0;
+      world.current.heatStars = 0;
+      setHeat(0);
+      renderer3d.current?.setVehicle({ color: paint, underglow: next.underglow || spec.underglow });
+      say(`Resprayed ${paint}. Heat cleared, repaint dry by the time you reach the boulevard.`);
+      play("coin");
+    } else if (prop.action === "payphone") {
+      const current = activeContract(world.current.contract);
+      say(`${current.label}: ${current.blurb} (${Math.round(world.current.contract.progress || 0)}/${current.target} ${current.unit}).`);
+    } else if (prop.action === "charging") {
+      world.current.hype = Math.min(100, world.current.hype + 4);
+      setHype(Math.round(world.current.hype));
+      say("Charge post: boost topped up, hype +4.");
+    } else if (prop.action === "hydrant") {
+      world.current.hype = Math.min(100, world.current.hype + 1);
+      say("The hydrant is bolted to the city. It has opinions about that.");
     } else if (prop.lines) {
       if (prop.id === "bot") unlock("bot");
       setDialogue({ prop, at: 0, chars: 0 });
@@ -1031,6 +1477,12 @@ export default function RoomWalk() {
 
   // Refs so the key handler sees the prompt and dialogue without re-binding.
   const promptRef = useRef(null);
+  // When the prop in front was last in front, so the prompt can outlive the
+  // step that walked past it.
+  const promptAt = useRef(0);
+  // The prop that was last in front. `promptRef` is overwritten by the render
+  // below, so the hold needs its own memory of what was there.
+  const lastPrompt = useRef(null);
   const dialogueRef = useRef(null);
   const actRef = useRef(null);
   const advanceRef = useRef(null);
@@ -1469,6 +1921,15 @@ export default function RoomWalk() {
       context.arc(prop.x * scale, prop.y * scale, prop.id === "coupe" ? 2.6 : 1.7, 0, Math.PI * 2);
       context.fill();
     }
+    // The trial hoops, so a lap can be planned without remembering where they
+    // are: amber ahead, mint once they have been cleared.
+    const clearedGates = new Set(state.gates || []);
+    for (const gate of GATES) {
+      context.fillStyle = clearedGates.has(gate.id) ? "#7cf0c0" : "#ffb347";
+      context.beginPath();
+      context.arc(gate.x * scale, gate.z * scale, 1.9, 0, Math.PI * 2);
+      context.fill();
+    }
     const botProp = PROPS.find((prop) => prop.id === "bot");
     context.fillStyle = "#39d353";
     context.beginPath();
@@ -1555,7 +2016,7 @@ export default function RoomWalk() {
     const side = state.car.dir + Math.PI / 2;
     const outX = state.car.x + Math.cos(side) * 0.85;
     const outY = state.car.y + Math.sin(side) * 0.85;
-    if (!solid(outX, outY)) {
+    if (!wall(saveRef.current.seed, outX, outY)) {
       state.x = outX;
       state.y = outY;
     } else {
@@ -1580,6 +2041,12 @@ export default function RoomWalk() {
       state.move = { x: 0, y: 0 };
       state.wheel = false;
       setWheel(false);
+      // Pausing stops the trial's clock where it is, on disk as well as on
+      // screen: a reload from the menu resumes the same run.
+      if (state.gates?.length) {
+        state.trial = { ...state.trial, elapsed: state.trialSeconds };
+        patchSaveRef.current({ trials: withTrial(saveRef.current.trials, state.trial) });
+      }
       // A paused world must give the cursor back: the menu is for clicking.
       if (document.pointerLockElement) document.exitPointerLock?.();
     }
@@ -1632,6 +2099,8 @@ export default function RoomWalk() {
     }
     if (!audio.current) audio.current = createEngine(0.15);
     audio.current?.resume();
+    // The renderer reads this stamp to turn the pavement towards the car.
+    world.current.hornAt = performance.now();
     const level = 0.35 + (world.current.volume ?? 0.6);
     audio.current?.tone({ freq: 392, to: 392, type: "square", dur: 0.12, gain: 0.14 * level });
     setTimeout(() => audio.current?.tone({ freq: 523, to: 523, type: "square", dur: 0.16, gain: 0.12 * level }), 130);
@@ -1676,6 +2145,7 @@ export default function RoomWalk() {
   const controlRef = useRef(null);
   controlRef.current = {
     pause: setPause,
+    phone: () => setPhone((open) => !open),
     photo: setPhotoMode,
     swap: swapPersona,
     horn,
@@ -1687,6 +2157,35 @@ export default function RoomWalk() {
 
   const travel = useCallback((id) => {
     const state = world.current;
+    // A district is a drive away, so travelling to one puts the visitor in the
+    // car on the first open road of that zone. The promise is only made where
+    // it can be kept: no seed, no district, no move.
+    if (id.startsWith("district:")) {
+      const district = id.slice("district:".length);
+      const spawn = districtSpawn(saveRef.current.seed, district);
+      if (!spawn) {
+        say(`No road reaches ${ZONE_LABELS[district] || district} on this seed.`);
+        return;
+      }
+      if (!state.car.active) vehicleRef.current?.();
+      state.car.active = true;
+      state.car.x = spawn.x;
+      state.car.y = spawn.z;
+      state.car.dir = 0;
+      state.x = spawn.x;
+      state.y = spawn.z;
+      state.dir = 0;
+      state.cam.x = spawn.x;
+      state.cam.y = spawn.z;
+      state.cam.dir = 0;
+      state.personaAt[state.persona] = { x: spawn.x, y: spawn.z, dir: 0 };
+      state.photo = false;
+      setPhoto(false);
+      setPause(false);
+      play("use");
+      say(`Moved: ${ZONE_LABELS[district]}. Chunk ${spawn.cx},${spawn.cz} — the card stays with the car.`);
+      return;
+    }
     if (state.car.active) vehicleRef.current?.();
     const spots = {
       penthouse: { x: 8, y: 3.4, dir: -Math.PI / 2 },
@@ -1717,6 +2216,15 @@ export default function RoomWalk() {
   // The render loop reads the phase through the ref for its sky.
   world.current.phase = phase;
   const stars = Math.max(0, Math.min(5, Math.round(hype / 20)));
+  // The trial's HUD numbers: the best on this seed, the gap to it, and how far
+  // round the dial that gap puts the clock.
+  const trialBest = save.trials?.[save.seed]?.best ?? null;
+  const trialDelta = trialBest && trialSeconds > 0 ? Math.round((trialSeconds - trialBest) * 100) / 100 : null;
+  // How much of the best time this run has spent: the pace bar fills towards
+  // 100% as the clock closes on the seed's best.
+  const trialPace = trialBest && trialSeconds > 0
+    ? Math.max(0, Math.min(1, trialSeconds / trialBest)) * 100
+    : 0;
 
   const dialogueLine = dialogue ? dialogue.prop.lines[dialogue.at].slice(0, dialogue.chars) : "";
   return (
@@ -1740,6 +2248,7 @@ export default function RoomWalk() {
           ? `In the coupe, ${CAMERAS[world.current.car.camera || 0]} camera, gear ${vitals.gear}, ${vitals.speed} kilometres per hour.`
           : "On foot in the penthouse studio."}
       </p>
+      <p className="sr-only" role="status" aria-live="polite" data-trial-announce>{trialAnnounce}</p>
       <ul className="sr-only">
         {PROPS.filter((prop) => prop.id !== "bot").map((prop) => (
           <li key={prop.id}>{prop.label}</li>
@@ -1791,7 +2300,7 @@ export default function RoomWalk() {
                 width={112}
                 height={112}
                 role="img"
-                aria-label="Heading-up radar: streets, the stunt ramp in amber, the kiosk in green, colour-coded blips for the desk, the arcade, the arena, the lane, the studio and the mug, ShyBot in green, and the coupe when you are in it."
+                aria-label="Heading-up radar: streets, the three time-trial hoops in amber or mint, the stunt ramp in amber, the kiosk in green, colour-coded blips for the desk, the arcade, the arena, the lane, the studio and the mug, ShyBot in green, and the coupe when you are in it."
               />
             </div>
           )}
@@ -1799,10 +2308,54 @@ export default function RoomWalk() {
           <div className="rw-card rw-hype">
             <p className="rw-card-label">HEAT · HYPE</p>
             <span className="rw-hype-bar" aria-hidden="true"><i style={{ width: `${hype}%` }} /></span>
-            <p className="rw-card-sub">
+            <p
+              className="rw-card-sub"
+              aria-label={`Heat ${stars ? heatLabel(world.current.heat) : "clear"}, hype ${hype} percent.`}
+            >
               <span aria-hidden="true">{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span> {hype}%
               {drift.live > 0 && <b className="rw-drift"> · DRIFT +{drift.live}</b>}
             </p>
+            <span className="rw-contract-bar" aria-hidden="true">
+              <i
+                style={{
+                  width: `${Math.min(100, Math.round(((contract.progress || 0) / activeContract(contract).target) * 100))}%`,
+                }}
+              />
+            </span>
+            <p className="rw-card-sub" aria-live="polite">
+              {activeContract(contract).label} · {Math.round(contract.progress || 0)}/{activeContract(contract).target}{" "}
+              {activeContract(contract).unit}
+            </p>
+            {activeContract(contract).unit === "gates" && (
+              <p className="rw-card-sub rw-trial-row">
+                <b
+                  className="rw-trial-clock"
+                  role="timer"
+                  aria-live="off"
+                  aria-label={`Time trial clock ${trialClock(trialSeconds)}${trialBest ? `, best ${trialClock(trialBest)}` : ", no best time on this seed yet"}`}
+                >
+                  {trialClock(trialSeconds)}
+                </b>
+                <span className="rw-trial-best">
+                  BEST {trialBest ? trialClock(trialBest) : "\u2014"}
+                  {!trialBest && <span className="sr-only"> no best time on this seed yet</span>}
+                  {trialDelta !== null && trialDelta !== 0 && (
+                    <i className="rw-trial-delta" data-ahead={trialDelta < 0 ? "true" : undefined}>
+                      {trialDelta < 0 ? "\u2212" : "+"}{trialClock(Math.abs(trialDelta))}
+                      <span className="sr-only">{trialDelta < 0 ? " ahead of" : " behind"} the best</span>
+                    </i>
+                  )}
+                </span>
+              </p>
+            )}
+            {activeContract(contract).unit === "gates" && trialBest !== null && (
+              <>
+                <span className="rw-trial-pace" aria-hidden="true">
+                  <i style={{ transform: `scaleX(${trialPace / 100})` }} />
+                </span>
+                <span className="sr-only">{Math.round(trialPace)}% of the best time used</span>
+              </>
+            )}
           </div>
 
           <div className="rw-card rw-mission-card">
@@ -1839,15 +2392,19 @@ export default function RoomWalk() {
             <div className="rw-actions">
               <button type="button" className="rw-btn rw-btn-key" onClick={() => setPause(true)}>Pause <kbd>P</kbd></button>
               <button type="button" className="rw-btn" onClick={toggleWheel} aria-pressed={wheel}>Tools <kbd>Q</kbd></button>
+              {/* The visible "Phone M" is the name: an `aria-label` of "Phone"
+                  alone leaves the shortcut out of the name, and axe reads that
+                  as a label that does not contain the text on the button. */}
+              <button type="button" className="rw-btn" onClick={() => setPhone((open) => !open)} aria-pressed={phone}>Phone <kbd>M</kbd></button>
               <button type="button" className="rw-btn" onClick={() => setPhotoMode(true)}>Photo <kbd>G</kbd></button>
               {driving ? (
                 <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
               ) : (
-                <button type="button" className="rw-btn" onClick={() => router.push("/os")}>Step back</button>
+                <button type="button" className="rw-btn" onClick={() => go("/os")}>Step back</button>
               )}
-              <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?from=room")}>Boot OS</button>
-              <button type="button" className="rw-btn" onClick={() => router.push("/os/desktop/?win=studio")}>Avante Studio</button>
-              <button type="button" className="rw-btn" onClick={() => router.push("/")}>Reader mode</button>
+              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?from=room")}>Boot OS</button>
+              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?win=studio")}>Avante Studio</button>
+              <button type="button" className="rw-btn" onClick={() => go("/")}>Reader mode</button>
               <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
               <button
                 type="button"
@@ -1938,14 +2495,39 @@ export default function RoomWalk() {
           scale: scale.toFixed(2),
           frameMs: frameMs ? frameMs.toFixed(1) : "—",
           stations: STATIONS.map((station) => station.name),
+          heat,
+          cash: save.cash,
+          rep: save.rep,
+          seed: seedLabel(save.seed),
+          garage: (garageById(save.vehicle) || GARAGE[0]).label,
+          garageReference: Boolean((garageById(save.vehicle) || GARAGE[0]).reference),
+          contract: activeContract(contract),
+          contractProgress: contract.progress || 0,
+          contractDone: contract.done || [],
+          world: worldSummary(worldSeed(save.seed)),
+          save,
         }}
+        onSave={patchSave}
+        onResetSave={resetAll}
+        onRestartTrial={restartTrial}
         onChange={patchSettings}
         onReset={resetSettings}
         onResume={() => setPause(false)}
         onTravel={travel}
-        onLeave={() => router.push("/os")}
-        onPhoto={() => { setPause(false); setPhotoMode(true); }}
+        onLeave={() => go("/os")}
+        onPhoto={() => { setPause(false); setPhotoMode(true); world.current.frames = (world.current.frames || 0) + 1; }}
       />
+
+      {phone ? (
+        <Phone
+          seed={save.seed}
+          x={world.current.car.active ? world.current.car.x : world.current.x}
+          z={world.current.car.active ? world.current.car.y : world.current.y}
+          dir={world.current.car.active ? world.current.car.dir : world.current.dir}
+          onTravel={travel}
+          onClose={() => setPhone(false)}
+        />
+      ) : null}
 
       <div className="rw-touch" data-dialogue={Boolean(dialogue)} role="group" aria-label="Touch controls">
         <button
@@ -1963,7 +2545,7 @@ export default function RoomWalk() {
         </button>
         <button type="button" className="rw-jump" onClick={jump}>Jump</button>
         <button type="button" className="rw-crouch" aria-pressed={crouch} onClick={toggleCrouch}>Crouch</button>
-        <button type="button" className="rw-persona-btn" onClick={swapPersona} aria-label="Swap protagonist. F on a keyboard.">
+        <button type="button" className="rw-persona-btn" onClick={swapPersona} aria-label={`${PERSONAS[persona].name}, swap protagonist. F on a keyboard.`}>
           {PERSONAS[persona].name}
         </button>
         <button type="button" className="rw-camera" onClick={() => setPhotoMode(!photo)} aria-pressed={photo}>Cam</button>

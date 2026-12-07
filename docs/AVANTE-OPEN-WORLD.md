@@ -77,7 +77,7 @@ the menu, and the world only resumes when the menu is gone.
 - **Radio** — three procedural stations; the step and blip pitch follow the one
   that is on.
 - **Kiosks** — the street kiosk, the arcade and the sign launch
-  `AVANTE_ARENA.EXE`, `WMMTD_XYZ.EXE` and `LANE_CLASH.EXE` in the desktop.
+  `AVANTE_ARENA.EXE`, `WANGAN.EXE` and `LANE_CLASH.EXE` in the desktop.
 - **Photo / reel mode** — frames the district, freezes the sim without hiding the
   HUD, and toggles a 16:9 frame or a 9:16 reel crop with one button.
 
@@ -161,6 +161,53 @@ Where it is used:
   refresh, render scale and P95 frame time; `Target FPS` and `Auto-detect &
   adaptive scaling` live beside them and persist through the zod schema.
 
+
+## Procedural districts
+
+The city around the penthouse is generated, seeded and deterministic, in both
+languages:
+
+- `packages/avante-engine/src/procgen.js` — `worldSeed`, `generateNear` (the chunks inside a world-space radius, the streaming entry point), (preset, decimal or any
+  word), `mulberry32`, `chunkHash`, `generateChunk`, `generateAround`,
+  `worldSummary`. A 16×16-cell chunk is a pure function of `(seed, cx, cz)`:
+  blocks with footprints and heights, palm scatter, traffic lanes and
+  pedestrians, zoned into Bayshore Beachfront, Downtown Neon, Industrial Docks
+  and Causeway Keys by distance ring plus deterministic jitter.
+- `crates/avante-engine/src/procgen.rs` — the Rust twin, tested against vectors
+  taken from the JavaScript side (hash `2923302419` at chunk 0,0 of the default
+  seed; heights `[3, 3, 2, 6, 6, 4]`; six palms). If either implementation
+  drifts, one of the two test suites goes red.
+- `packages/avante-engine/src/assets.js` — the asset registry: 30 street assets
+  with zone affinity, collider size, `[E]` action and lines, plus deterministic
+  `scatterProps` that never places a prop inside a building.
+- `components/openworld/district3d.js` — one mesh builder per registry id, the
+  distant skyline from the generated blocks, and the ambient traffic and
+  pedestrians that walk the promenade. `render3d.js` rebuilds all of it when the
+  seed changes.
+- World seed, zone counts and the seed's summary live in **Pause → World &
+  Contracts**; the seed is stored in the save, so a link and a reload land in
+  the same city.
+
+## Contracts, heat and the save
+
+- `packages/avante-engine/src/contracts.js` — four contracts (Midnight
+  Time-Trial, Drift Zone, Creator Photo-Op, Hot Pursuit), each satisfied by a
+  number the world already measures. `advanceContract` returns the same object
+  when nothing moved (no re-render) and reports `completed` exactly once.
+  Rewards jitter deterministically per seed.
+- Heat rises from speed ≥ 70 km/h, a 140-point drift, airtime and a handbrake
+  slide; it cools after 2.5 s of calm. A mod bay clears it outright.
+- `packages/avante-engine/src/vehicles.js` — five vehicles (coupe, convertible,
+  muscle, van, speedboat), three tunes, paint and underglow; `applyMods` is a
+  pure transform, so a saved respray and the bay cannot disagree.
+- `lib/openworld/save.js` — the zod save (`shycodelix.openworld.save.v1`):
+  cash, rep, heat, seed, garage, paint, tune, contracts and landmarks. Unknown
+  array entries are filtered rather than dropping the list, and an invalid field
+  falls back alone.
+- **Street stations** — payout ATM, espresso bar, burner phone, Rideout mod bay
+  and EV charge post are real props with `[E]` actions, blips and consequences;
+  the promenade also gained a palm, bench, hydrant and shipping container.
+
 ## Graphics
 
 **Two renderers, one simulation.** `Modern` draws through WebGL2 with three.js
@@ -189,3 +236,239 @@ Rust core is `crates/avante-engine/`. `packages/avante-engine/EXTRACTION.md`
 lists exactly what moves to a standalone repository, what stays, and
 `node packages/avante-engine/scripts/export.mjs --out ../avante-engine`
 assembles it (`--check` lists without writing).
+
+## What is simulated, what is rendered
+
+The honest split, so nothing here reads as more than it is:
+
+| System | State |
+| --- | --- |
+| Chunk generation (`generateChunk`, `chunkHash`, zones, blocks, palms, traffic and ped tables) | Real, deterministic, mirrored in Rust with pinned vectors |
+| Street asset registry (`assets.js`, 30 ids) | Real, and `check:room` refuses a prop id that is neither registered nor handcrafted |
+| District geometry (`district3d.js`) | Rendered from the generated blocks as a distant skyline; ambient cars slide the lane and pedestrians walk the promenade |
+| Walkable streets beyond the penthouse | Not yet: the room's floor remains the handcrafted map. The district is scenery around it, not a second playable block |
+| Vehicles | Five specs are simulated by the engine (`top`, `accel`, `grip`, `spool`, `drift`) and the bay's tune changes those numbers; the body, paint and underglow are rendered |
+| Pedestrians and traffic AI | Lane-following and promenade walking; a horn within nine units stops the pavement and turns walkers towards the car. No pathfinding graph yet |
+| Heat | Real: rises from speed, drift and handbrake, cools when calm, cleared by the mod bay, mirrored to the save |
+| Contracts | Real: four contracts folded from the numbers the world already measures, paying once, stored in the save |
+| Save | Real: zod-validated `localStorage`, per-field fallback, unknown array entries filtered |
+| Photo mode | Captures the current frame into the photo count that the photo contract reads |
+
+## Extracting the engine into another project
+
+The engine is two implementations of one contract, and the export is what proves
+they still agree. From a clean clone:
+
+```bash
+# 1. Build the Rust side and stamp its wasm into the JS barrel.
+export PATH="$HOME/.cargo/bin:$PATH"
+./scripts/build-avante.sh
+
+# 2. The JS mirror's own contract tests, then the app's.
+npm test
+npm run check:room
+npm run check:export
+
+# 3. Extract a self-contained engine and run the extraction's own smoke test.
+node packages/avante-engine/scripts/export.mjs --out /tmp/avante --verify
+```
+
+`--verify` runs `build-avante.sh` and `verify-avante.sh` inside the extracted
+tree: the crate's own tests, the artifact guard, and `smoke-avante.mjs`, which
+now drives the typed module and compares `chunk_data`/`chunks_near` against the
+extracted `procgen.js` block for block. The vehicle catalogue is still only
+tested on the JavaScript side — that is the one parity gap left.
+
+## The boulevard gates
+
+The time-trial contract counts hoops, not launches. `packages/avante-engine/src/gates.js`
+owns both the geometry and the rule (`gateAt`, `gatesCleared`), the sim checks
+them once per driving frame, and `render3d` draws the same three hoops from the
+same list — so the ring that lights up is the ring that counted. A cleared hoop
+turns mint and grows 8%; a completed trial resets all three.
+
+A run is stored per seed in the save (`trials[seed]`, six seeds kept), with the
+hoops it cleared, the stopwatch it was holding and its best time. Clearing a hoop or pausing writes that run immediately, and a `pagehide` flush catches a
+closed tab, so reloading mid-trial comes back to the same mint rings and the
+same clock. The HUD prints the clock (`mm:ss.cc`, running only while the coupe
+is moving under it) and the best time on the seed. `?debug=1` exposes a
+read-only `window.__avante()` snapshot — car position, cleared gates, contract
+progress — for scripted review; it never writes and is absent without the flag.
+
+A finished run also keeps its last three times and a run count (`runs`, `times`),
+printed in Pause → World & Contracts beside a **Restart the time trial** button
+that clears the lane without losing the seed's best. The save is version 2: a v1
+save gains the field, and a stray top-level `gates` list from the first cut is
+folded into the seed's run instead of being thrown away.
+
+The hoops themselves are one instanced pass with a per-instance colour, so a
+cleared hoop is a colour write and a 1.08 scale in the same draw; `setGates`
+diffs the list, so the sim's repeated call is free. Clearing one kicks a short
+puff of dust. `scripts/check-room.mjs` now searches the map from the visitor's
+start to the coupe, because a prop that is on floor but walled off is just as
+dead as one in a wall.
+
+### Driving a trial from a script
+
+`?debug=1` exposes a read-only snapshot; the cloud browser is software-rendered,
+so a review script needs closed-loop control at ~2 FPS:
+
+```js
+// In the page (Playwright), read the sim without touching it.
+const state = await page.evaluate(() => window.__avante());
+// { player:{x,z,dir}, car:{active,x,z,dir,speed}, gates:[...],
+//   trial:{seed,seconds}, contract:{index,progress,done}, paused }
+```
+
+Hold `w`/`s`/`a`/`d` in bursts and re-read between bursts: the sim steps 0.2 s
+per frame at that rate, so a 3 s hold is roughly six steps. The doorway from the
+studio is at map columns 4–7, the coupe sits at (8.4, 9.3) and the hoops are at
+x 4.6 / 10.2 / 14.0 on z 9.6. `?contract=trial` selects the run without playing
+to it; `?stream=28` shrinks the streamed ring for a frame-budget review, and the
+same snapshot carries `stream:{hits,misses,evictions,size,cap}` so the ring
+cache's LRU can be measured rather than assumed.
+
+The trial HUD shows the clock as text with a pace bar under it: the bar is how
+much of the seed's best time the run has spent, drawn with `transform` so it
+never touches layout. The stored board is the five fastest laps on the seed,
+fastest first; a slower finish counts as a run but does not displace a faster
+lap. Pause → Settings → *World & Contracts* holds the restart action and the
+best time, and neither the hoops you cleared nor the clock you were holding is
+lost on reload.
+
+One rule this page learned the hard way: a `useCallback` dependency array is
+evaluated during render, so it must never name a `const` declared further down
+the component. Doing so throws `Cannot access '…' before initialization` at
+mount, and the route's error boundary is all a visitor sees.
+
+## The garage, and the reference class
+
+Pause → Settings → *World & Contracts* → **Garage** lists two groups: the five
+district machines (coupe, convertible, muscle, van, boat) and the **Asakura 6
+reference class** — 18 cars whose handling was recompiled from a folder of
+specification sheets by `packages/avante-engine/src/asakura.js` and
+`scripts/import-asakura.mjs`. They drive the district's coupe body; what differs
+is the curve (top speed, acceleration, grip, spool, drift), and the menu prints
+the selected car's real figures rather than leaving the provenance to guess.
+`lib/openworld/garage.js` is the single list the save enum, the bay, the renderer
+and the HUD all read. See `ASAKURA6-INGEST.md` for what was imported and what
+deliberately was not.
+
+## The asset manifest
+
+`lib/openworld/manifest.js` is the contract between "the engine knows a prop"
+and "a renderer may draw it". It is built from the registry in
+`packages/avante-engine/src/assets.js` and validated with `zod` the moment the
+module loads, so a malformed row fails at import instead of at 2 a.m. in a
+district with no benches.
+
+Every row carries the five fields a pipeline actually needs:
+
+- `id`, `label` — the registry's own id and the HUD's name for it.
+- `category` — `vehicle | building | prop | foliage | signage`. It is derived
+  once, from the engine's category, and signage is a reading-distance choice
+  (billboards, awnings, storefronts) rather than a second registry field.
+- `sourceLicense` — `custom` for geometry this repo builds, `CC0` for a free
+  drop. A `CC0` row must name its kit in `OPEN_KITS` (Kenney city/car kits,
+  Quaternius modular city), so provenance is a validated field and not a comment
+  someone deletes.
+- `lodTiers` — `near`/`mid`/`far` bands with a far edge in world units and a
+  `detail` share. The bands are the district's real scale: the streamed ring
+  reaches ~70 units and the fog closes at ~1/density (~33 at night). Bands are
+  required to widen, because a nearer tier that reaches further would freeze
+  `lodAt` on the wrong answer.
+- `collisionBox` and `transform` — width/depth from the asset's own collider
+  (the radius the sim already collides against), height per category, and the
+  stock transform.
+
+Dropping in a free kit is a one-line row, and it never touches the build:
+
+```js
+buildManifest({ drops: [{
+  id: "kit-tower",
+  category: "building",
+  sourceLicense: "CC0",
+  source: "glb",
+  kit: "kenney-city",
+  path: "/models/kit-tower.glb",   // a /public path, not a URL
+}] });
+```
+
+Nothing is fetched at build time and no drop ships by default, so a `.glb` that
+has not been dropped into `public/` yet is one validated row and a procedural
+fallback rather than a broken build or a blank prop. `buildManifest` returns
+`{ manifest, errors }` instead of throwing: a bad drop costs that drop, not the
+world.
+
+The renderer reads the bands: `district3d.skyline` keeps a palm's crown only
+inside its `mid` band and drops the palm entirely past `far`, and reports what
+it did under `userData.lod` (`trunks`, `crowns`, `culled`). `?debug=1` carries
+`manifest:{entries,drops,byCategory,byLicense}` so a review can count the world
+it is looking at.
+
+## Atmosphere: haze, bounce and wet asphalt
+
+The 3D picture has four moods — dawn, day, dusk, night — and each one is more
+than a sky gradient:
+
+- **Humid haze.** The sky shader keeps its three stops; the hemisphere light
+  takes the mood's `haze` as its sky colour and its `bounce` (a warm ground
+  colour) as its floor. The warm floor is the golden-hour trick: it lifts every
+  underside in frame, which is what makes late light read as light bouncing
+  around the street instead of an orange filter on the lens.
+- **Fog is a setting, in 3D too.** The pause menu's *Fog* toggle scales the
+  scene's exponential density down to a third rather than removing it: a
+  horizon with no atmosphere is a horizon with no distance.
+- **Wet asphalt.** Each mood carries a `wet` constant, and rain overrides it.
+  Wetness drives the street material directly — roughness 0.44 → 0.055,
+  clearcoat roughness 0.18 → 0.03, metalness 0.06 → 0.3 — so the road gives the
+  sky and the signs back instead of just being darker.
+- **Neon on the road.** Eight stretched additive quads under the lane's light
+  sources, plus a headlight beam and a tail-lamp streak that follow the coupe
+  and only appear when the street is wet. One instanced draw for the pools, two
+  planes for the car.
+- **Subtle bloom and vignette.** A radial camera-facing sprite per sign is the
+  cheapest bloom there is (no second render target), and a vignette plane on the
+  lens multiplies the frame at the corners. Both are wired to the *Bloom* toggle,
+  and the pools are wired to *Reflections*; *PSX Low-Poly* still swaps the whole
+  pipeline for the raycaster, exactly as before.
+
+`?debug=1` reports the result as `atmosphere:{phase,wet,reflections,glow,scale}`,
+which is how `check:boot` proves the mood settled on a legal phase and a wetness
+between dry and soaked.
+
+## The phone and the map
+
+`M` (or the HUD's *Phone* button) opens `components/openworld/Phone.js`. Its map is **painted from the generator**: `generateAround` at the car's position, each chunk tinted with its `ZONE_STYLE.ground`, buildings as footprints, the lane cross each chunk keeps clear, every district pinned at its own `districtSpawn` in its own accent, and the car as an arrow pointing where it points. Nothing in it is a shipped picture, so it cannot disagree with the road.
+
+Its five district buttons call the same `travel("district:…")` the pause menu does: the visitor is put in the car on that district's first open road. Escape goes through `escStack`, so the phone is one rung of the same ladder as the pause menu and the photo frame.
+
+The overlay's motion is the token layer's (`settle` for the scrim, `pop` for the slab, `glide` for the map), which is why it also answers `prefers-reduced-motion` without a second code path.
+
+## Free assets: a catalogue, not a download step
+
+The world is procedural. An asset is an upgrade someone asks for, so nothing in
+this repo fetches bytes during a build, and every drop has a fallback inside
+`packages/avante-engine` — an absent file is a downgrade, never a hole.
+
+| File | What it is |
+| --- | --- |
+| `data/open-world-drops.json` | The catalogue: kit, licence, asset, slot, resolution, target, checksum. |
+| `lib/openworld/drops.js` | The contract. Zod schemas plus the licence gate: `CC0`, `MIT` and `Apache-2.0` only, and a kit must name its authors. Filesystem-free, so a bundle can import it. |
+| `lib/openworld/drops-fs.js` | Reads and validates the shipped catalogue for scripts and tests. |
+| `scripts/sync-openworld-assets.mjs` | `--check` (default, offline), `--fetch` (bounded concurrency, md5 verified), `--write` (copy into `public/`), `--pin` (write the resolved checksum back), `--notices`. |
+| `THIRD_PARTY_NOTICES.md` | Generated from the catalogue by `--notices`, so attribution cannot drift from what ships. |
+
+`npm run assets:check` runs in CI. It never touches the network: it validates the
+catalogue, prints which drops are on disk and which are falling back, and fails
+only when a file that *is* on disk does not match its pinned md5 or size.
+
+`npm run assets:sync` is the fetch. Upstream Poly Haven publishes a file index
+with a url, an md5 and a byte count per file, which is what makes a pin possible:
+the fetched bytes are hashed locally and compared to the index before they are
+kept. A kit whose site answers 403 to a script (Kenney) or has no file-level API
+(Quaternius) is recorded as a `manual` drop instead of being scraped.
+
+The first sync pinned six Poly Haven surfaces at 1k — asphalt for the road and
+the pit lane, anti-slip concrete for the plazas, a blue metal plate for the port —
+4 014 932 bytes in total, all `CC0`, all held in a gitignored cache.

@@ -18,8 +18,67 @@
 //! should use the raw ABI's view over linear memory instead — that is exactly
 //! why the raw module is still shipped.
 
-use crate::{Input, Ray, World};
+use crate::{generate_chunk, generate_near, Chunk, Input, Ray, World, GATES};
 use wasm_bindgen::prelude::*;
+
+/// One chunk as flat ints: `[cx, cz, zone, blocks, palms, traffic, peds, then
+/// (x, z, w, d, height) per block]`. Flat because the boundary should not hand
+/// a renderer an array of objects to re-walk on every streamed chunk.
+fn pack(chunk: &Chunk) -> Vec<i32> {
+    let mut out = vec![
+        chunk.cx,
+        chunk.cz,
+        chunk.zone.index(),
+        chunk.blocks.len() as i32,
+        chunk.palms as i32,
+        chunk.traffic as i32,
+        chunk.peds as i32,
+    ];
+    for block in &chunk.blocks {
+        out.extend([block.x, block.z, block.w, block.d, block.height]);
+    }
+    out
+}
+
+/// The district generator, over the typed ABI: same seed, same chunk as the
+/// JavaScript mirror — asserted against it by `smoke-avante`.
+#[wasm_bindgen]
+pub fn chunk_data(seed: u32, cx: i32, cz: i32) -> Vec<i32> {
+    pack(&generate_chunk(seed, cx, cz))
+}
+
+/// The hoop geometry as flat floats: `[x, z, r]` per gate, in `gates.js` order.
+/// A renderer or a test can then compare positions instead of trusting a copy.
+#[wasm_bindgen]
+pub fn gate_data() -> Vec<f32> {
+    GATES.iter().flat_map(|gate| [gate.x, gate.z, gate.r]).collect()
+}
+
+/// The gate a position passes, or `-1`. `cleared` is a bitmask, gate `n` is bit `n`.
+#[wasm_bindgen]
+pub fn gate_at(x: f32, z: f32, cleared: u32) -> i32 {
+    crate::gate_at(x, z, cleared)
+}
+
+/// How many hoops a mask has cleared.
+#[wasm_bindgen]
+pub fn gates_cleared(cleared: u32) -> u32 {
+    crate::gates_cleared(cleared)
+}
+
+/// `[count, then for each chunk: len, ...data]`, in the same order the
+/// JavaScript `generateNear` returns.
+#[wasm_bindgen]
+pub fn chunks_near(seed: u32, x: f32, z: f32, radius: f32) -> Vec<i32> {
+    let chunks = generate_near(seed, x, z, radius);
+    let mut out = vec![chunks.len() as i32];
+    for chunk in &chunks {
+        let data = pack(chunk);
+        out.push(data.len() as i32);
+        out.extend(data);
+    }
+    out
+}
 
 /// One scene, owned by JavaScript. Dropping it on the JS side frees it here.
 #[wasm_bindgen]

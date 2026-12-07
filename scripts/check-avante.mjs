@@ -12,6 +12,7 @@ import { readFileSync, statSync } from "node:fs";
 
 const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
+const LOCK = "engine.lock.json";
 const BIND_WASM = "public/avante/pkg/avante_engine_bg.wasm";
 const BIND_GLUE = "public/avante/pkg/avante_engine.js";
 const SDK = "packages/avante-engine/src/engine.js";
@@ -23,31 +24,29 @@ const SOURCES = [
   "crates/avante-engine/src/lib.rs",
   "crates/avante-engine/src/ecs.rs",
   "crates/avante-engine/src/physics.rs",
+  "crates/avante-engine/src/gates.rs",
   "crates/avante-engine/src/vehicle.rs",
   "crates/avante-engine/src/abi.rs",
 ];
 
-const ABI = [
-  "av_init",
-  "av_state",
-  "av_state_len",
-  "av_spawn_target",
-  "av_spawn_box",
-  "av_respawn_target",
-  "av_ray",
-  "av_query",
-  "av_last_hit",
-  "av_last_hit_target",
-  "av_advance",
-  "av_set_driving",
-  "av_shift",
-  "av_move_target",
-  "av_json",
-  "av_json_len",
-];
+const ABI_SOURCES = [SDK, FACADE, SHIM];
 
 const problems = [];
 const note = (message) => problems.push(message);
+
+/* The ABI is the list the SDK calls, read out of the SDK rather than kept by
+   hand beside it: a hand-written list only ever drifts from the code that uses
+   it, and a name the SDK no longer mentions stops being a requirement nobody
+   can point at. */
+const ABI = [...new Set(ABI_SOURCES.flatMap((file) => {
+  try {
+    return readFileSync(file, "utf8").match(/\bav_[a-z_]+\b/g) || [];
+  } catch {
+    note(`${file} is missing, so the ABI it calls cannot be read`);
+    return [];
+  }
+}))].sort();
+if (ABI.length < 8) note(`the SDK names only ${ABI.length} engine exports; the ABI was not read`);
 
 let wasm;
 try {
@@ -75,6 +74,28 @@ for (const name of ABI) {
 }
 if (!exports.includes("memory")) note("ABI export missing: memory");
 
+let lock = null;
+try {
+  lock = JSON.parse(readFileSync(LOCK, "utf8"));
+  if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revision)) {
+    note(`${LOCK} must name shycodelix/avante and pin a full commit SHA`);
+  }
+  // A revision alone says where the sources came from; it does not say which
+  // bytes are being served. Recording the digest here is what makes a cosmetic
+  // re-pin (revision moved, artifact not rebuilt) impossible to miss locally.
+  if (lock.artifact && typeof lock.artifact === "object") {
+    const moduleDigest = createHash("sha256").update(wasm).digest("hex");
+    if (lock.artifact.sha256 && lock.artifact.sha256 !== moduleDigest) {
+      note(`${LOCK} artifact.sha256 does not match ${WASM}`);
+    }
+    if (Number.isFinite(lock.artifact.bytes) && lock.artifact.bytes !== statSync(WASM).size) {
+      note(`${LOCK} artifact.bytes says ${lock.artifact.bytes}, the module is ${statSync(WASM).size}`);
+    }
+  }
+} catch {
+  note(`${LOCK} is missing or not JSON`);
+}
+
 let stamp = null;
 try {
   stamp = JSON.parse(readFileSync(STAMP, "utf8"));
@@ -83,15 +104,34 @@ try {
 }
 
 if (stamp) {
+  if (lock && (stamp.upstream?.repository !== lock.repository || stamp.upstream?.revision !== lock.revision)) {
+    note(`${STAMP} upstream pin does not match ${LOCK} — run scripts/build-avante.sh`);
+  }
+  // Digest and bytes tie the lock to the module; the source hash ties it to the
+  // Rust that produced it, so a lock cannot be hand-edited into claiming a build
+  // that never happened.
+  if (lock?.artifact && typeof lock.artifact === "object") {
+    if (!lock.artifact.sources) note(`${LOCK} artifact.sources is missing — the artifact cannot be rebuilt from the pin`);
+    else if (lock.artifact.sources !== stamp.sources) {
+      note(`${LOCK} artifact.sources (${lock.artifact.sources}) is not the build in ${STAMP} (${stamp.sources})`);
+    }
+    if (lock.artifact.origin && stamp.origin && lock.artifact.origin !== stamp.origin) {
+      note(`${LOCK} artifact.origin says ${lock.artifact.origin}, ${STAMP} says ${stamp.origin}`);
+    }
+  }
   const bytes = statSync(WASM).size;
   if (stamp.bytes !== bytes) note(`${STAMP} says ${stamp.bytes} bytes, the module is ${bytes}`);
   const digest = createHash("sha256").update(wasm).digest("hex");
   if (stamp.sha256 && stamp.sha256 !== digest) note(`${STAMP} sha256 does not match the module`);
   if (!Number.isFinite(stamp.budgetKb) || stamp.budgetKb <= 0) note(`${STAMP} has no usable budgetKb`);
   else if (bytes / 1024 > stamp.budgetKb) note(`module is ${Math.round(bytes / 1024)} kB, over its ${stamp.budgetKb} kB budget`);
-  if (Array.isArray(stamp.exports) && stamp.exports.length && stamp.exports.length !== exports.length) {
-    note(`${STAMP} lists ${stamp.exports.length} exports, the module has ${exports.length}`);
-  }
+  // The stamp's export list is the contract a consumer reads, so it has to be
+  // the module's list — names included, not just their number.
+  if (Array.isArray(stamp.exports) && stamp.exports.length) {
+    const recorded = [...stamp.exports].sort().join(" ");
+    const actual = [...exports].sort().join(" ");
+    if (recorded !== actual) note(`${STAMP}'s export list is not the module's — rerun scripts/build-avante.sh`);
+  } else note(`${STAMP} records no export list`);
   // The source hash is what catches the dangerous case: Rust edited, module not
   // rebuilt. Byte and digest checks pass happily in that world.
   const sources = createHash("sha256");

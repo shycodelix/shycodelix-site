@@ -8,15 +8,18 @@
    --------------------------------------------------------------------------- */
 
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
+const LOCK = "engine.lock.json";
 const SOURCES = [
   "crates/avante-engine/Cargo.toml",
   "crates/avante-engine/src/lib.rs",
   "crates/avante-engine/src/ecs.rs",
   "crates/avante-engine/src/physics.rs",
+  "crates/avante-engine/src/gates.rs",
   "crates/avante-engine/src/vehicle.rs",
   "crates/avante-engine/src/abi.rs",
 ];
@@ -35,11 +38,33 @@ for (const file of SOURCES) {
   sources.update(readFileSync(file));
 }
 
+// The pin is an identity, not a copy of the lock: embedding the whole file here
+// once swallowed the consumers' pins into a public JSON file, where they went
+// stale without anybody noticing.
+const lock = JSON.parse(readFileSync(LOCK, "utf8"));
+
+// Written by the build, so a rebuild is reproducible from the stamp alone. Both
+// tools are named because the bytes depend on them: wasm-bindgen fixes the
+// bindings module, rustc fixes the instruction selection in both.
+const tool = (name) => {
+  try {
+    return execFileSync(name, ["--version"], { encoding: "utf8" }).trim();
+  } catch {
+    return null;
+  }
+};
+
 const stamp = {
   bytes: wasm.length,
   budgetKb: Math.ceil((wasm.length / 1024) * 1.1),
   sha256: createHash("sha256").update(wasm).digest("hex"),
   sources: sources.digest("hex").slice(0, 16),
+  // `crates/avante-engine` is not upstream's crate: it carries the desk's gates
+  // and sensitivity modules and its own size profile, so its artifact can never
+  // equal the published one. The specifier says so instead of implying parity.
+  origin: "site-fork",
+  toolchain: { rustc: tool("rustc"), wasmBindgen: tool("wasm-bindgen") },
+  upstream: { repository: lock.repository, revision: lock.revision },
   files: SOURCES.length,
   exports,
 };
@@ -61,6 +86,18 @@ try {
 } catch {
   stamp.bindings = null;
 }
+
+// The builder is the only thing that knows these numbers, so it writes them into
+// the lock as well. Otherwise a legitimate Rust edit fails `check:avante` until
+// somebody hand-edits a digest — exactly the habit the ledger exists to stop.
+lock.artifact = {
+  path: WASM,
+  sha256: stamp.sha256,
+  bytes: stamp.bytes,
+  origin: stamp.origin,
+  sources: stamp.sources,
+};
+writeFileSync(LOCK, `${JSON.stringify(lock, null, 2)}\n`);
 
 writeFileSync(STAMP, `${JSON.stringify(stamp, null, 2)}\n`);
 console.log(

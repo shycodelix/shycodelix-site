@@ -315,7 +315,6 @@ export default function ReaderTheme() {
         <button
           type="button"
           className={`rd-theme-chip ${sound ? "on" : ""}`}
-          aria-label="Interface sound"
           title="Interface sound: a tick on the controls"
           aria-pressed={sound}
           onClick={() => {
@@ -329,7 +328,6 @@ export default function ReaderTheme() {
         <button
           type="button"
           className={`rd-theme-chip ${ruler ? "on" : ""}`}
-          aria-label="Reading ruler"
           title="A line under the pointer, for a long page"
           aria-pressed={ruler}
           onClick={() => setRuler((on) => !on)}
