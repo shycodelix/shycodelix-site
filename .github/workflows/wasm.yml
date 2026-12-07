@@ -20,7 +20,12 @@ permissions:
 
 concurrency:
   group: wasm-${{ github.ref }}
-  cancel-in-progress: true
+  # A branch's superseded run may be cancelled, but main's may not: cancelling
+  # here cancelled the rebuild that was verifying the last engine change the
+  # moment the next push landed, and a red rebuild nobody saw is how a stale
+  # module ships. Main queues, as CI does for main; a run that started is the
+  # run that finishes.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
