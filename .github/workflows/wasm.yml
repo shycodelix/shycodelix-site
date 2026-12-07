@@ -42,8 +42,20 @@ jobs:
             ~/.cargo/git
             crates/shy-wasm-tools/target
           key: wasm-${{ hashFiles('crates/shy-wasm-tools/Cargo.toml') }}
-      - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      # The installer script downloads whatever version it likes, so a rebuilt
+      # module could come from a toolchain nobody chose. The release is pinned
+      # the way Binaryen is pinned below: one tarball, one SHA-256, verified
+      # before anything is unpacked. 0.13.1 was the last version a runner had
+      # proven here; 0.15.1 is the warning the build kept printing, now taken
+      # deliberately rather than by an installer that moved on its own.
+      - name: Install wasm-pack 0.15.1
+        run: |
+          curl -fsSL -o wasm-pack.tar.gz \
+            https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.1/wasm-pack-v0.15.1-x86_64-unknown-linux-musl.tar.gz
+          echo "410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2  wasm-pack.tar.gz" | sha256sum -c -
+          tar -xzf wasm-pack.tar.gz
+          echo "$PWD/wasm-pack-v0.15.1-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+          ./wasm-pack-v0.15.1-x86_64-unknown-linux-musl/wasm-pack --version
       # A workflow tweak or a note under crates/ does not move the crate, and
       # the four-minute build would rebuild a module that already matches. The
       # stamp answers "does it already match" as an exit code; node is on the

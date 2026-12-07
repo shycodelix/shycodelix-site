@@ -10,12 +10,18 @@ on:
   workflow_dispatch:
     inputs:
       revision:
-        description: Full 40-character commit SHA of shycodelix/avante this build claims
-        required: true
+        description: Full 40-character commit SHA of shycodelix/avante this build claims (empty reads the newest green one)
+        required: false
       dry_run:
         description: Build and verify the artifacts without committing the pin
         type: boolean
         default: false
+  schedule:
+    # After the engine's own nightly build. A scheduled run resolves the newest
+    # revision whose `Avante Engine` workflow passed, so the pin and its
+    # artifacts move without a person and without a credential in another
+    # repository. Weekly, because this rebuild is the expensive one.
+    - cron: "11 6 * * 1"
 
 permissions:
   contents: write
@@ -35,12 +41,26 @@ jobs:
         with:
           node-version: 22
 
+      # One step answers "which revision", so the steps below read a single
+      # value whether it came from a person or from the engine's own CI.
+      - name: Resolve the revision
+        id: resolved
+        env:
+          REQUESTED: ${{ inputs.revision }}
+        run: |
+          if [ -n "$REQUESTED" ]; then
+            echo "revision=$REQUESTED" >> "$GITHUB_OUTPUT"
+            echo "Requested revision: $REQUESTED"
+            exit 0
+          fi
+          node scripts/engine-revision.mjs
+
       # The revision is checked against the upstream repository by fetching it,
       # not by matching a regular expression: a sha that no remote can serve
       # reads as pinned in every diff and fails on the machine that fetches it.
       - name: Validate the revision against shycodelix/avante
         env:
-          REV: ${{ inputs.revision }}
+          REV: ${{ steps.resolved.outputs.revision }}
         run: |
           node -e '
             const rev = process.env.REV || "";
@@ -60,7 +80,7 @@ jobs:
 
       - name: Move the pin
         env:
-          REV: ${{ inputs.revision }}
+          REV: ${{ steps.resolved.outputs.revision }}
         run: |
           node -e '
             const fs = require("fs");
@@ -132,5 +152,5 @@ jobs:
             echo "The committed artifacts already match this pin and these sources."
             exit 0
           fi
-          git commit -m "build(engine): rebuild the artifact against ${{ inputs.revision }}"
+          git commit -m "build(engine): rebuild the artifact against ${{ steps.resolved.outputs.revision }}"
           git push

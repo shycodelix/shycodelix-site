@@ -296,6 +296,68 @@ try {
   assert.match(clip, /inset\(0(?:px)? 60% 0(?:px)? 0(?:px)?\)/, `the divider moved the source (${clip})`);
   await page.getByText(/Processed in \d+ms ·/).waitFor();
 
+  // A stopped run costs nothing: the project's balance sheet is the engine
+  // panel's "Last task", which is the last run that *finished*, so a run a
+  // visitor stops has to leave the line exactly where the finished one put it.
+  // The picture is drawn into the page at 2 000 px, then 4 000, because the
+  // stop has to land while the run is still going: a run that finished first
+  // is a miss rather than a stop, and the panel would then name it honestly.
+  const lastLine = page.locator(".tools-engine-panel").getByText(/^Last task:|^No task has run/);
+  await page.locator(".tools-engine").click();
+  await lastLine.waitFor({ timeout: 10000 });
+  const beforeStop = (await lastLine.innerText()).trim();
+  await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
+  let stopped = false;
+  for (const side of [2000, 4000]) {
+    await page.evaluate((size) => {
+      // The file is built in the page: a picture this large is what keeps the
+      // run alive long enough to be stopped, and the tool takes it exactly as
+      // it takes one from the file picker.
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext("2d");
+      const gradient = context.createLinearGradient(0, 0, size, size);
+      gradient.addColorStop(0, "#ff4a00");
+      gradient.addColorStop(0.5, "#cfe0f7");
+      gradient.addColorStop(1, "#145cff");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, size, size);
+      return new Promise((resolve) => {
+        canvas.toBlob((blob) => {
+          const input = document.querySelector('.win[data-win="tools"] input[type="file"]');
+          const transfer = new DataTransfer();
+          transfer.items.add(new File([blob], `large-${size}.png`, { type: "image/png" }));
+          input.files = transfer.files;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          resolve(blob.size);
+        }, "image/png");
+      });
+    }, side);
+    const stop = page.locator('.win[data-win="tools"]').getByRole("button", { name: "Stop", exact: true });
+    const seen = await stop.waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+    if (seen) {
+      await stop.click();
+      await page.getByText("The workbench stopped this run.").waitFor({ timeout: 15000 });
+      stopped = true;
+      break;
+    }
+    // The run finished before the stop could land: let it settle, then try a
+    // bigger picture rather than pressing a button that is not there.
+    await page.getByText(/Processed in \d+ms ·/).waitFor({ timeout: 90000 });
+  }
+  assert.ok(stopped, "a picture of 4 000 px is still running when Stop is pressed");
+  await page.locator(".tools-engine").click();
+  await lastLine.waitFor({ timeout: 10000 });
+  const afterStop = (await lastLine.innerText()).trim();
+  assert.equal(afterStop, beforeStop, `a stopped run leaves no time behind (${afterStop})`);
+  await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
+  // The stop told the desk "unknown", which is true of the client at that
+  // moment; the tab below reads the engine a *finished* run announced, so the
+  // 1×1 picture is drawn once more — the same file the folder opened with.
+  await page.locator('.win[data-win="tools"] input[type="file"]').setInputFiles({ name: "pixel.png", mimeType: "image/png", buffer: png });
+  await page.getByText(/Processed in \d+ms ·/).waitFor({ timeout: 30000 });
+
   // The tab that names the window says where its work ran: appended to TOOLS,
   // from the same event the badge in the folder reads.
   await page.waitForFunction(
