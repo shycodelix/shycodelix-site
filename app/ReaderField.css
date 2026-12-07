@@ -46,7 +46,12 @@
 .page.rd .rd-capabilities,
 .page.rd .rd-contact,
 .page.rd .rd-foot {
-  background: color-mix(in oklab, var(--rd-reader-bg, var(--rd-paper)) 90%, transparent);
+  /* The paper token, not `--rd-reader-bg`: the reading shells disagree about
+     the latter — one sheet gives the light surface `#f7f7f4` and another
+     leaves the dark `#171716` winning — so the veil painted the page near-black
+     on the light surface and the whole reader measured 1.08:1, dark ink on
+     dark. `--rd-paper` is the surface's own sheet colour in both themes. */
+  background: color-mix(in oklab, var(--rd-paper) 90%, transparent);
 }
 
 /* How hard the field may push against the surface's own ink. The canvas reads

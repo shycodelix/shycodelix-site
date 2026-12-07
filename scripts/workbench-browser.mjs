@@ -322,7 +322,11 @@ try {
   for (const dither of ["none", "ordered", "floyd"]) {
     climbed.push(dither);
     await page.locator("#wb-dither").selectOption(dither);
-    const clicked = await page.evaluate(() => new Promise((resolve) => {
+    // The arguments are passed in, not closed over: a page function is
+    // serialised into the page, so a loop variable read inside it is
+    // `dither is not defined` there rather than a name the test can use — which
+    // is exactly how this check failed the first time it ran.
+    const clicked = await page.evaluate(({ dither, size }) => new Promise((resolve) => {
       // The file is built in the page, and the poll that clicks Stop runs in
       // the page too. A round trip to the test is longer than these runs:
       // the first click from outside missed the button on a fast runner, and
@@ -339,8 +343,7 @@ try {
         resolve(true);
       }, 0);
       // A picture past the cap: the sheet is the tool's 900 px ceiling, and
-      // the dither chosen above is the whole of the work on it.
-      const size = 1600;
+      // the dither named by the argument is the whole of the work on it.
       const canvas = document.createElement("canvas");
       canvas.width = size;
       canvas.height = size;
@@ -362,7 +365,7 @@ try {
         clearInterval(timer);
         resolve(false);
       }, 30000);
-    }));
+    }), { dither, size: 1600 }));
     if (clicked) {
       await page.getByText("The workbench stopped this run.").waitFor({ timeout: 15000 });
       stopped = true;

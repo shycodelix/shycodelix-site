@@ -80,54 +80,6 @@ page.on("console", (m) => {
   if (m.type() === "error") consoleErrors.push(m.text());
 });
 
-// A computed colour is not always `rgb()`. Chrome serialises a `color-mix()` as
-// `color(srgb …)`, whose channels are 0–1 and not 0–255: a 90% white reading
-// band (`color-mix(in oklab, #fff 90%, transparent)`) scraped as numbers is
-// 1,1,1 at 0.9, which composited to #1a1a1a and failed the light surface's own
-// #111 ink at 1.08:1 — a whole page of failures that were the sweep reading
-// the numbers, not the page painting them. Every colour the page reports is
-// converted here to sRGB at 0–255 with its alpha last, and the reader is
-// installed before the page loads so no walk ever reads a colour without it.
-const READ_COLOR = `window.__auditColor = (css) => {
-  const clamp01 = (v) => Math.min(1, Math.max(0, v));
-  const encode = (v) => clamp01(v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255;
-  const oklab = (L, a, b) => {
-    const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
-    const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
-    const s = Math.pow(L - 0.0894841775 * a - 1.291485548 * b, 3);
-    return [
-      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-    ];
-  };
-  const text = String(css || "").trim();
-  if (!text || text === "transparent" || text === "none") return [0, 0, 0, 0];
-  const shape = text.match(/^([a-z]+)\\((.*)\\)$/i);
-  if (!shape) return [];
-  const name = shape[1].toLowerCase();
-  const parts = shape[2].split("/");
-  const n = (parts[0].match(/-?[\\d.]+(?:e[-+]?\\d+)?/g) || []).map(Number);
-  if (n.length < 3) return [];
-  // Two alpha shapes: the legacy comma form carries it as a fourth number
-  // (`rgba(0, 0, 0, 0.42)`), and the space form after a slash
-  // (`color(srgb 1 1 1 / 0.9)`, `oklab(0.2 0 0 / 0.5)`).
-  const alpha = parts.length > 1 ? Number(parts[1].trim()) : n.length > 3 ? n[3] : 1;
-  let rgb;
-  if (name === "rgb" || name === "rgba") rgb = n.slice(0, 3);
-  else if (name === "color") {
-    const space = parts[0].trim().split(/\\s+/)[0];
-    rgb = n.slice(0, 3).map((v) => (space === "srgb-linear" ? encode(v) : clamp01(v) * 255));
-  } else if (name === "oklab" || name === "oklch") {
-    rgb = (name === "oklab"
-      ? n.slice(0, 3)
-      : [n[0], n[1] * Math.cos((n[2] * Math.PI) / 180), n[1] * Math.sin((n[2] * Math.PI) / 180)]);
-    rgb = oklab(rgb[0], rgb[1], rgb[2]).map(encode);
-  } else return [];
-  return [rgb[0], rgb[1], rgb[2], Number.isFinite(alpha) ? alpha : 1];
-};`;
-await page.addInitScript(READ_COLOR);
-
 // RASTER is the panel whose chrome the sweep is for, so the desk walk opens
 // the folder on it and everything .wb-* is mounted.
 await page.goto(START, { waitUntil: "load", timeout: 45000 });
@@ -183,6 +135,24 @@ const collect = (selector, walkAll = false) =>
     (sel, walkAll) => {
     const root = document.querySelector(sel);
     if (!root) return { error: `no ${sel}` };
+    // A colour read out of `getComputedStyle` is not always `rgb()`: a
+    // `color-mix()` resolves to `color(srgb 0.97 0.97 0.96 / 0.9)` and a
+    // modern function can answer `oklab(…)`, whose numbers are 0–1, not 0–255.
+    // Reading those digits as channels painted the reader's paper as #010101 and
+    // made every section 1.08:1. The browser normalises any colour it can parse
+    // through a 2D context's `fillStyle`, which is the one parser here that
+    // knows every syntax the page might use.
+    const probe = document.createElement("canvas").getContext("2d");
+    const rgba = (value) => {
+      if (!value) return [];
+      probe.fillStyle = "#000000";
+      probe.fillStyle = value;
+      const out = String(probe.fillStyle);
+      if (out.startsWith("#")) {
+        return [1, 3, 5].map((i) => parseInt(out.slice(i, i + 2), 16)).concat(1);
+      }
+      return (out.match(/[\d.]+/g) || []).map(Number);
+    };
     const rows = [];
     let overMedia = 0;
     let animated = 0;
@@ -239,13 +209,13 @@ const collect = (selector, walkAll = false) =>
       if (eff < 0.05) continue;
 
       // Text painted by something else (a masked word, a ghosted line lower
-      // down) reports a transparent colour: the ratio would be the page
-      // against itself, which is not a contrast question.
-      const ink = window.__auditColor(cs.color);
-      if (ink.length < 3 || ink[3] === 0) continue;
+      // down) reports a transparent or infinitely repeated colour: the ratio
+      // would be the page against itself, which is not a contrast question.
+      if (/rgba\(0, 0, 0, 0\)|transparent/.test(cs.color)) continue;
       if ((cs.webkitBackgroundClip || cs.backgroundClip) === "text") continue;
 
-      const fg = ink.slice(0, 3);
+      const fg = rgba(cs.color).slice(0, 3);
+      if (fg.length < 3) continue;
 
       // Composite the background from the document root down to the element.
       // It has to be the document root and not the audited subtree's parent: a
@@ -256,7 +226,7 @@ const collect = (selector, walkAll = false) =>
       for (let n = el; n; n = n.parentElement) chain.push(n);
       let bg = [255, 255, 255];
       for (const n of chain.reverse()) {
-        const c = window.__auditColor(getComputedStyle(n).backgroundColor);
+        const c = rgba(getComputedStyle(n).backgroundColor);
         if (c.length < 3) continue;
         const a = c[3] === undefined ? 1 : c[3];
         if (a > 0) bg = bg.map((v, i) => v * (1 - a) + c[i] * a);
@@ -466,13 +436,27 @@ for (const theme of SURFACES) {
     await page.waitForTimeout(120);
     const h = await el.evaluate((node, rootSelector) => {
       const cs = getComputedStyle(node);
+      // The same normaliser as the collector: `color-mix()` answers
+      // `color(srgb 0.97 0.97 0.96 / 0.9)` and `oklab(…)` answers 0–1
+      // components, so digits read as channels would paint the paper black.
+      const probe = document.createElement("canvas").getContext("2d");
+      const rgba = (value) => {
+        if (!value) return [];
+        probe.fillStyle = "#000000";
+        probe.fillStyle = value;
+        const out = String(probe.fillStyle);
+        if (out.startsWith("#")) {
+          return [1, 3, 5].map((i) => parseInt(out.slice(i, i + 2), 16)).concat(1);
+        }
+        return (out.match(/[\d.]+/g) || []).map(Number);
+      };
       const root = document.querySelector(rootSelector);
       if (!root) return null;
       const chain = [];
       for (let n = node; n && n !== root.parentElement; n = n.parentElement) chain.push(n);
       let bg = [255, 255, 255];
       for (const n of chain.reverse()) {
-        const c = window.__auditColor(getComputedStyle(n).backgroundColor);
+        const c = rgba(getComputedStyle(n).backgroundColor);
         if (c.length < 3) continue;
         const a = c[3] === undefined ? 1 : c[3];
         if (a > 0) bg = bg.map((v, k) => v * (1 - a) + c[k] * a);
@@ -490,7 +474,7 @@ for (const theme of SURFACES) {
           }
           return parts.join(" < ");
         })(),
-        fg: cs.color, fgRgb: window.__auditColor(cs.color).slice(0, 3), bg, opacity: +op.toFixed(3),
+        fg: cs.color, fgRgb: rgba(cs.color).slice(0, 3), bg, opacity: +op.toFixed(3),
         size: parseFloat(cs.fontSize), weight: +cs.fontWeight, hover: true,
       };
     }, ROOT).catch(() => null);
