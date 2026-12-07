@@ -379,11 +379,25 @@ for (const theme of SURFACES) {
   }
   await scrollToAudit(0);
   await page.waitForTimeout(300);
+  // The sweep's name is the mode it asked the browser for. The page's own
+  // `data-rd-theme` is the tokens it actually resolved, and the two are not the
+  // same thing: the reader sets its attribute after hydration, so a sweep named
+  // "dark" can be measuring the light surface's paper. One line says which
+  // surface each pair was read from, because a ratio cannot say it itself —
+  // and it is read before the failures are recorded, so each of them carries
+  // it: a CI log is read from its tail, where the sweep's own line has gone.
+  const surface = await page.evaluate(() => {
+    const root = document.querySelector("[data-rd-theme]");
+    const page_ = document.querySelector(".page.rd");
+    const paper = page_ ? getComputedStyle(page_).getPropertyValue("--rd-paper").trim() : "";
+    const ink = page_ ? getComputedStyle(page_).getPropertyValue("--rd-ink").trim() : "";
+    return { theme: root ? root.getAttribute("data-rd-theme") : "unset", paper: paper || "unset", ink: ink || "unset" };
+  });
   const rows = [...merged.values()];
   total += rows.length;
   const results = rows.map((r) => ({ ...r, ...judge(r) })).sort((a, b) => a.cr - b.cr);
   const bad = results.filter((r) => !r.ok);
-  failures.push(...bad.map((r) => ({ theme, ...r })));
+  failures.push(...bad.map((r) => ({ theme, surface, ...r })));
 
   const ghosted = await page.evaluate(() =>
     Array.from(document.querySelectorAll(".words[data-ghost-count]")).map((w) => +w.getAttribute("data-ghost-count")),
@@ -392,18 +406,6 @@ for (const theme of SURFACES) {
   const ghostTotal = ghosted.reduce((a, b) => a + b, 0);
 
   console.log(`\n=== ${theme} — ${rows.length} text elements, ${bad.length} below AA (${ghostTotal} unrevealed words, ${animated} mid-transition elements and ${overMedia} over-media captions excluded) ===`);
-  // The sweep's name is the mode it asked the browser for. The page's own
-  // `data-rd-theme` is the tokens it actually resolved, and the two are not the
-  // same thing: the reader sets its attribute after hydration, so a sweep named
-  // "dark" can be measuring the light surface's paper. One line says which
-  // surface each pair was read from, because a ratio cannot say it itself.
-  const surface = await page.evaluate(() => {
-    const root = document.querySelector("[data-rd-theme]");
-    const page_ = document.querySelector(".page.rd");
-    const paper = page_ ? getComputedStyle(page_).getPropertyValue("--rd-paper").trim() : "";
-    const ink = page_ ? getComputedStyle(page_).getPropertyValue("--rd-ink").trim() : "";
-    return { theme: root ? root.getAttribute("data-rd-theme") : "unset", paper: paper || "unset", ink: ink || "unset" };
-  });
   console.log(`    surface: data-rd-theme=${surface.theme} --rd-paper=${surface.paper} --rd-ink=${surface.ink}`);
   for (const r of results.slice(0, 6)) {
     console.log(`  ${r.ok ? "ok  " : "FAIL"} ${r.cr.toFixed(2)}:1 (need ${r.need}) ${r.size}px/${r.weight} op=${r.opacity} ${r.sel} < ${r.parent} "${r.text}"`);
@@ -482,7 +484,7 @@ for (const theme of SURFACES) {
     seen.add(key);
     const j = judge(h);
     if (!j.ok) {
-      failures.push({ theme, ...h, ...j });
+      failures.push({ theme, surface, ...h, ...j });
       if (hoverQuiet < 12) {
         hoverQuiet += 1;
         console.log(`  FAIL ${j.cr.toFixed(2)}:1 (need ${j.need}, hover) ${h.size}px/${h.weight} ${h.sel} "${h.text}"`);
@@ -510,7 +512,10 @@ if (failures.length) {
     .sort((a, b) => b.cr - a.cr);
   const shown = unique.slice(-40);
   if (unique.length > shown.length) console.log(`  (${unique.length - shown.length} better failures above the cut)`);
-  for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}" fg ${f.fgRgb.join(",")} bg ${f.bg.map((v) => Math.round(v)).join(",")}${f.chain ? ` in ${f.chain}` : ""}`);
+  // Each line names the surface the pair was read from, next to the sweep that
+  // asked for it: the two differ when the reader hydrated into another theme,
+  // and the ratio alone cannot say which paper it was measured against.
+  for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} [surface ${f.surface.theme} paper ${f.surface.paper} ink ${f.surface.ink}] ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}" fg ${f.fgRgb.join(",")} bg ${f.bg.map((v) => Math.round(v)).join(",")}${f.chain ? ` in ${f.chain}` : ""}`);
 }
 // A sweep that measured nothing is not a pass, on any root: a selector that
 // matches nothing, or a collector that was handed the wrong argument, would
