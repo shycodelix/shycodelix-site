@@ -1656,3 +1656,44 @@
 }
 
 
+
+
+/* The hero is photographs, not the paper: its plates stay where they are on the
+   light surface, so the band behind the copy stays the dark one and the copy
+   keeps the ink the dark surface already uses. Left to inherit, the light
+   surface painted #111 and #555 ink over the plates — 1.5:1 on the hero's
+   links, its status label and its portrait caption. */
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-sticky {
+  background: color-mix(in oklab, #101010 90%, transparent);
+}
+
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-copy,
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-bar {
+  --rd-text: #f7f7f4;
+  --rd-text-soft: #dedbd2;
+  --rd-ink: #f7f7f4;
+  --rd-ink-soft: #dedbd2;
+  --rd-line: rgba(255, 255, 255, 0.34);
+}
+
+/* The links keep the surface's `--rd-ink` on purpose: `.rd-link:hover` inverts
+   paper and ink, so the hovered pill is `--rd-ink` with `--rd-paper2` over it.
+   Overriding the ink here made that pill paper-coloured with white text — one
+   invisible pair instead of six unreadable ones. Only their resting ink is the
+   hero's, which is what the copy already carries. */
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-ident {
+  --rd-text: #f7f7f4;
+  --rd-text-soft: #dedbd2;
+  --rd-ink-soft: #dedbd2;
+  --rd-line: rgba(255, 255, 255, 0.34);
+}
+
+/* The hover pill inverts paper and ink, and on the light surface both are now
+   the hero's light pair: white on #f7f7f4 measured 1.07:1. Inside the dark band
+   the inversion goes the other way — a light pill with the band's ink on it. */
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-actions .rd-link:hover,
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-actions .rd-link:focus-visible {
+  color: #101010;
+  background: #f7f7f4;
+  border-color: #f7f7f4;
+}
