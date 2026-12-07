@@ -6,7 +6,7 @@
   "scripts": {
     "prebuild": "node scripts/content-feed.mjs",
     "build": "next build",
-    "build:export": "NEXT_BUILD_MODE=export next build",
+    "build:export": "node scripts/content-feed.mjs && NEXT_BUILD_MODE=export next build",
     "draw:cards": "node scripts/draw-cards.mjs",
     "og:sync": "node scripts/og-sync.mjs",
     "test": "node scripts/test.mjs",
