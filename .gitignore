@@ -29,6 +29,9 @@ skills-lock.json
 # build output is ignored below, and the artifact a browser needs
 # (public/wasm/shy_wasm_tools.js + _bg.wasm) is committed by wasm.yml.
 
+# free-asset downloads: verified, gitignored, refetched on demand (never a build input)
+.cache/openworld
+
 # local agent test artifacts
 .openclaw/
 .openclaw-start-check.log

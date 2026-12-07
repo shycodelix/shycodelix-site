@@ -32,6 +32,8 @@
     "check:room": "node scripts/check-room.mjs",
     "check:trial": "node scripts/check-trial.mjs",
     "check:boot": "node scripts/check-boot.mjs",
+    "assets:check": "node scripts/sync-openworld-assets.mjs",
+    "assets:sync": "node scripts/sync-openworld-assets.mjs --fetch --pin --notices",
     "engine:export": "node packages/avante-engine/scripts/export.mjs --check",
     "engine:rebuild": "bash scripts/build-avante.sh"
   },

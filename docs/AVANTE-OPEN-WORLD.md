@@ -444,3 +444,31 @@ between dry and soaked.
 Its five district buttons call the same `travel("district:…")` the pause menu does: the visitor is put in the car on that district's first open road. Escape goes through `escStack`, so the phone is one rung of the same ladder as the pause menu and the photo frame.
 
 The overlay's motion is the token layer's (`settle` for the scrim, `pop` for the slab, `glide` for the map), which is why it also answers `prefers-reduced-motion` without a second code path.
+
+## Free assets: a catalogue, not a download step
+
+The world is procedural. An asset is an upgrade someone asks for, so nothing in
+this repo fetches bytes during a build, and every drop has a fallback inside
+`packages/avante-engine` — an absent file is a downgrade, never a hole.
+
+| File | What it is |
+| --- | --- |
+| `data/open-world-drops.json` | The catalogue: kit, licence, asset, slot, resolution, target, checksum. |
+| `lib/openworld/drops.js` | The contract. Zod schemas plus the licence gate: `CC0`, `MIT` and `Apache-2.0` only, and a kit must name its authors. Filesystem-free, so a bundle can import it. |
+| `lib/openworld/drops-fs.js` | Reads and validates the shipped catalogue for scripts and tests. |
+| `scripts/sync-openworld-assets.mjs` | `--check` (default, offline), `--fetch` (bounded concurrency, md5 verified), `--write` (copy into `public/`), `--pin` (write the resolved checksum back), `--notices`. |
+| `THIRD_PARTY_NOTICES.md` | Generated from the catalogue by `--notices`, so attribution cannot drift from what ships. |
+
+`npm run assets:check` runs in CI. It never touches the network: it validates the
+catalogue, prints which drops are on disk and which are falling back, and fails
+only when a file that *is* on disk does not match its pinned md5 or size.
+
+`npm run assets:sync` is the fetch. Upstream Poly Haven publishes a file index
+with a url, an md5 and a byte count per file, which is what makes a pin possible:
+the fetched bytes are hashed locally and compared to the index before they are
+kept. A kit whose site answers 403 to a script (Kenney) or has no file-level API
+(Quaternius) is recorded as a `manual` drop instead of being scraped.
+
+The first sync pinned six Poly Haven surfaces at 1k — asphalt for the road and
+the pit lane, anti-slip concrete for the plazas, a blue metal plate for the port —
+4 016 932 bytes in total, all `CC0`, all held in a gitignored cache.
