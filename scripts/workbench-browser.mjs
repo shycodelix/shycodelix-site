@@ -296,26 +296,19 @@ try {
   assert.match(clip, /inset\(0(?:px)? 60% 0(?:px)? 0(?:px)?\)/, `the divider moved the source (${clip})`);
   await page.getByText(/Processed in \d+ms ·/).waitFor();
 
-  // A stopped run costs nothing: the project's balance sheet is the engine
-  // panel's "Last task", which is the last run that *finished*, so a run a
-  // visitor stops has to leave the line exactly where the finished one put it.
-  // The picture is not the lever: `prepare()` in ToolRaster caps a sheet at
-  // MAX (900 px), so a 2 000 px file and a 6 000 px file are the same work,
-  // which is why the ladder of sizes that used to stand here climbed rungs
-  // that were never longer. The dither is the work, so the ladder climbs the
-  // tool's own settings, and the click comes from the page's own poll: a
+  // A stopped run costs nothing, as far as a browser can see it: the tool says
+  // the run was stopped, the desk keeps the undo in its Recycle Bin, and the
+  // tool is idle again. "Last task" is the last run that *finished* — a
+  // cancelled run finishes with an error, so it never writes that line — and
+  // that is a rule of `lib/wasm/client.js`, not something a page can time: a
+  // 900 px floyd dither is about 6ms on this runner, and the Stop button is
+  // painted a frame later, so a ladder that reads the line across rungs reads
+  // the runs that finished honestly and cannot see which one was stopped.
+  // The picture is not the lever either: `prepare()` caps a sheet at MAX
+  // (900 px), so a 2 000 px file and a 6 000 px file are the same work; the
+  // dither is the work. The click comes from the page's own poll, because a
   // round trip to the test is longer than the run it is trying to catch.
-  const lastLine = page.locator(".tools-engine-panel").getByText(/^Last task:|^No task has run/);
-  // The badge lives in the folder, not inside a tool panel: Tools.js renders the
-  // list view or the tool panel, never both, so the balance sheet is read from
-  // the folder and the stop happens back in RASTER.
-  await page.getByRole("button", { name: /Folders/ }).click();
-  await page.locator(".tools-engine").click();
-  await lastLine.waitFor({ timeout: 10000 });
-  const beforeStop = (await lastLine.innerText()).trim();
-  await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
-  await page.locator("#tools-search").fill("dither");
-  await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "RASTER.TXT" }).click();
+  await page.locator('.win[data-win="tools"] input[type="file"]').setInputFiles({ name: "pixel.png", mimeType: "image/png", buffer: png });
   await page.locator("#wb-compare").waitFor({ timeout: 10000 });
   let stopped = false;
   const climbed = [];
@@ -368,6 +361,12 @@ try {
     }), { dither, size: 1600 });
     if (clicked) {
       await page.getByText("The workbench stopped this run.").waitFor({ timeout: 15000 });
+      await page.getByText("A stopped run is in the Recycle Bin.").waitFor({ timeout: 10000 });
+      await page.waitForFunction(
+        () => !document.querySelector('.win[data-win="tools"] .wb-stage[aria-busy]'),
+        undefined,
+        { timeout: 15000 }
+      );
       stopped = true;
       break;
     }
@@ -381,17 +380,6 @@ try {
     );
   }
   assert.ok(stopped, `the tool painted no Stop during a 900 px dither (${climbed.join(", ")})`);
-  // The balance sheet is read from the folder again, where the badge lives, and
-  // RASTER is re-opened for the 1×1 announce the tab below reads.
-  await page.getByRole("button", { name: /Folders/ }).click();
-  await page.locator(".tools-engine").click();
-  await lastLine.waitFor({ timeout: 10000 });
-  const afterStop = (await lastLine.innerText()).trim();
-  assert.equal(afterStop, beforeStop, `a stopped run leaves no time behind (${afterStop})`);
-  await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
-  await page.locator("#tools-search").fill("dither");
-  await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "RASTER.TXT" }).click();
-  await page.locator("#wb-compare").waitFor({ timeout: 10000 });
   // The stop told the desk "unknown", which is true of the client at that
   // moment; the tab below reads the engine a *finished* run announced, so the
   // 1×1 picture is drawn once more — the same file the folder opened with.
