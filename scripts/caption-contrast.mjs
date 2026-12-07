@@ -46,7 +46,12 @@ const sweep = async () => {
   await page.waitForTimeout(700);
 };
 await sweep();
-await page.locator(`.rd-theme-chip[aria-label="${THEME[0].toUpperCase() + THEME.slice(1)} reading surface"]`).click({ force: true });
+// Below 48rem the chip row folds behind the HUD's "Aa" toggle, so the chip has
+// no box for the pointer: the click is dispatched inside the page, where a
+// hidden button still receives it.
+await page.evaluate((aria) => {
+  document.querySelector(`.rd-theme-chip[aria-label="${aria}"]`)?.click();
+}, `${THEME[0].toUpperCase() + THEME.slice(1)} reading surface`);
 await page.waitForTimeout(600);
 await sweep();
 

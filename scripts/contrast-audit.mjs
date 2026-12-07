@@ -257,9 +257,34 @@ for (const theme of SURFACES) {
       theme,
     );
   } else if (!ROOM) {
-    await page.locator(`.rd-theme-chip[aria-label="${theme[0].toUpperCase() + theme.slice(1)} reading surface"]`).click({ force: true });
+    // Below 48rem the chip row folds behind the HUD's "Aa" toggle, so the chip
+    // is in the page but has no box for the pointer: Playwright refused it as
+    // "not visible" and the 320px sweep died before measuring anything. The
+    // click is dispatched inside the page instead, where a hidden button still
+    // receives it and the surface changes as it would for a reader.
+    const found = await page.evaluate((aria) => {
+      const chip = document.querySelector(`.rd-theme-chip[aria-label="${aria}"]`);
+      chip?.click();
+      return Boolean(chip);
+    }, `${theme[0].toUpperCase() + theme.slice(1)} reading surface`);
+    if (!found) {
+      console.error(`contrast-audit: the reader has no "${theme}" surface chip.`);
+      process.exit(1);
+    }
   }
   await page.waitForTimeout(600);
+  // A surface that did not switch measures the same theme under another name,
+  // which reads as a pass: the pressed chip is the proof that it did.
+  if (!DESK && !ROOM) {
+    const pressed = await page.evaluate(
+      (aria) => document.querySelector(`.rd-theme-chip[aria-label="${aria}"]`)?.getAttribute("aria-pressed"),
+      `${theme[0].toUpperCase() + theme.slice(1)} reading surface`,
+    );
+    if (pressed !== "true") {
+      console.error(`contrast-audit: the ${theme} surface chip did not switch the page to it.`);
+      process.exit(1);
+    }
+  }
 
   // Park the pointer so no element is measured mid-:hover.
   await page.mouse.move(2, 2);
