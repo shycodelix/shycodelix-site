@@ -13,6 +13,14 @@ that proves it. Nothing here adds a runtime npm dependency.
    `app/ReaderField.css`, if a browser says it went too quiet. Nothing in this
    repository can look at a phone's screen and decide it, which is why it stays
    here rather than in a script.
+2. **"Last task" after a stop, as a browser check.** The line is only written
+   by `finish(entry, null, result)`, so a cancelled run cannot appear in it —
+   but proving that from a page needs a run long enough for the Stop button to
+   be painted and pressed (a 900 px floyd dither is about 6ms, the sheet is
+   capped at 900 px, and the button arrives a frame late). A fixture the tool
+   could hold open — a much bigger sheet, or a dither in JS that is not
+   capped — is what it would take, and neither exists by design: `prepare()`
+   caps the sheet, and a slow JS path is the fallback rather than the test.
 
 ## Done in the passes this file records
 
@@ -27,12 +35,16 @@ that proves it. Nothing here adds a runtime npm dependency.
   — one fixture, 640×480 block 3 blind 2 dither 2: 8.7ms JavaScript, 11.0ms
   Rust, 0.8×, on the runner the job chose.
 
-- The stopped run has a cost of nothing, proven: `scripts/workbench-browser.mjs`
-  reads the engine panel's `Last task` from the finished 1×1 picture, draws the
-  same picture into the page at 2 000 px and then 4 000 px until the tool's
-  Stop button is there, presses it, and fails unless the line is exactly where
-  it was. The picture is drawn once more afterwards, because a stop tells the
-  desk "unknown" and the tab's engine tag reads the last announce.
+- The stop is proven in a browser as far as a page can see it:
+  `scripts/workbench-browser.mjs` ladders RASTER's dithers until the Stop
+  button is painted during a run, presses it from the page's own poll, and
+  fails unless the tool says it stopped the run, the desk keeps the undo in its
+  Recycle Bin, and the stage is idle again. "Last task" is the last run that
+  *finished* — a cancelled run ends with an error and never writes that line —
+  which is a rule of `lib/wasm/client.js`, not a thing a page can time: a 900 px
+  floyd dither is about 6ms on this runner and the button is painted a frame
+  later, so the earlier version of this check read the runs that finished
+  honestly and could not tell which one had been stopped.
 - `wasm-pack` is pinned the way Binaryen is: `.github/workflows/wasm.yml` takes
   the v0.15.1 tarball from `wasm-bindgen/wasm-pack`, checks its SHA-256
   (`4101010…7af2`, read from the release's asset list) before unpacking, and
