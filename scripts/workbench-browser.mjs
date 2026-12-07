@@ -299,12 +299,12 @@ try {
   // A stopped run costs nothing: the project's balance sheet is the engine
   // panel's "Last task", which is the last run that *finished*, so a run a
   // visitor stops has to leave the line exactly where the finished one put it.
-  // The picture is drawn into the page at 2 000 px, then 4 000, then 6 000,
-  // because the stop has to land while the run is still going: a run that
-  // finished first is a miss rather than a stop, and the panel would then name
-  // it honestly. A faster runner finishes a 4 000 px dither inside the gap
-  // between the Stop button rendering and the click landing, so the ladder
-  // keeps climbing rather than asserting on a race.
+  // The picture is not the lever: `prepare()` in ToolRaster caps a sheet at
+  // MAX (900 px), so a 2 000 px file and a 6 000 px file are the same work,
+  // which is why the ladder of sizes that used to stand here climbed rungs
+  // that were never longer. The dither is the work, so the ladder climbs the
+  // tool's own settings, and the click comes from the page's own poll: a
+  // round trip to the test is longer than the run it is trying to catch.
   const lastLine = page.locator(".tools-engine-panel").getByText(/^Last task:|^No task has run/);
   // The badge lives in the folder, not inside a tool panel: Tools.js renders the
   // list view or the tool panel, never both, so the balance sheet is read from
@@ -318,11 +318,29 @@ try {
   await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "RASTER.TXT" }).click();
   await page.locator("#wb-compare").waitFor({ timeout: 10000 });
   let stopped = false;
-  for (const side of [2000, 4000, 6000]) {
-    await page.evaluate((size) => {
-      // The file is built in the page: a picture this large is what keeps the
-      // run alive long enough to be stopped, and the tool takes it exactly as
-      // it takes one from the file picker.
+  const climbed = [];
+  for (const dither of ["none", "ordered", "floyd"]) {
+    climbed.push(dither);
+    await page.locator("#wb-dither").selectOption(dither);
+    const clicked = await page.evaluate(() => new Promise((resolve) => {
+      // The file is built in the page, and the poll that clicks Stop runs in
+      // the page too. A round trip to the test is longer than these runs:
+      // the first click from outside missed the button on a fast runner, and
+      // the picture could not be made big enough to wait for it, because the
+      // sheet is capped at 900 px before it reaches the worker.
+      const win = document.querySelector('.win[data-win="tools"]');
+      const stopButton = () => [...win.querySelectorAll("button")]
+        .find((candidate) => candidate.textContent.trim() === "Stop");
+      const timer = setInterval(() => {
+        const stop = stopButton();
+        if (!stop) return;
+        clearInterval(timer);
+        stop.click();
+        resolve(true);
+      }, 0);
+      // A picture past the cap: the sheet is the tool's 900 px ceiling, and
+      // the dither chosen above is the whole of the work on it.
+      const size = 1600;
       const canvas = document.createElement("canvas");
       canvas.width = size;
       canvas.height = size;
@@ -333,30 +351,33 @@ try {
       gradient.addColorStop(1, "#145cff");
       context.fillStyle = gradient;
       context.fillRect(0, 0, size, size);
-      return new Promise((resolve) => {
-        canvas.toBlob((blob) => {
-          const input = document.querySelector('.win[data-win="tools"] input[type="file"]');
-          const transfer = new DataTransfer();
-          transfer.items.add(new File([blob], `large-${size}.png`, { type: "image/png" }));
-          input.files = transfer.files;
-          input.dispatchEvent(new Event("change", { bubbles: true }));
-          resolve(blob.size);
-        }, "image/png");
-      });
-    }, side);
-    const stop = page.locator('.win[data-win="tools"]').getByRole("button", { name: "Stop", exact: true });
-    const seen = await stop.waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
-    if (seen) {
-      await stop.click();
+      canvas.toBlob((blob) => {
+        const input = win.querySelector('input[type="file"]');
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob], `stop-${dither}.png`, { type: "image/png" }));
+        input.files = transfer.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }, "image/png");
+      setTimeout(() => {
+        clearInterval(timer);
+        resolve(false);
+      }, 30000);
+    }));
+    if (clicked) {
       await page.getByText("The workbench stopped this run.").waitFor({ timeout: 15000 });
       stopped = true;
       break;
     }
-    // The run finished before the stop could land: let it settle, then try a
-    // bigger picture rather than pressing a button that is not there.
-    await page.getByText(/Processed in \d+ms ·/).waitFor({ timeout: 90000 });
+    // The run finished before its Stop was ever painted: let the stage settle
+    // and climb to a heavier dither rather than pressing a button that is not
+    // there. `aria-busy` is what the stage carries while a run is going.
+    await page.waitForFunction(
+      () => !document.querySelector('.win[data-win="tools"] .wb-stage[aria-busy]'),
+      undefined,
+      { timeout: 60000 }
+    );
   }
-  assert.ok(stopped, "a picture of 4 000 px is still running when Stop is pressed");
+  assert.ok(stopped, `the tool painted no Stop during a 900 px dither (${climbed.join(", ")})`);
   // The balance sheet is read from the folder again, where the badge lives, and
   // RASTER is re-opened for the 1×1 announce the tab below reads.
   await page.getByRole("button", { name: /Folders/ }).click();
