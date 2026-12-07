@@ -32,20 +32,33 @@
   z-index: 1;
 }
 
+/* The copy rides on the surface's paper, at 90%: the field is seen around and
+   through the reading bands, and no word is ever painted on the raw canvas.
+   The zone sweep measures text against the canvas itself, and it read the dark
+   surface's ink against a bloom of its own field at 1.03–1.31:1 — white on
+   white, which is what "the dark surface can carry a bright field" costs.
+   Arithmetic keeps the veil honest whatever the bloom does: 90% of #171716
+   over a white cell is at worst L 0.075, which is 7.2:1 against #f4f2ec, so
+   the band is paper with a trace of the field in it rather than a hole in it.
+   The hero keeps its own opaque band above this (see ReaderReference.css). */
+.page.rd .rd-sec,
+.page.rd .rd-statement,
+.page.rd .rd-capabilities,
+.page.rd .rd-contact,
+.page.rd .rd-foot {
+  background: color-mix(in oklab, var(--rd-reader-bg, var(--rd-paper)) 90%, transparent);
+}
+
 /* How hard the field may push against the surface's own ink. The canvas reads
-   this as its amplitude: the field is a wash on both surfaces, never a bloom.
-   Dark carried 0.92 until this was measured, and the pools overlap additively
-   into near-white — the hero's byline and the skills copy sat at 1.31:1 over it,
-   which is white ink on a white bloom. The ceiling is the ink's, not a taste:
-   at 0.92 the brightest cell lands around #d0d0d0, and 4.5:1 against #f4f2ec
-   leaves about 0.15 luminance to the ground. 0.2 keeps the pool colour and
-   drops the saturation that was blowing out to white. */
+   this as its amplitude. The dark surface can carry the bright field its
+   rebuild wanted because the copy no longer sits on it; the white one takes a
+   wash, because additive colour over white is a tint rather than a light. */
 .page.rd {
   --rd-field-alpha: 0.88;
 }
 .page.rd:not([data-rd-theme]),
 .page.rd[data-rd-theme="dark"] {
-  --rd-field-alpha: 0.2;
+  --rd-field-alpha: 0.92;
 }
 .page.rd[data-rd-theme="light"] {
   --rd-field-alpha: 0.46;
