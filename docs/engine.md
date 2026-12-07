@@ -72,6 +72,14 @@ same `budgetKb` for anyone reading the artifact alone.
 Node via `initSync`, printing both a median and a ratio. "Accelerated" is then a
 number in a log, not a claim in a README.
 
+The numbers land here without anyone's hand: the Monday schedule runs the
+`Engine benchmark` job beside the drift audit (a manual dispatch does the same
+on demand), and `scripts/bench-record.mjs` rewrites the record between the
+markers below instead of appending forever.
+
+<!-- bench:start -->
+<!-- bench:end -->
+
 ## Reading the pin: `check:avante:drift`
 
 `engine.lock.json` records the upstream commit the vendored engine came from,
