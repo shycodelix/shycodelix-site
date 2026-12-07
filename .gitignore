@@ -140,3 +140,6 @@ public/feed.json
 # public/wasm by .github/workflows/wasm.yml
 crates/**/target/
 crates/**/pkg/
+/freebuff-sites-build/
+/.open-next/
+/.wrangler/
