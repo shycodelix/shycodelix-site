@@ -6,38 +6,72 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The case-study pages' reflow, chased with names.** CI's 200%-text runs
-   reported 320px widths of 542–788px on `/work/*` pages. The a11y audit's
-   overflow check names the widest spilling element with its width and how far
-   it spills; the next Accessibility run prints the culprits, then they are
-   fixed in `app/work/case-study.css` and `app/globals.css` — by element, not
-   by guesswork.
-2. **The reader hero's action links on the dark bands, in sepia and light.**
-   The sweep's hover probe measured "Résumé (PDF)" and "Creator room" at
-   1.1–1.6:1 in both warm surfaces, dark ink over a band it composited to
-   `rgb(57,56,56)`. Which ancestor paints that band is not yet named — the
-   sweep that would have said was measuring nothing (item fixed in the Done
-   list below) — so the next Contrast run names it, then the fix lands in
-   `app/ReaderReference.css` by element.
-3. **The bench's numbers.** The manual `bench` job in `ci.yml` runs both
-   paths; the ratio has not been printed. It needs a manual dispatch, which
-   needs the owner's hand; the numbers then go in `docs/engine.md`.
-4. **Two slots, in parallel.** The flow runs the folder's picture and the
+1. **The bench's numbers.** The manual `bench` job in `ci.yml` runs both paths;
+   the ratio has not been printed. It needs a manual dispatch, which needs the
+   owner's hand; the numbers then go in `docs/engine.md`. Nothing here can
+   dispatch a workflow, so this is the one item a pass cannot close.
+2. **Two slots, in parallel.** The flow runs the folder's picture and the
    engine panel's sample in one page, but one after the other. Two *parallel*
-   tools need a slow fixture, which a browser cannot make honest.
-5. **A stopped run's cost.** `EnginePanel`'s `Last task` is the last run that
-   finished; a browser check that Stop leaves no time behind would make "a
-   stopped run costs nothing" a fact.
-6. **`wasm-pack` 0.15.1.** The runner warns a newer version exists. Pinning
-   needs the release's SHA-256 beside the download, the way Binaryen is
-   pinned; not taken because 0.13.1 is the only version a runner has proven
-   here.
-7. **The browser jobs, read.** This pass's Workbench, Accessibility, Motion and
-   Contrast jobs are still the ones that say whether the room, the game, the
-   skit and the sweeps pass; read their findings before choosing the next
-   browser-driven fix.
+   tools need a slow fixture, which a browser cannot make honest: both runs
+   have to overlap in real time for the pool's second slot to be the thing
+   under test, and a fixture slow enough to overlap is a fixture whose cost
+   would then be measured by the same check.
+3. **The field's look on a dark phone.** The veil (see below) makes the copy's
+   ground arithmetic — at worst 7.2:1 — but whether 90% paper over the field
+   still reads as a field, rather than as flat paper, is a judgement about a
+   screen no check makes. It is one token, `--rd-field-alpha` and the 90% in
+   `app/ReaderField.css`, if a browser says it went too quiet.
 
 ## Done in the passes this file records
+
+- The stopped run has a cost of nothing, proven: `scripts/workbench-browser.mjs`
+  reads the engine panel's `Last task` from the finished 1×1 picture, draws the
+  same picture into the page at 2 000 px and then 4 000 px until the tool's
+  Stop button is there, presses it, and fails unless the line is exactly where
+  it was. The picture is drawn once more afterwards, because a stop tells the
+  desk "unknown" and the tab's engine tag reads the last announce.
+- `wasm-pack` is pinned the way Binaryen is: `.github/workflows/wasm.yml` takes
+  the v0.15.1 tarball from `wasm-bindgen/wasm-pack`, checks its SHA-256
+  (`4101010…7af2`, read from the release's asset list) before unpacking, and
+  puts the binary on the path. The installer script it replaced fetched
+  whatever version was current, so a rebuilt module came from a toolchain
+  nobody chose.
+- The browser jobs have been read, and what they named is fixed. The 320px
+  sweep died on the reading surface's chip — below 48rem the row folds behind
+  the HUD's "Aa" toggle, so the chip has no box and Playwright refuses the
+  click; the sweep dispatches the click inside the page and fails loudly when
+  the chip is missing or the surface did not switch. The `--rail` sweep
+  composited backgrounds only down to the audited subtree, so the dark rail's
+  own ink was measured as pale on white (1.12:1); the walk now starts at the
+  document root. The light surface's hero hover pill inverted to white on
+  #f7f7f4 (1.07:1) inside the dark band, and now inverts the other way there.
+  The zone sweep measures text whose backdrop is the field itself, and it read
+  the dark surface's own ink on a bloom of that field at 1.03–1.31:1.
+- The copy rides on the surface's paper: `app/ReaderField.css` gives the
+  reading bands, the contact band and the foot 90% of the surface's own
+  background, which is at worst 7.2:1 against the dark ink even over a white
+  cell, and the field is seen around and through them. Dimming the field was
+  the wrong lever and was reverted: its pools accumulate additively, so a
+  lower amplitude flattened the colour without moving the brightest cell.
+- The case-study reflow is closed, and the a11y audit says so itself: 73
+  surfaces across 320–1440px, 2808 rules passed and 13 200% text/reflow checks
+  with 0 failing violations. The 320px widths of 542–788px on `/work/*` that
+  opened this list are gone.
+- The reader hero's links on the dark band are fixed by element, which is what
+  the earlier item could not name: the band is the hero's own sticky, its ink
+  is the hero's now (`app/ReaderReference.css`), the sepia surface that shared
+  the finding is retired, and the hover pill inverts to the band's ink instead
+  of the sheet's.
+- The feeds the export needs are generated by the build that needs them:
+  `build:export` never ran `prebuild`, so `out/feed.xml` and `out/feed.json`
+  were missing and `/work`'s subscribe link was dead. It now runs the feed
+  script itself.
+- The room's Phone button keeps its visible text in its name: `aria-label`
+  was "Phone" while the text is "Phone M", so axe read the shortcut as missing
+  from the name (serious, every width, on the room and the creator room).
+- The reading column's theme chip is measured where it is painted: the light
+  sweep landed mid-reveal (six hero lines at 1.5:1, copy at 0.91 opacity) and
+  now waits for the reveal's finite animations and the copy's opacity.
 
 - The live check runs clean on the canonical host. `npm run check:seo:live --
   https://shy-jble.freemilk.app` exits 0 over twelve routes — `/`, `/links`,
