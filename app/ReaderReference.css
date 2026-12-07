@@ -2,12 +2,13 @@
    site's white / orange / black rhythm, and keep every existing interaction. */
 
 .page.rd {
-  /* The surface token, not a literal white. A sweep narrowed to a subtree
-     composites that subtree's ink against the nearest painted ancestor, and this
-     element is it for the rail: a hard-coded #fff measured the dark rail's clock
-     and door against white at 1.12:1, while the page behind them is dark. */
-  background: var(--rd-paper, #fff);
-  color: var(--rd-text, #111);
+  /* A literal white on purpose: `--rd-paper` is dark on the default surface for
+     the reading section it belongs to, and painting the page root from it made
+     the whole light surface dark while the ink stayed #111 — hundreds of 1.08:1
+     pairs. The rail's composite is the sweep's business, and it now refuses a
+     default-white background instead. */
+  background: #fff;
+  color: #111;
   --rd-reference-orange: #ff4a00;
   /* The bright orange is a background, not a text colour: it is 3.37:1 on white.
      A label on it is the ink, and text in orange uses --rd-accent-ink. */
