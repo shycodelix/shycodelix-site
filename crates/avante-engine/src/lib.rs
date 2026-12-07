@@ -96,6 +96,10 @@ pub struct World {
     pub player: [f32; 3],
     pub velocity: [f32; 3],
     pub radius: f32,
+    /// The car's own body radius. A car is wider than a person, so a gap the
+    /// feet fit through is a wall to it; driving used to squeeze the chassis
+    /// through the walker's 0.35 m.
+    pub car_radius: f32,
     pub car: Vehicle,
     pub driving: bool,
     pub rng: Rng,
@@ -117,6 +121,7 @@ impl World {
             player: [0.0, 1.65, 0.0],
             velocity: [0.0, 0.0, 0.0],
             radius: 0.35,
+            car_radius: 1.05,
             car: Vehicle::new(83.0, 9.4, 0.82, 0.7),
             driving: false,
             rng: Rng::new(seed),
@@ -242,20 +247,30 @@ impl World {
         self.velocity = velocity;
     }
 
-    /// One fixed step of driving.
+    /// One fixed step of driving. The car is a body of its own: it moves along
+    /// its heading, it is wider than the walker, and a wall costs it the speed
+    /// that ran into it.
     pub fn step_drive(&mut self, input: &Input) {
         self.car.handbrake = input.handbrake;
         let speed = self.car.step(input.throttle, input.brake, input.steer, input.auto_shift);
-        self.distance += speed * self.fixed;
-        // The car walks its own body through the same walls, so a wild line
-        // costs speed instead of leaving the district.
-        let walls: Vec<Aabb> = self.boxes.iter().map(|body| Aabb::new(body.min, body.max)).collect();
-        for wall in &walls {
-            if let Some(out) = wall.push_out(self.player, self.radius) {
-                self.player = out;
-                self.car.speed *= 0.86;
+        let heading = self.car.heading;
+        let before = self.player;
+        let mut position = self.player;
+        position[0] += heading.sin() * speed * self.fixed;
+        position[2] -= heading.cos() * speed * self.fixed;
+        let mut blocked = false;
+        for body in &self.boxes {
+            let aabb = Aabb::new(body.min, body.max);
+            if let Some(out) = aabb.push_out(position, self.car_radius) {
+                position = out;
+                blocked = true;
             }
         }
+        if blocked {
+            self.car.speed *= 0.86;
+        }
+        self.distance += ((position[0] - before[0]).powi(2) + (position[2] - before[2]).powi(2)).sqrt();
+        self.player = position;
     }
 
     /// Drive the accumulator, then return how many fixed steps ran. The caller
@@ -324,7 +339,19 @@ impl World {
             push_vec3(&mut out, body.max);
             out.push_str("]}");
         }
-        out.push_str("],\"counters\":{\"fired\":");
+        // The car's body, in the same shape the mirror writes: a cartridge is
+        // what a studio reads, and the chassis is part of the scene.
+        out.push_str("],\"car\":{\"speed\":");
+        push_f32(&mut out, self.car.speed);
+        out.push_str(",\"gear\":");
+        out.push_str(&self.car.gear.to_string());
+        out.push_str(",\"boost\":");
+        push_f32(&mut out, self.car.boost);
+        out.push_str(",\"heading\":");
+        push_f32(&mut out, self.car.heading);
+        out.push_str(",\"reverse\":");
+        out.push_str(if self.car.reverse() { "true" } else { "false" });
+        out.push_str("},\"counters\":{\"fired\":");
         out.push_str(&self.fired.to_string());
         out.push_str(",\"hits\":");
         out.push_str(&self.hits.to_string());

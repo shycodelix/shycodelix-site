@@ -8,7 +8,7 @@
    --------------------------------------------------------------------------- */
 
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 
 const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
@@ -18,6 +18,7 @@ const BIND_GLUE = "public/avante/pkg/avante_engine.js";
 const SDK = "packages/avante-engine/src/engine.js";
 const FACADE = "packages/avante-engine/src/facade.js";
 const SHIM = "lib/avante/engine.js";
+const SRC = "crates/avante-engine/src";
 
 const SOURCES = [
   "crates/avante-engine/Cargo.toml",
@@ -79,6 +80,51 @@ for (const name of ABI) {
   if (!exports.includes(name)) note(`ABI export missing: ${name}`);
 }
 if (!exports.includes("memory")) note("ABI export missing: memory");
+
+// The digest only guards the files it is handed, so a source file that is not
+// in `SOURCES` is Rust that can change without anything demanding a rebuild:
+// `bindings.rs`, `procgen.rs` and `sens.rs` were all added to that list by hand
+// after they had already drifted. This makes the list self-checking.
+try {
+  const listed = new Set(SOURCES);
+  for (const entry of readdirSync(SRC).filter((name) => name.endsWith(".rs"))) {
+    const file = `${SRC}/${entry}`;
+    if (!listed.has(file)) note(`${file} is not in SOURCES, so the digest cannot catch it changing`);
+  }
+  for (const file of SOURCES) {
+    if (!existsSync(file)) note(`SOURCES lists ${file}, which does not exist`);
+  }
+} catch (error) {
+  note(`the source list could not be checked: ${error.message}`);
+}
+
+// The float block is a contract between two languages and both sides live in
+// this repository: the module says how long it is, and the SDK's `STATE` says
+// what each index means. A Rust build that added a float without the SDK, or
+// an SDK that read past the end of the block, is a wrong eye height in a
+// browser and a blank canvas nowhere near the line that caused it.
+try {
+  const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm), {});
+  const length = instance.exports.av_state_len();
+  const block = readFileSync(SDK, "utf8").match(/export const STATE = \{([\s\S]*?)\};/);
+  if (!block) {
+    note(`${SDK} has no STATE table`);
+  } else {
+    const indices = [...block[1].matchAll(/[A-Za-z]+:\s*(\d+)/g)].map((match) => Number(match[1]));
+    if (indices.length !== length) {
+      note(`${SDK} STATE lists ${indices.length} floats, the module returns ${length}`);
+    }
+    const sorted = [...indices].sort((a, b) => a - b);
+    for (let index = 0; index < sorted.length; index += 1) {
+      if (sorted[index] !== index) {
+        note(`${SDK} STATE is not a layout: ${sorted.join(", ")}`);
+        break;
+      }
+    }
+  }
+} catch (error) {
+  note(`the raw module could not be instantiated: ${error.message}`);
+}
 
 let lock = null;
 try {

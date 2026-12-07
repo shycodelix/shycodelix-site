@@ -2372,7 +2372,7 @@ export default function RoomWalk() {
               <button type="button" onClick={cycleRadio}>RADIO · {STATIONS[radio].name}</button>
               <p className="rw-card-sub">
                 {driving
-                  ? `GEAR ${vitals.gear} · ${vitals.speed} KM/H · TOP ${world.current.topSpeed}`
+                  ? `GEAR ${vitals.gear} · ${vitals.speed} KM/H${vitals.speed < 0 ? " · REVERSE" : ""} · TOP ${world.current.topSpeed}`
                   : `${PERSONAS[persona].name} · ${fps} FPS · STREAM ${stream ? "LIVE" : "OFF"}`}
               </p>
             </div>

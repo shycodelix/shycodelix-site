@@ -20,6 +20,12 @@ export const FINAL_DRIVE = 3.9;
 export const IDLE_RPM = 900;
 export const REDLINE_RPM = 7600;
 
+/** How fast the car backs up, in m/s. Brake from rest is a reverse: the floor
+ *  is `Vehicle::REVERSE_SPEED` in Rust, the same number, because the mirror is
+ *  a mirror — a car that could only stop could not leave the corner it drove
+ *  into. */
+export const REVERSE_SPEED = 8;
+
 // Where in a gear the box shifts: past 97% of the gear's top for an upshift,
 // under 58% of the gear below for a downshift. The gap between them is the
 // hysteresis that keeps a car at a steady speed from hunting between two gears.
@@ -148,7 +154,9 @@ export function stepVehicle(vehicle, input = {}, spec = vehicle.spec, dt = 1 / 6
   const auto = input.auto !== false;
 
   car.gear = clamp(Math.round(car.gear || 1), 1, GEAR_RATIOS.length);
-  car.speed = Math.max(0, Number(car.speed) || 0);
+  // A negative speed is a state, not an error: brake from rest is a reverse,
+  // and wiping it here would make the floor below unreachable.
+  car.speed = Number.isFinite(Number(car.speed)) ? Number(car.speed) : 0;
   car.shiftAt = Math.max(0, (car.shiftAt || 0) - step);
 
   // --- the gearbox ---------------------------------------------------------
@@ -219,7 +227,7 @@ export function stepVehicle(vehicle, input = {}, spec = vehicle.spec, dt = 1 / 6
   const scrub = 1 - Math.abs(car.slip) * 0.22;
   car.speed += (force * scrub - brake * 11 - drag) * step;
   if (handbrake) car.speed -= car.speed * 0.35 * step;
-  car.speed = clamp(car.speed, 0, settings.top * 1.02);
+  car.speed = clamp(car.speed, -REVERSE_SPEED, settings.top * 1.02);
 
   return telemetry(car);
 }

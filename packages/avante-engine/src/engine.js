@@ -128,8 +128,12 @@ class Mirror {
     this.player = { x: 0, y: 1.65, z: 0 };
     this.velocity = { x: 0, y: 0, z: 0 };
     this.radius = 0.35;
+    // The car is a body of its own: wider than the walker, and pointed by a
+    // heading the vehicle turns. Both match `World::car_radius` and
+    // `Vehicle::heading` in Rust, which is what a mirror is a mirror of.
+    this.carRadius = 1.05;
     this.driving = false;
-    this.car = { speed: 0, drift: 0, gear: 1, rpm: 900, boost: 0, top: 83, accel: 9.4, grip: 0.82, spool: 0.7, handbrake: false };
+    this.car = { speed: 0, drift: 0, heading: 0, gear: 1, rpm: 900, boost: 0, top: 83, accel: 9.4, grip: 0.82, spool: 0.7, handbrake: false };
     this.ticks = 0;
     this.fired = 0;
     this.hits = 0;
@@ -267,14 +271,30 @@ class Mirror {
       auto: input.auto_shift !== false,
       draft: input.draft || 0,
     }, car, this.fixed);
-    this.distance += car.speed * this.fixed;
+    // The nose follows the wheel, then the body follows the nose: the same yaw
+    // rule as `Vehicle::step`, wrapped so a car that circles all day keeps a
+    // heading a camera can read.
+    if (car.speed > 0.5) {
+      car.heading += car.drift * Math.min(1, car.speed / 30) * 1.9 * this.fixed;
+      if (car.heading > Math.PI) car.heading -= Math.PI * 2;
+      else if (car.heading < -Math.PI) car.heading += Math.PI * 2;
+    }
+    // The chassis moves along its heading, not along an axis, and it is wider
+    // than the walker: a wall costs the car the speed that ran into it, and a
+    // gap the feet fit through is still a wall to it.
+    const before = { x: this.player.x, z: this.player.z };
+    this.player.x += Math.sin(car.heading) * car.speed * this.fixed;
+    this.player.z -= Math.cos(car.heading) * car.speed * this.fixed;
+    let blocked = false;
     for (const box of this.boxes) {
-      const out = pushOut(box, this.player, this.radius);
+      const out = pushOut(box, this.player, this.carRadius);
       if (out) {
         Object.assign(this.player, out);
-        car.speed *= 0.86;
+        blocked = true;
       }
     }
+    if (blocked) car.speed *= 0.86;
+    this.distance += Math.hypot(this.player.x - before.x, this.player.z - before.z);
   }
 
   advance(dt, input = {}) {
@@ -314,7 +334,7 @@ class Mirror {
       player: [this.player.x, this.player.y, this.player.z],
       targets: this.targets.map((target) => ({ entity: target.id, p: [target.x, target.y, target.z], r: target.r, alive: target.alive })),
       boxes: this.boxes.map((box) => ({ entity: box.id, min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] })),
-      car: { speed: this.car.speed, gear: this.car.gear, boost: this.car.boost },
+      car: { speed: this.car.speed, gear: this.car.gear, boost: this.car.boost, heading: this.car.heading, reverse: this.car.speed < -0.05 },
       counters: { fired: this.fired, hits: this.hits, headshots: this.headshots, distance: this.distance },
     };
   }

@@ -5,6 +5,8 @@
 //! Deterministic on purpose: the same inputs from the same state give the same
 //! next state, which is what a ghost replay needs.
 
+use std::f32::consts::{PI, TAU};
+
 /// The gear ratios and final drive of a tuned street coupe. First is short for
 /// the launch; sixth is long enough to sit at the limiter on the expressway.
 pub const GEARS: [f32; 6] = [3.42, 2.31, 1.66, 1.28, 1.05, 0.86];
@@ -14,12 +16,21 @@ pub const FINAL_DRIVE: f32 = 3.9;
 /// only ever sees one fixed step.
 pub const STEP: f32 = 1.0 / 120.0;
 
+/// How fast the car backs up, in metres per second. Brake from rest is a
+/// reverse: a car that could only stop is a car that cannot leave the corner
+/// it just drove into, and the clamp at zero was the bug behind that.
+pub const REVERSE_SPEED: f32 = 8.0;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Vehicle {
     /// Metres per second along the car's own heading.
     pub speed: f32,
     /// How far the nose is turned from the road, in radians (slip).
     pub drift: f32,
+    /// Where the nose points, in radians: 0 is straight down the road, and the
+    /// body moves along this heading rather than along an axis. A car that
+    /// steers but never travels is a speedometer, not a vehicle.
+    pub heading: f32,
     pub gear: u8,
     pub rpm: f32,
     pub boost: f32,
@@ -35,6 +46,7 @@ impl Vehicle {
         Vehicle {
             speed: 0.0,
             drift: 0.0,
+            heading: 0.0,
             gear: 1,
             rpm: 900.0,
             boost: 0.0,
@@ -99,9 +111,24 @@ impl Vehicle {
             self.speed -= self.speed * 0.004;
         }
 
-        // A wall is a hard stop sideways: speed bleeds off the slip.
+        // The nose follows the wheel, and the body follows the nose: yaw is the
+        // slip the grip allowed actually turning, and `World::step_drive` moves
+        // the chassis along it. Wrapped, so a car that circles all day keeps a
+        // heading a camera can read rather than a number that grows forever.
+        if self.speed > 0.5 {
+            self.heading += self.drift * (self.speed / 30.0).min(1.0) * 1.9 * STEP;
+            if self.heading > PI {
+                self.heading -= TAU;
+            } else if self.heading < -PI {
+                self.heading += TAU;
+            }
+        }
+
+        // A wall is a hard stop sideways: speed bleeds off the slip. The floor
+        // is reverse, not zero: brake from rest backs the car out, and it backs
+        // out at a speed a driver can hold rather than at its top speed.
         let scrub = 1.0 - (self.drift.abs() * 0.06).min(0.35);
-        self.speed = (self.speed * scrub).clamp(0.0, self.top_speed * 1.02);
+        self.speed = (self.speed * scrub).clamp(-REVERSE_SPEED, self.top_speed * 1.02);
         self.speed
     }
 
@@ -120,5 +147,12 @@ impl Vehicle {
     /// Metres travelled in one step, for the odometer and the ghost.
     pub fn travelled(&self) -> f32 {
         self.speed * STEP
+    }
+
+    /// Whether the car is going backwards. Derived, not stored: `speed` is the
+    /// one number, and a second field would be a second truth to keep in step.
+    /// A HUD draws a reversing light from this, not from the sign of a speed.
+    pub fn reverse(&self) -> bool {
+        self.speed < -0.05
     }
 }

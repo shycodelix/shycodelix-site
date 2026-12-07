@@ -80,6 +80,39 @@ fn the_car_accelerates_shifts_and_keeps_its_boost() {
 }
 
 #[test]
+fn a_wall_stops_the_car() {
+    let mut world = World::new(7);
+    world.driving = true;
+    // A wall across the lane, and a car driving straight at it. The chassis is
+    // wider than the walker, so the body stops at the wall plus its own
+    // radius — driving used to squeeze through the walker's 0.35 m and treat
+    // the wall as a suggestion.
+    world.spawn_box([-4.0, 0.0, -4.0], [4.0, 3.0, -3.0]);
+    let throttle = Input { throttle: 1.0, ..Input::default() };
+    for _ in 0..240 {
+        world.step_drive(&throttle);
+    }
+    assert!(
+        world.player[2] > -3.0 - world.car_radius - 1e-3,
+        "the chassis stops at the wall, reached z = {}",
+        world.player[2]
+    );
+    assert!(world.car.speed < 4.0, "a wall costs the car the speed that ran into it");
+}
+
+#[test]
+fn the_car_backs_out_of_a_corner() {
+    let mut car = Vehicle::new(83.0, 9.4, 0.82, 0.7);
+    // Ten seconds on the brake from a standstill: the floor is reverse, not
+    // zero, or a car that drove into a corner could stop and never leave it.
+    for _ in 0..1200 {
+        car.step(0.0, 1.0, 0.0, true);
+    }
+    assert!(car.reverse(), "brake from rest is a reverse, not a stall at zero");
+    assert!(car.speed >= -8.5, "the reverse is held at REVERSE_SPEED, saw {}", car.speed);
+}
+
+#[test]
 fn the_same_inputs_replay_to_the_same_frame() {
     let input = Input { forward: 1.0, right: 0.25, throttle: 1.0, steer: 0.4, auto_shift: true, ..Input::default() };
     let mut a = World::new(99);
