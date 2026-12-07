@@ -250,3 +250,26 @@ worth remembering: copying only `crates/avante-engine` drops the workspace
 engine:rebuild` names the build, and the `Engine rebuild` CI job rebuilds from
 source on every push and fails if `public/avante` or `engine.lock.json` changed
 — the only check that catches Rust edited without a rebuild.
+
+## Publishing to Freebuff Sites
+
+The desktop's Publish button takes the Next.js path, which builds with
+`opennextjs-cloudflare`. That build now refuses this app before it starts:
+
+```
+Next.js version : 15.5.29
+ERROR Next.js version 15.5.29 is not supported by the Next.js team.
+```
+
+An unsupported Next cannot produce `.open-next/worker.js`, so the publish request
+has nothing to upload — the error the button reports as "Invalid publish request".
+Two ways out: upgrade Next to a supported major (a framework migration with its
+own verification pass), or publish the static export with its own Worker, which is
+what this repo already does and what `deploy.json` now declares in the shape the
+publisher looks for (`entrypoint`, `modules`, `assetsDirectory`).
+
+`deploy.json` points at `sites-static/serve.js` — the export plus `/api/shell`,
+`/api/chat`, `/api/llm/health` and `/api/health` — with `out/` as the asset
+directory. Verified locally in workerd with `wrangler dev --config
+sites-static/wrangler.jsonc` before deploying, and the deployed Worker is what the
+Freebuff Sites production environment has been serving since 2026-11-21.

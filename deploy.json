@@ -1,0 +1,11 @@
+{
+  "entrypoint": "sites-static/serve.js",
+  "compatibilityDate": "2026-10-13",
+  "modules": [
+    { "name": "sites-static/serve.js", "type": "esm", "path": "./sites-static/serve.js" },
+    { "name": "lib/llm/router.js", "type": "esm", "path": "./lib/llm/router.js" },
+    { "name": "lib/llm/bots.js", "type": "esm", "path": "./lib/llm/bots.js" },
+    { "name": "lib/llm/prompts.js", "type": "esm", "path": "./lib/llm/prompts.js" }
+  ],
+  "assetsDirectory": "./out"
+}
