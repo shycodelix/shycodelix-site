@@ -3950,3 +3950,23 @@ html.has-cursor .px-cursor { display: none !important; }
   letter-spacing: 0.05em;
   opacity: 0.65;
 }
+
+/* ---------- System Settings: Transitions-style press and lift ---------- */
+/* One interaction vocabulary: press is Rune's instant spring, the hover lift is
+   snap, and a visitor who asked for less motion gets the instant fallback. */
+.settings-choice {
+  transition:
+    transform var(--rune-duration-instant) var(--rune-spring-instant),
+    outline-color var(--rune-duration-instant) linear,
+    background-color var(--rune-duration-instant) linear;
+}
+.settings-choice:hover { transform: translateY(-1px); }
+.settings-choice:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  .settings-choice,
+  .settings-choice:hover,
+  .settings-choice:active {
+    transition-duration: 1ms;
+    transform: none;
+  }
+}

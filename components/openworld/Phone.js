@@ -47,7 +47,7 @@ export default function Phone({ seed, x, z, dir = 0, onTravel, onClose }) {
     const element = canvas.current;
     const context = element?.getContext("2d");
     if (!element || !context) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = window.devicePixelRatio || 1;
     element.width = GLASS * ratio;
     element.height = GLASS * ratio;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);

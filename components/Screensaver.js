@@ -68,7 +68,7 @@ export default function Screensaver({ mode = "stars", onExit }) {
     let w = 0;
     let h = 0;
     let last = performance.now();
-    const grain = Math.min(window.devicePixelRatio || 1, 2);
+    const grain = window.devicePixelRatio || 1;
 
     const size = () => {
       w = el.clientWidth || window.innerWidth;

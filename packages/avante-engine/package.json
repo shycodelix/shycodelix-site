@@ -19,7 +19,9 @@
     "./loop": "./src/loop.js",
     "./input": "./src/input.js",
     "./pool": "./src/pool.js",
-    "./camera": "./src/camera.js"
+    "./camera": "./src/camera.js",
+    "./design": "./src/design.js",
+    "./interactions": "./src/interactions.js"
   },
   "sideEffects": false,
   "scripts": {

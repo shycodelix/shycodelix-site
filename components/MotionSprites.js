@@ -30,7 +30,7 @@ export default function MotionSprites({ section = "lab", className = "" }) {
 
     const config = motionForSection(section).field;
     const root = document.querySelector(".page.rd");
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const ratio = window.devicePixelRatio || 1;
 
     let width = 0;
     let height = 0;

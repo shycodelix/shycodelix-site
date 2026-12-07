@@ -90,7 +90,7 @@ export default function Winamp8({ sound, beep }) {
     const canvas = eqRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return undefined;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = window.devicePixelRatio || 1;
     canvas.width = 300 * dpr;
     canvas.height = 84 * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
