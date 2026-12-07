@@ -46,6 +46,13 @@ const ROOM = argv.includes("--room");
 // A <details> note is text only after the click that opens it, and a closed
 // one is skipped by the collector. This sweep makes that click first.
 const OPEN_DETAILS = argv.includes("--open-details");
+// Browser zoom is the reader's own magnification, and it is the third way the
+// smallest text is reached. The colours do not change under a plain zoom — the
+// ratios are the page's own — but the composite can: a background that folds
+// away at a width, or a caption that ends up over media only when magnified.
+// One flag turns it on, so the rail sweep can be repeated the way a low-vision
+// reader reaches it.
+const ZOOM = Number(arg("zoom", 100));
 const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[data-pixel="8bit"]' : ".page.rd";
 // The desk walk opens TOOLS on RASTER, unless the caller already named the
 // window it wants (`?win=freemilk`); appending a path to a URL that carries a
@@ -77,6 +84,16 @@ page.on("console", (m) => {
 // the folder on it and everything .wb-* is mounted.
 await page.goto(START, { waitUntil: "load", timeout: 45000 });
 await page.waitForTimeout(1600);
+
+if (ZOOM !== 100) {
+  // CSS zoom on the root: the layout, the boxes and the background composite
+  // all scale with it, the way a reader's own browser zoom does. It is set
+  // before the page walk so every scroll step is taken in the zoomed layout.
+  await page.evaluate((factor) => {
+    document.documentElement.style.zoom = String(factor);
+  }, ZOOM / 100);
+  await page.waitForTimeout(300);
+}
 
 if (OPEN_DETAILS) {
   // The chat window's sponsor chip is a summary and a paragraph that does not
@@ -446,7 +463,7 @@ for (const theme of SURFACES) {
 }
 
 console.log(
-  `\n${total} elements checked at ${WIDTH}px${REDUCED ? " with reduced motion" : ""}${MORE ? " with prefers-contrast: more" : ""} across ${ROOM ? "the walked room" : DESK ? "the desk's three CRT settings" : `${THEMES.length} surfaces`}; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
+  `\n${total} elements checked at ${WIDTH}px${ZOOM !== 100 ? ` at ${ZOOM}% zoom` : ""}${REDUCED ? " with reduced motion" : ""}${MORE ? " with prefers-contrast: more" : ""} across ${ROOM ? "the walked room" : DESK ? "the desk's three CRT settings" : `${THEMES.length} surfaces`}; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
 );
 if (failures.length) {
   // Worst last, and capped: a CI log is read from its tail, so the forty worst

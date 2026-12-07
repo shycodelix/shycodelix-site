@@ -11,6 +11,19 @@
       display treatment.
    ========================================================================== */
 
+/* Two kinds of token live under .page.rd, and the difference is what the
+   contrast sweep composites against:
+   - PAGE surfaces — `--rd-paper`, `--rd-ink`, `--rd-text` as declared for the
+     root — are what the whole page is painted from. Any sweep narrowed to a
+     subtree composites down the ancestor chain to here.
+   - SECTION surfaces — the Lab below, the hero band, the contact band —
+     re-declare the same names on a nested element so a dark room can sit
+     inside a light page.
+   Never paint .page.rd itself from a section's paper. `--rd-paper` on the
+   root resolves to whichever surface is nearer, and the default (light)
+   surface once read that dark section paper against light ink: hundreds of
+   1.08:1 pairs that were the audit's composite, not the page. A section owns
+   its own background and its own ink; the root stays out of it. */
 .page.rd {
   --rd-motion-fast: 180ms;
   --rd-motion-settle: 420ms;
@@ -251,7 +264,10 @@
    behind it. Because it paints its own dark surface it declares its own ink:
    inheriting the page's dark ink onto that wash is how a section ends up with
    #555 text on near-black and a 1.4:1 label nobody reads. One block, every
-   reading surface — the room is dark in all three by design. */
+   reading surface — the room is dark in all three by design.
+   SECTION surface: every name declared here belongs to #lab alone. See the
+   page/section note above this file's first block — none of it is for the
+   root, and a sweep that composites to the root reads the page's paper. */
 .page.rd #lab {
   --rd-paper: #141412;
   --rd-paper2: #1c1c19;

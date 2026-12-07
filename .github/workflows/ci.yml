@@ -143,6 +143,15 @@ jobs:
       # the smallest text in the reader, and a sweep that measured nothing there
       # is not a pass (the script fails when the selector matches < 2 nodes).
       - run: node scripts/contrast-audit.mjs --rail --width=320
+      # The same cluster under `prefers-contrast: more`: the higher-contrast
+      # tokens are declared on the page for readers who ask for them, so the
+      # tightest cluster must hold to AA under that preference too, not only
+      # under the default one.
+      - run: node scripts/contrast-audit.mjs --rail --width=320 --contrast-more
+      # And under the reader's own magnification: browser zoom changes which
+      # backgrounds are composited behind the cluster, which a plain sweep
+      # never loses.
+      - run: node scripts/contrast-audit.mjs --rail --width=320 --zoom=200
       - run: node scripts/zone-text-contrast.mjs
       - run: node scripts/caption-contrast.mjs
 
