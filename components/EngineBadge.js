@@ -47,6 +47,7 @@ export default function EngineBadge({ open, onToggle }) {
 export function EnginePanel({ onClose }) {
   const [state, setState] = useState(() => engineState());
   const [sample, setSample] = useState(null);
+  const [pair, setPair] = useState(null);
   const box = useRef(null);
 
   useEffect(() => {
@@ -92,6 +93,47 @@ export function EnginePanel({ onClose }) {
     setSample({ js, ms, engine: threaded?.engine || "none", same });
   }
 
+  async function measurePair() {
+    setPair({ busy: true });
+    const pixels = (size) => {
+      const values = new Uint8ClampedArray(size * size * 4);
+      for (let i = 0; i < values.length; i += 4) {
+        values[i] = (i * 3) % 256;
+        values[i + 1] = (i * 7) % 256;
+        values[i + 2] = (i * 11) % 256;
+        values[i + 3] = 255;
+      }
+      return values;
+    };
+    // Slot one's worker is born on its first task, and a birth inside the
+    // measured pair would look like a serial run. A throwaway pair stands both
+    // slots up first; the measured pair is then slot against slot.
+    const warm = { width: 8, height: 8, block: 2, blind: 1, dither: 0 };
+    try {
+      await Promise.all([
+        run("image.pipeline", { ...warm, rgba: pixels(8) }),
+        run("image.pipeline", { ...warm, rgba: pixels(8) }),
+      ]);
+    } catch {
+      // A slot that refuses the warm-up still gets a measured answer below.
+    }
+    // The heaviest settings a photograph faces, at a size where the work is
+    // long beside the dispatch that starts it. Two buffers, because the
+    // request transfers each one away.
+    const shape = { width: 256, height: 256, block: 3, blind: 2, dither: 2 };
+    const wallStart = performance.now();
+    const [a, b] = await Promise.all([
+      run("image.pipeline", { ...shape, rgba: pixels(256) }),
+      run("image.pipeline", { ...shape, rgba: pixels(256) }),
+    ]).catch(() => [null, null]);
+    const wall = Math.round(performance.now() - wallStart);
+    if (!a || !b) {
+      setPair({ error: true });
+      return;
+    }
+    setPair({ wall, a: a.ms, b: b.ms });
+  }
+
   const last = state.last;
   return (
     <section className="tools-engine-panel" id="tools-engine-panel" ref={box} role="dialog" aria-label="The workbench engine">
@@ -120,8 +162,18 @@ export function EnginePanel({ onClose }) {
             : `One sample: ${sample.js}ms here${sample.engine === "main" ? " (the same path)" : `, ${sample.ms}ms in the worker (${engineLabel(sample.engine)})`}${sample.same ? ", byte for byte" : sample.engine === "main" ? "" : ", and they differ — that is a bug worth reporting"}.`
           : "Two paths run the same operations. Measure one sample to see what each costs on this machine."}
       </p>
+      <p className="tools-engine-pair" role="status">
+        {pair
+          ? pair.busy
+            ? "Running two 256 × 256 pipelines at once…"
+            : pair.error
+              ? "The pair could not run — the worker answered nothing."
+              : `Two at once: ${pair.wall}ms wall for ${pair.a}ms + ${pair.b}ms of work${pair.wall * 4 <= (pair.a + pair.b) * 3 ? " — the slots ran side by side" : " — they ran one after the other"}.`
+          : "Two slots are meant to run at once. Measure a pair to see whether they did."}
+      </p>
       <p className="tools-engine-actions">
-        <button type="button" className="px-btn" onClick={measure} disabled={sample?.busy}>Run a sample</button>
+        <button type="button" className="px-btn" onClick={measure} disabled={sample?.busy || pair?.busy}>Run a sample</button>
+        <button type="button" className="px-btn" onClick={measurePair} disabled={sample?.busy || pair?.busy}>Run two at once</button>
         <button type="button" className="px-btn" onClick={onClose}>Close</button>
       </p>
     </section>
