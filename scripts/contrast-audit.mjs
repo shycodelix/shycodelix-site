@@ -135,7 +135,24 @@ const collect = (selector, walkAll = false) =>
     (sel, walkAll) => {
     const root = document.querySelector(sel);
     if (!root) return { error: `no ${sel}` };
-    const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+    // A colour read out of `getComputedStyle` is not always `rgb()`: a
+    // `color-mix()` resolves to `color(srgb 0.97 0.97 0.96 / 0.9)` and a
+    // modern function can answer `oklab(…)`, whose numbers are 0–1, not 0–255.
+    // Reading those digits as channels painted the reader's paper as #010101 and
+    // made every section 1.08:1. The browser normalises any colour it can parse
+    // through a 2D context's `fillStyle`, which is the one parser here that
+    // knows every syntax the page might use.
+    const probe = document.createElement("canvas").getContext("2d");
+    const rgba = (value) => {
+      if (!value) return [];
+      probe.fillStyle = "#000000";
+      probe.fillStyle = value;
+      const out = String(probe.fillStyle);
+      if (out.startsWith("#")) {
+        return [1, 3, 5].map((i) => parseInt(out.slice(i, i + 2), 16)).concat(1);
+      }
+      return (out.match(/[\d.]+/g) || []).map(Number);
+    };
     const rows = [];
     let overMedia = 0;
     let animated = 0;
@@ -197,7 +214,7 @@ const collect = (selector, walkAll = false) =>
       if (/rgba\(0, 0, 0, 0\)|transparent/.test(cs.color)) continue;
       if ((cs.webkitBackgroundClip || cs.backgroundClip) === "text") continue;
 
-      const fg = nums(cs.color).slice(0, 3);
+      const fg = rgba(cs.color).slice(0, 3);
       if (fg.length < 3) continue;
 
       // Composite the background from the document root down to the element.
@@ -209,7 +226,7 @@ const collect = (selector, walkAll = false) =>
       for (let n = el; n; n = n.parentElement) chain.push(n);
       let bg = [255, 255, 255];
       for (const n of chain.reverse()) {
-        const c = nums(getComputedStyle(n).backgroundColor);
+        const c = rgba(getComputedStyle(n).backgroundColor);
         if (c.length < 3) continue;
         const a = c[3] === undefined ? 1 : c[3];
         if (a > 0) bg = bg.map((v, i) => v * (1 - a) + c[i] * a);
@@ -417,14 +434,27 @@ for (const theme of SURFACES) {
     await page.waitForTimeout(120);
     const h = await el.evaluate((node, rootSelector) => {
       const cs = getComputedStyle(node);
-      const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+      // The same normaliser as the collector: `color-mix()` answers
+      // `color(srgb 0.97 0.97 0.96 / 0.9)` and `oklab(…)` answers 0–1
+      // components, so digits read as channels would paint the paper black.
+      const probe = document.createElement("canvas").getContext("2d");
+      const rgba = (value) => {
+        if (!value) return [];
+        probe.fillStyle = "#000000";
+        probe.fillStyle = value;
+        const out = String(probe.fillStyle);
+        if (out.startsWith("#")) {
+          return [1, 3, 5].map((i) => parseInt(out.slice(i, i + 2), 16)).concat(1);
+        }
+        return (out.match(/[\d.]+/g) || []).map(Number);
+      };
       const root = document.querySelector(rootSelector);
       if (!root) return null;
       const chain = [];
       for (let n = node; n && n !== root.parentElement; n = n.parentElement) chain.push(n);
       let bg = [255, 255, 255];
       for (const n of chain.reverse()) {
-        const c = nums(getComputedStyle(n).backgroundColor);
+        const c = rgba(getComputedStyle(n).backgroundColor);
         if (c.length < 3) continue;
         const a = c[3] === undefined ? 1 : c[3];
         if (a > 0) bg = bg.map((v, k) => v * (1 - a) + c[k] * a);
@@ -442,7 +472,7 @@ for (const theme of SURFACES) {
           }
           return parts.join(" < ");
         })(),
-        fg: cs.color, fgRgb: nums(cs.color).slice(0, 3), bg, opacity: +op.toFixed(3),
+        fg: cs.color, fgRgb: rgba(cs.color).slice(0, 3), bg, opacity: +op.toFixed(3),
         size: parseFloat(cs.fontSize), weight: +cs.fontWeight, hover: true,
       };
     }, ROOT).catch(() => null);
