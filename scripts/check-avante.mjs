@@ -261,5 +261,5 @@ if (problems.length) {
 
 console.log(
   `check:avante ok: ${exports.length} exports, ${Math.round(wasm.length / 1024)} kB of ${stamp.budgetKb} kB, ` +
-    `${ABI.length} ABI calls, four quality tiers`,
+    `${ABI.length} ABI calls, four quality tiers, ${SOURCES.length} sources`,
 );
