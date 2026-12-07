@@ -63,7 +63,7 @@ jobs:
       - run: npm run check:llm
       # Unit coverage includes the storage schemas and workbench utilities.
       - run: npm test
-      - run: npm run build
+      - run: npm run build:export
       # A build on its own can be fine while the mirror is broken: the HTML and
       # the chunk it asks for can come from two different builds. This fails the
       # push when any page in the export asks for a file the export has not got.

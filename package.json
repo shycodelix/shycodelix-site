@@ -6,11 +6,14 @@
   "scripts": {
     "prebuild": "node scripts/content-feed.mjs",
     "build": "next build",
+    "build:export": "NEXT_BUILD_MODE=export next build",
+    "draw:cards": "node scripts/draw-cards.mjs",
+    "og:sync": "node scripts/og-sync.mjs",
     "test": "node scripts/test.mjs",
     "lint": "npx --yes eslint@9.39.2 .",
     "typecheck": "tsc --project tsconfig.check.json",
     "dev": "next dev",
-    "prestart": "test -f out/index.html || npm run build",
+    "prestart": "test -f out/index.html || npm run build:export",
     "start": "node scripts/serve-static.mjs out",
     "serve:out": "node scripts/serve-static.mjs out",
     "check:export": "node scripts/check-export.mjs out",
@@ -25,7 +28,7 @@
     "check:avante:drift": "node scripts/check-avante-drift.mjs",
     "bench:wasm": "node scripts/bench-wasm.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
-    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:room && npm run check:trial && npm run check:llm && npm test && npm run build && npm run check:export && npm run check:deploy && npm run check:boot",
+    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:room && npm run check:trial && npm run check:llm && npm test && npm run build:export && npm run check:export && npm run check:deploy && npm run check:boot",
     "check:room": "node scripts/check-room.mjs",
     "check:trial": "node scripts/check-trial.mjs",
     "check:boot": "node scripts/check-boot.mjs",
@@ -44,6 +47,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "1.20.20",
     "playwright": "^1.65.1",
     "typescript": "5.9.3",
     "wrangler": "4.148.0"

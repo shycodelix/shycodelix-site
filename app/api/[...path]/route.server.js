@@ -1,0 +1,12 @@
+import worker from "../../../sites-static/serve.js";
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+const ASSETS = { fetch: async () => new Response("", { status: 404 }) };
+const CONTEXT = { waitUntil() {}, passThroughOnException() {} };
+const pass = (request) => worker.fetch(request, { ASSETS }, CONTEXT);
+export const GET = pass;
+export const HEAD = pass;
+export const POST = pass;
+export const PUT = pass;
+export const DELETE = pass;
+export const OPTIONS = pass;

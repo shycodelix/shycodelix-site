@@ -496,8 +496,13 @@ class BindingsBackend {
   }
 }
 
+function loadModule(url) {
+  const target = globalThis.__AVANTE_GLUE_URL__ || url;
+  return import(/* webpackIgnore: true */ target);
+}
+
 async function loadBindings(seed) {
-  const glue = await import(/* webpackIgnore: true */ "/avante/pkg/avante_engine.js");
+  const glue = await loadModule("/avante/pkg/avante_engine.js");
   await glue.default({ module_or_path: GLUE_WASM });
   return new BindingsBackend(new glue.Avante(seed >>> 0));
 }
