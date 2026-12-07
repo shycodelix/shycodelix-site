@@ -402,6 +402,76 @@ try {
     undefined,
     { timeout: 20000 }
   );
+
+  // Two slots, in parallel: the client's pool is two workers, and the proof is
+  // a sample that *answers* while the folder's picture is still running. The
+  // badge says "working" while any run is in flight, so with one slot the
+  // sample's worker call would queue behind the picture and the badge would be
+  // idle by the time the sample answered — an idle badge here is the failure,
+  // and it is the only place in the flow where two runs overlap, because the
+  // folder mounts the list or a panel and never both.
+  await page.locator("#wb-dither").selectOption("floyd");
+  const overlapping = await page.evaluate(() => new Promise((resolve) => {
+    const win = document.querySelector('.win[data-win="tools"]');
+    const stage = () => win.querySelector(".wb-stage");
+    const size = 1600;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext("2d");
+    const gradient = context.createLinearGradient(0, 0, size, size);
+    gradient.addColorStop(0, "#ff4a00");
+    gradient.addColorStop(0.5, "#cfe0f7");
+    gradient.addColorStop(1, "#145cff");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+    canvas.toBlob((blob) => {
+      const input = win.querySelector('input[type="file"]');
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([blob], "overlap.png", { type: "image/png" }));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, "image/png");
+    const timer = setInterval(() => {
+      if (!stage()?.hasAttribute("aria-busy")) return;
+      clearInterval(timer);
+      resolve(true);
+    }, 0);
+    setTimeout(() => {
+      clearInterval(timer);
+      resolve(false);
+    }, 30000);
+  }));
+  assert.ok(overlapping, "a floyd dither on the folder's picture is still running when the sample starts");
+  await page.locator(".tools-engine").click();
+  await page.getByRole("button", { name: "Run a sample" }).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: "Run a sample" }).click();
+  await page.getByText(/One sample: \d+ms/).waitFor({ timeout: 30000 });
+  assert.match(
+    await page.locator(".tools-engine").innerText(),
+    /working/,
+    "the sample answered while the folder's picture was still in flight"
+  );
+  await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
+  // The picture is stopped so the next panel opens on a quiet client; its Stop
+  // is clicked from the page's poll for the same reason as above.
+  await page.evaluate(() => new Promise((resolve) => {
+    const win = document.querySelector('.win[data-win="tools"]');
+    const stopButton = () => [...win.querySelectorAll("button")]
+      .find((candidate) => candidate.textContent.trim() === "Stop");
+    const timer = setInterval(() => {
+      const stop = stopButton();
+      if (!stop) return;
+      clearInterval(timer);
+      stop.click();
+      resolve(true);
+    }, 0);
+    setTimeout(() => {
+      clearInterval(timer);
+      resolve(false);
+    }, 30000);
+  }));
+  await page.getByText("The workbench stopped this run.").waitFor({ timeout: 15000 });
   await page.getByRole("button", { name: /Folders/ }).click();
 
   // PAGES.PDF: the writer is the engine's, and the file it made is read back by
