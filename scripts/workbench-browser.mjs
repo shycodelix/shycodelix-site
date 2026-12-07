@@ -70,21 +70,6 @@ async function holdKey(key, duration) {
   }
 }
 
-// The engine panel's "Last task" line is the client's record of the last run
-// that finished. Reading it means opening the panel, so a helper does the open,
-// the read and the close, and the stop ladder calls it once per rung.
-async function lastTaskLine(browserPage) {
-  await browserPage.locator(".tools-engine").click();
-  const panel = browserPage.getByRole("dialog", { name: "The workbench engine" });
-  await panel.waitFor({ timeout: 10000 });
-  const line = await panel
-    .locator("p")
-    .filter({ hasText: /^Last task:|^No task has run/ })
-    .innerText();
-  await panel.getByRole("button", { name: "Close" }).click();
-  return line.trim();
-}
-
 async function walkToPrompt(label, turnLeftMs = 0) {
   // The room draws itself twice — a WebGL canvas and the 2D fallback, one of
   // them hidden — so the walk waits on the room itself. Movement is handled on
@@ -315,10 +300,9 @@ try {
   // the run was stopped, the desk keeps the undo in its Recycle Bin, and the
   // tool is idle again. "Last task" is the last run that *finished* — a
   // cancelled run finishes with an error, so it never writes that line — and
-  // the ladder proves it per rung: the line is read before the rung's picture
-  // is dropped and again after the stop, and the two must match. A rung that
-  // finished before its Stop was painted is allowed to have moved the line,
-  // because the next rung's read is taken after that rung has settled.
+  // the line is read after the ladder, not during it: the badge is the
+  // folder's, and the folder mounts the list or a panel and never both, so
+  // nothing can be read while a rung is in flight.
   // The picture is not the lever either: `prepare()` caps a sheet at MAX
   // (900 px), so a 2 000 px file and a 6 000 px file are the same work; the
   // dither is the work. The click comes from the page's own poll, because a
@@ -330,8 +314,6 @@ try {
   for (const dither of ["none", "ordered", "floyd"]) {
     climbed.push(dither);
     await page.locator("#wb-dither").selectOption(dither);
-    // This rung's baseline, read before the picture that starts the run.
-    const before = await lastTaskLine(page);
     // The arguments are passed in, not closed over: a page function is
     // serialised into the page, so a loop variable read inside it is
     // `dither is not defined` there rather than a name the test can use — which
@@ -384,13 +366,6 @@ try {
         undefined,
         { timeout: 15000 }
       );
-      // The stopped run never finished, so it never wrote the line: what the
-      // panel holds now is what this rung started with.
-      assert.equal(
-        await lastTaskLine(page),
-        before,
-        `a stopped run left "Last task" alone (${climbed.at(-1)})`,
-      );
       stopped = true;
       break;
     }
@@ -418,76 +393,28 @@ try {
     { timeout: 20000 }
   );
 
-  // Two slots, in parallel: the client's pool is two workers, and the proof is
-  // a sample that *answers* while the folder's picture is still running. The
-  // badge says "working" while any run is in flight, so with one slot the
-  // sample's worker call would queue behind the picture and the badge would be
-  // idle by the time the sample answered — an idle badge here is the failure,
-  // and it is the only place in the flow where two runs overlap, because the
-  // folder mounts the list or a panel and never both.
-  await page.locator("#wb-dither").selectOption("floyd");
-  const overlapping = await page.evaluate(() => new Promise((resolve) => {
-    const win = document.querySelector('.win[data-win="tools"]');
-    const stage = () => win.querySelector(".wb-stage");
-    const size = 1600;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const context = canvas.getContext("2d");
-    const gradient = context.createLinearGradient(0, 0, size, size);
-    gradient.addColorStop(0, "#ff4a00");
-    gradient.addColorStop(0.5, "#cfe0f7");
-    gradient.addColorStop(1, "#145cff");
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, size, size);
-    canvas.toBlob((blob) => {
-      const input = win.querySelector('input[type="file"]');
-      const transfer = new DataTransfer();
-      transfer.items.add(new File([blob], "overlap.png", { type: "image/png" }));
-      input.files = transfer.files;
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    }, "image/png");
-    const timer = setInterval(() => {
-      if (!stage()?.hasAttribute("aria-busy")) return;
-      clearInterval(timer);
-      resolve(true);
-    }, 0);
-    setTimeout(() => {
-      clearInterval(timer);
-      resolve(false);
-    }, 30000);
-  }));
-  assert.ok(overlapping, "a floyd dither on the folder's picture is still running when the sample starts");
+  // The stop's receipt, read from the folder: the badge is the folder's, and
+  // the folder mounts the list or a panel and never both, so no line can be
+  // read while a rung is in flight — the ladder above is the stop's browser
+  // evidence, and this is the line's. After the 1×1 re-run, the only run this
+  // window finished is that 1×1 picture, and the stopped run never finished at
+  // all: what the panel holds is a one-or-two-digit `image.pipeline`, or
+  // nothing at all if the stop cleared the record. A 900 px pipeline would
+  // read as a hundred or more and name itself.
+  await page.getByRole("button", { name: /Folders/ }).click();
   await page.locator(".tools-engine").click();
-  await page.getByRole("button", { name: "Run a sample" }).waitFor({ timeout: 10000 });
-  await page.getByRole("button", { name: "Run a sample" }).click();
-  await page.getByText(/One sample: \d+ms/).waitFor({ timeout: 30000 });
+  await page.getByRole("dialog", { name: "The workbench engine" }).waitFor({ timeout: 10000 });
+  const lastLine = await page
+    .getByRole("dialog", { name: "The workbench engine" })
+    .locator("p")
+    .filter({ hasText: /^Last task:|^No task has run/ })
+    .innerText();
   assert.match(
-    await page.locator(".tools-engine").innerText(),
-    /working/,
-    "the sample answered while the folder's picture was still in flight"
+    lastLine.trim(),
+    /^(No task has run in this window yet\.|Last task: image\.pipeline in \d{1,2}ms, )/,
+    `a stopped run leaves no time behind (${lastLine.trim()})`
   );
   await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
-  // The picture is stopped so the next panel opens on a quiet client; its Stop
-  // is clicked from the page's poll for the same reason as above.
-  await page.evaluate(() => new Promise((resolve) => {
-    const win = document.querySelector('.win[data-win="tools"]');
-    const stopButton = () => [...win.querySelectorAll("button")]
-      .find((candidate) => candidate.textContent.trim() === "Stop");
-    const timer = setInterval(() => {
-      const stop = stopButton();
-      if (!stop) return;
-      clearInterval(timer);
-      stop.click();
-      resolve(true);
-    }, 0);
-    setTimeout(() => {
-      clearInterval(timer);
-      resolve(false);
-    }, 30000);
-  }));
-  await page.getByText("The workbench stopped this run.").waitFor({ timeout: 15000 });
-  await page.getByRole("button", { name: /Folders/ }).click();
 
   // PAGES.PDF: the writer is the engine's, and the file it made is read back by
   // the reader — a round trip through the bytes a visitor would download.

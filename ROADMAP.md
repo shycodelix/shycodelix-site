@@ -6,51 +6,60 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **A phone-width zone sweep.** The veil was decided by looking at a
-   393×852 phone, and the zone script takes `--width`, but the contrast job
-   runs it only at 1440. One more `node scripts/zone-text-contrast.mjs
-   --width=393` line in `.github/workflows/ci.yml` is the whole change; the
-   check is the job's own exit.
-2. **A light-surface zone sweep.** The script takes `--theme=light` and the
-   light field rides at alpha 0.46 against near-white paper — the opposite
-   direction from dark — and no sweep measures it. Same job, one line.
-3. **"Last task" across a reload.** The engine panel's receipt lives in
+1. **"Last task" across a reload.** The engine panel's receipt lives in
    memory, so a reload loses the only record of what ran;
    `components/EngineBadge.js` can keep `last` in `sessionStorage`, and the
    workbench flow's deep-link reload can assert the line survived.
-4. **How far a stopped run got.** `lib/wasm/client.js` dispatches
+2. **How far a stopped run got.** `lib/wasm/client.js` dispatches
    `shy:task-stopped` without the elapsed ms; a Recycle Bin entry that says how
    long the cancelled run ran is the receipt a visitor would want, held to
    `scripts/test-worker.mjs`.
-5. **The consolidated System Settings window.** Display, sound, wallpaper and
+3. **The consolidated System Settings window.** Display, sound, wallpaper and
    reset live in more than one place on the desk; one `System Settings` app
    (`components/SystemSettings.js`, registered in `components/Desktop.js`)
    owns them, with the 8-bit display mode reachable only there, checked by the
    workbench flow.
-6. **The Stop button in the run's first frame.** The button is painted a frame
+4. **The Stop button in the run's first frame.** The button is painted a frame
    after the run starts, which is why the stop ladder climbs three dithers;
    `components/ToolRaster.js` painting the button in the same state commit
    that sets `aria-busy` shrinks the ladder to one rung.
-7. **The hero's sticky band under the sweeps.** The hero's own band (58% on
+5. **The hero's sticky band under the sweeps.** The hero's own band (58% on
    light, transparent on dark) is excluded from both sweeps today; the zone
    script's band composite can cover it the way it now covers the reading
    bands.
-8. **Consumer pins off `fb41fc8`.** The engine tip `83fd8bd` has not had its
+6. **Consumer pins off `fb41fc8`.** The engine tip `83fd8bd` has not had its
    checks verified here; until it does, `engine.lock.json` and both consumers
    stay where they are.
-9. **One colour parser in the audit.** The `color(srgb …)` normalisation now
-   lives in `scripts/contrast-audit.mjs`'s collector and its hover probes;
-   hoisting it to one `parse()` in that file keeps a third entry point from
-   reintroducing the 0–1 channel bug.
-10. **A stop helper in the workbench flow.** The poll-and-click Stop pattern is
-    written three times in `scripts/workbench-browser.mjs`; one `stopFromPage`
-    helper keeps the next flow from copying the race window with it.
+7. **Three colour parsers that must not drift.** The pixel-readback
+   normaliser lives in three page functions that serialisation keeps apart —
+   the audit's collector, its hover probe and the zone script's band read.
+   Nothing shares them, so the check that dies when one drifts is the light
+   sweep: `color(srgb …)` only enters the computed backgrounds where the veil
+   is painted, and the light surface is where a mis-scaled channel shows.
 
 ## Done in the passes this file records
 
+- **The light reader's 1.08:1, again — the parser, not the page.** The
+  audit's normaliser round-tripped colours through a 2D context's
+  `fillStyle`, and Chromium echoes `color(srgb 1 1 1 / 0.9)` back unchanged:
+  its digits then read as 0–255 channels, the 90%-white veil composited to
+  26,26,26, and the light surface measured dark ink on near-black at 1.08:1 —
+  the same number the old digit-grab produced. All three copies now fill one
+  pixel and read it back: sRGB bytes for every syntax the page can use, a
+  sentinel left behind for a value the browser cannot parse. The phone-width
+  and light zone sweeps that ride on it went into the contrast job with the
+  peer pass (`775a047`).
+- **The flow reads the stop's receipt where it can.** The engine badge is the
+  folder's (`components/Tools.js` renders it inside `.specs-head`, and an
+  open panel replaces the whole window body), so the overlap section that
+  read it in panel view — a 6 ms picture against a Playwright round trip —
+  was unrunnable by design and is gone. The ladder keeps the browser stop
+  evidence; "Last task" is read from the folder after the 1×1 re-run, and a
+  stopped run cannot have written it.
+
 - **The bands' 10% of field, measured.** `scripts/zone-text-contrast.mjs`
   keeps text whose nearest painted ancestor is a reading band and composites
-  the band's paint (read through a 2D context's `fillStyle`, so a
+  the band's paint (read through a one-pixel fill-and-readback, so a
   `color(srgb …)` answer cannot read as 0–255) over the field cell. The copy
   directly on the bands — the eyebrows, chip rows and counts the CSS sweep
   could only measure against the bare veil — is in the sweep now, and the

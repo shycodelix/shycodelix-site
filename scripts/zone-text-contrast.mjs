@@ -112,14 +112,21 @@ const collect = () =>
     const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
     // The reading bands, and a colour normaliser for the band composite: a
     // computed colour can arrive as `color(srgb …)` with 0–1 channels, and a
-    // 2D context's fillStyle normalises every syntax the page can use into
-    // rgba over 255.
+    // `fillStyle` round-trip echoes that string back unchanged — its digits
+    // then read as 0–255 and the 90%-white veil composites to near-black.
+    // Filling one pixel and reading it back is the normaliser that cannot
+    // lie: every syntax the page can use comes back as sRGB bytes over 255,
+    // and a value the browser cannot parse leaves the sentinel.
     const BANDS = ".rd-sec, .rd-statement, .rd-capabilities, .rd-contact, .rd-foot";
     const ctx = document.createElement("canvas").getContext("2d");
     const parse = (c) => {
-      ctx.fillStyle = "#000";
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "#010203";
       ctx.fillStyle = c;
-      return ctx.fillStyle;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      if (r === 1 && g === 2 && b === 3) return [];
+      return [r, g, b, a / 255];
     };
     const out = [];
     const isClear = (c) => {
@@ -152,7 +159,7 @@ const collect = () =>
         const st = getComputedStyle(n);
         if (st.backgroundImage !== "none" || !isClear(st.backgroundColor)) {
           if (n.matches(BANDS)) {
-            const c = nums(parse(st.backgroundColor));
+            const c = parse(st.backgroundColor);
             band = c.length >= 4 ? c : [...c.slice(0, 3), 1];
             break;
           }

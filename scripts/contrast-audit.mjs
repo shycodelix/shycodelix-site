@@ -152,19 +152,23 @@ const collect = (selector, walkAll = false) =>
     // `color-mix()` resolves to `color(srgb 0.97 0.97 0.96 / 0.9)` and a
     // modern function can answer `oklab(…)`, whose numbers are 0–1, not 0–255.
     // Reading those digits as channels painted the reader's paper as #010101 and
-    // made every section 1.08:1. The browser normalises any colour it can parse
-    // through a 2D context's `fillStyle`, which is the one parser here that
-    // knows every syntax the page might use.
+    // made every section 1.08:1. A `fillStyle` round-trip was tried next and is
+    // not a normaliser either: Chromium echoes `color(srgb 1 1 1 / 0.9)` back
+    // unchanged, its digits then read as 0–255, and the 90%-white veil
+    // composited to 26,26,26 — the light reader at 1.08:1 again. Filling one
+    // pixel and reading it back is the parser that cannot lie: every syntax
+    // the page can use comes back as sRGB bytes, and a value the browser
+    // cannot parse leaves the sentinel untouched.
     const probe = document.createElement("canvas").getContext("2d");
     const rgba = (value) => {
       if (!value) return [];
-      probe.fillStyle = "#000000";
+      probe.clearRect(0, 0, 1, 1);
+      probe.fillStyle = "#010203";
       probe.fillStyle = value;
-      const out = String(probe.fillStyle);
-      if (out.startsWith("#")) {
-        return [1, 3, 5].map((i) => parseInt(out.slice(i, i + 2), 16)).concat(1);
-      }
-      return (out.match(/[\d.]+/g) || []).map(Number);
+      probe.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+      if (r === 1 && g === 2 && b === 3) return [];
+      return [r, g, b, a / 255];
     };
     const rows = [];
     let overMedia = 0;
@@ -449,19 +453,21 @@ for (const theme of SURFACES) {
     await page.waitForTimeout(120);
     const h = await el.evaluate((node, rootSelector) => {
       const cs = getComputedStyle(node);
-      // The same normaliser as the collector: `color-mix()` answers
-      // `color(srgb 0.97 0.97 0.96 / 0.9)` and `oklab(…)` answers 0–1
-      // components, so digits read as channels would paint the paper black.
+      // The same normaliser as the collector, and the same history: a
+      // `fillStyle` round-trip echoes `color(srgb 1 1 1 / 0.9)` back
+      // unchanged, so one pixel is filled and read back instead — sRGB bytes
+      // for every syntax the page can use, a sentinel left for a value the
+      // browser cannot parse.
       const probe = document.createElement("canvas").getContext("2d");
       const rgba = (value) => {
         if (!value) return [];
-        probe.fillStyle = "#000000";
+        probe.clearRect(0, 0, 1, 1);
+        probe.fillStyle = "#010203";
         probe.fillStyle = value;
-        const out = String(probe.fillStyle);
-        if (out.startsWith("#")) {
-          return [1, 3, 5].map((i) => parseInt(out.slice(i, i + 2), 16)).concat(1);
-        }
-        return (out.match(/[\d.]+/g) || []).map(Number);
+        probe.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+        if (r === 1 && g === 2 && b === 3) return [];
+        return [r, g, b, a / 255];
       };
       const root = document.querySelector(rootSelector);
       if (!root) return null;
