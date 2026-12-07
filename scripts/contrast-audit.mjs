@@ -358,6 +358,19 @@ for (const theme of SURFACES) {
   const ghostTotal = ghosted.reduce((a, b) => a + b, 0);
 
   console.log(`\n=== ${theme} — ${rows.length} text elements, ${bad.length} below AA (${ghostTotal} unrevealed words, ${animated} mid-transition elements and ${overMedia} over-media captions excluded) ===`);
+  // The sweep's name is the mode it asked the browser for. The page's own
+  // `data-rd-theme` is the tokens it actually resolved, and the two are not the
+  // same thing: the reader sets its attribute after hydration, so a sweep named
+  // "dark" can be measuring the light surface's paper. One line says which
+  // surface each pair was read from, because a ratio cannot say it itself.
+  const surface = await page.evaluate(() => {
+    const root = document.querySelector("[data-rd-theme]");
+    const page_ = document.querySelector(".page.rd");
+    const paper = page_ ? getComputedStyle(page_).getPropertyValue("--rd-paper").trim() : "";
+    const ink = page_ ? getComputedStyle(page_).getPropertyValue("--rd-ink").trim() : "";
+    return { theme: root ? root.getAttribute("data-rd-theme") : "unset", paper: paper || "unset", ink: ink || "unset" };
+  });
+  console.log(`    surface: data-rd-theme=${surface.theme} --rd-paper=${surface.paper} --rd-ink=${surface.ink}`);
   for (const r of results.slice(0, 6)) {
     console.log(`  ${r.ok ? "ok  " : "FAIL"} ${r.cr.toFixed(2)}:1 (need ${r.need}) ${r.size}px/${r.weight} op=${r.opacity} ${r.sel} < ${r.parent} "${r.text}"`);
   }
