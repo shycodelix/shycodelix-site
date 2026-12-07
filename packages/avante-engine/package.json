@@ -15,7 +15,11 @@
     "./procgen": "./src/procgen.js",
     "./assets": "./src/assets.js",
     "./vehicles": "./src/vehicles.js",
-    "./contracts": "./src/contracts.js"
+    "./contracts": "./src/contracts.js",
+    "./loop": "./src/loop.js",
+    "./input": "./src/input.js",
+    "./pool": "./src/pool.js",
+    "./camera": "./src/camera.js"
   },
   "sideEffects": false,
   "scripts": {

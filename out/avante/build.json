@@ -1,8 +1,8 @@
 {
-  "bytes": 63350,
-  "budgetKb": 69,
-  "sha256": "9dab1bee16ce684c718c1342cbc6da932aecc78fb3f7dc785c796747531eae07",
-  "sources": "15df006a9fda0a9e",
+  "bytes": 72470,
+  "budgetKb": 78,
+  "sha256": "048c66bfc5a0f40d6a34f4f32358c7c74e7435f1192cda575887b2f5b884ff06",
+  "sources": "f379979e1acd3d36",
   "origin": "site-fork",
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
@@ -10,9 +10,9 @@
   },
   "upstream": {
     "repository": "shycodelix/avante",
-    "revision": "696c7f0a6019f36bf324933867cea9c7e10d8c0a"
+    "revision": "c803f8b54d940031843dc1a1601c6b07c735012f"
   },
-  "files": 7,
+  "files": 10,
   "exports": [
     "av_advance",
     "av_init",
@@ -33,8 +33,8 @@
     "memory"
   ],
   "bindings": {
-    "bytes": 92537,
-    "sha256": "8f8bf0bde33e4cc3011871de8fa0b7f75d028e52d8a5027871f53739bdd6c7d2",
+    "bytes": 101579,
+    "sha256": "76a350ee97c4b2534c112ccd7be2fea578c2687494ef7fe8a851989992fe65fc",
     "glueBytes": 12893,
     "imports": [
       "__wbg___wbindgen_throw_4c88d8bf264fd984",
