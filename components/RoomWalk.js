@@ -2392,7 +2392,10 @@ export default function RoomWalk() {
             <div className="rw-actions">
               <button type="button" className="rw-btn rw-btn-key" onClick={() => setPause(true)}>Pause <kbd>P</kbd></button>
               <button type="button" className="rw-btn" onClick={toggleWheel} aria-pressed={wheel}>Tools <kbd>Q</kbd></button>
-              <button type="button" className="rw-btn" onClick={() => setPhone((open) => !open)} aria-pressed={phone} aria-label="Phone">Phone <kbd>M</kbd></button>
+              {/* The visible "Phone M" is the name: an `aria-label` of "Phone"
+                  alone leaves the shortcut out of the name, and axe reads that
+                  as a label that does not contain the text on the button. */}
+              <button type="button" className="rw-btn" onClick={() => setPhone((open) => !open)} aria-pressed={phone}>Phone <kbd>M</kbd></button>
               <button type="button" className="rw-btn" onClick={() => setPhotoMode(true)}>Photo <kbd>G</kbd></button>
               {driving ? (
                 <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
