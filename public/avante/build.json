@@ -2,7 +2,7 @@
   "bytes": 63350,
   "budgetKb": 69,
   "sha256": "9dab1bee16ce684c718c1342cbc6da932aecc78fb3f7dc785c796747531eae07",
-  "sources": "15df006a9fda0a9e",
+  "sources": "f17673b38e71f9e1",
   "origin": "site-fork",
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
@@ -12,7 +12,7 @@
     "repository": "shycodelix/avante",
     "revision": "696c7f0a6019f36bf324933867cea9c7e10d8c0a"
   },
-  "files": 7,
+  "files": 10,
   "exports": [
     "av_advance",
     "av_init",

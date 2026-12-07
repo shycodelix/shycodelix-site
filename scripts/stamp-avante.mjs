@@ -22,6 +22,11 @@ const SOURCES = [
   "crates/avante-engine/src/gates.rs",
   "crates/avante-engine/src/vehicle.rs",
   "crates/avante-engine/src/abi.rs",
+  // The three the digest used to miss: a change to any of them moved the module
+  // without anything demanding a rebuild, so the hash missed them too.
+  "crates/avante-engine/src/bindings.rs",
+  "crates/avante-engine/src/procgen.rs",
+  "crates/avante-engine/src/sens.rs",
 ];
 
 const BIND_WASM = "public/avante/pkg/avante_engine_bg.wasm";
