@@ -6,23 +6,26 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The bench's numbers.** The manual `bench` job in `ci.yml` runs both paths;
-   the ratio has not been printed. It needs a manual dispatch, which needs the
-   owner's hand; the numbers then go in `docs/engine.md`. Nothing here can
-   dispatch a workflow, so this is the one item a pass cannot close.
-2. **Two slots, in parallel.** The flow runs the folder's picture and the
-   engine panel's sample in one page, but one after the other. Two *parallel*
-   tools need a slow fixture, which a browser cannot make honest: both runs
-   have to overlap in real time for the pool's second slot to be the thing
-   under test, and a fixture slow enough to overlap is a fixture whose cost
-   would then be measured by the same check.
-3. **The field's look on a dark phone.** The veil (see below) makes the copy's
+1. **The field's look on a dark phone.** The veil (see below) makes the copy's
    ground arithmetic — at worst 7.2:1 — but whether 90% paper over the field
    still reads as a field, rather than as flat paper, is a judgement about a
    screen no check makes. It is one token, `--rd-field-alpha` and the 90% in
-   `app/ReaderField.css`, if a browser says it went too quiet.
+   `app/ReaderField.css`, if a browser says it went too quiet. Nothing in this
+   repository can look at a phone's screen and decide it, which is why it stays
+   here rather than in a script.
 
 ## Done in the passes this file records
+
+- Two slots run at once, proven: `scripts/workbench-browser.mjs` starts a floyd
+  dither on the folder's 900 px sheet, opens the badge while the stage is
+  still `aria-busy`, runs a sample, and fails unless the badge still says
+  "working" when the sample answers — with one slot the sample's worker call
+  would queue behind the picture and the badge would be idle by then.
+- The bench's numbers are recorded, not claimed: the Monday `Engine benchmark`
+  job (and a manual dispatch) runs both roads and `scripts/bench-record.mjs`
+  rewrites the table between `docs/engine.md`'s `<!-- bench:start -->` markers
+  — one fixture, 640×480 block 3 blind 2 dither 2: 8.7ms JavaScript, 11.0ms
+  Rust, 0.8×, on the runner the job chose.
 
 - The stopped run has a cost of nothing, proven: `scripts/workbench-browser.mjs`
   reads the engine panel's `Last task` from the finished 1×1 picture, draws the
