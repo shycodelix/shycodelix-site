@@ -33,14 +33,19 @@
 }
 
 /* How hard the field may push against the surface's own ink. The canvas reads
-   this as its amplitude, so the dark surface can carry a bright field and the
-   white one only a wash. */
+   this as its amplitude: the field is a wash on both surfaces, never a bloom.
+   Dark carried 0.92 until this was measured, and the pools overlap additively
+   into near-white — the hero's byline and the skills copy sat at 1.31:1 over it,
+   which is white ink on a white bloom. The ceiling is the ink's, not a taste:
+   at 0.92 the brightest cell lands around #d0d0d0, and 4.5:1 against #f4f2ec
+   leaves about 0.15 luminance to the ground. 0.2 keeps the pool colour and
+   drops the saturation that was blowing out to white. */
 .page.rd {
   --rd-field-alpha: 0.88;
 }
 .page.rd:not([data-rd-theme]),
 .page.rd[data-rd-theme="dark"] {
-  --rd-field-alpha: 0.92;
+  --rd-field-alpha: 0.2;
 }
 .page.rd[data-rd-theme="light"] {
   --rd-field-alpha: 0.46;

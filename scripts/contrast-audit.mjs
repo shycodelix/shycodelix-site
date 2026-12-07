@@ -113,8 +113,9 @@ await scrollToAudit(0);
 await page.waitForTimeout(1200);
 
 /** Collect every text element with its composited colour, background, opacity and size. */
-const collect = (selector) =>
-  page.evaluate((sel) => {
+const collect = (selector, walkAll = false) =>
+  page.evaluate(
+    (sel, walkAll) => {
     const root = document.querySelector(sel);
     if (!root) return { error: `no ${sel}` };
     const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
@@ -182,9 +183,13 @@ const collect = (selector) =>
       const fg = nums(cs.color).slice(0, 3);
       if (fg.length < 3) continue;
 
-      // composite background from the page root down to the element
+      // Composite the background from the document root down to the element.
+      // It has to be the document root and not the audited subtree's parent: a
+      // subtree is still painted over the page, and `--rail` measured the dark
+      // rail's own ink against the default white because the surface's
+      // background sits above the subtree it was narrowed to.
       const chain = [];
-      for (let n = el; n && n !== root.parentElement; n = n.parentElement) chain.push(n);
+      for (let n = el; n; n = n.parentElement) chain.push(n);
       let bg = [255, 255, 255];
       for (const n of chain.reverse()) {
         const c = nums(getComputedStyle(n).backgroundColor);
