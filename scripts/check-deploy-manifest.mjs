@@ -12,7 +12,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkManifest } from "../lib/deploy-manifest.js";
+import { checkManifest } from "../lib/manifest-check.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST = process.argv[2] || "deploy.json";

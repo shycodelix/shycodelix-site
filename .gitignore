@@ -41,7 +41,6 @@ dev.log
 
 # abandoned OpenNext / Freebuff Sites migration experiment debris (rebuildable, not part of this site)
 deploy-*
-!/lib/deploy-manifest.js
 dist/
 dist-manifest.json
 static-manifest.json

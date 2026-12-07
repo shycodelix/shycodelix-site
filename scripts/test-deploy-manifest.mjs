@@ -7,7 +7,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkManifest, LIMITS, REQUIRED_FIELDS } from "../lib/deploy-manifest.js";
+import { checkManifest, LIMITS, REQUIRED_FIELDS } from "../lib/manifest-check.js";
 
 /** A tree with only the paths named, so "missing" is the default. */
 function tree(paths, dirs = {}) {
