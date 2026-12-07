@@ -1668,11 +1668,22 @@
 }
 
 .page.rd:not([data-rd-theme="dark"]) .rd-hero-copy,
-.page.rd:not([data-rd-theme="dark"]) .rd-hero-bar,
-.page.rd:not([data-rd-theme="dark"]) .rd-hero-ident {
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-bar {
   --rd-text: #f7f7f4;
   --rd-text-soft: #dedbd2;
   --rd-ink: #f7f7f4;
+  --rd-ink-soft: #dedbd2;
+  --rd-line: rgba(255, 255, 255, 0.34);
+}
+
+/* The links keep the surface's `--rd-ink` on purpose: `.rd-link:hover` inverts
+   paper and ink, so the hovered pill is `--rd-ink` with `--rd-paper2` over it.
+   Overriding the ink here made that pill paper-coloured with white text — one
+   invisible pair instead of six unreadable ones. Only their resting ink is the
+   hero's, which is what the copy already carries. */
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-ident {
+  --rd-text: #f7f7f4;
+  --rd-text-soft: #dedbd2;
   --rd-ink-soft: #dedbd2;
   --rd-line: rgba(255, 255, 255, 0.34);
 }
