@@ -168,8 +168,10 @@ for (const page of pages) {
   const route = normalizedPath(pagePath(at));
   // `trailingSlash: true` may write this as a folder index or a .html file;
   // neither not-found variant carries a canonical.
-  const isNotFound = /^\/(?:404|not-found)\/?$/i.test(route)
-    || /(?:^|\/)(?:404|not-found)(?:\/index)?\.html$/i.test(at);
+  // `_not-found` is the name Next 16 exports the same page under; it is the
+  // framework's copy of `404.html`, not a second page with its own metadata.
+  const isNotFound = /^\/_?(?:404|not-found)\/?$/i.test(route)
+    || /(?:^|\/)_?(?:404|not-found)(?:\/index)?\.html$/i.test(at);
   if (!isNotFound) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));

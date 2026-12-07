@@ -254,22 +254,34 @@ source on every push and fails if `public/avante` or `engine.lock.json` changed
 ## Publishing to Freebuff Sites
 
 The desktop's Publish button takes the Next.js path, which builds with
-`opennextjs-cloudflare`. That build now refuses this app before it starts:
+`opennextjs-cloudflare`. That build refused this app at Next **15.5.29** — past
+Next's two-year support window — so it never produced `.open-next/worker.js` and
+the publish request had nothing to upload ("Invalid publish request").
 
-```
-Next.js version : 15.5.29
-ERROR Next.js version 15.5.29 is not supported by the Next.js team.
-```
+Both halves are fixed:
 
-An unsupported Next cannot produce `.open-next/worker.js`, so the publish request
-has nothing to upload — the error the button reports as "Invalid publish request".
-Two ways out: upgrade Next to a supported major (a framework migration with its
-own verification pass), or publish the static export with its own Worker, which is
-what this repo already does and what `deploy.json` now declares in the shape the
-publisher looks for (`entrypoint`, `modules`, `assetsDirectory`).
+* **Next is 16.5.0.** The build, the export and the whole browser gate pass on it,
+  so the supported-major path is open again.
+* **The OpenNext scaffolding is gone** (`open-next.config.ts`, the root
+  `wrangler.jsonc`, the `preview`/`deploy`/`upload`/`cf-typegen` scripts, the
+  dependency, the dev hook in `next.config.mjs`, and the Cloudflare deploy
+  workflow). This app is a static export: the Worker it needs is
+  `sites-static/serve.js` — the export plus `/api/shell`, `/api/chat`,
+  `/api/llm/health` and `/api/health` — and that is what production serves.
 
-`deploy.json` points at `sites-static/serve.js` — the export plus `/api/shell`,
-`/api/chat`, `/api/llm/health` and `/api/health` — with `out/` as the asset
-directory. Verified locally in workerd with `wrangler dev --config
-sites-static/wrangler.jsonc` before deploying, and the deployed Worker is what the
-Freebuff Sites production environment has been serving since 2026-11-21.
+`deploy.json` declares that Worker, and `npm run check:deploy` resolves every path
+in it against the tree before a publish instead of during one: a module that
+moved, an `out/` that was never built, an entrypoint missing from the module list,
+an absolute or escaping path, a secret sitting in the asset directory. CI runs it
+straight after the export check, so a bad manifest fails a build rather than a
+release.
+
+Next 16 changed two things the checks noticed, and both are settled:
+
+* the not-found page is exported as `_not-found/` as well as `404.html`; the
+  export check now treats `_not-found` as the framework's copy of the same page
+  (no breadcrumbs, no skip target — it is not a destination);
+* `app/opengraph-image.png` and a generated `opengraph-image` route both
+  registered, so the home page carried two `og:image` tags. The card is now one
+  committed PNG at `public/opengraph-image.png`, named in the layout's metadata,
+  and the generated route is gone.

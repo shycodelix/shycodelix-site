@@ -68,6 +68,10 @@ jobs:
       # the chunk it asks for can come from two different builds. This fails the
       # push when any page in the export asks for a file the export has not got.
       - run: node scripts/check-export.mjs
+      # The publish manifest resolves against this tree: a module that moved, an
+      # `out/` that was not built, or a secret sitting in the asset directory
+      # fails here instead of turning into a refused publish request later.
+      - run: npm run check:deploy
       - uses: actions/upload-artifact@v4
         with:
           name: out

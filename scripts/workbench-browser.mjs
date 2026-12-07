@@ -562,7 +562,9 @@ try {
   assert.equal(motion.name, "runeSettle", "the overlay arrives on the token's spring");
   assert.ok(motion.ease.startsWith("linear("), `the easing is the sampled spring (${motion.ease.slice(0, 24)}…)`);
   assert.ok(motion.token > 20, "the token sheet is loaded, not a fallback");
-  assert.match(motion.duration, /^\d+ms$/, `and the duration is a real one (${motion.duration})`);
+  // Seconds or milliseconds: a token sheet may write either, and the point is
+  // that the token resolved to a time at all rather than to an empty value.
+  assert.match(motion.duration, /^\.?\d+(?:\.\d+)?m?s$/, `and the duration is a real one (${motion.duration})`);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const still = await page.evaluate(() => ({
     name: getComputedStyle(document.querySelector(".ow-phone")).animationName,

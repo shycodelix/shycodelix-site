@@ -1,0 +1,13 @@
+:HL["/_next/static/chunks/0v_dwms8xkld2.css","style"]
+:HL["/_next/static/chunks/0n_wd-g_mufrt.css","style"]
+:HL["/_next/static/media/archivo_variable-s.p.3e7bum3qpoi16.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
+:HL["/_next/static/media/dm_sans_variable-s.p.3-kxqdo2beoh6.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
+:HL["/_next/static/media/outfit_latin-s.p.3l9rzm26h_u0r.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/press_start_2p-s.p.2z7v_ykrtpt8o.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
+:HL["/_next/static/media/silkscreen-s.p.02ey6hpcaxq4u.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
+:HL["/_next/static/chunks/0z6zkzbk1xyc4.css","style"]
+:HL["/work/red-bull-wings-cup/IMG_2541.webp","image",{"imageSrcSet":"/work/red-bull-wings-cup/IMG_2541-640.webp 640w, /work/red-bull-wings-cup/IMG_2541.webp 1600w","imageSizes":"(max-width: 48rem) 100vw, 88vw"}]
+3:[["children",{"s":"__PAGE__","h":160}]]
+2:[["children",{"s":"red-bull-wings-cup","h":96,"c":"$Q3"}]]
+1:[["children",{"s":"work","h":96,"c":"$Q2"}]]
+0:{"b":"wCNPr1wxq7u3TubzIlip3","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

@@ -242,7 +242,7 @@ Six jobs run on every push, and a red run is only useful if it says what broke. 
 
 ## Publishing the canonical host
 
-`shy-jble.freemilk.app` is a Cloudflare Worker built by `opennextjs-cloudflare` from this repo's `out/`. It does not deploy on its own: only a push to `main` reaches GitHub, Vercel picks that up by itself, and the Worker keeps serving whatever it was last given — which is how the canonical host fell behind the mirror twice.
+`shy-jble.freemilk.app` is a Cloudflare Worker serving this repo's `out/` through `sites-static/serve.js` — the export plus the shell, chat and health routes, declared for publishing in `deploy.json`. It does not deploy on its own: only a push to `main` reaches GitHub, Vercel picks that up by itself, and the Worker keeps serving whatever it was last given — which is how the canonical host fell behind the mirror twice.
 
 `.github/workflows/deploy.yml` closes that gap. It runs on every push to `main` and does nothing until the repository has two secrets:
 
