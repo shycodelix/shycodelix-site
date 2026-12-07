@@ -17,8 +17,13 @@ on:
     - cron: "0 6 * * 1"
 
 concurrency:
+  # A pull request is superseded by its next push: there is nothing to verify in
+  # a commit nobody will land. Main is not: `cancel-in-progress` there cancelled
+  # the contrast run of every commit behind the next push, and three passes in a
+  # row lost the result that would have said whether the rail fix worked. Main
+  # queues instead, so the run that was started is the run that finishes.
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
