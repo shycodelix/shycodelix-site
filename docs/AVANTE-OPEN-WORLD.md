@@ -471,4 +471,4 @@ kept. A kit whose site answers 403 to a script (Kenney) or has no file-level API
 
 The first sync pinned six Poly Haven surfaces at 1k — asphalt for the road and
 the pit lane, anti-slip concrete for the plazas, a blue metal plate for the port —
-4 016 932 bytes in total, all `CC0`, all held in a gitignored cache.
+4 014 932 bytes in total, all `CC0`, all held in a gitignored cache.
