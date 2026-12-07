@@ -6,15 +6,39 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The field's look on a dark phone.** The veil (see below) makes the copy's
-   ground arithmetic — at worst 7.2:1 — but whether 90% paper over the field
-   still reads as a field, rather than as flat paper, is a judgement about a
-   screen no check makes. It is one token, `--rd-field-alpha` and the 90% in
-   `app/ReaderField.css`, if a browser says it went too quiet. Nothing in this
-   repository can look at a phone's screen and decide it, which is why it stays
-   here rather than in a script.
+1. **The bands' 10% of field in the sweep.** The field on a dark phone was
+   decided by looking at it (see below): 90% paper still reads as a field, so the
+   veil stays. What that look also named is a gap in the measuring, not in the
+   sheet: `scripts/zone-text-contrast.mjs` scores only text with no panel between
+   it and the field, and the CSS sweep measures text inside a band against the
+   band's 90% as if the field were not lifting it. The muted copy that lives
+   inside the bands — a card's eyebrow, its chip row, the "7 stories" count —
+   therefore has no check that composites the remaining 10%. The fix is one
+   composite in that script (the band's paper at 90% over the sampled cell), and
+   the check that proves it is the same script's own exit code.
+2. **"Last task" after a stop, as a browser check.** The line is only written
+   by `finish(entry, null, result)`, so a cancelled run cannot appear in it —
+   but proving that from a page needs a run long enough for the Stop button to
+   be painted and pressed (a 900 px floyd dither is about 6ms, the sheet is
+   capped at 900 px, and the button arrives a frame late). A fixture the tool
+   could hold open — a much bigger sheet, or a dither in JS that is not
+   capped — is what it would take, and neither exists by design: `prepare()`
+   caps the sheet, and a slow JS path is the fallback rather than the test.
 
 ## Done in the passes this file records
+
+- **The field on a dark phone, decided by looking at it.** Read in a browser at
+  393×852 on the dark surface: the bands do not read as flat paper — the warm
+  orange-to-brown bloom, its grid hairlines and its diagonal streaks are visible
+  through the heading, the search row, the filter pills and the card copy, and
+  turning the field off flattens those same bands to a dark brown with only faint
+  rules, which is what confirms the field is coming through them. So
+  `--rd-field-alpha` and the 90% in `app/ReaderField.css` stay as they are. The
+  cost the look named is legibility, not the veil: the muted labels over the
+  brightest part of the bloom — the hero's "Usually replies within a day", the
+  card eyebrows and the chip rows — are the washed-out ones, and every one of
+  them sits inside a band, which is exactly where the zone sweep stops
+  compositing. That is the item left open above.
 
 - Two slots run at once, proven: `scripts/workbench-browser.mjs` starts a floyd
   dither on the folder's 900 px sheet, opens the badge while the stage is
@@ -27,12 +51,16 @@ that proves it. Nothing here adds a runtime npm dependency.
   — one fixture, 640×480 block 3 blind 2 dither 2: 8.7ms JavaScript, 11.0ms
   Rust, 0.8×, on the runner the job chose.
 
-- The stopped run has a cost of nothing, proven: `scripts/workbench-browser.mjs`
-  reads the engine panel's `Last task` from the finished 1×1 picture, draws the
-  same picture into the page at 2 000 px and then 4 000 px until the tool's
-  Stop button is there, presses it, and fails unless the line is exactly where
-  it was. The picture is drawn once more afterwards, because a stop tells the
-  desk "unknown" and the tab's engine tag reads the last announce.
+- The stop is proven in a browser as far as a page can see it:
+  `scripts/workbench-browser.mjs` ladders RASTER's dithers until the Stop
+  button is painted during a run, presses it from the page's own poll, and
+  fails unless the tool says it stopped the run, the desk keeps the undo in its
+  Recycle Bin, and the stage is idle again. "Last task" is the last run that
+  *finished* — a cancelled run ends with an error and never writes that line —
+  which is a rule of `lib/wasm/client.js`, not a thing a page can time: a 900 px
+  floyd dither is about 6ms on this runner and the button is painted a frame
+  later, so the earlier version of this check read the runs that finished
+  honestly and could not tell which one had been stopped.
 - `wasm-pack` is pinned the way Binaryen is: `.github/workflows/wasm.yml` takes
   the v0.15.1 tarball from `wasm-bindgen/wasm-pack`, checks its SHA-256
   (`4101010…7af2`, read from the release's asset list) before unpacking, and
