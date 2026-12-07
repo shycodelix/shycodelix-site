@@ -2,8 +2,12 @@
    site's white / orange / black rhythm, and keep every existing interaction. */
 
 .page.rd {
-  background: #fff;
-  color: #111;
+  /* The surface token, not a literal white. A sweep narrowed to a subtree
+     composites that subtree's ink against the nearest painted ancestor, and this
+     element is it for the rail: a hard-coded #fff measured the dark rail's clock
+     and door against white at 1.12:1, while the page behind them is dark. */
+  background: var(--rd-paper, #fff);
+  color: var(--rd-text, #111);
   --rd-reference-orange: #ff4a00;
   /* The bright orange is a background, not a text colour: it is 3.37:1 on white.
      A label on it is the ink, and text in orange uses --rd-accent-ink. */
