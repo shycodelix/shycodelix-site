@@ -1656,3 +1656,23 @@
 }
 
 
+
+
+/* The hero is photographs, not the paper: its plates stay where they are on the
+   light surface, so the band behind the copy stays the dark one and the copy
+   keeps the ink the dark surface already uses. Left to inherit, the light
+   surface painted #111 and #555 ink over the plates — 1.5:1 on the hero's
+   links, its status label and its portrait caption. */
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-sticky {
+  background: color-mix(in oklab, #101010 90%, transparent);
+}
+
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-copy,
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-bar,
+.page.rd:not([data-rd-theme="dark"]) .rd-hero-ident {
+  --rd-text: #f7f7f4;
+  --rd-text-soft: #dedbd2;
+  --rd-ink: #f7f7f4;
+  --rd-ink-soft: #dedbd2;
+  --rd-line: rgba(255, 255, 255, 0.34);
+}
