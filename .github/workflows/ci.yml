@@ -232,36 +232,40 @@ jobs:
       # the motion contract both read past.
       - run: node scripts/a11y-audit.mjs --strict
 
-  # Opt-in, and never on the required path: a benchmark on every push is noise,
-  # and a number nobody reads is not a check. A manual dispatch runs it and puts
-  # the two numbers in the log beside the engine that answered.
+  # Opt-in from the required path, and kept honest by the calendar: a benchmark
+  # on every push is noise, and a number nobody reads is not a check. The
+  # Monday schedule runs it beside the drift audit and records the numbers in
+  # docs/engine.md, so the ratio exists without the owner's hand; a manual
+  # dispatch does the same on demand. The push the record makes does not
+  # trigger workflows (the wasm workflow's commit already proves that).
   bench:
     name: Engine benchmark
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      # node_modules is the same tarball on every job of this push: the build
-      # saves it, the browser jobs restore it and skip the second install.
-      - name: Restore node_modules
-        id: modules
-        uses: actions/cache@v4
-        with:
-          path: node_modules
-          key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci
-      # The benchmark compiles the crate, so a manual dispatch needs a Rust
-      # toolchain the runner does not ship by default. Opt-in either way: a
-      # number nobody reads is not a check, so it stays off the required path.
-      - run: rustup update stable && rustup default stable
-      - run: cargo --version
-      - run: node scripts/bench-wasm.mjs
-      - run: node scripts/bench-wasm.mjs --wasm
+      # No Rust toolchain and no npm install here: the bench drives the
+      # committed module through its glue's `initSync`, and nothing on this job
+      # compiles a crate or needs node_modules.
+      - run: node scripts/bench-wasm.mjs --wasm | tee bench.txt
+      - name: Record the numbers
+        run: node scripts/bench-record.mjs bench.txt
+      - name: Commit the record
+        run: |
+          git config user.name "bench record"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/engine.md
+          if git diff --cached --quiet; then
+            echo "The record already matches what the bench printed."
+            exit 0
+          fi
+          git commit -m "docs(engine): record the bench numbers"
+          git push
 
   workbench:
     name: Workbench browser flows
@@ -345,9 +349,17 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/bin/wasm-bindgen
             crates/avante-engine/target
-          key: engine-rebuild-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'crates/avante-engine/Cargo.lock') }}
-      - name: Install wasm-bindgen
-        run: command -v wasm-bindgen || cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          key: engine-rebuild-${{ runner.os }}-wb0.2.130-${{ hashFiles('rust-toolchain.toml', 'crates/avante-engine/Cargo.lock') }}
+      # The cache restores whatever wasm-bindgen it saved, and a glue produced by
+      # another version differs byte for byte — which is exactly what a red
+      # rebuild guard reported while a fresh build elsewhere was green. Ask for
+      # the version, not the binary: a wrong one is replaced, not found.
+      - name: Install wasm-bindgen 0.2.130
+        run: |
+          if ! wasm-bindgen --version 2>/dev/null | grep -q "0.2.130"; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked --force
+          fi
+          wasm-bindgen --version
       - name: Rebuild
         run: npm run engine:rebuild
       - name: The committed module is what the crate builds

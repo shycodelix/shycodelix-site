@@ -105,9 +105,25 @@ jobs:
       - name: Report the size
         if: steps.fresh.outputs.skip != 'true'
         run: ls -l public/wasm && du -h public/wasm/shy_wasm_tools_bg.wasm
-      - id: avante-fresh
+      # The same question CI's `Engine rebuild` guard asks, asked here too. The
+      # old probe ran `check:avante`, which reads the committed stamps against
+      # the pin — it said "fresh" the one time the sources had moved under a
+      # stale module, so the workflow that exists to rebuild never did and the
+      # guard went red on every later push. A fresh build answers the question
+      # the stamps cannot: rebuild, then diff what it produced.
+      - name: Install the pinned toolchain
         run: |
-          if npm run check:avante; then
+          rustup toolchain install --profile minimal
+          rustup target add wasm32-unknown-unknown
+      - id: avante-fresh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if ! command -v wasm-bindgen >/dev/null 2>&1; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
+          npm run engine:rebuild
+          if git diff --quiet -- public/avante engine.lock.json; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -129,7 +145,10 @@ jobs:
         run: |
           git config user.name "wasm engine"
           git config user.email "actions@users.noreply.github.com"
-          git add public/wasm public/avante
+          # `engine.lock.json` too: a rebuild that moved the artifact moves the
+          # stamp with it, and a commit that left the lock behind would fail the
+          # `Engine rebuild` guard on the very push that fixed it.
+          git add public/wasm public/avante engine.lock.json
           if git diff --cached --quiet; then
             echo "The committed modules already match their sources."
             exit 0

@@ -303,10 +303,17 @@ try {
   // stop has to land while the run is still going: a run that finished first
   // is a miss rather than a stop, and the panel would then name it honestly.
   const lastLine = page.locator(".tools-engine-panel").getByText(/^Last task:|^No task has run/);
+  // The badge lives in the folder, not inside a tool panel: Tools.js renders the
+  // list view or the tool panel, never both, so the balance sheet is read from
+  // the folder and the stop happens back in RASTER.
+  await page.getByRole("button", { name: /Folders/ }).click();
   await page.locator(".tools-engine").click();
   await lastLine.waitFor({ timeout: 10000 });
   const beforeStop = (await lastLine.innerText()).trim();
   await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
+  await page.locator("#tools-search").fill("dither");
+  await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "RASTER.TXT" }).click();
+  await page.locator("#wb-compare").waitFor({ timeout: 10000 });
   let stopped = false;
   for (const side of [2000, 4000]) {
     await page.evaluate((size) => {
@@ -347,11 +354,17 @@ try {
     await page.getByText(/Processed in \d+ms ·/).waitFor({ timeout: 90000 });
   }
   assert.ok(stopped, "a picture of 4 000 px is still running when Stop is pressed");
+  // The balance sheet is read from the folder again, where the badge lives, and
+  // RASTER is re-opened for the 1×1 announce the tab below reads.
+  await page.getByRole("button", { name: /Folders/ }).click();
   await page.locator(".tools-engine").click();
   await lastLine.waitFor({ timeout: 10000 });
   const afterStop = (await lastLine.innerText()).trim();
   assert.equal(afterStop, beforeStop, `a stopped run leaves no time behind (${afterStop})`);
   await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
+  await page.locator("#tools-search").fill("dither");
+  await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "RASTER.TXT" }).click();
+  await page.locator("#wb-compare").waitFor({ timeout: 10000 });
   // The stop told the desk "unknown", which is true of the client at that
   // moment; the tab below reads the engine a *finished* run announced, so the
   // 1×1 picture is drawn once more — the same file the folder opened with.
@@ -503,6 +516,24 @@ try {
   await page.getByText(/One sample: \d+ms/).waitFor({ timeout: 30000 });
   const sample = await page.locator(".tools-engine-title").innerText();
   assert.match(sample, /Rust|JS/, `the engine panel names the engine (${sample})`);
+  await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
+
+  // Two slots, in parallel: the panel sends two real pipelines in one task, so
+  // the pool's second slot is the thing under test. The wall is held to the
+  // runs' own durations — a serial pool answers with their sum, a shared one
+  // with the slower of the two — so the fixture's absolute cost is measured by
+  // nobody, and a fixture slow enough to overlap is not needed.
+  await page.locator(".tools-engine").click();
+  await page.getByRole("button", { name: "Run two at once" }).click();
+  await page.getByText(/Two at once: \d+ms wall for \d+ms \+ \d+ms/).waitFor({ timeout: 60000 });
+  const pair = /Two at once: (\d+)ms wall for (\d+)ms \+ (\d+)ms/.exec(
+    await page.locator(".tools-engine-panel .tools-engine-pair").innerText(),
+  );
+  const [pairWall, firstRun, secondRun] = pair.slice(1).map(Number);
+  assert.ok(
+    pairWall * 4 <= (firstRun + secondRun) * 3,
+    `the two runs shared the pool's slots (${pairWall}ms wall for ${firstRun}ms + ${secondRun}ms of work)`,
+  );
   await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
 
   // A thumb-width bar with three tabs is the one width where the folder could
