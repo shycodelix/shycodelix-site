@@ -80,6 +80,54 @@ page.on("console", (m) => {
   if (m.type() === "error") consoleErrors.push(m.text());
 });
 
+// A computed colour is not always `rgb()`. Chrome serialises a `color-mix()` as
+// `color(srgb …)`, whose channels are 0–1 and not 0–255: a 90% white reading
+// band (`color-mix(in oklab, #fff 90%, transparent)`) scraped as numbers is
+// 1,1,1 at 0.9, which composited to #1a1a1a and failed the light surface's own
+// #111 ink at 1.08:1 — a whole page of failures that were the sweep reading
+// the numbers, not the page painting them. Every colour the page reports is
+// converted here to sRGB at 0–255 with its alpha last, and the reader is
+// installed before the page loads so no walk ever reads a colour without it.
+const READ_COLOR = `window.__auditColor = (css) => {
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const encode = (v) => clamp01(v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255;
+  const oklab = (L, a, b) => {
+    const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
+    const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
+    const s = Math.pow(L - 0.0894841775 * a - 1.291485548 * b, 3);
+    return [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ];
+  };
+  const text = String(css || "").trim();
+  if (!text || text === "transparent" || text === "none") return [0, 0, 0, 0];
+  const shape = text.match(/^([a-z]+)\\((.*)\\)$/i);
+  if (!shape) return [];
+  const name = shape[1].toLowerCase();
+  const parts = shape[2].split("/");
+  const n = (parts[0].match(/-?[\\d.]+(?:e[-+]?\\d+)?/g) || []).map(Number);
+  if (n.length < 3) return [];
+  // Two alpha shapes: the legacy comma form carries it as a fourth number
+  // (`rgba(0, 0, 0, 0.42)`), and the space form after a slash
+  // (`color(srgb 1 1 1 / 0.9)`, `oklab(0.2 0 0 / 0.5)`).
+  const alpha = parts.length > 1 ? Number(parts[1].trim()) : n.length > 3 ? n[3] : 1;
+  let rgb;
+  if (name === "rgb" || name === "rgba") rgb = n.slice(0, 3);
+  else if (name === "color") {
+    const space = parts[0].trim().split(/\\s+/)[0];
+    rgb = n.slice(0, 3).map((v) => (space === "srgb-linear" ? encode(v) : clamp01(v) * 255));
+  } else if (name === "oklab" || name === "oklch") {
+    rgb = (name === "oklab"
+      ? n.slice(0, 3)
+      : [n[0], n[1] * Math.cos((n[2] * Math.PI) / 180), n[1] * Math.sin((n[2] * Math.PI) / 180)]);
+    rgb = oklab(rgb[0], rgb[1], rgb[2]).map(encode);
+  } else return [];
+  return [rgb[0], rgb[1], rgb[2], Number.isFinite(alpha) ? alpha : 1];
+};`;
+await page.addInitScript(READ_COLOR);
+
 // RASTER is the panel whose chrome the sweep is for, so the desk walk opens
 // the folder on it and everything .wb-* is mounted.
 await page.goto(START, { waitUntil: "load", timeout: 45000 });
@@ -135,7 +183,6 @@ const collect = (selector, walkAll = false) =>
     (sel, walkAll) => {
     const root = document.querySelector(sel);
     if (!root) return { error: `no ${sel}` };
-    const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
     const rows = [];
     let overMedia = 0;
     let animated = 0;
@@ -192,13 +239,13 @@ const collect = (selector, walkAll = false) =>
       if (eff < 0.05) continue;
 
       // Text painted by something else (a masked word, a ghosted line lower
-      // down) reports a transparent or infinitely repeated colour: the ratio
-      // would be the page against itself, which is not a contrast question.
-      if (/rgba\(0, 0, 0, 0\)|transparent/.test(cs.color)) continue;
+      // down) reports a transparent colour: the ratio would be the page
+      // against itself, which is not a contrast question.
+      const ink = window.__auditColor(cs.color);
+      if (ink.length < 3 || ink[3] === 0) continue;
       if ((cs.webkitBackgroundClip || cs.backgroundClip) === "text") continue;
 
-      const fg = nums(cs.color).slice(0, 3);
-      if (fg.length < 3) continue;
+      const fg = ink.slice(0, 3);
 
       // Composite the background from the document root down to the element.
       // It has to be the document root and not the audited subtree's parent: a
@@ -209,7 +256,7 @@ const collect = (selector, walkAll = false) =>
       for (let n = el; n; n = n.parentElement) chain.push(n);
       let bg = [255, 255, 255];
       for (const n of chain.reverse()) {
-        const c = nums(getComputedStyle(n).backgroundColor);
+        const c = window.__auditColor(getComputedStyle(n).backgroundColor);
         if (c.length < 3) continue;
         const a = c[3] === undefined ? 1 : c[3];
         if (a > 0) bg = bg.map((v, i) => v * (1 - a) + c[i] * a);
@@ -362,11 +409,25 @@ for (const theme of SURFACES) {
   }
   await scrollToAudit(0);
   await page.waitForTimeout(300);
+  // The sweep's name is the mode it asked the browser for. The page's own
+  // `data-rd-theme` is the tokens it actually resolved, and the two are not the
+  // same thing: the reader sets its attribute after hydration, so a sweep named
+  // "dark" can be measuring the light surface's paper. One line says which
+  // surface each pair was read from, because a ratio cannot say it itself —
+  // and it is read before the failures are recorded, so each of them carries
+  // it: a CI log is read from its tail, where the sweep's own line has gone.
+  const surface = await page.evaluate(() => {
+    const root = document.querySelector("[data-rd-theme]");
+    const page_ = document.querySelector(".page.rd");
+    const paper = page_ ? getComputedStyle(page_).getPropertyValue("--rd-paper").trim() : "";
+    const ink = page_ ? getComputedStyle(page_).getPropertyValue("--rd-ink").trim() : "";
+    return { theme: root ? root.getAttribute("data-rd-theme") : "unset", paper: paper || "unset", ink: ink || "unset" };
+  });
   const rows = [...merged.values()];
   total += rows.length;
   const results = rows.map((r) => ({ ...r, ...judge(r) })).sort((a, b) => a.cr - b.cr);
   const bad = results.filter((r) => !r.ok);
-  failures.push(...bad.map((r) => ({ theme, ...r })));
+  failures.push(...bad.map((r) => ({ theme, surface, ...r })));
 
   const ghosted = await page.evaluate(() =>
     Array.from(document.querySelectorAll(".words[data-ghost-count]")).map((w) => +w.getAttribute("data-ghost-count")),
@@ -375,18 +436,6 @@ for (const theme of SURFACES) {
   const ghostTotal = ghosted.reduce((a, b) => a + b, 0);
 
   console.log(`\n=== ${theme} — ${rows.length} text elements, ${bad.length} below AA (${ghostTotal} unrevealed words, ${animated} mid-transition elements and ${overMedia} over-media captions excluded) ===`);
-  // The sweep's name is the mode it asked the browser for. The page's own
-  // `data-rd-theme` is the tokens it actually resolved, and the two are not the
-  // same thing: the reader sets its attribute after hydration, so a sweep named
-  // "dark" can be measuring the light surface's paper. One line says which
-  // surface each pair was read from, because a ratio cannot say it itself.
-  const surface = await page.evaluate(() => {
-    const root = document.querySelector("[data-rd-theme]");
-    const page_ = document.querySelector(".page.rd");
-    const paper = page_ ? getComputedStyle(page_).getPropertyValue("--rd-paper").trim() : "";
-    const ink = page_ ? getComputedStyle(page_).getPropertyValue("--rd-ink").trim() : "";
-    return { theme: root ? root.getAttribute("data-rd-theme") : "unset", paper: paper || "unset", ink: ink || "unset" };
-  });
   console.log(`    surface: data-rd-theme=${surface.theme} --rd-paper=${surface.paper} --rd-ink=${surface.ink}`);
   for (const r of results.slice(0, 6)) {
     console.log(`  ${r.ok ? "ok  " : "FAIL"} ${r.cr.toFixed(2)}:1 (need ${r.need}) ${r.size}px/${r.weight} op=${r.opacity} ${r.sel} < ${r.parent} "${r.text}"`);
@@ -417,14 +466,13 @@ for (const theme of SURFACES) {
     await page.waitForTimeout(120);
     const h = await el.evaluate((node, rootSelector) => {
       const cs = getComputedStyle(node);
-      const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
       const root = document.querySelector(rootSelector);
       if (!root) return null;
       const chain = [];
       for (let n = node; n && n !== root.parentElement; n = n.parentElement) chain.push(n);
       let bg = [255, 255, 255];
       for (const n of chain.reverse()) {
-        const c = nums(getComputedStyle(n).backgroundColor);
+        const c = window.__auditColor(getComputedStyle(n).backgroundColor);
         if (c.length < 3) continue;
         const a = c[3] === undefined ? 1 : c[3];
         if (a > 0) bg = bg.map((v, k) => v * (1 - a) + c[k] * a);
@@ -442,7 +490,7 @@ for (const theme of SURFACES) {
           }
           return parts.join(" < ");
         })(),
-        fg: cs.color, fgRgb: nums(cs.color).slice(0, 3), bg, opacity: +op.toFixed(3),
+        fg: cs.color, fgRgb: window.__auditColor(cs.color).slice(0, 3), bg, opacity: +op.toFixed(3),
         size: parseFloat(cs.fontSize), weight: +cs.fontWeight, hover: true,
       };
     }, ROOT).catch(() => null);
@@ -452,7 +500,7 @@ for (const theme of SURFACES) {
     seen.add(key);
     const j = judge(h);
     if (!j.ok) {
-      failures.push({ theme, ...h, ...j });
+      failures.push({ theme, surface, ...h, ...j });
       if (hoverQuiet < 12) {
         hoverQuiet += 1;
         console.log(`  FAIL ${j.cr.toFixed(2)}:1 (need ${j.need}, hover) ${h.size}px/${h.weight} ${h.sel} "${h.text}"`);
@@ -480,7 +528,10 @@ if (failures.length) {
     .sort((a, b) => b.cr - a.cr);
   const shown = unique.slice(-40);
   if (unique.length > shown.length) console.log(`  (${unique.length - shown.length} better failures above the cut)`);
-  for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}" fg ${f.fgRgb.join(",")} bg ${f.bg.map((v) => Math.round(v)).join(",")}${f.chain ? ` in ${f.chain}` : ""}`);
+  // Each line names the surface the pair was read from, next to the sweep that
+  // asked for it: the two differ when the reader hydrated into another theme,
+  // and the ratio alone cannot say which paper it was measured against.
+  for (const f of shown) console.log(`  ${f.cr.toFixed(2)}:1 ${f.theme} [surface ${f.surface.theme} paper ${f.surface.paper} ink ${f.surface.ink}] ${f.sel} (${f.size}px/${f.weight}, op=${f.opacity}) "${f.text}" fg ${f.fgRgb.join(",")} bg ${f.bg.map((v) => Math.round(v)).join(",")}${f.chain ? ` in ${f.chain}` : ""}`);
 }
 // A sweep that measured nothing is not a pass, on any root: a selector that
 // matches nothing, or a collector that was handed the wrong argument, would
