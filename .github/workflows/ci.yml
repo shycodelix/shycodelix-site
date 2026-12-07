@@ -153,6 +153,14 @@ jobs:
       # never loses.
       - run: node scripts/contrast-audit.mjs --rail --width=320 --zoom=200
       - run: node scripts/zone-text-contrast.mjs
+      # The same composite at the phone width the veil was decided at: below
+      # 48rem the rail folds, the bands are narrowest and the field's bloom sits
+      # behind nearly all of the copy, so one width is not the other.
+      - run: node scripts/zone-text-contrast.mjs --width=393
+      # And on the light surface, where the field rides at alpha 0.46 over
+      # near-white paper — the opposite direction from the dark sweep, and the
+      # surface a reader who does not choose a theme lands on.
+      - run: node scripts/zone-text-contrast.mjs --theme=light
       - run: node scripts/caption-contrast.mjs
 
 
