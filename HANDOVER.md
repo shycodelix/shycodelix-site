@@ -285,3 +285,46 @@ Next 16 changed two things the checks noticed, and both are settled:
   registered, so the home page carried two `og:image` tags. The card is now one
   committed PNG at `public/opengraph-image.png`, named in the layout's metadata,
   and the generated route is gone.
+
+## The legacy host, settled
+
+`shy-jble.freemilk.app` is **retired**: no workflow deploys it, and none was added.
+It answers 200 with a build from November and 404s `/api/health`, because its last
+deployment was the OpenNext Worker — the build this project cannot produce. A
+wrangler workflow for it would have to guess the Worker name that owns the custom
+domain (it is not recorded anywhere in this repo) and could only ever create a
+second Worker beside it, so a workflow would be a claim of maintenance that the
+repo cannot honour.
+
+What is maintained is `sites-static/serve.js`, published to Freebuff Sites from
+`deploy.json` for both environments. The one open consequence is recorded rather
+than hidden: `app/layout.js` and `scripts/check-export.mjs` still name
+`shy-jble.freemilk.app` as the canonical host, so canonical and Open Graph URLs
+point at a host serving a stale copy until either the domain is pointed at the
+Sites deployment (a dashboard action) or the canonical constant moves in the same
+commit as the metadata it feeds.
+
+## Why the Publish button still cannot build this project
+
+Four blockers were cleared, and the fifth is not ours to clear:
+
+1. Next 15.5.29 was outside the supported window — **fixed**, the app is on 16.5.0.
+2. OpenNext needs `.next/standalone` — **fixed**, the server build now sets
+   `output: "standalone"` and the static export is asked for by name.
+3. The engine's `import("/avante/pkg/avante_engine.js")` was folded to a literal in
+   the SSR chunk and esbuild tried to resolve it — **fixed** by routing the import
+   through a helper whose specifier comes from a global, so neither bundler can
+   fold it.
+4. `output: "export"` cannot carry a `force-dynamic` route — **fixed** for the
+   experiment by naming the API route `route.server.js` and adding it to
+   `pageExtensions` only in server mode.
+
+The build then completes (`Worker saved in .open-next/worker.js`), and the Sites
+deployer refuses the result: *"Wrangler produced an unsupported Worker module."*
+The module list is `deploy-entry.js`, `yoga.wasm`, `resvg.wasm` and
+`Geist-Regular.ttf.bin` — the last three come from `next/og`, which every
+`app/**/opengraph-image.js` route uses. Clearing that means taking the OG routes
+out of the runtime build, which is a real change: `scripts/og-sync.mjs` and
+`scripts/test-cards.mjs` both read those files as the source of the committed
+`public/og/*.png` cards. It is a scoped pass of its own, not a step to smuggle into
+a publish.
