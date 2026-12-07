@@ -3156,6 +3156,17 @@ html.has-cursor .px-cursor { display: none !important; }
   outline-offset: 2px;
 }
 .studio-import:focus-within { outline: 2px solid #7cf0c0; outline-offset: 2px; }
+/* A forced palette throws the accent away, so the ring falls back to the
+   system's own text colour: a ring nobody can see says the wrong thing about
+   where focus went. Same path, same strength, one colour the mode honours. */
+@media (forced-colors: active) {
+  .studio-list li button:focus-visible,
+  .studio-field input[type="range"]:focus-visible,
+  .studio-inspect select:focus-visible,
+  .studio-import:focus-within {
+    outline: 2px solid CanvasText;
+  }
+}
 .studio-json summary { cursor: pointer; font-size: 0.66rem; color: #8593aa; }
 .studio-json pre {
   margin: 0.3rem 0 0; max-height: 9rem; overflow: auto; padding: 0.4rem;
