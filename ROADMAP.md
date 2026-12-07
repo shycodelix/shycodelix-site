@@ -6,26 +6,60 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The bands' 10% of field in the sweep.** The field on a dark phone was
-   decided by looking at it (see below): 90% paper still reads as a field, so the
-   veil stays. What that look also named is a gap in the measuring, not in the
-   sheet: `scripts/zone-text-contrast.mjs` scores only text with no panel between
-   it and the field, and the CSS sweep measures text inside a band against the
-   band's 90% as if the field were not lifting it. The muted copy that lives
-   inside the bands — a card's eyebrow, its chip row, the "7 stories" count —
-   therefore has no check that composites the remaining 10%. The fix is one
-   composite in that script (the band's paper at 90% over the sampled cell), and
-   the check that proves it is the same script's own exit code.
-2. **"Last task" after a stop, as a browser check.** The line is only written
-   by `finish(entry, null, result)`, so a cancelled run cannot appear in it —
-   but proving that from a page needs a run long enough for the Stop button to
-   be painted and pressed (a 900 px floyd dither is about 6ms, the sheet is
-   capped at 900 px, and the button arrives a frame late). A fixture the tool
-   could hold open — a much bigger sheet, or a dither in JS that is not
-   capped — is what it would take, and neither exists by design: `prepare()`
-   caps the sheet, and a slow JS path is the fallback rather than the test.
+1. **A phone-width zone sweep.** The veil was decided by looking at a
+   393×852 phone, and the zone script takes `--width`, but the contrast job
+   runs it only at 1440. One more `node scripts/zone-text-contrast.mjs
+   --width=393` line in `.github/workflows/ci.yml` is the whole change; the
+   check is the job's own exit.
+2. **A light-surface zone sweep.** The script takes `--theme=light` and the
+   light field rides at alpha 0.46 against near-white paper — the opposite
+   direction from dark — and no sweep measures it. Same job, one line.
+3. **"Last task" across a reload.** The engine panel's receipt lives in
+   memory, so a reload loses the only record of what ran;
+   `components/EngineBadge.js` can keep `last` in `sessionStorage`, and the
+   workbench flow's deep-link reload can assert the line survived.
+4. **How far a stopped run got.** `lib/wasm/client.js` dispatches
+   `shy:task-stopped` without the elapsed ms; a Recycle Bin entry that says how
+   long the cancelled run ran is the receipt a visitor would want, held to
+   `scripts/test-worker.mjs`.
+5. **The consolidated System Settings window.** Display, sound, wallpaper and
+   reset live in more than one place on the desk; one `System Settings` app
+   (`components/SystemSettings.js`, registered in `components/Desktop.js`)
+   owns them, with the 8-bit display mode reachable only there, checked by the
+   workbench flow.
+6. **The Stop button in the run's first frame.** The button is painted a frame
+   after the run starts, which is why the stop ladder climbs three dithers;
+   `components/ToolRaster.js` painting the button in the same state commit
+   that sets `aria-busy` shrinks the ladder to one rung.
+7. **The hero's sticky band under the sweeps.** The hero's own band (58% on
+   light, transparent on dark) is excluded from both sweeps today; the zone
+   script's band composite can cover it the way it now covers the reading
+   bands.
+8. **Consumer pins off `fb41fc8`.** The engine tip `83fd8bd` has not had its
+   checks verified here; until it does, `engine.lock.json` and both consumers
+   stay where they are.
+9. **One colour parser in the audit.** The `color(srgb …)` normalisation now
+   lives in `scripts/contrast-audit.mjs`'s collector and its hover probes;
+   hoisting it to one `parse()` in that file keeps a third entry point from
+   reintroducing the 0–1 channel bug.
+10. **A stop helper in the workbench flow.** The poll-and-click Stop pattern is
+    written three times in `scripts/workbench-browser.mjs`; one `stopFromPage`
+    helper keeps the next flow from copying the race window with it.
 
 ## Done in the passes this file records
+
+- **The bands' 10% of field, measured.** `scripts/zone-text-contrast.mjs`
+  keeps text whose nearest painted ancestor is a reading band and composites
+  the band's paint (read through a 2D context's `fillStyle`, so a
+  `color(srgb …)` answer cannot read as 0–255) over the field cell. The copy
+  directly on the bands — the eyebrows, chip rows and counts the CSS sweep
+  could only measure against the bare veil — is in the sweep now, and the
+  script's own exit code is the check.
+- **"Last task" after a stop, proven.** `scripts/workbench-browser.mjs` reads
+  the engine panel's line before each stop rung's picture is dropped and again
+  after the stop, and fails unless the two match. A rung that finished before
+  its Stop was painted cannot poison the next rung's baseline, because the
+  next read is taken after that rung has settled.
 
 - **The field on a dark phone, decided by looking at it.** Read in a browser at
   393×852 on the dark surface: the bands do not read as flat paper — the warm

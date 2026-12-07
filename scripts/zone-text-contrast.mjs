@@ -7,9 +7,12 @@
  * interludes, and elements scrolled half out of frame all poison the sample.
  *
  * So this composites analytically. It reads the canvas on a grid, blends each
- * cell over the page colour at the layer's real opacity, and scores only text
- * that has no panel of its own between it and the field (text inside a card or
- * an interlude is already measured by the CSS sweep).
+ * cell over the page colour at the layer's real opacity, and scores text that
+ * has no panel of its own between it and the field (text inside a card or an
+ * interlude is already measured by the CSS sweep). One exception: text sitting
+ * directly on a reading band is scored against the band's own paint composited
+ * over the cell, because the sheet paints those bands 90% paper and the last
+ * 10% of the field is exactly what the CSS sweep cannot see.
  *
  * Two frames per zone, worst kept: the field drifts, and the worst frame is the
  * one a reader can land on.
@@ -107,6 +110,17 @@ const collect = () =>
   page.evaluate(() => {
     const root = document.querySelector(".page.rd main");
     const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+    // The reading bands, and a colour normaliser for the band composite: a
+    // computed colour can arrive as `color(srgb …)` with 0–1 channels, and a
+    // 2D context's fillStyle normalises every syntax the page can use into
+    // rgba over 255.
+    const BANDS = ".rd-sec, .rd-statement, .rd-capabilities, .rd-contact, .rd-foot";
+    const ctx = document.createElement("canvas").getContext("2d");
+    const parse = (c) => {
+      ctx.fillStyle = "#000";
+      ctx.fillStyle = c;
+      return ctx.fillStyle;
+    };
     const out = [];
     const isClear = (c) => {
       const n = nums(c);
@@ -125,12 +139,24 @@ const collect = () =>
       if (cs.display === "none" || cs.visibility === "hidden") continue;
       // gradient/clip headings paint glyphs outside `color`; the CSS sweep owns them
       if ((cs.webkitBackgroundClip || cs.backgroundClip) === "text" || cs.webkitTextFillColor !== cs.color) continue;
-      // any painted background between this element and main means the field is not its backdrop
+      // Any painted background between this element and main means the field is
+      // not the whole of its backdrop — with one exception, the bands: the sheet
+      // paints them 90% paper, so a tenth of the field still lifts whatever sits
+      // directly on them, and the CSS sweep cannot see that lift. Text whose
+      // nearest painted ancestor is a band stays in the sweep, carrying the
+      // band's paint for the composite; anything painted inside a band (a card,
+      // a chip with a fill of its own) is still the CSS sweep's to measure.
       let clear = true;
+      let band = null;
       for (let n = el; n && n !== root.parentElement; n = n.parentElement) {
         const st = getComputedStyle(n);
-        // cards paint their fill with a gradient as often as a colour
         if (st.backgroundImage !== "none" || !isClear(st.backgroundColor)) {
+          if (n.matches(BANDS)) {
+            const c = nums(parse(st.backgroundColor));
+            band = c.length >= 4 ? c : [...c.slice(0, 3), 1];
+            break;
+          }
+          // cards paint their fill with a gradient as often as a colour
           clear = false;
           break;
         }
@@ -149,6 +175,7 @@ const collect = () =>
         text: own.replace(/\s+/g, " ").slice(0, 24),
         fg,
         op: +op.toFixed(3),
+        band,
         size: parseFloat(cs.fontSize),
         weight: +cs.fontWeight,
         x: r.left / innerWidth,
@@ -186,9 +213,17 @@ for (const zone of ZONES) {
           const [r, g, b, a] = field.grid[gy * field.GW + gx];
           // canvas cell over the page colour at the layer's opacity
           const mix = (c, bg) => field.op * (a * c + (1 - a) * bg) + (1 - field.op) * bg;
-          const bgL = lum(mix(r, field.pageBg[0]), mix(g, field.pageBg[1]), mix(b, field.pageBg[2]));
-          // the glyph paints at its own opacity over that cell
-          const fgL = lum(it.fg[0], it.fg[1], it.fg[2]) * it.op + (1 - it.op) * bgL;
+          const cell = [mix(r, field.pageBg[0]), mix(g, field.pageBg[1]), mix(b, field.pageBg[2])];
+          // A band's paper rides over that cell at its own alpha, so copy
+          // directly on it reads against the composite, not the bare field.
+          const bg = it.band
+            ? [
+                it.band[3] * it.band[0] + (1 - it.band[3]) * cell[0],
+                it.band[3] * it.band[1] + (1 - it.band[3]) * cell[1],
+                it.band[3] * it.band[2] + (1 - it.band[3]) * cell[2],
+              ]
+            : cell;
+          const bgL = lum(bg[0], bg[1], bg[2]);
           const cl = lum(it.fg[0], it.fg[1], it.fg[2]);
           const textL = it.op * cl + (1 - it.op) * bgL;
           const rr = ratio(textL, bgL);
@@ -196,11 +231,7 @@ for (const zone of ZONES) {
             min = rr;
             // The cell that produced the worst ratio, so a failing pair can be
             // read as two colours instead of one number.
-            minBg = [
-              Math.round(mix(r, field.pageBg[0])),
-              Math.round(mix(g, field.pageBg[1])),
-              Math.round(mix(b, field.pageBg[2])),
-            ];
+            minBg = bg.map((v) => Math.round(v));
           }
         }
       }

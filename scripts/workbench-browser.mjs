@@ -70,6 +70,21 @@ async function holdKey(key, duration) {
   }
 }
 
+// The engine panel's "Last task" line is the client's record of the last run
+// that finished. Reading it means opening the panel, so a helper does the open,
+// the read and the close, and the stop ladder calls it once per rung.
+async function lastTaskLine(browserPage) {
+  await browserPage.locator(".tools-engine").click();
+  const panel = browserPage.getByRole("dialog", { name: "The workbench engine" });
+  await panel.waitFor({ timeout: 10000 });
+  const line = await panel
+    .locator("p")
+    .filter({ hasText: /^Last task:|^No task has run/ })
+    .innerText();
+  await panel.getByRole("button", { name: "Close" }).click();
+  return line.trim();
+}
+
 async function walkToPrompt(label, turnLeftMs = 0) {
   // The room draws itself twice — a WebGL canvas and the 2D fallback, one of
   // them hidden — so the walk waits on the room itself. Movement is handled on
@@ -300,10 +315,10 @@ try {
   // the run was stopped, the desk keeps the undo in its Recycle Bin, and the
   // tool is idle again. "Last task" is the last run that *finished* — a
   // cancelled run finishes with an error, so it never writes that line — and
-  // that is a rule of `lib/wasm/client.js`, not something a page can time: a
-  // 900 px floyd dither is about 6ms on this runner, and the Stop button is
-  // painted a frame later, so a ladder that reads the line across rungs reads
-  // the runs that finished honestly and cannot see which one was stopped.
+  // the ladder proves it per rung: the line is read before the rung's picture
+  // is dropped and again after the stop, and the two must match. A rung that
+  // finished before its Stop was painted is allowed to have moved the line,
+  // because the next rung's read is taken after that rung has settled.
   // The picture is not the lever either: `prepare()` caps a sheet at MAX
   // (900 px), so a 2 000 px file and a 6 000 px file are the same work; the
   // dither is the work. The click comes from the page's own poll, because a
@@ -315,6 +330,8 @@ try {
   for (const dither of ["none", "ordered", "floyd"]) {
     climbed.push(dither);
     await page.locator("#wb-dither").selectOption(dither);
+    // This rung's baseline, read before the picture that starts the run.
+    const before = await lastTaskLine(page);
     // The arguments are passed in, not closed over: a page function is
     // serialised into the page, so a loop variable read inside it is
     // `dither is not defined` there rather than a name the test can use — which
@@ -366,6 +383,13 @@ try {
         () => !document.querySelector('.win[data-win="tools"] .wb-stage[aria-busy]'),
         undefined,
         { timeout: 15000 }
+      );
+      // The stopped run never finished, so it never wrote the line: what the
+      // panel holds now is what this rung started with.
+      assert.equal(
+        await lastTaskLine(page),
+        before,
+        `a stopped run left "Last task" alone (${climbed.at(-1)})`,
       );
       stopped = true;
       break;
@@ -913,7 +937,7 @@ try {
   assert.deepEqual(unexpectedErrors, [], `no uncaught browser errors: ${unexpectedErrors.join("; ")}`);
   console.log(
     "Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, " +
-      "the raster divider, the taskbar's engine tag, a PDF written and read back, a deep link, WAV trimming, " +
+      "the raster divider, the taskbar's engine tag, a stopped run leaving \"Last task\" alone, a PDF written and read back, a deep link, WAV trimming, " +
       "muted video export, the room's BOOT prompt and its door back, a window's fault and its reload, the skit's " +
       "sticker and its isolation, the cabinet reaching speed through its gears, a district reached and driven, the phone's map, and the cross-browser smoke."
   );
