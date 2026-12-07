@@ -46,6 +46,12 @@ const ratio = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+// A pair without its two colours is a number nobody can check by hand.
+const hex = (rgb) =>
+  Array.isArray(rgb) && rgb.length >= 3
+    ? `#${rgb.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`
+    : "?";
+
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
 await page.goto("http://127.0.0.1:3001/", { waitUntil: "load", timeout: 45000 });
@@ -57,6 +63,23 @@ await page.evaluate((aria) => {
   document.querySelector(`.rd-theme-chip[aria-label="${aria}"]`)?.click();
 }, THEME_LABEL);
 await page.waitForTimeout(700);
+
+// The sweep names the theme it asked for. The page's own `data-rd-theme` and
+// the paper it resolved are what the grid is composited over, and a pair at
+// 1.03:1 cannot say which of the three went wrong on its own.
+const surface = await page.evaluate(() => {
+  const root = document.querySelector("[data-rd-theme]");
+  const sheet = document.querySelector(".page.rd");
+  const read = (name) => (sheet ? getComputedStyle(sheet).getPropertyValue(name).trim() : "");
+  return {
+    theme: root ? root.getAttribute("data-rd-theme") : "unset",
+    paper: read("--rd-paper"),
+    ink: read("--rd-ink"),
+  };
+});
+console.log(
+  `field: ${THEME} ${WIDTH}px, data-rd-theme=${surface.theme} --rd-paper=${surface.paper || "unset"} --rd-ink=${surface.ink || "unset"}`,
+);
 
 /** Canvas as a coarse grid of [r,g,b,a], plus the page colour and layer opacity. */
 const readField = () =>
@@ -153,6 +176,7 @@ for (const zone of ZONES) {
     for (const it of items) {
       const need = it.size >= 24 || (it.size >= 18.66 && it.weight >= 700) ? 3 : 4.5;
       let min = Infinity;
+      let minBg = null;
       const gx0 = Math.max(0, Math.floor(it.x * field.GW));
       const gx1 = Math.min(field.GW - 1, Math.ceil((it.x + it.w) * field.GW));
       const gy0 = Math.max(0, Math.floor(it.y * field.GH));
@@ -168,10 +192,19 @@ for (const zone of ZONES) {
           const cl = lum(it.fg[0], it.fg[1], it.fg[2]);
           const textL = it.op * cl + (1 - it.op) * bgL;
           const rr = ratio(textL, bgL);
-          if (rr < min) min = rr;
+          if (rr < min) {
+            min = rr;
+            // The cell that produced the worst ratio, so a failing pair can be
+            // read as two colours instead of one number.
+            minBg = [
+              Math.round(mix(r, field.pageBg[0])),
+              Math.round(mix(g, field.pageBg[1])),
+              Math.round(mix(b, field.pageBg[2])),
+            ];
+          }
         }
       }
-      const rec = { zone, ...it, need, ratio: Number.isFinite(min) ? min : null };
+      const rec = { zone, ...it, need, ratio: Number.isFinite(min) ? min : null, bg: minBg };
       if (!worst || (rec.ratio ?? 0) < (worst.ratio ?? 0)) worst = rec;
       // Union across frames: a dip on any sampled frame is a real state a
       // reader can land on, so it counts even if the last frame is clean.
@@ -180,12 +213,12 @@ for (const zone of ZONES) {
     await page.waitForTimeout(300);
   }
   if (worst && worst.ratio != null) {
-    console.log(`${zone.padEnd(11)} worst ${worst.ratio.toFixed(2)}:1 (need ${worst.need}) ${worst.size}px ${worst.sel} "${worst.text}"`);
+    console.log(`${zone.padEnd(11)} worst ${worst.ratio.toFixed(2)}:1 (need ${worst.need}) ${worst.size}px ${worst.sel} "${worst.text}" fg ${hex(worst.fg)} bg ${hex(worst.bg)}`);
   }
 }
 
 const uniq = [...new Map(fail.map((f) => [`${f.zone}|${f.sel}|${f.text}`, f])).values()].sort((a, b) => a.ratio - b.ratio);
 console.log(`\n${uniq.length} below AA over the field, ${THEME} ${WIDTH}px (union of ${FRAMES} frames):`);
-uniq.slice(0, 24).forEach((f) => console.log(`  ${f.ratio.toFixed(2)}:1 ${f.zone.padEnd(11)} ${f.sel} (${f.size}px/${f.weight}) "${f.text}"`));
+uniq.slice(0, 24).forEach((f) => console.log(`  ${f.ratio.toFixed(2)}:1 ${f.zone.padEnd(11)} ${f.sel} (${f.size}px/${f.weight}) "${f.text}" fg ${hex(f.fg)} bg ${hex(f.bg)}`));
 await browser.close();
 process.exit(uniq.length ? 1 : 0);
