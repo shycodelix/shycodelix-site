@@ -112,16 +112,29 @@ if (OPEN_DETAILS) {
 
 // The sweep samples static viewport states, not the reader's navigation motion.
 // Set the native scroll position directly so Lenis' animation clock cannot leave
-// the audit between positions while the contrast collector is waiting.
+// the audit between positions while the contrast collector is waiting. The
+// reader's clock can still put the page back on the frame after the assignment,
+// and a single try lost that race on a loaded runner — `waitForFunction` then
+// timed out on a position the page never held, naming no position at all. The
+// position is set again until it holds, and the step says which one it lost.
 const scrollToAudit = async (requested) => {
-  const target = await page.evaluate((top) => {
-    const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-    const destination = Math.max(0, Math.min(max, top));
-    window.scrollTo({ top: destination, left: 0, behavior: "instant" });
-    return destination;
-  }, requested);
-  await page.waitForFunction((top) => Math.abs(window.scrollY - top) < 2, target, { timeout: 5000 });
-  await page.evaluate(() => new Promise(requestAnimationFrame));
+  let target = requested;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    target = await page.evaluate((top) => {
+      const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+      const destination = Math.max(0, Math.min(max, top));
+      window.scrollTo({ top: destination, left: 0, behavior: "instant" });
+      return destination;
+    }, requested);
+    const held = await page
+      .waitForFunction((top) => Math.abs(window.scrollY - top) < 2, target, { timeout: 1200 })
+      .then(() => true)
+      .catch(() => false);
+    if (!held) continue;
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    return;
+  }
+  throw new Error(`contrast-audit: the page would not hold the scroll position ${target}px.`);
 };
 const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
 const pageStep = Math.max(240, Math.floor(HEIGHT * 0.8));

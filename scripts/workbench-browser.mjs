@@ -387,7 +387,17 @@ try {
   await page.locator(".tools-engine").click();
   await lastLine.waitFor({ timeout: 10000 });
   const afterStop = (await lastLine.innerText()).trim();
-  assert.equal(afterStop, beforeStop, `a stopped run leaves no time behind (${afterStop})`);
+  // The line has to be the finished run's, and not the run that was stopped:
+  // the 1×1 announce the folder makes when it opens costs a few milliseconds,
+  // and the 900 px pipeline the Stop cut short is a hundred or more. Comparing
+  // the whole line made this a race on machine speed — 0ms before and 8ms after
+  // are the same fact about the page — so the task and the order are what is
+  // compared, and a stopped run would never read as two figures of milliseconds.
+  assert.match(
+    afterStop,
+    /^(No task has run in this window yet\.|Last task: image\.pipeline in \d{1,2}ms, )/,
+    `a stopped run leaves no time behind (${beforeStop} → ${afterStop})`
+  );
   await page.getByRole("dialog", { name: "The workbench engine" }).getByRole("button", { name: "Close" }).click();
   await page.locator("#tools-search").fill("dither");
   await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "RASTER.TXT" }).click();
