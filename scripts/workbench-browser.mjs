@@ -344,10 +344,40 @@ try {
         }, "image/png");
       });
     }, side);
-    const stop = page.locator('.win[data-win="tools"]').getByRole("button", { name: "Stop", exact: true });
-    const seen = await stop.waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+    // Waiting for the button is a race this harness cannot win: a picture of
+    // 2 000 px finishes in a few milliseconds, and Playwright's locator polls
+    // on its own interval, so the run was over before the click landed at every
+    // size. The click is dispatched from a mutation observer in the page
+    // instead, in the same task that renders the button.
+    const seen = await page.evaluate(() => new Promise((resolve) => {
+      const root = document.querySelector('.win[data-win="tools"]');
+      if (!root) {
+        resolve(false);
+        return;
+      }
+      const press = () => {
+        const button = [...root.querySelectorAll("button")].find((entry) => entry.textContent.trim() === "Stop");
+        if (!button) return false;
+        button.click();
+        return true;
+      };
+      if (press()) {
+        resolve(true);
+        return;
+      }
+      const observer = new MutationObserver(() => {
+        if (press()) {
+          observer.disconnect();
+          resolve(true);
+        }
+      });
+      observer.observe(root, { childList: true, subtree: true, characterData: true });
+      setTimeout(() => {
+        observer.disconnect();
+        resolve(false);
+      }, 5000);
+    }));
     if (seen) {
-      await stop.click();
       await page.getByText("The workbench stopped this run.").waitFor({ timeout: 15000 });
       stopped = true;
       break;
