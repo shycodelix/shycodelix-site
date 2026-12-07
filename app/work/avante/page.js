@@ -1,13 +1,20 @@
 import CaseStudy from "../CaseStudy";
+import { caseStudies } from "../case-studies";
 
 const title = "Avante, twice";
 const description =
   "Avante Esports: founded in Cebu in 2020, absorbed into The Lootbox Agency in 2022, rebooted in August 2026 as a Filipino esports media and production outfit.";
 const path = "/work/avante";
 
+// The disciplines the story itself says it covers, not a second list typed
+// beside it: a page that names a discipline the study dropped is a description
+// of a different project.
+const keywords = caseStudies.avante?.disciplines || [];
+
 export const metadata = {
   title,
   description,
+  keywords,
   alternates: { canonical: path },
   openGraph: {
     title: `${title} — case study`,

@@ -2974,6 +2974,18 @@ html.has-cursor .px-cursor { display: none !important; }
 .studio-meta { margin: 0; font-size: 0.66rem; color: #8593aa; }
 .studio-import { position: relative; overflow: hidden; cursor: pointer; }
 .studio-import input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+/* The studio is the one surface with a list on the left and sliders on the
+   right, so the path between them is a keyboard path: tabbing from an entity
+   into its transform has to show where the focus went, at the same accent the
+   selected row is drawn with. The import button is a file input made invisible,
+   so its ring goes on the label that can be seen. */
+.studio-list li button:focus-visible,
+.studio-field input[type="range"]:focus-visible,
+.studio-inspect select:focus-visible {
+  outline: 2px solid #7cf0c0;
+  outline-offset: 2px;
+}
+.studio-import:focus-within { outline: 2px solid #7cf0c0; outline-offset: 2px; }
 .studio-json summary { cursor: pointer; font-size: 0.66rem; color: #8593aa; }
 .studio-json pre {
   margin: 0.3rem 0 0; max-height: 9rem; overflow: auto; padding: 0.4rem;

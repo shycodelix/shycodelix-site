@@ -47,6 +47,12 @@ jobs:
       # toolchain: the pair is a pair, the exports are all there, and the crate
       # has not moved since the module was built.
       - run: npm run check:wasm
+      # `check:wasm` reads the workbench's module. This reads the engine's: it
+      # holds the module's float block to the SDK's `STATE` table and drives the
+      # typed module headless in Node, so a Rust change that outran the runtime
+      # fails here rather than as a blank canvas. It was in `npm run verify` and
+      # not in CI, which is the only place it can ship unchecked.
+      - run: npm run check:avante
       # The free-model rotation's contract, on its own and before the build: a
       # hop that stalls, a cooldown that leaks or a body that skips validation is
       # cheaper to name here than to find in a browser suite.
