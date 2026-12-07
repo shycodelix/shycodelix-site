@@ -299,9 +299,12 @@ try {
   // A stopped run costs nothing: the project's balance sheet is the engine
   // panel's "Last task", which is the last run that *finished*, so a run a
   // visitor stops has to leave the line exactly where the finished one put it.
-  // The picture is drawn into the page at 2 000 px, then 4 000, because the
-  // stop has to land while the run is still going: a run that finished first
-  // is a miss rather than a stop, and the panel would then name it honestly.
+  // The picture is drawn into the page at 2 000 px, then 4 000, then 6 000,
+  // because the stop has to land while the run is still going: a run that
+  // finished first is a miss rather than a stop, and the panel would then name
+  // it honestly. A faster runner finishes a 4 000 px dither inside the gap
+  // between the Stop button rendering and the click landing, so the ladder
+  // keeps climbing rather than asserting on a race.
   const lastLine = page.locator(".tools-engine-panel").getByText(/^Last task:|^No task has run/);
   // The badge lives in the folder, not inside a tool panel: Tools.js renders the
   // list view or the tool panel, never both, so the balance sheet is read from
@@ -315,7 +318,7 @@ try {
   await page.locator('.win[data-win="tools"] .tools-list button', { hasText: "RASTER.TXT" }).click();
   await page.locator("#wb-compare").waitFor({ timeout: 10000 });
   let stopped = false;
-  for (const side of [2000, 4000]) {
+  for (const side of [2000, 4000, 6000]) {
     await page.evaluate((size) => {
       // The file is built in the page: a picture this large is what keeps the
       // run alive long enough to be stopped, and the tool takes it exactly as
