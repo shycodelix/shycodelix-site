@@ -3,9 +3,9 @@
   "revision": "696c7f0a6019f36bf324933867cea9c7e10d8c0a",
   "artifact": {
     "path": "public/avante/avante_engine.wasm",
-    "sha256": "9dab1bee16ce684c718c1342cbc6da932aecc78fb3f7dc785c796747531eae07",
-    "bytes": 63350,
+    "sha256": "048c66bfc5a0f40d6a34f4f32358c7c74e7435f1192cda575887b2f5b884ff06",
+    "bytes": 72470,
     "origin": "site-fork",
-    "sources": "f17673b38e71f9e1"
+    "sources": "f379979e1acd3d36"
   }
 }
