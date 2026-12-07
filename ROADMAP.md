@@ -6,13 +6,16 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The field's look on a dark phone.** The veil (see below) makes the copy's
-   ground arithmetic — at worst 7.2:1 — but whether 90% paper over the field
-   still reads as a field, rather than as flat paper, is a judgement about a
-   screen no check makes. It is one token, `--rd-field-alpha` and the 90% in
-   `app/ReaderField.css`, if a browser says it went too quiet. Nothing in this
-   repository can look at a phone's screen and decide it, which is why it stays
-   here rather than in a script.
+1. **The bands' 10% of field in the sweep.** The field on a dark phone was
+   decided by looking at it (see below): 90% paper still reads as a field, so the
+   veil stays. What that look also named is a gap in the measuring, not in the
+   sheet: `scripts/zone-text-contrast.mjs` scores only text with no panel between
+   it and the field, and the CSS sweep measures text inside a band against the
+   band's 90% as if the field were not lifting it. The muted copy that lives
+   inside the bands — a card's eyebrow, its chip row, the "7 stories" count —
+   therefore has no check that composites the remaining 10%. The fix is one
+   composite in that script (the band's paper at 90% over the sampled cell), and
+   the check that proves it is the same script's own exit code.
 2. **"Last task" after a stop, as a browser check.** The line is only written
    by `finish(entry, null, result)`, so a cancelled run cannot appear in it —
    but proving that from a page needs a run long enough for the Stop button to
@@ -23,6 +26,19 @@ that proves it. Nothing here adds a runtime npm dependency.
    caps the sheet, and a slow JS path is the fallback rather than the test.
 
 ## Done in the passes this file records
+
+- **The field on a dark phone, decided by looking at it.** Read in a browser at
+  393×852 on the dark surface: the bands do not read as flat paper — the warm
+  orange-to-brown bloom, its grid hairlines and its diagonal streaks are visible
+  through the heading, the search row, the filter pills and the card copy, and
+  turning the field off flattens those same bands to a dark brown with only faint
+  rules, which is what confirms the field is coming through them. So
+  `--rd-field-alpha` and the 90% in `app/ReaderField.css` stay as they are. The
+  cost the look named is legibility, not the veil: the muted labels over the
+  brightest part of the bloom — the hero's "Usually replies within a day", the
+  card eyebrows and the chip rows — are the washed-out ones, and every one of
+  them sits inside a band, which is exactly where the zone sweep stops
+  compositing. That is the item left open above.
 
 - Two slots run at once, proven: `scripts/workbench-browser.mjs` starts a floyd
   dither on the folder's 900 px sheet, opens the badge while the stage is
