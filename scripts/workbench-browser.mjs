@@ -365,7 +365,7 @@ try {
         clearInterval(timer);
         resolve(false);
       }, 30000);
-    }), { dither, size: 1600 }));
+    }), { dither, size: 1600 });
     if (clicked) {
       await page.getByText("The workbench stopped this run.").waitFor({ timeout: 15000 });
       stopped = true;
