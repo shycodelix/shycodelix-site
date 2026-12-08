@@ -1427,6 +1427,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     if (!row) return;
     if (row.role === "character" && entry.gltf?.scene && entry.gltf.animations?.length) {
       characterRigs.push(entry);
+      // Mini bodies first: a quarter of the weight and a real walk cycle, so a
+      // street dressed from them costs less and moves better than the toons.
+      characterRigs.sort(
+        (a, b) => Number(b.row.id.includes("mini")) - Number(a.row.id.includes("mini")),
+      );
       if (!avatarMixer) mountAvatar(entry);
       // Every new body is a new silhouette the crowd can wear, so the street is
       // re-dressed as bodies arrive rather than once at the end.

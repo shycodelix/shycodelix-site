@@ -13,7 +13,8 @@
       "license": "CC0-1.0",
       "attribution": "RobotExpressive © Tomás Laulhé, CC0; modifications by Don McCurdy, CC0 — no attribution required, credited here anyway.",
       "source": "https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive",
-      "file": "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb"
+      "file": "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb",
+      "priority": "lazy"
     },
     {
       "id": "character-hero",
@@ -25,7 +26,8 @@
       "license": "CC0-1.0",
       "attribution": "Free Blocky Characters © Vuena, dedicated to the public domain (CC0 1.0) — no attribution required, credited here anyway.",
       "source": "https://github.com/Vuena/free-low-poly-characters-cc0",
-      "file": "https://raw.githubusercontent.com/Vuena/free-low-poly-characters-cc0/main/GLB/blocky_01_hero.glb"
+      "file": "https://raw.githubusercontent.com/Vuena/free-low-poly-characters-cc0/main/GLB/blocky_01_hero.glb",
+      "priority": "lazy"
     },
     {
       "id": "vehicle-toy-car",
@@ -37,7 +39,8 @@
       "license": "CC0-1.0",
       "attribution": "© 2020 Guido Odendahl (initial car model) and Eric Chadwick (extensions, scene composition), released CC0.",
       "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar",
-      "file": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb"
+      "file": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb",
+      "priority": "lazy"
     },
     {
       "id": "vehicle-city-car",
@@ -49,7 +52,8 @@
       "license": "CC0-1.0",
       "attribution": "Original model © Innerscene, released CC0 — no attribution required (credited here anyway).",
       "source": "https://www.innerscene.com/tools/library/3d-parts/low-poly-city-car-6f062e21",
-      "file": "https://www.innerscene.com/api/library/low-poly-city-car-6f062e21/download"
+      "file": "https://www.innerscene.com/api/library/low-poly-city-car-6f062e21/download",
+      "priority": "lazy"
     },
     {
       "id": "character-runner-male",
@@ -61,7 +65,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-runner-casual-male.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-runner-casual-male.glb",
+      "priority": "lazy"
     },
     {
       "id": "character-runner-female",
@@ -73,7 +78,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-runner-casual-female.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-runner-casual-female.glb",
+      "priority": "lazy"
     },
     {
       "id": "character-worker-male",
@@ -85,7 +91,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-u-worker-male.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-u-worker-male.glb",
+      "priority": "lazy"
     },
     {
       "id": "character-casual-male",
@@ -97,7 +104,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-u-casual-male.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-u-casual-male.glb",
+      "priority": "lazy"
     },
     {
       "id": "character-cowboy-male",
@@ -109,7 +117,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-u-cowboy-male.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-u-cowboy-male.glb",
+      "priority": "lazy"
     },
     {
       "id": "vehicle-sedan",
@@ -121,7 +130,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/vehicles/k-car-sedan.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/vehicles/k-car-sedan.glb",
+      "priority": "lazy"
     },
     {
       "id": "vehicle-ambulance",
@@ -133,7 +143,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/vehicles/k-car-ambulance.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/vehicles/k-car-ambulance.glb",
+      "priority": "lazy"
     },
     {
       "id": "vehicle-box",
@@ -145,7 +156,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/vehicles/k-car-box.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/vehicles/k-car-box.glb",
+      "priority": "lazy"
     },
     {
       "id": "town-commercial-a",
@@ -157,7 +169,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-a.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-a.glb",
+      "priority": "lazy"
     },
     {
       "id": "town-commercial-c",
@@ -169,7 +182,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-c.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-c.glb",
+      "priority": "lazy"
     },
     {
       "id": "town-commercial-f",
@@ -181,7 +195,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-f.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-f.glb",
+      "priority": "lazy"
     },
     {
       "id": "town-skyscraper-a",
@@ -193,7 +208,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-skyscraper-a.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-skyscraper-a.glb",
+      "priority": "lazy"
     },
     {
       "id": "town-skyscraper-c",
@@ -205,7 +221,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-skyscraper-c.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-commercial-building-skyscraper-c.glb",
+      "priority": "lazy"
     },
     {
       "id": "town-suburban-a",
@@ -217,7 +234,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-suburban-building-type-a.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-suburban-building-type-a.glb",
+      "priority": "lazy"
     },
     {
       "id": "town-suburban-d",
@@ -229,7 +247,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-suburban-building-type-d.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-suburban-building-type-d.glb",
+      "priority": "lazy"
     },
     {
       "id": "town-suburban-f",
@@ -241,7 +260,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-suburban-building-type-f.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/town/k-city-suburban-building-type-f.glb",
+      "priority": "lazy"
     },
     {
       "id": "prop-desk",
@@ -253,7 +273,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-desk.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-desk.glb",
+      "priority": "lazy"
     },
     {
       "id": "prop-chair",
@@ -265,7 +286,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-chairmoderncushion.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-chairmoderncushion.glb",
+      "priority": "lazy"
     },
     {
       "id": "prop-bookcase",
@@ -277,7 +299,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-bookcaseopen.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-bookcaseopen.glb",
+      "priority": "lazy"
     },
     {
       "id": "prop-lamp",
@@ -289,7 +312,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-lamproundfloor.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-lamproundfloor.glb",
+      "priority": "lazy"
     },
     {
       "id": "prop-screen",
@@ -301,7 +325,8 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-computerscreen.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-computerscreen.glb",
+      "priority": "lazy"
     },
     {
       "id": "prop-bench",
@@ -313,7 +338,164 @@
       "license": "CC0-1.0",
       "attribution": "Kenney / Quaternius CC0 assets, mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library",
-      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-benchcushion.glb"
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/props/k-furniture-benchcushion.glb",
+      "priority": "lazy"
+    },
+    {
+      "id": "character-mini-male-a",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-male-a.glb",
+      "minBytes": 222224,
+      "animated": true,
+      "skinned": true,
+      "priority": "eager",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-male-a.glb"
+    },
+    {
+      "id": "character-mini-male-b",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-male-b.glb",
+      "minBytes": 222599,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-male-b.glb"
+    },
+    {
+      "id": "character-mini-male-c",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-male-c.glb",
+      "minBytes": 236794,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-male-c.glb"
+    },
+    {
+      "id": "character-mini-male-d",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-male-d.glb",
+      "minBytes": 220666,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-male-d.glb"
+    },
+    {
+      "id": "character-mini-male-e",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-male-e.glb",
+      "minBytes": 218434,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-male-e.glb"
+    },
+    {
+      "id": "character-mini-male-f",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-male-f.glb",
+      "minBytes": 224449,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-male-f.glb"
+    },
+    {
+      "id": "character-mini-female-a",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-female-a.glb",
+      "minBytes": 246103,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-female-a.glb"
+    },
+    {
+      "id": "character-mini-female-b",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-female-b.glb",
+      "minBytes": 226926,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-female-b.glb"
+    },
+    {
+      "id": "character-mini-female-c",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-female-c.glb",
+      "minBytes": 226836,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-female-c.glb"
+    },
+    {
+      "id": "character-mini-female-d",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-female-d.glb",
+      "minBytes": 232884,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-female-d.glb"
+    },
+    {
+      "id": "character-mini-female-e",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-female-e.glb",
+      "minBytes": 223211,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-female-e.glb"
+    },
+    {
+      "id": "character-mini-female-f",
+      "role": "character",
+      "path": "/assets/open-world/characters/k-mini-characters-character-female-f.glb",
+      "minBytes": 233539,
+      "animated": true,
+      "skinned": true,
+      "priority": "lazy",
+      "license": "CC0-1.0",
+      "attribution": "Kenney mini characters (CC0), mirrored by Touhid-HZ/shooter-asset-library — no attribution required, credited here anyway.",
+      "source": "https://github.com/Touhid-HZ/shooter-asset-library",
+      "file": "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/k-mini-characters-character-female-f.glb"
     }
   ]
 }

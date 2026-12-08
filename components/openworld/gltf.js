@@ -67,24 +67,39 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, on
   // pending forever, so the avatar, the coupe and the rigged crowd all silently
   // stayed at their fallbacks while the network tab showed every file loading.
   // Each row now has its own deadline, and what arrived is applied.
-  const settled = await Promise.allSettled(
-    rows.map(async (row) => {
-      if (!row?.path) return null
-      const gltf = await withDeadline(loader.loadAsync(row.path), LOAD_DEADLINE_MS)
-      if (!gltf) return null
-      const entry = { row, gltf }
-      // Hand the row over the moment it parses. Waiting for the whole manifest
-      // is what made the first person take half a minute to appear.
-      if (typeof onModel === "function") {
-        try {
-          onModel(entry)
-        } catch {
-          // One row that the scene cannot use must not stop the others.
-        }
+  const loadRow = async (row) => {
+    if (!row?.path) return null
+    const gltf = await withDeadline(loader.loadAsync(row.path), LOAD_DEADLINE_MS)
+    if (!gltf) return null
+    const entry = { row, gltf }
+    // Hand the row over the moment it parses. Waiting for the whole manifest
+    // is what made the first person take half a minute to appear.
+    if (typeof onModel === "function") {
+      try {
+        onModel(entry)
+      } catch {
+        // One row that the scene cannot use must not stop the others.
       }
-      return entry
-    }),
-  )
+    }
+    return entry
+  }
+
+  // Two lanes. `eager` is the critical path — one small body plus whatever the
+  // avatar needs — and everything else waits for idle time, so a 5 MB car can no
+  // longer compete with the first person for the pipe.
+  const eager = rows.filter((row) => row?.priority === "eager")
+  const lazy = rows.filter((row) => row?.priority !== "eager")
+  const settled = await Promise.allSettled((eager.length ? eager : rows.slice(0, 1)).map(loadRow))
+
+  if (lazy.length) {
+    const start = () => {
+      // Fire and forget: these rows call `onModel` themselves as they land.
+      void Promise.allSettled(lazy.map(loadRow))
+    }
+    if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 2000 })
+    else setTimeout(start, 50)
+  }
+
   return settled
     .map((entry) => (entry.status === "fulfilled" ? entry.value : null))
     .filter(Boolean)
