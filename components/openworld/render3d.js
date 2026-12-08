@@ -762,19 +762,110 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   rug.receiveShadow = true;
   scene.add(rug);
 
-  /* ---------- baseboards, window and the view out of it ---------- */
+  /* ---------- the architectural shell ----------
+     The room is a grid of one-metre cells and its walls are the only geometry a
+     visitor ever sees the inside of, so the shell is generated from the map
+     rather than hand-placed: every interior wall face gets a baseboard run, a
+     crown mould above it and an LED cove tucked under the crown. Deriving the
+     runs from the map is what makes a doorway a gap in the trim instead of
+     something somebody has to remember to shorten.
+
+     `faces` is that derivation: one entry per wall face a person can look at.
+     A face is one metre long by construction (a cell is a metre), which is why
+     the trim can be one instanced box per face rather than a merge pass. */
   const baseGeo = new THREE.BoxGeometry(1, 1, 1);
-  for (const [sx, sz, px, pz] of [
-    [width - 2.2, 0.12, width / 2, 1.06],
-    [0.12, 5.9, 1.06, 4.05],
-    [0.12, 5.9, width - 1.06, 4.05],
-  ]) {
-    const trim = new THREE.Mesh(baseGeo, frameMat);
-    trim.scale.set(sx, 0.11, sz);
-    trim.position.set(px, 0.055, pz);
-    trim.castShadow = true;
-    scene.add(trim);
+  const SHELL_DEPTH = 7; // the interior floor is seven cells deep
+  const isSolidCell = (x, z) => {
+    const cell = (map[z] || "")[x];
+    return Boolean(cell) && cell !== "0";
+  };
+  const faces = [];
+  for (let z = 0; z < SHELL_DEPTH; z += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (isSolidCell(x, z)) continue;
+      for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        if (isSolidCell(x + dx, z + dz)) faces.push({ x, z, dx, dz });
+      }
+    }
   }
+
+  // One instanced pass per trim profile. `thickness` is how far the profile
+  // stands proud of the plaster, and every profile is inset by `SKIN` so no two
+  // coplanar faces ever share a depth — that is the whole anti-z-fight rule.
+  const SKIN = 0.004;
+  const shellPass = (material, { height, lift, thickness, castShadow = true }) => {
+    const geometry = new THREE.BoxGeometry(1, height, thickness);
+    const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, faces.length));
+    mesh.count = faces.length;
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    faces.forEach((face, index) => {
+      const alongX = face.dx === 0;
+      dummy.position.set(
+        face.x + 0.5 + face.dx * (0.5 - thickness / 2 - SKIN),
+        lift + height / 2,
+        face.z + 0.5 + face.dz * (0.5 - thickness / 2 - SKIN),
+      );
+      dummy.rotation.set(0, alongX ? 0 : Math.PI / 2, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    scene.add(mesh);
+    return mesh;
+  };
+
+  const trimMaterial = frameMat;
+  shellPass(trimMaterial, { height: 0.11, lift: 0, thickness: 0.03 });
+  shellPass(trimMaterial, { height: 0.085, lift: WALL_HEIGHT - 0.085, thickness: 0.032 });
+  // The cove is the light source the ceiling panels are pretending to be: a
+  // warm emissive bead sitting in the shadow of the crown, which is what makes
+  // a flat ceiling read as a lit architectural cove rather than a lid.
+  shellPass(new THREE.MeshBasicMaterial({ color: 0xffd9a8 }), {
+    height: 0.022,
+    lift: WALL_HEIGHT - 0.13,
+    thickness: 0.014,
+    castShadow: false,
+  });
+
+  // Inside corner pillars: 0.22 m square, full height, at the four corners of
+  // the interior. They are what gives the shell a thickness to read against at
+  // the corners, where two trim runs would otherwise meet in a mitre nobody can
+  // model on a 1 m grid.
+  const PILLAR = 0.22;
+  for (const [px, pz] of [[1, 1], [width - 2, 1], [1, SHELL_DEPTH - 1], [width - 2, SHELL_DEPTH - 1]]) {
+    const pillar = new THREE.Mesh(baseGeo, interiorWall);
+    pillar.scale.set(PILLAR, WALL_HEIGHT, PILLAR);
+    pillar.position.set(px, WALL_HEIGHT / 2, pz);
+    pillar.castShadow = true;
+    pillar.receiveShadow = true;
+    scene.add(pillar);
+  }
+
+  // The doorway into the town, cased: a header at 2.15 m and two 0.22 m jambs
+  // give the opening a reveal, so stepping out is a threshold in a wall rather
+  // than a gap where the geometry stopped.
+  const DOOR_LOW = 2.15;
+  const doorwayHeader = new THREE.Mesh(baseGeo, frameMat);
+  doorwayHeader.scale.set(4, WALL_HEIGHT - DOOR_LOW, 0.3);
+  doorwayHeader.position.set(6, DOOR_LOW + (WALL_HEIGHT - DOOR_LOW) / 2, 7.4);
+  doorwayHeader.castShadow = true;
+  scene.add(doorwayHeader);
+  for (const jambX of [4.11, 7.89]) {
+    const jamb = new THREE.Mesh(baseGeo, interiorWall);
+    jamb.scale.set(0.22, DOOR_LOW, 0.34);
+    jamb.position.set(jambX, DOOR_LOW / 2, 7.38);
+    jamb.castShadow = true;
+    jamb.receiveShadow = true;
+    scene.add(jamb);
+  }
+  const threshold = new THREE.Mesh(baseGeo, brassMat);
+  threshold.scale.set(3.6, 0.02, 0.34);
+  threshold.position.set(6, 0.011, 7.38);
+  threshold.receiveShadow = true;
+  scene.add(threshold);
 
   // The north wall is glass across two cells. Mullions give it a scale, and the
   // skyline behind it gives the room somewhere to look: a window onto fog is a
