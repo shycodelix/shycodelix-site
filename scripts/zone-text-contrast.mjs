@@ -109,14 +109,19 @@ const readField = () =>
 const collect = () =>
   page.evaluate(() => {
     const root = document.querySelector(".page.rd main");
-    const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
-    // The reading bands, and a colour normaliser for the band composite: a
-    // computed colour can arrive as `color(srgb …)` with 0–1 channels, and a
+    // The reading bands, and a colour normaliser for every paint the walk meets:
+    // a computed colour can arrive as `color(srgb …)` with 0–1 channels, and a
     // `fillStyle` round-trip echoes that string back unchanged — its digits
     // then read as 0–255 and the 90%-white veil composites to near-black.
     // Filling one pixel and reading it back is the normaliser that cannot
     // lie: every syntax the page can use comes back as sRGB bytes over 255,
     // and a value the browser cannot parse leaves the sentinel.
+    // The same normaliser decides what counts as painted, and this is the part
+    // a digit-grab gets backwards: an OPAQUE colour computes as `rgb(r, g, b)` —
+    // three numbers, no alpha — and reading "no fourth number" as "clear" walked
+    // straight past the solid orange band and the CTA's own pill, then measured
+    // their copy against the raw field cell at 1.3:1. The alpha comes out of the
+    // readback, where an opaque paint is alpha 1.
     const BANDS = ".rd-sec, .rd-statement, .rd-capabilities, .rd-contact, .rd-foot";
     const ctx = document.createElement("canvas").getContext("2d");
     const parse = (c) => {
@@ -129,10 +134,6 @@ const collect = () =>
       return [r, g, b, a / 255];
     };
     const out = [];
-    const isClear = (c) => {
-      const n = nums(c);
-      return n.length < 4 ? true : n[3] < 0.04;
-    };
     for (const el of root.querySelectorAll("h1, h2, h3, h4, p, li, dt, dd, a, b, strong, em, code, span, summary")) {
       const own = Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(" ").trim();
       if (!own) continue;
@@ -157,16 +158,17 @@ const collect = () =>
       let band = null;
       for (let n = el; n && n !== root.parentElement; n = n.parentElement) {
         const st = getComputedStyle(n);
-        if (st.backgroundImage !== "none" || !isClear(st.backgroundColor)) {
-          if (n.matches(BANDS)) {
-            const c = parse(st.backgroundColor);
-            band = c.length >= 4 ? c : [...c.slice(0, 3), 1];
-            break;
-          }
-          // cards paint their fill with a gradient as often as a colour
-          clear = false;
+        const c = parse(st.backgroundColor);
+        // A colour the normaliser could not read paints nothing this sweep can
+        // score, and a fully transparent one is the same: neither is a backdrop.
+        if (st.backgroundImage === "none" && !(c.length >= 4 && c[3] > 0.04)) continue;
+        if (n.matches(BANDS) && c.length >= 4) {
+          band = c;
           break;
         }
+        // cards paint their fill with a gradient as often as a colour
+        clear = false;
+        break;
       }
       if (!clear) continue;
       let op = 1;
@@ -175,8 +177,8 @@ const collect = () =>
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) continue;
       if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
-      const fg = nums(cs.color).slice(0, 3);
-      if (fg.length < 4 - 1) continue;
+      const fg = parse(cs.color).slice(0, 3);
+      if (fg.length < 3) continue;
       out.push({
         sel: el.tagName.toLowerCase() + (el.className ? "." + String(el.className).trim().split(/\s+/)[0] : ""),
         text: own.replace(/\s+/g, " ").slice(0, 24),

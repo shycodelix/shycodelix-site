@@ -1323,6 +1323,20 @@
   text-shadow: 0 1px 2px var(--rd-halo-soft);
 }
 
+/* The byline is the one muted line that sits straight on the field on the dark
+   surface: the hero's own band is transparent there on purpose, and the bloom's
+   brightest cell read this dusk ink at 3.1:1. A lighter ink would shout, and a
+   band under the whole hero would close the first screen off from the field it
+   exists to show, so the line carries a plate of its own — 88% of the reader's
+   background, which holds 4.5:1 against the dusk ink even over the brightest
+   cell the canvas paints. The light surface keeps its own band above this. */
+.page.rd[data-rd-theme="dark"] .rd-hero-copy .rh-by {
+  background: color-mix(in oklab, var(--rd-reader-bg, #171716) 88%, transparent);
+  padding: 0.3em 0.75em;
+  border-radius: 999px;
+  width: fit-content;
+}
+
 /* The contact band is dark on every reading surface, so its ink keeps a dark
    edge even when the rest of the page has flipped to white. */
 .page.rd .rd-contact-lead,

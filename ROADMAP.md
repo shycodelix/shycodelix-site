@@ -6,24 +6,7 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The Stop button in the run's first frame.** The button is painted a frame
-   after the run starts, which is why the stop ladder climbs three dithers;
-   `components/ToolRaster.js` painting the button in the same state commit
-   that sets `aria-busy` shrinks the ladder to one rung.
-2. **The hero's sticky band under the sweeps.** The hero's own band (58% on
-   light, transparent on dark) is excluded from both sweeps today; the zone
-   script's band composite can cover it the way it now covers the reading
-   bands.
-3. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
-   verified here; until it does, `engine.lock.json` and both consumers
-   stay where they are.
-4. **Three colour parsers that must not drift.** The pixel-readback
-   normaliser lives in three page functions that serialisation keeps apart —
-   the audit's collector, its hover probe and the zone script's band read.
-   Nothing shares them, so the check that dies when one drifts is the light
-   sweep: `color(srgb …)` only enters the computed backgrounds where the veil
-   is painted, and the light surface is where a mis-scaled channel shows.
-5. **Room props with weight.** The room's props are drawn at fixed map
+1. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
    mug is a per-prop body plus a same-flight projection rather than a new
@@ -31,24 +14,59 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-6. **A chrome wordmark that can be measured.** The district card's label is
-   where a metallic title belongs, but a `background-clip: text` gradient is
-   invisible to both contrast sweeps (`scripts/contrast-audit.mjs` and
-   `scripts/zone-text-contrast.mjs` read `color`, and the text fill is
-   transparent), so it can be added on a decorative canvas plate or not at all
-   — `app/creator-room.css` plus a `components/openworld/ChromePlate.js`
-   drawing the same label in 2D with an anisotropic gradient, `aria-hidden`,
-   and the readable label kept beside it.
-7. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+2. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
    `components/openworld/render3d.js`, and it needs the prefab graph
    (`packages/avante-engine/src/prefabs.js`) to place it beside the penthouse
    driveway before the trigger has anything to point at.
+3. **A Chrome wordmark, decided against.** The district card's label is where
+   a metallic title would belong, but a `background-clip: text` gradient is
+   invisible to both contrast sweeps and the readable label would have to stay
+   beside it as a second truth for the same word. The call, made here: not at
+   all. The label stays text.
 
 ## Done in the passes this file records
 
+- **The zone sweep was blind to opaque paint, and three of its failures were
+  its own.** The walk read a computed `rgb(r, g, b)` — three numbers, no
+  alpha — as "clear", so it walked straight past the solid orange
+  `.rd-capabilities` band and the CTA's own pill and then measured their copy
+  against the raw bloom cell: 1.34:1 on a heading that sits on opaque orange
+  at 5.6:1. `scripts/zone-text-contrast.mjs` reads every paint through the
+  one-pixel fill-and-readback now, so the alpha comes out of the pixels
+  (opaque is 1), a painted band or panel is seen, and the foreground is read
+  through the same normaliser. The one failure left on the dark surface was
+  real: the hero's muted byline.
+- **The byline carries its own plate.** "Usually replies within a day ·
+  Philippine time" sat straight on the field on the dark surface — the hero's
+  band is transparent there on purpose — and the brightest cell read it at
+  3.1:1. `app/ReaderReference.css` gives that one line a pill of its own at
+  88% of the reader's background, which holds 4.5:1 against the dusk ink even
+  over the brightest cell, and the hero keeps its field around it. The band
+  under the whole hero stays transparent on dark: closing the first screen
+  off from the field it exists to show was the wrong way to save one line.
+- **The stop ladder opens on the heaviest dither.** The Stop button was
+  already painted in the same commit that sets `aria-busy` (the state updates
+  batch), so the ladder's three rungs were the poll's tick racing the run's
+  own length — a none-dither on the 900 px cap is a window of a millisecond.
+  `scripts/workbench-browser.mjs` starts on floyd, where the run outlasts the
+  tick, and keeps the lighter rungs as the fallback.
+- **The three colour parsers are held to one shape by a unit test.** The
+  pixel-readback normaliser still lives in three page functions that
+  serialisation keeps apart, so sharing the code is not available — but
+  `scripts/test-colour-probe.mjs` reads all three sources and fails in under
+  a second when a copy loses its sentinel, its readback, or starts trusting
+  an echoed `fillStyle`. The check that dies when one drifts is no longer a
+  browser job five minutes into the contrast pass.
+- **Consumer pins, verified instead of moved.** The engine tip's own checks
+  are green (`c8877c1`: engine, windows, shallow, the family check and the
+  consumer jobs), so the blocker this file named is gone — and the pin
+  itself is not a hand-edit: `scripts/engine-revision.mjs` (the scheduled
+  build) moves `engine.lock.json` to the newest upstream commit whose own CI
+  passed, and the fork's sources are what the artifact digest proves. The
+  pin moves when the scheduled build takes it, not before this file says so.
 - **The HUD starts clean, and the keys start hidden.** `hudDetail` and `hints`
   are settings in `lib/openworld/settings.js` (`clean` and `false` by default),
   with the two rows that change them in

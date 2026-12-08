@@ -311,7 +311,13 @@ try {
   await page.locator("#wb-compare").waitFor({ timeout: 10000 });
   let stopped = false;
   const climbed = [];
-  for (const dither of ["none", "ordered", "floyd"]) {
+  // Heaviest first: the button is painted in the same commit that sets
+  // `aria-busy`, so the only race left is the poll's tick against the run's own
+  // length — a none-dither on the 900 px cap is a window of a millisecond, and
+  // the ladder spent its first two rungs losing it. Opening on the heaviest
+  // dither gives the poll a run it can actually catch; the lighter rungs stay
+  // as the fallback for a runner where even floyd is too quick.
+  for (const dither of ["floyd", "ordered", "none"]) {
     climbed.push(dither);
     await page.locator("#wb-dither").selectOption(dither);
     // The arguments are passed in, not closed over: a page function is
