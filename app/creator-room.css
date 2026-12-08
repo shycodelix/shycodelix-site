@@ -7,20 +7,22 @@
    ========================================================================== */
 
 .room {
-  --room-bg: #0c0a14;
-  --room-wall: #171226;
-  --room-wall-2: #201935;
-  --room-desk: #2f2440;
-  --room-desk-2: #1b1527;
-  --room-line: rgba(246, 243, 234, 0.16);
-  --room-bone: #f6f3ea;
-  --room-dim: #a79fbe;
+  /* The room's palette is the site's palette. These five roles were violet and
+     orange; they now resolve through app/tokens.css, so the stage, wall, desk,
+     panel and chrome read as the same site as the reader and the desk. What
+     stays its own colour is the art: the poster, the monitor's pixels and the
+     fictional minigame window, which are the product rather than the chrome. */
+  --room-bg: var(--paper);
+  --room-wall: var(--paper-raised);
+  --room-wall-2: var(--paper-sunk);
+  --room-desk: color-mix(in oklab, var(--paper-raised) 68%, var(--n-700));
+  --room-desk-2: var(--paper-sunk);
+  --room-line: var(--line);
+  --room-bone: var(--ink);
+  --room-dim: var(--ink-dim);
   min-height: 100vh;
   overflow-x: clip;
-  background:
-    radial-gradient(90rem 45rem at 50% -10%, rgba(255, 122, 26, 0.14), transparent 60%),
-    radial-gradient(60rem 40rem at 85% 20%, rgba(207, 224, 247, 0.07), transparent 65%),
-    var(--room-bg);
+  background: var(--paper);
   color: var(--room-bone);
   font-family: var(--font-body), system-ui, sans-serif;
 }
@@ -847,19 +849,12 @@
 
 /* Phase 3: turn the monitor into a small broadcast motion-graphics surface and
    give the room its own slow, low-contrast light field. */
+/* The soft orange / blue / violet wash behind the room was the last glow on the
+   site, and it is the reason the room read as a different product. Removed at
+   the source: the stage is the paper colour, and the light comes from the
+   monitor that is actually in the room. */
 .room-atmos {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  background:
-    radial-gradient(34% 54% at 15% 35%, rgba(255, 122, 26, 0.2), transparent 100%),
-    radial-gradient(32% 48% at 84% 29%, rgba(71, 137, 255, 0.17), transparent 100%),
-    radial-gradient(40% 26% at 50% 100%, rgba(191, 84, 255, 0.1), transparent 100%);
-  mix-blend-mode: screen;
-  opacity: 0.72;
-  animation: roomAtmos 18s ease-in-out infinite alternate;
+  display: none;
 }
 
 .lm-scene-stack { z-index: 0; }

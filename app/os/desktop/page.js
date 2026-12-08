@@ -1,8 +1,8 @@
-import Desktop from "../../../components/Desktop";
-import "../../pixel-os.css";
+import DesktopShell from "../../../components/desktop/DesktopShell";
+import "../../desktop.css";
 
 const description =
-  "shycodelix OS: an 8-bit desktop with pixel windows, a working terminal, Minesweeper, Snake, brick breaker and a chiptune player.";
+  "shycodelix OS: a macOS-shaped desktop on the site's own tokens — draggable windows, a dock, spotlight, a terminal, and a tool set that runs locally.";
 
 export const metadata = {
   title: "Desktop",
@@ -14,7 +14,7 @@ export const metadata = {
     url: "/os/desktop",
     siteName: "shycodelix",
     type: "website",
-    images: [{ url: "/og/os-desktop.png", width: 1200, height: 630, alt: "shycodelix OS — the 8-bit desktop" }],
+    images: [{ url: "/og/os-desktop.png", width: 1200, height: 630, alt: "shycodelix OS — the desktop" }],
   },
   twitter: {
     card: "summary_large_image",
@@ -32,7 +32,7 @@ const structuredData = [
     "@type": "WebApplication",
     "@id": "https://shy-jble.freemilk.app/os/desktop#app",
     name: "shycodelix OS",
-    description: "An interactive 8-bit desktop with local tools, games and a terminal.",
+    description: "An interactive desktop with real window management, local tools and a terminal.",
     applicationCategory: "EntertainmentApplication",
     operatingSystem: "Any",
     browserRequirements: "JavaScript enabled",
@@ -90,7 +90,7 @@ export default function OldDesktop() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-      <Desktop />
+      <DesktopShell />
     </>
   );
 }
