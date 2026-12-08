@@ -185,6 +185,26 @@ export function pointOnStreet(path, t = 0.5) {
     : { x: path.lane, z: path.cz * CHUNK_SIZE + along, yaw: path.heading };
 }
 
+/**
+ * The pavement beside a lane, in the same shape `streetPath` returns, so
+ * `pointOnStreet` walks it unchanged. `side` is +1 or -1 and `width` is how far
+ * the kerb sits from the centreline: a walker belongs beside the asphalt, not
+ * on it, and a crowd that reads as generated is the one standing in the road.
+ * The caller still collision-checks the points it takes — a pavement can run
+ * into the same tower the lane avoided.
+ */
+export function sidewalkPath(path, { side = 1, width = 1.7 } = {}) {
+  if (!path) return null;
+  const offset = (Number.isFinite(side) && side < 0 ? -1 : 1) * Math.max(0.6, Number(width) || 1.7);
+  return {
+    ...path,
+    lane: path.lane + offset,
+    /** Marks this as a pavement, so a caller can tell the two apart. */
+    walkway: true,
+    side: offset > 0 ? 1 : -1,
+  };
+}
+
 /** The district a world point is in, and how far out it is — for the HUD. */
 export function districtAt(seed, x, z) {
   const { cx, cz } = chunkAt(x, z);

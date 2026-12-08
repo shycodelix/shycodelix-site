@@ -19,38 +19,96 @@
    app renders — that was the production 502.
 
    This site has no middleware (the export check fails it if one is added), so
-   the lookup has nothing to find. Its guard becomes `false` and the method
-   returns `undefined`, which is exactly what Node returns for a site without
-   middleware. Nothing else in the bundle is touched: the Worker runtime still
-   needs its `require` shim for everything else.
+   the lookup has nothing to find and an empty manifest answers exactly what Node
+   answers for a site without middleware.
 
-   Run after `sites_prepare_next` and before the deploy. The shape is asserted:
-   a silent no-op here is a 502 in production, so zero or several matches is an
-   error rather than a pass.
+   Two passes, so a publish cannot forget either:
+
+   1. `node_modules/next/dist/{,esm/}server/next-server.js` — the source the
+      Worker bundle is built from. `postbuild` runs this after `next build` and
+      before OpenNext bundles, so the bundle is born patched by an ordinary
+      `npm run build`; nobody has to remember a second command.
+   2. `freebuff-sites-build/worker/deploy-entry.js` — the already-bundled worker,
+      for a bundle built before this pass existed.
+
+   Every pass is idempotent, and a target whose shape has changed is an error
+   rather than a silent pass: a quiet no-op here is a 502 in production.
    --------------------------------------------------------------------------- */
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
+const MARK = "opennext-no-middleware-manifest";
 const BUNDLE = "freebuff-sites-build/worker/deploy-entry.js";
-const MARK = "/* no middleware manifest in the Worker */";
-const TRIGGER = "if (!process.env.NEXT_MINIMAL) try {";
+const SOURCES = [
+  "node_modules/next/dist/server/next-server.js",
+  "node_modules/next/dist/esm/server/next-server.js",
+];
 
-if (!existsSync(BUNDLE)) {
-  console.error(`patch-opennext: ${BUNDLE} is missing; run sites_prepare_next first.`);
+/** `const manifest = require(… FUNCTIONS_CONFIG_MANIFEST …);` → an empty one. */
+const SOURCE_PATTERN = /const manifest = require\((?:[^;]*?)FUNCTIONS_CONFIG_MANIFEST(?:[^;]*?)\);/g;
+
+const BUNDLE_TRIGGER = "if (!process.env.NEXT_MINIMAL) try {";
+
+let patched = 0;
+let skipped = 0;
+let unexpected = 0;
+
+for (const path of SOURCES) {
+  if (!existsSync(path)) {
+    skipped += 1;
+    continue;
+  }
+  const source = readFileSync(path, "utf8");
+  if (source.includes(MARK)) {
+    skipped += 1;
+    continue;
+  }
+  const hits = source.match(SOURCE_PATTERN)?.length || 0;
+  if (hits !== 1) {
+    console.error(`patch-opennext: ${path}: expected one manifest require, found ${hits}.`);
+    unexpected += 1;
+    continue;
+  }
+  writeFileSync(
+    path,
+    source.replace(
+      SOURCE_PATTERN,
+      `const manifest = /* ${MARK} */ { functions: {} };`,
+    ),
+  );
+  patched += 1;
+  console.log(`patch-opennext: ${path}`);
+}
+
+if (existsSync(BUNDLE)) {
+  const bundle = readFileSync(BUNDLE, "utf8");
+  // `if (false) try {` is the patch either way: an earlier hand-patched bundle
+  // carries the same statement under a different comment.
+  if (bundle.includes(MARK) || bundle.includes("if (false) try {")) {
+    skipped += 1;
+  } else {
+    const hits = bundle.split(BUNDLE_TRIGGER).length - 1;
+    if (hits !== 1) {
+      console.error(`patch-opennext: ${BUNDLE}: expected one middleware guard, found ${hits}.`);
+      unexpected += 1;
+    } else {
+      writeFileSync(
+        BUNDLE,
+        bundle.replace(BUNDLE_TRIGGER, `if (false) try { /* ${MARK} */`),
+      );
+      patched += 1;
+      console.log(`patch-opennext: ${BUNDLE}`);
+    }
+  }
+}
+
+if (unexpected) {
+  console.error("patch-opennext: refusing to guess; the targets moved.");
   process.exit(1);
 }
 
-const source = readFileSync(BUNDLE, "utf8");
-if (source.includes(MARK)) {
-  console.log("patch-opennext: already patched.");
-  process.exit(0);
+if (!patched) {
+  console.log(`patch-opennext: nothing to patch yet (${skipped} target(s) already patched or absent).`);
+} else {
+  console.log(`patch-opennext: ${patched} target(s) patched; getMiddlewareConfig no longer requires that manifest.`);
 }
-
-const hits = source.split(TRIGGER).length - 1;
-if (hits !== 1) {
-  console.error(`patch-opennext: expected one middleware-manifest guard, found ${hits}; refusing to guess.`);
-  process.exit(1);
-}
-
-writeFileSync(BUNDLE, source.replace(TRIGGER, `${MARK} if (false) try {`));
-console.log("patch-opennext: getMiddlewareConfig no longer requires a manifest the Worker cannot read.");

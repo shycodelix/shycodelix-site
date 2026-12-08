@@ -13,6 +13,7 @@
    --------------------------------------------------------------------------- */
 
 import { CHUNK_SIZE } from "../../packages/avante-engine/src/procgen.js";
+import { LOD_DETAIL, detailDistance } from "../../packages/avante-engine/src/population.js";
 import { chunkProps } from "../../packages/avante-engine/src/assets.js";
 import { detailAt, manifestById } from "../../lib/openworld/manifest.js";
 
@@ -539,8 +540,9 @@ export function createDistrictKit(THREE) {
    * patrol along their facing keeps everyone inside their own sector, so a
    * walker never wanders into a wall the streamer has already dropped.
    */
-  function crowd(npcs, { cap = CROWD_CAP } = {}) {
+  function crowd(npcs, { cap = CROWD_CAP, lod = 2 } = {}) {
     const node = group();
+    const npcLod = lod;
     const list = (npcs || []).slice(0, cap);
     const count = list.length;
     node.userData = { kind: "crowd", count, update() {} };
@@ -598,11 +600,12 @@ export function createDistrictKit(THREE) {
     const dummy = new THREE.Object3D();
     const hip = new THREE.Object3D();
 
-    // Detail bands, in world units. Past `HAIR_DISTANCE` a head is a dot with a
-    // dot on top; past `LEG_DISTANCE` the walk is a slide anyway. Hiding is a
-    // zero scale, so it costs nothing but the matrix write it already made.
-    const HAIR_DISTANCE = 22;
-    const LEG_DISTANCE = 40;
+    // Detail bands, in world units, from the engine's own budgets rather than
+    // from numbers tuned here: past the hair band a head is a dot with a dot on
+    // top, and past the limb band the walk is a slide anyway. Hiding is a zero
+    // scale, so it costs nothing but the matrix write it already made.
+    const HAIR_DISTANCE = LOD_DETAIL.hair;
+    const LEG_DISTANCE = detailDistance("limbs", npcLod);
 
     function update(dt, now, camera) {
       const time = Number.isFinite(now) ? now : 0;
@@ -704,7 +707,20 @@ export function createDistrictKit(THREE) {
     const cabin = new THREE.InstancedMesh(cabinGeo, palette.glass, count);
     const head = new THREE.InstancedMesh(lampGeo, neon.white, count * 2);
     const tail = new THREE.InstancedMesh(lampGeo, neon.red, count * 2);
-    for (const mesh of [body, cabin, head, tail]) {
+    // Occupants: a torso and a head in the driver's seat. A cruising car with an
+    // empty cabin is the tell that traffic is scenery, and it is visible from the
+    // pavement long before the car itself is.
+    const occupantGeo = new THREE.CapsuleGeometry(0.15, 0.3, 3, 8);
+    const occupants = new THREE.InstancedMesh(occupantGeo, tintable(0.7), count);
+    occupants.frustumCulled = false;
+    occupants.castShadow = false;
+    occupants.receiveShadow = false;
+    const occupantColour = new THREE.Color();
+    for (let index = 0; index < count; index += 1) {
+      occupants.setColorAt(index, occupantColour.set(list[index].driver ? "#3b2a22" : "#20242c"));
+    }
+    if (occupants.instanceColor) occupants.instanceColor.needsUpdate = true;
+    for (const mesh of [body, cabin, head, tail, occupants]) {
       mesh.frustumCulled = false;
       mesh.castShadow = false;
       mesh.receiveShadow = false;
@@ -742,6 +758,20 @@ export function createDistrictKit(THREE) {
         dummy.position.set(x, 0.72, z);
         dummy.updateMatrix();
         cabin.setMatrixAt(index, dummy.matrix);
+
+        // The seat is the prefab's own offset, rotated into the car's frame —
+        // the same numbers the DataModel seats its driver with.
+        if (vehicle.car.driver) {
+          const cos = Math.cos(vehicle.yaw);
+          const sin = Math.sin(vehicle.yaw);
+          dummy.position.set(x + -0.34 * cos + 0.08 * sin, 0.98, z - -0.34 * sin + 0.08 * cos);
+          dummy.rotation.set(0, vehicle.yaw, 0);
+        } else {
+          dummy.position.set(x, -4, z);
+        }
+        dummy.updateMatrix();
+        occupants.setMatrixAt(index, dummy.matrix);
+        dummy.rotation.set(0, vehicle.yaw, 0);
         for (let side = 0; side < 2; side += 1) {
           const offset = side === 0 ? 0.27 : -0.27;
           dummy.position.set(x + Math.sin(vehicle.yaw) * 0.92, 0.36, z + Math.cos(vehicle.yaw) * offset);
@@ -756,6 +786,7 @@ export function createDistrictKit(THREE) {
       cabin.instanceMatrix.needsUpdate = true;
       head.instanceMatrix.needsUpdate = true;
       tail.instanceMatrix.needsUpdate = true;
+      occupants.instanceMatrix.needsUpdate = true;
     }
 
     node.userData.update = update;

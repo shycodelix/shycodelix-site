@@ -23,7 +23,7 @@
 
 import { CHUNK_SIZE, ZONE_STYLE, chunkHash, generateChunk, mulberry32, worldSeed } from "./procgen.js";
 import { appearanceFromSeed } from "./prefabs.js";
-import { pointOnStreet, streetPath } from "./city.js";
+import { pointOnStreet, sidewalkPath, streetPath } from "./city.js";
 
 /** A sector is one chunk: the same grid the buildings already use. */
 export const SECTOR_SIZE = CHUNK_SIZE;
@@ -54,6 +54,38 @@ export const LOD_BUDGET = Object.freeze({
   // invisible, and a pavement that stops existing is worse than a cheap one.
   far: { npcs: 4, vehicles: 1, props: 3 },
 });
+
+/**
+ * Where a LOD's detail stops paying for itself, in world units.
+ *
+ * The budgets above say how many things a ring draws; these say how much of
+ * each thing. A hero sector's crowd keeps its hair and its swinging limbs,
+ * because at four units a missing arm is the thing you notice; the far ring
+ * gets two boxes and a head, because at forty units an arm is a pixel that still
+ * costs a matrix write every frame. Both numbers move when the budgets move, so
+ * a denser ring starts shedding detail closer in rather than drawing the same
+ * bodies more expensively.
+ */
+export const LOD_DETAIL = Object.freeze({
+  hair: 22,
+  limbs: 40,
+  /** Past this, a person is a silhouette on purpose: the far ring's budget. */
+  shadows: 60,
+});
+
+/**
+ * The distance a part is drawn inside, for a given ring. Derived from the
+ * budgets rather than fixed: the hero ring draws roughly three times the people
+ * the far ring does, so it can afford to keep limbs out nearly three times as
+ * far.
+ */
+export function detailDistance(part, lod = LOD_LEVELS.hero) {
+  const base = LOD_DETAIL[part];
+  if (!Number.isFinite(base)) return 0;
+  const level = lodName(lod);
+  const ratio = LOD_BUDGET[level].npcs / LOD_BUDGET.hero.npcs;
+  return Math.round(base * (0.55 + ratio * 0.45));
+}
 
 /**
  * Roles, and the prefab each one spawns. A role is behaviour plus a wardrobe
@@ -208,13 +240,27 @@ export function sectorPopulation({ seed = 0, cx = 0, cz = 0, lod = LOD_LEVELS.he
     return null;
   }
 
+  // Pedestrians belong on the pavement, not on a random open cell: a walker in
+  // the lane reads as a bug even when the car beside it is a coincidence. Both
+  // kerbs are offered, and whichever one the collision check accepts wins; a
+  // chunk whose pavement is built over falls back to a free cell.
+  const lanes = streetPath(world, cx, cz);
+  const pavements = [sidewalkPath(lanes, { side: 1 }), sidewalkPath(lanes, { side: -1 })].filter(Boolean);
+
   const npcs = [];
   const npcRandom = mulberry32(sectorSeed(world, cx, cz, NPC_SALT));
   const npcCount = Math.round(budget.npcs * scale);
   for (let index = 0; index < npcCount; index += 1) {
     const roleId = pick(life.roles, npcRandom());
     const role = ROLES[roleId] || ROLES.tourist;
-    const at = spot(npcRandom, 0.34);
+    let at = null;
+    for (let attempt = 0; attempt < 5 && !at; attempt += 1) {
+      const pavement = pavements[Math.floor(npcRandom() * pavements.length)];
+      if (!pavement) break;
+      const point = pointOnStreet(pavement, 0.06 + npcRandom() * 0.88);
+      if (point && reserve(point.x, point.z, 0.34)) at = { x: point.x, z: point.z };
+    }
+    if (!at) at = spot(npcRandom, 0.34);
     if (!at) break;
     const facing = Math.round(npcRandom() * 8) * (Math.PI / 4);
     const jitter = 0.82 + npcRandom() * 0.36;
@@ -274,6 +320,8 @@ export function sectorPopulation({ seed = 0, cx = 0, cz = 0, lod = LOD_LEVELS.he
       lane: lane.axis,
       cruising,
       speed: cruising ? Math.round((4 + vehicleRandom() * 7) * 10) / 10 : 0,
+      /** How far it cruises before turning back, so it never leaves the chunk. */
+      span: cruising ? Math.round((3 + vehicleRandom() * 6) * 100) / 100 : 0,
       driver: cruising ? `driver:${cx}:${cz}:${index}` : null,
     });
   }

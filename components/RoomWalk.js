@@ -2544,6 +2544,14 @@ export default function RoomWalk() {
         onReset={resetSettings}
         onResume={() => setPause(false)}
         onTravel={travel}
+        // The sandbox drawer's one door: a validated prefab, spawned where the
+        // visitor is standing, through the same workspace a sector streams into.
+        onSpawn={(prefabId) => renderer3d.current?.spawn?.(prefabId, {
+          x: driving ? world.current.car.x : world.current.x,
+          z: driving ? world.current.car.z : world.current.z,
+          yaw: driving ? world.current.car.yaw : world.current.dir || 0,
+        })}
+        prefabs={renderer3d.current?.prefabs?.() || []}
         onLeave={() => go("/os")}
         onPhoto={() => { setPause(false); setPhotoMode(true); world.current.frames = (world.current.frames || 0) + 1; }}
       />

@@ -354,3 +354,21 @@ Step 3 exists because of a real adapter gap, not a local quirk. Next 16.5 writes
 `scripts/patch-opennext-bundle.mjs` turns that one guard into `if (false)` in `freebuff-sites-build/worker/deploy-entry.js`. This site has no middleware, so the lookup has nothing to find and `undefined` is the answer Node gives a site without middleware anyway. Nothing else in the bundle is touched, and the script refuses to run if the guard is not exactly where it expects — a silent no-op there is a production 502.
 
 Two more things learned the hard way. The webpack build needs roughly 3 GB: leftover `wrangler dev` / `workerd` processes from a previous preview are enough to have it SIGKILLed mid-compile (exit 137), so kill them before `sites_prepare_next`. And `wrangler dev` re-bundles the entry, so its local output is not the file that ships; verify a patched bundle by pointing a temporary config's `main` at `freebuff-sites-build/worker/deploy-entry.js` itself.
+
+## Handover: the district stands on the pavement now
+
+This pass finished the items the last two briefs left open. In the engine:
+
+- `city.js` grew `sidewalkPath(path, { side, width })` — the lane offset to one kerb, in the same shape `streetPath` returns, so `pointOnStreet` walks it unchanged.
+- `population.js` places people on a pavement first and only falls back to a free cell (a walker in the lane reads as a bug even when the car beside them is a coincidence), vehicles carry a `span`, and `LOD_DETAIL` / `detailDistance(part, lod)` put the detail bands on the same budgets that decide how many people a ring draws.
+- `prefabs.js` gained a `seat` component (each vehicle's driver position, in the car's own space). `datamodel.js` spawns a driver in that seat for every cruising car, and the new `FixedUpdate` system drives cars on the 120 Hz clock (ping-pong inside their own chunk, so the streamer can drop the chunk safely) with drivers placed from the seat after the cars move.
+- `interactables.js` is the engine-side registry a HUD asks "what can I press E on, nearest first". Distance decides; action priority only breaks a near-tie.
+- The pause menu's Engine tab has the sandbox drawer: the registry's prefabs, spawnable at your feet through `renderer3d.spawn()`, which gives the entity the same `npc`/`vehicle`/`prop` shape a streamed one has (otherwise it exists in the DataModel and is invisible on screen).
+
+`check:craft` now fails if the crowd's detail bands stop coming from `LOD_DETAIL`, or if any LOD budget grows outward.
+
+**Still open, honestly:** the SoA crowd draw (the crowd is `InstancedMesh` but still builds a matrix per walker), entity pooling on stream-out (the workspace free list is the pool), and the Rust mirror plus its parity check — that one is blocked, not skipped: this host has no `cargo`, `rustc` or `wasm-pack`, so `crates/avante-engine` cannot be built or verified here.
+
+**Publishing:** `npm run patch:opennext` is now also `postbuild`, so `sites_prepare_next`'s own `npm run build` patches Next's manifest require in `node_modules` *before* OpenNext bundles, and the bundle ships fixed without anyone remembering a second command. The script still patches an already-built `worker/deploy-entry.js` when it finds one, and exits non-zero if either target's shape has moved.
+
+Production URL: `https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site`. Production is the OpenNext Worker, so `/api/*` (health, shell, chat) runs there now — `deploy.json` and `sites-static/serve.js` describe the static worker that Sites no longer accepts, and are kept only because `check:deploy` reads them.

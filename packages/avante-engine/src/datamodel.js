@@ -223,6 +223,22 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     return entityById.get(id) || null;
   }
 
+  /**
+   * Visit every live entity without building an array first: the fixed-step
+   * systems run up to eight times per frame, and an allocation per tick is a
+   * per-tick garbage bill.
+   */
+  function forEach(visit) {
+    let visited = 0;
+    for (let slot = 0; slot < size; slot += 1) {
+      const entity = slots[slot];
+      if (!entity) continue;
+      visited += 1;
+      visit(entity, slot);
+    }
+    return visited;
+  }
+
   /** Everything alive, in slot order. Cheap enough for a render pass. */
   function children() {
     const out = [];
@@ -246,6 +262,21 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     return removed;
   }
 
+  /** A car's seat, in world units. Rotating the offset by the car's yaw is the
+   *  whole difference between a driver and a person standing in the road. */
+  function seatOf(entity) {
+    const seat = entity?.components?.seat;
+    if (!seat) return null;
+    const yaw = Number.isFinite(entity.yaw) ? entity.yaw : 0;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    return {
+      x: entity.x + seat.x * cos + seat.z * sin,
+      z: entity.z - seat.x * sin + seat.z * cos,
+      yaw: yaw + (Number.isFinite(seat.yaw) ? seat.yaw : 0),
+    };
+  }
+
   function loadSector(sector) {
     const record = { key: sector.key, entities: [], lod: sector.lod };
     resident.push(record);
@@ -264,6 +295,26 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     pack(sector.npcs, (npc) => spawn(npc.prefab, { x: npc.x, z: npc.z, yaw: npc.yaw, data: { npc, population: true } }));
     pack(sector.vehicles, (car) => spawn(car.prefab, { x: car.x, z: car.z, yaw: car.yaw, data: { vehicle: car, population: true } }));
     pack(sector.props, (prop) => spawn(prop.kind, { x: prop.x, z: prop.z, yaw: prop.yaw, data: { prop, population: true } }));
+
+    // Every cruising car gets a driver in its seat. Without one, a car that
+    // moves on its own is the most procedural thing in the frame.
+    for (const id of [...record.entities]) {
+      const car = entityById.get(id);
+      if (!car?.vehicle?.cruising) continue;
+      const seat = seatOf(car);
+      if (!seat) continue;
+      const driver = spawn("pedestrian", {
+        x: seat.x,
+        z: seat.z,
+        yaw: seat.yaw,
+        data: { driverOf: car.id, driverKey: car.vehicle.id, sector: sector.key, population: true },
+      });
+      if (!driver) continue;
+      driver.owner = sector.key;
+      driver.zone = sector.zone;
+      owners[driver.slot] = index + 1;
+      record.entities.push(driver.id);
+    }
     signals.fire("SectorLoaded", { key: sector.key, zone: sector.zone, lod: sector.lod, entities: record.entities });
     return record;
   }
@@ -333,6 +384,8 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     raycast,
     get,
     children,
+    forEach,
+    seatOf,
     has: (id) => entityById.has(id),
     streamTo,
     setStreaming(on) {
@@ -438,6 +491,50 @@ export function createDataModel({ seed = 0, tier = "high", capacity = 640, secto
       return players.localPlayer.character;
     },
   };
+
+  /**
+   * Traffic drives on the fixed clock.
+   *
+   * A car moved in `Update` moves with the display: at 30 fps it teleports a
+   * frame's worth of road, and a 144 Hz monitor drives it three times faster
+   * than a laptop. `FixedUpdate` runs at 120 Hz whatever the display did, and a
+   * ping-pong around the spot the sector put the car keeps it inside its own
+   * chunk — the streamer can drop that chunk at any moment, so a car that
+   * wandered out would keep driving over nothing.
+   */
+  lifecycle.on("FixedUpdate", (dt) => {
+    const step = Number.isFinite(dt) ? dt : FIXED_DT;
+    workspace.forEach((entity) => {
+      const car = entity.vehicle;
+      if (!car?.cruising) return;
+      const speed = Math.max(0, Number(car.speed) || 0);
+      if (speed <= 0) return;
+      const reach = Math.max(1, Number(car.span) || 3);
+      const anchor = entity.cruiseAnchor || (entity.cruiseAnchor = { x: entity.x, z: entity.z });
+      const state = entity.cruise || (entity.cruise = { t: 0, dir: 1 });
+      state.t += speed * step * state.dir;
+      if (state.t >= reach) {
+        state.t = reach;
+        state.dir = -1;
+      } else if (state.t <= -reach) {
+        state.t = -reach;
+        state.dir = 1;
+      }
+      const yaw = Number.isFinite(entity.yaw) ? entity.yaw : 0;
+      workspace.moveTo(entity, anchor.x + Math.sin(yaw) * state.t, anchor.z + Math.cos(yaw) * state.t, yaw);
+    });
+
+    // The driver rides separately, so it is placed from the car's seat after
+    // every car has moved: reading a seat mid-pass would put half the drivers
+    // one tick behind their own car.
+    workspace.forEach((entity) => {
+      if (!entity.driverOf) return;
+      const car = workspace.get(entity.driverOf);
+      if (!car) return;
+      const seat = workspace.seatOf(car);
+      if (seat) workspace.moveTo(entity, seat.x, seat.z, seat.yaw);
+    });
+  });
 
   let elapsed = 0;
   let accumulator = 0;

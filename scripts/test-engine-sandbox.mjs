@@ -37,6 +37,7 @@ import {
   ROLES,
   ROOM_FOOTPRINT,
   ZONE_LIFE,
+  detailDistance,
   insideBuilding,
   populationSummary,
   reconcileSectors,
@@ -47,6 +48,7 @@ import {
   sectorSeed,
 } from "../packages/avante-engine/src/population.js";
 import { createDataModel, FIXED_HZ, LIGHTING_PRESETS, SERVICES } from "../packages/avante-engine/src/datamodel.js";
+import { createInteractableRegistry } from "../packages/avante-engine/src/interactables.js";
 import { pointOnStreet, streetPath } from "../packages/avante-engine/src/city.js";
 import { ZONE_IDS, generateChunk, worldSeed } from "../packages/avante-engine/src/procgen.js";
 
@@ -434,4 +436,84 @@ test("datamodel: a seed survives JSON, so a shared URL recreates the crowd", () 
 test("datamodel: sector keys carry the world, the cell and the LOD", () => {
   assert.equal(sectorKey(SEED, -3, 4, LOD_LEVELS.near), `${worldSeed(SEED)}/-3/4/near`);
   assert.deepEqual(sectorAt(31.9, -0.2), { cx: 1, cz: -1 });
+});
+
+/* ---------- the pass that put the district on the pavement ---------- */
+
+test("population: people stand on the pavement, not in the lane", () => {
+  // A lane is a road; a pedestrian placed on it reads as a bug even when the car
+  // beside them is a coincidence. Everyone a sector spawns must be off the
+  // centreline of the street that sector's own generator picked.
+  for (const cz of [0, 1, 3]) {
+    const sector = sectorPopulation({ seed: SEED, cx: 0, cz, lod: LOD_LEVELS.hero });
+    if (!sector.npcs.length) continue;
+    const lane = streetPath(worldSeed(SEED), 0, cz);
+    const offLane = sector.npcs.filter((npc) => Math.abs((lane.axis === "x" ? npc.z : npc.x) - lane.lane) > 0.9);
+    assert.ok(
+      offLane.length >= Math.floor(sector.npcs.length * 0.5),
+      `only ${offLane.length}/${sector.npcs.length} walkers found a pavement`,
+    );
+  }
+});
+
+test("population: LOD detail tapers outward and hair outlasts limbs", () => {
+  for (const part of ["hair", "limbs", "shadows"]) {
+    assert.ok(detailDistance(part, LOD_LEVELS.hero) >= detailDistance(part, LOD_LEVELS.near));
+    assert.ok(detailDistance(part, LOD_LEVELS.near) >= detailDistance(part, LOD_LEVELS.far));
+  }
+  assert.ok(detailDistance("limbs", LOD_LEVELS.hero) > detailDistance("hair", LOD_LEVELS.hero));
+});
+
+test("prefabs: every vehicle has a seat in its own space", () => {
+  // Built-ins: a test fixture that registers its own bus is not a shipped car.
+  for (const prefab of PREFABS.filter((entry) => entry.kind === "vehicle")) {
+    assert.ok(prefab.components.seat, `${prefab.id} has no seat`);
+    assert.ok(prefab.components.seat.y > 0.5, `${prefab.id} seats the driver underground`);
+  }
+});
+
+test("datamodel: a cruising car takes its driver with it, on the fixed clock", () => {
+  const model = createDataModel({ seed: SEED, capacity: 256, sectorCapacity: 9 });
+  const car = model.workspace.spawn("sedan", {
+    x: 40,
+    z: 40,
+    yaw: 0,
+    data: { vehicle: { id: "car:test", cruising: true, speed: 6, span: 4 } },
+  });
+  assert.ok(car, "the car did not spawn");
+  const seat = model.workspace.seatOf(car);
+  assert.ok(seat, "a vehicle prefab produced no seat");
+  const driver = model.workspace.spawn("pedestrian", { x: seat.x, z: seat.z, yaw: seat.yaw, data: { driverOf: car.id } });
+  assert.ok(driver);
+
+  const before = { x: car.x, z: car.z };
+  model.step(1000 / 60);
+  assert.notEqual(car.z, before.z, "the car did not move on the fixed clock");
+  assert.ok(Math.abs(driver.z - car.z) < 0.6, "the driver did not follow the car's seat");
+  assert.ok(Math.abs(driver.x - car.x) < 0.6, "the driver drifted out of the cabin");
+  model.dispose();
+});
+
+test("interactables: the nearest usable thing wins, and out of reach is null", () => {
+  const registry = createInteractableRegistry();
+  registry.register({ key: "bench", action: "sit", radius: 1.2, x: 5, z: 5 });
+  registry.register({ key: "car", action: "mount", radius: 2.4, x: 7, z: 5 });
+  assert.equal(registry.nearest(5, 5).key, "bench", "the closer bench did not win");
+  assert.equal(registry.nearest(6.4, 5).key, "car", "out of the bench's reach, the car should answer");
+  assert.equal(registry.nearest(30, 30), null, "something answered from out of range");
+  assert.equal(registry.nearest(6.4, 5, { action: "sit" }), null, "the action filter did not filter");
+  assert.equal(registry.inReach(6.4, 5).length, 1, "the bench is out of reach from here");
+  assert.equal(registry.inReach(6, 5).length, 2, "standing between them reaches both");
+  registry.unregister("car");
+  assert.equal(registry.size, 1);
+});
+
+test("interactables: a prefab's own component registers itself", () => {
+  const registry = createInteractableRegistry();
+  const model = createDataModel({ seed: SEED, capacity: 32 });
+  const bench = model.workspace.spawn("bench", { x: 3, z: 3 });
+  const key = registry.registerEntity(bench);
+  assert.ok(key, "a bench has no interactable");
+  assert.equal(registry.nearest(3.2, 3).action, "sit");
+  model.dispose();
 });

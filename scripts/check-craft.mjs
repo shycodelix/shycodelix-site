@@ -11,6 +11,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { craftReport } from "../packages/avante-engine/src/craft.js";
+import { LOD_BUDGET } from "../packages/avante-engine/src/population.js";
 
 const ROOTS = ["app", "components", "lib", "packages/avante-engine/src"];
 // Generated stylesheets are token output, not authored copy.
@@ -76,6 +77,28 @@ for (const builder of ["function crowd(", "function trafficField("]) {
   const body = start >= 0 && end > start ? districtSource.slice(start, end) : "";
   if (body && !body.includes("InstancedMesh")) instancingProblems.push(`${builder} is not instanced`);
 }
+// The detail bands have to come from the engine's budgets, not from numbers
+// tuned in the view: a renderer that hides its own limbs at its own distance is
+// a renderer that disagrees with the population that spawned them.
+if (districtSource && !districtSource.includes("LOD_DETAIL")) {
+  instancingProblems.push("components/openworld/district3d.js: crowd detail bands are not driven by LOD_DETAIL");
+}
+
+// Every ring must be at most as expensive as the one inside it. A budget that
+// grows outward is a budget that draws the far ring harder than the hero ring.
+const budgets = LOD_BUDGET;
+for (const part of ["npcs", "vehicles", "props"]) {
+  const counts = ["hero", "near", "far"].map((ring) => budgets[ring]?.[part]);
+  if (counts.some((count) => !Number.isFinite(count))) {
+    instancingProblems.push(`LOD_BUDGET.${part}: a ring has no count`);
+    continue;
+  }
+  for (let index = 1; index < counts.length; index += 1) {
+    if (counts[index] > counts[index - 1]) {
+      instancingProblems.push(`LOD_BUDGET.${part}: ${["hero", "near", "far"][index]} draws more than ${["hero", "near", "far"][index - 1]}`);
+    }
+  }
+}
 
 const report = craftReport(sources);
 for (const finding of report.findings) {
@@ -93,4 +116,4 @@ if (instancingProblems.length) {
   console.error("check-craft: the living district lost its instancing; see above.");
   process.exit(1);
 }
-console.log(`check-craft: ${summary}; no floor violations; the living district is instanced.`);
+console.log(`check-craft: ${summary}; no floor violations; the living district is instanced and its budgets taper outward.`);

@@ -14,6 +14,7 @@ export * from "./signal.js";
 export * from "./prefabs.js";
 export * from "./population.js";
 export * from "./datamodel.js";
+export * from "./interactables.js";
 export * from "./assets.js";
 export * from "./vehicles.js";
 export * from "./physics.js";
