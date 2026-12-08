@@ -17,7 +17,7 @@ export const MANIFEST_URL = "/assets/open-world/manifest.json"
 /** How long one model may take before it is skipped for this visit. Long enough
  *  for a 5 MB car on a slow phone, short enough that a stuck request cannot
  *  keep the whole scene on its fallbacks. */
-export const LOAD_DEADLINE_MS = 8000
+export const LOAD_DEADLINE_MS = 30000
 
 /** Resolve to the value, or to null if the promise takes longer than `ms`. */
 function withDeadline(promise, ms) {
