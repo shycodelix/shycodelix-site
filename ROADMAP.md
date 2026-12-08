@@ -20,13 +20,7 @@ that proves it. Nothing here adds a runtime npm dependency.
 3. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
    verified here; until it does, `engine.lock.json` and both consumers
    stay where they are.
-4. **Three colour parsers that must not drift.** The pixel-readback
-   normaliser lives in three page functions that serialisation keeps apart —
-   the audit's collector, its hover probe and the zone script's band read.
-   Nothing shares them, so the check that dies when one drifts is the light
-   sweep: `color(srgb …)` only enters the computed backgrounds where the veil
-   is painted, and the light surface is where a mis-scaled channel shows.
-5. **Room props with weight.** The room's props are drawn at fixed map
+4. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
    mug is a per-prop body plus a same-flight projection rather than a new
@@ -34,7 +28,7 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-6. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+5. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
@@ -43,6 +37,16 @@ that proves it. Nothing here adds a runtime npm dependency.
    driveway before the trigger has anything to point at.
 
 ## Done in the passes this file records
+
+- **One colour parser, three callers.** `scripts/lib/page-colour.mjs` holds the
+  pixel-readback normaliser as an init script (`window.__rdColour`), installed
+  with `page.addInitScript({ content: COLOUR_INIT })` before the first
+  navigation in `scripts/contrast-audit.mjs` and `scripts/zone-text-contrast.mjs`.
+  The audit's collector, its hover probe and the zone script's band read now
+  call it rather than each declaring their own copy — and each caller throws if
+  the readback is missing, because an audit that silently lost its parser would
+  report zero failures. That was the item's whole complaint: a fix that landed
+  in two copies left the third measuring nothing.
 
 - **The district arrives in chrome.** `components/openworld/ChromePlate.js`
   paints a district's name as metal on a canvas — a light/dark/light ramp for
