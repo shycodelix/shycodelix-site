@@ -41,6 +41,11 @@ const nextConfig = {
   // flat form, so every link on the reader — /os, /work/<slug>, /links — 404s
   // there. Vercel redirects the extensionless forms to the slashed ones.
   trailingSlash: true,
+  // The server build answers `/api/health` at the request it was asked for, not
+  // with a 308 to the slashed form: a health endpoint a monitor curls is
+  // expected to answer 200 itself. The static export keeps the redirect because
+  // it has no server to answer the extensionless path.
+  skipTrailingSlashRedirect: !exporting,
   images: { unoptimized: true },
   // Static export will fail on dynamic routes unless they opt into static behavior.
   // The OG image route is dynamic by default; mark it static so the export includes it.
