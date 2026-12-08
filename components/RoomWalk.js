@@ -623,6 +623,9 @@ export default function RoomWalk() {
         // is drawn from, at the wetness the hour actually produced.
         manifest: manifestStats(),
         atmosphere: renderer3d.current?.stats?.() || null,
+        // Scene-space raycast from the live camera: what the spawn frame actually
+        // hits, and how close.
+        probe: (options) => renderer3d.current?.probe?.(options) || [],
       };
     };
     return () => { delete window.__avante; };

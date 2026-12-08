@@ -143,10 +143,31 @@ for (const message of consoleErrors.filter((line) => !/Failed to load resource/i
   report(`console: ${message}`);
 }
 
+// The spawn sightline, as a scene-space assertion: the camera must start in clear
+// room, and the low-left quadrant must not be a wall of geometry. Rays come from
+// the page's own probe(), so this fails on the world that ships, not on a fixture.
+const spawn = avante?.atmosphere?.spawn;
+if (!spawn) {
+  report("spawn probe missing from atmosphere.spawn (the gate cannot see the sightline)");
+} else {
+  if (typeof spawn.nearest !== "number") {
+    report("spawn probe found no hits at all — the scene graph is empty under the camera");
+  } else if (spawn.nearest < 2.0) {
+    report(
+      `spawn view is obstructed: nearest hit ${spawn.nearest} m (${spawn.nearestName || "unnamed"}) at centre-ish pixels, need >= 2.0 m`,
+    );
+  }
+  if (spawn.lowLeftCoverage > 0.15) {
+    report(
+      `spawn low-left quadrant is blocked: ${Math.round(spawn.lowLeftCoverage * 100)}% of its rays hit within 2 m (max 15%)`,
+    );
+  }
+}
+
 const summary = avante?.atmosphere
   ? `canvas ok · crowd ${avante.atmosphere.crowd?.[0]?.count ?? 0}${avante.atmosphere.crowd?.[0]?.rigged ? " rigged" : ""} · town ${
       avante.atmosphere.town ? `${avante.atmosphere.town.slots} slots / ${avante.atmosphere.town.draws} draws` : "none"
-    }`
+    } · spawn ${avante.atmosphere.spawn ? `${avante.atmosphere.spawn.nearest}m/${avante.atmosphere.spawn.nearestName || "?"} lowleft ${Math.round((avante.atmosphere.spawn.lowLeftCoverage || 0) * 100)}%` : "unprobed"}`
   : "canvas up, world stats unavailable";
 
 await context.close();

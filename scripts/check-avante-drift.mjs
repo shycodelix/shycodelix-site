@@ -148,8 +148,28 @@ if (unreachable) {
   if (!wasmDigest) {
     note(`${WASM} is missing`);
   } else if (upstreamDigest && upstreamDigest !== wasmDigest) {
-    report.artifact.matchesUpstream = false;
-    note(`WASM digest differs from upstream's manifest: ${short(wasmDigest)} vs ${short(upstreamDigest)}`);
+    // A fork that adds modules and a size-oriented release profile cannot emit
+    // upstream's bytes. When the committed wasm is the stamped output of this
+    // tree, the difference is the fork, not drift: say so on one line and move on.
+    const origin = local.artifact?.origin || "";
+    const fork = origin === "site-fork";
+    const stamped = (() => {
+      try {
+        return JSON.parse(readFileSync("public/avante/build.json", "utf8"));
+      } catch {
+        return null;
+      }
+    })();
+    const ownBuild = stamped?.sha256 || null;
+    if (fork && ownBuild === wasmDigest) {
+      report.artifact.matchesUpstream = "fork";
+      lines.push(
+        `  WASM digest        fork build (${short(wasmDigest)}) — expected: this fork adds src/gates.rs + src/sens.rs and a [profile.release] for size, so it cannot equal upstream's ${short(upstreamDigest)}`,
+      );
+    } else {
+      report.artifact.matchesUpstream = false;
+      note(`WASM digest differs from upstream's manifest: ${short(wasmDigest)} vs ${short(upstreamDigest)} and is not this tree's stamped build (${ownBuild || "no build.json"})`);
+    }
   } else if (upstreamDigest) {
     report.artifact.matchesUpstream = true;
     lines.push(`  WASM digest        matches upstream (${short(wasmDigest)})`);
