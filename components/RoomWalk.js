@@ -6,6 +6,7 @@ import { createAvante } from "../lib/avante/facade";
 import { TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
 import PauseMenu from "./openworld/PauseMenu";
+import ChromePlate from "./openworld/ChromePlate";
 import Phone from "./openworld/Phone";
 import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "../lib/openworld/settings";
 import { MISSIONS, advanceMissions, createMissions, missionAt, sanitizeMissions } from "../lib/openworld/missions";
@@ -430,6 +431,18 @@ export default function RoomWalk() {
   const [lights, setLights] = useState(true);
   const [drift, setDrift] = useState({ live: 0, best: 0 });
   const [place, setPlace] = useState("PENTHOUSE STUDIO");
+  // The district's name, on a plate, when you arrive: it fades on its own, so a
+  // visitor is told where they are without a card that stays there. The plate is
+  // decorative (aria-hidden) and the district card keeps the readable copy, so
+  // a screen reader is told once, by the card, and a contrast sweep measures
+  // text rather than a canvas it cannot read.
+  const [banner, setBanner] = useState(null);
+  useEffect(() => {
+    if (!place) return undefined;
+    setBanner(place);
+    const timer = setTimeout(() => setBanner(null), 2400);
+    return () => clearTimeout(timer);
+  }, [place]);
   const [backend, setBackend] = useState("js");
   // Which renderer is actually drawing: "webgl" (three) or null (the 2D canvas,
   // also the low-poly path). It is not optimistic: null until a context exists.
@@ -924,8 +937,7 @@ export default function RoomWalk() {
         : state.y > 7
           ? state.x < 6 ? "NEON STRIP" : state.x > 11 ? "TOWER CROSSING" : "BAYSHORE DRIVE"
           : "PENTHOUSE STUDIO";
-      setPlace((current) => (current === where ? current : where));
-      setDrift((current) => {
+      setPlace((current) => (current === where ? current : where));      setDrift((current) => {
         const live = Math.round(state.drift);
         const best = Math.round(state.driftBest);
         return current.live === live && current.best === best ? current : { live, best };
@@ -2310,6 +2322,11 @@ export default function RoomWalk() {
         tabIndex={0}
       />
       <i className="rw-reticle" aria-hidden="true" />
+      {banner && (
+        <div className="rw-banner" key={banner}>
+          <ChromePlate text={banner} />
+        </div>
+      )}
       {settings.hints && (
         <p className="rw-hint">{touchUi
           ? "Move · Look · Use · Pause"

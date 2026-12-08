@@ -6,10 +6,13 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The Stop button in the run's first frame.** The button is painted a frame
-   after the run starts, which is why the stop ladder climbs three dithers;
-   `components/ToolRaster.js` painting the button in the same state commit
-   that sets `aria-busy` shrinks the ladder to one rung.
+1. **The Stop button in the run's first frame — not closable this way.** The
+   item asked for `components/ToolRaster.js` to paint the button in the same
+   state commit that sets `aria-busy`; it already does. A commit is flushed at
+   the end of the task that set it and painted on the next frame, so a run
+   shorter than a frame can finish before the button is on screen — no state
+   change can paint earlier than a paint. The ladder in
+   `scripts/workbench-browser.mjs` is the honest answer, and it is what runs.
 2. **The hero's sticky band under the sweeps.** The hero's own band (58% on
    light, transparent on dark) is excluded from both sweeps today; the zone
    script's band composite can cover it the way it now covers the reading
@@ -31,15 +34,7 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-6. **A chrome wordmark that can be measured.** The district card's label is
-   where a metallic title belongs, but a `background-clip: text` gradient is
-   invisible to both contrast sweeps (`scripts/contrast-audit.mjs` and
-   `scripts/zone-text-contrast.mjs` read `color`, and the text fill is
-   transparent), so it can be added on a decorative canvas plate or not at all
-   — `app/creator-room.css` plus a `components/openworld/ChromePlate.js`
-   drawing the same label in 2D with an anisotropic gradient, `aria-hidden`,
-   and the readable label kept beside it.
-7. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+6. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
@@ -48,6 +43,18 @@ that proves it. Nothing here adds a runtime npm dependency.
    driveway before the trigger has anything to point at.
 
 ## Done in the passes this file records
+
+- **The district arrives in chrome.** `components/openworld/ChromePlate.js`
+  paints a district's name as metal on a canvas — a light/dark/light ramp for
+  the metal, one `source-atop` sheen swept across the letterforms, a hairline
+  stroke where the reflection's edge sits — at the device's pixel ratio, with
+  no sweep under `prefers-reduced-motion`. `components/RoomWalk.js` raises it
+  as a transient `.rw-banner` for 2.4 s when `place` changes and drops it
+  again, and the font is read back from the parent with `getComputedStyle`, so
+  the metal and the readable copy cannot drift. The plate is `aria-hidden` and
+  the district card keeps the readable name — which is also the only way this
+  belongs on the site: a `background-clip: text` gradient has a transparent
+  fill and measures as nothing in both contrast sweeps.
 
 - **The HUD starts clean, and the keys start hidden.** `hudDetail` and `hints`
   are settings in `lib/openworld/settings.js` (`clean` and `false` by default),
