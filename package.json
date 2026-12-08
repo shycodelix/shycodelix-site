@@ -28,7 +28,7 @@
     "check:avante:drift": "node scripts/check-avante-drift.mjs",
     "bench:wasm": "node scripts/bench-wasm.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
-    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:vendor && npm run check:room && npm run check:trial && npm run check:llm && npm test && npm run build:export && npm run check:export && npm run check:deploy && npm run check:craft && npm run check:fidelity && npm run check:boot",
+    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:vendor && npm run check:room && npm run check:trial && npm run check:llm && npm test && npm run build:export && npm run check:export && npm run check:deploy && npm run check:world && npm run check:craft && npm run check:fidelity && npm run check:boot",
     "check:room": "node scripts/check-room.mjs",
     "check:trial": "node scripts/check-trial.mjs",
     "check:boot": "node scripts/check-boot.mjs",
@@ -42,7 +42,8 @@
     "check:crowd": "node scripts/check-crowd.mjs",
     "check:vendor": "node --test scripts/test-avante-vendor.mjs",
     "patch:opennext": "node scripts/patch-opennext-bundle.mjs",
-    "postbuild": "node scripts/patch-opennext-bundle.mjs"
+    "postbuild": "node scripts/patch-opennext-bundle.mjs",
+    "check:world": "node scripts/check-world.mjs"
   },
   "dependencies": {
     "gsap": "^3.15.1",

@@ -143,6 +143,18 @@ for (const asset of assets) {
     continue;
   }
 
+  // Self-containment, asserted rather than assumed. The mirror ships Kenney and
+  // Quaternius models whose materials reference `Textures/colormap.png` *outside*
+  // the file — and the mirror does not carry that texture at all. The browser
+  // 404s it, the loader rejects, and the world route dies. A model that needs a
+  // sibling file is not a usable asset, so this gate refuses it.
+  const externalImages = (gltf.images || []).filter((image) => typeof image?.uri === "string" && image.uri.length > 0);
+  if (externalImages.length) {
+    const uris = [...new Set(externalImages.map((image) => image.uri))].join(", ");
+    fail(id, `${externalImages.length} image(s) reference files outside the .glb (${uris}); embed them or run scripts/contain-glb.mjs`);
+    continue;
+  }
+
   // The bounding box, read off the POSITION accessors the meshes actually use:
   // this is the same `min`/`max` a loader uses to place the model on the floor,
   // so a model whose box is a point or a plane is caught here rather than in the

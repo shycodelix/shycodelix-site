@@ -1,0 +1,161 @@
+#!/usr/bin/env node
+/* ---------------------------------------------------------------------------
+   check:world — the guard that would have caught a dead `/os/?mode=world`.
+
+   A green build that serves a route the browser cannot boot is worse than a red
+   one, so this drives the *production export* in real Chromium and fails on:
+
+     - the error boundary text "This page stopped responding"
+     - no <canvas> within 60 s
+     - `window.__avante` still undefined once the canvas is up
+     - any resource response in the 400s (a vendored asset that 404s is a broken
+       asset, not a warning)
+     - any uncaught page exception
+
+   It serves `out/` itself, so no dev server or network dependency is involved.
+
+   Usage: node scripts/check-world.mjs [--url <origin>] [--timeout 60000]
+   --------------------------------------------------------------------------- */
+
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { join, normalize, extname } from "node:path";
+import { chromium } from "playwright";
+
+const ARGS = process.argv.slice(2);
+const urlArg = ARGS.indexOf("--url");
+const GIVEN_ORIGIN = urlArg >= 0 ? ARGS[urlArg + 1] : null;
+const timeoutArg = ARGS.indexOf("--timeout");
+const TIMEOUT = timeoutArg >= 0 ? Number(ARGS[timeoutArg + 1]) : 60_000;
+const ROOT = process.cwd();
+const OUT = join(ROOT, "out");
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".glb": "model/gltf-binary",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".wasm": "application/wasm",
+  ".woff2": "font/woff2",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+/** Serve the static export the way the deployed host does. */
+async function serveExport() {
+  await stat(OUT);
+  const server = createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url, "http://localhost");
+      let path = decodeURIComponent(url.pathname);
+      if (path.endsWith("/")) path += "index.html";
+      let file = normalize(join(OUT, path));
+      if (!file.startsWith(OUT)) {
+        response.writeHead(403).end("forbidden");
+        return;
+      }
+      try {
+        const info = await stat(file);
+        if (info.isDirectory()) file = join(file, "index.html");
+      } catch {
+        if (!extname(file)) file += ".html";
+      }
+      const body = await readFile(file);
+      response.writeHead(200, { "content-type": MIME[extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      response.end(body);
+    } catch {
+      response.writeHead(404, { "content-type": "text/plain" }).end("not found");
+    }
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  return { server, origin: `http://127.0.0.1:${port}` };
+}
+
+const problems = [];
+const report = (line) => problems.push(line);
+
+const served = GIVEN_ORIGIN ? null : await serveExport();
+const origin = GIVEN_ORIGIN || served.origin;
+
+let browser = null;
+try {
+  browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+} catch (error) {
+  console.error(`check:world cannot launch Chromium: ${error.message}`);
+  console.error("Install it with: npx playwright install chromium");
+  await served?.server.close();
+  process.exit(2);
+}
+
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const page = await context.newPage();
+
+const exceptions = [];
+page.on("pageerror", (error) => exceptions.push(error.message));
+const failures = new Map();
+page.on("response", (response) => {
+  const status = response.status();
+  if (status >= 400 && status < 500) failures.set(response.url(), status);
+});
+const consoleErrors = [];
+page.on("console", (message) => {
+  if (message.type() === "error") consoleErrors.push(message.text());
+});
+
+const target = `${origin}/os/?mode=world&debug=1`;
+let canvasUp = false;
+try {
+  await page.goto(target, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+  await page.waitForSelector("canvas", { timeout: TIMEOUT });
+  canvasUp = true;
+} catch {
+  report(`no <canvas> on ${target} within ${TIMEOUT} ms`);
+}
+
+const body = await page.evaluate(() => document.body?.innerText?.slice(0, 2000) || "").catch(() => "");
+if (/This page stopped responding/i.test(body)) {
+  report('the error boundary rendered: "This page stopped responding"');
+}
+
+let avante = null;
+if (canvasUp) {
+  // The world exposes `window.__avante` once the sim and renderer are wired.
+  try {
+    await page.waitForFunction(() => typeof window.__avante === "function", null, { timeout: 30_000 });
+  } catch {
+    report("window.__avante is still undefined 30 s after the canvas appeared");
+  }
+  avante = await page.evaluate(() => (typeof window.__avante === "function" ? window.__avante() : null)).catch(() => null);
+  if (!avante) report("window.__avante() returned nothing");
+}
+
+for (const [url, status] of failures) report(`${status} ${url}`);
+for (const message of exceptions) report(`uncaught: ${message}`);
+for (const message of consoleErrors.filter((line) => !/Failed to load resource/i.test(line))) {
+  report(`console: ${message}`);
+}
+
+const summary = avante?.atmosphere
+  ? `canvas ok · crowd ${avante.atmosphere.crowd?.[0]?.count ?? 0}${avante.atmosphere.crowd?.[0]?.rigged ? " rigged" : ""} · town ${
+      avante.atmosphere.town ? `${avante.atmosphere.town.slots} slots / ${avante.atmosphere.town.draws} draws` : "none"
+    }`
+  : "canvas up, world stats unavailable";
+
+await context.close();
+await browser.close();
+await served?.server.close();
+
+if (problems.length) {
+  console.error(`check:world FAILED against ${target}`);
+  for (const line of [...new Set(problems)]) console.error(`  - ${line}`);
+  process.exit(1);
+}
+console.log(`check:world ok: ${target} · ${summary}`);
