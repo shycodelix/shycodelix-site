@@ -2361,7 +2361,10 @@ export default function RoomWalk() {
       {/* The district HUD. Corner cards, translucent, readable over a moving
           picture: where you are, when it is, how hot the room is, and what is
           on the radio. */}
-      {settings.hud && (
+      {/* The desktop cards and the keyboard rail are the desktop HUD. On a phone
+          the MobileHud below replaces them: two HUDs on one screen is clutter,
+          and the rail's Pause/Tools/Phone column sat under the thumb cluster. */}
+      {settings.hud && !touchUi && (
         <div className="rw-hud">
           <div className="rw-card rw-district">
             <p className="rw-card-label">{place}</p>
