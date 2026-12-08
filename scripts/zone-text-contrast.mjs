@@ -113,16 +113,20 @@ const readField = () =>
 const collect = () =>
   page.evaluate(() => {
     const root = document.querySelector(".page.rd main");
-    const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
-    // The reading bands, and the shared colour readback for the band composite:
-    // `scripts/lib/page-colour.mjs` installs `window.__rdColour` before this
-    // document runs, so this is the same parser the audit's collector and hover
-    // probe use rather than a third copy of it.
-    // The reading bands, plus the hero's own sticky band — the one band the
-    // sweep left out, so the copy directly on it (the intro, the links, the
-    // status label) was measured against the bare veil instead of against what
-    // is painted under it. On light that band is 90% of #101010, on dark 78% of
-    // the reader's surface; either way it is the paint the words sit on.
+    // The reading bands, and the shared colour readback for every paint the
+    // walk meets: `scripts/lib/page-colour.mjs` installs `window.__rdColour`
+    // before this document runs, so this is the same parser the audit's
+    // collector and hover probe use rather than a third copy of it.
+    // The readback is also what decides what counts as painted, and this is
+    // the part a digit-grab gets backwards: an OPAQUE colour computes as
+    // `rgb(r, g, b)` — three numbers, no alpha — and reading "no fourth
+    // number" as "clear" walked straight past the solid orange band and the
+    // CTA's own pill, then measured their copy against the raw field cell at
+    // 1.3:1. The alpha comes out of the pixels, where an opaque paint is 1.
+    // The hero's own sticky band is in that list too: it was the one painted
+    // ancestor the composite skipped, so the copy sitting directly on it — the
+    // intro, the links, the status label — was measured against the bare veil.
+    // On light it is 90% of #101010, on dark 78% of the reader's surface.
     const BANDS = ".rd-sec, .rd-statement, .rd-capabilities, .rd-contact, .rd-foot, .rd-hero-sticky";
     const parse = (c) => {
       if (typeof window.__rdColour !== "function") {
@@ -131,10 +135,6 @@ const collect = () =>
       return window.__rdColour(c);
     };
     const out = [];
-    const isClear = (c) => {
-      const n = nums(c);
-      return n.length < 4 ? true : n[3] < 0.04;
-    };
     for (const el of root.querySelectorAll("h1, h2, h3, h4, p, li, dt, dd, a, b, strong, em, code, span, summary")) {
       const own = Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(" ").trim();
       if (!own) continue;
@@ -159,16 +159,17 @@ const collect = () =>
       let band = null;
       for (let n = el; n && n !== root.parentElement; n = n.parentElement) {
         const st = getComputedStyle(n);
-        if (st.backgroundImage !== "none" || !isClear(st.backgroundColor)) {
-          if (n.matches(BANDS)) {
-            const c = parse(st.backgroundColor);
-            band = c.length >= 4 ? c : [...c.slice(0, 3), 1];
-            break;
-          }
-          // cards paint their fill with a gradient as often as a colour
-          clear = false;
+        const c = parse(st.backgroundColor);
+        // A colour the normaliser could not read paints nothing this sweep can
+        // score, and a fully transparent one is the same: neither is a backdrop.
+        if (st.backgroundImage === "none" && !(c.length >= 4 && c[3] > 0.04)) continue;
+        if (n.matches(BANDS) && c.length >= 4) {
+          band = c;
           break;
         }
+        // cards paint their fill with a gradient as often as a colour
+        clear = false;
+        break;
       }
       if (!clear) continue;
       let op = 1;
@@ -177,8 +178,8 @@ const collect = () =>
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) continue;
       if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
-      const fg = nums(cs.color).slice(0, 3);
-      if (fg.length < 4 - 1) continue;
+      const fg = parse(cs.color).slice(0, 3);
+      if (fg.length < 3) continue;
       out.push({
         sel: el.tagName.toLowerCase() + (el.className ? "." + String(el.className).trim().split(/\s+/)[0] : ""),
         text: own.replace(/\s+/g, " ").slice(0, 24),

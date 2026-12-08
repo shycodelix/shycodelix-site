@@ -12,10 +12,15 @@ that proves it. Nothing here adds a runtime npm dependency.
    the end of the task that set it and painted on the next frame, so a run
    shorter than a frame can finish before the button is on screen — no state
    change can paint earlier than a paint. The ladder in
-   `scripts/workbench-browser.mjs` is the honest answer, and it is what runs.
+   `scripts/workbench-browser.mjs` is the honest answer, and it is what runs —
+   opened on the heaviest dither now, where the run outlasts the poll's tick
+   (this pass).
 2. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
    verified here; until it does, `engine.lock.json` and both consumers
-   stay where they are.
+   stay where they are. Verified green at `c8877c1` (engine, windows, shallow,
+   the family check and the consumer jobs); what still holds the pins is the
+   fork's own source set, which the scheduled build moves when it takes a green
+   head.
 3. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
@@ -43,17 +48,58 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
-- **The hero's band is in the zone sweep, and the models' gate is a test.**
-  `scripts/zone-text-contrast.mjs` names `.rd-hero-sticky` in `BANDS`, so the
-  copy sitting directly on the hero's own band — the intro, the links, the status
-  label — is composited against that band's paint (90% of #101010 on light, 78%
-  of the reader surface on dark) instead of the bare veil. The item had been open
-  because the band was the one painted ancestor the composite skipped.
-  `scripts/test-assets.mjs` also runs `scripts/verify-3d-assets.mjs` in `npm
-  test`, so the three committed models are checked twice: by the build gate and
-  by the suite, with the bounding-box line asserted rather than just the exit
-  code.
-
+- **The zone sweep was blind to opaque paint, and three of its failures were
+  its own.** The walk read a computed `rgb(r, g, b)` — three numbers, no
+  alpha — as "clear", so it walked straight past the solid orange
+  `.rd-capabilities` band and the CTA's own pill and then measured their copy
+  against the raw bloom cell: 1.34:1 on a heading that sits on opaque orange
+  at 5.6:1. `scripts/zone-text-contrast.mjs` reads every paint through the
+  shared readback now, so the alpha comes out of the pixels (opaque is 1), a
+  painted band or panel is seen, and the foreground is read through the same
+  normaliser. The one failure left on the dark surface was real: the hero's
+  muted byline.
+- **The byline carries its own plate.** "Usually replies within a day ·
+  Philippine time" sat straight on the field on the dark surface — the hero's
+  band is transparent there on purpose — and the brightest cell read it at
+  3.1:1. `app/ReaderReference.css` gives that one line a pill of its own at
+  88% of the reader's background, which holds 4.5:1 against the dusk ink even
+  over the brightest cell, and the hero keeps its field around it. The band
+  under the whole hero stays transparent on dark: closing the first screen
+  off from the field it exists to show was the wrong way to save one line.
+- **The hero's own band is in the sweep now.** The composite's band list named
+  the reading bands and the contact and foot blocks, and stopped there: the
+  hero's sticky band was the one painted ancestor the walk skipped, so copy
+  sitting directly on it was measured against the bare veil. It is
+  `.rd-hero-sticky` in `BANDS` — 90% of #101010 on light, 78% of the reader
+  surface on dark — which closes the item that had been open since the zone
+  script learned to composite at all.
+- **The stop ladder opens on the heaviest dither.** The Stop button was
+  already painted in the same commit that sets `aria-busy` (the state updates
+  batch), so the ladder's three rungs were the poll's tick racing the run's
+  own length — a none-dither on the 900 px cap is a window of a millisecond.
+  `scripts/workbench-browser.mjs` starts on floyd, where the run outlasts the
+  tick, and keeps the lighter rungs as the fallback.
+- **The one readback is held to its shape by a unit test.** Sharing the parser
+  (below) removed the drift between copies; `scripts/test-colour-probe.mjs`
+  keeps it that way in unit time: the shared source keeps its sentinel, its
+  pixel read and its refusal, no caller re-declares an inline copy, and a
+  caller whose `addInitScript` did not run fails loudly. The check that dies
+  when the readback drifts is no longer a browser job five minutes into the
+  contrast pass.
+- **The zone sweeps finished, and the caption sweep got its first verdict.**
+  With opaque paint visible to the walk, dark 1440, dark 393 and light 1440
+  all read 0 below AA — the sweep's earlier reds were its own. The job then
+  reached `scripts/caption-contrast.mjs` for the first time: the frames-strip
+  labels sit on a 0.28 full-bleed veil, which white text clears at ~2:1 over
+  a bright photograph. `app/ReaderReference.css` gives the strip's label
+  lines a plate of their own at 0.86 of the caption's scrim colour — the
+  picture stays visible around the words, and the plate is the surface the
+  glyphs actually sit on, which is the box the caption sweep measures.
+- **The models' gate is also a unit test.** `scripts/test-assets.mjs` runs
+  `scripts/verify-3d-assets.mjs` through `spawnSync` and asserts both the exit
+  code and the bounding-box line, so `npm test` fails on a model the build gate
+  would reject — the gate is checked in unit time, not only when a browser is
+  asked to publish.
 - **Real models are in the repository, and the build will not start without them.**
   Three glTF binaries from Khronos' `glTF-Sample-Assets` are committed under
   `public/assets/open-world/` — `CesiumMan` (rigged, skinned, one animation),
@@ -429,3 +475,4 @@ that proves it. Nothing here adds a runtime npm dependency.
 - The TOOLS tab in the taskbar appends which engine answered (`· Rust`,
   `· JS`, `· JS fallback`) from the same `shy:engine` event the badge reads.
 - `docs/engine.md` records the crate, the operations, the worker and the build.
+

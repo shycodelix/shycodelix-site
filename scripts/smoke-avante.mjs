@@ -91,6 +91,24 @@ for (let step = 0; step < 600; step += 1) {
   highestMirrorJump = Math.max(highestMirrorJump, mirror.state().py);
 }
 check(highestMirrorJump < 0.35 + 2.0, `the JavaScript mirror climbed to ${highestMirrorJump}`);
+
+// The chassis moves where the nose points, not along an axis: a rolling car at
+// heading 0 travels -z, and once the nose turns the travel turns with it. This
+// is the case the walk-only mirror could hide, and the one a steering car
+// answers in direction rather than distance (full lock scrubs speed hard).
+mirror.setDriving(true);
+for (let step = 0; step < 120; step += 1) mirror.advance(1 / 60, { throttle: 1 });
+const rolling = mirror.cartridge();
+check(rolling.car.speed > 5, `the rolling car reached ${rolling.car.speed.toFixed(2)} m/s`);
+const straightZ = rolling.player[2];
+mirror.advance(1 / 60, { throttle: 1 });
+const straightAfter = mirror.cartridge();
+check(straightZ - straightAfter.player[2] > 0.01, `the rolling car's nose at 0 travels -z, moved ${(straightZ - straightAfter.player[2]).toFixed(4)}`);
+for (let step = 0; step < 90; step += 1) mirror.advance(1 / 60, { throttle: 1, steer: 1 });
+const turned = mirror.cartridge();
+check(Math.abs(turned.car.heading) > 0.3, `the steered nose turned to ${turned.car.heading.toFixed(3)}`);
+check(Math.abs(turned.player[0]) > 0.05, "the chassis left the -z axis once the nose turned");
+mirror.setDriving(false);
 mirror.dispose();
 
 if (problems.length) {
