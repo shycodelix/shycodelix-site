@@ -595,8 +595,13 @@ async function health(env, request) {
   // check that causes the outage it reports.
   await ready();
   const llm = healthSnapshot(env, circuitFor());
+  // The home document has two names, and which one answers depends on the host:
+  // a static export is a directory of files, so its front door is
+  // `/index.html`; a server build answers `/` and has no `/index.html` at all.
+  // Asking for both is what makes "can this deployment serve the site" true on
+  // either, instead of reporting a healthy server build as degraded.
   const [home, sitemap, snapshot] = await Promise.all([
-    fetchAsset(env, request, "/index.html"),
+    fetchAny(env, request, ["/", "/index.html"]),
     fetchAsset(env, request, "/sitemap.xml"),
     fetchAsset(env, request, "/content.json"),
   ]);
@@ -629,6 +634,16 @@ async function health(env, request) {
     },
     ok ? 200 : 503
   );
+}
+
+/** The first pathname that answers, or the last attempt's response. */
+async function fetchAny(env, request, pathnames) {
+  let response = null;
+  for (const pathname of pathnames) {
+    response = await fetchAsset(env, request, pathname);
+    if (response.ok) return response;
+  }
+  return response;
 }
 
 async function fetchAsset(env, request, pathname) {
