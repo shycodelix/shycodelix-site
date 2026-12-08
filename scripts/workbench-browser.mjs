@@ -775,21 +775,21 @@ try {
     return text;
   };
   await badge.click();
-  let before = await readLastTask();
-  if (before === null) {
+  let receipt = await readLastTask();
+  if (receipt === null) {
     await badge.click();
     await panel.waitFor({ timeout: 20000 });
     await panel.getByRole("button", { name: "Run a sample" }).click();
     await panel.getByText(/^Last task:/).waitFor({ timeout: 60000 });
-    before = await readLastTask();
+    receipt = await readLastTask();
   }
-  assert.ok(before !== null, "a run left a receipt to keep");
-  assert.match(before, /^Last task: \S+ in \d+ms, .+\.$/, `a receipt reads as one: ${before}`);
+  assert.ok(receipt !== null, "a run left a receipt to keep");
+  assert.match(receipt, /^Last task: \S+ in \d+ms, .+\.$/, `a receipt reads as one: ${receipt}`);
   await page.reload({ waitUntil: "domcontentloaded" });
   await badge.waitFor({ timeout: 20000 });
   await badge.click();
   const after = await readLastTask();
-  assert.equal(after, before, "the engine's last task survives a reload");
+  assert.equal(after, receipt, "the engine's last task survives a reload");
 
   // The boundary's fixture: the error window opens already throwing, and the
   // desk — taskbar, Start button, the fault notice — outlives it. The window is
