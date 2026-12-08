@@ -455,6 +455,9 @@
   font-size: var(--text-sm);
   color: var(--ink);
   background: color-mix(in oklab, var(--paper-sunk) 26%, transparent);
+  /* The browser's default scrollbar is a white strip on a dark pane. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 /* The resize handles: eight of them, invisible but real. */
