@@ -53,7 +53,7 @@
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "1.20.12",
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "typescript": "5.9.3",
     "wrangler": "4.148.0"
   },
