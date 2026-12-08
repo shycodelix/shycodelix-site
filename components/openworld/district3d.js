@@ -298,20 +298,14 @@ export function createDistrictKit(THREE) {
    */
   function skyline(chunks, { center = { x: 0, z: 0 }, scale = SKYLINE_SCALE, seed = 0, palmCap = 60 } = {}) {
     const node = group();
-    const geometry = new THREE.BoxGeometry(1, 1, 1);
-    const facade = new THREE.MeshStandardMaterial({
-      color: 0x121a26,
-      roughness: 0.55,
-      metalness: 0.3,
-      emissive: new THREE.Color(0x8fb6d8),
-      emissiveIntensity: 0.55,
-    });
 
     /* Buildings are real geometry now: `town/*.glb` instanced by
        `instanceTown()` from the chunk blocks. The block towers that used to be
        drawn here are gone on purpose — a primitive skyline standing in for
        architecture was the thing this district was not allowed to ship. */
 
+    // One unit box, instanced for every planter in the ring.
+    const planterGeometry = new THREE.BoxGeometry(1, 1, 1);
     const dummy = new THREE.Object3D();
     /* Flora: the palms a chunk already placed, and the planters the asset
        scatter put there. Both lists are the same lists the rest of the engine
@@ -380,7 +374,7 @@ export function createDistrictKit(THREE) {
     if (palms.length) node.add(trunkMesh);
     if (crowned.length) node.add(crownMesh);
 
-    const planterMesh = new THREE.InstancedMesh(geometry, palette.concrete, Math.max(1, planters.length));
+    const planterMesh = new THREE.InstancedMesh(planterGeometry, palette.concrete, Math.max(1, planters.length));
     planterMesh.count = planters.length;
     planterMesh.frustumCulled = false;
     planters.forEach((planter, index) => {
@@ -405,13 +399,12 @@ export function createDistrictKit(THREE) {
       // tint present, and the flora passes (trunk, plus crown when any palm is
       // near enough to earn one) plus planters.
       draws: (palms.length ? 1 : 0) + (crowned.length ? 1 : 0) + (planters.length ? 1 : 0),
+      // Nothing here is procedural tower geometry any more: the flora owns its
+      // two geometries, and the town disposes its own materials.
       dispose() {
-        geometry.dispose();
-        facade.dispose();
-        stripMaterials.forEach((material) => material.dispose());
-        bodies.dispose?.();
-        trunkGeometry.dispose();
-        crownGeometry.dispose();
+        trunkGeometry?.dispose();
+        crownGeometry?.dispose();
+        planterGeometry.dispose();
       },
     };
     return node;

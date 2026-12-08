@@ -833,6 +833,10 @@ test("the skyline is instanced: one facade pass and one per zone tint", async ()
   assert.ok(meshes.length >= 1 && meshes.length <= 4, `skyline drew ${meshes.length} passes`);
   assert.ok(meshes.every((mesh) => mesh.isInstancedMesh === true));
   assert.equal(node.userData.draws, meshes.length);
+  // Dispose is part of the contract, and it is where the tower removal left a
+  // reference to geometry that no longer existed — which took the world route
+  // down in the browser while every assertion above still passed.
+  assert.doesNotThrow(() => node.userData.dispose(), "skyline dispose must not reference removed tower state");
   // The thing this replaced: a facade mesh and a strip mesh per tower.
   // One pass per flora family: the skyline's budget is flora now, and the town
   // carries the buildings under its own instanced budget.
