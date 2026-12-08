@@ -14,6 +14,28 @@
 
 export const MANIFEST_URL = "/assets/open-world/manifest.json"
 
+/** How long one model may take before it is skipped for this visit. Long enough
+ *  for a 5 MB car on a slow phone, short enough that a stuck request cannot
+ *  keep the whole scene on its fallbacks. */
+export const LOAD_DEADLINE_MS = 8000
+
+/** Resolve to the value, or to null if the promise takes longer than `ms`. */
+function withDeadline(promise, ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      () => {
+        clearTimeout(timer)
+        resolve(null)
+      },
+    )
+  })
+}
+
 /**
  * Load every model the manifest lists. Resolves to an array of
  * `{ row, gltf }` in manifest order, dropping any row that failed — the caller
@@ -40,18 +62,22 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL } =
   }
   const loader = new GLTFLoader()
 
-  const loaded = await Promise.all(
+  // A row that never settles must not hold every other row hostage. This was a
+  // real outage of the quality upgrade: one slow 5 MB model kept `Promise.all`
+  // pending forever, so the avatar, the coupe and the rigged crowd all silently
+  // stayed at their fallbacks while the network tab showed every file loading.
+  // Each row now has its own deadline, and what arrived is applied.
+  const settled = await Promise.allSettled(
     rows.map(async (row) => {
       if (!row?.path) return null
-      try {
-        const gltf = await loader.loadAsync(row.path)
-        return { row, gltf }
-      } catch {
-        return null
-      }
+      return withDeadline(loader.loadAsync(row.path), LOAD_DEADLINE_MS).then((gltf) =>
+        gltf ? { row, gltf } : null,
+      )
     }),
   )
-  return loaded.filter(Boolean)
+  return settled
+    .map((entry) => (entry.status === "fulfilled" ? entry.value : null))
+    .filter(Boolean)
 }
 
 /** Material names that are body paint on a kit vehicle. */
