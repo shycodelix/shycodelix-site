@@ -57,6 +57,38 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
+- **The penthouse shell is generated, not hand-placed.** Baseboard, crown mould
+  and an LED cove are derived from the room's own 16×12 map — one instanced trim
+  profile per visible wall face, each inset 4 mm so no two faces are coplanar, so
+  the doorway is a gap in the run because the floorplan says it is. Corner
+  pillars and a cased opening (header 2.15 m, 0.22 m jambs, brass threshold) give
+  the exit a reveal. Props themselves are untouched: this pass is the architecture
+  they stand in.
+- **The Rust toolchain works in this workspace.** `rustup` repaired its partial
+  toolchain here; `cargo check` passes for `crates/avante-engine` natively and for
+  `wasm32-unknown-unknown`, and `cargo test` passes. The engine still needs the
+  sandbox features (spatial hash, capsule colliders, 120 Hz fixed step, vehicle
+  controller, traffic pathing, animation state machine, sector streaming), so the
+  crate builds but the upgrade is not written.
+
+## Still open after the sandbox pass
+
+1. **Rigged NPCs.** The player avatar is a rigged CC0 `.glb`; the district crowd
+   is still instanced limb parts, and a street of people still reads as one
+   silhouette repeated. Needs several distinct rigged characters and
+   `SkeletonUtils.clone()` + a mixer per instance.
+2. **Real architecture outdoors.** `district3d.js` is a primitive kit by design
+   (skyline, street furniture, traffic). Vendoring Kenney/Quaternius `.glb` kits
+   and instancing *those* is the stage that would end the block-built city.
+3. **Interactive prop models.** Desk, monitors, tower, mic, TV and collectibles
+   are handcrafted three.js primitives, not `.glb` props, and tabletop physics is
+   not wired.
+4. **The GTA-scale HUD pass** (radar sizes and safe areas, floating sticks,
+   speed/gear pill, phone consolidation) and the four-viewport check.
+5. **The site-wide artwork upscale** — photography, OG cards, favicons.
+6. **Consumer propagation.** `avante` clones; `avanteesports` and `clipfarm`
+   need credentials this workspace does not have.
+
 - **Vercel builds again, and the reason is a Next rule, not a Vercel quirk.**
   Eighteen production deploys died on
   `ENOENT … .next/server/app/api/[...path]/route_client-reference-manifest.js`.

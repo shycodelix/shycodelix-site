@@ -444,3 +444,16 @@ The CC-BY character rows are gone (CesiumMan, Fox); the CC0 hero stands in, foun
 by `role`, playing its walk clip. Not started, honestly: the site's photographic
 and icon upscaling, the mobile HUD pass, the drive-in garage bay, and the Rust
 mirror (no toolchain here). Freemilk is retired and deploys nothing.
+
+### Engine propagation, for whoever has the credentials
+
+This workspace can read `github.com/shycodelix/avante` (public clone) and push
+only `shycodelix-site`; `gh` is not installed and no token for the other repos
+exists here. To propagate: clone `avante`, copy
+`packages/avante-engine/src/{procgen,population,assets,datamodel,gates}.js` and
+`components/openworld/{gltf,district3d,stream}.js` changes upstream first, bump
+`avante.manifest.json`, then mirror the same files into `avanteesports` and
+`clipfarm` (their only difference is the mount path), and run each repo's
+`npm test` plus `node scripts/verify-3d-assets.mjs` before pushing. Internal
+handover notes belong in `avante/.internal/HANDOVER_SUMMARY.md`, untracked, per
+the brief.
