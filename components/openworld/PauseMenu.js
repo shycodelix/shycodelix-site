@@ -597,7 +597,14 @@ export default function PauseMenu({
                     <div><dt>Tier</dt><dd>{status.tier}</dd></div>
                     <div><dt>Frame</dt><dd>{status.fps} fps · cap {settings.frameCap}</dd></div>
                   </dl>
-                  <Switch label="HUD" hint="District callout, meter and prompts." checked={settings.hud} onChange={(value) => onChange({ hud: value })} />
+                  <Switch label="HUD" hint="District callout, radar and the interaction pill." checked={settings.hud} onChange={(value) => onChange({ hud: value })} />
+                  <Row label="HUD detail" hint="Clean is the console HUD: radar, district and the pill. Full adds heat, activity, radio and protagonist cards.">
+                    <select value={settings.hudDetail} onChange={(event) => onChange({ hudDetail: event.target.value })}>
+                      <option value="clean">Clean</option>
+                      <option value="full">Full</option>
+                    </select>
+                  </Row>
+                  <Switch label="Key hints" hint="Off is the default: the keys live in this menu, not over the picture." checked={settings.hints} onChange={(value) => onChange({ hints: value })} />
                   <Switch label="Radar" checked={settings.radar} onChange={(value) => onChange({ radar: value })} />
                   <button type="button" className="ow-btn ow-reset" onClick={onReset}>Reset all settings</button>
                   <p className="ow-note">Settings persist in this browser only. Reset forgets them; scores and found props are untouched.</p>

@@ -2247,6 +2247,11 @@ export default function RoomWalk() {
     : 0;
 
   const dialogueLine = dialogue ? dialogue.prop.lines[dialogue.at].slice(0, dialogue.chars) : "";
+  // The clean HUD is the default: the cards a console would never leave on the
+  // picture (heat, activity, radio, protagonist) are one setting away rather
+  // than permanent. What stays is what a driver reads at speed: where, when, and
+  // the one key the thing in front of you answers to.
+  const detailed = settings.hudDetail === "full";
   return (
     <main
       id="content"
@@ -2258,6 +2263,10 @@ export default function RoomWalk() {
       data-reel={reel ? "true" : undefined}
       data-paused={paused ? "true" : undefined}
       data-aim={prompt ? "on" : "off"}
+      /* The stream scene is state a visitor and a check can both read without
+         opening a card: the mic's line is in the HUD only in full detail. */
+      data-stream={stream ? "on" : "off"}
+      data-hud={settings.hudDetail || "clean"}
       /* The room leans while something is talking, and rights itself when the
          dialogue closes. */
       data-dutch={dialogue ? "true" : undefined}
@@ -2294,9 +2303,11 @@ export default function RoomWalk() {
         tabIndex={0}
       />
       <i className="rw-reticle" aria-hidden="true" />
-      <p className="rw-hint">{touchUi
-        ? "Move · Look · Use · Pause"
-        : "WASD walk · mouse look · [E] use · [Q] tools · [F] crew · [V] camera · [P] pause"}</p>
+      {settings.hints && (
+        <p className="rw-hint">{touchUi
+          ? "Move · Look · Use · Pause"
+          : "WASD walk · mouse look · [E] use · [Q] tools · [F] crew · [V] camera · [P] pause"}</p>
+      )}
 
       {/* The district HUD. Corner cards, translucent, readable over a moving
           picture: where you are, when it is, how hot the room is, and what is
@@ -2388,6 +2399,17 @@ export default function RoomWalk() {
           </div>
 
           <div className="rw-side">
+            {/* The clean HUD's one driving readout: gear and speed, and only
+                while the coupe is moving the camera. In full detail the radio
+                card already carries these numbers, so the CSS drops this one. */}
+            {driving && (
+              <div className="rw-card rw-drive">
+                <p className="rw-card-label">GEAR {vitals.gear}</p>
+                <p className="rw-card-sub">
+                  {Math.abs(vitals.speed)} KM/H{vitals.speed < 0 ? " · R" : ""} · TOP {world.current.topSpeed}
+                </p>
+              </div>
+            )}
             <div className="rw-card rw-radio">
               <button type="button" onClick={cycleRadio}>RADIO · {STATIONS[radio].name}</button>
               <p className="rw-card-sub">

@@ -31,8 +31,37 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
+6. **A chrome wordmark that can be measured.** The district card's label is
+   where a metallic title belongs, but a `background-clip: text` gradient is
+   invisible to both contrast sweeps (`scripts/contrast-audit.mjs` and
+   `scripts/zone-text-contrast.mjs` read `color`, and the text fill is
+   transparent), so it can be added on a decorative canvas plate or not at all
+   — `app/creator-room.css` plus a `components/openworld/ChromePlate.js`
+   drawing the same label in 2D with an anisotropic gradient, `aria-hidden`,
+   and the readable label kept beside it.
+7. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+   tunes and mods and the pause menu can apply all of them, but there is no
+   room to drive into: the bay is a prefab plus a trigger in
+   `components/RoomWalk.js` and a lift camera in
+   `components/openworld/render3d.js`, and it needs the prefab graph
+   (`packages/avante-engine/src/prefabs.js`) to place it beside the penthouse
+   driveway before the trigger has anything to point at.
 
 ## Done in the passes this file records
+
+- **The HUD starts clean, and the keys start hidden.** `hudDetail` and `hints`
+  are settings in `lib/openworld/settings.js` (`clean` and `false` by default),
+  with the two rows that change them in
+  `components/openworld/PauseMenu.js`'s Engine tab. `components/RoomWalk.js`
+  puts the mode on the shell as `data-hud` and the stream scene as
+  `data-stream` — state a check and a screen reader can read without a card —
+  and `app/creator-room.css` hides the heat, activity, radio, protagonist and
+  quality cards in clean mode, so what stays is the radar, the district, the
+  one interaction pill and, while driving, a gear-and-speed card
+  (`.rw-drive`, which steps aside in full detail because the radio card says
+  the same numbers). `scripts/workbench-browser.mjs` reads the stream scene
+  from the attribute now, and `scripts/test-openworld.mjs` holds the defaults,
+  the per-field fallback and the round-trip.
 
 - **The desk's settings are in one window.** Display, sound, wallpaper and
   reset stopped being a walk through two trays: `components/SystemSettings.js`

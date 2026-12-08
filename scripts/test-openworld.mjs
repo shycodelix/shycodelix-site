@@ -416,6 +416,29 @@ test("the camera's fov and the hour's look are settings, validated as such", () 
   assert.equal(safe.frameCap, 20, "the good field beside it survives");
 });
 
+test("the HUD starts clean and its tooltips start hidden", () => {
+  // The console HUD is the default: a visitor who never opens the settings sees
+  // the radar, the district and the interaction pill, not four cards narrating
+  // the world and a wall of keys over the picture.
+  assert.equal(DEFAULT_SETTINGS.hud, true);
+  assert.equal(DEFAULT_SETTINGS.hudDetail, "clean");
+  assert.equal(DEFAULT_SETTINGS.hints, false);
+  assert.equal(SettingsSchema.safeParse(DEFAULT_SETTINGS).success, true);
+
+  // Both are settings a visitor can change, and both are validated like the
+  // rest: a hand-edited mode or hint flag falls back per field.
+  const safe = sanitizeSettings({ hudDetail: "everything", hints: "yes", radar: false });
+  assert.equal(safe.hudDetail, DEFAULT_SETTINGS.hudDetail);
+  assert.equal(safe.hints, DEFAULT_SETTINGS.hints);
+  assert.equal(safe.radar, false, "the good field beside them survives");
+
+  const store = memoryStore();
+  writeSettings({ ...DEFAULT_SETTINGS, hudDetail: "full", hints: true }, store);
+  const loaded = readSettings(store);
+  assert.equal(loaded.hudDetail, "full");
+  assert.equal(loaded.hints, true);
+});
+
 /* ---------- procedural districts ---------- */
 
 test("a seed is a city, and the same city every time", () => {

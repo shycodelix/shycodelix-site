@@ -718,7 +718,9 @@ try {
   // look the district grew up with, kept as a toggle.
   await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
   await page.locator(".rw").waitFor({ timeout: 20000 });
-  assert.match(await page.locator(".rw-radio .rw-card-sub").innerText(), /STREAM (LIVE|OFF)/, "the room reports its stream scene");
+  // The clean HUD does not print the stream card, so the scene's state lives on
+  // the shell where a visitor's assistive tech and this check both read it.
+  assert.match(await page.locator(".rw").getAttribute("data-stream"), /^(on|off)$/, "the room reports its stream scene");
   const sound = page.locator(".rw-btn[aria-pressed]", { hasText: "Sound" });
   const soundBefore = await sound.getAttribute("aria-pressed");
   await sound.click();
