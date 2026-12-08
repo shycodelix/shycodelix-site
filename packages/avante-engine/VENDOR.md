@@ -7,8 +7,8 @@ without a second implementation drifting away from the canonical one.
 | | |
 | --- | --- |
 | Source | `github.com/shycodelix/avante` — `packages/avante-engine-sdk/src/media-compute.js` |
-| Commit | `197cc333cffa` (`feat(media): score a clip against its feed's cut cadence`) |
-| JS digest | `sha256:cf4dfedcf3bb9bf6f599a5f1e4d6faf210ce7000a305c0e37b159f053495f9ea` |
+| Commit | `973ce69e87ef` (`test(media): one fixture both ports answer`) |
+| JS digest | `sha256:b9361039020d72b8c30388da9c6c5b8d9ac25c1f3d4709168e67377eaf75d548` |
 | Types digest | `sha256:b6b17b9407d82d52dff5882379a75dc98822f61b91457da28c5db5ea8d77a1bb` |
 
 ## Copying a new revision
