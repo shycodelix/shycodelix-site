@@ -850,3 +850,99 @@ body {
     transform: none;
   }
 }
+
+/* ---------- second pass: what the first screenshots showed ---------- */
+
+/* The field behind the reader was a soft orange wash — the "glow" the direction
+   rules out, and it was painting the largest colour area on the page. */
+.page.rd .rd-field {
+  display: none;
+}
+
+/* The hero reserved 90svh and then used a third of it: a void between the claim
+   and the proof. It takes its content's height now. */
+.page.rd .rd-hero {
+  min-height: 0;
+  padding-bottom: var(--space-8);
+}
+
+@media (max-width: 780px) {
+  .page.rd .rd-hero {
+    min-height: 0;
+    padding-bottom: var(--space-6);
+  }
+}
+
+/* The display type carried an outline stroke and 0.86 leading, so the lines
+   collided at phone size and the letters read as chrome. */
+.page.rd .rd-hero .rh {
+  font-size: clamp(38px, 6.6vw, 104px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  -webkit-text-stroke: 0;
+  text-wrap: balance;
+}
+
+@media (max-width: 780px) {
+  .page.rd .rd-hero .rh {
+    font-size: clamp(34px, 10.4vw, 56px);
+    line-height: 1.04;
+  }
+}
+
+.page.rd .rd-hero .rh-line-inline {
+  -webkit-text-stroke: 0;
+}
+
+/* The headline existed twice in the DOM: the animated lines and a no-JS
+   fallback that narrow viewports revealed. Both painted, and what read as
+   "overlapping chrome" was two headlines in the same box. One is enough. */
+.page.rd .rd-hero .rh-lines {
+  display: block;
+}
+
+.page.rd .rd-hero .rh-fallback {
+  display: none;
+  visibility: hidden;
+}
+
+.page.rd .rd-hero .rh-line,
+.page.rd .rd-hero .rh-line * {
+  -webkit-text-stroke: 0;
+}
+
+/* The hero's own track reserved a viewport so a sticky sequence could run; the
+   direction has no pinned hero, so the track takes the height of its content. */
+.page.rd .rd-hero-sticky {
+  min-height: 0;
+  height: auto;
+}
+
+/* The byline sat in a soft capsule — the last piece of glass left in the column. */
+.page.rd .rd-hero .rh-by,
+.page.rd .rd-hero .rh-sub {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+}
+
+/* /links on a wide screen pushed its card to the right edge: the grid had one
+   column and no centring, so the card's max-width decided the placement. */
+.lb {
+  justify-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 30rem);
+}
+
+.lb-card {
+  width: 100%;
+  margin-inline: auto;
+}
+
+@media (max-width: 520px) {
+  .lb {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
