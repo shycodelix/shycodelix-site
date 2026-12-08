@@ -6,29 +6,24 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The consolidated System Settings window.** Display, sound, wallpaper and
-   reset live in more than one place on the desk; one `System Settings` app
-   (`components/SystemSettings.js`, registered in `components/Desktop.js`)
-   owns them, with the 8-bit display mode reachable only there, checked by the
-   workbench flow.
-2. **The Stop button in the run's first frame.** The button is painted a frame
+1. **The Stop button in the run's first frame.** The button is painted a frame
    after the run starts, which is why the stop ladder climbs three dithers;
    `components/ToolRaster.js` painting the button in the same state commit
    that sets `aria-busy` shrinks the ladder to one rung.
-3. **The hero's sticky band under the sweeps.** The hero's own band (58% on
+2. **The hero's sticky band under the sweeps.** The hero's own band (58% on
    light, transparent on dark) is excluded from both sweeps today; the zone
    script's band composite can cover it the way it now covers the reading
    bands.
-4. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
+3. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
    verified here; until it does, `engine.lock.json` and both consumers
    stay where they are.
-5. **Three colour parsers that must not drift.** The pixel-readback
+4. **Three colour parsers that must not drift.** The pixel-readback
    normaliser lives in three page functions that serialisation keeps apart —
    the audit's collector, its hover probe and the zone script's band read.
    Nothing shares them, so the check that dies when one drifts is the light
    sweep: `color(srgb …)` only enters the computed backgrounds where the veil
    is painted, and the light surface is where a mis-scaled channel shows.
-6. **Room props with weight.** The room's props are drawn at fixed map
+5. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
    mug is a per-prop body plus a same-flight projection rather than a new
@@ -38,6 +33,14 @@ that proves it. Nothing here adds a runtime npm dependency.
    `crates/avante-engine/src/physics.rs` owns the math.
 
 ## Done in the passes this file records
+
+- **The desk's settings are in one window.** Display, sound, wallpaper and
+  reset stopped being a walk through two trays: `components/SystemSettings.js`
+  (registered in `components/Desktop.js`'s registry as the `settings` window)
+  owns them, and the tray's cyclers are shortcuts into it rather than a second
+  place to change them. `lib/deskSettings.js` is the vocabulary both read, so
+  the tray and the window cannot offer different options, and the 8-bit display
+  mode is reachable only there. Merged from `origin/main` (`bc091c1`).
 
 - **The engine's receipt crosses a reload, and a stop says how far it got.**
   `lib/engine-log.js` is the one place the receipt is written and read: a
