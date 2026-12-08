@@ -308,7 +308,7 @@
   right: 0;
   bottom: calc(var(--target) * 2 + 20px);
   display: grid;
-  grid-template-columns: repeat(2, 40px);
+  grid-template-columns: repeat(2, 46px);
   gap: 8px;
   opacity: 0;
   transform: translateY(6px) scale(0.96);
@@ -324,8 +324,8 @@
 }
 
 .actionSmall {
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
 }
 
 /* ---------- landscape: thumbs go to the edges, the cards tuck in ---------- */
