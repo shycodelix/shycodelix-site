@@ -45,6 +45,12 @@ that proves it. Nothing here adds a runtime npm dependency.
    `components/openworld/render3d.js`, and it needs the prefab graph
    (`packages/avante-engine/src/prefabs.js`) to place it beside the penthouse
    driveway before the trigger has anything to point at.
+6. **Vercel's deploys have failed three commits running.** The identical tree
+   builds clean in CI every time ("Build the export" green), so this reads as
+   the Vercel-side build, not the repository: `npx vercel inspect
+   dpl_7vyRd2xGXpgVa7tnmvs5iMV51wVw --logs` from a machine signed in to the
+   Vercel CLI is the step that names it. The canonical host
+   (`shy-jble.freemilk.app`) is unaffected.
 
 ## Done in the passes this file records
 
@@ -102,6 +108,17 @@ that proves it. Nothing here adds a runtime npm dependency.
   of 0.82 × 0.86. The plate is square and the note is full opacity, so every
   pixel in the measured box is painted at 0.86, which holds 4.5:1 over the
   brightest pixel a photo can put behind it.
+- **The light hero's muted line follows its band.** With the hero's sticky
+  band in the sweep, the light surface's byline failed honestly: the band
+  stays the dark one on light (`#101010` at 90%) and its copy keeps the dark
+  surface's ink, but the byline read `var(--rd-dusk)` — the light theme's
+  #666259, a dark grey on the dark band, at 2.5:1. The dusk token now follows
+  the band inside the hero copy (the dark surface's #a9a49a), which clears
+  the band's composite by a wide margin on both surfaces.
+- **The room walk sweeps more of the room.** The boot prompt is missed when a
+  cold runner leaves the fourth pass short of the monitor's reach: the walk
+  is heading-based, and two degrees of start heading decide whether the
+  spiral crosses the desk. Six passes with wider turns instead of four.
 - **The models' gate is also a unit test.** `scripts/test-assets.mjs` runs
   `scripts/verify-3d-assets.mjs` through `spawnSync` and asserts both the exit
   code and the bounding-box line, so `npm test` fails on a model the build gate
