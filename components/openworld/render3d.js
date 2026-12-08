@@ -1351,6 +1351,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
    *  street of people is a street of skeletons, not a street of limb parts. */
   let characterRigs = [];
   let cloneSkeletonFn = null;
+  /** Why the manifest chain stopped, if it did. A silent catch is how a whole
+   *  quality upgrade disappears and looks like a working scene. */
+  let modelError = null;
   /** The coupe's paint materials, once the manifest's car has taken the slot. */
   let carPaint = [];
   let wheelAngle = 0;
@@ -1434,7 +1437,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       avatarAction.play();
       drawnModels += 1;
     })
-    .catch(() => {});
+    .catch((error) => {
+      modelError = error?.message ? String(error.message) : String(error);
+    });
 
   let seedValue = worldSeed(seed);
   let chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
@@ -2046,6 +2051,14 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         // How many manifest models actually took a slot, so a review can tell
         // "the binary loaded and stood in" from "the capsule fell back".
         models: drawnModels,
+        // The reason a model did not take its slot, when one did not: "0 models"
+        // with no reason is the least useful line in a review.
+        modelError,
+        // Which crowd is actually standing in the street, and whether it is
+        // rigged clones or the primitive fallback.
+        crowd: districtLife?.children
+          .filter((layer) => String(layer.userData?.kind || "").startsWith("crowd"))
+          .map((layer) => ({ kind: layer.userData.kind, count: layer.userData.count, rigged: Boolean(layer.userData.rigged) })) ?? [],
         // How many paint materials the garage can actually respray on the body
         // that is standing in the coupe's slot: zero means the fallback is
         // drawing and the respray has nothing real to colour.
