@@ -13,6 +13,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import handler, { assetPathFor, cachedAnswer, clearAnswerCache, limit, offlineAnswer, rememberAnswer, resetThrottle } from "../sites-static/serve.js";
+import {
+  RECEIPT_KEY,
+  clearReceipt,
+  formatElapsed,
+  readReceipt,
+  stopDetail,
+  storeOrNull,
+  writeReceipt,
+} from "../lib/engine-log.js";
 
 // What the export actually wrote, path for path: `trailingSlash` means a route
 // is a folder with an index.html, and everything else is a file. The fake
@@ -373,4 +382,67 @@ test("a degraded deployment still reports the model pool", async () => {
   assert.equal(body.status, "degraded");
   assert.equal(body.snapshot, "missing");
   assert.ok(body.llm && body.llm.lanes >= 1, "a broken mirror still says whether a lane could answer");
+});
+
+
+/* ---------- the engine's receipts: what ran, and how far a stop got ---------- */
+
+// A session store, which is what `sessionStorage` is to the engine client: one
+// tab's memory that a reload finds again and a new tab does not.
+function memoryStore(seed = {}) {
+  const map = new Map(Object.entries(seed));
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => { map.set(key, String(value)); },
+    removeItem: (key) => { map.delete(key); },
+    get size() { return map.size; },
+  };
+}
+
+test("the engine's last task survives the reload it used to lose to", () => {
+  const tab = memoryStore();
+  assert.equal(readReceipt(tab), null, "an empty tab has no receipt");
+  const written = writeReceipt(tab, { op: "image.pipeline", ms: 41, engine: "wasm" });
+  assert.deepEqual(written, { op: "image.pipeline", ms: 41, engine: "wasm" });
+  // A reload is the same store read again by a fresh module: the panel's line
+  // must be the one the closed page wrote.
+  assert.deepEqual(readReceipt(tab), { op: "image.pipeline", ms: 41, engine: "wasm" });
+  assert.ok(tab.getItem(RECEIPT_KEY), "the receipt is in the tab, not only in memory");
+});
+
+test("a receipt the page cannot trust is not printed", () => {
+  const tab = memoryStore();
+  for (const bad of ["{not json", "null", '"image.pipeline"', '{"op":"","ms":3,"engine":"wasm"}', '{"op":"text.diff","ms":"slow","engine":"worker"}', '{"op":"text.diff","ms":3}']) {
+    tab.setItem(RECEIPT_KEY, bad);
+    assert.equal(readReceipt(tab), null, `rejected: ${bad}`);
+  }
+  assert.equal(writeReceipt(tab, { op: "", ms: 1, engine: "wasm" }), null);
+  assert.equal(tab.size, 1, "a bad shape writes nothing over the last good one");
+});
+
+test("a store that refuses every write is not a crash", () => {
+  const blocked = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("quota"); } };
+  assert.doesNotThrow(() => writeReceipt(blocked, { op: "audio.wav", ms: 2, engine: "main" }));
+  assert.equal(readReceipt(blocked), null);
+  assert.doesNotThrow(() => clearReceipt(blocked));
+  assert.equal(storeOrNull("noSuchStoreAnywhere"), null, "a store this environment does not have is a null store");
+});
+
+test("clearing the receipt is what reset and a new tab do", () => {
+  const tab = memoryStore();
+  writeReceipt(tab, { op: "text.diff", ms: 9, engine: "worker" });
+  assert.equal(clearReceipt(tab), null);
+  assert.equal(readReceipt(tab), null);
+  assert.equal(tab.getItem(RECEIPT_KEY), null, "the key is gone, not blank");
+});
+
+test("a stopped run says how far it got", () => {
+  assert.deepEqual(stopDetail("image.pipeline", 1000, 1320), { op: "image.pipeline", ms: 320 });
+  // A clock that went backwards is not a negative duration to print.
+  assert.equal(stopDetail("text.diff", 1000, 900).ms, 0);
+  assert.equal(stopDetail("text.diff", null, 900).ms, 0);
+  assert.equal(stopDetail(null, 1, 2).op, null);
+  assert.equal(formatElapsed(320), "320 ms");
+  assert.equal(formatElapsed(6420), "6.4 s");
+  assert.equal(formatElapsed(0), null, "nothing ran, so there is no number to print");
 });

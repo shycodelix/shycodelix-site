@@ -701,8 +701,10 @@ export default function Desktop() {
       if (!op) return;
       // The panel is remembered with the run: "Reopen the tool" that lands on
       // the folder instead of the panel is a restore the visitor has to redo by
-      // hand. `panel` travels through `restore`.
-      setBin((list) => [...list, { kind: "task", op, at: Date.now(), panel: OP_PANEL[op] || null }]);
+      // hand. `panel` travels through `restore`. `ms` travels with it too: a
+      // stopped run that says how long it ran is the answer to the only
+      // question a visitor has about a thing they cancelled.
+      setBin((list) => [...list, { kind: "task", op, at: Date.now(), ms: Number(event.detail?.ms) || 0, panel: OP_PANEL[op] || null }]);
       say("A stopped run is in the Recycle Bin.");
     };
     window.addEventListener("shy:task-stopped", stopped);

@@ -757,6 +757,40 @@ try {
   const recentAfter = await page.locator('.win[data-win="tools"] .tools-recent button').allInnerTexts();
   assert.deepEqual(recentAfter, recentBefore, "the recent list does not drift after a reload");
 
+  // The engine's receipt is the one thing the page used to lose to a reload:
+  // the last task that ran, and how long it took. It lives in the tab now, so
+  // the panel reads the same line on both sides of a reload. An empty tab has
+  // nothing to keep, and "nothing" is not a receipt, so a sample runs first.
+  const badge = page.locator('.win[data-win="tools"] .tools-engine');
+  await badge.waitFor({ timeout: 20000 });
+  const panel = page.locator("#tools-engine-panel");
+  const readLastTask = async () => {
+    await panel.waitFor({ timeout: 20000 });
+    const line = panel.getByText(/^Last task:/);
+    const text = (await line.count()) ? await line.first().innerText() : null;
+    // The open panel replaces the window body, so closing is the only way back
+    // to the badge that opens it again.
+    await panel.getByRole("button", { name: "Close" }).click();
+    await panel.waitFor({ state: "detached", timeout: 20000 });
+    return text;
+  };
+  await badge.click();
+  let before = await readLastTask();
+  if (before === null) {
+    await badge.click();
+    await panel.waitFor({ timeout: 20000 });
+    await panel.getByRole("button", { name: "Run a sample" }).click();
+    await panel.getByText(/^Last task:/).waitFor({ timeout: 60000 });
+    before = await readLastTask();
+  }
+  assert.ok(before !== null, "a run left a receipt to keep");
+  assert.match(before, /^Last task: \S+ in \d+ms, .+\.$/, `a receipt reads as one: ${before}`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await badge.waitFor({ timeout: 20000 });
+  await badge.click();
+  const after = await readLastTask();
+  assert.equal(after, before, "the engine's last task survives a reload");
+
   // The boundary's fixture: the error window opens already throwing, and the
   // desk — taskbar, Start button, the fault notice — outlives it. The window is
   // reloaded rather than the page: a fault is one program's, not the desk's.
