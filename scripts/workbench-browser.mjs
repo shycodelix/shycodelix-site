@@ -87,15 +87,15 @@ async function walkToPrompt(label, turnLeftMs = 0) {
   // step and walks again, which is how a person finds the desk in a dark room.
   await page.keyboard.down("w");
   try {
-    // Six passes with a wider turn: the walk is heading-based, and a cold
-    // runner once left the fourth pass short of the monitor's reach — a room
-    // that is small is also a room where two degrees of start heading decide
-    // whether the spiral crosses the desk. Six passes sweep more of it, and
-    // the turns are wide enough that consecutive passes are not near-collinear.
-    for (let pass = 0; pass < 6; pass += 1) {
+    // Cold CI runs kept losing the desk: the walk is heading-based, so a spawn
+    // that starts facing away needs more left turns than four passes gave it,
+    // and two degrees of start heading decide whether the spiral crosses the
+    // monitor's reach. Eight passes now, swinging both ways the way a person
+    // looks around, with the wider per-pass wait a loaded runner needs.
+    for (let pass = 0; pass < 8; pass += 1) {
       if (await seen(5000)) return;
       await page.keyboard.up("w");
-      await holdKey("ArrowLeft", 300);
+      await holdKey(pass % 2 ? "ArrowRight" : "ArrowLeft", 300);
       await page.keyboard.down("w");
     }
     throw new Error(`no [${label}] prompt after walking the room`);
