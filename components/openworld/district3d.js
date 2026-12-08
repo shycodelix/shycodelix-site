@@ -656,14 +656,21 @@ export function createDistrictKit(THREE) {
     // scale, so it costs nothing but the matrix write it already made.
     const HAIR_DISTANCE = LOD_DETAIL.hair;
     const LEG_DISTANCE = detailDistance("limbs", npcLod);
+    // Detail leaves over a few metres rather than snapping off at the band: a
+    // crowd that pops out of its limbs in unison reads as a bug, and a fade
+    // costs the same matrix write it was already making.
+    const HAIR_FADE = 4;
+    const LEG_FADE = 6;
 
     function update(dt, now, camera) {
       const time = Number.isFinite(now) ? now : 0;
       const eye = camera?.position || null;
       for (let index = 0; index < count; index += 1) {
         const distance = eye ? Math.hypot(anchorX[index] - eye.x, anchorZ[index] - eye.z) : 0;
-        const showHair = distance <= HAIR_DISTANCE;
-        const showLimbs = distance <= LEG_DISTANCE;
+        const hairFade = Math.max(0, Math.min(1, (HAIR_DISTANCE + HAIR_FADE - distance) / HAIR_FADE));
+        const limbFade = Math.max(0, Math.min(1, (LEG_DISTANCE + LEG_FADE - distance) / LEG_FADE));
+        const hairScale = s * hairFade;
+        const limbScale = s * limbFade;
         const speed = speeds[index];
         const yaw = yaws[index];
         const phase = phases[index];
@@ -684,26 +691,18 @@ export function createDistrictKit(THREE) {
         const torsoAt = index * 16;
         writeInstanceMatrix(torsoOut, torsoAt, x, (0.42 + bob) * s, z, yaw, s, lean);
         writeInstanceMatrix(headOut, torsoAt, x, (1.13 + bob) * s, z, yaw, s);
-        writeInstanceMatrix(hairOut, torsoAt, x, (1.15 + bob) * s, z, yaw, showHair ? s : 0);
+        writeInstanceMatrix(hairOut, torsoAt, x, (1.15 + bob) * s, z, yaw, hairScale);
 
         const step = Math.sin(time * (3 + stride * 5) + phase) * (0.18 + stride * 0.34);
         for (let side = 0; side < 2; side += 1) {
           const at = (index * 2 + side) * 16;
           const sign = side === 0 ? 1 : -1;
           const offset = 0.09 * sign;
-          if (showLimbs) {
-            writeInstanceMatrix(legsOut, at, x + cos * offset, (0.21 + bob * 0.5) * s, z - sin * offset, yaw, s, step * sign);
-          } else {
-            writeInstanceMatrix(legsOut, at, x, (0.21 + bob * 0.5) * s, z, yaw, 0);
-          }
+          writeInstanceMatrix(legsOut, at, x + cos * offset, (0.21 + bob * 0.5) * s, z - sin * offset, yaw, limbScale, step * sign);
           // An arm swings against the leg on the same side: that opposition is
           // what makes a walk read as a walk from behind.
           const shoulder = 0.26 * -sign;
-          if (showLimbs) {
-            writeInstanceMatrix(armsOut, at, x + cos * shoulder, (0.94 + bob) * s, z - sin * shoulder, yaw, s, -step * 0.8 * sign, 0.08 * sign);
-          } else {
-            writeInstanceMatrix(armsOut, at, x, (0.94 + bob) * s, z, yaw, 0);
-          }
+          writeInstanceMatrix(armsOut, at, x + cos * shoulder, (0.94 + bob) * s, z - sin * shoulder, yaw, limbScale, -step * 0.8 * sign, 0.08 * sign);
         }
       }
       torso.instanceMatrix.needsUpdate = true;
@@ -763,53 +762,61 @@ export function createDistrictKit(THREE) {
     }
     if (body.instanceColor) body.instanceColor.needsUpdate = true;
 
-    const vehicles = list.map((car, index) => ({
-      car,
-      phase: index * 2.1,
-      anchor: { x: car.x, z: car.z },
-      yaw: Number.isFinite(car.yaw) ? car.yaw : 0,
-      speed: Math.max(0, Number(car.speed) || 0),
-      span: 6 + (index % 4) * 2.4,
-    }));
+    // Same struct-of-arrays layout as the crowd: one packed attribute per field,
+    // so the per-frame loop indexes arrays instead of chasing per-car objects.
+    const anchorX = new Float32Array(count);
+    const anchorZ = new Float32Array(count);
+    const yaws = new Float32Array(count);
+    const speeds = new Float32Array(count);
+    const spans = new Float32Array(count);
+    const phases = new Float32Array(count);
+    const seated = new Uint8Array(count);
+    for (let index = 0; index < count; index += 1) {
+      const car = list[index];
+      anchorX[index] = car.x;
+      anchorZ[index] = car.z;
+      yaws[index] = Number.isFinite(car.yaw) ? car.yaw : 0;
+      speeds[index] = Math.max(0, Number(car.speed) || 0);
+      spans[index] = 6 + (index % 4) * 2.4;
+      phases[index] = index * 2.1;
+      seated[index] = car.driver ? 1 : 0;
+    }
 
-    const dummy = new THREE.Object3D();
+    // Direct instance-buffer writes, the same path the crowd takes.
+    const bodyOut = body.instanceMatrix.array;
+    const cabinOut = cabin.instanceMatrix.array;
+    const headOut = head.instanceMatrix.array;
+    const tailOut = tail.instanceMatrix.array;
+    const occupantsOut = occupants.instanceMatrix.array;
+
     function update(dt, now) {
       const time = Number.isFinite(now) ? now : 0;
       for (let index = 0; index < count; index += 1) {
-        const vehicle = vehicles[index];
-        const moving = vehicle.speed > 0.2;
-        const travel = moving ? Math.sin(time * (0.18 + vehicle.speed / 42) + vehicle.phase) * vehicle.span : 0;
-        const x = vehicle.anchor.x + Math.sin(vehicle.yaw) * travel;
-        const z = vehicle.anchor.z + Math.cos(vehicle.yaw) * travel;
-        dummy.position.set(x, 0.34, z);
-        dummy.rotation.set(0, vehicle.yaw, 0);
-        dummy.updateMatrix();
-        body.setMatrixAt(index, dummy.matrix);
-        dummy.position.set(x, 0.72, z);
-        dummy.updateMatrix();
-        cabin.setMatrixAt(index, dummy.matrix);
+        const yaw = yaws[index];
+        const speed = speeds[index];
+        const moving = speed > 0.2;
+        const travel = moving ? Math.sin(time * (0.18 + speed / 42) + phases[index]) * spans[index] : 0;
+        const sin = Math.sin(yaw);
+        const cos = Math.cos(yaw);
+        const x = anchorX[index] + sin * travel;
+        const z = anchorZ[index] + cos * travel;
+        const at = index * 16;
+        writeInstanceMatrix(bodyOut, at, x, 0.34, z, yaw, 1);
+        writeInstanceMatrix(cabinOut, at, x, 0.72, z, yaw, 1);
 
         // The seat is the prefab's own offset, rotated into the car's frame —
-        // the same numbers the DataModel seats its driver with.
-        if (vehicle.car.driver) {
-          const cos = Math.cos(vehicle.yaw);
-          const sin = Math.sin(vehicle.yaw);
-          dummy.position.set(x + -0.34 * cos + 0.08 * sin, 0.98, z - -0.34 * sin + 0.08 * cos);
-          dummy.rotation.set(0, vehicle.yaw, 0);
+        // the same numbers the DataModel seats its driver with. An empty car
+        // parks its occupant below the road rather than drawing a ghost driver.
+        if (seated[index]) {
+          writeInstanceMatrix(occupantsOut, at, x - 0.34 * cos + 0.08 * sin, 0.98, z + 0.34 * sin + 0.08 * cos, yaw, 1);
         } else {
-          dummy.position.set(x, -4, z);
+          writeInstanceMatrix(occupantsOut, at, x, -4, z, yaw, 1);
         }
-        dummy.updateMatrix();
-        occupants.setMatrixAt(index, dummy.matrix);
-        dummy.rotation.set(0, vehicle.yaw, 0);
         for (let side = 0; side < 2; side += 1) {
           const offset = side === 0 ? 0.27 : -0.27;
-          dummy.position.set(x + Math.sin(vehicle.yaw) * 0.92, 0.36, z + Math.cos(vehicle.yaw) * offset);
-          dummy.updateMatrix();
-          head.setMatrixAt(index * 2 + side, dummy.matrix);
-          dummy.position.set(x - Math.sin(vehicle.yaw) * 0.92, 0.36, z + Math.cos(vehicle.yaw) * offset);
-          dummy.updateMatrix();
-          tail.setMatrixAt(index * 2 + side, dummy.matrix);
+          const lampAt = (index * 2 + side) * 16;
+          writeInstanceMatrix(headOut, lampAt, x + sin * 0.92, 0.36, z + cos * offset, yaw, 1);
+          writeInstanceMatrix(tailOut, lampAt, x - sin * 0.92, 0.36, z + cos * offset, yaw, 1);
         }
       }
       body.instanceMatrix.needsUpdate = true;

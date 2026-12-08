@@ -71,18 +71,35 @@ const districtSource = (() => {
     return "";
   }
 })();
+let crowdWriteMode = "unknown";
 for (const builder of ["function crowd(", "function trafficField("]) {
   const start = districtSource.indexOf(builder);
   const end = districtSource.indexOf("\n  }", start);
   const body = start >= 0 && end > start ? districtSource.slice(start, end) : "";
   if (body && !body.includes("InstancedMesh")) instancingProblems.push(`${builder} is not instanced`);
-  // The crowd's per-frame draw composes straight into the instance matrix
-  // arrays: a walker that goes back through a Matrix4 per part is the slow path
-  // this gate exists to refuse. Traffic still sets through its dummy matrices.
-  if (builder === "function crowd(") {
-    if (body && !body.includes("instanceMatrix.array")) instancingProblems.push("crowd does not write its instance buffers directly");
-    if (body && body.includes("setMatrixAt(")) instancingProblems.push("crowd still copies through setMatrixAt per part");
+  // The per-frame draw composes straight into the instance matrix arrays: a
+  // walker or a car that goes back through a Matrix4 per part is the slow path
+  // this gate exists to refuse.
+  if (body && !body.includes("instanceMatrix.array")) instancingProblems.push(`${builder} does not write its instance buffers directly`);
+  if (body && body.includes("setMatrixAt(")) instancingProblems.push(`${builder} still copies through setMatrixAt per part`);
+  if (builder === "function crowd(") crowdWriteMode = body.includes("instanceMatrix.array") ? "instance buffers" : "setMatrixAt";
+  // A builder that draws an instance must have a cap, or a district can grow
+  // itself into the frame budget one plausible-looking function at a time.
+  if (body && !/\{\s*cap\s*=/.test(body.slice(0, body.indexOf(")")))) {
+    instancingProblems.push(`${builder} has no cap in its signature`);
   }
+}
+// Every instanced construction in the district has to belong to a builder this
+// gate knows about. A new one is a budget decision, not an implementation detail.
+const DECLARED_INSTANCED = new Set(["skyline", "crowd", "trafficField", "instance"]);
+const instancedBuilders = new Set();
+for (const match of districtSource.matchAll(/new THREE\.InstancedMesh/g)) {
+  const head = districtSource.slice(0, match.index);
+  const functions = [...head.matchAll(/function\s+(\w+)\s*\(/g)];
+  instancedBuilders.add(functions.length ? functions[functions.length - 1][1] : "(module)");
+}
+for (const name of instancedBuilders) {
+  if (!DECLARED_INSTANCED.has(name)) instancingProblems.push(`a new instanced builder (${name}) has no declared budget or craft check`);
 }
 // The detail bands have to come from the engine's budgets, not from numbers
 // tuned in the view: a renderer that hides its own limbs at its own distance is
@@ -123,4 +140,7 @@ if (instancingProblems.length) {
   console.error("check-craft: the living district lost its instancing; see above.");
   process.exit(1);
 }
-console.log(`check-craft: ${summary}; no floor violations; the living district is instanced and its budgets taper outward.`);
+console.log(
+  `check-craft: ${summary}; no floor violations; the living district is instanced (crowd writes ${crowdWriteMode}) `
+  + `and its budgets taper outward.`,
+);

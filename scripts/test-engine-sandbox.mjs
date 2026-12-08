@@ -48,6 +48,7 @@ import {
   sectorSeed,
 } from "../packages/avante-engine/src/population.js";
 import { createDataModel, FIXED_HZ, LIGHTING_PRESETS, SERVICES } from "../packages/avante-engine/src/datamodel.js";
+import { CROWD_KIND, describeCrowd } from "../packages/avante-engine/src/crowd.js";
 import { createInteractableRegistry } from "../packages/avante-engine/src/interactables.js";
 import { pointOnStreet, streetPath } from "../packages/avante-engine/src/city.js";
 import { ZONE_IDS, generateChunk, worldSeed } from "../packages/avante-engine/src/procgen.js";
@@ -313,6 +314,77 @@ test("datamodel: a streamed-out prefab clone is reused, but never its entity", (
   assert.notEqual(custom.components, components);
   model.dispose();
   assert.equal(model.workspace.stats().reused, 0, "clearing the world keeps the reuse counter");
+});
+
+test("datamodel: a ring swap reuses the clones the last ring validated", () => {
+  const model = createDataModel({ seed: SEED, sectorCapacity: 25 });
+  model.workspace.streamTo(8, 5, { radius: 2, force: true });
+  const before = model.workspace.stats().reused;
+  const moved = model.workspace.streamTo(8 + 16 * 4, 5, { radius: 2 });
+  assert.ok(moved.unloaded.length > 0, "the ring behind the visitor unloads");
+  assert.ok(
+    model.workspace.stats().reused > before,
+    `the swap rebuilt every clone instead of reusing (${before} → ${model.workspace.stats().reused})`,
+  );
+  model.dispose();
+});
+
+test("datamodel: a pooled clone carries nothing from the entity that returned it", () => {
+  const model = createDataModel({ seed: SEED });
+  const first = model.workspace.spawn("pedestrian", { x: 5, z: 6, data: { npc: { id: "leaked", x: 5, z: 6 } } });
+  assert.equal(model.workspace.despawn(first), true);
+  const second = model.workspace.spawn("pedestrian", { x: 1, z: 2 });
+  assert.equal(second.components, first.components, "the clone came back from the pool");
+  assert.equal("npc" in second.components, false, "a component clone must not keep entity data");
+  const template = prefabById("pedestrian").components;
+  assert.deepEqual(
+    Object.keys(second.components).sort(),
+    Object.keys(template).sort(),
+    "the pooled clone is exactly the prefab's own component set",
+  );
+  assert.deepEqual(second.components.transform, template.transform, "the pooled transform is the template's, not the last spawn's");
+  model.dispose();
+});
+
+test("crowd: the SoA view describes the walkers a renderer would draw", () => {
+  const model = createDataModel({ seed: SEED, sectorCapacity: 25 });
+  model.workspace.streamTo(8, 5, { radius: 2, force: true });
+  const buffers = model.workspace.buffers();
+  const all = describeCrowd(buffers);
+  const seated = model.workspace.children().filter((entity) => entity.kind === "character").length;
+  assert.ok(all.walkers > 0, "the ring seats a crowd");
+  assert.equal(all.walkers, seated, "the buffers and the workspace agree on the crowd");
+  assert.equal(all.nearest, null, "without an eye there is no distance to report");
+
+  const seen = describeCrowd(buffers, { eye: { x: 8, z: 5 } });
+  assert.ok(Number.isFinite(seen.nearest) && seen.nearest >= 0, "an eye in the ring gets a distance");
+  assert.ok(seen.at && Number.isFinite(seen.at.x), "the nearest walker has a position");
+
+  // The dirty counter is what lets a still frame skip a redraw; it must move
+  // when a walker does and hold when nothing has.
+  const still = model.workspace.buffers().dirty();
+  assert.equal(model.workspace.buffers().dirty(), still, "an idle world does not dirty a buffer");
+  const walker = model.workspace.children().find((entity) => entity.kind === "character");
+  model.workspace.moveTo(walker, walker.x + 0.4, walker.z, walker.yaw);
+  assert.ok(model.workspace.buffers().dirty() > still, "a moved walker bumps the counter");
+
+  // The kind table is part of the contract, not an implementation detail.
+  assert.equal(CROWD_KIND.character, 1);
+  model.dispose();
+});
+
+test("crowd: a pool bucket stops growing at its cap", () => {
+  const model = createDataModel({ seed: SEED, recycleLimit: 32 });
+  for (let index = 0; index < 200; index += 1) {
+    const entity = model.workspace.spawn("pedestrian", { x: index % 12, z: 3 });
+    assert.ok(entity, `spawn ${index} was refused`);
+    assert.equal(model.workspace.despawn(entity), true);
+  }
+  const retained = model.workspace.stats().retained;
+  assert.ok(retained > 0, "despawned clones are kept for reuse");
+  assert.ok(retained <= 32, `the bucket grew past its cap (${retained})`);
+  model.dispose();
+  assert.equal(model.workspace.stats().retained, 0, "clearing the world empties the buckets");
 });
 
 test("datamodel: streaming loads the ring, fires events, and unloads behind the visitor", () => {

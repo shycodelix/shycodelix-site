@@ -396,6 +396,7 @@ export default function PauseMenu({
                           {status.population.layers?.find((layer) => layer.kind === "streetProps")?.count || 0} props ·
                           {" "}
                           {status.population.sectors} sectors
+                          {status.population.reused ? ` · ${status.population.reused} clones reused` : ""}
                         </dd>
                       </div>
                     ) : null}

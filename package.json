@@ -39,6 +39,7 @@
     "check:fidelity": "node scripts/check-fidelity.mjs",
     "gen:ui": "node scripts/gen-interactions.mjs",
     "check:craft": "node scripts/check-craft.mjs",
+    "check:crowd": "node scripts/check-crowd.mjs",
     "check:vendor": "node --test scripts/test-avante-vendor.mjs",
     "patch:opennext": "node scripts/patch-opennext-bundle.mjs",
     "postbuild": "node scripts/patch-opennext-bundle.mjs"

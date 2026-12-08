@@ -56,6 +56,7 @@ const ROUTES = [
   ["/links/", "the Links page"],
   ["/os/", "the creator room"],
   ["/os/?mode=room", "the walked creator room"],
+  ["/os/?mode=world&debug=1", "the streamed world (debug surface)"],
   ["/os/desktop/", "the desktop"],
 ];
 const VIEWPORTS = [

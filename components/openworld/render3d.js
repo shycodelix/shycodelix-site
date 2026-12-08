@@ -1317,9 +1317,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     skyline = next;
     scene.add(skyline);
     // Same place, same seed, same people: the workspace streams sectors around
-    // the visitor and the renderer redraws only when something changed.
-    world.workspace.streamTo(x, z, { radius: 2, force: true });
-    rebuildLife();
+    // the visitor and the renderer redraws only when the sector set actually
+    // changed. The skyline moves every ring step, but a walker inside the same
+    // ring must not be torn down and rebuilt just because a chunk swapped.
+    const ring = world.workspace.streamTo(x, z, { radius: 2, force });
+    if (ring.changed || !districtLife) rebuildLife();
   }
 
   stream(0, 0, true);
@@ -1820,7 +1822,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         scale: renderScale,
         // What the DataModel actually holds, so a review can tell a populated
         // district from a renderer that quietly drew nothing.
-        district: { entities: population.entities, sectors: population.sectors, layers },
+        district: { entities: population.entities, sectors: population.sectors, reused: population.reused, layers },
       };
     },
     dispose() {

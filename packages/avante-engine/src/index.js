@@ -13,6 +13,7 @@ export * from "./procgen.js";
 export * from "./signal.js";
 export * from "./prefabs.js";
 export * from "./population.js";
+export * from "./crowd.js";
 export * from "./datamodel.js";
 export * from "./interactables.js";
 export * from "./assets.js";

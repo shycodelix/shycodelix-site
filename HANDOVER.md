@@ -374,6 +374,21 @@ The two draw-cost items this section used to list as open are closed:
 
 **Still open, honestly:** the Rust mirror plus its parity check — blocked, not skipped: this host has no `cargo`, `rustc` or `wasm-pack`, so `crates/avante-engine` cannot be built or verified here.
 
+### The pass after that: the draw cost and the streaming cost
+
+- **Traffic joined the crowd on the direct path.** `trafficField` now keeps anchor/yaw/speed/span/phase in packed arrays and writes body, cabin, occupants and both lamps straight into the instance buffers, so the district has no per-part `Matrix4` on the frame at all. `check:craft` refuses `setMatrixAt` in either builder.
+- **Detail fades instead of popping.** Hair and limbs leave over 4 and 6 metres off their `LOD_DETAIL` bands, so a crowd does not shed its arms in unison at one radius.
+- **The clone pool has a ceiling.** A bucket stops at `recycleLimit` (default 200) per prefab; `stats().retained` reports what is held, and `stats().reused` what came back. A drive cannot keep a clone per pedestrian ever spawned.
+- **The ring no longer rebuilds for nothing.** `render3d.stream()` streams the ring unforced and only rebuilds the living layer when the sector set actually changed; a walker inside the same ring survives a chunk swap.
+- **`buffers().dirty`** is the transform generation counter — compare it with the value you drew and a still frame needs no redraw.
+- **`packages/avante-engine/src/crowd.js`** exports `describeCrowd(buffers, { eye })`: walkers, nearest distance, dirty counter, and the kind table, with no Three and no prefab registry in the import graph. `npm run check:crowd` is the standalone gate for the crowd and the pool (131 walkers, 130 clones reused across a ring swap, bucket capped at 32 of 32).
+- **The Engine tab** now prints `N clones reused`, and `check:boot` asserts the snapshot carries the counter.
+- **`check:craft`** prints which path the crowd draws through, refuses an instanced builder it has no budget for, and requires a `cap` in every live builder's signature. `check:a11y` now sweeps `/os/?mode=world&debug=1`, and `patch:opennext` prints each patched file's line count.
+
+**Two roadmap items were deliberately not built:** per-sector mesh splitting for culling (it costs ~4× the draw calls to save instanced writes on a ring that is already one pass — a real trade, but one that needs a frame-budget review, not a checkbox) and a per-walker wardrobe seeded from the sector (the appearance already comes from the sector's own population seed, so a rebuilt ring reproduces the same wardrobe; there is nothing left to add).
+
+Baseline for the next pass: `npm test` 377+ tests, `check:crowd` 131 walkers / 130 reuses, live district 251 entities across 25 sectors (crowd 115, traffic 32, props 88), zero console errors on the deployed world page.
+
 **Publishing:** `npm run patch:opennext` is now also `postbuild`, so `sites_prepare_next`'s own `npm run build` patches Next's manifest require in `node_modules` *before* OpenNext bundles, and the bundle ships fixed without anyone remembering a second command. The script still patches an already-built `worker/deploy-entry.js` when it finds one, and exits non-zero if either target's shape has moved.
 
 Production URL: `https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site`. Production is the OpenNext Worker, so `/api/*` (health, shell, chat) runs there now — `deploy.json` and `sites-static/serve.js` describe the static worker that Sites no longer accepts, and are kept only because `check:deploy` reads them.

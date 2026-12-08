@@ -55,7 +55,7 @@ const ENTITY_KIND = Object.freeze({ character: 1, vehicle: 2, prop: 3 });
  * `spawn` refuses at capacity rather than growing — a ceiling that moves is not
  * a ceiling.
  */
-function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
+function createWorkspace({ seed, capacity, sectorCapacity, signals, recycleLimit }) {
   const size = Math.max(0, Math.floor(capacity));
   const positions = new Float32Array(size * 3);
   const yaws = new Float32Array(size);
@@ -79,6 +79,13 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
    */
   const recycled = new Map();
   let reuseCount = 0;
+  // One ring's worth per prefab. A drive that despawns the same prefab a
+  // thousand times must not retain a thousand clones: past this the bucket stops
+  // growing and the allocator takes over, which is the behaviour it had before.
+  const bucketCap = Math.max(32, Math.floor(recycleLimit));
+  /** Bumped on every transform write, so a view can tell a still frame from one
+   *  it has to redraw without diffing every slot. */
+  let transformStamp = 0;
 
   for (let index = 0; index < size; index += 1) free[index] = size - 1 - index;
   let freeCount = size;
@@ -89,6 +96,7 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
   function writeTransform(slot) {
     const entity = slots[slot];
     if (!entity) return;
+    transformStamp += 1;
     positions[slot * 3] = entity.x;
     positions[slot * 3 + 1] = entity.y;
     positions[slot * 3 + 2] = entity.z;
@@ -176,7 +184,7 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
         bucket = [];
         recycled.set(entity.prefab, bucket);
       }
-      if (bucket.length < size) bucket.push(entity.components);
+      if (bucket.length < bucketCap) bucket.push(entity.components);
     }
     return true;
   }
@@ -404,6 +412,11 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
       highWater,
       streaming,
       reused: reuseCount,
+      retained: (() => {
+        let total = 0;
+        for (const bucket of recycled.values()) total += bucket.length;
+        return total;
+      })(),
     };
   }
 
@@ -422,8 +435,10 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
       streaming = Boolean(on);
       return streaming;
     },
-    /** The SoA views, for a renderer that wants to copy rather than iterate. */
-    buffers: () => ({ positions, yaws, kinds, owners, capacity: size, active: size - freeCount }),
+    /** The SoA views, for a renderer that wants to copy rather than iterate.
+     *  `dirty()` is a monotonic counter bumped by every transform write: compare
+     *  it with the value you drew and a still frame needs no redraw. */
+    buffers: () => ({ positions, yaws, kinds, owners, capacity: size, active: size - freeCount, dirty: () => transformStamp }),
     stats,
     clear,
     sectorKeys: () => resident.map((record) => record.key),
@@ -441,7 +456,7 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
  * Build a world. Nothing here touches `window`, `navigator` or a canvas: a test
  * can create a DataModel, stream it and assert on the entities with no GPU.
  */
-export function createDataModel({ seed = 0, tier = "high", capacity = 640, sectorCapacity = 25, fixedHz = FIXED_HZ } = {}) {
+export function createDataModel({ seed = 0, tier = "high", capacity = 640, sectorCapacity = 25, fixedHz = FIXED_HZ, recycleLimit = 200 } = {}) {
   const signals = createSignalBag("dataModel", [
     "Spawned",
     "Despawned",
@@ -453,7 +468,7 @@ export function createDataModel({ seed = 0, tier = "high", capacity = 640, secto
     "LightingChanged",
   ]);
   const lifecycle = createLifecycle();
-  const workspace = createWorkspace({ seed, capacity, sectorCapacity, signals });
+  const workspace = createWorkspace({ seed, capacity, sectorCapacity, signals, recycleLimit });
 
   /** ReplicatedStorage is the prefab registry, not a copy of it. */
   const replicatedStorage = {

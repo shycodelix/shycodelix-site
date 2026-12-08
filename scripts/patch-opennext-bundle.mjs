@@ -69,15 +69,15 @@ for (const path of SOURCES) {
     unexpected += 1;
     continue;
   }
-  writeFileSync(
-    path,
-    source.replace(
-      SOURCE_PATTERN,
-      `const manifest = /* ${MARK} */ { functions: {} };`,
-    ),
+  const next = source.replace(
+    SOURCE_PATTERN,
+    `const manifest = /* ${MARK} */ { functions: {} };`,
   );
+  writeFileSync(path, next);
   patched += 1;
-  console.log(`patch-opennext: ${path}`);
+  // The line count is printed because a partial patch still says "patched": a
+  // file that lost its body is obvious in a CI log and invisible in a boolean.
+  console.log(`patch-opennext: ${path} (${next.split("\n").length} lines)`);
 }
 
 if (existsSync(BUNDLE)) {
@@ -92,12 +92,10 @@ if (existsSync(BUNDLE)) {
       console.error(`patch-opennext: ${BUNDLE}: expected one middleware guard, found ${hits}.`);
       unexpected += 1;
     } else {
-      writeFileSync(
-        BUNDLE,
-        bundle.replace(BUNDLE_TRIGGER, `if (false) try { /* ${MARK} */`),
-      );
+      const nextBundle = bundle.replace(BUNDLE_TRIGGER, `if (false) try { /* ${MARK} */`);
+      writeFileSync(BUNDLE, nextBundle);
       patched += 1;
-      console.log(`patch-opennext: ${BUNDLE}`);
+      console.log(`patch-opennext: ${BUNDLE} (${nextBundle.split("\n").length} lines)`);
     }
   }
 }
