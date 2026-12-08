@@ -157,6 +157,11 @@ if (!spawn) {
       `spawn view is obstructed: nearest hit ${spawn.nearest} m (${spawn.nearestName || "unnamed"}) at centre-ish pixels, need >= 2.0 m`,
     );
   }
+  if (typeof spawn.centreSpread === "number" && spawn.centreSpread < 1.0) {
+    report(
+      `spawn centre grid is a flat surface: all hits within ${spawn.centreSpread} m of each other, need >= 1.0 m of depth variety`,
+    );
+  }
   if (spawn.lowLeftCoverage > 0.15) {
     report(
       `spawn low-left quadrant is blocked: ${Math.round(spawn.lowLeftCoverage * 100)}% of its rays hit within 2 m (max 15%)`,

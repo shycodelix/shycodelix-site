@@ -2388,6 +2388,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     const nearest = hits.length ? Math.min(...hits.map((entry) => entry.distance)) : null;
     const nearestHit = hits.find((entry) => entry.distance === nearest) || null;
     const blocked = low.filter((entry) => typeof entry.distance === "number" && entry.distance < 2).length;
+    const centreDistances = centre.filter((e) => typeof e.distance === "number").map((e) => e.distance);
+    const spread = centreDistances.length ? Math.max(...centreDistances) - Math.min(...centreDistances) : 0;
     return {
       camera: [camera.position.x, camera.position.y, camera.position.z].map((v) => Number(v.toFixed(2))),
       nearest: nearest === null ? null : nearest,
@@ -2395,6 +2397,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       nearestChain: nearestHit?.chain || null,
       lowLeftCoverage: Number((blocked / low.length).toFixed(2)),
       centreNearest: Number(centre.filter((e) => typeof e.distance === "number").reduce((min, e) => Math.min(min, e.distance), Infinity).toFixed(2)),
+      // A wall answers every ray at the same range: a spawn that is "clear" by
+      // distance but flat across the frame still shows the player nothing.
+      centreSpread: Number(spread.toFixed(2)),
     };
   }
 

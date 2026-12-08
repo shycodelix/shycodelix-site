@@ -339,9 +339,13 @@ export default function RoomWalk() {
   // `?facing=street` starts the camera looking out of the doorway instead of at
   // the desk. A review flag, not a feature: capturing the crowd used to need a
   // hand on the pointer lock first, which a screenshot cannot do.
+  // The spawn faces the open room and the skyline. It used to face the desk, which
+  // put a wall (and, while the kit desk was mounted, a desk back) across the whole
+  // frame: a spawn view is a view of the world, not of the nearest surface.
+  // `?facing=desk` keeps the old orientation for a desk screenshot.
   const startDir = (() => {
-    if (typeof window === "undefined") return -Math.PI / 2;
-    return new URLSearchParams(window.location.search).get("facing") === "street" ? 0 : -Math.PI / 2;
+    if (typeof window === "undefined") return 0;
+    return new URLSearchParams(window.location.search).get("facing") === "desk" ? -Math.PI / 2 : 0;
   })();
   const world = useRef({
     x: 8, y: 4.4, dir: startDir, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
