@@ -87,10 +87,14 @@ async function walkToPrompt(label, turnLeftMs = 0) {
   // step and walks again, which is how a person finds the desk in a dark room.
   await page.keyboard.down("w");
   try {
-    for (let pass = 0; pass < 4; pass += 1) {
+    // Two cold CI runs lost the desk with four passes that all turned the same
+    // way: the spawn faces forward, and a spawn that starts facing away needs
+    // more than three left turns to bring the desk back into view. The search
+    // now swings both ways before it gives up, the way a person looks around.
+    for (let pass = 0; pass < 8; pass += 1) {
       if (await seen(4000)) return;
       await page.keyboard.up("w");
-      await holdKey("ArrowLeft", 240);
+      await holdKey(pass % 2 ? "ArrowRight" : "ArrowLeft", 240);
       await page.keyboard.down("w");
     }
     throw new Error(`no [${label}] prompt after walking the room`);

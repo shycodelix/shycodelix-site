@@ -48,6 +48,20 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
+- **The light surface's byline carries the plate too.** The pill was dark-only,
+  and the light sweep read the dusk ink — #666259 — straight on the field's
+  dark pools at 2.51:1, the same failure the dark surface had at 3.1:1, in the
+  other direction. The plate is declared once for both surfaces now, each at
+  the strength its own sheet needs over the extreme cell its canvas paints:
+  88% of the dark sheet (as it was) and 94% of the light one.
+- **The walk looks both ways before it gives up.** Two cold CI runs lost the
+  BOOT prompt with four passes that all turned left; the search now swings
+  right on every other pass, eight passes in all, which is how a person finds
+  a desk in a dark room rather than how a stopwatch assumes one. The browser
+  jobs also cache the Playwright browsers by the lockfile, so the cold
+  download that both failures rode on happens once per toolchain, not once per
+  run.
+
 - **The zone sweep was blind to opaque paint, and three of its failures were
   its own.** The walk read a computed `rgb(r, g, b)` — three numbers, no
   alpha — as "clear", so it walked straight past the solid orange

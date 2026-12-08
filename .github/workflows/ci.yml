@@ -113,6 +113,14 @@ jobs:
         with:
           name: out
           path: out
+      # The browsers are the same set as long as the lockfile pins the same
+      # playwright: a cache hit skips the download the cold runs spent minutes
+      # on, and a lockfile change replaces it.
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - name: Serve the export
         run: |
@@ -188,6 +196,14 @@ jobs:
         with:
           name: out
           path: out
+      # The browsers are the same set as long as the lockfile pins the same
+      # playwright: a cache hit skips the download the cold runs spent minutes
+      # on, and a lockfile change replaces it.
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - name: Serve the export
         run: |
@@ -224,6 +240,14 @@ jobs:
         with:
           name: out
           path: out
+      # The browsers are the same set as long as the lockfile pins the same
+      # playwright: a cache hit skips the download the cold runs spent minutes
+      # on, and a lockfile change replaces it.
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       # axe-core is a check, not something the site ships, so it is installed
       # here rather than added to package.json: a dependency that only CI needs
@@ -299,6 +323,14 @@ jobs:
         with:
           name: out
           path: out
+      # The browsers are the same set as long as the lockfile pins the same
+      # playwright: a cache hit skips the download the cold runs spent minutes
+      # on, and a lockfile change replaces it.
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium firefox webkit
       - name: Serve the export
         run: |
