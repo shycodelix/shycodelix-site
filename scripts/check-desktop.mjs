@@ -213,6 +213,10 @@ const VERB_CASES = [
   ["js 1+1", 0], ["open readme.txt", 0], ["edit readme.txt", 0], ["clear", 0],
   ["mv Documents/t.txt Documents/u.txt", 0], ["cp Documents/u.txt Documents/v.txt", 0],
   ["rm Documents/v.txt", 0], ["cd Documents", 0],
+  ["cd Documents && echo sandbox > s.txt && cat s.txt", 0],
+  ["cd Documents; pwd", 0],
+  ["cat /nowhere || echo recovered", 0],
+  ["cd /nowhere && echo skipped", 1],
 ];
 for (const [line, code] of VERB_CASES) {
   const result = ok(line);
@@ -230,6 +234,12 @@ for (const [line, code] of VERB_FAILS) {
 const pipe = ok("cat readme.txt | grep IndexedDB");
 if (pipe.code !== 0 || !pipe.out.includes("IndexedDB")) fail("shell", "a pipe into grep returned nothing");
 if (ok("ls | wc").code !== 0) fail("shell", "a pipe into wc failed");
+const seq = ok("cd Documents && echo chained > c.txt && cat c.txt");
+if (seq.code !== 0 || seq.cwd !== `${home}/Documents`) fail("shell", "&& did not chain, or cd did not carry into the next pipeline");
+if (readFile(sandbox, `${home}/Documents/c.txt`) !== "chained\n") fail("shell", "a redirect inside a chained pipeline did not write");
+if (ok("cd /nowhere && echo no").out.includes("no")) fail("shell", "&& ran the next pipeline after a failure");
+const alt = ok("cat /nowhere || echo fallback");
+if (alt.code !== 0 || !alt.out.includes("fallback")) fail("shell", "|| did not recover from a failure");
 ok("echo written > Documents/r.txt");
 if (readFile(sandbox, `${home}/Documents/r.txt`) !== "written\n") fail("shell", "a > redirect did not write the file");
 ok("echo again >> Documents/r.txt");
