@@ -123,7 +123,11 @@ const collect = () =>
     // number" as "clear" walked straight past the solid orange band and the
     // CTA's own pill, then measured their copy against the raw field cell at
     // 1.3:1. The alpha comes out of the pixels, where an opaque paint is 1.
-    const BANDS = ".rd-sec, .rd-statement, .rd-capabilities, .rd-contact, .rd-foot";
+    // The hero's own sticky band is in that list too: it was the one painted
+    // ancestor the composite skipped, so the copy sitting directly on it — the
+    // intro, the links, the status label — was measured against the bare veil.
+    // On light it is 90% of #101010, on dark 78% of the reader's surface.
+    const BANDS = ".rd-sec, .rd-statement, .rd-capabilities, .rd-contact, .rd-foot, .rd-hero-sticky";
     const parse = (c) => {
       if (typeof window.__rdColour !== "function") {
         throw new Error("the colour readback was not installed — addInitScript did not run");

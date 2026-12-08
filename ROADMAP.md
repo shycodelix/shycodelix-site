@@ -12,22 +12,16 @@ that proves it. Nothing here adds a runtime npm dependency.
    the end of the task that set it and painted on the next frame, so a run
    shorter than a frame can finish before the button is on screen — no state
    change can paint earlier than a paint. The ladder in
-   `scripts/workbench-browser.mjs` is the honest answer, and it is what runs
-   — opened on the heaviest dither now, where the run outlasts the poll's
-   tick (this pass).
-2. **The hero's sticky band under the sweeps.** The hero's own band (58% on
-   light, transparent on dark) is excluded from both sweeps today; the zone
-   script's band composite can cover it the way it now covers the reading
-   bands. What the sweeps did catch this pass is the one muted line that sat
-   straight on the bloom on dark — the byline, at 3.1:1 — and it carries its
-   own plate now, so this item is only about the band itself, not the copy.
-3. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
+   `scripts/workbench-browser.mjs` is the honest answer, and it is what runs —
+   opened on the heaviest dither now, where the run outlasts the poll's tick
+   (this pass).
+2. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
    verified here; until it does, `engine.lock.json` and both consumers
-   stay where they are. Verified green at `c8877c1` this pass (engine,
-   windows, shallow, the family check and the consumer jobs); what still
-   holds the pins is the fork's own source set, which the scheduled build
-   moves when it takes a green head.
-4. **Room props with weight.** The room's props are drawn at fixed map
+   stay where they are. Verified green at `c8877c1` (engine, windows, shallow,
+   the family check and the consumer jobs); what still holds the pins is the
+   fork's own source set, which the scheduled build moves when it takes a green
+   head.
+3. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
    mug is a per-prop body plus a same-flight projection rather than a new
@@ -35,7 +29,7 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-5. **The models are committed but nothing draws them yet.** The open world still
+4. **The models are committed but nothing draws them yet.** The open world still
    draws its prefabs procedurally; the three verified glTF binaries wait for a
    loader. That is `components/openworld/render3d.js` + a new
    `components/openworld/gltf.js`: `GLTFLoader` with `SkeletonUtils.clone()` per
@@ -44,7 +38,7 @@ that proves it. Nothing here adds a runtime npm dependency.
    `PMREMGenerator` pass — then the manifest's `role` decides which prefab slot
    gets a model instead of a box. Unverifiable from here without a browser, which
    is why it is not in this pass.
-6. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+5. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
@@ -72,6 +66,13 @@ that proves it. Nothing here adds a runtime npm dependency.
   over the brightest cell, and the hero keeps its field around it. The band
   under the whole hero stays transparent on dark: closing the first screen
   off from the field it exists to show was the wrong way to save one line.
+- **The hero's own band is in the sweep now.** The composite's band list named
+  the reading bands and the contact and foot blocks, and stopped there: the
+  hero's sticky band was the one painted ancestor the walk skipped, so copy
+  sitting directly on it was measured against the bare veil. It is
+  `.rd-hero-sticky` in `BANDS` — 90% of #101010 on light, 78% of the reader
+  surface on dark — which closes the item that had been open since the zone
+  script learned to composite at all.
 - **The stop ladder opens on the heaviest dither.** The Stop button was
   already painted in the same commit that sets `aria-busy` (the state updates
   batch), so the ladder's three rungs were the poll's tick racing the run's
@@ -94,6 +95,11 @@ that proves it. Nothing here adds a runtime npm dependency.
   lines a plate of their own at 0.86 of the caption's scrim colour — the
   picture stays visible around the words, and the plate is the surface the
   glyphs actually sit on, which is the box the caption sweep measures.
+- **The models' gate is also a unit test.** `scripts/test-assets.mjs` runs
+  `scripts/verify-3d-assets.mjs` through `spawnSync` and asserts both the exit
+  code and the bounding-box line, so `npm test` fails on a model the build gate
+  would reject — the gate is checked in unit time, not only when a browser is
+  asked to publish.
 - **Real models are in the repository, and the build will not start without them.**
   Three glTF binaries from Khronos' `glTF-Sample-Assets` are committed under
   `public/assets/open-world/` — `CesiumMan` (rigged, skinned, one animation),
