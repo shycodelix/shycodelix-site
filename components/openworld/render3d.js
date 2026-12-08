@@ -2472,7 +2472,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
           children: townGroup?.children?.length ?? 0,
         },
         rowErrors: Object.values(timings.rows).filter((entry) => entry.error || entry["mount-error"] || entry.timeout).length,
-        // The spawn sightline, as two numbers a gate can fail on.
+        // The spawn sightline, as two numbers a gate can fail on: the nearest
+        // centre-grid hit, and how much of the low-left quadrant is blocked.
         spawn: spawnReport(),
         // Which vendored furniture model replaced which hand-built prop.
         furniture: furniture.map((item) => ({ ...item })),
