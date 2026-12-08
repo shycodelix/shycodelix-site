@@ -1551,8 +1551,14 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     if (!row?.id) return;
     const at = Math.round(performance.now() - timings.startedAt);
     const entry = (timings.rows[row.id] ||= { id: row.id, role: row.role || null, priority: row.priority || "lazy" });
-    if (phase === "mounted" || phase === "parsed" || phase === "start") entry[phase] = at;
-    else entry[phase] = { at, detail: detail === undefined || detail === null ? null : String(detail).slice(0, 220) };
+    if (phase === "start") entry.start = at;
+    else if (phase === "mounted" || phase === "parsed") entry[phase] = at;
+    else entry[phase] = {
+      at,
+      ...(detail && typeof detail === "object"
+        ? { ...detail, message: detail.message ? String(detail.message).slice(0, 200) : null }
+        : { detail: detail === undefined || detail === null ? null : String(detail).slice(0, 200) }),
+    };
   }
 
   loadManifestModels(THREE, { onModel: applyModel, onRow: recordRow }).catch((error) => {

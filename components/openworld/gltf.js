@@ -26,16 +26,25 @@ export const LAZY_DEADLINE_MS = 180000
 
 /** Resolve to the value, or to null if the promise takes longer than `ms`. */
 function withDeadline(promise, ms) {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), ms)
+  // A rejected load is NOT a timeout. This used to `resolve(null)` on rejection,
+  // so every parse failure was reported as "timeout" with the budget as the
+  // elapsed time — a 180 s timer appearing to fire after 5 s, and three passes
+  // spent tuning a deadline that was never the thing failing.
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const error = new Error(`timed out after ${ms} ms`)
+      error.name = "TimeoutError"
+      error.elapsed = ms
+      reject(error)
+    }, ms)
     promise.then(
       (value) => {
         clearTimeout(timer)
         resolve(value)
       },
-      () => {
+      (error) => {
         clearTimeout(timer)
-        resolve(null)
+        reject(error)
       },
     )
   })
@@ -109,19 +118,39 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, on
 
   const loadRow = async (row) => {
     if (!row?.path) return null
+    const startedAt = clock()
     report(row, "start")
+    const elapsed = () => Math.round(clock() - startedAt)
     let gltf = null
     try {
-      gltf = await withDeadline(loader.loadAsync(row.path), row.priority === "eager" ? LOAD_DEADLINE_MS : LAZY_DEADLINE_MS)
+      // Fetch and parse as separate phases on purpose. `loadAsync` hides the HTTP
+      // status and reports a network error and a parse error through the same
+      // channel, which is how a five-second parse rejection wore a timeout label
+      // for three passes.
+      const budget = row.priority === "eager" ? LOAD_DEADLINE_MS : LAZY_DEADLINE_MS
+      const response = await withDeadline(fetch(row.path), budget)
+      report(row, "fetched", { status: response.status, ms: elapsed() })
+      if (!response.ok) {
+        const error = new Error(`HTTP ${response.status} for ${row.path}`)
+        error.name = "HttpError"
+        error.status = response.status
+        throw error
+      }
+      const buffer = await response.arrayBuffer()
+      report(row, "downloaded", { bytes: buffer.byteLength, ms: elapsed() })
+      const base = row.path.slice(0, row.path.lastIndexOf("/") + 1)
+      gltf = await withDeadline(loader.parseAsync(buffer, base), budget)
     } catch (error) {
-      report(row, "error", error?.message ? String(error.message) : String(error))
+      // The truth, in one record: what elapsed, what kind of error, what it said.
+      report(row, "failed", {
+        elapsed: elapsed(),
+        name: error?.name || "Error",
+        message: error?.message ? String(error.message) : String(error),
+        status: error?.status ?? null,
+      })
       throw error
     }
-    if (!gltf) {
-      report(row, "timeout", row.priority === "eager" ? LOAD_DEADLINE_MS : LAZY_DEADLINE_MS)
-      return null
-    }
-    report(row, "parsed")
+    report(row, "parsed", { ms: elapsed() })
     const entry = { row, gltf }
     // Hand the row over the moment it parses. Waiting for the whole manifest
     // is what made the first person take half a minute to appear.
@@ -131,10 +160,14 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, on
       } catch (error) {
         // One row that the scene cannot use must not stop the others — but it
         // must never be silent either.
-        report(row, "mount-error", error?.message ? String(error.message) : String(error))
+        report(row, "mount-error", {
+          elapsed: elapsed(),
+          name: error?.name || "Error",
+          message: error?.message ? String(error.message) : String(error),
+        })
       }
     }
-    report(row, "mounted")
+    report(row, "mounted", { ms: elapsed() })
     return entry
   }
 

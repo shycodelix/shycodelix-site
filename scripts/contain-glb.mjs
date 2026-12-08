@@ -72,22 +72,25 @@ export function externalImages(json) {
  */
 export function stripExternalTextures(json) {
   const removed = [];
-  for (const material of json.materials || []) {
-    for (const key of Object.keys(material)) {
+  // Deep, not just the material's own keys: a Kenney material keeps its map in
+  // `pbrMetallicRoughness.baseColorTexture`, so deleting only top-level keys left
+  // a reference to a texture index that no longer existed and every rewritten
+  // model failed to parse ("Cannot read properties of undefined"). Walk the whole
+  // material object graph.
+  const dropTextureKeys = (node, trail) => {
+    if (!node || typeof node !== "object") return;
+    for (const key of Object.keys(node)) {
+      const value = node[key];
       if (/Texture$/i.test(key)) {
-        removed.push(`${material.name || "material"}.${key}`);
-        delete material[key];
+        removed.push(`${trail}.${key}`);
+        delete node[key];
+        continue;
       }
+      if (value && typeof value === "object") dropTextureKeys(value, `${trail}.${key}`);
     }
-    for (const [scope, value] of Object.entries(material.extensions || {})) {
-      if (!value || typeof value !== "object") continue;
-      for (const key of Object.keys(value)) {
-        if (/Texture$/i.test(key)) {
-          removed.push(`${material.name || "material"}.extensions.${scope}.${key}`);
-          delete value[key];
-        }
-      }
-    }
+  };
+  for (const material of json.materials || []) {
+    dropTextureKeys(material, material.name || "material");
   }
   if (json.images?.length || json.textures?.length || json.samplers?.length) {
     delete json.images;
@@ -107,11 +110,11 @@ if (process.argv[1]?.endsWith("contain-glb.mjs")) {
     const before = readFileSync(file);
     const { json, rest } = readGlb(before);
     const external = externalImages(json);
-    if (!external.length) {
+    const removed = stripExternalTextures(json);
+    if (!external.length && !removed.length) {
       console.log(`ok   ${file} — already self-contained`);
       continue;
     }
-    const removed = stripExternalTextures(json);
     const after = writeGlb(json, rest);
     writeFileSync(file, after);
     console.log(`fix  ${file} — dropped ${external.length} external image(s), ${removed.length} texture binding(s); ${before.length} → ${after.length} B`);
