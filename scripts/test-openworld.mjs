@@ -826,14 +826,17 @@ test("the skyline is instanced: one facade pass and one per zone tint", async ()
   const chunks = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 });
   const node = kit.skyline(chunks, { center: { x: 0, z: 0 } });
   const meshes = node.children;
-  // Facades, one pass per zone tint (4 at most), trunk and crown for the palms
-  // and one for the planters: 8 is the ceiling for a full ring.
-  assert.ok(meshes.length >= 1 && meshes.length <= 8, `skyline drew ${meshes.length} passes`);
+  // Flora only now: trunk, crown and planters. The architecture is
+  // `instanceTown()` from the vendored buildings, so a returned facade here
+  // would mean the primitive skyline came back.
+  assert.equal(node.userData.towers, 0, "the block skyline must not draw towers");
+  assert.ok(meshes.length >= 1 && meshes.length <= 4, `skyline drew ${meshes.length} passes`);
   assert.ok(meshes.every((mesh) => mesh.isInstancedMesh === true));
-  assert.equal(meshes[0].count, node.userData.towers);
   assert.equal(node.userData.draws, meshes.length);
   // The thing this replaced: a facade mesh and a strip mesh per tower.
-  assert.ok(node.userData.draws * 20 < node.userData.towers * 2);
+  // One pass per flora family: the skyline's budget is flora now, and the town
+  // carries the buildings under its own instanced budget.
+  assert.ok(node.userData.draws <= 4, `skyline spent ${node.userData.draws} passes`);
 
   // The room is never grown through: every tower sits outside the hole.
   const matrix = new THREE.Matrix4();

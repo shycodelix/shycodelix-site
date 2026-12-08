@@ -307,66 +307,12 @@ export function createDistrictKit(THREE) {
       emissiveIntensity: 0.55,
     });
 
-    const towers = [];
-    for (const chunk of chunks) {
-      for (const block of chunk.blocks) {
-        const height = Math.max(3, block.height * 1.6);
-        // `block.x` is already world-space (the origin is baked in), so the
-        // chunk index must not be added again or the ring gains gaps.
-        const x = (block.x + block.w / 2 - CHUNK_SIZE / 2) * scale;
-        const z = (block.z + block.d / 2 - CHUNK_SIZE / 2) * scale;
-        if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
-        towers.push({
-          x,
-          z,
-          height,
-          w: block.w * 1.9,
-          d: block.d * 1.9,
-          tint: ZONE_TINT[chunk.zone] || ZONE_TINT.downtown,
-        });
-      }
-    }
+    /* Buildings are real geometry now: `town/*.glb` instanced by
+       `instanceTown()` from the chunk blocks. The block towers that used to be
+       drawn here are gone on purpose — a primitive skyline standing in for
+       architecture was the thing this district was not allowed to ship. */
 
     const dummy = new THREE.Object3D();
-    const bodies = new THREE.InstancedMesh(geometry, facade, Math.max(1, towers.length));
-    bodies.count = towers.length;
-    bodies.castShadow = false;
-    bodies.receiveShadow = false;
-    // One mesh spans the whole ring, so its bounding sphere is the ring; culling
-    // it as a unit would only ever remove the skyline while looking at it.
-    bodies.frustumCulled = false;
-    towers.forEach((tower, index) => {
-      dummy.position.set(tower.x, tower.height / 2, tower.z);
-      dummy.scale.set(tower.w, tower.height, tower.d);
-      dummy.updateMatrix();
-      bodies.setMatrixAt(index, dummy.matrix);
-    });
-    bodies.instanceMatrix.needsUpdate = true;
-    if (towers.length) node.add(bodies);
-
-    const byTint = new Map();
-    for (const tower of towers) {
-      if (!byTint.has(tower.tint)) byTint.set(tower.tint, []);
-      byTint.get(tower.tint).push(tower);
-    }
-    const stripMaterials = [];
-    for (const [tint, list] of byTint) {
-      const material = glow(tint);
-      stripMaterials.push(material);
-      const strips = new THREE.InstancedMesh(geometry, material, list.length);
-      strips.castShadow = false;
-      strips.receiveShadow = false;
-      strips.frustumCulled = false;
-      list.forEach((tower, index) => {
-        dummy.position.set(tower.x, tower.height - 0.6, tower.z + tower.d / 2 + 0.02);
-        dummy.scale.set(tower.w * 0.64, 0.18, 0.05);
-        dummy.updateMatrix();
-        strips.setMatrixAt(index, dummy.matrix);
-      });
-      strips.instanceMatrix.needsUpdate = true;
-      node.add(strips);
-    }
-
     /* Flora: the palms a chunk already placed, and the planters the asset
        scatter put there. Both lists are the same lists the rest of the engine
        reads, so what is drawn is what is placed — not a second opinion. */
@@ -448,7 +394,7 @@ export function createDistrictKit(THREE) {
 
     node.userData = {
       chunks: chunks.length,
-      towers: towers.length,
+      towers: 0,
       palms: palms.length,
       planters: planters.length,
       // What the LOD did, in numbers a review can check: how many palms were
@@ -458,7 +404,7 @@ export function createDistrictKit(THREE) {
       // What this skyline actually costs: the facades, one strip pass per zone
       // tint present, and the flora passes (trunk, plus crown when any palm is
       // near enough to earn one) plus planters.
-      draws: (towers.length ? 1 + byTint.size : 0) + (palms.length ? 1 : 0) + (crowned.length ? 1 : 0) + (planters.length ? 1 : 0),
+      draws: (palms.length ? 1 : 0) + (crowned.length ? 1 : 0) + (planters.length ? 1 : 0),
       dispose() {
         geometry.dispose();
         facade.dispose();
@@ -1110,6 +1056,93 @@ export function createDistrictKit(THREE) {
     return node;
   }
 
+  /**
+   * The real town: `town/*.glb` buildings instanced from the chunk blocks.
+   *
+   * One `InstancedMesh` per (building model, mesh inside it), so a hundred
+   * commercial blocks cost a handful of draw calls and still carry the kit's own
+   * PBR materials. Slope comes from the block, the model and its yaw come from a
+   * hash of `(worldSeed, sectorX, sectorZ, slotIndex)` — same seed, same street.
+   */
+  function instanceTown(models, chunks, { center = { x: 0, z: 0 }, scale = SKYLINE_SCALE, seed = 0 } = {}) {
+    const node = group();
+    const usable = (models || []).filter((model) => model?.gltf?.scene);
+    if (!usable.length) {
+      node.userData = { kind: "town", buildings: 0, slots: 0, draws: 0, dispose() {} };
+      return node;
+    }
+    const slots = [];
+    for (const chunk of chunks) {
+      for (const block of chunk.blocks) {
+        const x = (block.x + block.w / 2 - CHUNK_SIZE / 2) * scale;
+        const z = (block.z + block.d / 2 - CHUNK_SIZE / 2) * scale;
+        if (Math.hypot(x - center.x, z - center.z) < SKYLINE_HOLE) continue;
+        // Deterministic from the world seed and the block's own position: the
+        // same coordinates always give the same building, always the same way up.
+        const hash = ((block.x * 73856093) ^ (block.z * 19349663) ^ seed) >>> 0;
+        slots.push({ x, z, wanted: Math.max(3, block.height * 1.6), yaw: ((hash % 628) / 100) * Math.PI * 0.5, model: hash % usable.length });
+      }
+    }
+    if (!slots.length) {
+      node.userData = { kind: "town", buildings: 0, slots: 0, draws: 0, dispose() {} };
+      return node;
+    }
+
+    const matrix = new THREE.Matrix4();
+    const local = new THREE.Matrix4();
+    const dummy = new THREE.Object3D();
+    const owned = [];
+    let draws = 0;
+    usable.forEach((model, modelIndex) => {
+      const mine = slots.filter((slot) => slot.model === modelIndex);
+      if (!mine.length) return;
+      model.gltf.scene.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model.gltf.scene);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const height = size.y || 1;
+      const meshes = [];
+      model.gltf.scene.traverse((object) => {
+        if (object.isMesh && object.geometry) meshes.push(object);
+      });
+      for (const object of meshes) {
+        const instanced = new THREE.InstancedMesh(object.geometry, object.material, mine.length);
+        instanced.castShadow = false;
+        instanced.receiveShadow = false;
+        // One mesh spans the whole ring, so culling it as a unit would only ever
+        // remove the town while the visitor is looking at it.
+        instanced.frustumCulled = false;
+        mine.forEach((slot, index) => {
+          const s = slot.wanted / height;
+          dummy.position.set(slot.x, box.min.y * s, slot.z);
+          dummy.rotation.set(0, slot.yaw, 0);
+          dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          // The mesh's own place inside the model, then the slot's place in the
+          // world: the kit is a scene of parts, not a single centred blob.
+          local.copy(object.matrixWorld);
+          matrix.multiplyMatrices(dummy.matrix, local);
+          instanced.setMatrixAt(index, matrix);
+        });
+        instanced.instanceMatrix.needsUpdate = true;
+        node.add(instanced);
+        owned.push(instanced);
+        draws += 1;
+      }
+    });
+
+    node.userData = {
+      kind: "town",
+      buildings: usable.length,
+      slots: slots.length,
+      draws,
+      dispose() {
+        owned.forEach((mesh) => mesh.dispose?.());
+      },
+    };
+    return node;
+  }
+
   return {
     asset,
     skyline,
@@ -1118,6 +1151,7 @@ export function createDistrictKit(THREE) {
     retune,
     crowd,
     crowdFallback,
+    instanceTown,
     trafficField,
     streetProps,
     palette,

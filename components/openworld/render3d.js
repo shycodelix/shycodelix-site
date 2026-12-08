@@ -503,6 +503,11 @@ function dashboardCanvas() {
  * low-poly mode draws anyway.
  */
 export async function createRenderer(canvas, { props = [], map = [], seed = "bayshore" } = {}) {
+  /* Boot timings, so a review can attribute a slow first body instead of
+     guessing: when the renderer started, when the geometry was up, when the
+     loader started, and when each row mounted. `stats().atmosphere.timings`
+     carries them. */
+  const timings = { startedAt: Math.round(performance.now()), sceneBuilt: null, loaderStart: null, firstMount: null, rows: {} };
   let THREE;
   try {
     THREE = await import("three");
@@ -1398,6 +1403,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     avatarAction.play();
     drawnModels += 1;
     firstCharacterAt = Math.round(performance.now());
+    timings.firstMount = firstCharacterAt;
   }
 
   /** Put the manifest's car in the coupe's slot, once. */
@@ -1447,9 +1453,13 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       }
     } else if (row.id === "vehicle-city-car") {
       mountCoupe(entry);
+    } else if (row.role === "building") {
+      townModels.push(entry);
+      rebuildTown();
     }
   }
 
+  timings.loaderStart = Math.round(performance.now());
   loadManifestModels(THREE, { onModel: applyModel }).catch((error) => {
     modelError = error?.message ? String(error.message) : String(error);
   });
@@ -1511,6 +1521,26 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     scene.add(life);
   }
 
+  /* ---------- the real town ----------
+     `town/*.glb` buildings, instanced from the chunk blocks. The block towers
+     are gone: `skyline()` now draws only palms and planters, and this draws the
+     architecture. Buildings arrive after the avatar, so the town group is rebuilt
+     whenever a model lands and whenever the ring streams. */
+  let townModels = [];
+  let townGroup = null;
+
+  function rebuildTown(chunks) {
+    if (townGroup) {
+      scene.remove(townGroup);
+      townGroup.userData.dispose?.();
+      townGroup = null;
+    }
+    if (!townModels.length) return;
+    const ring = chunks || ringFor(seedValue, streamAt.x, streamAt.z, streamRadius);
+    townGroup = kit.instanceTown(townModels, ring, { center: streamAt, seed: seedValue });
+    scene.add(townGroup);
+  }
+
   /* ---------- the streamed skyline ---------- */
   // The district is not a diorama: the ring of towers is what `generateNear`
   // says is within reach of wherever the visitor actually is, rebuilt only when
@@ -1527,13 +1557,15 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     if (!force && !shouldStream(streamAt, x, z)) return;
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     streamAt = { x, z };
-    const next = kit.skyline(ringFor(seedValue, x, z, streamRadius), { center: { x, z }, seed: seedValue });
+    const ringChunks = ringFor(seedValue, x, z, streamRadius);
+    const next = kit.skyline(ringChunks, { center: { x, z }, seed: seedValue });
     if (skyline) {
       scene.remove(skyline);
       skyline.userData.dispose?.();
     }
     skyline = next;
     scene.add(skyline);
+    rebuildTown(ringChunks);
     // Same place, same seed, same people: the workspace streams sectors around
     // the visitor and the renderer redraws only when the sector set actually
     // changed. The skyline moves every ring step, but a walker inside the same
@@ -1543,6 +1575,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   }
 
   stream(0, 0, true);
+  timings.sceneBuilt = Math.round(performance.now());
 
   /* ---------- the boulevard hoops ---------- */
   // The geometry of the time-trial contract, drawn where the sim checks it. A
@@ -2070,6 +2103,15 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         // Milliseconds from boot to the first rigged body on screen — the number
         // that says whether the world dresses in one second or in thirty.
         characterMs: firstCharacterAt,
+        // The phase table: renderer start → geometry up → loader start → first
+        // mount. Times are milliseconds from renderer start.
+        timings: {
+          ...timings,
+          sceneBuiltMs: timings.sceneBuilt === null ? null : timings.sceneBuilt - timings.startedAt,
+          loaderStartMs: timings.loaderStart === null ? null : timings.loaderStart - timings.startedAt,
+          firstMountMs: timings.firstMount === null ? null : timings.firstMount - timings.startedAt,
+        },
+        town: townGroup ? { slots: townGroup.userData.slots, draws: townGroup.userData.draws, buildings: townGroup.userData.buildings } : null,
         // Which crowd is actually standing in the street, and whether it is
         // rigged clones or the primitive fallback.
         crowd: districtLife?.children

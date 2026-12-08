@@ -107,7 +107,7 @@ if (crowdBody && !crowdBody.includes("AnimationMixer")) {
 // `crowdFallback` is the old instanced silhouette, kept only for the case where
 // no rigged character loaded. It draws what `crowd` used to draw, under the same
 // cap, so it inherits that builder's budget rather than asking for a new one.
-const DECLARED_INSTANCED = new Set(["skyline", "crowd", "crowdFallback", "trafficField", "instance"]);
+const DECLARED_INSTANCED = new Set(["skyline", "crowd", "crowdFallback", "trafficField", "instanceTown", "instance"]);
 const instancedBuilders = new Set();
 for (const match of districtSource.matchAll(/new THREE\.InstancedMesh/g)) {
   const head = districtSource.slice(0, match.index);
