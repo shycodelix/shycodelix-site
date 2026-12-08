@@ -26,6 +26,10 @@ import { APPS, DOCK_APPS, MENU_BAR, appById } from "../lib/desktop/apps.js";
 import { createState, windowsReducer, topWindow, MIN_W, MIN_H } from "../lib/desktop/windows.js";
 import { searchApps, SEARCHABLE } from "../lib/desktop/search.js";
 import { contrastRatio, composite, parseColor } from "../lib/desktop/contrast.js";
+import { seedTree, writeFile, readFile, mkdir, list, trash, move, exists } from "../lib/desktop/vfs.js";
+import { run as shellRun, COMMANDS } from "../lib/desktop/shell.js";
+import { runInWorker, WORKER_SOURCE, RUN_TIMEOUT } from "../lib/desktop/runner.js";
+import { CHROME, clampWindow, inside, workArea } from "../lib/desktop/layout.js";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const failures = [];
@@ -173,6 +177,128 @@ for (const [tag, field] of [["b", "hit.title"], ["small", "hit.blurb"]]) {
 }
 if (!/className="spot-kind"/.test(shell)) fail("spotlight", "the row has no kind column of its own");
 
+/* ---------- 10. the filesystem round-trips and survives a reload ---------- */
+const disk = seedTree(1);
+const home = "/home/shy";
+writeFile(disk, `${home}/Documents/a.txt`, "hello desk");
+mkdir(disk, `${home}/Documents/sub`);
+writeFile(disk, `${home}/Documents/sub/b.js`, "console.log(1)");
+if (readFile(disk, `${home}/Documents/a.txt`) !== "hello desk") fail("vfs", "a written file did not read back");
+if (list(disk, `${home}/Documents`).length !== 2) fail("vfs", "a new folder is not listed beside the file");
+// What IndexedDB stores is JSON: the reload below is the same round-trip.
+const reloaded = JSON.parse(JSON.stringify(disk));
+if (readFile(reloaded, `${home}/Documents/a.txt`) !== "hello desk") fail("vfs", "the tree did not survive serialisation");
+const binned = trash(disk, `${home}/Documents/a.txt`, 2);
+if (exists(disk, `${home}/Documents/a.txt`)) fail("vfs", "trash left the file where it was");
+if (!exists(disk, binned)) fail("vfs", "trash did not put the file in the bin");
+move(disk, binned, `${home}/Documents/restored.txt`);
+if (readFile(disk, `${home}/Documents/restored.txt`) !== "hello desk") fail("vfs", "restoring from the trash lost the text");
+let refused = false;
+try {
+  readFile(disk, `${home}/Documents/nope.txt`);
+} catch (error) {
+  refused = error.code === "ENOENT";
+}
+if (!refused) fail("vfs", "reading a missing file did not raise ENOENT");
+
+/* ---------- 11. every Terminal verb, success and failure ---------- */
+const io = { cwd: home, user: "shy", now: 1700000000000 };
+const sandbox = seedTree(1);
+const ok = (line) => shellRun(sandbox, line, io);
+const VERB_CASES = [
+  ["help", 0], ["pwd", 0], ["ls", 0], ["ls -l", 0], ["cat readme.txt", 0], ["echo hi", 0],
+  ["mkdir -p Documents/deep/er", 0], ["touch Documents/t.txt", 0], ["write Documents/w.txt hello", 0],
+  ["find Documents *.txt", 0], ["grep hello Documents/w.txt", 0], ["head -n 1 Documents/w.txt", 0],
+  ["tail Documents/w.txt", 0], ["wc Documents/w.txt", 0], ["df", 0], ["date", 0], ["whoami", 0],
+  ["js 1+1", 0], ["open readme.txt", 0], ["edit readme.txt", 0], ["clear", 0],
+  ["mv Documents/t.txt Documents/u.txt", 0], ["cp Documents/u.txt Documents/v.txt", 0],
+  ["rm Documents/v.txt", 0], ["cd Documents", 0],
+];
+for (const [line, code] of VERB_CASES) {
+  const result = ok(line);
+  if (result.code !== code) fail("shell", `\`${line}\` exited ${result.code}, expected ${code}: ${result.err.trim()}`);
+}
+const VERB_FAILS = [
+  ["cd /nowhere", 1], ["cat /nowhere", 1], ["ls /nowhere", 1], ["cat /home", 1],
+  ["mkdir /home", 1], ["rm", 1], ["mv", 1], ["js 1+", 1], ["grep", 2], ["nothing-here", 127],
+];
+for (const [line, code] of VERB_FAILS) {
+  const result = ok(line);
+  if (result.code !== code) fail("shell", `\`${line}\` exited ${result.code}, expected ${code}`);
+  if (!result.err.trim()) fail("shell", `\`${line}\` failed without a message on stderr`);
+}
+const pipe = ok("cat readme.txt | grep IndexedDB");
+if (pipe.code !== 0 || !pipe.out.includes("IndexedDB")) fail("shell", "a pipe into grep returned nothing");
+if (ok("ls | wc").code !== 0) fail("shell", "a pipe into wc failed");
+ok("echo written > Documents/r.txt");
+if (readFile(sandbox, `${home}/Documents/r.txt`) !== "written\n") fail("shell", "a > redirect did not write the file");
+ok("echo again >> Documents/r.txt");
+if (!readFile(sandbox, `${home}/Documents/r.txt`).includes("again")) fail("shell", "a >> redirect did not append");
+for (const verb of COMMANDS) {
+  if (!/help|ls|cd|pwd|cat|echo|mkdir|touch|rm|mv|cp|open|edit|write|find|grep|head|tail|wc|date|whoami|df|js|clear/.test(verb)) fail("shell", `unknown verb ${verb}`);
+}
+
+/* ---------- 12. the code runner stops a loop ---------- */
+const fake = (behaviour) => {
+  const worker = {
+    terminated: false,
+    onmessage: null,
+    onerror: null,
+    postMessage() {
+      if (behaviour === "log") {
+        setTimeout(() => {
+          worker.onmessage({ data: { type: "log", value: "42" } });
+          worker.onmessage({ data: { type: "status", value: "ok" } });
+        }, 0);
+      }
+    },
+    terminate() {
+      worker.terminated = true;
+    },
+  };
+  return worker;
+};
+const fast = fake("log");
+const fastRun = await runInWorker("console.log(42)", { timeout: 200, createWorker: () => fast });
+if (fastRun.status !== "ok" || !fastRun.output.join(" ").includes("42")) fail("runner", "a logging run did not return its console output");
+if (!fast.terminated) fail("runner", "the Worker was not terminated after the run");
+const hang = fake("hang");
+const hung = await runInWorker("while(true){}", { timeout: 60, createWorker: () => hang });
+if (hung.status !== "timeout") fail("runner", "an endless loop did not time out");
+if (!hang.terminated) fail("runner", "the timed-out Worker was left running");
+if (!WORKER_SOURCE.includes("new Function") || !/postMessage/.test(WORKER_SOURCE)) fail("runner", "the worker source does not run the sent code and report back");
+if (RUN_TIMEOUT < 500) fail("runner", "the run timeout is too short to be useful");
+
+/* ---------- 13. the window fits the phone, the dock, the menubar ---------- */
+for (const [vw, vh] of [[320, 568], [390, 844], [430, 932], [1440, 900]]) {
+  const narrow = vw <= 640;
+  const dock = narrow ? 62 : CHROME.dock;
+  const menubar = narrow ? 28 : CHROME.menubar;
+  const area = workArea({ vw, vh, menubar, dock, safeTop: narrow ? 47 : 0, safeBottom: narrow ? 34 : 0 });
+  const win = clampWindow({ x: 96, y: 84, w: 720, h: 460 }, area);
+  if (!inside(win, area)) fail("layout", `a window at ${vw}×${vh} sits outside its work area`);
+  if (win.y < menubar) fail("layout", `a window at ${vw}×${vh} covers the menu bar`);
+  if (win.y + win.h > vh - dock) fail("layout", `a window at ${vw}×${vh} runs under the dock`);
+  if (area.h <= 0) fail("layout", `${vw}×${vh} leaves no room for a window`);
+}
+if (DOCK_APPS.length > 8) fail("layout", `the dock lists ${DOCK_APPS.length} apps; a phone can hold 8`);
+if (!/env\(safe-area-inset-bottom/.test(deskCss)) fail("layout", "the dock has no safe-area inset");
+if (!/scrollbar-color/.test(deskCss)) fail("layout", "the pane scrollbars are not styled for a dark desk");
+
+/* ---------- 14. every app has a body, and the old tools still open ---------- */
+const bodies = readFileSync(resolve(ROOT, "components/desktop/AppBody.js"), "utf8");
+for (const app of APPS) {
+  if (!new RegExp(`\\b${app.id}\\s*:`).test(bodies)) fail("apps", `${app.id} has no body in AppBody.js`);
+}
+for (const id of ["aim", "mines", "scenes", "achievements", "finder", "textedit", "terminal", "code", "browser", "preview", "calculator", "activity", "settings", "trash", "launchpad"]) {
+  const opened = windowsReducer(createState(), { type: "open", app: appById(id), options: { x: 8, y: 40, w: 640, h: 420 } });
+  const win = opened.windows.find((w) => w.appId === id);
+  if (!win) fail("apps", `${id} did not open a window`);
+  if (win && (win.w !== 640 || win.h !== 420)) fail("apps", `${id} ignored its geometry`);
+}
+if (!/Minesweeper/.test(readFileSync(resolve(ROOT, "components/desktop/Apps2.js"), "utf8"))) fail("apps", "the minesweeper was not carried forward");
+if (!/Achievements/.test(readFileSync(resolve(ROOT, "components/desktop/Apps2.js"), "utf8"))) fail("apps", "achievements were not carried forward");
+
 /* ---------- report ---------- */
 if (failures.length) {
   console.error(`check:desktop — ${failures.length} failure(s)`);
@@ -187,4 +313,8 @@ console.log(`  spotlight: ${APPS.length}/${APPS.length} app names resolve, setti
 console.log(`  contrast on glass (72% paper over a white screenshot): ink ${checks[0][1].toFixed(2)}:1, signal ${checks[1][1].toFixed(2)}:1, dim ${dimOnGlass.toFixed(2)}:1`);
 console.log("  wallpaper: token-derived field, no raster, so nothing to upscale");
 console.log("  labels: one brand glyph, one app menu, one title and blurb per spotlight row");
+console.log(`  files: round-trip, serialise, trash, restore, ENOENT — ${COMMANDS.length} commands, ${VERB_CASES.length + VERB_FAILS.length} verb cases`);
+console.log(`  runner: console capture, ${RUN_TIMEOUT} ms timeout, Worker terminated on both paths`);
+console.log(`  layout: 320×568, 390×844, 430×932 and 1440×900 all clamp inside the work area`);
+console.log(`  apps: ${APPS.length} with a body, dock ${DOCK_APPS.length}, old tools (aim, mines, scenes, achievements) open`);
 console.log("  not verified here: rendered pixels and blur quality — measured separately from a DPR-2 frame by scripts/measure-glass.mjs");

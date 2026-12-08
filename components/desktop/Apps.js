@@ -1,455 +1,383 @@
 "use client";
-/* The six apps on the desk. Each one has real state, real data and an error
-   path when the data is not there — no screenshots pretending to be software. */
+/* The desk's apps, part one: Finder, TextEdit, Terminal, Code, Browser.
+
+   All five read and write the same filesystem object the desk holds in
+   IndexedDB (lib/desktop/vfs.js + lib/desktop/idb.js). None of them keeps its own
+   copy of the files. The Terminal is lib/desktop/shell.js; the Code app is a
+   Worker from lib/desktop/runner.js. */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
-import { TOOL_LIST, wordCount, formatJson, minifyJson, toBase64, fromBase64, convertTime, uuid, password, checkContrast } from "../../lib/desktop/tools.js";
-import { contrastRatio, composite, parseColor } from "../../lib/desktop/contrast.js";
+import { HOME, basename, list, readFile, resolvePath, trash, usage, writeFile, mkdir, move } from "../../lib/desktop/vfs.js";
+import { complete, run as shellRun } from "../../lib/desktop/shell.js";
+import { browserRunner, runInWorker, RUN_TIMEOUT } from "../../lib/desktop/runner.js";
 
-const TOKEN_GLASS = { paper: "#111110", ink: "#f7f5ef", signal: "#7cf0c0", white: "#ffffff" };
-const GLASS_ALPHA = 0.72;
+const bytes = (text) => new TextEncoder().encode(text || "").length;
+const size = (n) => (n > 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : n > 1024 ? `${(n / 1024).toFixed(1)} kB` : `${n} B`);
+const isImage = (name) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name);
 
-/* ---------- Files ---------- */
-function Files() {
-  const [content, setContent] = useState(null);
-  const [world, setWorld] = useState(null);
-  const [error, setError] = useState("");
-  const [pick, setPick] = useState("overview");
+/* ---------- Finder ---------- */
+export function Finder({ ctx }) {
+  const { tree, apply, openApp, notify } = ctx;
+  const [at, setAt] = useState(HOME);
+  const [pick, setPick] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [note, setNote] = useState("");
+  const upload = useRef(null);
 
-  useEffect(() => {
-    let alive = true;
-    Promise.all([
-      fetch("/content.json").then((res) => {
-        if (!res.ok) throw new Error(`content.json answered ${res.status}`);
-        return res.json();
-      }),
-      fetch("/assets/open-world/manifest.json").then((res) => {
-        if (!res.ok) throw new Error(`asset manifest answered ${res.status}`);
-        return res.json();
-      }),
-    ])
-      .then(([contentData, worldData]) => {
-        if (!alive) return;
-        setContent(contentData);
-        setWorld(worldData);
-      })
-      .catch((err) => alive && setError(err.message));
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const rows = useMemo(() => {
+    try {
+      return list(tree, at);
+    } catch {
+      return [];
+    }
+  }, [tree, at]);
 
-  const assets = world?.assets || world?.models || [];
-  const rows = content
-    ? [
-        ["Person", content.person?.name || "—"],
-        ["Status", content.lookingFor?.status || content.person?.status || "—"],
-        ["Capabilities", String(content.capabilities?.length ?? 0)],
-        ["Achievements", String(content.achievements?.length ?? 0)],
-        ["Case studies", String(content.work?.length ?? 0)],
-        ["Content stamp", content.contentStamp || "—"],
-      ]
-    : [];
+  const stats = useMemo(() => usage(tree), [tree]);
+
+  const create = (kind) => {
+    const name = (draft?.name || "").trim();
+    if (!name) {
+      setNote("Give it a name first.");
+      return;
+    }
+    const target = resolvePath(at, name);
+    try {
+      apply((t) => (kind === "dir" ? mkdir(t, target) : writeFile(t, target, "", Date.now())));
+      setDraft(null);
+      setPick(target);
+      setNote(`Made ${target}`);
+    } catch (error) {
+      setNote(error.message);
+    }
+  };
+
+  const rename = () => {
+    const name = (draft?.name || "").trim();
+    if (!pick || !name) return;
+    try {
+      apply((t) => move(t, pick, resolvePath(at, name)));
+      setPick(resolvePath(at, name));
+      setDraft(null);
+      setNote("Renamed.");
+    } catch (error) {
+      setNote(error.message);
+    }
+  };
+
+  const open = (row) => {
+    if (row.kind === "dir") setAt(row.path);
+    else if (isImage(row.name)) openApp("preview", { path: row.path });
+    else openApp("textedit", { path: row.path });
+  };
+
+  const onUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const text = isImage(file.name)
+      ? await new Promise((res) => {
+          const reader = new FileReader();
+          reader.onload = () => res(String(reader.result));
+          reader.readAsDataURL(file);
+        })
+      : await file.text();
+    try {
+      apply((t) => writeFile(t, resolvePath(at, file.name), text, Date.now()));
+      notify("Finder", `${file.name} added (${size(bytes(text))}).`);
+      setNote(`Uploaded ${file.name}`);
+    } catch (error) {
+      setNote(error.message);
+    }
+    event.target.value = "";
+  };
+
+  const download = () => {
+    if (!pick) return;
+    const text = readFile(tree, pick);
+    const name = basename(pick);
+    const href = text.startsWith("data:") ? text : URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.download = name;
+    anchor.click();
+    if (!text.startsWith("data:")) setTimeout(() => URL.revokeObjectURL(href), 4000);
+    setNote(`Downloaded ${name}`);
+  };
+
+  const sidebar = [
+    ["Home", HOME],
+    ["Documents", `${HOME}/Documents`],
+    ["Desktop", `${HOME}/Desktop`],
+    ["Downloads", `${HOME}/Downloads`],
+    ["Trash", `${HOME}/.Trash`],
+    ["Root", "/"],
+  ];
 
   return (
-    <div className="app-split">
-      <ul className="app-list" aria-label="Folders">
-        {[
-          ["overview", "Overview"],
-          ["achievements", "Achievements"],
-          ["world", `World assets${assets.length ? ` (${assets.length})` : ""}`],
-        ].map(([id, label]) => (
-          <li key={id}>
-            <button type="button" aria-current={pick === id} onClick={() => setPick(id)}>
-              <ShyIcon name={id === "world" ? "cube" : "folder"} size="0.95em" />
-              {label}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="app-pane">
-        {error && <p className="app-error">Could not read the site data: {error}. The window stays open so you can try again.</p>}
-        {!content && !error && <p className="app-muted">Reading /content.json…</p>}
-        {pick === "overview" && content && (
-          <>
-            <h3>{content.person?.name}</h3>
-            <p>{content.person?.bio || content.lookingFor?.note}</p>
-            <dl>
-              {rows.map(([key, value]) => (
-                <div key={key} style={{ display: "contents" }}>
-                  <dt>{key}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        )}
-        {pick === "achievements" && content && (
-          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
-            {(content.achievements || []).slice(0, 12).map((item) => (
-              <li key={item.event}>
-                <b>{item.place}</b> · {item.event}
-                <div className="app-muted">{item.role} · {item.date}</div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {pick === "world" && (
-          <>
-            {!world && !error && <p className="app-muted">Reading the asset manifest…</p>}
-            {world && (
-              <>
-                <p className="app-muted">{assets.length} models the open world may draw. Every one is checked by the build gate.</p>
-                <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 4 }}>
-                  {assets.slice(0, 40).map((asset) => (
-                    <li key={asset.path} style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-2xs)" }}>
-                      {asset.path.split("/").pop()} · {Math.round((asset.bytes || asset.size || 0) / 1024)} kB
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </>
-        )}
+    <div className="app-shell finder">
+      <div className="finder-bar">
+        <span className="finder-path" title={at}>
+          {at}
+        </span>
+        <div className="finder-actions">
+          <button type="button" className="shy-btn" data-size="sm" onClick={() => setDraft({ mode: "dir", name: "untitled folder" })}>
+            New folder
+          </button>
+          <button type="button" className="shy-btn" data-size="sm" onClick={() => setDraft({ mode: "file", name: "untitled.txt" })}>
+            New file
+          </button>
+          <button type="button" className="shy-btn" data-size="sm" onClick={() => upload.current?.click()}>
+            Upload
+          </button>
+          <button type="button" className="shy-btn" data-size="sm" onClick={download} disabled={!pick}>
+            Download
+          </button>
+          <button type="button" className="shy-btn" data-size="sm" onClick={() => setDraft({ mode: "rename", name: pick ? basename(pick) : "" })} disabled={!pick}>
+            Rename
+          </button>
+          <button
+            type="button"
+            className="shy-btn"
+            data-size="sm"
+            onClick={() => {
+              if (!pick) return;
+              apply((t) => trash(t, pick, Date.now()));
+              setNote(`Moved ${basename(pick)} to the Trash.`);
+              setPick(null);
+            }}
+            disabled={!pick}
+          >
+            Move to Trash
+          </button>
+        </div>
+        <input ref={upload} type="file" hidden onChange={onUpload} aria-label="Upload a file into Finder" />
       </div>
-    </div>
-  );
-}
 
-/* ---------- Notes ---------- */
-const NOTES_KEY = "shy.desk.notes.v1";
+      {draft && (
+        <div className="finder-draft">
+          <label htmlFor="finder-name">{draft.mode === "rename" ? "New name" : "Name"}</label>
+          <input
+            id="finder-name"
+            autoFocus
+            value={draft.name}
+            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") draft.mode === "rename" ? rename() : create(draft.mode);
+              if (event.key === "Escape") setDraft(null);
+            }}
+          />
+          <button type="button" className="shy-btn" data-size="sm" onClick={() => (draft.mode === "rename" ? rename() : create(draft.mode))}>
+            {draft.mode === "rename" ? "Rename" : "Create"}
+          </button>
+          <button type="button" className="shy-btn" data-size="sm" onClick={() => setDraft(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
 
-function Notes() {
-  const [notes, setNotes] = useState([]);
-  const [active, setActive] = useState(null);
-  const [status, setStatus] = useState("");
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(NOTES_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed) && parsed.length) {
-        setNotes(parsed);
-        setActive(parsed[0].id);
-      } else {
-        const first = { id: "n1", title: "Untitled", body: "", updated: Date.now() };
-        setNotes([first]);
-        setActive(first.id);
-      }
-    } catch {
-      setStatus("This browser is not letting the desk read storage; notes will not survive a reload.");
-    }
-  }, []);
-
-  const save = useCallback((next) => {
-    setNotes(next);
-    try {
-      localStorage.setItem(NOTES_KEY, JSON.stringify(next));
-      setStatus("Saved in this browser");
-    } catch {
-      setStatus("Could not write to storage. The note lives in this window only.");
-    }
-  }, []);
-
-  const current = notes.find((note) => note.id === active) || null;
-
-  return (
-    <div className="app-split">
-      <div style={{ display: "grid", gap: 8, alignContent: "start" }}>
-        <button
-          type="button"
-          className="shy-btn" data-size="sm"
-          onClick={() => {
-            const note = { id: `n${Date.now()}`, title: "Untitled", body: "", updated: Date.now() };
-            save([note, ...notes]);
-            setActive(note.id);
-          }}
-        >
-          New note
-        </button>
-        <ul className="app-list" aria-label="Notes">
-          {notes.map((note) => (
-            <li key={note.id}>
-              <button type="button" aria-current={note.id === active} onClick={() => setActive(note.id)}>
-                <ShyIcon name="note" size="0.9em" />
-                {note.title || "Untitled"}
+      <div className="app-split finder-split">
+        <ul className="app-list" aria-label="Places">
+          {sidebar.map(([label, path]) => (
+            <li key={path}>
+              <button type="button" aria-current={at === path} onClick={() => setAt(path)}>
+                <ShyIcon name={label === "Trash" ? "trash" : "folder"} size="0.9em" />
+                {label}
               </button>
             </li>
           ))}
         </ul>
+        <div className="finder-list" role="listbox" aria-label={`Files in ${at}`}>
+          <div className="finder-head">
+            <span>Name</span>
+            <span>Size</span>
+            <span>Modified</span>
+          </div>
+          {!rows.length && <p className="app-muted finder-empty">This folder is empty. Make a file or upload one.</p>}
+          {rows.map((row) => (
+            <button
+              type="button"
+              key={row.path}
+              role="option"
+              aria-selected={pick === row.path}
+              className="finder-row"
+              data-kind={row.kind}
+              onClick={() => setPick(row.path)}
+              onDoubleClick={() => open(row)}
+            >
+              <span className="finder-name">
+                <ShyIcon name={row.kind === "dir" ? "folder" : isImage(row.name) ? "image" : "file"} size="0.95em" />
+                {row.name}
+              </span>
+              <span>{row.kind === "dir" ? "—" : size(row.bytes)}</span>
+              <span>{row.updated ? new Date(row.updated).toLocaleString() : "—"}</span>
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="app-pane" style={{ display: "grid", gap: 8, alignContent: "start" }}>
-        {!current && <p className="app-muted">No note selected.</p>}
-        {current && (
-          <>
-            <div className="app-field">
-              <label htmlFor="note-title">Title</label>
-              <input
-                id="note-title"
-                value={current.title}
-                onChange={(event) => save(notes.map((note) => (note.id === current.id ? { ...note, title: event.target.value, updated: Date.now() } : note)))}
-              />
-            </div>
-            <div className="app-field">
-              <label htmlFor="note-body">Body</label>
-              <textarea
-                id="note-body"
-                style={{ minHeight: 150 }}
-                value={current.body}
-                onChange={(event) => save(notes.map((note) => (note.id === current.id ? { ...note, body: event.target.value, updated: Date.now() } : note)))}
-              />
-            </div>
-            <p className="app-muted">{wordCount(current.body).words} words · {status}</p>
-          </>
-        )}
-      </div>
+
+      <p className="app-muted finder-foot">
+        {stats.files} files, {stats.dirs} folders, {size(stats.bytes)} — stored in {ctx.mode === "idb" ? "IndexedDB" : ctx.mode === "localStorage" ? "localStorage (IndexedDB was refused)" : "memory only (this session)"}
+        {ctx.quota ? ` · browser quota ${size(ctx.quota.quota)}` : ""}
+        {note ? ` · ${note}` : ""}
+      </p>
     </div>
   );
 }
 
-/* ---------- Tools (rebuilt from jellykit) ---------- */
-function Tools() {
-  const [tab, setTab] = useState("words");
-  const [text, setText] = useState("");
-  const [fg, setFg] = useState("#f7f5ef");
-  const [bg, setBg] = useState("#111110");
-  const [time, setTime] = useState("");
-  const [length, setLength] = useState(20);
+/* ---------- TextEdit ---------- */
+export function TextEdit({ ctx, win }) {
+  const { tree, apply, notify } = ctx;
+  const [path, setPath] = useState(win?.path || `${HOME}/Documents/untitled.txt`);
+  const [text, setText] = useState(() => {
+    try {
+      return readFile(tree, win?.path || "")
+    } catch {
+      return "";
+    }
+  });
+  const [status, setStatus] = useState("");
 
-  const stats = wordCount(text);
-  const json = formatJson(text);
-  const contrast = checkContrast(fg, bg);
-  const clock = convertTime(time);
-  const [passwordState, setPasswordState] = useState(() => password(20));
-  const id = useMemo(() => uuid(), []);
+  useEffect(() => {
+    if (!win?.path) return;
+    try {
+      setText(readFile(tree, win.path));
+      setPath(win.path);
+    } catch {
+      setStatus("");
+    }
+    // Only when the window is pointed at a different file.
+  }, [win?.path]);
+
+  const save = () => {
+    try {
+      apply((t) => writeFile(t, resolvePath("/", path), text, Date.now()));
+      setStatus(`Saved to ${resolvePath("/", path)}`);
+      notify("TextEdit", `${basename(path)} saved.`);
+    } catch (error) {
+      setStatus(error.message);
+    }
+  };
 
   return (
     <div className="app-shell">
       <div className="app-head">
-        <h2>Tools</h2>
-        <p>Six of jellykit&apos;s 548, rebuilt here</p>
+        <h2>TextEdit</h2>
+        <p>writes into the same store Finder shows</p>
       </div>
-      <ul className="app-list" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", display: "grid" }} aria-label="Tools">
-        {TOOL_LIST.map((tool) => (
-          <li key={tool.id}>
-            <button type="button" aria-current={tab === tool.id} title={tool.from} onClick={() => setTab(tool.id)}>
-              {tool.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {tab !== "contrast" && tab !== "time" && tab !== "ids" && (
-        <div className="app-field">
-          <label htmlFor="tool-in">{TOOL_LIST.find((tool) => tool.id === tab)?.hint}</label>
-          <textarea id="tool-in" value={text} onChange={(event) => setText(event.target.value)} placeholder="Paste text here…" />
-        </div>
-      )}
-
-      {tab === "words" && (
-        <dl className="app-pane">
-          <div style={{ display: "contents" }}><dt>Words</dt><dd>{stats.words}</dd></div>
-          <div style={{ display: "contents" }}><dt>Characters</dt><dd>{stats.characters}</dd></div>
-          <div style={{ display: "contents" }}><dt>No spaces</dt><dd>{stats.charactersNoSpaces}</dd></div>
-          <div style={{ display: "contents" }}><dt>Sentences</dt><dd>{stats.sentences}</dd></div>
-          <div style={{ display: "contents" }}><dt>Paragraphs</dt><dd>{stats.paragraphs}</dd></div>
-          <div style={{ display: "contents" }}><dt>Reading</dt><dd>{stats.reading}</dd></div>
-        </dl>
-      )}
-
-      {tab === "json" && (
-        <div className="app-pane">
-          {json.ok ? <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>{json.value || "Valid. Nothing to format yet."}</pre> : <p className="app-error">JSON error: {json.error}</p>}
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button type="button" className="shy-btn" data-size="sm" onClick={() => setText(minifyJson(text).value || text)}>Minify</button>
-            <button type="button" className="shy-btn" data-size="sm" onClick={() => setText(formatJson(text).value || text)}>Format</button>
-          </div>
-        </div>
-      )}
-
-      {tab === "base64" && (
-        <div className="app-pane" style={{ display: "grid", gap: 8 }}>
-          <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>{text ? toBase64(text) : "Type something above."}</pre>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="shy-btn" data-size="sm" onClick={() => setText(toBase64(text))}>Encode</button>
-            <button
-              type="button"
-              className="shy-btn" data-size="sm"
-              onClick={() => {
-                const decoded = fromBase64(text);
-                setText(decoded.ok ? decoded.value : text);
-                if (!decoded.ok) setText(`${text}  ← not valid Base64`);
-              }}
-            >
-              Decode
-            </button>
-          </div>
-        </div>
-      )}
-
-      {tab === "time" && (
-        <div className="app-pane" style={{ display: "grid", gap: 8 }}>
-          <div className="app-field">
-            <label htmlFor="tool-time">Epoch seconds, epoch millis or a date</label>
-            <input id="tool-time" value={time} onChange={(event) => setTime(event.target.value)} placeholder="e.g. 1765238400" />
-          </div>
-          {clock ? (
-            <dl>
-              <div style={{ display: "contents" }}><dt>Epoch</dt><dd>{clock.epoch}</dd></div>
-              <div style={{ display: "contents" }}><dt>ISO 8601</dt><dd>{clock.iso}</dd></div>
-              <div style={{ display: "contents" }}><dt>Local</dt><dd>{clock.local}</dd></div>
-            </dl>
-          ) : (
-            <p className="app-error">That is not a date this desk can read.</p>
-          )}
-        </div>
-      )}
-
-      {tab === "ids" && (
-        <div className="app-pane" style={{ display: "grid", gap: 10 }}>
-          <div>
-            <p className="app-muted">UUID v4</p>
-            <code style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", overflowWrap: "anywhere" }}>
-              {id || "This browser has no crypto.randomUUID"}
-            </code>
-          </div>
-          <div className="app-field">
-            <label htmlFor="tool-len">Password length: {length}</label>
-            <input id="tool-len" type="range" min="8" max="64" value={length} onChange={(event) => setLength(Number(event.target.value))} />
-          </div>
-          <code style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", overflowWrap: "anywhere" }}>{passwordState.value}</code>
-          <p className="app-muted">{passwordState.bits} bits · {passwordState.strength}</p>
-          <button type="button" className="shy-btn" data-size="sm" onClick={() => setPasswordState(password(length))}>Make another</button>
-        </div>
-      )}
-
-      {tab === "contrast" && (
-        <div className="app-pane" style={{ display: "grid", gap: 10 }}>
-          <div className="app-grid-2">
-            <div className="app-field"><label htmlFor="fg">Text</label><input id="fg" value={fg} onChange={(event) => setFg(event.target.value)} /></div>
-            <div className="app-field"><label htmlFor="bg">Background</label><input id="bg" value={bg} onChange={(event) => setBg(event.target.value)} /></div>
-          </div>
-          {contrast.ok ? (
-            <>
-              <p style={{ background: bg, color: fg, padding: "10px 12px", borderRadius: 6, border: "1px solid var(--line)" }}>
-                The quick brown fox jumps over the lazy dog.
-              </p>
-              <p>
-                <b style={{ fontSize: "var(--text-xl)", fontVariantNumeric: "tabular-nums" }}>{contrast.ratio}:1</b>{" "}
-                {contrast.aa ? "passes AA for body text" : contrast.largeAA ? "passes AA for large text only" : "fails AA"}
-              </p>
-            </>
-          ) : (
-            <p className="app-error">{contrast.error}</p>
-          )}
-        </div>
-      )}
+      <div className="app-field">
+        <label htmlFor="te-path">Path</label>
+        <input id="te-path" value={path} onChange={(event) => setPath(event.target.value)} spellCheck="false" />
+      </div>
+      <div className="app-field">
+        <label htmlFor="te-body">Text</label>
+        <textarea id="te-body" style={{ minHeight: 190 }} value={text} onChange={(event) => setText(event.target.value)} spellCheck="false" />
+      </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <button type="button" className="shy-btn" data-size="sm" onClick={save}>
+          Save
+        </button>
+        <button type="button" className="shy-btn" data-size="sm" onClick={() => setText("")}>
+          Clear
+        </button>
+        <span className="app-muted">{bytes(text)} bytes · {status}</span>
+      </div>
     </div>
   );
 }
 
 /* ---------- Terminal ---------- */
-const HELP = [
-  "help — this list",
-  "ls — the apps on this desk",
-  "open <app> — open a window",
-  "theme paper|light — switch the palette",
-  "accent mint|amber|red — switch the signal colour",
-  "stats — frame rate and window count",
-  "neofetch — the engine this site ships",
-  "date, whoami, clear",
-];
-
-function Terminal({ ctx }) {
-  const [lines, setLines] = useState([{ t: "out", v: "shycodelix desk — type `help`" }]);
+export function Terminal({ ctx }) {
+  const { tree, apply, openApp, notify } = ctx;
+  const [cwd, setCwd] = useState(HOME);
+  const [lines, setLines] = useState([{ kind: "muted", text: "shycodelix desk — a real shell over this desk's files. Type `help`." }]);
   const [cmd, setCmd] = useState("");
-  const inputRef = useRef(null);
+  const [history, setHistory] = useState([]);
+  const [at, setAt] = useState(-1);
+  const input = useRef(null);
+  const list = useRef(null);
 
-  const run = (raw) => {
-    const [name, ...rest] = raw.trim().split(/\s+/);
-    const arg = rest.join(" ");
-    const out = [];
-    switch (name) {
-      case "":
-        break;
-      case "help":
-        out.push(...HELP);
-        break;
-      case "ls":
-        out.push(...ctx.apps.map((app) => `${app.id.padEnd(10)} ${app.title} — ${app.blurb}`));
-        break;
-      case "open": {
-        const app = ctx.apps.find((item) => item.id === arg || item.title.toLowerCase() === arg.toLowerCase());
-        if (!app) out.push(`no app called “${arg}”. Try ls.`);
-        else {
-          ctx.openApp(app.id);
-          out.push(`opening ${app.title}…`);
-        }
-        break;
-      }
-      case "theme":
-        if (arg === "paper" || arg === "light") {
-          ctx.set("theme", arg);
-          out.push(`theme is ${arg}`);
-        } else out.push("theme takes paper or light");
-        break;
-      case "accent":
-        if (["mint", "amber", "red"].includes(arg)) {
-          ctx.set("accent", arg);
-          out.push(`accent is ${arg}`);
-        } else out.push("accent takes mint, amber or red");
-        break;
-      case "stats":
-        out.push(`fps ${ctx.fps.toFixed(1)} · windows ${ctx.windows.length} · minimised ${ctx.windows.filter((w) => w.min).length}`);
-        break;
-      case "neofetch":
-        out.push(`shycodelix desk · ${ctx.engine.repository}@${ctx.engine.revision.slice(0, 7)}`);
-        out.push(`engine ${Math.round(ctx.engine.artifact.bytes / 1024)} kB · wasm sha ${ctx.engine.artifact.sha256.slice(0, 12)}`);
-        out.push(`assets ${ctx.assets} · windows ${ctx.windows.length}`);
-        break;
-      case "date":
-        out.push(new Date().toString());
-        break;
-      case "whoami":
-        out.push("shy — operations, production, content");
-        break;
-      case "clear":
-        setLines([]);
-        setCmd("");
-        return;
-      default:
-        out.push(`${name}: command not found. Try help.`);
-    }
-    if (out.length) setLines((prev) => [...prev, { t: "in", v: raw }, ...out.map((v) => ({ t: "out", v }))].slice(-200));
-    else setLines((prev) => [...prev, { t: "in", v: raw }].slice(-200));
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [lines]);
+
+  const emit = (entry) => setLines((prev) => [...prev, entry]);
+
+  const submit = (raw) => {
+    const line = raw.trim();
+    emit({ kind: "cmd", text: `${cwd.replace(HOME, "~")} $ ${raw}` });
     setCmd("");
+    if (!line) return;
+    setHistory((prev) => [...prev.filter((item) => item !== line), line]);
+    setAt(-1);
+    const result = apply(() => shellRun(tree, line, { cwd, user: "shy", now: Date.now() }));
+    if (result.cwd) setCwd(result.cwd);
+    const effect = result.effect;
+    if (effect?.type === "clear") {
+      setLines([]);
+      return;
+    }
+    if (result.out) emit({ kind: "out", text: result.out.replace(/\n$/, "") });
+    if (result.err) emit({ kind: "err", text: result.err.replace(/\n$/, "") });
+    if (!result.out && !result.err) emit({ kind: "muted", text: `[exit ${result.code}]` });
+    else if (result.code !== 0) emit({ kind: "muted", text: `[exit ${result.code}]` });
+    if (effect?.type === "open" || effect?.type === "edit") {
+      const target = effect.path;
+      const name = basename(target);
+      const app = effect.type === "edit" ? "textedit" : isImage(name) ? "preview" : "textedit";
+      openApp(app, { path: target });
+      notify("Terminal", `${effect.type} ${target}`);
+    }
+  };
+
+  const onKey = (event) => {
+    if (event.key === "Tab") {
+      event.preventDefault();
+      setCmd((value) => complete(tree, value, cwd));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!history.length) return;
+      const next = at === -1 ? history.length - 1 : Math.max(0, at - 1);
+      setAt(next);
+      setCmd(history[next]);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (at === -1) return;
+      const next = at + 1;
+      if (next >= history.length) {
+        setAt(-1);
+        setCmd("");
+      } else {
+        setAt(next);
+        setCmd(history[next]);
+      }
+    }
   };
 
   return (
-    <div className="app-shell" style={{ minHeight: 0 }} onClick={() => inputRef.current?.focus()}>
-      <div className="term" style={{ minHeight: 220 }}>
+    <div className="app-shell term-shell">
+      <div className="term" ref={list} onClick={() => input.current?.focus()}>
         {lines.map((line, index) => (
-          <div className="term-line" key={index}>
-            {line.t === "in" ? <span style={{ color: "var(--signal)" }}>❯ </span> : null}
-            {line.v}
+          <div key={index} className={`term-line term-${line.kind}`}>
+            {line.text}
           </div>
         ))}
         <form
           className="term-form"
           onSubmit={(event) => {
             event.preventDefault();
-            run(cmd);
+            submit(cmd);
           }}
         >
-          <span>❯</span>
+          <span aria-hidden="true">{cwd.replace(HOME, "~")} $</span>
           <input
-            ref={inputRef}
+            ref={input}
             className="term-input"
             value={cmd}
+            autoFocus
+            spellCheck="false"
+            aria-label="Terminal command"
             onChange={(event) => setCmd(event.target.value)}
-            aria-label="Command"
-            autoComplete="off"
-            spellCheck={false}
+            onKeyDown={onKey}
           />
         </form>
       </div>
@@ -457,215 +385,133 @@ function Terminal({ ctx }) {
   );
 }
 
-/* ---------- Activity ---------- */
-function Monitor({ ctx }) {
-  const [fps, setFps] = useState(0);
-  const [memory, setMemory] = useState(null);
+/* ---------- Code ---------- */
+const SAMPLE = `// This runs in a Worker, not on the desk's thread.
+const rows = [3, 1, 4, 1, 5, 9, 2, 6];
+console.log("sorted", [...rows].sort((a, b) => a - b));
+console.log("sum", rows.reduce((a, b) => a + b, 0));
+return rows.length;`;
 
-  useEffect(() => {
-    let frames = 0;
-    let last = performance.now();
-    let raf = 0;
-    const tick = (now) => {
-      frames += 1;
-      if (now - last >= 500) {
-        setFps((frames * 1000) / (now - last));
-        frames = 0;
-        last = now;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
+export function Code({ ctx }) {
+  const { tree, apply, notify } = ctx;
+  const [source, setSource] = useState(SAMPLE);
+  const [path, setPath] = useState(`${HOME}/Documents/snippet.js`);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const read = () => setMemory(performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
-    read();
-    const id = setInterval(read, 2000);
-    return () => clearInterval(id);
-  }, []);
+  const run = async () => {
+    setBusy(true);
+    setResult(null);
+    const outcome = await runInWorker(source, { timeout: RUN_TIMEOUT, createWorker: browserRunner() });
+    setResult(outcome);
+    setBusy(false);
+    notify("Code", `Run finished: ${outcome.status} in ${outcome.ms} ms.`);
+  };
 
-  useEffect(() => {
-    ctx.reportFps(fps);
-  }, [fps, ctx]);
+  const load = () => {
+    try {
+      setSource(readFile(tree, resolvePath("/", path)));
+      setResult(null);
+    } catch (error) {
+      setResult({ status: "error", output: [error.message], ms: 0 });
+    }
+  };
 
-  const live = ctx.windows.filter((win) => !win.min).length;
+  const save = () => {
+    try {
+      apply((t) => writeFile(t, resolvePath("/", path), source, Date.now()));
+      setResult({ status: "ok", output: [`Saved to ${resolvePath("/", path)}`], ms: 0 });
+    } catch (error) {
+      setResult({ status: "error", output: [error.message], ms: 0 });
+    }
+  };
 
   return (
-    <div className="app-shell">
-      <div className="app-head">
-        <h2>Activity</h2>
-        <p>measured in this tab</p>
+    <div className="app-shell code-app">
+      <div className="code-bar">
+        <input aria-label="File path for this script" value={path} onChange={(event) => setPath(event.target.value)} spellCheck="false" />
+        <button type="button" className="shy-btn" data-size="sm" onClick={run} disabled={busy}>
+          {busy ? "Running…" : "Run"}
+        </button>
+        <button type="button" className="shy-btn" data-size="sm" onClick={save}>
+          Save
+        </button>
+        <button type="button" className="shy-btn" data-size="sm" onClick={load}>
+          Load
+        </button>
       </div>
-      <div className="mon-bars">
-        <div className="mon-bar"><span>Frame rate</span><i><b style={{ width: `${Math.min(100, (fps / 60) * 100)}%` }} /></i><span>{fps.toFixed(0)} fps</span></div>
-        <div className="mon-bar"><span>Windows</span><i><b style={{ width: `${Math.min(100, live * 14)}%` }} /></i><span>{live} live</span></div>
-        <div className="mon-bar"><span>Heap</span><i><b style={{ width: `${Math.min(100, (memory || 0) / 2)}%` }} /></i><span>{memory === null ? "n/a" : `${memory} MB`}</span></div>
-      </div>
-      <div className="app-pane">
-        <dl>
-          <div style={{ display: "contents" }}><dt>Engine</dt><dd>{ctx.engine.repository}</dd></div>
-          <div style={{ display: "contents" }}><dt>Revision</dt><dd>{ctx.engine.revision.slice(0, 12)}</dd></div>
-          <div style={{ display: "contents" }}><dt>WASM</dt><dd>{ctx.engine.artifact.bytes.toLocaleString()} bytes</dd></div>
-          <div style={{ display: "contents" }}><dt>SHA-256</dt><dd>{ctx.engine.artifact.sha256.slice(0, 16)}…</dd></div>
-          <div style={{ display: "contents" }}><dt>World assets</dt><dd>{ctx.assets}</dd></div>
-          <div style={{ display: "contents" }}><dt>Uptime</dt><dd>{Math.round((Date.now() - ctx.startedAt) / 1000)} s</dd></div>
-        </dl>
-        {memory === null && <p className="app-muted" style={{ marginTop: 8 }}>This browser does not report a JS heap size. The other numbers still come from the live tab.</p>}
+      <div className="code-split">
+        <textarea aria-label="JavaScript source" value={source} spellCheck="false" onChange={(event) => setSource(event.target.value)} />
+        <div className="code-out" aria-live="polite">
+          <div className="code-out-head">
+            <span>{result ? `${result.status} · ${result.ms} ms` : "output"}</span>
+            <span>{RUN_TIMEOUT} ms limit</span>
+          </div>
+          {!result && <p className="app-muted">Press Run. The script goes to a Worker; the desk keeps its thread.</p>}
+          {result?.output.map((line, index) => (
+            <div key={index} className="term-line">
+              {line}
+            </div>
+          ))}
+          {result?.status === "timeout" && <p className="app-error">The Worker was terminated. An endless loop costs one Worker, not this page.</p>}
+        </div>
       </div>
     </div>
   );
 }
 
-/* ---------- Studio ---------- */
-/* Real captures of the running world at device pixel ratio 2, taken 8 December
-   2026 from /os/?mode=world. They are the files the build already had in
-   artifacts/, copied into public/ unchanged — not new shots, not upscales. */
-const STILLS = [
-  {
-    src: "/stills/world-spawn-dpr2.png",
-    title: "Spawn, night",
-    note: "The world at its spawn point, DPR 2, 864×2132 handles. The district, the rain and the street lights, drawn by the Avante Engine.",
-    w: 864,
-    h: 2132,
-  },
-  {
-    src: "/stills/world-hud-landscape-dpr2.png",
-    title: "HUD, landscape",
-    note: "The mobile HUD in a phone held sideways, DPR 2: drive stick, action buttons, minimap.",
-    w: 1688,
-    h: 780,
-  },
-  {
-    src: "/stills/world-hud-portrait-dpr2.png",
-    title: "HUD, portrait",
-    note: "The same HUD upright at 390×844, DPR 2, with the touch controls under the thumb.",
-    w: 390,
-    h: 844,
-  },
-  {
-    src: "/stills/world-hud-320-dpr2.png",
-    title: "HUD, 320 px",
-    note: "The narrowest phone the HUD supports, DPR 2, 320×568. Nothing overlaps at this width.",
-    w: 320,
-    h: 568,
-  },
-];
+/* ---------- Browser ---------- */
+export function Browser() {
+  const [draft, setDraft] = useState("https://example.com");
+  const [url, setUrl] = useState("");
+  const [status, setStatus] = useState("idle");
+  const frame = useRef(null);
 
-function Studio() {
-  const [pick, setPick] = useState(0);
-  const [broken, setBroken] = useState([]);
-  const still = STILLS[pick];
+  useEffect(() => {
+    if (!url) return undefined;
+    setStatus("loading");
+    const timer = setTimeout(() => setStatus((current) => (current === "loading" ? "refused" : current)), 4000);
+    return () => clearTimeout(timer);
+  }, [url]);
 
   return (
-    <div className="app-shell">
-      <div className="app-head">
-        <h2>Studio</h2>
-        <p>{STILLS.length - broken.length} of {STILLS.length} stills · captured 8 Dec 2026 at DPR 2</p>
-      </div>
-      <div className="app-thumbs">
-        {STILLS.map((item, index) => (
-          <button type="button" key={item.src} className="app-thumb" aria-current={index === pick} onClick={() => setPick(index)}>
-            {broken.includes(item.src) ? (
-              <span className="app-error" style={{ display: "block", minHeight: 60 }}>Missing: {item.src}</span>
-            ) : (
-              <img
-                src={item.src}
-                alt={item.title}
-                width={item.w}
-                height={item.h}
-                loading="lazy"
-                onError={() => setBroken((prev) => [...new Set([...prev, item.src])])}
-              />
-            )}
-            <span>{item.title}</span>
-          </button>
-        ))}
-      </div>
-      <figure className="app-pane" style={{ margin: 0, display: "grid", gap: 6 }}>
-        {broken.includes(still.src) ? (
-          <p className="app-error">The still “{still.title}” is not at {still.src}. The desk keeps the caption and explains the gap instead of showing a broken frame.</p>
-        ) : (
-          <img src={still.src} alt={still.title} width={still.w} height={still.h} style={{ width: "100%", height: "auto", borderRadius: 6 }} />
-        )}
-        <figcaption className="app-muted">{still.title} — {still.note}</figcaption>
-      </figure>
+    <div className="app-shell browser-app">
+      <form
+        className="browser-bar"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const next = draft.startsWith("http") ? draft : `https://${draft}`;
+          setUrl(next);
+        }}
+      >
+        <input aria-label="Address" value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck="false" />
+        <button type="submit" className="shy-btn" data-size="sm">
+          Go
+        </button>
+      </form>
+      {!url && <p className="app-muted">Type an address. Pages load in a sandboxed frame — many sites refuse to be framed, and this window says so instead of showing a blank box.</p>}
+      {url && (
+        <>
+          <iframe
+            ref={frame}
+            key={url}
+            title={`Browser: ${url}`}
+            src={url}
+            className="browser-frame"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+            referrerPolicy="no-referrer"
+            onLoad={() => setStatus("loaded")}
+          />
+          <p className="app-muted">
+            {status === "loaded" && `${url} answered. Some sites block framing and still count as loaded — if the frame is empty, that is why.`}
+            {status === "loading" && `Waiting for ${url}…`}
+            {status === "refused" && `${url} did not finish loading inside 4 s. It probably refuses to be framed.`}{" "}
+            <a className="term-link" href={url} target="_blank" rel="noreferrer">
+              Open in a real tab →
+            </a>
+          </p>
+        </>
+      )}
     </div>
   );
-}
-
-/* ---------- Settings ---------- */
-function Settings({ ctx }) {
-  const paper = parseColor(TOKEN_GLASS.paper);
-  const white = parseColor(TOKEN_GLASS.white);
-  const glass = composite(paper, GLASS_ALPHA, white);
-  const ink = parseColor(TOKEN_GLASS.ink);
-  const signal = parseColor(TOKEN_GLASS.signal);
-
-  return (
-    <div className="app-shell">
-      <div className="app-head">
-        <h2>Settings</h2>
-        <p>changes apply at once</p>
-      </div>
-      <div className="app-pane" style={{ display: "grid", gap: 12 }}>
-        <div className="app-field">
-          <label htmlFor="set-theme">Theme</label>
-          <select id="set-theme" value={ctx.settings.theme} onChange={(event) => ctx.set("theme", event.target.value)}>
-            <option value="paper">Paper (near black)</option>
-            <option value="light">Light (warm white)</option>
-          </select>
-        </div>
-        <div className="app-field">
-          <label htmlFor="set-accent">Accent</label>
-          <select id="set-accent" value={ctx.settings.accent} onChange={(event) => ctx.set("accent", event.target.value)}>
-            <option value="mint">Mint</option>
-            <option value="amber">Amber</option>
-            <option value="red">Red</option>
-          </select>
-        </div>
-        <div className="cc-grid">
-          <button type="button" className="cc-toggle" aria-pressed={ctx.settings.motion === "calm"} onClick={() => ctx.set("motion", ctx.settings.motion === "calm" ? "full" : "calm")}>
-            <ShyIcon name="activity" size="0.95em" /> Reduce motion
-          </button>
-          <button type="button" className="cc-toggle" aria-pressed={ctx.settings.glass === "opaque"} onClick={() => ctx.set("glass", ctx.settings.glass === "opaque" ? "liquid" : "opaque")}>
-            <ShyIcon name="sun" size="0.95em" /> Reduce transparency
-          </button>
-        </div>
-      </div>
-      <div className="app-pane">
-        <h3 style={{ fontSize: "var(--text-sm)" }}>Text over glass, measured</h3>
-        <dl>
-          <div style={{ display: "contents" }}><dt>Glass over white</dt><dd>rgb({glass.r} {glass.g} {glass.b})</dd></div>
-          <div style={{ display: "contents" }}><dt>Ink on it</dt><dd>{contrastRatio(ink, glass).toFixed(2)}:1</dd></div>
-          <div style={{ display: "contents" }}><dt>Signal on it</dt><dd>{contrastRatio(signal, glass).toFixed(2)}:1</dd></div>
-        </dl>
-        <p className="app-muted" style={{ marginTop: 6 }}>
-          The glass tint is 72% of the paper colour, so these two ratios hold even when a screenshot is behind the window.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-export function AppBody({ appId, ctx }) {
-  switch (appId) {
-    case "files":
-      return <Files />;
-    case "notes":
-      return <Notes />;
-    case "tools":
-      return <Tools />;
-    case "terminal":
-      return <Terminal ctx={ctx} />;
-    case "monitor":
-      return <Monitor ctx={ctx} />;
-    case "studio":
-      return <Studio />;
-    case "settings":
-      return <Settings ctx={ctx} />;
-    default:
-      return <p className="app-error">No app is registered for “{appId}”.</p>;
-  }
 }

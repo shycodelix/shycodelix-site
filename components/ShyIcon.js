@@ -138,6 +138,37 @@ const PATHS = {
       <path d="m16 16 4.5 4.5" />
     </>
   ),
+  code: (
+    <>
+      <path d="m8.5 8-4.5 4 4.5 4" />
+      <path d="m15.5 8 4.5 4-4.5 4" />
+      <path d="m13.2 5.5-2.4 13" />
+    </>
+  ),
+  calc: (
+    <>
+      <rect x="5" y="3.5" width="14" height="17" rx="2.5" />
+      <path d="M8.5 7.5h7" />
+      <path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="3.4" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    </>
+  ),
+  trophy: (
+    <>
+      <path d="M8 4.5h8v4a4 4 0 0 1-8 0z" />
+      <path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.2" />
+      <path d="M16 6h2.5a2.5 2.5 0 0 1-2.6 3.2" />
+      <path d="M12 12.5V16" />
+      <path d="M8.5 19.5h7" />
+      <path d="M10 16h4l.8 3.5H9.2z" />
+    </>
+  ),
 };
 
 export default function ShyIcon({ name, size = "1.1em", stroke = 1.75, className, title }) {

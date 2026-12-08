@@ -958,6 +958,508 @@
   transition: width var(--dur-base) var(--ease-out);
 }
 
+/* ---------- the safe area, in one place ---------- */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.desk-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--dock-h) + 20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 24px));
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  z-index: 9600;
+  cursor: pointer;
+}
+
+/* ---------- two more wallpapers, both token-derived ---------- */
+.desk[data-wall="dune"] .desk-wall {
+  background-image:
+    radial-gradient(70% 60% at 22% 78%, color-mix(in oklab, var(--amber-400) 44%, transparent) 0%, transparent 68%),
+    radial-gradient(90% 70% at 84% 10%, color-mix(in oklab, var(--red-400) 30%, transparent) 0%, transparent 66%),
+    radial-gradient(50% 44% at 50% 46%, color-mix(in oklab, var(--n-300) 22%, transparent) 0%, transparent 76%),
+    linear-gradient(196deg, var(--n-900) 0%, color-mix(in oklab, var(--n-800) 82%, var(--amber-700)) 60%, var(--n-950) 100%);
+}
+
+.desk[data-wall="grid"] .desk-wall {
+  background-color: var(--n-950);
+  background-image:
+    repeating-linear-gradient(90deg, color-mix(in oklab, var(--n-50) 7%, transparent) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, color-mix(in oklab, var(--n-50) 7%, transparent) 0 1px, transparent 1px 48px),
+    radial-gradient(60% 50% at 78% 22%, color-mix(in oklab, var(--mint-700) 62%, transparent) 0%, transparent 70%),
+    radial-gradient(70% 60% at 12% 92%, color-mix(in oklab, var(--n-700) 70%, transparent) 0%, transparent 74%),
+    var(--n-950);
+}
+
+/* ---------- Finder ---------- */
+.finder {
+  gap: 8px;
+}
+
+.finder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.finder-path {
+  flex: 1;
+  min-width: 120px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.finder-draft {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--text-xs);
+}
+
+.finder-draft input {
+  flex: 1;
+  min-width: 140px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--paper-sunk);
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+
+.finder-split {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+
+.finder-list {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--paper-sunk) 60%, transparent);
+}
+
+.finder-head,
+.finder-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px 128px;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 9px;
+  text-align: left;
+}
+
+.finder-head {
+  position: sticky;
+  top: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  background: var(--paper-raised);
+  border-bottom: 1px solid var(--line);
+  z-index: 1;
+}
+
+.finder-row {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  border-radius: var(--radius-xs);
+}
+
+.finder-row:hover {
+  background: color-mix(in oklab, var(--n-0) 8%, transparent);
+}
+
+.finder-row[aria-selected="true"] {
+  background: var(--signal);
+  color: var(--signal-ink);
+}
+
+.finder-row > span:not(.finder-name) {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.finder-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finder-empty {
+  padding: 12px;
+}
+
+.finder-foot {
+  margin: 0;
+  font-size: var(--text-2xs);
+}
+
+/* ---------- Terminal ---------- */
+.term-shell {
+  min-height: 0;
+  height: 100%;
+}
+
+.term-shell .term {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  cursor: text;
+}
+
+.term-cmd { color: var(--signal); }
+.term-err { color: var(--danger); }
+.term-muted { color: var(--glass-ink-dim); }
+
+.term-link {
+  color: var(--signal);
+}
+
+/* ---------- Code ---------- */
+.code-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.code-bar input {
+  flex: 1;
+  min-width: 160px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--paper-sunk);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.code-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  min-height: 220px;
+  flex: 1;
+}
+
+.code-split textarea {
+  width: 100%;
+  min-height: 200px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--paper-sunk) 86%, transparent);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  resize: none;
+  tab-size: 2;
+}
+
+.code-out {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--paper-sunk) 70%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink);
+  overflow: auto;
+}
+
+.code-out-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-faint);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* ---------- Browser ---------- */
+.browser-bar {
+  display: flex;
+  gap: 6px;
+}
+
+.browser-bar input {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--paper-sunk);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.browser-frame {
+  width: 100%;
+  flex: 1;
+  min-height: 260px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--n-0);
+}
+
+/* ---------- Preview ---------- */
+.preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.preview-bar select {
+  flex: 1;
+  min-width: 160px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--paper-sunk);
+  color: var(--ink);
+  font-size: var(--text-xs);
+}
+
+.preview-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-dim);
+}
+
+.preview-stage {
+  min-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--n-950) 70%, transparent);
+  display: grid;
+  place-items: start;
+  padding: 8px;
+}
+
+.preview-stage img {
+  display: block;
+  height: auto;
+  border-radius: var(--radius-xs);
+}
+
+/* ---------- Calculator ---------- */
+.calc-display {
+  display: block;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--paper-sunk) 84%, transparent);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calc-key {
+  padding: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--n-0) 6%, transparent);
+  color: var(--ink);
+  font: 600 var(--text-md) var(--font-ui);
+  cursor: pointer;
+}
+
+.calc-key:hover {
+  border-color: var(--signal);
+}
+
+.calc-key[data-op="true"] {
+  background: color-mix(in oklab, var(--signal) 26%, transparent);
+  color: var(--ink);
+}
+
+/* ---------- Aim ---------- */
+.aim-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.aim-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  aspect-ratio: 4 / 3;
+  user-select: none;
+}
+
+.aim-cell {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--paper-sunk) 70%, transparent);
+  cursor: crosshair;
+}
+
+.aim-cell[data-lit="true"] {
+  background: var(--signal);
+  border-color: var(--mint-200);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--signal) 40%, transparent);
+}
+
+/* ---------- Launchpad ---------- */
+.launch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.launch-item {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--n-0) 6%, transparent);
+  color: var(--ink);
+  font: 500 var(--text-xs) var(--font-ui);
+  cursor: pointer;
+}
+
+.launch-item:hover {
+  border-color: var(--signal);
+}
+
+/* ---------- notification centre ---------- */
+.nc {
+  position: absolute;
+  top: calc(var(--menubar-h) + 6px);
+  right: 8px;
+  z-index: 9025;
+  width: min(330px, calc(100vw - 16px));
+  max-height: 60vh;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--glass-popover);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+  color: var(--ink);
+}
+
+.nc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.nc-list li {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--n-0) 5%, transparent);
+  font-size: var(--text-xs);
+}
+
+.nc-list li b {
+  font-size: var(--text-sm);
+}
+
+.nc-list li time {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+
+.nc-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--signal);
+  color: var(--signal-ink);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
 /* ---------- the narrow desk: 390 px ---------- */
 @media (max-width: 640px) {
   .desk {
@@ -1029,5 +1531,64 @@
 
   .spot-backdrop {
     padding-top: 10vh;
+  }
+}
+
+/* ---------- the narrow desk, second pass: dock, split panes, safe area ---------- */
+@media (max-width: 640px) {
+  .mb-fps {
+    display: none;
+  }
+
+  /* The dock never sits under the home indicator. */
+  .dock-wrap {
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 8px);
+  }
+
+  .dock {
+    gap: 3px;
+    padding: 4px 5px;
+  }
+
+  .dock-item {
+    width: 36px;
+    height: 36px;
+  }
+
+  .dock > .dock-item[aria-label="Move all windows aside"],
+  .dock-sep {
+    display: none;
+  }
+
+  .finder-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .finder-head,
+  .finder-row {
+    grid-template-columns: minmax(0, 1fr) 62px;
+    gap: 6px;
+  }
+
+  .finder-head > span:nth-child(3),
+  .finder-row > span:nth-child(3) {
+    display: none;
+  }
+
+  .finder-actions {
+    gap: 3px;
+  }
+
+  .code-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .win-body {
+    padding: 8px;
+  }
+
+  .app-thumb img {
+    height: 96px;
   }
 }

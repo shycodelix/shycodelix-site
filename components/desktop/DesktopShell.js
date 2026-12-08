@@ -1,17 +1,23 @@
 "use client";
-/* The desk: menu bar, windows, dock, spotlight. State lives in
-   lib/desktop/windows.js; this file is the pointer, the keyboard and the paint. */
+/* The desk: menu bar, windows, dock, spotlight, notifications.
+
+   State lives in lib/desktop/windows.js (the window manager), lib/desktop/vfs.js
+   (the filesystem) and lib/desktop/layout.js (where a window may sit). This file
+   is the pointer, the keyboard and the paint. It holds no files of its own: the
+   tree it passes to every app is the one IndexedDB gave it. */
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
-import { APPS, MENU_BAR, appById } from "../../lib/desktop/apps.js";
-import { SHORTCUTS, createState, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
+import { APPS, DOCK_APPS, MENU_BAR, appById } from "../../lib/desktop/apps.js";
+import { SHORTCUTS, createState, reclampWindows, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
 import { searchApps } from "../../lib/desktop/search.js";
-import { AppBody } from "./Apps";
-import engineLock from "../../engine.lock.json";
+import { seedTree, search } from "../../lib/desktop/vfs.js";
+import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js";
+import { CHROME, clampWindow, spotFor, workArea } from "../../lib/desktop/layout.js";
+import AppBody from "./AppBody";
 
-const SETTINGS_KEY = "shy.desk.settings.v1";
-const DEFAULT_SETTINGS = { theme: "paper", accent: "mint", motion: "full", glass: "liquid" };
+const SETTINGS_KEY = "shy.desk.settings.v2";
+const DEFAULT_SETTINGS = { theme: "paper", accent: "mint", motion: "full", glass: "liquid", wall: "field" };
 
 function useClock() {
   const [now, setNow] = useState(null);
@@ -23,23 +29,36 @@ function useClock() {
   return now;
 }
 
-/* ---------- a window ---------- */
-function WindowFrame({ win, focused, layer, dispatch, children }) {
+/* The safe areas, read from the CSS the desk sets from env(safe-area-inset-*). */
+function useInsets() {
+  const [insets, setInsets] = useState({ top: 0, bottom: 0 });
+  useEffect(() => {
+    const read = () => {
+      const style = getComputedStyle(document.documentElement);
+      setInsets({
+        top: parseFloat(style.getPropertyValue("--safe-top")) || 0,
+        bottom: parseFloat(style.getPropertyValue("--safe-bottom")) || 0,
+      });
+    };
+    read();
+    window.addEventListener("resize", read);
+    window.addEventListener("orientationchange", read);
+    return () => {
+      window.removeEventListener("resize", read);
+      window.removeEventListener("orientationchange", read);
+    };
+  }, []);
+  return insets;
+}
+
+/* ---------- one window ---------- */
+function WindowFrame({ win, area, focused, dispatch, children }) {
   const drag = useRef(null);
 
   const startDrag = (event) => {
     if (event.button !== 0) return;
     dispatch({ type: "focus", id: win.id });
-    const bounds = layer.current?.getBoundingClientRect();
-    drag.current = {
-      mode: "move",
-      startX: event.clientX,
-      startY: event.clientY,
-      x: win.x,
-      y: win.y,
-      maxX: (bounds?.width || 1200) - 120,
-      maxY: (bounds?.height || 700) - 60,
-    };
+    drag.current = { mode: "move", startX: event.clientX, startY: event.clientY, rect: { x: win.x, y: win.y, w: win.w, h: win.h } };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
@@ -47,31 +66,34 @@ function WindowFrame({ win, focused, layer, dispatch, children }) {
     if (event.button !== 0) return;
     event.stopPropagation();
     dispatch({ type: "focus", id: win.id });
-    drag.current = { mode: "resize", edge, startX: event.clientX, startY: event.clientY, x: win.x, y: win.y, w: win.w, h: win.h };
+    drag.current = { mode: "resize", edge, startX: event.clientX, startY: event.clientY, rect: { x: win.x, y: win.y, w: win.w, h: win.h } };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
   const onMove = (event) => {
     const state = drag.current;
-    if (!state) return;
+    if (!state || !area) return;
     const dx = event.clientX - state.startX;
     const dy = event.clientY - state.startY;
     if (state.mode === "move") {
-      dispatch({
-        type: "move",
-        id: win.id,
-        x: Math.max(-win.w + 120, Math.min(state.maxX, state.x + dx)),
-        y: Math.max(0, Math.min(state.maxY, state.y + dy)),
-      });
+      const next = clampWindow({ ...state.rect, x: state.rect.x + dx, y: state.rect.y + dy }, area);
+      dispatch({ type: "move", id: win.id, x: next.x, y: next.y });
       return;
     }
-    const { edge } = state;
-    let { x, y, w, h } = state;
-    if (edge.includes("e")) w = state.w + dx;
-    if (edge.includes("s")) h = state.h + dy;
-    if (edge.includes("w")) { w = state.w - dx; x = state.x + dx; }
-    if (edge.includes("n")) { h = state.h - dy; y = state.y + dy; }
-    dispatch({ type: "resize", id: win.id, w, h, x, y });
+    const { edge, rect } = state;
+    let { x, y, w, h } = rect;
+    if (edge.includes("e")) w = rect.w + dx;
+    if (edge.includes("s")) h = rect.h + dy;
+    if (edge.includes("w")) {
+      w = rect.w - dx;
+      x = rect.x + dx;
+    }
+    if (edge.includes("n")) {
+      h = rect.h - dy;
+      y = rect.y + dy;
+    }
+    const next = clampWindow({ x, y, w, h }, area);
+    dispatch({ type: "resize", id: win.id, w: next.w, h: next.h, x: next.x, y: next.y });
   };
 
   const endDrag = () => {
@@ -79,6 +101,7 @@ function WindowFrame({ win, focused, layer, dispatch, children }) {
   };
 
   const app = appById(win.appId);
+  const zoom = () => dispatch({ type: "zoom", id: win.id, bounds: area });
 
   return (
     <section
@@ -92,21 +115,11 @@ function WindowFrame({ win, focused, layer, dispatch, children }) {
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      <header
-        className="win-bar"
-        onPointerDown={startDrag}
-        onDoubleClick={() => {
-          const rect = layer.current?.getBoundingClientRect();
-          dispatch({ type: "zoom", id: win.id, bounds: rect ? { x: 8, y: 8, w: rect.width - 16, h: rect.height - 16 } : undefined });
-        }}
-      >
+      <header className="win-bar" onPointerDown={startDrag} onDoubleClick={zoom}>
         <div className="win-lights">
           <button type="button" className="win-light" data-kind="close" aria-label={`Close ${win.title}`} onClick={() => dispatch({ type: "close", id: win.id })} />
           <button type="button" className="win-light" data-kind="min" aria-label={`Minimise ${win.title}`} onClick={() => dispatch({ type: "minimise", id: win.id })} />
-          <button type="button" className="win-light" data-kind="zoom" aria-label={`Zoom ${win.title}`} onClick={() => {
-            const rect = layer.current?.getBoundingClientRect();
-            dispatch({ type: "zoom", id: win.id, bounds: rect ? { x: 8, y: 8, w: rect.width - 16, h: rect.height - 16 } : undefined });
-          }} />
+          <button type="button" className="win-light" data-kind="zoom" aria-label={`Zoom ${win.title}`} onClick={zoom} />
         </div>
         <span className="win-title">{win.title}</span>
         <ShyIcon name={app?.icon || "cube"} size="0.9em" title={app?.title} />
@@ -125,6 +138,8 @@ export default function DesktopShell() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [openMenu, setOpenMenu] = useState(null);
   const [controlCentre, setControlCentre] = useState(false);
+  const [noticeCentre, setNoticeCentre] = useState(false);
+  const [notifications, setNotifications] = useState([]);
   const [spotlight, setSpotlight] = useState(false);
   const [query, setQuery] = useState("");
   const [activeRow, setActiveRow] = useState(0);
@@ -133,17 +148,99 @@ export default function DesktopShell() {
   const [fps, setFps] = useState(0);
   const [bouncing, setBouncing] = useState(null);
   const [notice, setNotice] = useState("");
+  const [tree, setTree] = useState(null);
+  const [storeMode, setStoreMode] = useState("idb");
+  const [quotaInfo, setQuotaInfo] = useState(null);
+  const [area, setArea] = useState(null);
+  const treeRef = useRef(null);
+  const saveTimer = useRef(null);
   const layer = useRef(null);
-  const startedAt = useRef(Date.now());
   const clock = useClock();
+  const insets = useInsets();
 
-  /* settings: read once, write on change, apply to the desk element */
+  /* ---------- storage ---------- */
+  useEffect(() => {
+    let alive = true;
+    loadTree()
+      .then((saved) => {
+        if (!alive) return;
+        const next = saved || seedTree(Date.now());
+        treeRef.current = next;
+        setTree(next);
+        setStoreMode(storageMode());
+        quota().then((value) => alive && setQuotaInfo(value));
+      })
+      .catch(() => {
+        if (!alive) return;
+        const next = seedTree(Date.now());
+        treeRef.current = next;
+        setTree(next);
+        setStoreMode("memory");
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  /* Every mutation runs against the one tree, then saves. `fn` may mutate in
+     place and may return a value for the caller (the Terminal does). */
+  const apply = useCallback((fn) => {
+    if (!treeRef.current) return { out: "", err: "The filesystem is still loading.\n", code: 1, cwd: "/home/shy" };
+    const result = fn(treeRef.current);
+    setTree({ ...treeRef.current });
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      saveTree(treeRef.current).then((outcome) => {
+        setStoreMode(outcome.mode);
+        if (!outcome.ok) setNotice("Storage is refusing writes. Files live in this window only.");
+      });
+    }, 180);
+    return result;
+  }, []);
+
+  const resetFiles = useCallback(() => {
+    const fresh = seedTree(Date.now());
+    treeRef.current = fresh;
+    setTree({ ...fresh });
+    saveTree(fresh).then((outcome) => setStoreMode(outcome.mode));
+    setNotice("Files reset to their first state.");
+  }, []);
+
+  /* ---------- geometry ---------- */
+  useEffect(() => {
+    const measure = () => {
+      const next = workArea({
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        menubar: window.innerWidth <= 640 ? 28 : CHROME.menubar,
+        dock: window.innerWidth <= 640 ? 62 : CHROME.dock,
+        safeTop: insets.top,
+        safeBottom: insets.bottom,
+      });
+      setArea(next);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+    };
+  }, [insets]);
+
+  /* A resize never leaves a window under the dock or off the edge. */
+  useEffect(() => {
+    if (!area) return;
+    dispatch({ type: "reclamp", area });
+  }, [area]);
+
+  /* ---------- settings ---------- */
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(SETTINGS_KEY);
+      const raw = localStorage.getItem(SETTINGS_KEY) || localStorage.getItem("shy.desk.settings.v1");
       if (raw) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) });
     } catch {
-      /* storage blocked: the defaults stand */
+      /* the defaults stand */
     }
   }, []);
 
@@ -151,35 +248,56 @@ export default function DesktopShell() {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     } catch {
-      /* nothing to do: settings are session-only then */
+      /* session-only then */
     }
   }, [settings]);
 
   const set = useCallback((key, value) => setSettings((prev) => ({ ...prev, [key]: value })), []);
 
+  const notify = useCallback((title, body) => {
+    setNotifications((prev) => [{ id: `${Date.now()}-${prev.length}`, title, body, at: Date.now() }, ...prev].slice(0, 20));
+  }, []);
+
   const openApp = useCallback(
-    (id) => {
+    (id, options = {}) => {
       const app = appById(id);
       if (!app) {
         setNotice(`No app called “${id}”.`);
         return;
       }
-      dispatch({ type: "open", app });
+      const here = workArea({
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        menubar: window.innerWidth <= 640 ? 28 : CHROME.menubar,
+        dock: window.innerWidth <= 640 ? 62 : CHROME.dock,
+        safeTop: insets.top,
+        safeBottom: insets.bottom,
+      });
+      const spot = spotFor(here, state.seq);
+      dispatch({
+        type: "open",
+        options: { ...spot, w: Math.min(app.w, here.w), h: Math.min(app.h, here.h), path: options.path, title: options.title || app.title },
+        app,
+      });
       setBouncing(id);
       setTimeout(() => setBouncing(null), 700);
       setSpotlight(false);
       setQuery("");
     },
-    [],
+    // The spot uses the current sequence number; state.seq changes on every open.
+    [insets, state.seq],
   );
 
   /* first paint: one window, and ?app= can name another */
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("app");
-    openApp(wanted && appById(wanted) ? wanted : "files");
-  }, [openApp]);
+    openApp(wanted && appById(wanted) ? wanted : "finder");
+  }, []);
 
-  /* keys */
+  /* ---------- keys ---------- */
+  const areaRef = useRef(null);
+  areaRef.current = area;
+
   useEffect(() => {
     const onKey = (event) => {
       if (SHORTCUTS.spotlight(event)) {
@@ -193,6 +311,7 @@ export default function DesktopShell() {
         if (spotlight) return setSpotlight(false);
         if (openMenu) return setOpenMenu(null);
         if (controlCentre) return setControlCentre(false);
+        if (noticeCentre) return setNoticeCentre(false);
         const top = topWindow(state);
         if (top) dispatch({ type: "close", id: top.id });
         return;
@@ -213,31 +332,76 @@ export default function DesktopShell() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state, spotlight, openMenu, controlCentre]);
+  }, [state, spotlight, openMenu, controlCentre, noticeCentre]);
 
   /* outside click closes the menus */
   useEffect(() => {
     const onDown = (event) => {
       if (!event.target.closest?.(".mb")) setOpenMenu(null);
       if (!event.target.closest?.(".cc") && !event.target.closest?.(".mb-status")) setControlCentre(false);
+      if (!event.target.closest?.(".nc")) setNoticeCentre(false);
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
   }, []);
 
-  const results = useMemo(() => searchApps(query), [query]);
+  /* frame rate, for the menu bar */
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let frames = 0;
+    let total = 0;
+    const tick = (now) => {
+      const delta = now - last;
+      last = now;
+      if (delta < 500) {
+        frames += 1;
+        total += delta;
+      }
+      if (frames >= 30) {
+        setFps(1000 / (total / frames));
+        frames = 0;
+        total = 0;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const appHits = useMemo(() => searchApps(query), [query]);
+  const fileHits = useMemo(() => {
+    if (!tree || query.trim().length < 2) return [];
+    return search(tree, query).slice(0, 5);
+  }, [tree, query]);
+
+  const results = useMemo(
+    () => [
+      ...appHits.map((hit) => ({ ...hit, kind: hit.kind || "app" })),
+      ...fileHits.map((row) => ({
+        id: `file:${row.path}`,
+        title: row.path.split("/").pop(),
+        blurb: row.path,
+        path: row.path,
+        kind: "file",
+        appId: /\.(png|jpe?g|gif|webp|svg)$/i.test(row.path) ? "preview" : "textedit",
+      })),
+    ],
+    [appHits, fileHits],
+  );
+
   const runningIds = useMemo(() => new Set(state.windows.map((win) => win.appId)), [state.windows]);
   const focused = topWindow(state);
-  const assets = 38;
 
   const runMenuAction = (action) => {
     setOpenMenu(null);
     if (action.startsWith("open:")) return openApp(action.slice(5));
+    if (action.startsWith("focus:")) return dispatch({ type: "focus", id: action.slice(6) });
     if (action.startsWith("link:")) {
       window.location.href = action.slice(5);
       return;
     }
-    if (action === "about") return setNotice("shycodelix desk — a macOS-shaped desktop drawn with the site's own tokens.");
+    if (action === "about") return setNotice("shycodelix desk — a macOS-shaped desk whose files live in your browser's IndexedDB.");
     if (action === "spotlight") return setSpotlight(true);
     if (action === "minimiseAll") return dispatch({ type: "minimiseAll" });
     if (action === "closeTop" && focused) return dispatch({ type: "close", id: focused.id });
@@ -249,14 +413,21 @@ export default function DesktopShell() {
     apps: APPS,
     openApp,
     windows: state.windows,
+    focusedTitle: focused?.title || "",
     settings,
     set,
     fps,
     reportFps: setFps,
-    engine: engineLock,
-    assets,
-    startedAt: startedAt.current,
+    tree,
+    apply,
+    mode: storeMode,
+    quota: quotaInfo,
+    notify,
+    resetFiles,
+    area,
   };
+
+  const unread = notifications.length;
 
   return (
     <main
@@ -268,6 +439,7 @@ export default function DesktopShell() {
       data-accent={settings.accent}
       data-motion={settings.motion}
       data-glass={settings.glass}
+      data-wall={settings.wall}
       data-shell="glass"
     >
       <div
@@ -282,45 +454,65 @@ export default function DesktopShell() {
         {/* Brand glyph only. The app menu beside it is the one place the name is
             printed, so the bar never reads the same word twice. */}
         <span className="mb-mark" aria-hidden="true"><ShyIcon name="spark" size="0.95em" /></span>
-        {MENU_BAR.map((menu) => (
-          <div className="mb-menu" key={menu.label}>
-            <button
-              type="button"
-              className="mb-trigger"
-              aria-haspopup="menu"
-              aria-expanded={openMenu === menu.label}
-              onClick={() => setOpenMenu(openMenu === menu.label ? null : menu.label)}
-              onPointerEnter={() => openMenu && setOpenMenu(menu.label)}
-            >
-              {menu.label}
-            </button>
-            {openMenu === menu.label && (
-              <div className="mb-pop" role="menu" aria-label={menu.label}>
-                {menu.items.map((item, index) =>
-                  item.separator ? (
-                    <div className="mb-sep" key={`sep-${index}`} />
-                  ) : (
-                    <button type="button" role="menuitem" className="mb-item" key={item.label} onClick={() => runMenuAction(item.action)}>
-                      <span>{item.label}</span>
-                      {item.key ? <kbd>{item.key}</kbd> : null}
-                    </button>
-                  ),
-                )}
-              </div>
-            )}
-          </div>
-        ))}
+        {MENU_BAR.map((menu) => {
+          const items = menu.dynamic
+            ? [...menu.items, { separator: true }, ...state.windows.map((win) => ({ label: win.title, action: `focus:${win.id}` }))]
+            : menu.items;
+          return (
+            <div className="mb-menu" key={menu.label}>
+              <button
+                type="button"
+                className="mb-trigger"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === menu.label}
+                onClick={() => setOpenMenu(openMenu === menu.label ? null : menu.label)}
+                onPointerEnter={() => openMenu && setOpenMenu(menu.label)}
+              >
+                {menu.label}
+              </button>
+              {openMenu === menu.label && (
+                <div className="mb-pop" role="menu" aria-label={menu.label}>
+                  {items.map((item, index) =>
+                    item.separator ? (
+                      <div className="mb-sep" key={`sep-${index}`} />
+                    ) : (
+                      <button type="button" role="menuitem" className="mb-item" key={`${item.label}-${index}`} onClick={() => runMenuAction(item.action)}>
+                        <span>{item.label}</span>
+                        {item.key ? <kbd>{item.key}</kbd> : null}
+                      </button>
+                    ),
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
         <div className="mb-right">
-          <span className="mb-status" style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-2xs)" }}>{fps.toFixed(0)} fps</span>
+          <span className="mb-status mb-fps" aria-label="Frame rate">
+            {fps.toFixed(0)} fps
+          </span>
           <button type="button" className="mb-status" aria-label="Spotlight" onClick={() => setSpotlight(true)}>
             <ShyIcon name="search" size="0.95em" />
+          </button>
+          <button
+            type="button"
+            className="mb-status nc-trigger"
+            aria-expanded={noticeCentre}
+            aria-label={`Notifications${unread ? ` (${unread})` : ""}`}
+            onClick={() => {
+              setNoticeCentre((value) => !value);
+              setControlCentre(false);
+            }}
+          >
+            <ShyIcon name="spark" size="0.95em" />
+            {unread ? <span className="nc-count">{unread}</span> : null}
           </button>
           <button type="button" className="mb-status" aria-expanded={controlCentre} aria-label="Control centre" onClick={() => setControlCentre((value) => !value)}>
             <ShyIcon name="wifi" size="0.95em" />
             <ShyIcon name="battery" size="1.05em" />
             <ShyIcon name="volume" size="0.95em" />
           </button>
-          <span className="mb-status" aria-label="Clock">
+          <span className="mb-status mb-clock" aria-label="Clock">
             {clock ? clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}
           </span>
         </div>
@@ -349,51 +541,80 @@ export default function DesktopShell() {
         </div>
       )}
 
+      {noticeCentre && (
+        <div className="nc" role="dialog" aria-label="Notification centre">
+          <div className="cc-head">
+            <b>Notifications</b>
+            <button type="button" className="shy-btn" data-size="sm" onClick={() => setNotifications([])}>
+              Clear
+            </button>
+          </div>
+          {!notifications.length && <p className="app-muted">Nothing yet. Saving a file, running code or emptying the trash lands here.</p>}
+          <ul className="nc-list">
+            {notifications.map((item) => (
+              <li key={item.id}>
+                <b>{item.title}</b>
+                <span>{item.body}</span>
+                <time>{new Date(item.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* windows */}
       <div className="win-layer" ref={layer}>
         {state.windows
           .filter((win) => !win.min)
           .map((win) => (
-            <WindowFrame key={win.id} win={win} focused={focused?.id === win.id} layer={layer} dispatch={dispatch}>
-              <AppBody appId={win.appId} ctx={ctx} />
+            <WindowFrame key={win.id} win={win} area={area} focused={focused?.id === win.id} dispatch={dispatch}>
+              <AppBody appId={win.appId} ctx={ctx} win={win} />
             </WindowFrame>
           ))}
       </div>
 
       {/* dock */}
       <div className="dock-wrap">
-        <div className="dock" role="toolbar" aria-label="Dock" onPointerMove={(event) => {
-          const items = event.currentTarget.querySelectorAll(".dock-item");
-          items.forEach((item) => {
-            const rect = item.getBoundingClientRect();
-            const distance = Math.abs(event.clientX - (rect.left + rect.width / 2));
-            const scale = distance > 90 ? 1 : 1 + 0.38 * (1 - distance / 90);
-            item.style.setProperty("--mag", scale.toFixed(3));
-            item.style.transform = `scale(${scale.toFixed(3)}) translateY(${(-14 * (scale - 1)).toFixed(2)}px)`;
-          });
-        }} onPointerLeave={(event) => {
-          event.currentTarget.querySelectorAll(".dock-item").forEach((item) => {
-            item.style.transform = "";
-            item.style.removeProperty("--mag");
-          });
-        }}>
-          {APPS.map((app) => (
-            <button
-              key={app.id}
-              type="button"
-              className="dock-item"
-              data-running={runningIds.has(app.id)}
-              data-bounce={bouncing === app.id}
-              aria-label={`Open ${app.title}`}
-              onClick={() => openApp(app.id)}
-            >
-              <ShyIcon name={app.icon} size="1.35em" />
-              <span className="dock-tip">{app.title}</span>
-            </button>
-          ))}
+        <div
+          className="dock"
+          role="toolbar"
+          aria-label="Dock"
+          onPointerMove={(event) => {
+            event.currentTarget.querySelectorAll(".dock-item").forEach((item) => {
+              const rect = item.getBoundingClientRect();
+              const distance = Math.abs(event.clientX - (rect.left + rect.width / 2));
+              const scale = distance > 90 ? 1 : 1 + 0.38 * (1 - distance / 90);
+              item.style.setProperty("--mag", scale.toFixed(3));
+              item.style.transform = `scale(${scale.toFixed(3)}) translateY(${(-14 * (scale - 1)).toFixed(2)}px)`;
+            });
+          }}
+          onPointerLeave={(event) => {
+            event.currentTarget.querySelectorAll(".dock-item").forEach((item) => {
+              item.style.transform = "";
+              item.style.removeProperty("--mag");
+            });
+          }}
+        >
+          {DOCK_APPS.map((id) => {
+            const app = appById(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                className="dock-item"
+                data-running={runningIds.has(id)}
+                data-bounce={bouncing === id}
+                aria-label={`Open ${app.title}`}
+                onClick={() => openApp(id)}
+              >
+                <ShyIcon name={app.icon} size="1.35em" />
+                <span className="dock-tip">{app.title}</span>
+              </button>
+            );
+          })}
           <span className="dock-sep" aria-hidden="true" />
           <button type="button" className="dock-item" aria-label="Move all windows aside" onClick={() => dispatch({ type: "minimiseAll" })}>
-            <ShyIcon name="trash" size="1.35em" />
+            <ShyIcon name="play" size="1.35em" />
             <span className="dock-tip">Show desktop</span>
           </button>
         </div>
@@ -407,7 +628,7 @@ export default function DesktopShell() {
               className="spot-field"
               autoFocus
               value={query}
-              placeholder="Search apps and settings"
+              placeholder="Search apps, settings and files"
               aria-label="Spotlight search"
               onChange={(event) => {
                 setQuery(event.target.value);
@@ -423,15 +644,14 @@ export default function DesktopShell() {
                 } else if (event.key === "Enter") {
                   event.preventDefault();
                   const hit = results[activeRow];
-                  if (hit) {
-                    openApp(hit.appId);
-                    if (hit.kind === "setting") setNotice(`${hit.title} is in Settings.`);
-                  }
+                  if (!hit) return;
+                  openApp(hit.appId, hit.kind === "file" ? { path: hit.path, title: hit.title } : {});
+                  if (hit.kind === "setting") setNotice(`${hit.title} is in Settings.`);
                 }
               }}
             />
             {results.length === 0 ? (
-              <p className="spot-empty">Nothing matches “{query}”. Try an app name: Files, Notes, Tools, Terminal, Activity, Studio, Settings.</p>
+              <p className="spot-empty">Nothing matches “{query}”. Try an app name or a file: Finder, Terminal, Code, notes.txt.</p>
             ) : (
               <ul className="spot-list" role="listbox" aria-label="Results">
                 {results.map((hit, index) => (
@@ -444,7 +664,7 @@ export default function DesktopShell() {
                       data-active={index === activeRow}
                       onPointerEnter={() => setActiveRow(index)}
                       onClick={() => {
-                        openApp(hit.appId);
+                        openApp(hit.appId, hit.kind === "file" ? { path: hit.path, title: hit.title } : {});
                         if (hit.kind === "setting") setNotice(`${hit.title} is in Settings.`);
                       }}
                     >
@@ -453,7 +673,7 @@ export default function DesktopShell() {
                         <b>{hit.title}</b>
                         <small>{hit.blurb}</small>
                       </span>
-                      <small className="spot-kind">{hit.kind === "app" ? "App" : "Setting"}</small>
+                      <small className="spot-kind">{hit.kind === "app" ? "App" : hit.kind === "file" ? "File" : "Setting"}</small>
                     </button>
                   </li>
                 ))}
@@ -464,7 +684,7 @@ export default function DesktopShell() {
       )}
 
       {notice && (
-        <p role="status" style={{ position: "absolute", left: "50%", bottom: "calc(var(--dock-h) + 16px)", transform: "translateX(-50%)", padding: "6px 12px", borderRadius: 999, background: "var(--paper-raised)", border: "1px solid var(--line)", color: "var(--ink)", fontSize: "var(--text-xs)", zIndex: 9600 }} onClick={() => setNotice("")}>
+        <p role="status" className="desk-toast" onClick={() => setNotice("")}>
           {notice}
         </p>
       )}
