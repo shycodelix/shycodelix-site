@@ -2332,6 +2332,60 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
   observer?.observe(canvas);
 
+  /* ---------- the spawn probe ----------
+     The spawn frame is measured, not eyeballed: rays through a pixel grid from the
+     live camera, against the whole scene, reporting what they hit. A dark mass in
+     the middle of the room is then a mesh with a name instead of a suspicion. */
+  function probe({ cols = 5, rows = 5, region = "centre" } = {}) {
+    const raycaster = new THREE.Raycaster();
+    raycaster.far = 80;
+    const centre = region === "lowLeft" ? [-0.72, -0.6] : [0, 0];
+    const span = region === "lowLeft" ? [0.26, 0.3] : [0.22, 0.22];
+    const round = (value) => Number(value.toFixed(2));
+    const out = [];
+    for (let i = 0; i < cols; i += 1) {
+      for (let j = 0; j < rows; j += 1) {
+        const nx = cols === 1 ? centre[0] : centre[0] + (i / (cols - 1) - 0.5) * 2 * span[0];
+        const ny = rows === 1 ? centre[1] : centre[1] + (j / (rows - 1) - 0.5) * 2 * span[1];
+        raycaster.setFromCamera({ x: nx, y: ny }, camera);
+        const first = raycaster.intersectObject(scene, true).filter((hit) => hit.object?.visible !== false)[0];
+        const ndc = [round(nx), round(ny)];
+        if (!first) { out.push({ ndc, hit: null }); continue; }
+        const chain = [];
+        let node = first.object;
+        while (node && chain.length < 6) { chain.push(node.name || node.type); node = node.parent; }
+        const box = new THREE.Box3().setFromObject(first.object);
+        out.push({
+          ndc,
+          name: first.object.name || first.object.type,
+          chain: chain.join(" < "),
+          geometry: first.object.geometry?.type || null,
+          distance: round(first.distance),
+          box: { min: box.min.toArray().map(round), max: box.max.toArray().map(round) },
+        });
+      }
+    }
+    return out;
+  }
+
+  /** The two numbers the spawn regression gate reads. */
+  function spawnReport() {
+    const centre = probe({ cols: 5, rows: 5 });
+    const low = probe({ cols: 5, rows: 5, region: "lowLeft" });
+    const hits = [...centre, ...low].filter((entry) => typeof entry.distance === "number");
+    const nearest = hits.length ? Math.min(...hits.map((entry) => entry.distance)) : null;
+    const nearestHit = hits.find((entry) => entry.distance === nearest) || null;
+    const blocked = low.filter((entry) => typeof entry.distance === "number" && entry.distance < 2).length;
+    return {
+      camera: [camera.position.x, camera.position.y, camera.position.z].map((v) => Number(v.toFixed(2))),
+      nearest: nearest === null ? null : nearest,
+      nearestName: nearestHit?.name || null,
+      nearestChain: nearestHit?.chain || null,
+      lowLeftCoverage: Number((blocked / low.length).toFixed(2)),
+      centreNearest: Number(centre.filter((e) => typeof e.distance === "number").reduce((min, e) => Math.min(min, e.distance), Infinity).toFixed(2)),
+    };
+  }
+
   return {
     backend: "webgl",
     render,
@@ -2377,68 +2431,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       const layers = districtLife
         ? districtLife.children.map((layer) => ({ kind: layer.userData.kind, count: layer.userData.count || 0 }))
         : [];
-      /* ---------- the spawn probe ----------
-     The spawn frame is measured, not eyeballed: rays through a pixel grid from the
-     live camera, against the whole scene, reporting what they hit. A dark mass in
-     the middle of the room is then a mesh with a name instead of a suspicion. */
-  function probe({ cols = 5, rows = 5, region = "centre" } = {}) {
-    const raycaster = new THREE.Raycaster();
-    raycaster.far = 80;
-    const centre = region === "lowLeft" ? [-0.72, -0.6] : [0, 0];
-    const span = region === "lowLeft" ? [0.26, 0.3] : [0.22, 0.22];
-    const out = [];
-    const round = (value) => Number(value.toFixed(2));
-    for (let i = 0; i < cols; i += 1) {
-      for (let j = 0; j < rows; j += 1) {
-        const nx = centre[0] + (cols === 1 ? 0 : (i / (cols - 1) - 0.5) * 2 * span[0]);
-        const ny = centre[1] + (rows === 1 ? 0 : (j / (rows - 1) - 0.5) * 2 * span[1]);
-        raycaster.setFromCamera({ x: nx, y: ny }, camera);
-        const found = raycaster.intersectObject(scene, true).filter((hit) => hit.object?.visible !== false);
-        const first = found[0];
-        const ndc = [round(nx), round(ny)];
-        if (!first) {
-          out.push({ ndc, hit: null });
-          continue;
-        }
-        const chain = [];
-        let node = first.object;
-        while (node && chain.length < 6) {
-          chain.push(node.name || node.type);
-          node = node.parent;
-        }
-        const box = new THREE.Box3().setFromObject(first.object);
-        out.push({
-          ndc,
-          name: first.object.name || first.object.type,
-          chain: chain.join(" < "),
-          geometry: first.object.geometry?.type || null,
-          distance: round(first.distance),
-          box: { min: box.min.toArray().map(round), max: box.max.toArray().map(round) },
-        });
-      }
-    }
-    return out;
-  }
-
-  /** The two numbers the spawn regression gate reads. */
-  function spawnReport() {
-    const centre = probe({ cols: 5, rows: 5 });
-    const low = probe({ cols: 5, rows: 5, region: "lowLeft" });
-    const hits = [...centre, ...low].filter((entry) => typeof entry.distance === "number");
-    const nearest = hits.length ? Math.min(...hits.map((entry) => entry.distance)) : null;
-    const nearestHit = hits.find((entry) => entry.distance === nearest) || null;
-    const covered = low.filter((entry) => typeof entry.distance === "number" && entry.distance < 2).length;
-    return {
-      camera: [round(camera.position.x), round(camera.position.y), round(camera.position.z)],
-      nearest: nearest === null ? null : round(nearest),
-      nearestName: nearestHit?.name || null,
-      nearestChain: nearestHit?.chain || null,
-      lowLeftCoverage: Number((covered / low.length).toFixed(2)),
-      centreNearest: centre.filter((e) => typeof e.distance === "number").reduce((min, e) => Math.min(min, e.distance), Infinity),
-    };
-  }
-
-  return {
+      return {
         phase,
         wet: Math.round(wetness * 100) / 100,
         reflections: pools.visible,
@@ -2472,8 +2465,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
           children: townGroup?.children?.length ?? 0,
         },
         rowErrors: Object.values(timings.rows).filter((entry) => entry.error || entry["mount-error"] || entry.timeout).length,
-        // The spawn sightline, as two numbers a gate can fail on: the nearest
-        // centre-grid hit, and how much of the low-left quadrant is blocked.
+        // The spawn sightline, as numbers a gate can fail on: how close the
+        // nearest centre/low-left hit is, and how much of low-left it blocks.
         spawn: spawnReport(),
         // Which vendored furniture model replaced which hand-built prop.
         furniture: furniture.map((item) => ({ ...item })),
