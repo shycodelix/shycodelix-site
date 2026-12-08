@@ -147,6 +147,32 @@ for (const [needle, label] of wiring) {
   if (!shell.includes(needle)) fail("wiring", `${label} is not in DesktopShell.js`);
 }
 
+/* ---------- 8. the wallpaper is a field, not the share card ---------- */
+const deskCss = readFileSync(resolve(ROOT, "app/desktop.css"), "utf8");
+const wallBlock = deskCss.match(/\.desk-wall\s*\{[\s\S]*?\}/);
+if (!wallBlock) fail("wallpaper", ".desk-wall has no rule in app/desktop.css");
+if (/url\(/i.test(shell) && /og\//.test(shell)) fail("wallpaper", "the shell still points the wallpaper at a share card");
+if (wallBlock && /url\(/i.test(wallBlock[0])) {
+  fail("wallpaper", "the wallpaper is a raster URL; it was to be a token-derived field, which cannot be upscaled");
+}
+if (wallBlock && !/radial-gradient/.test(wallBlock[0])) fail("wallpaper", "the wallpaper has no colour field behind the panes");
+
+/* ---------- 9. one label per surface ---------- */
+const mark = shell.match(/className="mb-mark"[^>]*>([\s\S]*?)<\/span>/);
+if (!mark) fail("menubar", "no .mb-mark in the menu bar");
+if (mark && /[a-z]{2,}/i.test(mark[1].replace(/<[^>]*>/g, ""))) {
+  fail("menubar", `the brand mark prints words as well as a glyph: “${mark[1].replace(/<[^>]*>/g, "").trim()}”`);
+}
+const firstMenu = MENU_BAR[0]?.label;
+if (mark && firstMenu && new RegExp(`>\\s*${firstMenu}\\s*<`, "i").test(mark[1])) {
+  fail("menubar", `the brand mark repeats the app menu label “${firstMenu}”`);
+}
+for (const [tag, field] of [["b", "hit.title"], ["small", "hit.blurb"]]) {
+  const count = (shell.match(new RegExp(`<${tag}>\\{${field.replace(".", "\\.")}\\}</${tag}>`, "g")) || []).length;
+  if (count !== 1) fail("spotlight", `${field} is printed ${count} times in the row label, expected once`);
+}
+if (!/className="spot-kind"/.test(shell)) fail("spotlight", "the row has no kind column of its own");
+
 /* ---------- report ---------- */
 if (failures.length) {
   console.error(`check:desktop — ${failures.length} failure(s)`);
@@ -159,4 +185,6 @@ console.log(`  apps: ${APPS.length}, dock items: ${DOCK_APPS.length}, menu actio
 console.log(`  windows: open, close, minimise, restore, focus/raise, cycle, zoom, resize clamp, show desktop`);
 console.log(`  spotlight: ${APPS.length}/${APPS.length} app names resolve, settings resolve, nonsense does not`);
 console.log(`  contrast on glass (72% paper over a white screenshot): ink ${checks[0][1].toFixed(2)}:1, signal ${checks[1][1].toFixed(2)}:1, dim ${dimOnGlass.toFixed(2)}:1`);
-console.log("  not verified: pixels, drag feel, blur quality — no renderer in this container");
+console.log("  wallpaper: token-derived field, no raster, so nothing to upscale");
+console.log("  labels: one brand glyph, one app menu, one title and blurb per spotlight row");
+console.log("  not verified here: rendered pixels and blur quality — measured separately from a DPR-2 frame by scripts/measure-glass.mjs");

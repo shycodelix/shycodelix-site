@@ -8,6 +8,7 @@ import PixelImg from "../components/PixelImg";
 import ReaderHero from "../components/ReaderHero";
 import ShyProof from "../components/ShyProof";
 import ShyIcon from "../components/ShyIcon";
+import { Button } from "../components/ShyUI";
 import ReaderTheme from "../components/ReaderTheme";
 import CaseStudyList from "./work/CaseStudyList";
 import ReaderTicker from "../components/ReaderTicker";
@@ -174,9 +175,9 @@ export default function Profile() {
             <div className="rd-hero-ident">
               <div className="rd-hero-actions">
                 <ReaderMagnetic>
-                  <a className="rd-cta" href={`mailto:${profile.email}?subject=Let%27s%20work%20together`}>
+                  <Button href={`mailto:${profile.email}?subject=Let%27s%20work%20together`} tone="primary">
                     Email me <ShyIcon name="arrow-ne" size="1em" />
-                  </a>
+                  </Button>
                 </ReaderMagnetic>
                 <ReaderMagnetic pull={10}>
                   <a className="rd-link" href="/resume.pdf" target="_blank" rel="noreferrer"><ShyIcon name="file" size="0.95em" /> Résumé (PDF)</a>

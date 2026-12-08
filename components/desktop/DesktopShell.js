@@ -272,14 +272,16 @@ export default function DesktopShell() {
     >
       <div
         className="desk-wall"
-        style={{ backgroundImage: "url(/og/os.png)", filter: `brightness(${0.35 + (brightness / 100) * 0.65}) saturate(0.7)` }}
+        style={{ filter: `brightness(${0.55 + (brightness / 100) * 0.45}) saturate(0.85)` }}
         aria-hidden="true"
       />
       <div className="desk-scrim" aria-hidden="true" />
 
       {/* menu bar */}
       <div className="mb" role="menubar">
-        <span className="mb-mark"><ShyIcon name="spark" size="0.95em" /> shy</span>
+        {/* Brand glyph only. The app menu beside it is the one place the name is
+            printed, so the bar never reads the same word twice. */}
+        <span className="mb-mark" aria-hidden="true"><ShyIcon name="spark" size="0.95em" /></span>
         {MENU_BAR.map((menu) => (
           <div className="mb-menu" key={menu.label}>
             <button
@@ -447,8 +449,11 @@ export default function DesktopShell() {
                       }}
                     >
                       <ShyIcon name={appById(hit.appId)?.icon || "search"} size="0.95em" />
-                      <span>{hit.title}<br /><small style={{ opacity: 0.75 }}>{hit.blurb}</small></span>
-                      <small>{hit.kind === "app" ? "App" : "Setting"}</small>
+                      <span className="spot-label">
+                        <b>{hit.title}</b>
+                        <small>{hit.blurb}</small>
+                      </span>
+                      <small className="spot-kind">{hit.kind === "app" ? "App" : "Setting"}</small>
                     </button>
                   </li>
                 ))}

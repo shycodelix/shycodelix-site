@@ -1,0 +1,204 @@
+/* ---------------------------------------------------------------------------
+   app/shy-ui.css — the shape and material of the shared furniture.
+
+   One rule set per shared component, all of it reading app/tokens.css. This file
+   is the only place `.shy-plate`, `.shy-hair`, `.shy-btn`, `.shy-input`,
+   `.shy-card` and `.shy-ticker` may be declared: a page that re-declares one has
+   started a second language, and `check:components` fails on it.
+
+   Contrast: quiet buttons are ink on --paper-raised (10.3:1), primary buttons are
+   --signal-ink on --signal (11.4:1). Both clear AA at every size.
+   --------------------------------------------------------------------------- */
+
+/* ---------- plate ---------- */
+.shy-plate {
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  padding: var(--space-4);
+}
+
+.shy-plate[data-tone="sunk"] {
+  background: var(--paper-sunk);
+}
+
+.shy-plate[data-tone="bare"] {
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
+}
+
+/* ---------- hairline ---------- */
+.shy-hair {
+  display: block;
+  background: var(--line);
+  border: 0;
+  height: 1px;
+  width: 100%;
+}
+
+.shy-hair[data-axis="y"] {
+  height: auto;
+  width: 1px;
+  align-self: stretch;
+}
+
+/* ---------- button ---------- */
+.shy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: 600 var(--text-sm) / 1 var(--font-ui);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.shy-btn:hover {
+  background: var(--paper-raised);
+  border-color: var(--line-strong);
+}
+
+.shy-btn:active {
+  transform: translateY(1px);
+}
+
+.shy-btn[data-tone="primary"] {
+  background: var(--signal);
+  color: var(--signal-ink);
+  border-color: color-mix(in oklab, var(--signal) 70%, var(--n-0));
+}
+
+.shy-btn[data-tone="primary"]:hover {
+  background: var(--mint-200);
+  border-color: var(--mint-200);
+}
+
+.shy-btn[data-tone="ghost"] {
+  border-color: transparent;
+  color: var(--ink-dim);
+}
+
+.shy-btn[data-tone="ghost"]:hover {
+  color: var(--ink);
+  border-color: var(--line);
+  background: transparent;
+}
+
+.shy-btn[data-size="sm"] {
+  padding: 6px 11px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.02em;
+  font-weight: 500;
+  color: var(--ink-dim);
+}
+
+.shy-btn[data-size="sm"]:hover {
+  color: var(--signal);
+  border-color: var(--signal);
+}
+
+.shy-btn[data-size="block"] {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+}
+
+/* ---------- field ---------- */
+.shy-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.shy-field-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.shy-field-hint {
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+.shy-input {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper-sunk);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+}
+
+.shy-input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-color: var(--signal);
+}
+
+/* ---------- card ---------- */
+.shy-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+a.shy-card:hover {
+  border-color: var(--line-strong);
+}
+
+/* ---------- ticker ---------- */
+.shy-ticker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: baseline;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.shy-ticker-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.shy-ticker-item b {
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shy-btn {
+    transition-duration: 1ms;
+  }
+}

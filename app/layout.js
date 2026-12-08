@@ -6,6 +6,9 @@ import "./tokens.css";
 import "./rune-tokens.css";
 // The generated micro-interaction utilities: press, lift, sheet.
 import "./ui-motion.css";
+// The shared furniture: plates, hairlines, buttons, fields, cards, tickers.
+// Loaded once here so every page reads the same component sheet.
+import "./shy-ui.css";
 import Cursor from "../components/Cursor";
 import Curtain from "../components/Curtain";
 import AchievementToast from "../components/AchievementToast";

@@ -159,7 +159,7 @@ function Notes() {
       <div style={{ display: "grid", gap: 8, alignContent: "start" }}>
         <button
           type="button"
-          className="app-btn"
+          className="shy-btn" data-size="sm"
           onClick={() => {
             const note = { id: `n${Date.now()}`, title: "Untitled", body: "", updated: Date.now() };
             save([note, ...notes]);
@@ -261,8 +261,8 @@ function Tools() {
         <div className="app-pane">
           {json.ok ? <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>{json.value || "Valid. Nothing to format yet."}</pre> : <p className="app-error">JSON error: {json.error}</p>}
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button type="button" className="app-btn" onClick={() => setText(minifyJson(text).value || text)}>Minify</button>
-            <button type="button" className="app-btn" onClick={() => setText(formatJson(text).value || text)}>Format</button>
+            <button type="button" className="shy-btn" data-size="sm" onClick={() => setText(minifyJson(text).value || text)}>Minify</button>
+            <button type="button" className="shy-btn" data-size="sm" onClick={() => setText(formatJson(text).value || text)}>Format</button>
           </div>
         </div>
       )}
@@ -271,10 +271,10 @@ function Tools() {
         <div className="app-pane" style={{ display: "grid", gap: 8 }}>
           <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>{text ? toBase64(text) : "Type something above."}</pre>
           <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="app-btn" onClick={() => setText(toBase64(text))}>Encode</button>
+            <button type="button" className="shy-btn" data-size="sm" onClick={() => setText(toBase64(text))}>Encode</button>
             <button
               type="button"
-              className="app-btn"
+              className="shy-btn" data-size="sm"
               onClick={() => {
                 const decoded = fromBase64(text);
                 setText(decoded.ok ? decoded.value : text);
@@ -319,7 +319,7 @@ function Tools() {
           </div>
           <code style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", overflowWrap: "anywhere" }}>{passwordState.value}</code>
           <p className="app-muted">{passwordState.bits} bits · {passwordState.strength}</p>
-          <button type="button" className="app-btn" onClick={() => setPasswordState(password(length))}>Make another</button>
+          <button type="button" className="shy-btn" data-size="sm" onClick={() => setPasswordState(password(length))}>Make another</button>
         </div>
       )}
 
@@ -519,11 +519,38 @@ function Monitor({ ctx }) {
 }
 
 /* ---------- Studio ---------- */
+/* Real captures of the running world at device pixel ratio 2, taken 8 December
+   2026 from /os/?mode=world. They are the files the build already had in
+   artifacts/, copied into public/ unchanged — not new shots, not upscales. */
 const STILLS = [
-  { src: "/og/os.png", title: "Avante Open World", note: "The district at night, drawn by the Avante Engine." },
-  { src: "/og/os-desktop.png", title: "shycodelix OS", note: "The 8-bit desk this one replaces." },
-  { src: "/og/links.png", title: "Links", note: "The link card, in the old shape." },
-  { src: "/og/shycodelix-site.png", title: "Reader", note: "The long-form page." },
+  {
+    src: "/stills/world-spawn-dpr2.png",
+    title: "Spawn, night",
+    note: "The world at its spawn point, DPR 2, 864×2132 handles. The district, the rain and the street lights, drawn by the Avante Engine.",
+    w: 864,
+    h: 2132,
+  },
+  {
+    src: "/stills/world-hud-landscape-dpr2.png",
+    title: "HUD, landscape",
+    note: "The mobile HUD in a phone held sideways, DPR 2: drive stick, action buttons, minimap.",
+    w: 1688,
+    h: 780,
+  },
+  {
+    src: "/stills/world-hud-portrait-dpr2.png",
+    title: "HUD, portrait",
+    note: "The same HUD upright at 390×844, DPR 2, with the touch controls under the thumb.",
+    w: 390,
+    h: 844,
+  },
+  {
+    src: "/stills/world-hud-320-dpr2.png",
+    title: "HUD, 320 px",
+    note: "The narrowest phone the HUD supports, DPR 2, 320×568. Nothing overlaps at this width.",
+    w: 320,
+    h: 568,
+  },
 ];
 
 function Studio() {
@@ -535,7 +562,7 @@ function Studio() {
     <div className="app-shell">
       <div className="app-head">
         <h2>Studio</h2>
-        <p>{STILLS.length - broken.length} of {STILLS.length} stills loaded</p>
+        <p>{STILLS.length - broken.length} of {STILLS.length} stills · captured 8 Dec 2026 at DPR 2</p>
       </div>
       <div className="app-thumbs">
         {STILLS.map((item, index) => (
@@ -546,8 +573,8 @@ function Studio() {
               <img
                 src={item.src}
                 alt={item.title}
-                width={1200}
-                height={630}
+                width={item.w}
+                height={item.h}
                 loading="lazy"
                 onError={() => setBroken((prev) => [...new Set([...prev, item.src])])}
               />
@@ -560,7 +587,7 @@ function Studio() {
         {broken.includes(still.src) ? (
           <p className="app-error">The still “{still.title}” is not at {still.src}. The desk keeps the caption and explains the gap instead of showing a broken frame.</p>
         ) : (
-          <img src={still.src} alt={still.title} width={1200} height={630} style={{ width: "100%", height: "auto", borderRadius: 6 }} />
+          <img src={still.src} alt={still.title} width={still.w} height={still.h} style={{ width: "100%", height: "auto", borderRadius: 6 }} />
         )}
         <figcaption className="app-muted">{still.title} — {still.note}</figcaption>
       </figure>

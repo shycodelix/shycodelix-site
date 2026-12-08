@@ -22,6 +22,9 @@ const RENDER = [
   { match: /^public\/brands\//, w: 240, h: 160, label: "brand grid", gate: false },
   { match: /^public\/thumbs\//, w: 160, h: 284, label: "shorts cover", gate: false },
   { match: /^public\/work\//, w: 800, h: 450, label: "work still", gate: false },
+  // The Studio stills are DPR-2 captures of the running world, copied from
+  // artifacts/ unchanged. They are shown at most 620 px wide in a desk window.
+  { match: /^public\/stills\//, w: 620, h: 440, label: "studio still", gate: false },
 ];
 
 function pixels(file) {

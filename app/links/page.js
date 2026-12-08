@@ -2,6 +2,7 @@ import Link from "next/link";
 import Sprite from "../../components/Sprite";
 import { icons, mascot } from "../sprites";
 import { profile, avante, lookingFor } from "../data";
+import { Button, Hairline } from "../../components/ShyUI";
 import "../shy.css";
 
 export const metadata = {
@@ -61,40 +62,40 @@ export default function Links() {
           </div>
         </div>
 
-        <a className="lb-cta" href={`mailto:${profile.email}?subject=Let%27s%20work%20together`}>
+        <Button href={`mailto:${profile.email}?subject=Let%27s%20work%20together`} tone="primary" size="block">
           <b>Open to work</b>
           <span>{lookingFor.role}</span>
-        </a>
+        </Button>
 
         <p className="lb-lab">Live on all four, at the same time</p>
         <div className="lb-grid">
           {L("stream").map((l) => (
-            <a key={l.href} className="lb-btn live" href={l.href} {...ext}>
-              <i aria-hidden="true" />{l.label}
-            </a>
+            <Button key={l.href} href={l.href}>
+              <i className="lb-live-dot" aria-hidden="true" />{l.label}
+            </Button>
           ))}
         </div>
 
         {tip && (
-          <a className="lb-tip" href={tip.href} {...ext}>
+          <Button href={tip.href} tone="ghost" size="block">
             <span className="lb-tip-tag">Tip jar</span>
             <b>Send a tip</b>
             <span className="lb-tip-sub">One-off, no account needed. It pays for the next edit.</span>
-          </a>
+          </Button>
         )}
 
         <p className="lb-lab">Follow</p>
         <div className="lb-grid two">
           {L("social").map((l) => (
-            <a key={l.href} className="lb-btn" href={l.href} {...ext}>{l.label}</a>
+            <Button key={l.href} href={l.href}>{l.label}</Button>
           ))}
         </div>
 
         <p className="lb-lab">Avante Esports</p>
-        <a className="lb-btn gold" href={avante.links[0].href} {...ext}>
+        <Button href={avante.links[0].href} size="block">
           <Sprite art={icons.star} size={18} />
           Avante Esports
-        </a>
+        </Button>
         <div className="lb-chips">
           {avante.links.map((l) => <a key={l.href} href={l.href} {...ext}>{l.label === "Discord" ? "Discord" : l.label}</a>)}
         </div>
@@ -107,6 +108,7 @@ export default function Links() {
           {L("other").map((l) => <a key={l.href} href={l.href} {...ext}>{l.label}</a>)}
         </div>
 
+        <Hairline className="lb-rule" />
         <div className="lb-foot">
           <Link href="/os">Open world &rarr;</Link>
           <Link href="/">Reader mode &rarr;</Link>
