@@ -1178,6 +1178,29 @@
    same gear and speed, so this one steps aside rather than saying it twice. */
 .rw-drive { text-align: right; }
 .rw[data-hud="full"] .rw-drive { display: none; }
+/* The entry plate: the district's name in chrome, up for a moment when you
+   arrive and gone again. The font here is the plate's font — `ChromePlate`
+   reads the parent's computed `font` back for its canvas, so the metal and the
+   readable copy are one declaration. */
+.rw-banner {
+  position: absolute; top: 1.4rem; left: 50%; transform: translateX(-50%);
+  z-index: 4; pointer-events: none; margin: 0;
+  font: 700 clamp(1.05rem, 3.4vw, 1.9rem)/1.1 var(--font-body), system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.6));
+  animation: rw-banner-in 0.5s ease-out both;
+}
+.rw-chrome { display: block; }
+@keyframes rw-banner-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rw-banner { animation: none; }
+}
+@media (max-width: 48rem) {
+  .rw-banner { top: 0.9rem; }
+}
 .rw-radio button {
   background: none; border: 0; padding: 0; cursor: pointer; text-align: right;
   font: 600 0.6rem/1.3 var(--font-micro), monospace; letter-spacing: 0.14em; color: #ffd76a;

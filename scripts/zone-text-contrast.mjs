@@ -20,6 +20,7 @@
  * Usage: bun scripts/zone-text-contrast.mjs [--width=1440] [--frames=2]
  */
 import { chromium } from "playwright";
+import { COLOUR_INIT } from "./lib/page-colour.mjs";
 
 const argv = process.argv.slice(2);
 const arg = (n, d) => {
@@ -57,6 +58,9 @@ const hex = (rgb) =>
 
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+// The one colour readback, installed before the document's own scripts: the band
+// composite below is the third caller of it, not a third copy.
+await page.addInitScript({ content: COLOUR_INIT });
 await page.goto("http://127.0.0.1:3001/", { waitUntil: "load", timeout: 45000 });
 await page.waitForTimeout(1800);
 // Below 48rem the chip row folds behind the HUD's "Aa" toggle, so the chip has
@@ -109,29 +113,22 @@ const readField = () =>
 const collect = () =>
   page.evaluate(() => {
     const root = document.querySelector(".page.rd main");
-    // The reading bands, and a colour normaliser for every paint the walk meets:
-    // a computed colour can arrive as `color(srgb …)` with 0–1 channels, and a
-    // `fillStyle` round-trip echoes that string back unchanged — its digits
-    // then read as 0–255 and the 90%-white veil composites to near-black.
-    // Filling one pixel and reading it back is the normaliser that cannot
-    // lie: every syntax the page can use comes back as sRGB bytes over 255,
-    // and a value the browser cannot parse leaves the sentinel.
-    // The same normaliser decides what counts as painted, and this is the part
-    // a digit-grab gets backwards: an OPAQUE colour computes as `rgb(r, g, b)` —
-    // three numbers, no alpha — and reading "no fourth number" as "clear" walked
-    // straight past the solid orange band and the CTA's own pill, then measured
-    // their copy against the raw field cell at 1.3:1. The alpha comes out of the
-    // readback, where an opaque paint is alpha 1.
+    // The reading bands, and the shared colour readback for every paint the
+    // walk meets: `scripts/lib/page-colour.mjs` installs `window.__rdColour`
+    // before this document runs, so this is the same parser the audit's
+    // collector and hover probe use rather than a third copy of it.
+    // The readback is also what decides what counts as painted, and this is
+    // the part a digit-grab gets backwards: an OPAQUE colour computes as
+    // `rgb(r, g, b)` — three numbers, no alpha — and reading "no fourth
+    // number" as "clear" walked straight past the solid orange band and the
+    // CTA's own pill, then measured their copy against the raw field cell at
+    // 1.3:1. The alpha comes out of the pixels, where an opaque paint is 1.
     const BANDS = ".rd-sec, .rd-statement, .rd-capabilities, .rd-contact, .rd-foot";
-    const ctx = document.createElement("canvas").getContext("2d");
     const parse = (c) => {
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = "#010203";
-      ctx.fillStyle = c;
-      ctx.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-      if (r === 1 && g === 2 && b === 3) return [];
-      return [r, g, b, a / 255];
+      if (typeof window.__rdColour !== "function") {
+        throw new Error("the colour readback was not installed — addInitScript did not run");
+      }
+      return window.__rdColour(c);
     };
     const out = [];
     for (const el of root.querySelectorAll("h1, h2, h3, h4, p, li, dt, dd, a, b, strong, em, code, span, summary")) {

@@ -1,54 +1,55 @@
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import assert from "node:assert/strict";
 
 /* ---------------------------------------------------------------------------
-   The three colour parsers must not drift.
+   One colour readback, three callers, and nothing that drifts.
 
-   The pixel-readback normaliser lives in three page functions that
-   serialisation keeps apart — the audit's collector, its hover probe and the
-   zone script's band read. Nothing can share the code across a
-   `page.evaluate` boundary, so the check that dies when one copy drifts is
-   normally the light sweep, halfway through a browser job. This suite reads
-   the three sources instead and holds each copy to the shape that makes it
-   honest: a sentinel is set before the value, the value is left on a
-   one-pixel canvas, and the answer is read back out of the pixels — so every
-   syntax arrives as sRGB bytes and an unparsable value leaves the sentinel.
+   The pixel-readback normaliser used to live in three page functions that
+   serialisation kept apart — the audit's collector, its hover probe and the
+   zone script's band read — and the check that died when one copy drifted
+   was the light sweep, minutes into a browser job. `scripts/lib/page-colour.mjs`
+   is now the one copy, installed into every page with `addInitScript`, so
+   this suite holds the source of truth to the shape that makes it honest
+   and holds every caller to delegating to it.
 
-   A copy that regresses to a `fillStyle` round-trip without a readback (the
-   failure that painted the light reader near-black at 1.08:1), or to a plain
-   digit-grab, fails here in under a second.
+   A readback that regresses to a `fillStyle` round-trip without a pixel
+   read (the failure that painted the light reader near-black at 1.08:1), a
+   digit-grab, or a caller that re-declares its own inline copy fails here
+   in under a second.
    --------------------------------------------------------------------------- */
 
-const COPIES = [
-  ["scripts/contrast-audit.mjs", "the collector's rgba"],
-  ["scripts/zone-text-contrast.mjs", "the zone walk's parse"],
-];
+const SOURCE = "scripts/lib/page-colour.mjs";
+const CALLERS = ["scripts/contrast-audit.mjs", "scripts/zone-text-contrast.mjs"];
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
-test("every normaliser copy sets the sentinel before the value", () => {
-  for (const [file] of COPIES) {
+test("the shared readback sets the sentinel and reads the answer out of the pixels", () => {
+  const source = read(SOURCE);
+  assert.match(source, /fillStyle = "#010203"/, "the sentinel is what an unparsable value fails to overwrite");
+  assert.match(source, /getImageData\(0, 0, 1, 1\)/, "the answer must come out of the pixels, not out of a string");
+  assert.match(source, /if \(r === 1 && g === 2 && b === 3\) return \[\]/, "an unparsable value must leave the sentinel and read as nothing");
+});
+
+test("the shared readback never trusts an echoed fillStyle", () => {
+  const source = read(SOURCE);
+  assert.doesNotMatch(source, /probe\.fillStyle\s*;\s*probe\.fillStyle/, "reading a colour back out of the fillStyle property is the round-trip that lied");
+});
+
+test("every caller delegates to the installed readback instead of carrying a copy", () => {
+  for (const file of CALLERS) {
     const source = read(file);
-    const hits = source.match(/fillStyle = "#010203"/g) || [];
-    assert.ok(hits.length >= 2, `${file} keeps ${hits.length} sentinel(s); the collector, its hover probe and the zone walk each need one`);
+    assert.match(source, /page-colour\.mjs/, `${file} imports the one readback`);
+    assert.match(source, /window\.__rdColour/, `${file} calls the installed parser`);
+    // An inline re-declaration is a second copy, the thing this file exists
+    // to stop: a canvas parser declared inside a page function.
+    assert.doesNotMatch(source, /getContext\("2d"\)[^]*?fillStyle = "#010203"/, `${file} must not re-declare the inline parser`);
   }
 });
 
-test("every normaliser copy reads the answer back out of the pixels", () => {
-  for (const [file] of COPIES) {
+test("the installed parser throws rather than measuring nothing", () => {
+  for (const file of CALLERS) {
     const source = read(file);
-    const sentinels = (source.match(/fillStyle = "#010203"/g) || []).length;
-    const readbacks = (source.match(/getImageData\(0, 0, 1, 1\)/g) || []).length;
-    assert.ok(readbacks >= sentinels, `${file} reads ${readbacks} answer(s) back for ${sentinels} sentinel(s) — a fillStyle left unread is the round-trip that lied`);
-  }
-});
-
-test("no copy normalises by trusting the echoed string", () => {
-  for (const [file] of COPIES) {
-    const source = read(file);
-    // The round-trip failure: `fillStyle = value` read back through
-    // `fillStyle` (the property, not the pixels). The honest copies only ever
-    // read `getImageData`.
-    assert.doesNotMatch(source, /fillStyle[^;=]*=.*(ctx|probe)\.fillStyle/, `${file} must not read a colour back out of fillStyle`);
+    assert.match(source, /the colour readback was not installed/, `${file} must fail loudly when addInitScript did not run`);
   }
 });

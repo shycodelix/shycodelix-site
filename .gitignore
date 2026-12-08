@@ -61,6 +61,10 @@ freebuff.open-next.config.ts
 freebuff.open-next.config.ts.bak
 freebuff.wrangler.jsonc
 manifest.json
+# The open-world asset manifest is a build input, not experiment debris: the
+# bare rule above would swallow it, and scripts/verify-3d-assets.mjs reads it
+# from `prebuild`.
+!public/assets/open-world/manifest.json
 opennext-build*.log
 esbuild-build*.log
 wrangler-build-run*.log

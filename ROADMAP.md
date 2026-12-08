@@ -6,7 +6,28 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **Room props with weight.** The room's props are drawn at fixed map
+1. **The Stop button in the run's first frame — not closable this way.** The
+   item asked for `components/ToolRaster.js` to paint the button in the same
+   state commit that sets `aria-busy`; it already does. A commit is flushed at
+   the end of the task that set it and painted on the next frame, so a run
+   shorter than a frame can finish before the button is on screen — no state
+   change can paint earlier than a paint. The ladder in
+   `scripts/workbench-browser.mjs` is the honest answer, and it is what runs
+   — opened on the heaviest dither now, where the run outlasts the poll's
+   tick (this pass).
+2. **The hero's sticky band under the sweeps.** The hero's own band (58% on
+   light, transparent on dark) is excluded from both sweeps today; the zone
+   script's band composite can cover it the way it now covers the reading
+   bands. What the sweeps did catch this pass is the one muted line that sat
+   straight on the bloom on dark — the byline, at 3.1:1 — and it carries its
+   own plate now, so this item is only about the band itself, not the copy.
+3. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
+   verified here; until it does, `engine.lock.json` and both consumers
+   stay where they are. Verified green at `c8877c1` this pass (engine,
+   windows, shallow, the family check and the consumer jobs); what still
+   holds the pins is the fork's own source set, which the scheduled build
+   moves when it takes a green head.
+4. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
    mug is a per-prop body plus a same-flight projection rather than a new
@@ -14,18 +35,22 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-2. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+5. **The models are committed but nothing draws them yet.** The open world still
+   draws its prefabs procedurally; the three verified glTF binaries wait for a
+   loader. That is `components/openworld/render3d.js` + a new
+   `components/openworld/gltf.js`: `GLTFLoader` with `SkeletonUtils.clone()` per
+   instance, one `AnimationMixer` per character with a 0.18 s cross-fade, wheel
+   nodes separated for the car, and `scene.environment` set from a
+   `PMREMGenerator` pass — then the manifest's `role` decides which prefab slot
+   gets a model instead of a box. Unverifiable from here without a browser, which
+   is why it is not in this pass.
+6. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
    `components/openworld/render3d.js`, and it needs the prefab graph
    (`packages/avante-engine/src/prefabs.js`) to place it beside the penthouse
    driveway before the trigger has anything to point at.
-3. **A Chrome wordmark, decided against.** The district card's label is where
-   a metallic title would belong, but a `background-clip: text` gradient is
-   invisible to both contrast sweeps and the readable label would have to stay
-   beside it as a second truth for the same word. The call, made here: not at
-   all. The label stays text.
 
 ## Done in the passes this file records
 
@@ -35,10 +60,10 @@ that proves it. Nothing here adds a runtime npm dependency.
   `.rd-capabilities` band and the CTA's own pill and then measured their copy
   against the raw bloom cell: 1.34:1 on a heading that sits on opaque orange
   at 5.6:1. `scripts/zone-text-contrast.mjs` reads every paint through the
-  one-pixel fill-and-readback now, so the alpha comes out of the pixels
-  (opaque is 1), a painted band or panel is seen, and the foreground is read
-  through the same normaliser. The one failure left on the dark surface was
-  real: the hero's muted byline.
+  shared readback now, so the alpha comes out of the pixels (opaque is 1), a
+  painted band or panel is seen, and the foreground is read through the same
+  normaliser. The one failure left on the dark surface was real: the hero's
+  muted byline.
 - **The byline carries its own plate.** "Usually replies within a day ·
   Philippine time" sat straight on the field on the dark surface — the hero's
   band is transparent there on purpose — and the brightest cell read it at
@@ -53,20 +78,50 @@ that proves it. Nothing here adds a runtime npm dependency.
   own length — a none-dither on the 900 px cap is a window of a millisecond.
   `scripts/workbench-browser.mjs` starts on floyd, where the run outlasts the
   tick, and keeps the lighter rungs as the fallback.
-- **The three colour parsers are held to one shape by a unit test.** The
-  pixel-readback normaliser still lives in three page functions that
-  serialisation keeps apart, so sharing the code is not available — but
-  `scripts/test-colour-probe.mjs` reads all three sources and fails in under
-  a second when a copy loses its sentinel, its readback, or starts trusting
-  an echoed `fillStyle`. The check that dies when one drifts is no longer a
-  browser job five minutes into the contrast pass.
-- **Consumer pins, verified instead of moved.** The engine tip's own checks
-  are green (`c8877c1`: engine, windows, shallow, the family check and the
-  consumer jobs), so the blocker this file named is gone — and the pin
-  itself is not a hand-edit: `scripts/engine-revision.mjs` (the scheduled
-  build) moves `engine.lock.json` to the newest upstream commit whose own CI
-  passed, and the fork's sources are what the artifact digest proves. The
-  pin moves when the scheduled build takes it, not before this file says so.
+- **The one readback is held to its shape by a unit test.** Sharing the parser
+  (below) removed the drift between copies; `scripts/test-colour-probe.mjs`
+  keeps it that way in unit time: the shared source keeps its sentinel, its
+  pixel read and its refusal, no caller re-declares an inline copy, and a
+  caller whose `addInitScript` did not run fails loudly. The check that dies
+  when the readback drifts is no longer a browser job five minutes into the
+  contrast pass.
+- **Real models are in the repository, and the build will not start without them.**
+  Three glTF binaries from Khronos' `glTF-Sample-Assets` are committed under
+  `public/assets/open-world/` — `CesiumMan` (rigged, skinned, one animation),
+  `Fox` (three cycles, a skin) and `ToyCar` (clearcoat/transmission/sheen
+  materials) — 6 MB together, licences and per-file attributions recorded in
+  `public/assets/open-world/manifest.json` and in `THIRD_PARTY_NOTICES.md`.
+  `scripts/verify-3d-assets.mjs` reads the manifest and refuses the build when a
+  row points at a missing file, a file under the claimed size, a header that is
+  not `0x46546C67` with version 2, a declared length longer than the bytes on
+  disk, a first chunk that is not JSON or does not parse to `asset.version:
+  "2.0"`, a bounding box with no extent on any axis, or an `animated`/`skinned`
+  claim the file does not keep. It runs from `prebuild`, so every Next build and
+  every Vercel deploy is gated — the first pass that added it was verified by
+  `publish_preview` running the gate on this tree.
+
+- **One colour parser, three callers.** `scripts/lib/page-colour.mjs` holds the
+  pixel-readback normaliser as an init script (`window.__rdColour`), installed
+  with `page.addInitScript({ content: COLOUR_INIT })` before the first
+  navigation in `scripts/contrast-audit.mjs` and `scripts/zone-text-contrast.mjs`.
+  The audit's collector, its hover probe and the zone script's band read now
+  call it rather than each declaring their own copy — and each caller throws if
+  the readback is missing, because an audit that silently lost its parser would
+  report zero failures. That was the item's whole complaint: a fix that landed
+  in two copies left the third measuring nothing.
+
+- **The district arrives in chrome.** `components/openworld/ChromePlate.js`
+  paints a district's name as metal on a canvas — a light/dark/light ramp for
+  the metal, one `source-atop` sheen swept across the letterforms, a hairline
+  stroke where the reflection's edge sits — at the device's pixel ratio, with
+  no sweep under `prefers-reduced-motion`. `components/RoomWalk.js` raises it
+  as a transient `.rw-banner` for 2.4 s when `place` changes and drops it
+  again, and the font is read back from the parent with `getComputedStyle`, so
+  the metal and the readable copy cannot drift. The plate is `aria-hidden` and
+  the district card keeps the readable name — which is also the only way this
+  belongs on the site: a `background-clip: text` gradient has a transparent
+  fill and measures as nothing in both contrast sweeps.
+
 - **The HUD starts clean, and the keys start hidden.** `hudDetail` and `hints`
   are settings in `lib/openworld/settings.js` (`clean` and `false` by default),
   with the two rows that change them in
@@ -405,3 +460,4 @@ that proves it. Nothing here adds a runtime npm dependency.
 - The TOOLS tab in the taskbar appends which engine answered (`· Rust`,
   `· JS`, `· JS fallback`) from the same `shy:engine` event the badge reads.
 - `docs/engine.md` records the crate, the operations, the worker and the build.
+

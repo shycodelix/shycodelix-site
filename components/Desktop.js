@@ -79,6 +79,8 @@ const BodyFor = dynamic(() => import("./desk/Bodies"), { loading: WindowLoading 
 // Every desktop setting in one window. The tray keeps its cyclers as shortcuts;
 // this is the map they are shortcuts through.
 const SystemSettings = dynamic(() => import("./SystemSettings"), { loading: WindowLoading });
+// The esports outfit's colourway capsules, as a static reference card.
+const CapsuleRef = dynamic(() => import("./AvanteCapsules"), { loading: WindowLoading });
 
 const ext = { target: "_blank", rel: "noreferrer" };
 const mail = `mailto:${profile.email}`;
@@ -142,6 +144,7 @@ const DEFS = {
   readme: { title: "README.TXT", icon: "doc", w: 480, body: null },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: null },
   settings: { title: "System Settings", icon: "gear", w: 640, body: SystemSettings },
+  capsules: { title: "COLOURWAYS.TXT", icon: "star", w: 470, body: CapsuleRef },
 };
 
 // The tool window each operation belongs to, so the bin can put a stopped run
@@ -174,7 +177,7 @@ const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "freemilk
 const GAME_IDS = ["snake", "nightrun", "breakout", "tetris", "mines", "grass", "skullmug", "winamp", "scores", "achievements"];
 const TOOL_IDS = ["tooljson", "toolimage", "tooltext", "toolgen", "toolcolor", "tooldata", "tooldev", "toolmoney", "godmode"];
 const AVANTE_IDS = ["arena", "clash", "studio", "wangan"];
-const START_ONLY = ["settings", "work", "wins", "setup", "specs", "readme", "term", "notepad", "drive", "dont", "bin", "tasks"];
+const START_ONLY = ["settings", "capsules", "work", "wins", "setup", "specs", "readme", "term", "notepad", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
 // same spots, in the same stacking order. A saved spot can be off-screen on a

@@ -17,6 +17,7 @@
  * Exits non-zero if anything fails, so it can gate a change.
  */
 import { chromium } from "playwright";
+import { COLOUR_INIT } from "./lib/page-colour.mjs";
 
 const argv = process.argv.slice(2);
 const arg = (name, dflt) => {
@@ -72,6 +73,10 @@ const LARGE = 3;
 
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+// One colour parser, installed before any document script: the collector, the
+// hover probe and the zone script all call the same `window.__rdColour`, so a
+// change to the readback cannot land in one of them and miss the others.
+await page.addInitScript({ content: COLOUR_INIT });
 if (REDUCED) await page.emulateMedia({ reducedMotion: "reduce" });
 if (MORE) await page.emulateMedia({ contrast: "more" });
 const consoleErrors = [];
@@ -148,27 +153,17 @@ const collect = (selector, walkAll = false) =>
     (sel, walkAll) => {
     const root = document.querySelector(sel);
     if (!root) return { error: `no ${sel}` };
-    // A colour read out of `getComputedStyle` is not always `rgb()`: a
-    // `color-mix()` resolves to `color(srgb 0.97 0.97 0.96 / 0.9)` and a
-    // modern function can answer `oklab(…)`, whose numbers are 0–1, not 0–255.
-    // Reading those digits as channels painted the reader's paper as #010101 and
-    // made every section 1.08:1. A `fillStyle` round-trip was tried next and is
-    // not a normaliser either: Chromium echoes `color(srgb 1 1 1 / 0.9)` back
-    // unchanged, its digits then read as 0–255, and the 90%-white veil
-    // composited to 26,26,26 — the light reader at 1.08:1 again. Filling one
-    // pixel and reading it back is the parser that cannot lie: every syntax
-    // the page can use comes back as sRGB bytes, and a value the browser
-    // cannot parse leaves the sentinel untouched.
-    const probe = document.createElement("canvas").getContext("2d");
+    // The parser is installed by `addInitScript` (scripts/lib/page-colour.mjs)
+    // rather than declared here: this collector, the hover probe below and the
+    // zone script's band read were three copies of one function, and a fix that
+    // landed in two of them measured nothing in the third. Throwing rather than
+    // returning `[]` is deliberate — an audit that silently lost its parser
+    // would report zero failures.
     const rgba = (value) => {
-      if (!value) return [];
-      probe.clearRect(0, 0, 1, 1);
-      probe.fillStyle = "#010203";
-      probe.fillStyle = value;
-      probe.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
-      if (r === 1 && g === 2 && b === 3) return [];
-      return [r, g, b, a / 255];
+      if (typeof window.__rdColour !== "function") {
+        throw new Error("the colour readback was not installed — addInitScript did not run");
+      }
+      return window.__rdColour(value);
     };
     const rows = [];
     let overMedia = 0;
@@ -453,21 +448,12 @@ for (const theme of SURFACES) {
     await page.waitForTimeout(120);
     const h = await el.evaluate((node, rootSelector) => {
       const cs = getComputedStyle(node);
-      // The same normaliser as the collector, and the same history: a
-      // `fillStyle` round-trip echoes `color(srgb 1 1 1 / 0.9)` back
-      // unchanged, so one pixel is filled and read back instead — sRGB bytes
-      // for every syntax the page can use, a sentinel left for a value the
-      // browser cannot parse.
-      const probe = document.createElement("canvas").getContext("2d");
+      // The same installed parser as the collector: one readback, three callers.
       const rgba = (value) => {
-        if (!value) return [];
-        probe.clearRect(0, 0, 1, 1);
-        probe.fillStyle = "#010203";
-        probe.fillStyle = value;
-        probe.fillRect(0, 0, 1, 1);
-        const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
-        if (r === 1 && g === 2 && b === 3) return [];
-        return [r, g, b, a / 255];
+        if (typeof window.__rdColour !== "function") {
+          throw new Error("the colour readback was not installed — addInitScript did not run");
+        }
+        return window.__rdColour(value);
       };
       const root = document.querySelector(rootSelector);
       if (!root) return null;
