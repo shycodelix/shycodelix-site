@@ -1,0 +1,361 @@
+/* ---------------------------------------------------------------------------
+   The mobile HUD's layout.
+
+   One layer over the canvas. Everything is positioned from the safe-area insets
+   so a notch, a rounded corner or the iOS home bar cannot cut a target, and the
+   four zones (stats, objective+minimap, move stick, action cluster) are placed
+   so that none of them can overlap at any width from 320 px up.
+
+   Type is set in `rem`-free px on purpose: these are touch targets on a phone,
+   not document text, and a hairline that is half a CSS pixel is still half a CSS
+   pixel at DPR 3 because it is a CSS border, not a bitmap.
+   --------------------------------------------------------------------------- */
+
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  --pad-t: max(10px, env(safe-area-inset-top));
+  --pad-r: max(10px, env(safe-area-inset-right));
+  --pad-b: max(10px, env(safe-area-inset-bottom));
+  --pad-l: max(10px, env(safe-area-inset-left));
+  --target: 46px;
+  --ink: #f4f6ff;
+  --dim: rgba(244, 246, 255, 0.66);
+  --plate: rgba(10, 9, 18, 0.62);
+  --edge: rgba(244, 246, 255, 0.16);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+/* ---------- top-left: cash, heat, speed ---------- */
+.stats {
+  position: absolute;
+  left: var(--pad-l);
+  top: var(--pad-t);
+  display: grid;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: var(--plate);
+  border: 1px solid var(--edge);
+  backdrop-filter: blur(6px);
+  max-width: 44vw;
+}
+
+.cash {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #9df0c2;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.heatRow {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--dim);
+}
+
+.heatLabel { color: var(--dim); }
+
+.stars {
+  color: #ffc75c;
+  letter-spacing: 0.06em;
+  font-size: 10px;
+}
+
+.speed {
+  margin: 0;
+  font-size: 10px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  min-height: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- top-right: objective + minimap as one card ---------- */
+.corner {
+  position: absolute;
+  right: var(--pad-r);
+  top: var(--pad-t);
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  width: min(40vw, 168px);
+  pointer-events: none;
+}
+
+.objective {
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--plate);
+  border: 1px solid var(--edge);
+  backdrop-filter: blur(6px);
+  text-align: right;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.objectiveLabel {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.objectiveMeta {
+  margin: 2px 0 0;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  font-size: 10px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.mapWrap {
+  width: clamp(78px, 22vw, 104px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--edge);
+  background: rgba(9, 8, 16, 0.5);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.map {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 50%;
+}
+
+/* ---------- the right thumb's look surface ---------- */
+/* Sits between the objective card and the action cluster: it can never cover
+   either, because both are placed outside this band. */
+.lookPad {
+  position: absolute;
+  right: 0;
+  top: 24%;
+  bottom: 32%;
+  width: 46%;
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6px;
+}
+
+.lookHint {
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  color: rgba(244, 246, 255, 0.26);
+  transition: opacity 120ms linear;
+}
+
+.lookPad[data-touching="true"] .lookHint { opacity: 0; }
+
+/* ---------- the left thumb's stick ---------- */
+.stick {
+  position: absolute;
+  left: var(--pad-l);
+  bottom: var(--pad-b);
+  width: clamp(104px, 30vw, 132px);
+  height: clamp(104px, 30vw, 132px);
+  border-radius: 50%;
+  padding: 0;
+  border: 1px solid rgba(244, 246, 255, 0.22);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(124, 240, 192, 0.08), rgba(9, 8, 16, 0.5) 70%);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  display: grid;
+  place-items: center;
+}
+
+.stickRing {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 1px dashed rgba(244, 246, 255, 0.18);
+}
+
+.stickKnob {
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f7f9ff, #a9b4cf 62%, #6d7794);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  will-change: transform;
+  transition: transform 140ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  pointer-events: none;
+}
+
+/* No easing on the first touch: a knob that glides to the thumb reads as lag. */
+.stick[data-active="true"] .stickKnob {
+  transition: none;
+}
+
+.stickGlyph {
+  position: absolute;
+  bottom: 8%;
+  font-size: 7px;
+  letter-spacing: 0.2em;
+  color: rgba(244, 246, 255, 0.4);
+  pointer-events: none;
+}
+
+.stick:focus-visible,
+.action:focus-visible {
+  outline: 2px solid #7cf0c0;
+  outline-offset: 2px;
+}
+
+/* ---------- the action cluster ---------- */
+.actions {
+  position: absolute;
+  right: var(--pad-r);
+  bottom: var(--pad-b);
+  display: grid;
+  grid-template-columns: repeat(3, var(--target));
+  grid-auto-rows: var(--target);
+  gap: 8px;
+  justify-items: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.action {
+  pointer-events: auto;
+  width: var(--target);
+  height: var(--target);
+  border-radius: 50%;
+  border: 1px solid rgba(244, 246, 255, 0.22);
+  background: var(--plate);
+  color: var(--ink);
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease-out, background 120ms linear;
+}
+
+.action svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.action:active { transform: scale(0.94); }
+
+.actionUse {
+  grid-column: 1 / span 2;
+  width: calc(var(--target) * 1.22);
+  height: calc(var(--target) * 1.22);
+  border-radius: 50%;
+  background: rgba(124, 240, 192, 0.16);
+  border-color: rgba(124, 240, 192, 0.5);
+  font-weight: 700;
+  grid-row: 2;
+}
+
+.actionUse[data-enabled="false"] {
+  background: rgba(10, 9, 18, 0.4);
+  border-color: rgba(244, 246, 255, 0.12);
+  color: rgba(244, 246, 255, 0.34);
+}
+
+.actionJump { grid-column: 3; grid-row: 2; }
+.actionRun[data-pressed="true"] { background: rgba(255, 199, 92, 0.22); border-color: rgba(255, 199, 92, 0.6); }
+.actionCar { grid-column: 3; grid-row: 1; }
+.actionCar .actionSub { font-size: 6px; letter-spacing: 0.14em; margin-top: 1px; }
+.actionWheel { grid-column: 1; grid-row: 1; }
+
+.wheel {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--target) * 2 + 20px);
+  display: grid;
+  grid-template-columns: repeat(2, 40px);
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transform-origin: bottom right;
+  transition: opacity 120ms linear, transform 120ms ease-out;
+  pointer-events: none;
+}
+
+.hud[data-open="true"] .wheel {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.actionSmall {
+  width: 40px;
+  height: 40px;
+}
+
+/* ---------- landscape: thumbs go to the edges, the cards tuck in ---------- */
+@media (orientation: landscape) {
+  .hud { --target: 44px; }
+  .stats { max-width: 30vw; }
+  .cash { font-size: 15px; }
+  .corner { width: min(30vw, 150px); }
+  .mapWrap { width: clamp(64px, 13vh, 92px); }
+  .stick {
+    width: clamp(92px, 22vh, 120px);
+    height: clamp(92px, 22vh, 120px);
+  }
+  .lookPad { top: 18%; bottom: 26%; width: 40%; }
+  .wheel { bottom: calc(var(--target) * 2 + 16px); }
+}
+
+/* A short viewport (small phones, landscape with browser chrome) keeps every
+   target legal but shrinks the plates so nothing is clipped. */
+@media (max-height: 420px) {
+  .objective { padding: 4px 7px; }
+  .objectiveMeta { display: none; }
+  .stick { width: 92px; height: 92px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stickKnob,
+  .wheel,
+  .action,
+  .lookHint {
+    transition: none;
+  }
+}

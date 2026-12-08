@@ -2084,6 +2084,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     renderer.setSize(live.width, live.height, false);
   }
 
+  // Rolling cost of the last draws, in ms, for the HUD's before/after numbers.
+  let frameAverage = null;
   function render(state, dt) {
     if (!state) return;
     // The street moves: traffic slides along the lane and pedestrians walk the
@@ -2318,7 +2320,12 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     if (driving) stream(state.car.x, state.car.y);
     else stream(state.x, state.y);
 
+    const frameStart = typeof performance !== "undefined" ? performance.now() : 0;
     renderer.render(scene, camera);
+    if (frameStart) {
+      const cost = performance.now() - frameStart;
+      frameAverage = frameAverage === null ? cost : frameAverage * 0.9 + cost * 0.1;
+    }
   }
 
   function resize() {
@@ -2482,6 +2489,13 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
           children: townGroup?.children?.length ?? 0,
         },
         rowErrors: Object.values(timings.rows).filter((entry) => entry.error || entry["mount-error"] || entry.timeout).length,
+        // Frame cost and draw calls, so a HUD change can be measured instead of
+        // argued about: the same numbers the overlay is compared against.
+        perf: {
+          frameMs: frameAverage === null ? null : Number(frameAverage.toFixed(2)),
+          draws: renderer.info.render.calls,
+          triangles: renderer.info.render.triangles,
+        },
         // The spawn sightline, as numbers a gate can fail on: how close the
         // nearest centre/low-left hit is, and how much of low-left it blocks.
         spawn: spawnReport(),

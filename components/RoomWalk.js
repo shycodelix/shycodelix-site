@@ -6,6 +6,7 @@ import { createAvante } from "../lib/avante/facade";
 import { TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
 import PauseMenu from "./openworld/PauseMenu";
+import MobileHud from "./openworld/MobileHud";
 import ChromePlate from "./openworld/ChromePlate";
 import Phone from "./openworld/Phone";
 import { DEFAULT_SETTINGS, clearSettings, readSettings, writeSettings } from "../lib/openworld/settings";
@@ -1318,7 +1319,10 @@ export default function RoomWalk() {
         dirX = Math.cos(state.dir);
         dirY = Math.sin(state.dir);
       } else {
-        const speed = (state.crouch ? 1.25 : 2.1) * dt;
+        // Sprint is the stick at its rim, or the run button latched on. Both
+        // feed one flag, so the phone and the keyboard cannot disagree.
+        const sprinting = Boolean(state.sprint || state.runLock) && !state.crouch && moving;
+        const speed = (state.crouch ? 1.25 : sprinting ? 3.5 : 2.1) * dt;
         const turn = (state.keys.arrowright ? 1 : 0) - (state.keys.arrowleft ? 1 : 0);
         state.dir += turn * 2.2 * dt;
         dirX = Math.cos(state.dir);
@@ -2278,6 +2282,20 @@ export default function RoomWalk() {
   // than permanent. What stays is what a driver reads at speed: where, when, and
   // the one key the thing in front of you answers to.
   const detailed = settings.hudDetail === "full";
+  // Where the HUD's objective arrow points: the next hoop a trial has not cleared,
+  // the coupe for a drift run, and nothing when the contract has no place of its
+  // own — an arrow to nowhere is worse than no arrow.
+  const objectiveAt = (() => {
+    const active = activeContract(contract);
+    if (active.unit === "gates") {
+      const cleared = new Set((world.current.trial?.gates || []).map((gate) => (typeof gate === "string" ? gate : gate.id)));
+      const next = GATES.find((gate) => !cleared.has(gate.id));
+      return next ? { x: next.x, z: next.z } : null;
+    }
+    if (active.id === "drift") return { x: world.current.car.x, z: world.current.car.y };
+    return null;
+  })();
+
   return (
     <main
       id="content"
@@ -2614,6 +2632,26 @@ export default function RoomWalk() {
         />
       ) : null}
 
+      {touchUi ? (
+        <MobileHud
+          world={world}
+          prompt={prompt}
+          dialogue={Boolean(dialogue)}
+          contract={activeContract(contract)}
+          cash={save.cash}
+          heat={Math.max(1, Math.min(5, Math.round(world.current.heat) || 1))}
+          gatesCleared={[...(world.current.trial?.gates || [])].map((gate) => (typeof gate === "string" ? gate : gate.id))}
+          objectiveAt={objectiveAt}
+          onUse={useInFront}
+          onJump={jump}
+          onSprint={() => { world.current.runLock = !world.current.runLock; play("click"); }}
+          onCar={toggleVehicle}
+          onPause={() => setPause(true)}
+          onCrouch={toggleCrouch}
+          onCam={() => setPhotoMode(!photo)}
+          onCrew={swapPersona}
+        />
+      ) : (
       <div className="rw-touch" data-dialogue={Boolean(dialogue)} role="group" aria-label="Touch controls">
         <button
           type="button"
@@ -2646,6 +2684,7 @@ export default function RoomWalk() {
           onLostPointerCapture={(event) => stickUp("look", event)}
         ><span className="rw-stick-knob" aria-hidden="true" /></button>
       </div>
+      )}
     </main>
   );
 }
