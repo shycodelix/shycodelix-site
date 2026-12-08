@@ -115,11 +115,14 @@ export default function PauseMenu({
   onPhoto,
   onSave,
   onResetSave,
+  onSpawn,
+  prefabs,
 }) {
   const shell = useRef(null);
   const returnTo = useRef(null);
   const [tab, setTab] = useState("graphics");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [spawnId, setSpawnId] = useState("pedestrian");
 
   const close = useCallback(() => {
     if (settingsOpen) setSettingsOpen(false);
@@ -250,7 +253,7 @@ export default function PauseMenu({
                 <div><dt>Weather</dt><dd>{settings.rain ? "Rain" : "Clear"}</dd></div>
                 <div><dt>Look</dt><dd>{settings.look === "psx" ? "PSX low-poly" : "Modern"}</dd></div>
                 <div><dt>Engine</dt><dd>{status.backend} · {status.tier}</dd></div>
-                <div><dt>Frame</dt><dd>{status.fps} fps</dd></div>
+                <div><dt>Frame</dt><dd>{status.fps} fps · {status.frameMs || "—"} ms</dd></div>
                 <div><dt>Cash</dt><dd>${(status.cash || 0).toLocaleString("en-US")}</dd></div>
                 <div><dt>Rep</dt><dd>{status.rep}</dd></div>
                 <div><dt>Heat</dt><dd>{heatLabel(status.heat)}</dd></div>
@@ -380,6 +383,23 @@ export default function PauseMenu({
                     <div><dt>Chunks</dt><dd>{status.world?.chunks} · {status.world?.blocks} blocks</dd></div>
                     <div><dt>Foliage</dt><dd>{status.world?.palms} palms</dd></div>
                     <div><dt>Life</dt><dd>{status.world?.traffic} cars · {status.world?.peds} peds</dd></div>
+                    {/* The DataModel's own numbers: what the streamed ring is
+                        holding right now, rather than what the seed could hold. */}
+                    {status.population ? (
+                      <div>
+                        <dt>Streamed ring</dt>
+                        <dd>
+                          {status.population.layers?.find((layer) => layer.kind === "crowd")?.count || 0} people ·
+                          {" "}
+                          {status.population.layers?.find((layer) => layer.kind === "trafficField")?.count || 0} vehicles ·
+                          {" "}
+                          {status.population.layers?.find((layer) => layer.kind === "streetProps")?.count || 0} props ·
+                          {" "}
+                          {status.population.sectors} sectors
+                          {status.population.reused ? ` · ${status.population.reused} clones reused` : ""}
+                        </dd>
+                      </div>
+                    ) : null}
                     <div><dt>Zones</dt><dd>{status.world?.zones?.length} active</dd></div>
                   </dl>
 
@@ -597,6 +617,29 @@ export default function PauseMenu({
                     <div><dt>Tier</dt><dd>{status.tier}</dd></div>
                     <div><dt>Frame</dt><dd>{status.fps} fps · cap {settings.frameCap}</dd></div>
                   </dl>
+                  {/* The sandbox drawer: the DataModel's own prefab registry,
+                      spawnable at the visitor's feet. Everything here goes
+                      through the engine — this is a door, not a second sim. */}
+                  {onSpawn && prefabs?.length ? (
+                    <>
+                      <h3 className="ow-subhead">Sandbox</h3>
+                      <Row label="Spawn a prefab" hint="From the engine's validated registry, at your feet, in this sector.">
+                        <select value={spawnId} onChange={(event) => setSpawnId(event.target.value)}>
+                          {["character", "vehicle", "prop"].map((kind) => (
+                            <optgroup key={kind} label={kind}>
+                              {prefabs.filter((prefab) => prefab.kind === kind).map((prefab) => (
+                                <option key={prefab.id} value={prefab.id}>{prefab.label}</option>
+                              ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                      </Row>
+                      <button type="button" className="ow-btn" onClick={() => onSpawn(spawnId)}>
+                        Spawn {spawnId}
+                      </button>
+                      <p className="ow-note">{prefabs.length} prefabs registered · a spawn is a real entity the streamer can unload.</p>
+                    </>
+                  ) : null}
                   <Switch label="HUD" hint="District callout, radar and the interaction pill." checked={settings.hud} onChange={(value) => onChange({ hud: value })} />
                   <Row label="HUD detail" hint="Clean is the console HUD: radar, district and the pill. Full adds heat, activity, radio and protagonist cards.">
                     <select value={settings.hudDetail} onChange={(event) => onChange({ hudDetail: event.target.value })}>

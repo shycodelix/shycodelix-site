@@ -13,6 +13,7 @@
    --------------------------------------------------------------------------- */
 
 import { CHUNK_SIZE } from "../../packages/avante-engine/src/procgen.js";
+import { LOD_DETAIL, detailDistance } from "../../packages/avante-engine/src/population.js";
 import { chunkProps } from "../../packages/avante-engine/src/assets.js";
 import { detailAt, manifestById } from "../../lib/openworld/manifest.js";
 
@@ -37,6 +38,40 @@ export const SKYLINE_SCALE = 1.7;
 // Nothing this close to the viewer is built: the room and the boulevard live
 // there, and a tower grown through the penthouse floor is not a skyline.
 const SKYLINE_HOLE = 30;
+
+/**
+ * Write `R = Rx(lean) · Ry(yaw) · Rz(roll)` (Three's default XYZ order), a
+ * uniform scale and a translation straight into a column-major instance matrix
+ * array. The crowd composes seven of these per walker per frame, so the
+ * trigonometry is done once per part and nothing is allocated: no `Object3D`,
+ * no `Matrix4`, no temporary quaternion, and the source of truth for the draw
+ * is the packed array itself. Exported because the view's maths is worth an
+ * exact test against `Object3D.updateMatrix` rather than a screenshot.
+ */
+export function writeInstanceMatrix(out, offset, x, y, z, yaw, scale, lean = 0, roll = 0) {
+  const cb = Math.cos(yaw);
+  const sb = Math.sin(yaw);
+  const ca = Math.cos(lean);
+  const sa = Math.sin(lean);
+  const cc = Math.cos(roll);
+  const sc = Math.sin(roll);
+  out[offset] = cb * cc * scale;
+  out[offset + 1] = (sa * sb * cc + ca * sc) * scale;
+  out[offset + 2] = (-ca * sb * cc + sa * sc) * scale;
+  out[offset + 3] = 0;
+  out[offset + 4] = -cb * sc * scale;
+  out[offset + 5] = (-sa * sb * sc + ca * cc) * scale;
+  out[offset + 6] = (ca * sb * sc + sa * cc) * scale;
+  out[offset + 7] = 0;
+  out[offset + 8] = sb * scale;
+  out[offset + 9] = -sa * cb * scale;
+  out[offset + 10] = ca * cb * scale;
+  out[offset + 11] = 0;
+  out[offset + 12] = x;
+  out[offset + 13] = y;
+  out[offset + 14] = z;
+  out[offset + 15] = 1;
+}
 
 export function createDistrictKit(THREE) {
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -539,8 +574,9 @@ export function createDistrictKit(THREE) {
    * patrol along their facing keeps everyone inside their own sector, so a
    * walker never wanders into a wall the streamer has already dropped.
    */
-  function crowd(npcs, { cap = CROWD_CAP } = {}) {
+  function crowd(npcs, { cap = CROWD_CAP, lod = 2 } = {}) {
     const node = group();
+    const npcLod = lod;
     const list = (npcs || []).slice(0, cap);
     const count = list.length;
     node.userData = { kind: "crowd", count, update() {} };
@@ -550,11 +586,15 @@ export function createDistrictKit(THREE) {
     const headGeo = new THREE.SphereGeometry(0.115, 10, 8);
     const hairGeo = new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.62);
     const legGeo = new THREE.BoxGeometry(0.09, 0.42, 0.1);
+    const armGeo = new THREE.BoxGeometry(0.07, 0.34, 0.08);
     const torso = new THREE.InstancedMesh(torsoGeo, tintable(0.78), count);
     const head = new THREE.InstancedMesh(headGeo, tintable(0.62, 0.02), count);
     const hair = new THREE.InstancedMesh(hairGeo, tintable(0.9), count);
     const legs = new THREE.InstancedMesh(legGeo, tintable(0.86), count * 2);
-    const meshes = [torso, head, hair, legs];
+    // Arms are the same box as a leg in a different colour: at street distance
+    // the swing is the whole read, not the elbow.
+    const arms = new THREE.InstancedMesh(armGeo, tintable(0.8), count * 2);
+    const meshes = [torso, head, hair, legs, arms];
     for (const mesh of meshes) {
       // One mesh spans the ring, so culling it as a unit would only ever remove
       // the crowd while the visitor is looking at it.
@@ -564,77 +604,112 @@ export function createDistrictKit(THREE) {
       node.add(mesh);
     }
 
-    /** Per-walker state the draw needs that the population does not carry. */
-    const walkers = list.map((npc, index) => ({
-      npc,
-      phase: index * 1.7,
-      anchor: { x: npc.x, z: npc.z },
-      yaw: Number.isFinite(npc.yaw) ? npc.yaw : 0,
-      speed: Math.max(0, Number(npc.speed) || 0),
-      span: Math.max(0.6, Number(npc.span) || 2),
-      scale: npc.appearance?.scale || 1,
-    }));
+    /**
+     * The walk state, struct-of-arrays. One packed attribute per field means the
+     * draw loop reads a `Float32Array` index rather than chasing a property per
+     * walker per part, and the whole set is laid out the way it is consumed.
+     */
+    const anchorX = new Float32Array(count);
+    const anchorZ = new Float32Array(count);
+    const yaws = new Float32Array(count);
+    const speeds = new Float32Array(count);
+    const spans = new Float32Array(count);
+    const scales = new Float32Array(count);
+    const phases = new Float32Array(count);
+    for (let index = 0; index < count; index += 1) {
+      const npc = list[index];
+      anchorX[index] = npc.x;
+      anchorZ[index] = npc.z;
+      yaws[index] = Number.isFinite(npc.yaw) ? npc.yaw : 0;
+      speeds[index] = Math.max(0, Number(npc.speed) || 0);
+      spans[index] = Math.max(0.6, Number(npc.span) || 2);
+      scales[index] = npc.appearance?.scale || 1;
+      phases[index] = index * 1.7;
+    }
 
     const colour = new THREE.Color();
     for (let index = 0; index < count; index += 1) {
-      const { npc } = walkers[index];
-      const look = npc.appearance || {};
+      const look = list[index].appearance || {};
       torso.setColorAt(index, colour.set(look.topTone || "#38e1ff"));
       head.setColorAt(index, colour.set(look.skinTone || "#c99a72"));
       hair.setColorAt(index, colour.set(look.hairTone || "#14100d"));
       legs.setColorAt(index * 2, colour.set(look.bottomTone || "#1b2230"));
       legs.setColorAt(index * 2 + 1, colour.set(look.bottomTone || "#1b2230"));
+      arms.setColorAt(index * 2, colour.set(look.topTone || "#38e1ff"));
+      arms.setColorAt(index * 2 + 1, colour.set(look.topTone || "#38e1ff"));
     }
     for (const mesh of meshes) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
 
-    const dummy = new THREE.Object3D();
-    const hip = new THREE.Object3D();
+    // The instance matrices themselves are the draw's write target: the loop
+    // composes into these arrays directly instead of setting through a Matrix4.
+    const torsoOut = torso.instanceMatrix.array;
+    const headOut = head.instanceMatrix.array;
+    const hairOut = hair.instanceMatrix.array;
+    const legsOut = legs.instanceMatrix.array;
+    const armsOut = arms.instanceMatrix.array;
 
-    function update(dt, now) {
+    // Detail bands, in world units, from the engine's own budgets rather than
+    // from numbers tuned here: past the hair band a head is a dot with a dot on
+    // top, and past the limb band the walk is a slide anyway. Hiding is a zero
+    // scale, so it costs nothing but the matrix write it already made.
+    const HAIR_DISTANCE = LOD_DETAIL.hair;
+    const LEG_DISTANCE = detailDistance("limbs", npcLod);
+    // Detail leaves over a few metres rather than snapping off at the band: a
+    // crowd that pops out of its limbs in unison reads as a bug, and a fade
+    // costs the same matrix write it was already making.
+    const HAIR_FADE = 4;
+    const LEG_FADE = 6;
+
+    function update(dt, now, camera) {
       const time = Number.isFinite(now) ? now : 0;
+      const eye = camera?.position || null;
       for (let index = 0; index < count; index += 1) {
-        const walker = walkers[index];
-        const stride = walker.speed > 0.05 ? walker.speed / 1.4 : 0;
+        const distance = eye ? Math.hypot(anchorX[index] - eye.x, anchorZ[index] - eye.z) : 0;
+        const hairFade = Math.max(0, Math.min(1, (HAIR_DISTANCE + HAIR_FADE - distance) / HAIR_FADE));
+        const limbFade = Math.max(0, Math.min(1, (LEG_DISTANCE + LEG_FADE - distance) / LEG_FADE));
+        const speed = speeds[index];
+        const yaw = yaws[index];
+        const phase = phases[index];
+        const s = scales[index];
+        const hairScale = s * hairFade;
+        const limbScale = s * limbFade;
+        const moving = speed > 0.05;
+        const stride = moving ? speed / 1.4 : 0;
         // A walker standing still still breathes; one patrolling swings between
         // its anchor and the end of its span.
-        const swing = Math.sin(time * (0.5 + stride * 0.9) + walker.phase);
-        const travel = walker.speed > 0.05 ? swing * walker.span : 0;
-        const x = walker.anchor.x + Math.sin(walker.yaw) * travel;
-        const z = walker.anchor.z + Math.cos(walker.yaw) * travel;
-        const bob = 0.014 + Math.abs(Math.sin(time * 3.4 + walker.phase)) * 0.018;
+        const swing = Math.sin(time * (0.5 + stride * 0.9) + phase);
+        const travel = moving ? swing * spans[index] : 0;
+        const x = anchorX[index] + Math.sin(yaw) * travel;
+        const z = anchorZ[index] + Math.cos(yaw) * travel;
+        const bob = 0.014 + Math.abs(Math.sin(time * 3.4 + phase)) * 0.018;
         const lean = Math.min(0.12, stride * 0.06);
-        const s = walker.scale;
+        const cos = Math.cos(yaw);
+        const sin = Math.sin(yaw);
 
-        dummy.position.set(x, (0.42 + bob) * s, z);
-        dummy.rotation.set(lean, walker.yaw, 0);
-        dummy.scale.setScalar(s);
-        dummy.updateMatrix();
-        torso.setMatrixAt(index, dummy.matrix);
+        const torsoAt = index * 16;
+        writeInstanceMatrix(torsoOut, torsoAt, x, (0.42 + bob) * s, z, yaw, s, lean);
+        writeInstanceMatrix(headOut, torsoAt, x, (1.13 + bob) * s, z, yaw, s);
+        writeInstanceMatrix(hairOut, torsoAt, x, (1.15 + bob) * s, z, yaw, hairScale);
 
-        dummy.position.set(x, (1.13 + bob) * s, z);
-        dummy.updateMatrix();
-        head.setMatrixAt(index, dummy.matrix);
-
-        dummy.position.set(x, (1.15 + bob) * s, z);
-        dummy.updateMatrix();
-        hair.setMatrixAt(index, dummy.matrix);
-
-        const step = Math.sin(time * (3 + stride * 5) + walker.phase) * (0.18 + stride * 0.34);
+        const step = Math.sin(time * (3 + stride * 5) + phase) * (0.18 + stride * 0.34);
         for (let side = 0; side < 2; side += 1) {
-          const offset = side === 0 ? 0.09 : -0.09;
-          hip.position.set(x + Math.cos(walker.yaw) * offset, (0.21 + bob * 0.5) * s, z - Math.sin(walker.yaw) * offset);
-          hip.rotation.set(side === 0 ? step : -step, walker.yaw, 0);
-          hip.scale.setScalar(s);
-          hip.updateMatrix();
-          legs.setMatrixAt(index * 2 + side, hip.matrix);
+          const at = (index * 2 + side) * 16;
+          const sign = side === 0 ? 1 : -1;
+          const offset = 0.09 * sign;
+          writeInstanceMatrix(legsOut, at, x + cos * offset, (0.21 + bob * 0.5) * s, z - sin * offset, yaw, limbScale, step * sign);
+          // An arm swings against the leg on the same side: that opposition is
+          // what makes a walk read as a walk from behind.
+          const shoulder = 0.26 * -sign;
+          writeInstanceMatrix(armsOut, at, x + cos * shoulder, (0.94 + bob) * s, z - sin * shoulder, yaw, limbScale, -step * 0.8 * sign, 0.08 * sign);
         }
       }
       torso.instanceMatrix.needsUpdate = true;
       head.instanceMatrix.needsUpdate = true;
       hair.instanceMatrix.needsUpdate = true;
       legs.instanceMatrix.needsUpdate = true;
+      arms.instanceMatrix.needsUpdate = true;
     }
 
     node.userData.update = update;
@@ -661,7 +736,20 @@ export function createDistrictKit(THREE) {
     const cabin = new THREE.InstancedMesh(cabinGeo, palette.glass, count);
     const head = new THREE.InstancedMesh(lampGeo, neon.white, count * 2);
     const tail = new THREE.InstancedMesh(lampGeo, neon.red, count * 2);
-    for (const mesh of [body, cabin, head, tail]) {
+    // Occupants: a torso and a head in the driver's seat. A cruising car with an
+    // empty cabin is the tell that traffic is scenery, and it is visible from the
+    // pavement long before the car itself is.
+    const occupantGeo = new THREE.CapsuleGeometry(0.15, 0.3, 3, 8);
+    const occupants = new THREE.InstancedMesh(occupantGeo, tintable(0.7), count);
+    occupants.frustumCulled = false;
+    occupants.castShadow = false;
+    occupants.receiveShadow = false;
+    const occupantColour = new THREE.Color();
+    for (let index = 0; index < count; index += 1) {
+      occupants.setColorAt(index, occupantColour.set(list[index].driver ? "#3b2a22" : "#20242c"));
+    }
+    if (occupants.instanceColor) occupants.instanceColor.needsUpdate = true;
+    for (const mesh of [body, cabin, head, tail, occupants]) {
       mesh.frustumCulled = false;
       mesh.castShadow = false;
       mesh.receiveShadow = false;
@@ -674,45 +762,68 @@ export function createDistrictKit(THREE) {
     }
     if (body.instanceColor) body.instanceColor.needsUpdate = true;
 
-    const vehicles = list.map((car, index) => ({
-      car,
-      phase: index * 2.1,
-      anchor: { x: car.x, z: car.z },
-      yaw: Number.isFinite(car.yaw) ? car.yaw : 0,
-      speed: Math.max(0, Number(car.speed) || 0),
-      span: 6 + (index % 4) * 2.4,
-    }));
+    // Same struct-of-arrays layout as the crowd: one packed attribute per field,
+    // so the per-frame loop indexes arrays instead of chasing per-car objects.
+    const anchorX = new Float32Array(count);
+    const anchorZ = new Float32Array(count);
+    const yaws = new Float32Array(count);
+    const speeds = new Float32Array(count);
+    const spans = new Float32Array(count);
+    const phases = new Float32Array(count);
+    const seated = new Uint8Array(count);
+    for (let index = 0; index < count; index += 1) {
+      const car = list[index];
+      anchorX[index] = car.x;
+      anchorZ[index] = car.z;
+      yaws[index] = Number.isFinite(car.yaw) ? car.yaw : 0;
+      speeds[index] = Math.max(0, Number(car.speed) || 0);
+      spans[index] = 6 + (index % 4) * 2.4;
+      phases[index] = index * 2.1;
+      seated[index] = car.driver ? 1 : 0;
+    }
 
-    const dummy = new THREE.Object3D();
+    // Direct instance-buffer writes, the same path the crowd takes.
+    const bodyOut = body.instanceMatrix.array;
+    const cabinOut = cabin.instanceMatrix.array;
+    const headOut = head.instanceMatrix.array;
+    const tailOut = tail.instanceMatrix.array;
+    const occupantsOut = occupants.instanceMatrix.array;
+
     function update(dt, now) {
       const time = Number.isFinite(now) ? now : 0;
       for (let index = 0; index < count; index += 1) {
-        const vehicle = vehicles[index];
-        const moving = vehicle.speed > 0.2;
-        const travel = moving ? Math.sin(time * (0.18 + vehicle.speed / 42) + vehicle.phase) * vehicle.span : 0;
-        const x = vehicle.anchor.x + Math.sin(vehicle.yaw) * travel;
-        const z = vehicle.anchor.z + Math.cos(vehicle.yaw) * travel;
-        dummy.position.set(x, 0.34, z);
-        dummy.rotation.set(0, vehicle.yaw, 0);
-        dummy.updateMatrix();
-        body.setMatrixAt(index, dummy.matrix);
-        dummy.position.set(x, 0.72, z);
-        dummy.updateMatrix();
-        cabin.setMatrixAt(index, dummy.matrix);
+        const yaw = yaws[index];
+        const speed = speeds[index];
+        const moving = speed > 0.2;
+        const travel = moving ? Math.sin(time * (0.18 + speed / 42) + phases[index]) * spans[index] : 0;
+        const sin = Math.sin(yaw);
+        const cos = Math.cos(yaw);
+        const x = anchorX[index] + sin * travel;
+        const z = anchorZ[index] + cos * travel;
+        const at = index * 16;
+        writeInstanceMatrix(bodyOut, at, x, 0.34, z, yaw, 1);
+        writeInstanceMatrix(cabinOut, at, x, 0.72, z, yaw, 1);
+
+        // The seat is the prefab's own offset, rotated into the car's frame —
+        // the same numbers the DataModel seats its driver with. An empty car
+        // parks its occupant below the road rather than drawing a ghost driver.
+        if (seated[index]) {
+          writeInstanceMatrix(occupantsOut, at, x - 0.34 * cos + 0.08 * sin, 0.98, z + 0.34 * sin + 0.08 * cos, yaw, 1);
+        } else {
+          writeInstanceMatrix(occupantsOut, at, x, -4, z, yaw, 1);
+        }
         for (let side = 0; side < 2; side += 1) {
           const offset = side === 0 ? 0.27 : -0.27;
-          dummy.position.set(x + Math.sin(vehicle.yaw) * 0.92, 0.36, z + Math.cos(vehicle.yaw) * offset);
-          dummy.updateMatrix();
-          head.setMatrixAt(index * 2 + side, dummy.matrix);
-          dummy.position.set(x - Math.sin(vehicle.yaw) * 0.92, 0.36, z + Math.cos(vehicle.yaw) * offset);
-          dummy.updateMatrix();
-          tail.setMatrixAt(index * 2 + side, dummy.matrix);
+          const lampAt = (index * 2 + side) * 16;
+          writeInstanceMatrix(headOut, lampAt, x + sin * 0.92, 0.36, z + cos * offset, yaw, 1);
+          writeInstanceMatrix(tailOut, lampAt, x - sin * 0.92, 0.36, z + cos * offset, yaw, 1);
         }
       }
       body.instanceMatrix.needsUpdate = true;
       cabin.instanceMatrix.needsUpdate = true;
       head.instanceMatrix.needsUpdate = true;
       tail.instanceMatrix.needsUpdate = true;
+      occupants.instanceMatrix.needsUpdate = true;
     }
 
     node.userData.update = update;

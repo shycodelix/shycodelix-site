@@ -55,7 +55,7 @@ const ENTITY_KIND = Object.freeze({ character: 1, vehicle: 2, prop: 3 });
  * `spawn` refuses at capacity rather than growing — a ceiling that moves is not
  * a ceiling.
  */
-function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
+function createWorkspace({ seed, capacity, sectorCapacity, signals, recycleLimit }) {
   const size = Math.max(0, Math.floor(capacity));
   const positions = new Float32Array(size * 3);
   const yaws = new Float32Array(size);
@@ -69,6 +69,23 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
   /** Resident sectors, nearest first. */
   const resident = [];
   const entityById = new Map();
+  /**
+   * Validated component clones that came back when a sector streamed out, keyed
+   * by prefab. A ring swap despawns and respawns the same pedestrians, so
+   * without this the streamer pays a `zod` parse per pedestrian per ring — the
+   * single most expensive thing in a district rebuild. Only components are
+   * recycled: an entity object is never handed out twice, because a stale handle
+   * has to stay stale.
+   */
+  const recycled = new Map();
+  let reuseCount = 0;
+  // One ring's worth per prefab. A drive that despawns the same prefab a
+  // thousand times must not retain a thousand clones: past this the bucket stops
+  // growing and the allocator takes over, which is the behaviour it had before.
+  const bucketCap = Math.max(32, Math.floor(recycleLimit));
+  /** Bumped on every transform write, so a view can tell a still frame from one
+   *  it has to redraw without diffing every slot. */
+  let transformStamp = 0;
 
   for (let index = 0; index < size; index += 1) free[index] = size - 1 - index;
   let freeCount = size;
@@ -79,6 +96,7 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
   function writeTransform(slot) {
     const entity = slots[slot];
     if (!entity) return;
+    transformStamp += 1;
     positions[slot * 3] = entity.x;
     positions[slot * 3 + 1] = entity.y;
     positions[slot * 3 + 2] = entity.z;
@@ -101,8 +119,12 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
    * cannot introduce a component field the schema does not know.
    */
   function spawn(prefabId, overrides = {}) {
-    const prefab = clonePrefab(prefabId, overrides.components ? { components: overrides.components } : {});
+    const custom = overrides.components && typeof overrides.components === "object" ? overrides.components : null;
+    const bucket = custom ? null : recycled.get(prefabId);
+    const pooled = bucket && bucket.length ? bucket.pop() : null;
+    const prefab = pooled ? prefabById(prefabId) : clonePrefab(prefabId, custom ? { components: custom } : {});
     if (!prefab) return null;
+    if (pooled) reuseCount += 1;
     const slot = allocate();
     if (slot < 0) return null;
     const transform = { ...prefab.components.transform, ...(overrides.transform || {}) };
@@ -118,7 +140,10 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
       kind: prefab.kind,
       label: prefab.label,
       tags: prefab.tags,
-      components: prefab.components,
+      components: pooled || prefab.components,
+      // A spawn that overrode its components owns a bespoke clone; a district
+      // one is the prefab's own shape and may go back in the bucket untouched.
+      recyclable: !custom,
       x: transform.x,
       y: transform.y,
       z: transform.z,
@@ -151,6 +176,16 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     yaws[slot] = 0;
     free[freeCount++] = slot;
     entityById.delete(entity.id);
+    // The components were validated on spawn and never mutated in place, so the
+    // clone can be handed to the next entity of the same prefab as-is.
+    if (entity.recyclable && entity.components) {
+      let bucket = recycled.get(entity.prefab);
+      if (!bucket) {
+        bucket = [];
+        recycled.set(entity.prefab, bucket);
+      }
+      if (bucket.length < bucketCap) bucket.push(entity.components);
+    }
     return true;
   }
 
@@ -158,6 +193,24 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     const freed = release(entity);
     if (freed) signals.fire("Despawned", entity);
     return freed;
+  }
+
+  /**
+   * Everything the toucher is now within reach of, with an action to offer.
+   * Roblox's `Touched` fires per contact; this fires per contact that has an
+   * `Interactable`, because a signal nobody can act on is noise in a HUD.
+   */
+  function fireTouches(entity) {
+    const radius = entity.components?.rigidBody?.radius ?? 0.3;
+    for (let slot = 0; slot < size; slot += 1) {
+      const other = slots[slot];
+      if (!other || other === entity) continue;
+      const action = other.components?.interactable;
+      if (!action || action.action === "none") continue;
+      if (Math.hypot(other.x - entity.x, other.z - entity.z) <= action.radius + radius) {
+        signals.fire("Touched", { toucher: entity, target: other, action: action.action });
+      }
+    }
   }
 
   /** Move an entity; the SoA buffer follows, so a reader is never a frame behind. */
@@ -168,11 +221,57 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     live.z = z;
     live.yaw = yaw;
     writeTransform(live.slot);
+    fireTouches(live);
     return true;
+  }
+
+  /**
+   * The first entity a ground ray meets, or null. Marched rather than swept: the
+   * workspace holds a few hundred colliders on a 16-unit grid, so a 0.3-unit
+   * step reaches further than any interaction prompt needs and is exact enough
+   * to point at the thing under the cursor.
+   */
+  function raycast(origin, direction, { maxDistance = 40, step = 0.3 } = {}) {
+    if (!origin || !direction || !Number.isFinite(maxDistance)) return null;
+    const length = Math.hypot(Number(direction.x) || 0, Number(direction.z) || 0);
+    if (!(length > 0)) return null;
+    const dx = direction.x / length;
+    const dz = direction.z / length;
+    for (let travelled = 0; travelled <= maxDistance; travelled += step) {
+      const x = origin.x + dx * travelled;
+      const z = origin.z + dz * travelled;
+      let best = null;
+      for (let slot = 0; slot < size; slot += 1) {
+        const entity = slots[slot];
+        if (!entity) continue;
+        const radius = entity.components?.rigidBody?.radius ?? 0.3;
+        const gap = Math.hypot(entity.x - x, entity.z - z);
+        if (gap > radius) continue;
+        if (!best || gap < best.gap) best = { entity, gap };
+      }
+      if (best) return { entity: best.entity, distance: travelled, point: { x, z } };
+    }
+    return null;
   }
 
   function get(id) {
     return entityById.get(id) || null;
+  }
+
+  /**
+   * Visit every live entity without building an array first: the fixed-step
+   * systems run up to eight times per frame, and an allocation per tick is a
+   * per-tick garbage bill.
+   */
+  function forEach(visit) {
+    let visited = 0;
+    for (let slot = 0; slot < size; slot += 1) {
+      const entity = slots[slot];
+      if (!entity) continue;
+      visited += 1;
+      visit(entity, slot);
+    }
+    return visited;
   }
 
   /** Everything alive, in slot order. Cheap enough for a render pass. */
@@ -198,6 +297,21 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     return removed;
   }
 
+  /** A car's seat, in world units. Rotating the offset by the car's yaw is the
+   *  whole difference between a driver and a person standing in the road. */
+  function seatOf(entity) {
+    const seat = entity?.components?.seat;
+    if (!seat) return null;
+    const yaw = Number.isFinite(entity.yaw) ? entity.yaw : 0;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    return {
+      x: entity.x + seat.x * cos + seat.z * sin,
+      z: entity.z - seat.x * sin + seat.z * cos,
+      yaw: yaw + (Number.isFinite(seat.yaw) ? seat.yaw : 0),
+    };
+  }
+
   function loadSector(sector) {
     const record = { key: sector.key, entities: [], lod: sector.lod };
     resident.push(record);
@@ -216,6 +330,26 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     pack(sector.npcs, (npc) => spawn(npc.prefab, { x: npc.x, z: npc.z, yaw: npc.yaw, data: { npc, population: true } }));
     pack(sector.vehicles, (car) => spawn(car.prefab, { x: car.x, z: car.z, yaw: car.yaw, data: { vehicle: car, population: true } }));
     pack(sector.props, (prop) => spawn(prop.kind, { x: prop.x, z: prop.z, yaw: prop.yaw, data: { prop, population: true } }));
+
+    // Every cruising car gets a driver in its seat. Without one, a car that
+    // moves on its own is the most procedural thing in the frame.
+    for (const id of [...record.entities]) {
+      const car = entityById.get(id);
+      if (!car?.vehicle?.cruising) continue;
+      const seat = seatOf(car);
+      if (!seat) continue;
+      const driver = spawn("pedestrian", {
+        x: seat.x,
+        z: seat.z,
+        yaw: seat.yaw,
+        data: { driverOf: car.id, driverKey: car.vehicle.id, sector: sector.key, population: true },
+      });
+      if (!driver) continue;
+      driver.owner = sector.key;
+      driver.zone = sector.zone;
+      owners[driver.slot] = index + 1;
+      record.entities.push(driver.id);
+    }
     signals.fire("SectorLoaded", { key: sector.key, zone: sector.zone, lod: sector.lod, entities: record.entities });
     return record;
   }
@@ -264,6 +398,8 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     for (const record of [...resident]) despawnSector(record.key);
     for (const entity of children()) release(entity);
     resident.length = 0;
+    recycled.clear();
+    reuseCount = 0;
   }
 
   function stats() {
@@ -275,6 +411,12 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
       free: freeCount,
       highWater,
       streaming,
+      reused: reuseCount,
+      retained: (() => {
+        let total = 0;
+        for (const bucket of recycled.values()) total += bucket.length;
+        return total;
+      })(),
     };
   }
 
@@ -282,16 +424,21 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     spawn,
     despawn,
     moveTo,
+    raycast,
     get,
     children,
+    forEach,
+    seatOf,
     has: (id) => entityById.has(id),
     streamTo,
     setStreaming(on) {
       streaming = Boolean(on);
       return streaming;
     },
-    /** The SoA views, for a renderer that wants to copy rather than iterate. */
-    buffers: () => ({ positions, yaws, kinds, owners, capacity: size, active: size - freeCount }),
+    /** The SoA views, for a renderer that wants to copy rather than iterate.
+     *  `dirty()` is a monotonic counter bumped by every transform write: compare
+     *  it with the value you drew and a still frame needs no redraw. */
+    buffers: () => ({ positions, yaws, kinds, owners, capacity: size, active: size - freeCount, dirty: () => transformStamp }),
     stats,
     clear,
     sectorKeys: () => resident.map((record) => record.key),
@@ -309,10 +456,11 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
  * Build a world. Nothing here touches `window`, `navigator` or a canvas: a test
  * can create a DataModel, stream it and assert on the entities with no GPU.
  */
-export function createDataModel({ seed = 0, tier = "high", capacity = 640, sectorCapacity = 25, fixedHz = FIXED_HZ } = {}) {
+export function createDataModel({ seed = 0, tier = "high", capacity = 640, sectorCapacity = 25, fixedHz = FIXED_HZ, recycleLimit = 200 } = {}) {
   const signals = createSignalBag("dataModel", [
     "Spawned",
     "Despawned",
+    "Touched",
     "SectorLoaded",
     "SectorUnloaded",
     "StateChanged",
@@ -320,7 +468,7 @@ export function createDataModel({ seed = 0, tier = "high", capacity = 640, secto
     "LightingChanged",
   ]);
   const lifecycle = createLifecycle();
-  const workspace = createWorkspace({ seed, capacity, sectorCapacity, signals });
+  const workspace = createWorkspace({ seed, capacity, sectorCapacity, signals, recycleLimit });
 
   /** ReplicatedStorage is the prefab registry, not a copy of it. */
   const replicatedStorage = {
@@ -388,6 +536,50 @@ export function createDataModel({ seed = 0, tier = "high", capacity = 640, secto
       return players.localPlayer.character;
     },
   };
+
+  /**
+   * Traffic drives on the fixed clock.
+   *
+   * A car moved in `Update` moves with the display: at 30 fps it teleports a
+   * frame's worth of road, and a 144 Hz monitor drives it three times faster
+   * than a laptop. `FixedUpdate` runs at 120 Hz whatever the display did, and a
+   * ping-pong around the spot the sector put the car keeps it inside its own
+   * chunk — the streamer can drop that chunk at any moment, so a car that
+   * wandered out would keep driving over nothing.
+   */
+  lifecycle.on("FixedUpdate", (dt) => {
+    const step = Number.isFinite(dt) ? dt : FIXED_DT;
+    workspace.forEach((entity) => {
+      const car = entity.vehicle;
+      if (!car?.cruising) return;
+      const speed = Math.max(0, Number(car.speed) || 0);
+      if (speed <= 0) return;
+      const reach = Math.max(1, Number(car.span) || 3);
+      const anchor = entity.cruiseAnchor || (entity.cruiseAnchor = { x: entity.x, z: entity.z });
+      const state = entity.cruise || (entity.cruise = { t: 0, dir: 1 });
+      state.t += speed * step * state.dir;
+      if (state.t >= reach) {
+        state.t = reach;
+        state.dir = -1;
+      } else if (state.t <= -reach) {
+        state.t = -reach;
+        state.dir = 1;
+      }
+      const yaw = Number.isFinite(entity.yaw) ? entity.yaw : 0;
+      workspace.moveTo(entity, anchor.x + Math.sin(yaw) * state.t, anchor.z + Math.cos(yaw) * state.t, yaw);
+    });
+
+    // The driver rides separately, so it is placed from the car's seat after
+    // every car has moved: reading a seat mid-pass would put half the drivers
+    // one tick behind their own car.
+    workspace.forEach((entity) => {
+      if (!entity.driverOf) return;
+      const car = workspace.get(entity.driverOf);
+      if (!car) return;
+      const seat = workspace.seatOf(car);
+      if (seat) workspace.moveTo(entity, seat.x, seat.z, seat.yaw);
+    });
+  });
 
   let elapsed = 0;
   let accumulator = 0;

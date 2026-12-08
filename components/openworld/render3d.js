@@ -1259,6 +1259,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   const makeWorld = (value) => createDataModel({ seed: value, capacity: 1400, sectorCapacity: 25 });
   let world = makeWorld(seedValue);
   let districtLife = null;
+  /** Sandbox spawns get their own ids so two of them never collide. */
+  let counter = 0;
 
   /** Throw away the instanced geometry of the last ring. Shared palette
    *  materials are not ours, so only the per-crowd ones are disposed. */
@@ -1315,9 +1317,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     skyline = next;
     scene.add(skyline);
     // Same place, same seed, same people: the workspace streams sectors around
-    // the visitor and the renderer redraws only when something changed.
-    world.workspace.streamTo(x, z, { radius: 2, force: true });
-    rebuildLife();
+    // the visitor and the renderer redraws only when the sector set actually
+    // changed. The skyline moves every ring step, but a walker inside the same
+    // ring must not be torn down and rebuilt just because a chunk swapped.
+    const ring = world.workspace.streamTo(x, z, { radius: 2, force });
+    if (ring.changed || !districtLife) rebuildLife();
   }
 
   stream(0, 0, true);
@@ -1598,7 +1602,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     // nothing but a matrix array it already owns.
     if (districtLife) {
       const now = performance.now() / 1000;
-      for (const layer of districtLife.children) layer.userData.update?.(step, now);
+      // The camera goes in because the crowd drops hair and limbs by distance:
+      // detail is a screen-space budget, not a per-sector constant.
+      for (const layer of districtLife.children) layer.userData.update?.(step, now, camera);
     }
     // The canvas starts hidden (the 2D view draws until a context exists), so
     // its first measured size can be 0. Re-measure on the way in rather than
@@ -1771,6 +1777,37 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     setWorld,
     setVehicle,
     setGates,
+    /** The registry the drawer lists: the same validated templates a sector
+     *  clones, so the sandbox cannot invent a component nobody can draw. */
+    prefabs() {
+      return world.replicatedStorage.list();
+    },
+    /**
+     * Spawn one prefab into the world at a point. The entity carries the same
+     * shape a streamed one does (`npc` / `vehicle` / `prop`), because the
+     * instanced layers read that, not the prefab id — a spawn that skipped it
+     * would exist in the DataModel and be invisible on screen.
+     */
+    spawn(prefabId, at = {}) {
+      const template = world.replicatedStorage.get(prefabId);
+      if (!template) return null;
+      const x = Number(at.x) || 0;
+      const z = Number(at.z) || 0;
+      const yaw = Number(at.yaw) || 0;
+      const id = `sandbox:${prefabId}:${counter++}`;
+      const data = {};
+      if (template.kind === "character") {
+        data.npc = { id, x, z, yaw, speed: 0, span: 1, appearance: at.appearance || {} };
+      } else if (template.kind === "vehicle") {
+        data.vehicle = { id, prefab: prefabId, x, z, yaw, paint: at.paint || "#38e1ff", accent: "#ffd76a", speed: 0, span: 0, cruising: false, driver: null };
+      } else {
+        data.prop = { id, kind: prefabId, x, z, yaw, scale: 1 };
+      }
+      const entity = world.workspace.spawn(prefabId, { x, z, yaw, data });
+      if (!entity) return null;
+      rebuildLife();
+      return { id: entity.id, prefab: entity.prefab, kind: entity.kind };
+    },
     /** What the atmosphere actually settled on, for the debug snapshot. */
     stats() {
       const population = world.workspace.stats();
@@ -1785,7 +1822,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         scale: renderScale,
         // What the DataModel actually holds, so a review can tell a populated
         // district from a renderer that quietly drew nothing.
-        district: { entities: population.entities, sectors: population.sectors, layers },
+        district: { entities: population.entities, sectors: population.sectors, reused: population.reused, layers },
       };
     },
     dispose() {

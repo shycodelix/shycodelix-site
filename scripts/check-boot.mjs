@@ -170,6 +170,10 @@ try {
   if (atmosphere) {
     assert.ok(["DAWN", "DAY", "DUSK", "NIGHT"].includes(atmosphere.phase), `the atmosphere settled on a legal phase, not ${atmosphere.phase}`);
     assert.ok(Number.isFinite(atmosphere.wet) && atmosphere.wet >= 0 && atmosphere.wet <= 1, "wetness is a share, not a number from nowhere");
+    // The clone pool has to be wired even on a first ring: the number is read
+    // from `workspace.stats()`, so a zero means the bucket is fresh, not absent.
+    assert.ok(Number.isFinite(atmosphere.district?.reused), "the snapshot reports the clone pool's reuse count");
+    assert.ok(atmosphere.district?.reused >= 0, `reuse is a count, not ${atmosphere.district?.reused}`);
   }
 
   const paceStyle = await page.evaluate(() => document.querySelector(".rw-trial-pace i")?.style.transform ?? "");

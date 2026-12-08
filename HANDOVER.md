@@ -328,3 +328,69 @@ out of the runtime build, which is a real change: `scripts/og-sync.mjs` and
 `scripts/test-cards.mjs` both read those files as the source of the committed
 `public/og/*.png` cards. It is a scoped pass of its own, not a step to smuggle into
 a publish.
+
+## Handover: the sandbox runtime, and the order a publish happens in
+
+The engine grew four modules — `signal.js`, `prefabs.js`, `population.js` and `datamodel.js` — exported from `packages/avante-engine/src/index.js`. This is a JS-only surface: no new `av_[a-z_]+` export, so `engine.lock.json`, `public/avante/build.json` and the ABI list `check:avante` reads are unchanged, and the checked-in `.wasm` still matches its source.
+
+One trap worth keeping written down. `out/` is tracked, so a peer's rebuild and a local rebuild are mutually destructive in a rebase. The order that works, every pass:
+
+1. Commit the source changes while `out/` is untouched.
+2. `git fetch`, then `git rebase FETCH_HEAD`.
+3. Rebuild (`npm run build:export`) on the **merged** source, run the checks, commit `out/` on its own, and push.
+
+Rebuilding before the rebase is how a deploy ships the previous peer's feature set with your tests passing. And because `deploy.json` publishes `./out` through `sites-static/serve.js`, a stale `out/` is not a cosmetic problem — it is the site.
+
+## Handover: publishing is OpenNext now, and one line of it has to be patched
+
+`deploy.json` still describes the static worker, and Sites no longer accepts it: the environment answers `This environment uses Next.js caching. Run sites_prepare_next and deploy the OpenNext manifest it writes.` So publishing is three steps, in this order:
+
+1. `npm run build` must be `next build --webpack`. The Turbopack server build produces a worker bundle that dies at the first request with `ReferenceError: e is not defined` inside Next's own manifest loader; the webpack build of the same source does not. This is why `package.json`'s `build` script carries the flag.
+2. `sites_prepare_next` builds and bundles, writing `freebuff-sites-build/manifest.json` (the path `sites_deploy` wants) and `freebuff.wrangler.jsonc` (the local preview config).
+3. `npm run patch:opennext`, then `sites_deploy` with the manifest.
+
+Step 3 exists because of a real adapter gap, not a local quirk. Next 16.5 writes `server/functions-config-manifest.json` as soon as the build has a route handler — here `app/api/[...path]/route.server.js` — and `@opennextjs/cloudflare@1.20.12` does not bundle it. `NextNodeServer.getMiddlewareConfig()` reads it with `require()`, and inside workerd that throws an error with no `code`, so the method's own `catch` rethrows and **every route 500s**, including `/api/health`. That is what a 502 on the Sites URL looks like from outside.
+
+`scripts/patch-opennext-bundle.mjs` turns that one guard into `if (false)` in `freebuff-sites-build/worker/deploy-entry.js`. This site has no middleware, so the lookup has nothing to find and `undefined` is the answer Node gives a site without middleware anyway. Nothing else in the bundle is touched, and the script refuses to run if the guard is not exactly where it expects — a silent no-op there is a production 502.
+
+Two more things learned the hard way. The webpack build needs roughly 3 GB: leftover `wrangler dev` / `workerd` processes from a previous preview are enough to have it SIGKILLed mid-compile (exit 137), so kill them before `sites_prepare_next`. And `wrangler dev` re-bundles the entry, so its local output is not the file that ships; verify a patched bundle by pointing a temporary config's `main` at `freebuff-sites-build/worker/deploy-entry.js` itself.
+
+## Handover: the district stands on the pavement now
+
+This pass finished the items the last two briefs left open. In the engine:
+
+- `city.js` grew `sidewalkPath(path, { side, width })` — the lane offset to one kerb, in the same shape `streetPath` returns, so `pointOnStreet` walks it unchanged.
+- `population.js` places people on a pavement first and only falls back to a free cell (a walker in the lane reads as a bug even when the car beside them is a coincidence), vehicles carry a `span`, and `LOD_DETAIL` / `detailDistance(part, lod)` put the detail bands on the same budgets that decide how many people a ring draws.
+- `prefabs.js` gained a `seat` component (each vehicle's driver position, in the car's own space). `datamodel.js` spawns a driver in that seat for every cruising car, and the new `FixedUpdate` system drives cars on the 120 Hz clock (ping-pong inside their own chunk, so the streamer can drop the chunk safely) with drivers placed from the seat after the cars move.
+- `interactables.js` is the engine-side registry a HUD asks "what can I press E on, nearest first". Distance decides; action priority only breaks a near-tie.
+- The pause menu's Engine tab has the sandbox drawer: the registry's prefabs, spawnable at your feet through `renderer3d.spawn()`, which gives the entity the same `npc`/`vehicle`/`prop` shape a streamed one has (otherwise it exists in the DataModel and is invisible on screen).
+
+`check:craft` now fails if the crowd's detail bands stop coming from `LOD_DETAIL`, or if any LOD budget grows outward.
+
+The two draw-cost items this section used to list as open are closed:
+
+- **The crowd draw is SoA.** `district3d.js` keeps walker state in packed `Float32Array`s (anchor x/z, yaw, speed, span, scale, phase) instead of one object per walker, and `writeInstanceMatrix()` composes `Rx·Ry·Rz` scale and translation straight into each `InstancedMesh`'s `instanceMatrix.array`. No `Object3D`, no `Matrix4`, no `setMatrixAt` per body part on the hot path. The maths is held to Three's own `Object3D.updateMatrix` by a numeric test in `test-openworld.mjs` (five poses, all 16 elements, 1e-6), and `check:craft` now fails if the crowd goes back to copying through `setMatrixAt`.
+- **Prefab clones are pooled on stream-out.** `datamodel.js` keeps a per-prefab bucket of released, already-validated `components` and hands one to the next spawn of that prefab, so a ring swap no longer pays a `zod` parse per pedestrian. Entity objects are never recycled — a stale handle has to stay stale — and a spawn that overrode its components keeps its bespoke clone out of the bucket. `workspace.stats().reused` counts the reuses; `test-engine-sandbox.mjs` covers reuse, entity identity and the custom-components exemption.
+
+**Still open, honestly:** the Rust mirror plus its parity check — blocked, not skipped: this host has no `cargo`, `rustc` or `wasm-pack`, so `crates/avante-engine` cannot be built or verified here.
+
+### The pass after that: the draw cost and the streaming cost
+
+- **Traffic joined the crowd on the direct path.** `trafficField` now keeps anchor/yaw/speed/span/phase in packed arrays and writes body, cabin, occupants and both lamps straight into the instance buffers, so the district has no per-part `Matrix4` on the frame at all. `check:craft` refuses `setMatrixAt` in either builder.
+- **Detail fades instead of popping.** Hair and limbs leave over 4 and 6 metres off their `LOD_DETAIL` bands, so a crowd does not shed its arms in unison at one radius.
+- **The clone pool has a ceiling.** A bucket stops at `recycleLimit` (default 200) per prefab; `stats().retained` reports what is held, and `stats().reused` what came back. A drive cannot keep a clone per pedestrian ever spawned.
+- **The ring no longer rebuilds for nothing.** `render3d.stream()` streams the ring unforced and only rebuilds the living layer when the sector set actually changed; a walker inside the same ring survives a chunk swap.
+- **`buffers().dirty`** is the transform generation counter — compare it with the value you drew and a still frame needs no redraw.
+- **`packages/avante-engine/src/crowd.js`** exports `describeCrowd(buffers, { eye })`: walkers, nearest distance, dirty counter, and the kind table, with no Three and no prefab registry in the import graph. `npm run check:crowd` is the standalone gate for the crowd and the pool (131 walkers, 130 clones reused across a ring swap, bucket capped at 32 of 32).
+- **The Engine tab** now prints `N clones reused`, and `check:boot` asserts the snapshot carries the counter.
+- **`check:craft`** prints which path the crowd draws through, refuses an instanced builder it has no budget for, and requires a `cap` in every live builder's signature. `check:a11y` now sweeps `/os/?mode=world&debug=1`, and `patch:opennext` prints each patched file's line count.
+
+**Two roadmap items were deliberately not built:** per-sector mesh splitting for culling (it costs ~4× the draw calls to save instanced writes on a ring that is already one pass — a real trade, but one that needs a frame-budget review, not a checkbox) and a per-walker wardrobe seeded from the sector (the appearance already comes from the sector's own population seed, so a rebuilt ring reproduces the same wardrobe; there is nothing left to add).
+
+**A regression this pass found the hard way:** the crowd's fade first read its per-walker scale before that `const` was initialised, so `update()` threw a TDZ error on the first frame and the whole WebGL view silently fell back to the 2D canvas (the promise rejects inside `.then`, so nothing reaches the console). `npm test`, `lint` and `typecheck` were all green. `test-openworld.mjs` now drives `crowd()` and `trafficField()` headlessly with real `THREE` objects for two frames and asserts finite, changing matrices, which is the check that would have caught it. **The deployed page is the only place this class of failure shows up**, so the browser check after a deploy is not optional.
+
+Baseline for the next pass: `npm test` 377+ tests, `check:crowd` 131 walkers / 130 reuses, live district 251 entities across 25 sectors (crowd 115, traffic 32, props 88), zero console errors on the deployed world page.
+
+**Publishing:** `npm run patch:opennext` is now also `postbuild`, so `sites_prepare_next`'s own `npm run build` patches Next's manifest require in `node_modules` *before* OpenNext bundles, and the bundle ships fixed without anyone remembering a second command. The script still patches an already-built `worker/deploy-entry.js` when it finds one, and exits non-zero if either target's shape has moved.
+
+Production URL: `https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site`. Production is the OpenNext Worker, so `/api/*` (health, shell, chat) runs there now — `deploy.json` and `sites-static/serve.js` describe the static worker that Sites no longer accepts, and are kept only because `check:deploy` reads them.

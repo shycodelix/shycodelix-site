@@ -153,6 +153,19 @@ export const InteractableSchema = z.object({
   radius: z.number().positive(),
 });
 
+/**
+ * Where a rider sits, in the prefab's own space. A car with no seat cannot hand
+ * a driver to the world, and a driver placed by eye is a person floating a
+ * hand's width above the roof on every model but the one it was tuned against.
+ */
+export const SeatSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  z: z.number(),
+  /** Facing inside the cabin; omitted means "the car's own yaw". */
+  yaw: z.number().optional(),
+});
+
 export const PREFAB_KINDS = ["character", "vehicle", "prop"];
 
 export const PrefabSchema = z.object({
@@ -169,6 +182,7 @@ export const PrefabSchema = z.object({
     appearance: AppearanceSchema.optional(),
     aiBrain: AiBrainSchema.optional(),
     interactable: InteractableSchema.optional(),
+    seat: SeatSchema.optional(),
   }),
 });
 
@@ -282,6 +296,9 @@ function vehiclePrefab(id) {
       rigidBody: { mass: id === "utility" ? 2400 : id === "exotic" ? 1380 : 1500, damping: 0.96, gravity: true, radius: 0.9 },
       vehicleDynamics: { maxSpeed: spec.maxSpeed, accel: spec.accel, grip: spec.grip, drift: spec.drift, gears: spec.gears },
       interactable: { action: "mount", radius: 2.4 },
+      // Left-hand drive, seated at dashboard height: the one offset every car in
+      // the garage shares, so a driver reads as sitting in whatever they drive.
+      seat: { x: -0.34, y: 1.02, z: 0.08 },
     },
   };
 }

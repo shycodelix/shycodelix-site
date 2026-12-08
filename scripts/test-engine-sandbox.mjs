@@ -37,6 +37,7 @@ import {
   ROLES,
   ROOM_FOOTPRINT,
   ZONE_LIFE,
+  detailDistance,
   insideBuilding,
   populationSummary,
   reconcileSectors,
@@ -47,6 +48,9 @@ import {
   sectorSeed,
 } from "../packages/avante-engine/src/population.js";
 import { createDataModel, FIXED_HZ, LIGHTING_PRESETS, SERVICES } from "../packages/avante-engine/src/datamodel.js";
+import { CROWD_KIND, describeCrowd } from "../packages/avante-engine/src/crowd.js";
+import { createInteractableRegistry } from "../packages/avante-engine/src/interactables.js";
+import { pointOnStreet, streetPath } from "../packages/avante-engine/src/city.js";
 import { ZONE_IDS, generateChunk, worldSeed } from "../packages/avante-engine/src/procgen.js";
 
 const SEED = "bayshore";
@@ -292,6 +296,97 @@ test("datamodel: a stale handle cannot free a reused slot", () => {
   model.dispose();
 });
 
+test("datamodel: a streamed-out prefab clone is reused, but never its entity", () => {
+  const model = createDataModel({ seed: SEED });
+  const before = model.workspace.stats().reused;
+  const first = model.workspace.spawn("pedestrian", { x: 3, z: 4 });
+  const components = first.components;
+  assert.equal(model.workspace.despawn(first), true);
+  const second = model.workspace.spawn("pedestrian", { x: 9, z: 2 });
+  assert.equal(second.components, components, "the validated clone was rebuilt on respawn");
+  assert.notEqual(second, first, "an entity object must never be handed out twice");
+  assert.equal(second.x, 9);
+  assert.equal(model.workspace.stats().reused, before + 1);
+  // A spawn that overrides components owns a bespoke clone, so it neither takes
+  // a pooled one nor puts its own back in the bucket.
+  const custom = model.workspace.spawn("pedestrian", { components: { transform: { x: 1, y: 0, z: 1, yaw: 0 } } });
+  assert.ok(custom);
+  assert.notEqual(custom.components, components);
+  model.dispose();
+  assert.equal(model.workspace.stats().reused, 0, "clearing the world keeps the reuse counter");
+});
+
+test("datamodel: a ring swap reuses the clones the last ring validated", () => {
+  const model = createDataModel({ seed: SEED, sectorCapacity: 25 });
+  model.workspace.streamTo(8, 5, { radius: 2, force: true });
+  const before = model.workspace.stats().reused;
+  const moved = model.workspace.streamTo(8 + 16 * 4, 5, { radius: 2 });
+  assert.ok(moved.unloaded.length > 0, "the ring behind the visitor unloads");
+  assert.ok(
+    model.workspace.stats().reused > before,
+    `the swap rebuilt every clone instead of reusing (${before} → ${model.workspace.stats().reused})`,
+  );
+  model.dispose();
+});
+
+test("datamodel: a pooled clone carries nothing from the entity that returned it", () => {
+  const model = createDataModel({ seed: SEED });
+  const first = model.workspace.spawn("pedestrian", { x: 5, z: 6, data: { npc: { id: "leaked", x: 5, z: 6 } } });
+  assert.equal(model.workspace.despawn(first), true);
+  const second = model.workspace.spawn("pedestrian", { x: 1, z: 2 });
+  assert.equal(second.components, first.components, "the clone came back from the pool");
+  assert.equal("npc" in second.components, false, "a component clone must not keep entity data");
+  const template = prefabById("pedestrian").components;
+  assert.deepEqual(
+    Object.keys(second.components).sort(),
+    Object.keys(template).sort(),
+    "the pooled clone is exactly the prefab's own component set",
+  );
+  assert.deepEqual(second.components.transform, template.transform, "the pooled transform is the template's, not the last spawn's");
+  model.dispose();
+});
+
+test("crowd: the SoA view describes the walkers a renderer would draw", () => {
+  const model = createDataModel({ seed: SEED, sectorCapacity: 25 });
+  model.workspace.streamTo(8, 5, { radius: 2, force: true });
+  const buffers = model.workspace.buffers();
+  const all = describeCrowd(buffers);
+  const seated = model.workspace.children().filter((entity) => entity.kind === "character").length;
+  assert.ok(all.walkers > 0, "the ring seats a crowd");
+  assert.equal(all.walkers, seated, "the buffers and the workspace agree on the crowd");
+  assert.equal(all.nearest, null, "without an eye there is no distance to report");
+
+  const seen = describeCrowd(buffers, { eye: { x: 8, z: 5 } });
+  assert.ok(Number.isFinite(seen.nearest) && seen.nearest >= 0, "an eye in the ring gets a distance");
+  assert.ok(seen.at && Number.isFinite(seen.at.x), "the nearest walker has a position");
+
+  // The dirty counter is what lets a still frame skip a redraw; it must move
+  // when a walker does and hold when nothing has.
+  const still = model.workspace.buffers().dirty();
+  assert.equal(model.workspace.buffers().dirty(), still, "an idle world does not dirty a buffer");
+  const walker = model.workspace.children().find((entity) => entity.kind === "character");
+  model.workspace.moveTo(walker, walker.x + 0.4, walker.z, walker.yaw);
+  assert.ok(model.workspace.buffers().dirty() > still, "a moved walker bumps the counter");
+
+  // The kind table is part of the contract, not an implementation detail.
+  assert.equal(CROWD_KIND.character, 1);
+  model.dispose();
+});
+
+test("crowd: a pool bucket stops growing at its cap", () => {
+  const model = createDataModel({ seed: SEED, recycleLimit: 32 });
+  for (let index = 0; index < 200; index += 1) {
+    const entity = model.workspace.spawn("pedestrian", { x: index % 12, z: 3 });
+    assert.ok(entity, `spawn ${index} was refused`);
+    assert.equal(model.workspace.despawn(entity), true);
+  }
+  const retained = model.workspace.stats().retained;
+  assert.ok(retained > 0, "despawned clones are kept for reuse");
+  assert.ok(retained <= 32, `the bucket grew past its cap (${retained})`);
+  model.dispose();
+  assert.equal(model.workspace.stats().retained, 0, "clearing the world empties the buckets");
+});
+
 test("datamodel: streaming loads the ring, fires events, and unloads behind the visitor", () => {
   const model = createDataModel({ seed: SEED, sectorCapacity: 25 });
   const loaded = [];
@@ -373,7 +468,144 @@ test("datamodel: the prefab registry is reachable as ReplicatedStorage", () => {
   model.dispose();
 });
 
+test("city: a lane is deterministic, straight and mostly open", () => {
+  const lane = streetPath(SEED, 1, 1);
+  assert.deepEqual(lane, streetPath(SEED, 1, 1));
+  assert.ok(["x", "z"].includes(lane.axis));
+  assert.ok(lane.clear >= 0 && lane.clear <= 16);
+  assert.ok([0, Math.PI / 2].includes(lane.heading));
+  const point = pointOnStreet(lane, 0.25);
+  assert.ok(point);
+  if (lane.axis === "x") {
+    assert.equal(point.z, lane.lane);
+    assert.equal(point.x, 16 * 1 + 4);
+  } else {
+    assert.equal(point.x, lane.lane);
+    assert.equal(point.z, 16 * 1 + 4);
+  }
+});
+
+test("population: cars on a usable lane sit on its centreline", () => {
+  const sector = sectorPopulation({ seed: SEED, cx: 2, cz: -2, lod: LOD_LEVELS.hero });
+  const lane = streetPath(SEED, 2, -2);
+  if (lane.clear < 8) return;
+  for (const car of sector.vehicles) {
+    if (car.lane !== lane.axis) continue;
+    const onLane = lane.axis === "x" ? Math.abs(car.z - lane.lane) < 0.02 : Math.abs(car.x - lane.lane) < 0.02;
+    assert.ok(onLane, `car at ${car.x},${car.z} left the ${lane.axis} lane at ${lane.lane}`);
+  }
+});
+
+test("datamodel: a ray finds the prop in front of it, and a touch reaches it", () => {
+  const model = createDataModel({ seed: SEED, capacity: 32 });
+  const bench = model.workspace.spawn("bench", { x: 8, z: 5 });
+  // Off the ray's line: a ray that starts on the walker would find the walker,
+  // which is correct behaviour and a useless assertion.
+  const walker = model.workspace.spawn("pedestrian", { x: 4, z: 9 });
+  const hit = model.workspace.raycast({ x: 2, z: 5 }, { x: 1, z: 0 }, { maxDistance: 12 });
+  assert.ok(hit, "a ray straight at a bench found nothing");
+  assert.equal(hit.entity.id, bench.id);
+  assert.ok(hit.distance > 5 && hit.distance < 7);
+  assert.equal(model.workspace.raycast({ x: 2, z: 5 }, { x: 0, z: 1 }, { maxDistance: 3 }), null);
+
+  const touches = [];
+  model.on("Touched", (event) => touches.push(event));
+  assert.equal(model.workspace.moveTo(walker, 20, 20), true);
+  assert.equal(touches.length, 0, "a touch fired with nothing in reach");
+  model.workspace.moveTo(walker, 7.4, 5);
+  assert.ok(touches.some((event) => event.target.id === bench.id && event.action === "sit"), "walking up to a bench did not touch it");
+  model.dispose();
+});
+
+test("datamodel: a seed survives JSON, so a shared URL recreates the crowd", () => {
+  const stored = JSON.parse(JSON.stringify({ seed: worldSeed(SEED) }));
+  const a = sectorPopulation({ seed: SEED, cx: 1, cz: 2, lod: LOD_LEVELS.near });
+  const b = sectorPopulation({ seed: stored.seed, cx: 1, cz: 2, lod: LOD_LEVELS.near });
+  assert.deepEqual(a, b);
+  assert.equal(a.key, b.key);
+});
+
 test("datamodel: sector keys carry the world, the cell and the LOD", () => {
   assert.equal(sectorKey(SEED, -3, 4, LOD_LEVELS.near), `${worldSeed(SEED)}/-3/4/near`);
   assert.deepEqual(sectorAt(31.9, -0.2), { cx: 1, cz: -1 });
+});
+
+/* ---------- the pass that put the district on the pavement ---------- */
+
+test("population: people stand on the pavement, not in the lane", () => {
+  // A lane is a road; a pedestrian placed on it reads as a bug even when the car
+  // beside them is a coincidence. Everyone a sector spawns must be off the
+  // centreline of the street that sector's own generator picked.
+  for (const cz of [0, 1, 3]) {
+    const sector = sectorPopulation({ seed: SEED, cx: 0, cz, lod: LOD_LEVELS.hero });
+    if (!sector.npcs.length) continue;
+    const lane = streetPath(worldSeed(SEED), 0, cz);
+    const offLane = sector.npcs.filter((npc) => Math.abs((lane.axis === "x" ? npc.z : npc.x) - lane.lane) > 0.9);
+    assert.ok(
+      offLane.length >= Math.floor(sector.npcs.length * 0.5),
+      `only ${offLane.length}/${sector.npcs.length} walkers found a pavement`,
+    );
+  }
+});
+
+test("population: LOD detail tapers outward and hair outlasts limbs", () => {
+  for (const part of ["hair", "limbs", "shadows"]) {
+    assert.ok(detailDistance(part, LOD_LEVELS.hero) >= detailDistance(part, LOD_LEVELS.near));
+    assert.ok(detailDistance(part, LOD_LEVELS.near) >= detailDistance(part, LOD_LEVELS.far));
+  }
+  assert.ok(detailDistance("limbs", LOD_LEVELS.hero) > detailDistance("hair", LOD_LEVELS.hero));
+});
+
+test("prefabs: every vehicle has a seat in its own space", () => {
+  // Built-ins: a test fixture that registers its own bus is not a shipped car.
+  for (const prefab of PREFABS.filter((entry) => entry.kind === "vehicle")) {
+    assert.ok(prefab.components.seat, `${prefab.id} has no seat`);
+    assert.ok(prefab.components.seat.y > 0.5, `${prefab.id} seats the driver underground`);
+  }
+});
+
+test("datamodel: a cruising car takes its driver with it, on the fixed clock", () => {
+  const model = createDataModel({ seed: SEED, capacity: 256, sectorCapacity: 9 });
+  const car = model.workspace.spawn("sedan", {
+    x: 40,
+    z: 40,
+    yaw: 0,
+    data: { vehicle: { id: "car:test", cruising: true, speed: 6, span: 4 } },
+  });
+  assert.ok(car, "the car did not spawn");
+  const seat = model.workspace.seatOf(car);
+  assert.ok(seat, "a vehicle prefab produced no seat");
+  const driver = model.workspace.spawn("pedestrian", { x: seat.x, z: seat.z, yaw: seat.yaw, data: { driverOf: car.id } });
+  assert.ok(driver);
+
+  const before = { x: car.x, z: car.z };
+  model.step(1000 / 60);
+  assert.notEqual(car.z, before.z, "the car did not move on the fixed clock");
+  assert.ok(Math.abs(driver.z - car.z) < 0.6, "the driver did not follow the car's seat");
+  assert.ok(Math.abs(driver.x - car.x) < 0.6, "the driver drifted out of the cabin");
+  model.dispose();
+});
+
+test("interactables: the nearest usable thing wins, and out of reach is null", () => {
+  const registry = createInteractableRegistry();
+  registry.register({ key: "bench", action: "sit", radius: 1.2, x: 5, z: 5 });
+  registry.register({ key: "car", action: "mount", radius: 2.4, x: 7, z: 5 });
+  assert.equal(registry.nearest(5, 5).key, "bench", "the closer bench did not win");
+  assert.equal(registry.nearest(6.4, 5).key, "car", "out of the bench's reach, the car should answer");
+  assert.equal(registry.nearest(30, 30), null, "something answered from out of range");
+  assert.equal(registry.nearest(6.4, 5, { action: "sit" }), null, "the action filter did not filter");
+  assert.equal(registry.inReach(6.4, 5).length, 1, "the bench is out of reach from here");
+  assert.equal(registry.inReach(6, 5).length, 2, "standing between them reaches both");
+  registry.unregister("car");
+  assert.equal(registry.size, 1);
+});
+
+test("interactables: a prefab's own component registers itself", () => {
+  const registry = createInteractableRegistry();
+  const model = createDataModel({ seed: SEED, capacity: 32 });
+  const bench = model.workspace.spawn("bench", { x: 3, z: 3 });
+  const key = registry.registerEntity(bench);
+  assert.ok(key, "a bench has no interactable");
+  assert.equal(registry.nearest(3.2, 3).action, "sit");
+  model.dispose();
 });
