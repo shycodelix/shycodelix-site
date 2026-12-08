@@ -6,38 +6,69 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **"Last task" across a reload.** The engine panel's receipt lives in
-   memory, so a reload loses the only record of what ran;
-   `components/EngineBadge.js` can keep `last` in `sessionStorage`, and the
-   workbench flow's deep-link reload can assert the line survived.
-2. **How far a stopped run got.** `lib/wasm/client.js` dispatches
-   `shy:task-stopped` without the elapsed ms; a Recycle Bin entry that says how
-   long the cancelled run ran is the receipt a visitor would want, held to
-   `scripts/test-worker.mjs`.
-3. **The consolidated System Settings window.** Display, sound, wallpaper and
+1. **The consolidated System Settings window.** Display, sound, wallpaper and
    reset live in more than one place on the desk; one `System Settings` app
    (`components/SystemSettings.js`, registered in `components/Desktop.js`)
    owns them, with the 8-bit display mode reachable only there, checked by the
    workbench flow.
-4. **The Stop button in the run's first frame.** The button is painted a frame
+2. **The Stop button in the run's first frame.** The button is painted a frame
    after the run starts, which is why the stop ladder climbs three dithers;
    `components/ToolRaster.js` painting the button in the same state commit
    that sets `aria-busy` shrinks the ladder to one rung.
-5. **The hero's sticky band under the sweeps.** The hero's own band (58% on
+3. **The hero's sticky band under the sweeps.** The hero's own band (58% on
    light, transparent on dark) is excluded from both sweeps today; the zone
    script's band composite can cover it the way it now covers the reading
    bands.
-6. **Consumer pins off `fb41fc8`.** The engine tip `83fd8bd` has not had its
-   checks verified here; until it does, `engine.lock.json` and both consumers
+4. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
+   verified here; until it does, `engine.lock.json` and both consumers
    stay where they are.
-7. **Three colour parsers that must not drift.** The pixel-readback
+5. **Three colour parsers that must not drift.** The pixel-readback
    normaliser lives in three page functions that serialisation keeps apart —
    the audit's collector, its hover probe and the zone script's band read.
    Nothing shares them, so the check that dies when one drifts is the light
    sweep: `color(srgb …)` only enters the computed backgrounds where the veil
    is painted, and the light surface is where a mis-scaled channel shows.
+6. **Room props with weight.** The room's props are drawn at fixed map
+   positions — a pole, a case, a bumper — and the engine's `step_body`,
+   `Aabb` push-out and swept ray are pure and already vendored, so a knockable
+   mug is a per-prop body plus a same-flight projection rather than a new
+   dependency. What it needs is the decision this file cannot make alone: a
+   click that grabs, or a walk that bumps, and what the mug does when it
+   lands. `components/RoomWalk.js` owns the projection; the crate's
+   `crates/avante-engine/src/physics.rs` owns the math.
 
 ## Done in the passes this file records
+
+- **The engine's receipt crosses a reload, and a stop says how far it got.**
+  `lib/engine-log.js` is the one place the receipt is written and read: a
+  `sessionStorage` row the engine client keeps beside its in-memory copy, so
+  the panel's "Last task" line is the line the closed page printed.
+  `scripts/workbench-browser.mjs` runs a sample when the tab has no receipt,
+  reads the line, reloads, and fails unless the line is unchanged — and a
+  receipt is only ever written by a finished run, so a stopped run never
+  claims one. `shy:task-stopped` and `shy:task-timeout` carry the elapsed
+  milliseconds from the run's own clock, which is the only place they exist,
+  and the Recycle Bin prints them: "A stopped run · text.diff · stopped after
+  6.4 s". RASTER's reset still clears both, because a receipt that outlives
+  its own reset is a claim the world no longer makes. Six facts in
+  `scripts/test-worker.mjs` hold all of it: the round-trip, the six shapes
+  that are not a receipt, a store that refuses every write, the reset, and
+  the two durations a stop may print.
+
+- **The room's camera has a field of view and the hour has a say.**
+  `fov` and `timeOfDay` are two settings in `lib/openworld/settings.js`'s
+  validated schema (74° by default — the picture the room shipped with, since
+  0.75 on the camera plane *is* 73.7° — and `auto`, which follows the GMT+8
+  clock). The pause menu's settings window gains the two rows the room never
+  had: a 55–105° slider under Camera, and a Time-of-day preset next to Rain.
+  Both are cosmetic unless the world reads them, so
+  `components/RoomWalk.js` derives its camera plane from `state.fov`
+  (`tan(fov/2)` — every wall, prop and billboard rides that one number) and
+  its sky from the preset when it is set, so the HUD, the sky and the
+  render loop agree. `scripts/test-openworld.mjs` holds the schema's halves:
+  the default is the shipped picture, a valid pair round-trips, and a
+  hand-edited 9001 or a retired phase falls back per field without taking
+  the neighbour down.
 
 - **The light reader's 1.08:1, again — the parser, not the page.** The
   audit's normaliser round-tripped colours through a 2D context's

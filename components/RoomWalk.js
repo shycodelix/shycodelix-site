@@ -350,6 +350,9 @@ export default function RoomWalk() {
     paused: false, photo: false, persona: 0, tool: 0, wheel: false,
     lights: true, tone: 0, drift: 0, driftBest: 0, topSpeed: 0, rampProp: RAMP_PROP,
     reflections: true, fog: true, bloom: true, rain: false, frameCap: 20,
+    // The camera's field of view and the hour's look are settings, so the
+    // render loop reads them off this ref rather than closing over React state.
+    fov: 74, timeOfDay: "auto",
     sensitivity: 1, lookGain: 1, volume: 0.6, phase: "NIGHT", refresh: 60, deviceTier: "high",
     personaAt: [{ x: 8, y: 6.5, dir: -Math.PI / 2 }, null],
     // Side activities, and the numbers they read.
@@ -501,6 +504,8 @@ export default function RoomWalk() {
     world.current.bloom = stored.bloom;
     world.current.rain = stored.rain;
     world.current.car.camera = stored.camera;
+    world.current.fov = stored.fov;
+    world.current.timeOfDay = stored.timeOfDay;
     setPsx(world.current.psx);
     setBobOn(stored.motion);
     setSound(stored.sound);
@@ -645,6 +650,8 @@ export default function RoomWalk() {
     state.bloom = next.bloom;
     state.rain = next.rain;
     state.car.camera = next.camera;
+    state.fov = next.fov;
+    state.timeOfDay = next.timeOfDay;
     engineRef.current?.setTier(next.quality);
     setQuality(next.quality);
     setPsx(state.psx);
@@ -1608,8 +1615,12 @@ export default function RoomWalk() {
     const view = state.car.active && !state.reduce ? state.cam : state;
     const dirX = Math.cos(view.dir);
     const dirY = Math.sin(view.dir);
-    const planeX = -dirY * 0.75;
-    const planeY = dirX * 0.75;
+    // The camera plane is the field of view: the room grew up on 0.75, which is
+    // 73.7°, and the pause menu's 55–105° slider moves it. Everything that
+    // projects — walls, props, billboards — rides on this one number.
+    const plane = Math.tan((Math.min(105, Math.max(55, state.fov || 74)) * Math.PI) / 360);
+    const planeX = -dirY * plane;
+    const planeY = dirX * plane;
     // The eye drops into the car: three texels, but it is what makes the room
     // read as a street from a driver's seat instead of a person's height.
     // Three framings, the same three a cabinet offers: chase, hood, bumper.
@@ -2210,9 +2221,14 @@ export default function RoomWalk() {
   // The clock decides the light description; the district is on GMT+8 and the
   // banner says so rather than pretending everyone is on the visitor's clock.
   const hour = Number(clock.slice(0, 2));
-  const phase = Number.isFinite(hour)
+  const clockPhase = Number.isFinite(hour)
     ? hour >= 19 || hour < 5 ? "NIGHT" : hour < 7 ? "DAWN" : hour < 17 ? "DAY" : "DUSK"
     : "NIGHT";
+  // The pause menu's lighting preset wins over the clock when it is set: a
+  // review of golden hour should not have to wait for the afternoon, and the
+  // setting is persisted so the picture a visitor chose is the picture they
+  // come back to. `auto` is the clock, which is the default.
+  const phase = settings.timeOfDay && settings.timeOfDay !== "auto" ? settings.timeOfDay : clockPhase;
   // The render loop reads the phase through the ref for its sky.
   world.current.phase = phase;
   const stars = Math.max(0, Math.min(5, Math.round(hype / 20)));

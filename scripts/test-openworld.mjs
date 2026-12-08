@@ -395,6 +395,27 @@ test("the new settings fields are part of the schema and the defaults", () => {
   assert.equal(safe.sensGame, DEFAULT_SETTINGS.sensGame);
 });
 
+test("the camera's fov and the hour's look are settings, validated as such", () => {
+  // 74° is the picture the room shipped with, so the default must not be a
+  // change to what a returning visitor already looks at.
+  assert.equal(DEFAULT_SETTINGS.fov, 74);
+  assert.equal(DEFAULT_SETTINGS.timeOfDay, "auto");
+  assert.equal(SettingsSchema.safeParse(DEFAULT_SETTINGS).success, true);
+
+  const store = memoryStore();
+  writeSettings({ ...DEFAULT_SETTINGS, fov: 105, timeOfDay: "DUSK" }, store);
+  const loaded = readSettings(store);
+  assert.equal(loaded.fov, 105);
+  assert.equal(loaded.timeOfDay, "DUSK");
+
+  // A hand-edited fov or a phase that no longer exists falls back per field,
+  // which is the rule every other setting already obeys.
+  const safe = sanitizeSettings({ fov: 9001, fov2: 74, timeOfDay: "GOLDEN", frameCap: 20 });
+  assert.equal(safe.fov, DEFAULT_SETTINGS.fov);
+  assert.equal(safe.timeOfDay, DEFAULT_SETTINGS.timeOfDay);
+  assert.equal(safe.frameCap, 20, "the good field beside it survives");
+});
+
 /* ---------- procedural districts ---------- */
 
 test("a seed is a city, and the same city every time", () => {

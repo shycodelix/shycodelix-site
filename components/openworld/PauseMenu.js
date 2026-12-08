@@ -21,6 +21,17 @@ function tunedOf(status) {
 
 const PRESET_SENS = ["valorant", "cs2", "roblox", "pubg"];
 
+/* The hour's look. Each id is one of the palette's phases in the room's LIGHT
+   table, and `auto` is the district's own clock — the default, so nothing here
+   claims an hour the sky does not have unless the visitor asks for it. */
+const TIME_OF_DAY = [
+  { id: "auto", label: "Auto · the district's clock" },
+  { id: "DAWN", label: "Dawn" },
+  { id: "DAY", label: "Day" },
+  { id: "DUSK", label: "Dusk" },
+  { id: "NIGHT", label: "Night" },
+];
+
 /* ---------------------------------------------------------------------------
    The pause menu, and the settings window inside it.
 
@@ -322,6 +333,13 @@ export default function PauseMenu({
                   <Switch label="Horizon fog" hint="Depth, at the cost of one gradient." checked={settings.fog} onChange={(value) => onChange({ fog: value })} />
                   <Switch label="Bloom" hint="Lightspill from headlights and signs." checked={settings.bloom} onChange={(value) => onChange({ bloom: value })} />
                   <Switch label="Rain" hint="Wet weather: a darker sky and rain on the lens." checked={settings.rain} onChange={(value) => onChange({ rain: value })} />
+                  <Row label="Time of day" hint="Auto follows GMT+8. A preset pins the light — golden hour for a look, midnight for the neon.">
+                    <select value={settings.timeOfDay} onChange={(event) => onChange({ timeOfDay: event.target.value })}>
+                      {TIME_OF_DAY.map((entry) => (
+                        <option key={entry.id} value={entry.id}>{entry.label}</option>
+                      ))}
+                    </select>
+                  </Row>
                   <Row label="Frame cap" hint="The world steps at this rate; the picture upscales between steps.">
                     <input
                       type="range" min="12" max="60" step="4"
@@ -479,6 +497,13 @@ export default function PauseMenu({
                       <option value={1}>Hood</option>
                       <option value={2}>Bumper</option>
                     </select>
+                  </Row>
+                  <Row label="Field of view" hint={`${settings.fov}° — wide sees more of the street and bends its edges; narrow is the console strafe.`}>
+                    <input
+                      type="range" min="55" max="105" step="1"
+                      value={settings.fov}
+                      onChange={(event) => onChange({ fov: Number(event.target.value) })}
+                    />
                   </Row>
                   <Row label="Look sensitivity" hint={`${settings.sensitivity.toFixed(1)}× on top of the mouse profile below.`}>
                     <input
