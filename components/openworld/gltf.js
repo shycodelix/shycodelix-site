@@ -298,11 +298,12 @@ export function wheelSpinNodes(THREE, scene) {
     const hub = new THREE.Vector3();
     box.getCenter(hub);
     if (hub.lengthSq() < 1e-12) return true;
+    // `BufferGeometry.translate` already shifts the stored bounding box, so the
+    // geometry's recorded hub is at the origin once this returns.
     geometry.translate(-hub.x, -hub.y, -hub.z);
     // Compensate in the mesh's own parent space; kit wheels carry no rotation or
     // scale of their own, which is what makes the offset a plain translation.
     mesh.position.add(hub);
-    box.translate(new THREE.Vector3(-hub.x, -hub.y, -hub.z));
     return true;
   };
 
