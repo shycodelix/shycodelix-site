@@ -2,7 +2,12 @@ import worker from "../../../sites-static/serve.js";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const CONTEXT = { waitUntil() {}, passThroughOnException() {} };
-const mockAssets = { fetch: async () => new Response("", { status: 404 }) };
+// On a host that is not Cloudflare there is no ASSETS binding, but the site is
+// still served by this deployment, so the honest stand-in is a fetch to our own
+// origin: `/api/health` asks for `/index.html` and `/sitemap.xml` and gets the
+// real answers instead of two 404s and a `degraded` verdict. It is a proxy, not
+// a mock — the endpoint still checks something true about this deployment.
+const originAssets = { fetch: (request) => fetch(request) };
 function resolveEnv() {
   // In the OpenNext/Cloudflare runtime the worker entrypoint stashes the
   // real bindings on the global scope; use them so /api/health can see the
@@ -12,7 +17,10 @@ function resolveEnv() {
     const ctx = globalThis[Symbol.for("__cloudflare-context__")];
     if (ctx && ctx.env) return ctx.env;
   } catch {}
-  return { ASSETS: mockAssets };
+  // No Cloudflare context means this is a Node server host (Vercel, `next
+  // start`), where the site is served by the same deployment: proxying to our
+  // own origin is what makes the health check test something real.
+  return { ASSETS: originAssets };
 }
 const pass = (request) => worker.fetch(request, resolveEnv(), CONTEXT);
 export const GET = pass;

@@ -52,11 +52,12 @@ tables above are generated for the *dropped* textures by `scripts/sync-openworld
 
 | Model | File | Licence | Authors | Source |
 | --- | --- | --- | --- | --- |
-| CesiumMan | `characters/CesiumMan.glb` | CC-BY-4.0 | © 2017 Cesium | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan |
-| Fox | `characters/Fox.glb` | CC0-1.0 model, CC-BY-4.0 rigging/animation/conversion | Model © 2014 PixelMannen; rigging & animation © 2014 tomkranis; conversion © 2017 @AsoboStudio and @scurest | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox |
+| Hero | `characters/Hero.glb` | CC0-1.0 | © Vuena (Free Blocky Characters, public-domain dedication) | https://github.com/Vuena/free-low-poly-characters-cc0 |
 | ToyCar | `vehicles/ToyCar.glb` | CC0-1.0 | © 2020 Guido Odendahl; extensions & scene © 2020 Eric Chadwick | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar |
 | CityCar | `vehicles/CityCar.glb` | CC0-1.0 | © Innerscene | https://www.innerscene.com/tools/library/3d-parts/low-poly-city-car-6f062e21 |
 
-CesiumMan carries the Cesium logo, which is a trademark and is **not** covered by the CC-BY
-grant (the sample's own `LicenseRef-LegalMark-Cesium.txt`): it is used here only as a rigged
-test character, not as a claim of affiliation.
+Every row is `CC0-1.0`. Two earlier rows — the Khronos `CesiumMan` (CC-BY-4.0, and carrying the
+Cesium logo, which the CC-BY grant does not cover) and `Fox` (CC0 model, CC-BY-4.0 rigging) —
+were replaced by the CC0 rigged `Hero`, so the world ships without a per-page attribution
+obligation and nothing here depends on a trademark it does not own. `ToyCar` stays CC0 and is
+kept as a verified sample; it is not bound to the coupe, which `CityCar` fills.

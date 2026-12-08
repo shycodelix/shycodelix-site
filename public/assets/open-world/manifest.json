@@ -1,31 +1,19 @@
 {
-  "comment": "Every asset here is a real glTF binary from a public, licensed source. The build runs scripts/verify-3d-assets.mjs over this file: a row that points at a missing, truncated or non-glTF file fails the build rather than letting the scene fall back to a primitive.",
+  "comment": "Every asset here is a real glTF binary from a public, licensed source. The build runs scripts/verify-3d-assets.mjs over this file: a row that points at a missing, truncated or non-glTF file fails the build rather than letting the scene fall back to a primitive. Every row is CC0-1.0: a CC-BY model is a fine model and a fine licence, but this world is built to ship without a per-page attribution obligation, and a rigged CC0 character exists.",
   "retrieved": "2026-12-08",
-  "upstream": "https://github.com/KhronosGroup/glTF-Sample-Assets",
+  "upstream": "https://github.com/Vuena/free-low-poly-characters-cc0 and https://www.innerscene.com/tools/library",
   "assets": [
     {
-      "id": "character-cesium-man",
+      "id": "character-hero",
       "role": "character",
-      "path": "/assets/open-world/characters/CesiumMan.glb",
-      "minBytes": 400000,
+      "path": "/assets/open-world/characters/Hero.glb",
+      "minBytes": 350000,
       "animated": true,
       "skinned": true,
-      "license": "CC-BY-4.0",
-      "attribution": "© 2017 Cesium — CesiumMan, with the Cesium logo (trademark, not covered by the CC-BY grant)",
-      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan",
-      "file": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb"
-    },
-    {
-      "id": "character-fox",
-      "role": "character",
-      "path": "/assets/open-world/characters/Fox.glb",
-      "minBytes": 150000,
-      "animated": true,
-      "skinned": true,
-      "license": "CC0-1.0 (model) + CC-BY-4.0 (rigging, animation, conversion)",
-      "attribution": "Model © 2014 PixelMannen (CC0). Rigging & animation © 2014 tomkranis (CC-BY-4.0). glTF conversion © 2017 @AsoboStudio and @scurest (CC-BY-4.0).",
-      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
-      "file": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb"
+      "license": "CC0-1.0",
+      "attribution": "Free Blocky Characters © Vuena, dedicated to the public domain (CC0 1.0) — no attribution required, credited here anyway.",
+      "source": "https://github.com/Vuena/free-low-poly-characters-cc0",
+      "file": "https://raw.githubusercontent.com/Vuena/free-low-poly-characters-cc0/main/GLB/blocky_01_hero.glb"
     },
     {
       "id": "vehicle-toy-car",

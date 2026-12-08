@@ -1292,7 +1292,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         }
       }
 
-      const man = models.find((entry) => entry.row.id === "character-cesium-man");
+      // By role, not by id: the manifest may swap a character for another
+      // licence-clean one without this file having to learn its name.
+      const man = models.find((entry) => entry.row.role === "character");
       if (!man?.gltf?.scene || !man.gltf.animations?.length) return;
       const fitted = fitAvatar(THREE, man.gltf.scene, 1.7);
       if (!fitted) return;
@@ -1313,7 +1315,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       avatar.clear();
       avatar.add(fitted);
       avatarMixer = new THREE.AnimationMixer(fitted);
-      avatarAction = avatarMixer.clipAction(man.gltf.animations[0]);
+      // A character ships several clips; the walk is the one a moving body
+      // should read, so prefer it over whatever happens to be first.
+      const walkClip = man.gltf.animations.find((clip) => /walk/i.test(clip.name || "")) || man.gltf.animations[0];
+      avatarAction = avatarMixer.clipAction(walkClip);
       avatarAction.play();
       drawnModels += 1;
     })
