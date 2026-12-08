@@ -172,17 +172,6 @@ export const caseStudies = {
         height: 720,
       },
     ],
-    assets: [
-      {
-        label: "Red Bull Wings Cup 2026 event archive",
-        href: "https://drive.google.com/drive/folders/17WLLb2B4uRH7EU3DJsPlUL8PlZdmq_d9",
-        note: "Selected event photographs and source material.",
-      },
-    ],
-    verify: {
-      label: "Red Bull Wings Cup 2026 event archive",
-      href: "https://drive.google.com/drive/folders/17WLLb2B4uRH7EU3DJsPlUL8PlZdmq_d9",
-    },
   },
 
   "pubg-mobile": {
@@ -227,7 +216,7 @@ export const caseStudies = {
         n: "03",
         h: "A year of campaign work",
         p: [
-          "From March 2023 to March 2024, I worked with Tencent Games and VNG Corporation on the edits. The archive links below preserve the source material alongside the campaign tracker.",
+          "From March 2023 to March 2024, I worked with Tencent Games and VNG Corporation on the edits. The campaign tracker alongside these frames preserves the source material.",
         ],
       },
     ],
@@ -257,20 +246,11 @@ export const caseStudies = {
     ],
     assets: [
       {
-        label: "PUBG Mobile campaign archive",
-        href: "https://drive.google.com/drive/folders/1amDmNycPLAs1vQgqB182tzKEZEhTK-Tf",
-        note: "Selected edits and campaign source material.",
-      },
-      {
         label: "Campaign tracker",
         href: "https://docs.google.com/spreadsheets/d/13uZkfkX1FVpFsStFmM51hUpswr5cWFtdpxxfJcYK4lQ/edit",
         note: "Public tracker for the campaign archive.",
       },
     ],
-    verify: {
-      label: "PUBG Mobile campaign archive",
-      href: "https://drive.google.com/drive/folders/1amDmNycPLAs1vQgqB182tzKEZEhTK-Tf",
-    },
   },
 
   lilith: {
@@ -369,17 +349,6 @@ export const caseStudies = {
         poster: "/work/lilith/warmup-whiff.webp",
       },
     ],
-    assets: [
-      {
-        label: "lilith creator archive",
-        href: "https://drive.google.com/drive/folders/12zdmJeBXLcp4b-Aqyk3v13iY-FjYob6k",
-        note: "Selected source clips and stills.",
-      },
-    ],
-    verify: {
-      label: "lilith creator archive",
-      href: "https://drive.google.com/drive/folders/12zdmJeBXLcp4b-Aqyk3v13iY-FjYob6k",
-    },
   },
 
   ti11: {

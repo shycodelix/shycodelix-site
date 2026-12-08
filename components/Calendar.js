@@ -95,10 +95,8 @@ export default function Calendar() {
       {monthClips.length ? (
         <ul className="cal-clips">
           {monthClips.map((clip) => (
-            <li key={clip.id}>
-              <a href={`https://drive.google.com/file/d/${clip.id}/view`} target="_blank" rel="noreferrer">
-                {clip.title} <span aria-hidden="true">↗</span>
-              </a>
+            <li key={clip.id}>{" "}
+              {clip.title}
             </li>
           ))}
         </ul>

@@ -122,9 +122,11 @@ const DEFS = {
   pc: { title: "My PC", icon: "tower", w: 560, body: PcSpecs },
   saver: { title: "SCREEN_SAVER.SYS", icon: "saver", w: 460, body: null },
   grass: { title: "TOUCH_GRASS.EXE", icon: "grass", w: 470, body: TouchGrass },
-  tools: { title: "TOOLS", icon: "folder", w: 520, body: Tools },
-  games: { title: "GAMES", icon: "folder", w: 520, body: Games },
-  memes: { title: "MEMES", icon: "folder", w: 520, body: Memes },
+  // The three folders hold a sentence and a list at a time, and the glass
+  // shell reads them at 15px: 520 was the width the 8-bit paper wanted.
+  tools: { title: "TOOLS", icon: "folder", w: 600, body: Tools },
+  games: { title: "GAMES", icon: "folder", w: 600, body: Games },
+  memes: { title: "MEMES", icon: "folder", w: 600, body: Memes },
   freemilk: { title: "FREEMILK_AI.EXE", icon: "chip", w: 620, body: Freemilk },
   tooljson: { title: "JSON.TXT", icon: "doc", w: 620, body: ToolJson },
   toolimage: { title: "IMAGE.TXT", icon: "monitor", w: 600, body: ToolImage },

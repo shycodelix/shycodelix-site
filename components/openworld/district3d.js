@@ -505,5 +505,338 @@ export function createDistrictKit(THREE) {
     return node;
   }
 
-  return { asset, skyline, traffic, pedestrians, retune, palette, neon, SKYLINE_SCALE };
+  /* -------------------------------------------------------------------------
+     The living layer.
+
+     `traffic` and `pedestrians` above are the room's own promenade: three cars
+     and six walkers hand-placed for the street outside the penthouse. This is
+     the district: every sector the engine's population generated, drawn in
+     instanced passes so a hundred people cost the same handful of draw calls as
+     one.
+
+     Each body is four instanced meshes (torso, head, hair, two legs) with a
+     per-instance colour, and the walk is a matrix update rather than a skeleton:
+     a hip swing, a shoulder bob and two legs out of phase is enough silhouette
+     at street distance, and it keeps the crowd on one skin per material instead
+     of one skinned mesh per person.
+     ------------------------------------------------------------------------- */
+
+  const CROWD_CAP = 180;
+  const CAR_CAP = 64;
+  const PROP_CAP = 160;
+
+  /** A white standard material an instance colour can tint. `owned` marks the
+   *  ones the crowd built, so a rebuild disposes those and not the shared
+   *  palette materials the rest of the kit still points at. */
+  const tintable = (roughness = 0.8, metalness = 0.03) => {
+    const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness, metalness });
+    material.userData.owned = true;
+    return material;
+  };
+
+  /**
+   * People, from population data. `update(dt, now)` walks them: a ping-pong
+   * patrol along their facing keeps everyone inside their own sector, so a
+   * walker never wanders into a wall the streamer has already dropped.
+   */
+  function crowd(npcs, { cap = CROWD_CAP } = {}) {
+    const node = group();
+    const list = (npcs || []).slice(0, cap);
+    const count = list.length;
+    node.userData = { kind: "crowd", count, update() {} };
+    if (!count) return node;
+
+    const torsoGeo = new THREE.CapsuleGeometry(0.17, 0.34, 4, 8);
+    const headGeo = new THREE.SphereGeometry(0.115, 10, 8);
+    const hairGeo = new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.62);
+    const legGeo = new THREE.BoxGeometry(0.09, 0.42, 0.1);
+    const torso = new THREE.InstancedMesh(torsoGeo, tintable(0.78), count);
+    const head = new THREE.InstancedMesh(headGeo, tintable(0.62, 0.02), count);
+    const hair = new THREE.InstancedMesh(hairGeo, tintable(0.9), count);
+    const legs = new THREE.InstancedMesh(legGeo, tintable(0.86), count * 2);
+    const meshes = [torso, head, hair, legs];
+    for (const mesh of meshes) {
+      // One mesh spans the ring, so culling it as a unit would only ever remove
+      // the crowd while the visitor is looking at it.
+      mesh.frustumCulled = false;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      node.add(mesh);
+    }
+
+    /** Per-walker state the draw needs that the population does not carry. */
+    const walkers = list.map((npc, index) => ({
+      npc,
+      phase: index * 1.7,
+      anchor: { x: npc.x, z: npc.z },
+      yaw: Number.isFinite(npc.yaw) ? npc.yaw : 0,
+      speed: Math.max(0, Number(npc.speed) || 0),
+      span: Math.max(0.6, Number(npc.span) || 2),
+      scale: npc.appearance?.scale || 1,
+    }));
+
+    const colour = new THREE.Color();
+    for (let index = 0; index < count; index += 1) {
+      const { npc } = walkers[index];
+      const look = npc.appearance || {};
+      torso.setColorAt(index, colour.set(look.topTone || "#38e1ff"));
+      head.setColorAt(index, colour.set(look.skinTone || "#c99a72"));
+      hair.setColorAt(index, colour.set(look.hairTone || "#14100d"));
+      legs.setColorAt(index * 2, colour.set(look.bottomTone || "#1b2230"));
+      legs.setColorAt(index * 2 + 1, colour.set(look.bottomTone || "#1b2230"));
+    }
+    for (const mesh of meshes) {
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+
+    const dummy = new THREE.Object3D();
+    const hip = new THREE.Object3D();
+
+    function update(dt, now) {
+      const time = Number.isFinite(now) ? now : 0;
+      for (let index = 0; index < count; index += 1) {
+        const walker = walkers[index];
+        const stride = walker.speed > 0.05 ? walker.speed / 1.4 : 0;
+        // A walker standing still still breathes; one patrolling swings between
+        // its anchor and the end of its span.
+        const swing = Math.sin(time * (0.5 + stride * 0.9) + walker.phase);
+        const travel = walker.speed > 0.05 ? swing * walker.span : 0;
+        const x = walker.anchor.x + Math.sin(walker.yaw) * travel;
+        const z = walker.anchor.z + Math.cos(walker.yaw) * travel;
+        const bob = 0.014 + Math.abs(Math.sin(time * 3.4 + walker.phase)) * 0.018;
+        const lean = Math.min(0.12, stride * 0.06);
+        const s = walker.scale;
+
+        dummy.position.set(x, (0.42 + bob) * s, z);
+        dummy.rotation.set(lean, walker.yaw, 0);
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        torso.setMatrixAt(index, dummy.matrix);
+
+        dummy.position.set(x, (1.13 + bob) * s, z);
+        dummy.updateMatrix();
+        head.setMatrixAt(index, dummy.matrix);
+
+        dummy.position.set(x, (1.15 + bob) * s, z);
+        dummy.updateMatrix();
+        hair.setMatrixAt(index, dummy.matrix);
+
+        const step = Math.sin(time * (3 + stride * 5) + walker.phase) * (0.18 + stride * 0.34);
+        for (let side = 0; side < 2; side += 1) {
+          const offset = side === 0 ? 0.09 : -0.09;
+          hip.position.set(x + Math.cos(walker.yaw) * offset, (0.21 + bob * 0.5) * s, z - Math.sin(walker.yaw) * offset);
+          hip.rotation.set(side === 0 ? step : -step, walker.yaw, 0);
+          hip.scale.setScalar(s);
+          hip.updateMatrix();
+          legs.setMatrixAt(index * 2 + side, hip.matrix);
+        }
+      }
+      torso.instanceMatrix.needsUpdate = true;
+      head.instanceMatrix.needsUpdate = true;
+      hair.instanceMatrix.needsUpdate = true;
+      legs.instanceMatrix.needsUpdate = true;
+    }
+
+    node.userData.update = update;
+    update(0, 0);
+    return node;
+  }
+
+  /**
+   * Vehicles, from population data: body, cabin, headlights, tail lamps. A
+   * cruising car patrols its lane; a parked one is a matrix set once per frame
+   * with zero speed, which is the same cost and one less branch.
+   */
+  function trafficField(cars, { cap = CAR_CAP } = {}) {
+    const node = group();
+    const list = (cars || []).slice(0, cap);
+    const count = list.length;
+    node.userData = { kind: "trafficField", count, update() {} };
+    if (!count) return node;
+
+    const bodyGeo = new THREE.BoxGeometry(1.9, 0.52, 0.9);
+    const cabinGeo = new THREE.BoxGeometry(1.05, 0.36, 0.8);
+    const lampGeo = new THREE.BoxGeometry(0.09, 0.08, 0.16);
+    const body = new THREE.InstancedMesh(bodyGeo, tintable(0.32, 0.55), count);
+    const cabin = new THREE.InstancedMesh(cabinGeo, palette.glass, count);
+    const head = new THREE.InstancedMesh(lampGeo, neon.white, count * 2);
+    const tail = new THREE.InstancedMesh(lampGeo, neon.red, count * 2);
+    for (const mesh of [body, cabin, head, tail]) {
+      mesh.frustumCulled = false;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      node.add(mesh);
+    }
+
+    const colour = new THREE.Color();
+    for (let index = 0; index < count; index += 1) {
+      body.setColorAt(index, colour.set(list[index].paint || "#c8d2e0"));
+    }
+    if (body.instanceColor) body.instanceColor.needsUpdate = true;
+
+    const vehicles = list.map((car, index) => ({
+      car,
+      phase: index * 2.1,
+      anchor: { x: car.x, z: car.z },
+      yaw: Number.isFinite(car.yaw) ? car.yaw : 0,
+      speed: Math.max(0, Number(car.speed) || 0),
+      span: 6 + (index % 4) * 2.4,
+    }));
+
+    const dummy = new THREE.Object3D();
+    function update(dt, now) {
+      const time = Number.isFinite(now) ? now : 0;
+      for (let index = 0; index < count; index += 1) {
+        const vehicle = vehicles[index];
+        const moving = vehicle.speed > 0.2;
+        const travel = moving ? Math.sin(time * (0.18 + vehicle.speed / 42) + vehicle.phase) * vehicle.span : 0;
+        const x = vehicle.anchor.x + Math.sin(vehicle.yaw) * travel;
+        const z = vehicle.anchor.z + Math.cos(vehicle.yaw) * travel;
+        dummy.position.set(x, 0.34, z);
+        dummy.rotation.set(0, vehicle.yaw, 0);
+        dummy.updateMatrix();
+        body.setMatrixAt(index, dummy.matrix);
+        dummy.position.set(x, 0.72, z);
+        dummy.updateMatrix();
+        cabin.setMatrixAt(index, dummy.matrix);
+        for (let side = 0; side < 2; side += 1) {
+          const offset = side === 0 ? 0.27 : -0.27;
+          dummy.position.set(x + Math.sin(vehicle.yaw) * 0.92, 0.36, z + Math.cos(vehicle.yaw) * offset);
+          dummy.updateMatrix();
+          head.setMatrixAt(index * 2 + side, dummy.matrix);
+          dummy.position.set(x - Math.sin(vehicle.yaw) * 0.92, 0.36, z + Math.cos(vehicle.yaw) * offset);
+          dummy.updateMatrix();
+          tail.setMatrixAt(index * 2 + side, dummy.matrix);
+        }
+      }
+      body.instanceMatrix.needsUpdate = true;
+      cabin.instanceMatrix.needsUpdate = true;
+      head.instanceMatrix.needsUpdate = true;
+      tail.instanceMatrix.needsUpdate = true;
+    }
+
+    node.userData.update = update;
+    update(0, 0);
+    return node;
+  }
+
+  /** Per-kind silhouettes: [width, height, depth], so one box pass is a bench, a
+   *  container and a bus shelter without a builder per prop. */
+  const STREET_BOX = {
+    bench: [1.4, 0.44, 0.46],
+    busstop: [2.2, 2.1, 0.9],
+    container: [2.6, 2.5, 2.4],
+    barrier: [1.6, 0.72, 0.42],
+    dumpster: [1.3, 0.9, 0.82],
+    vending: [0.9, 1.9, 0.62],
+  };
+
+  const STREET_POST = {
+    streetlamp: [2.9, 0.07],
+    trafficlight: [2.5, 0.08],
+    parkingmeter: [1.25, 0.05],
+    hydrant: [0.55, 0.11],
+    bollard: [0.9, 0.08],
+  };
+
+  /**
+   * Street furniture, instanced by silhouette family: plants, posts, boxes and
+   * cones. Eight draw calls for every bench, lamp, container and palm in the
+   * ring, which is the only reason a district this dense is affordable.
+   */
+  function streetProps(props, { cap = PROP_CAP } = {}) {
+    const node = group();
+    const list = (props || []).slice(0, cap);
+    node.userData = { kind: "streetProps", count: list.length };
+    if (!list.length) return node;
+
+    const plants = list.filter((prop) => prop.kind === "palm" || prop.kind === "planter");
+    const posts = list.filter((prop) => STREET_POST[prop.kind]);
+    const boxes = list.filter((prop) => STREET_BOX[prop.kind]);
+    const cones = list.filter((prop) => prop.kind === "cone");
+    const dummy = new THREE.Object3D();
+
+    function instance(geometry, material, entries, place) {
+      if (!entries.length) return null;
+      const mesh = new THREE.InstancedMesh(geometry, material, entries.length);
+      mesh.frustumCulled = false;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      entries.forEach((entry, index) => {
+        place(dummy, entry, index);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(index, dummy.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      node.add(mesh);
+      return mesh;
+    }
+
+    // Palms: trunk plus a crown of six blades drawn as one flattened cone ring.
+    instance(new THREE.CylinderGeometry(0.06, 0.1, 2.2, 7), palette.wood, plants, (dummy2, prop) => {
+      dummy2.position.set(prop.x, 1.1 * (prop.scale || 1), prop.z);
+      dummy2.rotation.set(0, prop.yaw || 0, 0);
+      dummy2.scale.setScalar(prop.scale || 1);
+    });
+    instance(new THREE.ConeGeometry(0.95, 0.55, 7), palette.green, plants, (dummy2, prop) => {
+      dummy2.position.set(prop.x, 2.32 * (prop.scale || 1), prop.z);
+      dummy2.rotation.set(0, prop.yaw || 0, 0);
+      dummy2.scale.set(prop.scale || 1, (prop.scale || 1) * 0.8, prop.scale || 1);
+    });
+
+    instance(new THREE.CylinderGeometry(0.05, 0.07, 1, 6), palette.steel, posts, (dummy2, prop) => {
+      const [height, radius] = STREET_POST[prop.kind];
+      dummy2.position.set(prop.x, (height / 2) * (prop.scale || 1), prop.z);
+      dummy2.rotation.set(0, prop.yaw || 0, 0);
+      dummy2.scale.set(radius / 0.05, height * (prop.scale || 1), radius / 0.05);
+    });
+    instance(new THREE.SphereGeometry(0.12, 8, 6), neon.white, posts, (dummy2, prop) => {
+      const [height] = STREET_POST[prop.kind];
+      dummy2.position.set(prop.x, (height + 0.05) * (prop.scale || 1), prop.z);
+      dummy2.rotation.set(0, prop.yaw || 0, 0);
+      dummy2.scale.setScalar(prop.kind === "hydrant" ? 1.2 : 0.9);
+    });
+
+    instance(box, palette.concrete, boxes, (dummy2, prop) => {
+      const [w, h, d] = STREET_BOX[prop.kind];
+      const s = prop.scale || 1;
+      dummy2.position.set(prop.x, (h / 2) * s, prop.z);
+      dummy2.rotation.set(0, prop.yaw || 0, 0);
+      dummy2.scale.set(w * s, h * s, d * s);
+    });
+    instance(box, palette.steel, boxes, (dummy2, prop) => {
+      const [w, h, d] = STREET_BOX[prop.kind];
+      const s = prop.scale || 1;
+      dummy2.position.set(prop.x, (h + 0.03) * s, prop.z);
+      dummy2.rotation.set(0, prop.yaw || 0, 0);
+      dummy2.scale.set(w * 1.02 * s, 0.06 * s, d * 1.02 * s);
+    });
+
+    instance(new THREE.ConeGeometry(0.16, 0.42, 8), neon.amber, cones, (dummy2, prop) => {
+      dummy2.position.set(prop.x, 0.21, prop.z);
+      dummy2.rotation.set(0, prop.yaw || 0, 0);
+      dummy2.scale.setScalar(prop.scale || 1);
+    });
+    instance(box, palette.dark, cones, (dummy2, prop) => {
+      dummy2.position.set(prop.x, 0.015, prop.z);
+      dummy2.rotation.set(0, prop.yaw || 0, 0);
+      dummy2.scale.set(0.3, 0.03, 0.3);
+    });
+
+    return node;
+  }
+
+  return {
+    asset,
+    skyline,
+    traffic,
+    pedestrians,
+    retune,
+    crowd,
+    trafficField,
+    streetProps,
+    palette,
+    neon,
+    SKYLINE_SCALE,
+  };
 }

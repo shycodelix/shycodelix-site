@@ -1,5 +1,4 @@
 import Link from "next/link";
-import ClipGallery from "./ClipGallery";
 import { caseStudies, caseStudyOrder } from "./case-studies";
 import "./case-study.css";
 
@@ -150,8 +149,6 @@ export default function CaseStudy({ slug }) {
           </section>
         )}
 
-        <ClipGallery clips={cs.clips || []} label={`${cs.title} clips`} />
-
         {next && next.slug !== slug && (
           <Link className="cs-next" href={`/work/${next.slug}`}>
             <span className="cs-mono">Next story</span>
@@ -161,9 +158,11 @@ export default function CaseStudy({ slug }) {
         )}
 
         <footer className="cs-foot">
-          <a className="cs-verify" href={cs.verify.href} target="_blank" rel="noreferrer">
-            {cs.verify.label} <span aria-hidden="true">↗</span>
-          </a>
+          {cs.verify && (
+            <a className="cs-verify" href={cs.verify.href} target="_blank" rel="noreferrer">
+              {cs.verify.label} <span aria-hidden="true">↗</span>
+            </a>
+          )}
           <div className="cs-foot-links">
             <Link href="/">Reader mode</Link>
             <Link href="/os">Open world</Link>

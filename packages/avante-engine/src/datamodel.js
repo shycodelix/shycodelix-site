@@ -1,0 +1,479 @@
+/* ---------------------------------------------------------------------------
+   Avante Engine — the DataModel.
+
+   Roblox's `game` is a tree of services with events, and Unity's ECS is a
+   fixed-timestep loop over component buffers. A modern district needs both:
+   services a game mode can reach for without importing a renderer, and a loop
+   that runs physics at a fixed rate whether or not the display dropped a frame.
+
+   So this file is the sandbox runtime:
+     Workspace             entities, sector streaming, spawn/despawn, SoA buffers
+     ReplicatedStorage     the validated prefab registry, cloned per spawn
+     Lighting              the time-of-day presets the renderer reads
+     Players               who is driving, and their character
+     StarterCharacterScripts / StarterPlayerScripts  hooks that run per spawn
+
+   It is deliberately renderer-agnostic. The renderer reads `workspace.children`
+   and draws them; it never owns them. That is what lets the same population
+   drive the Three.js view, a future wgpu view, and a test with no GPU at all.
+
+   Memory: transforms live in packed `Float32Array`s indexed by slot, with a
+   free list and a generation on every handle, so a despawned entity's stale
+   handle can never touch a reused slot.
+   --------------------------------------------------------------------------- */
+
+import { createLifecycle, createSignalBag } from "./signal.js";
+import { ringPopulation, reconcileSectors, sectorAt, sectorKey, sectorPopulation } from "./population.js";
+import { PREFABS, clonePrefab, prefabById, prefabList, prefabStats, registerPrefab } from "./prefabs.js";
+
+/** The typed services every world has, the same names Roblox uses. */
+export const SERVICES = Object.freeze([
+  "Workspace",
+  "ReplicatedStorage",
+  "Lighting",
+  "Players",
+  "StarterCharacterScripts",
+  "StarterPlayerScripts",
+]);
+
+/** Physics runs here, not on the display's clock. */
+export const FIXED_HZ = 120;
+export const FIXED_DT = 1 / FIXED_HZ;
+
+/** The four shipped times of day, as numbers a renderer can interpolate. */
+export const LIGHTING_PRESETS = Object.freeze({
+  dawn: Object.freeze({ id: "dawn", sunElevation: 0.18, sunIntensity: 1.5, ambient: 0.5, fogDensity: 0.028, wet: 0.45 }),
+  day: Object.freeze({ id: "day", sunElevation: 0.75, sunIntensity: 2.1, ambient: 0.8, fogDensity: 0.018, wet: 0.16 }),
+  dusk: Object.freeze({ id: "dusk", sunElevation: 0.14, sunIntensity: 1.7, ambient: 0.45, fogDensity: 0.026, wet: 0.58 }),
+  night: Object.freeze({ id: "night", sunElevation: 0.35, sunIntensity: 0.35, ambient: 0.22, fogDensity: 0.034, wet: 0.72 }),
+});
+
+const ENTITY_KIND = Object.freeze({ character: 1, vehicle: 2, prop: 3 });
+
+/**
+ * The workspace: a fixed-capacity entity store with packed transform buffers.
+ * `spawn` refuses at capacity rather than growing — a ceiling that moves is not
+ * a ceiling.
+ */
+function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
+  const size = Math.max(0, Math.floor(capacity));
+  const positions = new Float32Array(size * 3);
+  const yaws = new Float32Array(size);
+  const kinds = new Uint8Array(size);
+  const owners = new Uint16Array(size); // sector index + 1, 0 for hand-spawned
+  const free = new Int32Array(size);
+  const generation = new Uint32Array(size);
+
+  /** @type {Array<Record<string, any> | null>} */
+  const slots = new Array(size).fill(null);
+  /** Resident sectors, nearest first. */
+  const resident = [];
+  const entityById = new Map();
+
+  for (let index = 0; index < size; index += 1) free[index] = size - 1 - index;
+  let freeCount = size;
+  let nextId = 1;
+  let highWater = 0;
+  let streaming = true;
+
+  function writeTransform(slot) {
+    const entity = slots[slot];
+    if (!entity) return;
+    positions[slot * 3] = entity.x;
+    positions[slot * 3 + 1] = entity.y;
+    positions[slot * 3 + 2] = entity.z;
+    yaws[slot] = entity.yaw;
+  }
+
+  function allocate() {
+    while (freeCount > 0) {
+      const slot = free[--freeCount];
+      if (slots[slot]) continue;
+      generation[slot] = (generation[slot] + 1) >>> 0;
+      if (size - freeCount > highWater) highWater = size - freeCount;
+      return slot;
+    }
+    return -1;
+  }
+
+  /**
+   * Spawn a prefab. Overrides go through the prefab validator, so a spawn
+   * cannot introduce a component field the schema does not know.
+   */
+  function spawn(prefabId, overrides = {}) {
+    const prefab = clonePrefab(prefabId, overrides.components ? { components: overrides.components } : {});
+    if (!prefab) return null;
+    const slot = allocate();
+    if (slot < 0) return null;
+    const transform = { ...prefab.components.transform, ...(overrides.transform || {}) };
+    if (Number.isFinite(overrides.x)) transform.x = overrides.x;
+    if (Number.isFinite(overrides.y)) transform.y = overrides.y;
+    if (Number.isFinite(overrides.z)) transform.z = overrides.z;
+    if (Number.isFinite(overrides.yaw)) transform.yaw = overrides.yaw;
+    const entity = {
+      handle: { id: nextId, gen: generation[slot], slot },
+      id: nextId,
+      slot,
+      prefab: prefab.id,
+      kind: prefab.kind,
+      label: prefab.label,
+      tags: prefab.tags,
+      components: prefab.components,
+      x: transform.x,
+      y: transform.y,
+      z: transform.z,
+      yaw: transform.yaw,
+      owner: null,
+      ...(overrides.data || {}),
+    };
+    nextId += 1;
+    slots[slot] = entity;
+    kinds[slot] = ENTITY_KIND[entity.kind] || 0;
+    owners[slot] = 0;
+    entityById.set(entity.id, entity);
+    writeTransform(slot);
+    signals.fire("Spawned", entity);
+    return entity;
+  }
+
+  function release(entity) {
+    if (!entity || !Number.isFinite(entity.slot)) return false;
+    const slot = entity.slot;
+    const live = slots[slot];
+    // Generation check: a stale handle must not free a reused slot.
+    if (!live || live.handle.gen !== entity.handle.gen) return false;
+    slots[slot] = null;
+    kinds[slot] = 0;
+    owners[slot] = 0;
+    positions[slot * 3] = 0;
+    positions[slot * 3 + 1] = 0;
+    positions[slot * 3 + 2] = 0;
+    yaws[slot] = 0;
+    free[freeCount++] = slot;
+    entityById.delete(entity.id);
+    return true;
+  }
+
+  function despawn(entity) {
+    const freed = release(entity);
+    if (freed) signals.fire("Despawned", entity);
+    return freed;
+  }
+
+  /** Move an entity; the SoA buffer follows, so a reader is never a frame behind. */
+  function moveTo(entity, x, z, yaw = entity?.yaw) {
+    const live = slots[entity?.slot ?? -1];
+    if (!live || live.handle.gen !== entity.handle.gen) return false;
+    live.x = x;
+    live.z = z;
+    live.yaw = yaw;
+    writeTransform(live.slot);
+    return true;
+  }
+
+  function get(id) {
+    return entityById.get(id) || null;
+  }
+
+  /** Everything alive, in slot order. Cheap enough for a render pass. */
+  function children() {
+    const out = [];
+    for (let slot = 0; slot < size; slot += 1) {
+      const entity = slots[slot];
+      if (entity) out.push(entity);
+    }
+    return out;
+  }
+
+  function despawnSector(key) {
+    const index = resident.findIndex((record) => record.key === key);
+    if (index < 0) return 0;
+    const record = resident[index];
+    let removed = 0;
+    for (const id of record.entities) {
+      const entity = entityById.get(id);
+      if (entity && release(entity)) removed += 1;
+    }
+    resident.splice(index, 1);
+    return removed;
+  }
+
+  function loadSector(sector) {
+    const record = { key: sector.key, entities: [], lod: sector.lod };
+    resident.push(record);
+    const index = resident.length - 1;
+    const pack = (list, spawnOne) => {
+      for (const entry of list) {
+        const entity = spawnOne(entry);
+        if (!entity) continue;
+        entity.owner = sector.key;
+        entity.sector = sector.key;
+        entity.zone = sector.zone;
+        owners[entity.slot] = index + 1;
+        record.entities.push(entity.id);
+      }
+    };
+    pack(sector.npcs, (npc) => spawn(npc.prefab, { x: npc.x, z: npc.z, yaw: npc.yaw, data: { npc, population: true } }));
+    pack(sector.vehicles, (car) => spawn(car.prefab, { x: car.x, z: car.z, yaw: car.yaw, data: { vehicle: car, population: true } }));
+    pack(sector.props, (prop) => spawn(prop.kind, { x: prop.x, z: prop.z, yaw: prop.yaw, data: { prop, population: true } }));
+    signals.fire("SectorLoaded", { key: sector.key, zone: sector.zone, lod: sector.lod, entities: record.entities });
+    return record;
+  }
+
+  /**
+   * Stream the ring around a point. Returns what changed, so a caller can skip
+   * rebuilding a render layer when nothing did.
+   */
+  function streamTo(x, z, { radius = 2, force = false } = {}) {
+    if (!streaming) return { loaded: [], unloaded: [], changed: false, cx: null, cz: null };
+    const { cx, cz } = sectorAt(x, z);
+    if (!force && cx === streamTo.cx && cz === streamTo.cz) {
+      return { loaded: [], unloaded: [], changed: false, cx, cz };
+    }
+    streamTo.cx = cx;
+    streamTo.cz = cz;
+    const ring = ringPopulation({ seed, x, z, radius });
+    const byKey = new Map(ring.map((sector) => [sector.key, sector]));
+    const { load, unload } = reconcileSectors({
+      loaded: resident.map((record) => record.key),
+      next: [...byKey.keys()],
+      capacity: sectorCapacity,
+    });
+    const unloaded = [];
+    for (const key of unload) {
+      const removed = despawnSector(key);
+      unloaded.push(key);
+      signals.fire("SectorUnloaded", { key, removed });
+    }
+    const loaded = [];
+    for (const key of load) {
+      const sector = byKey.get(key);
+      if (!sector || resident.length >= sectorCapacity) continue;
+      loadSector(sector);
+      loaded.push(key);
+    }
+    if (loaded.length || unloaded.length) {
+      signals.fire("StateChanged", { loaded, unloaded, sectors: resident.length, entities: entityById.size });
+    }
+    return { loaded, unloaded, changed: Boolean(loaded.length || unloaded.length), cx, cz };
+  }
+  streamTo.cx = NaN;
+  streamTo.cz = NaN;
+
+  function clear() {
+    for (const record of [...resident]) despawnSector(record.key);
+    for (const entity of children()) release(entity);
+    resident.length = 0;
+  }
+
+  function stats() {
+    return {
+      entities: entityById.size,
+      sectors: resident.length,
+      sectorKeys: resident.map((record) => record.key),
+      capacity: size,
+      free: freeCount,
+      highWater,
+      streaming,
+    };
+  }
+
+  return {
+    spawn,
+    despawn,
+    moveTo,
+    get,
+    children,
+    has: (id) => entityById.has(id),
+    streamTo,
+    setStreaming(on) {
+      streaming = Boolean(on);
+      return streaming;
+    },
+    /** The SoA views, for a renderer that wants to copy rather than iterate. */
+    buffers: () => ({ positions, yaws, kinds, owners, capacity: size, active: size - freeCount }),
+    stats,
+    clear,
+    sectorKeys: () => resident.map((record) => record.key),
+    get sectorCount() {
+      return resident.length;
+    },
+    get count() {
+      return entityById.size;
+    },
+    locate: (x, z) => sectorAt(x, z),
+  };
+}
+
+/**
+ * Build a world. Nothing here touches `window`, `navigator` or a canvas: a test
+ * can create a DataModel, stream it and assert on the entities with no GPU.
+ */
+export function createDataModel({ seed = 0, tier = "high", capacity = 640, sectorCapacity = 25, fixedHz = FIXED_HZ } = {}) {
+  const signals = createSignalBag("dataModel", [
+    "Spawned",
+    "Despawned",
+    "SectorLoaded",
+    "SectorUnloaded",
+    "StateChanged",
+    "PlayerAdded",
+    "LightingChanged",
+  ]);
+  const lifecycle = createLifecycle();
+  const workspace = createWorkspace({ seed, capacity, sectorCapacity, signals });
+
+  /** ReplicatedStorage is the prefab registry, not a copy of it. */
+  const replicatedStorage = {
+    get: (id) => prefabById(id),
+    list: (kind) => prefabList(kind),
+    clone: (id, overrides) => clonePrefab(id, overrides),
+    register: (prefab) => registerPrefab(prefab),
+    stats: () => prefabStats(),
+    templates: () => PREFABS,
+  };
+
+  const lighting = {
+    preset: "night",
+    setPreset(id) {
+      const next = LIGHTING_PRESETS[id];
+      if (!next || id === lighting.preset) return lighting.preset;
+      lighting.preset = id;
+      signals.fire("LightingChanged", next);
+      return id;
+    },
+    get values() {
+      return LIGHTING_PRESETS[lighting.preset] || LIGHTING_PRESETS.night;
+    },
+    presets: LIGHTING_PRESETS,
+  };
+
+  /** The two script containers: one runs per character, one once per world. */
+  function createScriptContainer(name) {
+    /** @type {Map<string, (...args: unknown[]) => void>} */
+    const scripts = new Map();
+    return {
+      name,
+      install(id, hook) {
+        if (!id || typeof hook !== "function") return false;
+        scripts.set(id, hook);
+        return true;
+      },
+      remove: (id) => scripts.delete(id),
+      clear: () => scripts.clear(),
+      run(...args) {
+        for (const hook of [...scripts.values()]) hook(...args);
+        return scripts.size;
+      },
+      get size() {
+        return scripts.size;
+      },
+    };
+  }
+  const starterCharacterScripts = createScriptContainer("StarterCharacterScripts");
+  const starterPlayerScripts = createScriptContainer("StarterPlayerScripts");
+
+  const players = {
+    localPlayer: { id: "local", name: "Creator", character: null },
+    setCharacter(prefabId, overrides = {}) {
+      if (players.localPlayer.character) workspace.despawn(players.localPlayer.character);
+      const character = workspace.spawn(prefabId, overrides);
+      players.localPlayer.character = character;
+      if (character) {
+        starterCharacterScripts.run(character);
+        signals.fire("PlayerAdded", { player: players.localPlayer, character });
+      }
+      return character;
+    },
+    get character() {
+      return players.localPlayer.character;
+    },
+  };
+
+  let elapsed = 0;
+  let accumulator = 0;
+  let ticks = 0;
+  let disposed = false;
+  const stepSeconds = 1 / Math.max(15, Number(fixedHz) || FIXED_HZ);
+
+  return {
+    seed,
+    tier,
+    services: {
+      Workspace: workspace,
+      ReplicatedStorage: replicatedStorage,
+      Lighting: lighting,
+      Players: players,
+      StarterCharacterScripts: starterCharacterScripts,
+      StarterPlayerScripts: starterPlayerScripts,
+    },
+    workspace,
+    replicatedStorage,
+    lighting,
+    players,
+    signals,
+    /** Every event name, so a caller can check one exists before connecting. */
+    on(name, listener) {
+      const signal = signals.at(name);
+      if (!signal) throw new TypeError(`unknown event: ${name}`);
+      return signal.connect(listener);
+    },
+    onInit: (hook) => lifecycle.on("Init", hook),
+    onFixedUpdate: (hook) => lifecycle.on("FixedUpdate", hook),
+    onUpdate: (hook) => lifecycle.on("Update", hook),
+    onRender: (hook) => lifecycle.on("Render", hook),
+    /**
+     * One frame. Physics runs at `fixedHz` in as many whole steps as the frame
+     * earned (capped, because a tab that was backgrounded for a minute must not
+     * simulate a minute in one frame), then Update runs once with the real dt.
+     * @param {number} dtMs
+     */
+    step(dtMs) {
+      if (disposed) return { fixed: 0, elapsed };
+      const frame = Math.min(0.25, Math.max(0, (Number(dtMs) || 0) / 1000));
+      elapsed += frame;
+      accumulator += frame;
+      let fixed = 0;
+      while (accumulator >= stepSeconds && fixed < 8) {
+        lifecycle.run("FixedUpdate", stepSeconds);
+        accumulator -= stepSeconds;
+        fixed += 1;
+        ticks += 1;
+      }
+      lifecycle.run("Update", frame, elapsed);
+      return { fixed, elapsed };
+    },
+    render() {
+      if (disposed) return 0;
+      return lifecycle.run("Render");
+    },
+    get disposed() {
+      return disposed;
+    },
+    get ticks() {
+      return ticks;
+    },
+    snapshot() {
+      return {
+        seed,
+        tier,
+        elapsed: Math.round(elapsed * 1000) / 1000,
+        fixedTicks: ticks,
+        lighting: lighting.preset,
+        population: workspace.stats(),
+        prefabs: prefabStats(),
+        hooks: lifecycle.stats(),
+      };
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      lifecycle.run("Dispose");
+      starterCharacterScripts.clear();
+      starterPlayerScripts.clear();
+      workspace.clear();
+      signals.clear();
+    },
+  };
+}
+
+export { sectorKey, sectorPopulation };

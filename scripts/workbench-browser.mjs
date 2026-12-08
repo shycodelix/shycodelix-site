@@ -775,6 +775,8 @@ try {
     return text;
   };
   await badge.click();
+  // `receipt`, not `before`: this file already holds a `before` position from
+  // the drive check earlier in the same scope.
   let receipt = await readLastTask();
   if (receipt === null) {
     await badge.click();

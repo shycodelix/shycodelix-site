@@ -1,0 +1,379 @@
+/* ---------------------------------------------------------------------------
+   The sandbox runtime, without a GPU.
+
+   Signals, prefabs, population and the DataModel are all plain data, so every
+   claim the district makes about itself is testable here: the same seed puts the
+   same people on the same corners, nobody spawns inside a tower or the
+   penthouse, a sector that leaves the ring is despawned, and physics ticks at
+   120 Hz whether the display managed 60 or 30.
+   --------------------------------------------------------------------------- */
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  LIFECYCLE,
+  createLifecycle,
+  createSignal,
+  createSignalBag,
+} from "../packages/avante-engine/src/signal.js";
+import {
+  ACCESSORIES,
+  BODY_TYPES,
+  AppearanceSchema,
+  FOOTWEAR,
+  HAIR_STYLES,
+  PREFABS,
+  PrefabSchema,
+  appearanceFromSeed,
+  clonePrefab,
+  prefabById,
+  prefabList,
+  prefabStats,
+} from "../packages/avante-engine/src/prefabs.js";
+import {
+  LOD_BUDGET,
+  LOD_LEVELS,
+  ROLES,
+  ROOM_FOOTPRINT,
+  ZONE_LIFE,
+  insideBuilding,
+  populationSummary,
+  reconcileSectors,
+  ringPopulation,
+  sectorAt,
+  sectorKey,
+  sectorPopulation,
+  sectorSeed,
+} from "../packages/avante-engine/src/population.js";
+import { createDataModel, FIXED_HZ, LIGHTING_PRESETS, SERVICES } from "../packages/avante-engine/src/datamodel.js";
+import { ZONE_IDS, generateChunk, worldSeed } from "../packages/avante-engine/src/procgen.js";
+
+const SEED = "bayshore";
+
+test("signal: fires, disconnects and survives a listener that disconnects itself", () => {
+  const signal = createSignal("t");
+  const seen = [];
+  const first = signal.connect((value) => {
+    seen.push(`a${value}`);
+    first.disconnect();
+  });
+  signal.connect((value) => seen.push(`b${value}`));
+  signal.fire(1);
+  signal.fire(2);
+  assert.deepEqual(seen, ["a1", "b1", "b2"]);
+  assert.equal(signal.listenerCount, 1);
+  assert.equal(signal.fired, 2);
+});
+
+test("signal: once fires exactly once", () => {
+  const signal = createSignal("once");
+  let calls = 0;
+  signal.once(() => {
+    calls += 1;
+  });
+  signal.fire("a");
+  signal.fire("b");
+  assert.equal(calls, 1);
+});
+
+test("signal: a throwing listener does not stop the others", () => {
+  const errors = [];
+  const signal = createSignal("boom", { onError: (error) => errors.push(String(error)) });
+  let after = 0;
+  signal.connect(() => {
+    throw new Error("listener failed");
+  });
+  signal.connect(() => {
+    after += 1;
+  });
+  signal.fire("x");
+  assert.equal(after, 1);
+  assert.equal(errors.length, 1);
+});
+
+test("signal bag: an unknown event is a no-op, not a throw", () => {
+  const bag = createSignalBag("svc", ["Spawned", "Despawned"]);
+  let hits = 0;
+  bag.at("Spawned").connect(() => {
+    hits += 1;
+  });
+  assert.equal(bag.fire("Spawned"), 1);
+  assert.equal(bag.fire("Nope"), 0);
+  assert.equal(hits, 1);
+  assert.ok(bag.names.includes("Despawned"));
+});
+
+test("lifecycle: every phase is callable and hooks phase-ordered", () => {
+  const order = [];
+  const life = createLifecycle();
+  for (const phase of LIFECYCLE) life.on(phase === "Init" ? "Init" : phase, () => order.push(phase));
+  assert.throws(() => life.on("Ticked", () => {}));
+  life.run("Init");
+  life.run("FixedUpdate");
+  life.run("Update");
+  life.run("Render");
+  life.run("Dispose");
+  assert.deepEqual(order, [...LIFECYCLE]);
+  assert.deepEqual(life.stats(), { Init: 1, FixedUpdate: 1, Update: 1, Render: 1, Dispose: 1 });
+});
+
+test("prefabs: every built-in validates and the registry counts by kind", () => {
+  for (const prefab of PREFABS) {
+    assert.equal(PrefabSchema.safeParse(prefab).success, true, prefab.id);
+  }
+  const stats = prefabStats();
+  assert.equal(stats.total, PREFABS.length);
+  assert.equal(stats.byKind.character, 4);
+  assert.equal(stats.byKind.vehicle, 6);
+  assert.ok(stats.byKind.prop >= 12);
+  assert.equal(prefabList("vehicle").length, stats.byKind.vehicle);
+});
+
+test("prefabs: every role and every spawn table names a registered prefab", () => {
+  for (const [id, role] of Object.entries(ROLES)) {
+    assert.ok(prefabById(role.prefab), `${id} -> ${role.prefab}`);
+  }
+  for (const zone of ZONE_IDS) {
+    const life = ZONE_LIFE[zone];
+    assert.ok(life, `no life table for ${zone}`);
+    for (const role of life.roles) assert.ok(ROLES[role], `${zone}: unknown role ${role}`);
+    for (const vehicle of life.vehicles) assert.ok(prefabById(vehicle)?.kind === "vehicle", `${zone}: ${vehicle}`);
+    for (const prop of life.props) assert.ok(prefabById(prop)?.kind === "prop", `${zone}: ${prop}`);
+  }
+});
+
+test("prefabs: a clone merges per component and refuses an invalid override", () => {
+  const base = prefabById("pedestrian");
+  const cloned = clonePrefab("pedestrian", {
+    components: { appearance: { ...appearanceFromSeed(7), topWear: "jacket" } },
+  });
+  assert.ok(cloned);
+  assert.equal(cloned.components.appearance.topWear, "jacket");
+  assert.equal(cloned.components.appearance.bottomWear, appearanceFromSeed(7).bottomWear);
+  assert.ok(base, "the registry prefab is still there");
+  assert.ok(cloned.components.aiBrain, "an override of one component keeps the others");
+  assert.equal(clonePrefab("pedestrian", { components: { appearance: { topWear: "cape" } } }), null);
+  assert.equal(clonePrefab("nope"), null);
+});
+
+test("appearance: deterministic, schema-valid, and not one outfit for everyone", () => {
+  const one = appearanceFromSeed(1);
+  const again = appearanceFromSeed(1);
+  assert.deepEqual(one, again);
+  assert.equal(AppearanceSchema.safeParse(one).success, true);
+  const looks = new Set();
+  for (let seed = 0; seed < 60; seed += 1) {
+    const look = appearanceFromSeed(seed);
+    assert.ok(BODY_TYPES.includes(look.bodyType));
+    assert.ok(HAIR_STYLES.includes(look.hairStyle));
+    assert.ok(FOOTWEAR.includes(look.footwear));
+    assert.ok(ACCESSORIES.includes(look.accessory));
+    looks.add(`${look.topWear}|${look.topTone}|${look.hairStyle}|${look.skinTone}`);
+  }
+  assert.ok(looks.size > 40, `only ${looks.size} distinct people in 60`);
+});
+
+test("population: a sector is a pure function of seed and coordinates", () => {
+  const a = sectorPopulation({ seed: SEED, cx: 2, cz: -1 });
+  const b = sectorPopulation({ seed: SEED, cx: 2, cz: -1 });
+  assert.deepEqual(a, b);
+  const other = sectorPopulation({ seed: SEED, cx: 3, cz: -1 });
+  assert.notDeepEqual(a.npcs, other.npcs);
+  const reseeded = sectorPopulation({ seed: "neon", cx: 2, cz: -1 });
+  assert.notEqual(a.key, reseeded.key);
+  assert.equal(a.key, sectorKey(SEED, 2, -1, LOD_LEVELS.hero));
+});
+
+test("population: sector seeds separate the streams", () => {
+  const npc = sectorSeed(SEED, 1, 1, 0x51ed270b);
+  const prop = sectorSeed(SEED, 1, 1, 0x2f8a91c3);
+  assert.notEqual(npc, prop);
+  assert.equal(npc, sectorSeed(SEED, 1, 1, 0x51ed270b));
+});
+
+test("population: nobody spawns inside a building, the room, or each other", () => {
+  for (const [cx, cz] of [[0, 0], [1, 0], [-2, 1], [4, -3], [0, 3]]) {
+    const sector = sectorPopulation({ seed: SEED, cx, cz, lod: LOD_LEVELS.hero });
+    const chunk = generateChunk({ seed: worldSeed(SEED), cx, cz });
+    const points = [
+      ...sector.npcs.map((npc) => ({ ...npc, radius: 0.34 })),
+      ...sector.vehicles.map((car) => ({ ...car, radius: 1.05 })),
+      ...sector.props.map((prop) => ({ ...prop, radius: 0.55 })),
+    ];
+    for (const point of points) {
+      assert.equal(insideBuilding(chunk.blocks, point.x, point.z, 0.1), false, `inside a building at ${point.x},${point.z}`);
+      const inRoom =
+        point.x > ROOM_FOOTPRINT.x &&
+        point.x < ROOM_FOOTPRINT.x + ROOM_FOOTPRINT.w &&
+        point.z > ROOM_FOOTPRINT.z &&
+        point.z < ROOM_FOOTPRINT.z + ROOM_FOOTPRINT.d;
+      assert.equal(inRoom, false, `inside the penthouse at ${point.x},${point.z}`);
+    }
+    for (let i = 0; i < points.length; i += 1) {
+      for (let j = i + 1; j < points.length; j += 1) {
+        const gap = Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z);
+        assert.ok(gap > points[i].radius + points[j].radius - 0.01, `overlap ${gap}`);
+      }
+    }
+  }
+});
+
+test("population: LOD is a budget, not a suggestion", () => {
+  const hero = sectorPopulation({ seed: SEED, cx: 1, cz: 1, lod: LOD_LEVELS.hero });
+  const far = sectorPopulation({ seed: SEED, cx: 1, cz: 1, lod: LOD_LEVELS.far });
+  assert.ok(hero.npcs.length >= far.npcs.length);
+  assert.ok(hero.vehicles.length >= far.vehicles.length);
+  assert.ok(far.vehicles.length <= LOD_BUDGET.far.vehicles);
+  assert.ok(hero.npcs.length <= LOD_BUDGET.hero.npcs * 1.6);
+  assert.equal(hero.lod, "hero");
+  assert.equal(far.lod, "far");
+});
+
+test("population: the ring streams nearest first with the right LODs", () => {
+  const ring = ringPopulation({ seed: SEED, x: 8, z: 5, radius: 2 });
+  assert.equal(ring.length, 25);
+  assert.equal(ring[0].lod, "hero");
+  assert.equal(ring[1].lod, "near");
+  assert.equal(ring[24].lod, "far");
+  const summary = populationSummary(ring);
+  assert.equal(summary.sectors, 25);
+  assert.ok(summary.npcs > 20, `only ${summary.npcs} people in a 32-unit ring`);
+  assert.ok(summary.vehicles > 5);
+  assert.ok(summary.props > 10);
+  assert.ok(summary.zones.length >= 2);
+});
+
+test("population: reconcile keeps the ring, drops the rest, respects capacity", () => {
+  const loaded = ["a", "b", "c", "d"];
+  const same = reconcileSectors({ loaded, next: loaded, capacity: 4 });
+  assert.deepEqual(same.load, []);
+  assert.deepEqual(same.unload, []);
+  const grown = reconcileSectors({ loaded, next: ["a", "b", "e"], capacity: 4 });
+  assert.deepEqual(grown.load, ["e"]);
+  assert.deepEqual(grown.unload.sort(), ["c", "d"]);
+  const squeezed = reconcileSectors({ loaded, next: ["a", "b", "c", "d", "e"], capacity: 3 });
+  assert.equal(squeezed.kept.length, 3);
+  assert.deepEqual(squeezed.unload, ["d"], "the sector past the budget is the one that goes");
+  assert.ok(squeezed.load.length >= 1);
+});
+
+test("datamodel: services exist under their Roblox names", () => {
+  const model = createDataModel({ seed: SEED });
+  for (const service of SERVICES) assert.ok(model.services[service], service);
+  assert.equal(model.seed, SEED);
+  assert.deepEqual(Object.keys(LIGHTING_PRESETS).sort(), ["dawn", "day", "dusk", "night"]);
+  model.dispose();
+});
+
+test("datamodel: spawning validates, counts, and refuses past capacity", () => {
+  const model = createDataModel({ seed: SEED, capacity: 2 });
+  const first = model.workspace.spawn("pedestrian", { x: 4, z: 5, yaw: 1 });
+  assert.ok(first);
+  assert.equal(first.prefab, "pedestrian");
+  assert.equal(model.workspace.buffers().positions[first.slot * 3], 4);
+  assert.equal(model.workspace.spawn("not-a-prefab"), null);
+  assert.ok(model.workspace.spawn("bench"));
+  assert.equal(model.workspace.spawn("bench"), null);
+  assert.equal(model.workspace.count, 2);
+  model.dispose();
+});
+
+test("datamodel: a stale handle cannot free a reused slot", () => {
+  const model = createDataModel({ seed: SEED, capacity: 4 });
+  const first = model.workspace.spawn("pedestrian");
+  const slot = first.slot;
+  assert.equal(model.workspace.despawn(first), true);
+  const reused = model.workspace.spawn("bench");
+  assert.equal(reused.slot, slot);
+  assert.equal(model.workspace.despawn(first), false, "the old handle freed a live entity");
+  assert.equal(model.workspace.count, 1);
+  assert.equal(model.workspace.has(reused.id), true);
+  model.dispose();
+});
+
+test("datamodel: streaming loads the ring, fires events, and unloads behind the visitor", () => {
+  const model = createDataModel({ seed: SEED, sectorCapacity: 25 });
+  const loaded = [];
+  const unloaded = [];
+  model.on("SectorLoaded", (event) => loaded.push(event.key));
+  model.on("SectorUnloaded", (event) => unloaded.push(event.key));
+
+  const first = model.workspace.streamTo(8, 5, { radius: 2, force: true });
+  assert.equal(first.loaded.length, 25);
+  assert.ok(model.workspace.count > 40, `${model.workspace.count} entities`);
+  assert.equal(loaded.length, 25);
+  const still = model.workspace.streamTo(8, 5, { radius: 2 });
+  assert.equal(still.changed, false, "a frame in the same sector must not rebuild the ring");
+  assert.deepEqual(still.loaded, []);
+
+  const moved = model.workspace.streamTo(8 + 16 * 4, 5, { radius: 2 });
+  assert.ok(moved.unloaded.length > 0, "nothing was unloaded after moving four sectors");
+  assert.ok(moved.loaded.length > 0);
+  assert.ok(unloaded.length > 0);
+  assert.equal(model.workspace.sectorCount, 25);
+  model.dispose();
+  assert.equal(model.workspace.count, 0);
+});
+
+test("datamodel: physics ticks at 120 Hz whatever the frame time", () => {
+  const model = createDataModel({ seed: SEED, fixedHz: FIXED_HZ });
+  let ticks = 0;
+  model.onFixedUpdate(() => {
+    ticks += 1;
+  });
+  assert.equal(model.step(1000 / 60).fixed, 2);
+  assert.equal(ticks, 2);
+  const slow = model.step(250);
+  assert.ok(slow.fixed <= 8, "a backgrounded tab must not simulate a minute in one frame");
+  assert.ok(ticks >= 4);
+  model.dispose();
+  assert.equal(model.step(16).fixed, 0);
+});
+
+test("datamodel: lighting and the player's character go through services", () => {
+  const model = createDataModel({ seed: SEED });
+  const changes = [];
+  model.on("LightingChanged", (preset) => changes.push(preset.id));
+  assert.equal(model.lighting.preset, "night");
+  assert.equal(model.lighting.setPreset("dusk"), "dusk");
+  assert.equal(model.lighting.values.wet, LIGHTING_PRESETS.dusk.wet);
+  assert.equal(model.lighting.setPreset("nope"), "dusk");
+  assert.deepEqual(changes, ["dusk"]);
+
+  let scripts = 0;
+  model.services.StarterCharacterScripts.install("camera", () => {
+    scripts += 1;
+  });
+  const character = model.players.setCharacter("pedestrian", { x: 8, z: 4 });
+  assert.ok(character);
+  assert.equal(scripts, 1);
+  assert.equal(model.players.character.id, character.id);
+  const second = model.players.setCharacter("courier");
+  assert.equal(scripts, 2);
+  assert.equal(model.workspace.has(character.id), false, "the old body was not despawned");
+  assert.ok(second);
+  model.dispose();
+});
+
+test("datamodel: the prefab registry is reachable as ReplicatedStorage", () => {
+  const model = createDataModel({ seed: SEED });
+  assert.ok(model.replicatedStorage.get("tuner"));
+  assert.equal(model.replicatedStorage.list("prop").length, prefabStats().byKind.prop);
+  assert.ok(model.replicatedStorage.clone("tuner", { tags: ["drift", "custom"] }).tags.includes("custom"));
+  assert.ok(model.replicatedStorage.templates().length > 0);
+  const added = model.replicatedStorage.register({
+    id: "test-bus",
+    label: "Test Bus",
+    kind: "vehicle",
+    components: { transform: { x: 0, y: 0, z: 0, yaw: 0 } },
+  });
+  assert.equal(added.ok, true);
+  assert.ok(prefabById("test-bus"));
+  model.dispose();
+});
+
+test("datamodel: sector keys carry the world, the cell and the LOD", () => {
+  assert.equal(sectorKey(SEED, -3, 4, LOD_LEVELS.near), `${worldSeed(SEED)}/-3/4/near`);
+  assert.deepEqual(sectorAt(31.9, -0.2), { cx: 1, cz: -1 });
+});
