@@ -48,14 +48,42 @@ that proves it. Nothing here adds a runtime npm dependency.
    `components/openworld/render3d.js`, and it needs the prefab graph
    (`packages/avante-engine/src/prefabs.js`) to place it beside the penthouse
    driveway before the trigger has anything to point at.
-6. **Vercel's deploys have failed three commits running.** The identical tree
-   builds clean in CI every time ("Build the export" green), so this reads as
-   the Vercel-side build, not the repository: `npx vercel inspect
-   dpl_7vyRd2xGXpgVa7tnmvs5iMV51wVw --logs` from a machine signed in to the
-   Vercel CLI is the step that names it. The canonical host
-   (`shy-jble.freemilk.app`) is unaffected.
+6. **Upscaling the site's own imagery.** The 3D assets are real now (see Done),
+   but the reader's photography, the OG cards and the favicons are what they
+   were. That is an artwork pass with a licence and provenance record per file,
+   not a build fix, and it was not started here.
+7. **The mobile HUD and the drive-in garage bay** — both still open from the
+   previous list, untouched by this pass.
 
 ## Done in the passes this file records
+
+- **Vercel builds again, and the reason is a Next rule, not a Vercel quirk.**
+  Eighteen production deploys died on
+  `ENOENT … .next/server/app/api/[...path]/route_client-reference-manifest.js`.
+  The file was never generated: `app/api/[...path]/route.server.js` carries
+  `.server` so the static export omits the route, which makes the webpack entry
+  `…/route.server`, and Next 16.5's `flight-manifest-plugin.js` emits a client
+  reference manifest only for an entry matching `/\/route$/` (pages may carry an
+  extension, route handlers may not). The trace still listed the file, Next's own
+  standalone copy warned about it, and Vercel's output collector made it fatal.
+  `scripts/patch-opennext-bundle.mjs` now reads every `*.js.nft.json`, writes the
+  empty manifest Next would have written into both the server tree and the
+  standalone copy, and re-reads them — a missing one is a red build here, not a
+  dead deploy there. `scripts/lib/route-manifest.mjs` holds the exact shape and
+  `scripts/test-route-manifest.mjs` holds it to three tests. First green
+  production deploy: `dpl_4h9hzHTmLdHg3rwjt2ncFHiA5BRT` (commit `4ff900a`).
+- **`/api/health` measures the deployment it runs on.** The route handed the
+  static worker a 404 `ASSETS` mock, so `home`/`sitemap` read 404 and every
+  Vercel request answered 503 `degraded`. On a Node host the binding now proxies
+  to the deployment's own origin, and the home probe asks for `/` and
+  `/index.html` because a server build answers one and a static export the other.
+  Vercel production now reports `{"status":"ok","checks":{"home":200,"sitemap":200}}`.
+- **The character is CC0.** `CesiumMan` (CC-BY-4.0, carrying a Cesium trademark
+  the grant does not cover) and the unused `Fox` (CC-BY-4.0 rigging) are gone;
+  Vuena's CC0 blocky hero takes the avatar — 1.80 m, soles at y = 0, ten clips,
+  so `render3d.js` picks the walk clip by name and finds the character by `role`
+  instead of a hard-coded id. Every manifest row is CC0 now.
+
 
 - **The car slot is a real car, and the garage paints it.**
   `public/assets/open-world/vehicles/CityCar.glb` (CC0, Innerscene, 46628

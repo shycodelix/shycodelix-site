@@ -424,3 +424,23 @@ be resprayed as a coupe. So the slot is closed with a model shaped for it:
 with `CityCar.glb` in the export. **Not verified visually:** the car's heading
 and wheel roll are geometry, checked by numbers only — the deployed page is the
 first place this pass can see the car in the street.
+
+### The pass after that: the build that would not deploy
+
+The Vercel failure was one rule in Next 16.5 and one file name in this repo.
+`app/api/[...path]/route.server.js` carries `.server` so the static export omits
+the route; that makes the webpack entry `app/api/[...path]/route.server`, and
+`flight-manifest-plugin.js` emits a client reference manifest only for an entry
+matching `/\/route$/`. The trace still listed `route_client-reference-manifest.js`,
+Next's standalone copy warned, and Vercel's collector failed the build — eighteen
+times. `patch-opennext-bundle.mjs` now writes the empty manifest the route would
+have had into both trees and fails loudly if a traced one is still missing.
+
+`/api/health` was a second, quieter bug: it handed the static worker a 404 ASSETS
+mock, so Vercel answered 503 for a healthy site. The route proxies to its own
+origin on a Node host, and the home probe accepts either `/` or `/index.html`.
+
+The CC-BY character rows are gone (CesiumMan, Fox); the CC0 hero stands in, found
+by `role`, playing its walk clip. Not started, honestly: the site's photographic
+and icon upscaling, the mobile HUD pass, the drive-in garage bay, and the Rust
+mirror (no toolchain here). Freemilk is retired and deploys nothing.
