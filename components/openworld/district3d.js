@@ -598,13 +598,23 @@ export function createDistrictKit(THREE) {
   }
 
   function crowd(npcs, { cap = CROWD_CAP, lod = 2, rigs = null, cloneSkeleton = null } = {}) {
-    if (!Array.isArray(rigs) || !rigs.length || typeof cloneSkeleton !== "function") {
+    // The loader hands back `{ row, gltf }`; the kit wants `{ scene, animations }`.
+    // Accepting both here is what stops a silent mismatch building a crowd of
+    // zero walkers while every layer reports the rigged path (that happened).
+    const sources = (Array.isArray(rigs) ? rigs : [])
+      .map((entry) => {
+        if (entry?.gltf?.scene) return { scene: entry.gltf.scene, animations: entry.gltf.animations || [] };
+        if (entry?.scene) return { scene: entry.scene, animations: entry.animations || [] };
+        return null;
+      })
+      .filter(Boolean);
+    if (!sources.length || typeof cloneSkeleton !== "function") {
       return crowdFallback(npcs, { cap, lod });
     }
     const node = group();
     const list = (npcs || []).slice(0, Math.min(cap, RIGGED_CAP));
     const walkers = [];
-    node.userData = { kind: "crowd", count: 0, rigged: true, rigs: rigs.length, walkers, update() {}, dispose() {} };
+    node.userData = { kind: "crowd", count: 0, rigged: true, rigs: sources.length, walkers, update() {}, dispose() {} };
     if (!list.length) return node;
 
     const box = new THREE.Box3();
@@ -618,7 +628,7 @@ export function createDistrictKit(THREE) {
 
     for (let index = 0; index < list.length; index += 1) {
       const npc = list[index];
-      const rig = rigs[index % rigs.length];
+      const rig = sources[index % sources.length];
       if (!rig?.scene) continue;
       const body = cloneSkeleton(rig.scene);
       // Height and soles: the clone keeps its rig's proportions, so only the
