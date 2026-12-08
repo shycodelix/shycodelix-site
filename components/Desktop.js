@@ -15,6 +15,19 @@ import BootBoundary from "./BootBoundary";
 import { SAVERS } from "./savers";
 import { unlock, unlockWindow } from "./achievementStore";
 import { isDesktopLayout, readStoredJson, writeStoredJson, sanitizeDesktopLayout, resetDesktopSession } from "../lib/storage";
+import {
+  CRTS,
+  CRT_LABEL,
+  SHELLS,
+  SHELL_LABEL,
+  SHELL_KEY,
+  SWAYS,
+  SWAY_LABEL,
+  TYPE_LABEL,
+  TYPE_SIZES,
+  WALLPAPERS,
+  WALLPAPER_LABEL,
+} from "../lib/deskSettings";
 import { panelFrom } from "../lib/tools";
 import { engineState } from "../lib/wasm/client";
 import { icons, mascot, cloud, spriteFor } from "../app/sprites";
@@ -63,6 +76,9 @@ const ToolMoney = dynamic(() => import("./ToolMoney"), { loading: WindowLoading 
 // one module the desk asks for when a window first opens, rather than bytes every
 // visit to /os/desktop pays for before an icon is clicked.
 const BodyFor = dynamic(() => import("./desk/Bodies"), { loading: WindowLoading });
+// Every desktop setting in one window. The tray keeps its cyclers as shortcuts;
+// this is the map they are shortcuts through.
+const SystemSettings = dynamic(() => import("./SystemSettings"), { loading: WindowLoading });
 
 const ext = { target: "_blank", rel: "noreferrer" };
 const mail = `mailto:${profile.email}`;
@@ -123,6 +139,7 @@ const DEFS = {
   lookbusy: { title: "LOOK_BUSY.XLS", icon: "sheet", w: 520, body: null },
   readme: { title: "README.TXT", icon: "doc", w: 480, body: null },
   tasks: { title: "Task Manager", icon: "gear", w: 460, body: null },
+  settings: { title: "System Settings", icon: "gear", w: 640, body: SystemSettings },
 };
 
 // The tool window each operation belongs to, so the bin can put a stopped run
@@ -155,51 +172,16 @@ const ICON_IDS = ["about", "kit", "clips", "player", "schedule", "pc", "freemilk
 const GAME_IDS = ["snake", "nightrun", "breakout", "tetris", "mines", "grass", "skullmug", "winamp", "scores", "achievements"];
 const TOOL_IDS = ["tooljson", "toolimage", "tooltext", "toolgen", "toolcolor", "tooldata", "tooldev", "toolmoney", "godmode"];
 const AVANTE_IDS = ["arena", "clash", "studio", "wangan"];
-const START_ONLY = ["work", "wins", "setup", "specs", "readme", "term", "notepad", "drive", "dont", "bin", "tasks"];
+const START_ONLY = ["settings", "work", "wins", "setup", "specs", "readme", "term", "notepad", "drive", "dont", "bin", "tasks"];
 
 // A returning visitor's desktop is where they left it: the same windows in the
 // same spots, in the same stacking order. A saved spot can be off-screen on a
 // smaller monitor, so it is pulled back into the viewport on the way in.
 const LAYOUT_KEY = "shycodelix.desktop";
 
-// Three pixel scenes, chosen from the taskbar. The first one is the 2001 hills,
-// so an existing desktop looks like it did before the switch existed.
-// `aurora` is the one wallpaper that is not a pixel scene: the glass shell is a
-// frosted surface, and a frosted surface over eight-bit hills shows every seam.
-// It is a CSS gradient, painted by `Wallpaper.js` without the SVG the other
-// three draw, and it is the default on a first visit to the glass desk.
-const WALLPAPERS = ["aurora", "mesh", "bliss", "grid", "midnight"];
-const WALLPAPER_LABEL = {
-  aurora: "Wall: aurora",
-  mesh: "Wall: mesh",
-  bliss: "Wall: hills",
-  grid: "Wall: grid",
-  midnight: "Wall: night",
-};
-
-// The scanlines have three settings rather than two: off, the readable one, and
-// the one that is a joke at the expense of the text.
-const CRTS = ["soft", "hard", "off"];
-const CRT_LABEL = { soft: "CRT soft", hard: "CRT hard", off: "CRT off" };
-// Two shells, one desk. The 8-bit chrome is the desk as it shipped; the glass
-// chrome is the modern rebuild and the one a visitor lands on. Both are the same
-// windows, the same programs and the same keyboard, so the choice is a skin and
-// it is remembered per browser rather than per session.
-const SHELLS = ["glass", "classic"];
-const SHELL_LABEL = { glass: "Chrome: glass", classic: "Chrome: 8-bit" };
-const SHELL_KEY = "shycodelix.shell";
-
-// The wallpaper's lean with the pointer has three depths, because a desktop
-// that drifts as the cursor moves is a look, not a law: the tray carries none,
-// some, full.
-const SWAYS = ["off", "subtle", "full"];
-const SWAY_LABEL = { off: "Sway: none", subtle: "Sway: some", full: "Sway: full" };
-
-// How big the OS sets its own text. One multiplier in the stylesheet, so this
-// switch reaches every reading size at once — the windows, the taskbar, the
-// games' readouts and the dialogs.
-const TYPE_SIZES = ["md", "lg", "sm"];
-const TYPE_LABEL = { md: "Text M", lg: "Text L", sm: "Text S" };
+// The desk's settings vocabulary lives in `lib/deskSettings.js`: one list per
+// choice, imported here for the state machine and by SystemSettings for the
+// window, so the tray and the settings app cannot offer different options.
 
 // The TOOLS tab is the only window whose work runs somewhere else, so its tab
 // says which engine answered: appended to the name rather than replacing it,
@@ -1109,7 +1091,13 @@ export default function Desktop() {
   const ram = Math.min(97, 34 + openCount * 6);
   const busyTop = ["snake", "breakout", "tetris", "mines", "term"].includes(topWin);
   const cpu = Math.min(99, 5 + openCount * 4 + jit + (busyTop ? 21 : 0));
-  const ctx = { open, close, say, party, celebrate, beep, wins, sound, boss: startBoss, saver: startSaver, bins: bin, restore, emptyBin, titles: TITLES };
+  const ctx = {
+    open, close, say, party, celebrate, beep, wins, sound,
+    boss: startBoss, saver: startSaver, bins: bin, restore, emptyBin, titles: TITLES,
+    // System Settings reads and writes the same state the tray does.
+    shell, setShell, wallpaper, setWallpaper, crt, setCrt, sway, setSway,
+    typeSize, setTypeSize, setSound, resetSession,
+  };
 
   // Esc from anywhere inside a window closes it; this keeps that true while focus is in the frame.
   const frameKeys = (e, w) => {
@@ -1190,6 +1178,7 @@ export default function Desktop() {
             Show desktop
           </button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); open("calendar"); }}>Calendar</button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(null); open("settings"); }}>System Settings…</button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); resetSession(); }}>Reset desktop session</button>
           <button type="button" role="menuitem" onClick={() => setMenu(null)}>Cancel</button>
         </div>
@@ -1310,7 +1299,7 @@ export default function Desktop() {
         const shown = q ? ids.filter((id) => DEFS[id].title.toLowerCase().includes(q)) : ids;
         return (
         <div
-          className="start"
+          className="start ui-sheet"
           role="menu"
           ref={menuRef}
           onKeyDown={(e) => {
@@ -1378,7 +1367,7 @@ export default function Desktop() {
       <footer className="task">
         <button
           type="button"
-          className="startbtn"
+          className="startbtn ui-press"
           ref={startRef}
           aria-expanded={startOpen}
           aria-haspopup="menu"
@@ -1393,6 +1382,7 @@ export default function Desktop() {
               <button
                 key={w.id}
                 type="button"
+                className="ui-press ui-lift"
                 aria-current={!w.hid ? "true" : undefined}
                 aria-label={w.hid ? `Show ${title}` : `${title} — press to minimise`}
                 onClick={() => (w.hid ? (patch(w.id, { hid: false, min: false }), activate(w.id)) : patch(w.id, { hid: true }))}
@@ -1424,6 +1414,16 @@ export default function Desktop() {
           </button>
           <div className="tray-panel" id="tray-panel">
             <a className="mail" href={MAIL_WORK}>Hire me</a>
+            {/* The cyclers below are shortcuts; this is the map. It opens the
+                one window that lists every choice instead of rotating them. */}
+            <button
+              type="button"
+              className="tray-settings"
+              onClick={() => { setTrayOpen(false); open("settings"); beep(560); }}
+              title="Every desktop setting in one window"
+            >
+              Settings
+            </button>
             {/* RAM follows the windows that are open, because that is the one
                 thing a machine's memory meter is honest about. CPU is the same
                 rule with the busy program on top folded in. */}

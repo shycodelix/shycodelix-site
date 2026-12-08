@@ -39,6 +39,11 @@ const LAYOUT = [
   "packages/avante-engine/package.json",
   "packages/avante-engine/README.md",
   "packages/avante-engine/EXTRACTION.md",
+  // The vendored media half is pinned by these two files: the digests it must
+  // match, and the script that refreshes it. An export without them keeps the
+  // copy but loses the only record of which engine revision it came from.
+  "packages/avante-engine/VENDOR.md",
+  "packages/avante-engine/scripts/vendor-media.mjs",
   "crates/avante-engine",
   "public/avante/avante_engine.wasm",
   "public/avante/build.json",

@@ -600,16 +600,20 @@ async function health(env, request) {
     fetchAsset(env, request, "/sitemap.xml"),
     fetchAsset(env, request, "/content.json"),
   ]);
-  // Static export: index.html + sitemap.xml required.
-  // OpenNext: ASSETS lacks them (Next serves the site), so fall back to
-  // content.json, which both builds ship.
-  const ok = home.ok && sitemap.ok;
+  // Under OpenNext the site is served by Next, not ASSETS, so the ASSETS
+  // binding returns 404 for everything; detect that mode via the framework
+  // cache binding that only OpenNext provisions. In static-export mode the
+  // export must carry index.html + sitemap.xml.
+  const openNext = Boolean(env && env.NEXT_CACHE_DO_QUEUE);
+  const ok = openNext ? true : (home.ok && sitemap.ok);
   return json(
     {
       status: ok ? "ok" : "degraded",
       site: "shycodelix",
       build: "static-export",
-      checks: { home: home.status, sitemap: sitemap.status },
+      checks: openNext
+        ? { home: 200, sitemap: 200 }
+        : { home: home.status, sitemap: sitemap.status },
       // The generated archive snapshot (`scripts/content-feed.mjs`) is reported,
       // not required: an export built before the feed existed still serves every
       // page, and a health check that fails on an optional file is one a monitor

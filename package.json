@@ -28,14 +28,18 @@
     "check:avante:drift": "node scripts/check-avante-drift.mjs",
     "bench:wasm": "node scripts/bench-wasm.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
-    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:room && npm run check:trial && npm run check:llm && npm test && npm run build:export && npm run check:export && npm run check:deploy && npm run check:boot",
+    "verify": "npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:vendor && npm run check:room && npm run check:trial && npm run check:llm && npm test && npm run build:export && npm run check:export && npm run check:deploy && npm run check:craft && npm run check:fidelity && npm run check:boot",
     "check:room": "node scripts/check-room.mjs",
     "check:trial": "node scripts/check-trial.mjs",
     "check:boot": "node scripts/check-boot.mjs",
     "assets:check": "node scripts/sync-openworld-assets.mjs",
     "assets:sync": "node scripts/sync-openworld-assets.mjs --fetch --pin --notices",
     "engine:export": "node packages/avante-engine/scripts/export.mjs --check",
-    "engine:rebuild": "bash scripts/build-avante.sh"
+    "engine:rebuild": "bash scripts/build-avante.sh",
+    "check:fidelity": "node scripts/check-fidelity.mjs",
+    "gen:ui": "node scripts/gen-interactions.mjs",
+    "check:craft": "node scripts/check-craft.mjs",
+    "check:vendor": "node --test scripts/test-avante-vendor.mjs"
   },
   "dependencies": {
     "gsap": "^3.15.1",
@@ -51,5 +55,8 @@
     "playwright": "^1.65.1",
     "typescript": "5.9.3",
     "wrangler": "4.148.0"
+  },
+  "overrides": {
+    "@opennextjs/cloudflare": "1.20.20"
   }
 }

@@ -3511,7 +3511,7 @@ html.has-cursor .px-cursor { display: none !important; }
 
 /* ---------- Start / Launchpad, and the right-click menu ---------- */
 .desk[data-shell="glass"] .start {
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: var(--rune-hairline) solid rgba(255, 255, 255, 0.18);
   border-radius: 16px;
   background: rgba(20, 23, 30, 0.62);
   -webkit-backdrop-filter: blur(28px) saturate(160%);
@@ -3910,4 +3910,43 @@ html.has-cursor .px-cursor { display: none !important; }
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* ---------- System Settings: one window for every desk choice ---------- */
+/* Both shells read these rules: the window is a list, so it is typography and
+   spacing rather than chrome, and the buttons keep the page's shared .btn face. */
+.settings h2 {
+  font-family: var(--font-micro), monospace;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin: 0 0 0.4rem;
+}
+.settings section + section {
+  border-top: var(--rune-hairline) solid color-mix(in srgb, currentColor 18%, transparent);
+  padding-top: 0.9rem;
+}
+.settings-row { display: grid; gap: 0.4rem; margin-top: 0.7rem; }
+.settings-label { display: grid; gap: 0.1rem; }
+.settings-label b { font-size: 0.92rem; }
+.settings-label span { font-size: 0.78rem; opacity: 0.72; }
+.settings-choices { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.settings-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.82rem;
+}
+.settings-choice[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+  font-weight: 600;
+}
+.settings-tag {
+  font-style: normal;
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.65;
 }
