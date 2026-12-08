@@ -22,16 +22,20 @@
     "./camera": "./src/camera.js",
     "./design": "./src/design.js",
     "./interactions": "./src/interactions.js",
-    "./craft": "./src/craft.js"
+    "./craft": "./src/craft.js",
+    "./media-compute": "./src/media-compute.js"
   },
   "sideEffects": false,
   "scripts": {
-    "export": "node scripts/export.mjs"
+    "export": "node scripts/export.mjs",
+    "vendor:media": "node scripts/vendor-media.mjs",
+    "test:vendor": "node --test ../../scripts/test-avante-vendor.mjs"
   },
   "files": [
     "src",
     "scripts/export.mjs",
     "README.md",
-    "EXTRACTION.md"
+    "EXTRACTION.md",
+    "VENDOR.md"
   ]
 }

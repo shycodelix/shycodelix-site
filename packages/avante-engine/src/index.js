@@ -23,3 +23,4 @@ export * from "./camera.js";
 export * from "./design.js";
 export * from "./interactions.js";
 export * from "./craft.js";
+export * from "./media-compute.js";
