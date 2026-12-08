@@ -95,6 +95,13 @@ that proves it. Nothing here adds a runtime npm dependency.
   lines a plate of their own at 0.86 of the caption's scrim colour — the
   picture stays visible around the words, and the plate is the surface the
   glyphs actually sit on, which is the box the caption sweep measures.
+- **The plate's first run named its own two leaks.** The interior cleared,
+  but the sweep reads the label's box whole: the plate's rounded corners were
+  un-plated pixels at worst 1.12:1, and the note line's 0.82 opacity dimmed
+  the plate with the ink — its interior read exactly 4.15:1, the arithmetic
+  of 0.82 × 0.86. The plate is square and the note is full opacity, so every
+  pixel in the measured box is painted at 0.86, which holds 4.5:1 over the
+  brightest pixel a photo can put behind it.
 - **The models' gate is also a unit test.** `scripts/test-assets.mjs` runs
   `scripts/verify-3d-assets.mjs` through `spawnSync` and asserts both the exit
   code and the bounding-box line, so `npm test` fails on a model the build gate
