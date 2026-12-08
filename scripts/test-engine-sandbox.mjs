@@ -47,6 +47,7 @@ import {
   sectorSeed,
 } from "../packages/avante-engine/src/population.js";
 import { createDataModel, FIXED_HZ, LIGHTING_PRESETS, SERVICES } from "../packages/avante-engine/src/datamodel.js";
+import { pointOnStreet, streetPath } from "../packages/avante-engine/src/city.js";
 import { ZONE_IDS, generateChunk, worldSeed } from "../packages/avante-engine/src/procgen.js";
 
 const SEED = "bayshore";
@@ -371,6 +372,63 @@ test("datamodel: the prefab registry is reachable as ReplicatedStorage", () => {
   assert.equal(added.ok, true);
   assert.ok(prefabById("test-bus"));
   model.dispose();
+});
+
+test("city: a lane is deterministic, straight and mostly open", () => {
+  const lane = streetPath(SEED, 1, 1);
+  assert.deepEqual(lane, streetPath(SEED, 1, 1));
+  assert.ok(["x", "z"].includes(lane.axis));
+  assert.ok(lane.clear >= 0 && lane.clear <= 16);
+  assert.ok([0, Math.PI / 2].includes(lane.heading));
+  const point = pointOnStreet(lane, 0.25);
+  assert.ok(point);
+  if (lane.axis === "x") {
+    assert.equal(point.z, lane.lane);
+    assert.equal(point.x, 16 * 1 + 4);
+  } else {
+    assert.equal(point.x, lane.lane);
+    assert.equal(point.z, 16 * 1 + 4);
+  }
+});
+
+test("population: cars on a usable lane sit on its centreline", () => {
+  const sector = sectorPopulation({ seed: SEED, cx: 2, cz: -2, lod: LOD_LEVELS.hero });
+  const lane = streetPath(SEED, 2, -2);
+  if (lane.clear < 8) return;
+  for (const car of sector.vehicles) {
+    if (car.lane !== lane.axis) continue;
+    const onLane = lane.axis === "x" ? Math.abs(car.z - lane.lane) < 0.02 : Math.abs(car.x - lane.lane) < 0.02;
+    assert.ok(onLane, `car at ${car.x},${car.z} left the ${lane.axis} lane at ${lane.lane}`);
+  }
+});
+
+test("datamodel: a ray finds the prop in front of it, and a touch reaches it", () => {
+  const model = createDataModel({ seed: SEED, capacity: 32 });
+  const bench = model.workspace.spawn("bench", { x: 8, z: 5 });
+  // Off the ray's line: a ray that starts on the walker would find the walker,
+  // which is correct behaviour and a useless assertion.
+  const walker = model.workspace.spawn("pedestrian", { x: 4, z: 9 });
+  const hit = model.workspace.raycast({ x: 2, z: 5 }, { x: 1, z: 0 }, { maxDistance: 12 });
+  assert.ok(hit, "a ray straight at a bench found nothing");
+  assert.equal(hit.entity.id, bench.id);
+  assert.ok(hit.distance > 5 && hit.distance < 7);
+  assert.equal(model.workspace.raycast({ x: 2, z: 5 }, { x: 0, z: 1 }, { maxDistance: 3 }), null);
+
+  const touches = [];
+  model.on("Touched", (event) => touches.push(event));
+  assert.equal(model.workspace.moveTo(walker, 20, 20), true);
+  assert.equal(touches.length, 0, "a touch fired with nothing in reach");
+  model.workspace.moveTo(walker, 7.4, 5);
+  assert.ok(touches.some((event) => event.target.id === bench.id && event.action === "sit"), "walking up to a bench did not touch it");
+  model.dispose();
+});
+
+test("datamodel: a seed survives JSON, so a shared URL recreates the crowd", () => {
+  const stored = JSON.parse(JSON.stringify({ seed: worldSeed(SEED) }));
+  const a = sectorPopulation({ seed: SEED, cx: 1, cz: 2, lod: LOD_LEVELS.near });
+  const b = sectorPopulation({ seed: stored.seed, cx: 1, cz: 2, lod: LOD_LEVELS.near });
+  assert.deepEqual(a, b);
+  assert.equal(a.key, b.key);
 });
 
 test("datamodel: sector keys carry the world, the cell and the LOD", () => {

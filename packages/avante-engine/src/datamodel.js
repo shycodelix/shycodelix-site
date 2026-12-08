@@ -160,6 +160,24 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     return freed;
   }
 
+  /**
+   * Everything the toucher is now within reach of, with an action to offer.
+   * Roblox's `Touched` fires per contact; this fires per contact that has an
+   * `Interactable`, because a signal nobody can act on is noise in a HUD.
+   */
+  function fireTouches(entity) {
+    const radius = entity.components?.rigidBody?.radius ?? 0.3;
+    for (let slot = 0; slot < size; slot += 1) {
+      const other = slots[slot];
+      if (!other || other === entity) continue;
+      const action = other.components?.interactable;
+      if (!action || action.action === "none") continue;
+      if (Math.hypot(other.x - entity.x, other.z - entity.z) <= action.radius + radius) {
+        signals.fire("Touched", { toucher: entity, target: other, action: action.action });
+      }
+    }
+  }
+
   /** Move an entity; the SoA buffer follows, so a reader is never a frame behind. */
   function moveTo(entity, x, z, yaw = entity?.yaw) {
     const live = slots[entity?.slot ?? -1];
@@ -168,7 +186,37 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     live.z = z;
     live.yaw = yaw;
     writeTransform(live.slot);
+    fireTouches(live);
     return true;
+  }
+
+  /**
+   * The first entity a ground ray meets, or null. Marched rather than swept: the
+   * workspace holds a few hundred colliders on a 16-unit grid, so a 0.3-unit
+   * step reaches further than any interaction prompt needs and is exact enough
+   * to point at the thing under the cursor.
+   */
+  function raycast(origin, direction, { maxDistance = 40, step = 0.3 } = {}) {
+    if (!origin || !direction || !Number.isFinite(maxDistance)) return null;
+    const length = Math.hypot(Number(direction.x) || 0, Number(direction.z) || 0);
+    if (!(length > 0)) return null;
+    const dx = direction.x / length;
+    const dz = direction.z / length;
+    for (let travelled = 0; travelled <= maxDistance; travelled += step) {
+      const x = origin.x + dx * travelled;
+      const z = origin.z + dz * travelled;
+      let best = null;
+      for (let slot = 0; slot < size; slot += 1) {
+        const entity = slots[slot];
+        if (!entity) continue;
+        const radius = entity.components?.rigidBody?.radius ?? 0.3;
+        const gap = Math.hypot(entity.x - x, entity.z - z);
+        if (gap > radius) continue;
+        if (!best || gap < best.gap) best = { entity, gap };
+      }
+      if (best) return { entity: best.entity, distance: travelled, point: { x, z } };
+    }
+    return null;
   }
 
   function get(id) {
@@ -282,6 +330,7 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     spawn,
     despawn,
     moveTo,
+    raycast,
     get,
     children,
     has: (id) => entityById.has(id),
@@ -313,6 +362,7 @@ export function createDataModel({ seed = 0, tier = "high", capacity = 640, secto
   const signals = createSignalBag("dataModel", [
     "Spawned",
     "Despawned",
+    "Touched",
     "SectorLoaded",
     "SectorUnloaded",
     "StateChanged",

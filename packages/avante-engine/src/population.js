@@ -23,6 +23,7 @@
 
 import { CHUNK_SIZE, ZONE_STYLE, chunkHash, generateChunk, mulberry32, worldSeed } from "./procgen.js";
 import { appearanceFromSeed } from "./prefabs.js";
+import { pointOnStreet, streetPath } from "./city.js";
 
 /** A sector is one chunk: the same grid the buildings already use. */
 export const SECTOR_SIZE = CHUNK_SIZE;
@@ -185,23 +186,24 @@ export function sectorPopulation({ seed = 0, cx = 0, cz = 0, lod = LOD_LEVELS.he
   /** @type {{ x: number, z: number, r: number }[]} */
   const placed = [];
 
+  /** Claim a point if it is clear of buildings, the room and everything else
+   *  already placed. The one place the occupancy rules live. */
+  function reserve(x, z, radius) {
+    if (insideBuilding(chunk.blocks, x, z, radius + 0.35)) return false;
+    if (exclusions.some((rect) => insideRect(rect, x, z, radius + 0.4))) return false;
+    for (const other of placed) {
+      if (Math.hypot(x - other.x, z - other.z) < other.r + radius + 0.35) return false;
+    }
+    placed.push({ x, z, r: radius });
+    return true;
+  }
+
   /** A free point in the sector, or null after `tries` attempts. */
   function spot(random, radius, tries = 14) {
     for (let attempt = 0; attempt < tries; attempt += 1) {
       const x = origin.x + 0.6 + random() * (SECTOR_SIZE - 1.2);
       const z = origin.z + 0.6 + random() * (SECTOR_SIZE - 1.2);
-      if (insideBuilding(chunk.blocks, x, z, radius + 0.35)) continue;
-      if (exclusions.some((rect) => insideRect(rect, x, z, radius + 0.4))) continue;
-      let clear = true;
-      for (const other of placed) {
-        if (Math.hypot(x - other.x, z - other.z) < other.r + radius + 0.35) {
-          clear = false;
-          break;
-        }
-      }
-      if (!clear) continue;
-      placed.push({ x, z, r: radius });
-      return { x, z };
+      if (reserve(x, z, radius)) return { x, z };
     }
     return null;
   }
@@ -234,15 +236,32 @@ export function sectorPopulation({ seed = 0, cx = 0, cz = 0, lod = LOD_LEVELS.he
 
   const vehicles = [];
   const vehicleRandom = mulberry32(sectorSeed(world, cx, cz, VEHICLE_SALT));
+  // Cars belong on the chunk's lane, not on a jittered cell: `streetPath` is the
+  // clearest straight run through the same collision data the driver feels, so a
+  // parked car is beside a kerb instead of through a wall or across the middle
+  // of a pavement.
+  const lane = streetPath(world, cx, cz);
+  const laneUseful = lane.clear >= Math.round(SECTOR_SIZE * 0.5);
   const vehicleCount = Math.round(budget.vehicles * Math.max(0.6, scale));
   for (let index = 0; index < vehicleCount; index += 1) {
     const prefab = pick(life.vehicles, vehicleRandom());
-    const at = spot(vehicleRandom, 1.05);
-    if (!at) break;
-    // Cars point along the street, not at a random angle: a parked car across
-    // a pavement reads as a bug.
-    const alongZ = vehicleRandom() < 0.5;
-    const yaw = alongZ ? 0 : Math.PI / 2;
+    let at = null;
+    let yaw = lane.heading;
+    for (let attempt = 0; attempt < 6 && !at; attempt += 1) {
+      const point = pointOnStreet(lane, 0.12 + vehicleRandom() * 0.76);
+      if (!point) break;
+      if (!reserve(point.x, point.z, 1.05)) continue;
+      at = { x: point.x, z: point.z };
+      yaw = vehicleRandom() < 0.5 ? point.yaw : point.yaw + Math.PI;
+    }
+    if (!at && laneUseful) continue;
+    // A chunk with no usable lane still gets a car: it just parks on an open
+    // cell, facing whichever way the fallback picked.
+    if (!at) {
+      at = spot(vehicleRandom, 1.05);
+      if (!at) break;
+      yaw = vehicleRandom() < 0.5 ? 0 : Math.PI / 2;
+    }
     const cruising = vehicleRandom() < 0.55;
     vehicles.push({
       id: `car:${cx}:${cz}:${index}`,
@@ -252,6 +271,7 @@ export function sectorPopulation({ seed = 0, cx = 0, cz = 0, lod = LOD_LEVELS.he
       x: Math.round(at.x * 100) / 100,
       z: Math.round(at.z * 100) / 100,
       yaw: Math.round(yaw * 1000) / 1000,
+      lane: lane.axis,
       cruising,
       speed: cruising ? Math.round((4 + vehicleRandom() * 7) * 10) / 10 : 0,
       driver: cruising ? `driver:${cx}:${cz}:${index}` : null,

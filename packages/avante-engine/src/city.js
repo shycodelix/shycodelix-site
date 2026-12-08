@@ -126,6 +126,65 @@ export function districtSpawn(seed, district, { reach = 8 } = {}) {
   return null;
 }
 
+/**
+ * The lane a chunk's traffic belongs on: the clearest straight run through it,
+ * with an axis and a heading. Same seed, same lane — a car parked on a pavement
+ * is the fastest way to make a generated street read as generated, and a lane is
+ * cheaper to compute than a road network to build.
+ *
+ * The scan is a column-then-row clear-count over the chunk's own cells, so the
+ * answer comes from the same collision data the driver feels. `clear` is how
+ * many cells of the run are open; a caller can refuse a lane that is more wall
+ * than road.
+ * @param {number|string} seed
+ * @param {number} cx
+ * @param {number} cz
+ */
+export function streetPath(seed, cx, cz) {
+  const world = worldSeed(seed);
+  const ox = (cx | 0) * CHUNK_SIZE;
+  const oz = (cz | 0) * CHUNK_SIZE;
+  let alongZ = { at: oz + CHUNK_SIZE / 2, clear: -1 };
+  let alongX = { at: ox + CHUNK_SIZE / 2, clear: -1 };
+
+  for (let index = 0; index < CHUNK_SIZE; index += 1) {
+    const x = ox + index + 0.5;
+    const z = oz + index + 0.5;
+    let clearZ = 0;
+    let clearX = 0;
+    for (let step = 0; step < CHUNK_SIZE; step += 1) {
+      if (!blockedAt(world, x, oz + step + 0.5)) clearZ += 1;
+      if (!blockedAt(world, ox + step + 0.5, z)) clearX += 1;
+    }
+    if (clearZ > alongZ.clear) alongZ = { at: x, clear: clearZ };
+    if (clearX > alongX.clear) alongX = { at: z, clear: clearX };
+  }
+
+  // A run along x is a row at a fixed z; a run along z is a column at a fixed x.
+  const horizontal = alongX.clear >= alongZ.clear;
+  return {
+    cx: cx | 0,
+    cz: cz | 0,
+    axis: horizontal ? "x" : "z",
+    /** World coordinate of the lane's centreline on the fixed axis. */
+    lane: horizontal ? alongX.at : alongZ.at,
+    /** Open cells along the run, out of `CHUNK_SIZE`. */
+    clear: horizontal ? alongX.clear : alongZ.clear,
+    /** Which way a car on this lane faces, in radians. */
+    heading: horizontal ? Math.PI / 2 : 0,
+  };
+}
+
+/** A point on a chunk's lane, `t` in 0..1 across the run. */
+export function pointOnStreet(path, t = 0.5) {
+  if (!path) return null;
+  const clamp = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0.5));
+  const along = clamp * CHUNK_SIZE;
+  return path.axis === "x"
+    ? { x: path.cx * CHUNK_SIZE + along, z: path.lane, yaw: path.heading }
+    : { x: path.lane, z: path.cz * CHUNK_SIZE + along, yaw: path.heading };
+}
+
 /** The district a world point is in, and how far out it is — for the HUD. */
 export function districtAt(seed, x, z) {
   const { cx, cz } = chunkAt(x, z);

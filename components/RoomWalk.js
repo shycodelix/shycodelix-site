@@ -335,8 +335,15 @@ export default function RoomWalk() {
   const audio = useRef(null);
   const noteTimer = useRef(null);
   const backRef = useRef(null);
+  // `?facing=street` starts the camera looking out of the doorway instead of at
+  // the desk. A review flag, not a feature: capturing the crowd used to need a
+  // hand on the pointer lock first, which a screenshot cannot do.
+  const startDir = (() => {
+    if (typeof window === "undefined") return -Math.PI / 2;
+    return new URLSearchParams(window.location.search).get("facing") === "street" ? 0 : -Math.PI / 2;
+  })();
   const world = useRef({
-    x: 8, y: 4.4, dir: -Math.PI / 2, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
+    x: 8, y: 4.4, dir: startDir, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
     touch: null, move: { x: 0, y: 0 }, look: { x: 0, y: 0, lastX: null }, sticks: { move: null, look: null },
     reduce: false, sound: false, psx: false, bobOn: true,
     up: 0, crouch: false, botT: 0, stream: false,
@@ -354,7 +361,7 @@ export default function RoomWalk() {
     // render loop reads them off this ref rather than closing over React state.
     fov: 74, timeOfDay: "auto",
     sensitivity: 1, lookGain: 1, volume: 0.6, phase: "NIGHT", refresh: 60, deviceTier: "high",
-    personaAt: [{ x: 8, y: 4.4, dir: -Math.PI / 2 }, null],
+    personaAt: [{ x: 8, y: 4.4, dir: startDir }, null],
     // Side activities, and the numbers they read.
     lastDrift: 0, airCount: 0, mission: createMissions(),
     // The living city: heat, the active contract, the garage, the frames taken
@@ -366,7 +373,7 @@ export default function RoomWalk() {
     // reload mid-trial comes back to the same hoops and the same clock.
     trial: createTrial("bayshore"), trialSeconds: 0, trialTickAt: 0, trialWrittenAt: 0,
     // The spring arm: where the chase camera currently is, not where the car is.
-    cam: { x: 8, y: 6.5, dir: -Math.PI / 2 },
+    cam: { x: 8, y: 6.5, dir: startDir },
   });
   const engineRef = useRef(null);
   // The car's own solver state, rebuilt when the garage car or its tune changes.
@@ -2497,6 +2504,9 @@ export default function RoomWalk() {
         status={{
           district: place,
           street: place,
+          // What the DataModel is actually holding right now, not what the
+          // seed says it could hold.
+          population: renderer3d.current?.stats?.().district || null,
           phase,
           weather: settings.rain ? "Rain" : "Clear",
           mission: `${missionAt(mission).short} · ${mission.progress}/${missionAt(mission).target}`,

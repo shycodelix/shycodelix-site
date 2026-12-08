@@ -386,3 +386,15 @@ It fetches every public route, verifies canonical and social metadata, JSON-LD, 
 - **One number, one place.** Every duration, stagger and easing the reader uses is a token in `components/readerMotion.js`. `ReaderKinetic` publishes the beat's timing onto the page root as custom properties so the CSS and the JS throttle cannot drift apart; `ReaderHero`'s type shuffle and `LabMonitor`'s three clocks read their own blocks from the same file.
 - **Late and lazy by default.** The lab's canvas is a split chunk, fetched when the lab is within a screen and a half; the lab monitor's clocks only run while the card is on screen; the desktop's screen saver parks on a hidden tab and draws one frame under reduced motion; the headline shuffle paints at 30fps rather than at the display's rate.
 - **`npm run verify`** is the whole gate in one command: lint, typecheck, `check:content`, the suites, the build (which writes `public/content.json`) and `check:export`. The export check holds each route to its own compressed JavaScript budget (`280 kB` for the reader, `360 kB` default, `460 kB` for the desktop), requires a skip target and breadcrumb trail, and validates route metadata and share cards.
+
+## The engine's sandbox runtime
+
+`packages/avante-engine/src/datamodel.js` is the district's sandbox: the same shape as Roblox's `game`, with a Unity-style loop under it. It is renderer-agnostic on purpose — the Three.js view reads `workspace.children()` and draws it, and a test with no GPU can stream the same world and assert on it.
+
+- **Services.** `Workspace` (entities, sector streaming, `spawn`/`despawn`/`moveTo`/`raycast`), `ReplicatedStorage` (the validated prefab registry), `Lighting` (four presets), `Players`, `StarterCharacterScripts` and `StarterPlayerScripts`.
+- **Events.** `Spawned`, `Despawned`, `Touched`, `SectorLoaded`, `SectorUnloaded`, `StateChanged`, `PlayerAdded`, `LightingChanged`. A listener that throws cannot stop the others; `signal.js` reports it out of band instead.
+- **Loop.** `step(dtMs)` runs `FixedUpdate` at 120 Hz in whole substeps (capped at eight, so a backgrounded tab does not simulate a minute in a frame), then `Update` once with the real dt. `render()` is separate, because a HUD is not a physics tick.
+- **Memory.** Transforms live in packed `Float32Array`s indexed by slot. Handles carry a generation, so a despawned entity's stale handle cannot free a reused slot.
+- **Who lives here.** `population.js` turns `(worldSeed, sectorX, sectorZ, lod)` into people, traffic and street furniture — deterministically, clear of building footprints, the penthouse and each other, with cars on `city.js`'s `streetPath` lane. Prefabs and the modular wardrobe (`appearanceFromSeed`) are in `prefabs.js`; nothing needs a downloaded `.glb` to look like a person.
+
+`npm run check:craft` fails if the living district ever falls back from instanced meshes to one mesh per entity.

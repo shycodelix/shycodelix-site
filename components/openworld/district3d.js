@@ -550,11 +550,15 @@ export function createDistrictKit(THREE) {
     const headGeo = new THREE.SphereGeometry(0.115, 10, 8);
     const hairGeo = new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.62);
     const legGeo = new THREE.BoxGeometry(0.09, 0.42, 0.1);
+    const armGeo = new THREE.BoxGeometry(0.07, 0.34, 0.08);
     const torso = new THREE.InstancedMesh(torsoGeo, tintable(0.78), count);
     const head = new THREE.InstancedMesh(headGeo, tintable(0.62, 0.02), count);
     const hair = new THREE.InstancedMesh(hairGeo, tintable(0.9), count);
     const legs = new THREE.InstancedMesh(legGeo, tintable(0.86), count * 2);
-    const meshes = [torso, head, hair, legs];
+    // Arms are the same box as a leg in a different colour: at street distance
+    // the swing is the whole read, not the elbow.
+    const arms = new THREE.InstancedMesh(armGeo, tintable(0.8), count * 2);
+    const meshes = [torso, head, hair, legs, arms];
     for (const mesh of meshes) {
       // One mesh spans the ring, so culling it as a unit would only ever remove
       // the crowd while the visitor is looking at it.
@@ -584,6 +588,8 @@ export function createDistrictKit(THREE) {
       hair.setColorAt(index, colour.set(look.hairTone || "#14100d"));
       legs.setColorAt(index * 2, colour.set(look.bottomTone || "#1b2230"));
       legs.setColorAt(index * 2 + 1, colour.set(look.bottomTone || "#1b2230"));
+      arms.setColorAt(index * 2, colour.set(look.topTone || "#38e1ff"));
+      arms.setColorAt(index * 2 + 1, colour.set(look.topTone || "#38e1ff"));
     }
     for (const mesh of meshes) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -592,10 +598,20 @@ export function createDistrictKit(THREE) {
     const dummy = new THREE.Object3D();
     const hip = new THREE.Object3D();
 
-    function update(dt, now) {
+    // Detail bands, in world units. Past `HAIR_DISTANCE` a head is a dot with a
+    // dot on top; past `LEG_DISTANCE` the walk is a slide anyway. Hiding is a
+    // zero scale, so it costs nothing but the matrix write it already made.
+    const HAIR_DISTANCE = 22;
+    const LEG_DISTANCE = 40;
+
+    function update(dt, now, camera) {
       const time = Number.isFinite(now) ? now : 0;
+      const eye = camera?.position || null;
       for (let index = 0; index < count; index += 1) {
         const walker = walkers[index];
+        const distance = eye ? Math.hypot(walker.anchor.x - eye.x, walker.anchor.z - eye.z) : 0;
+        const showHair = distance <= HAIR_DISTANCE;
+        const showLimbs = distance <= LEG_DISTANCE;
         const stride = walker.speed > 0.05 ? walker.speed / 1.4 : 0;
         // A walker standing still still breathes; one patrolling swings between
         // its anchor and the end of its span.
@@ -619,22 +635,49 @@ export function createDistrictKit(THREE) {
 
         dummy.position.set(x, (1.15 + bob) * s, z);
         dummy.updateMatrix();
-        hair.setMatrixAt(index, dummy.matrix);
+        if (showHair) hair.setMatrixAt(index, dummy.matrix);
+        else {
+          dummy.scale.setScalar(0);
+          dummy.updateMatrix();
+          hair.setMatrixAt(index, dummy.matrix);
+          dummy.scale.setScalar(s);
+        }
 
         const step = Math.sin(time * (3 + stride * 5) + walker.phase) * (0.18 + stride * 0.34);
         for (let side = 0; side < 2; side += 1) {
           const offset = side === 0 ? 0.09 : -0.09;
-          hip.position.set(x + Math.cos(walker.yaw) * offset, (0.21 + bob * 0.5) * s, z - Math.sin(walker.yaw) * offset);
-          hip.rotation.set(side === 0 ? step : -step, walker.yaw, 0);
-          hip.scale.setScalar(s);
+          if (showLimbs) {
+            hip.position.set(x + Math.cos(walker.yaw) * offset, (0.21 + bob * 0.5) * s, z - Math.sin(walker.yaw) * offset);
+            hip.rotation.set(side === 0 ? step : -step, walker.yaw, 0);
+            hip.scale.setScalar(s);
+          } else {
+            hip.position.set(x, (0.21 + bob * 0.5) * s, z);
+            hip.rotation.set(0, walker.yaw, 0);
+            hip.scale.setScalar(0);
+          }
           hip.updateMatrix();
           legs.setMatrixAt(index * 2 + side, hip.matrix);
+
+          // An arm swings against the leg on the same side: that opposition is
+          // what makes a walk read as a walk from behind.
+          const shoulder = side === 0 ? -0.26 : 0.26;
+          if (showLimbs) {
+            hip.position.set(x + Math.cos(walker.yaw) * shoulder, (0.94 + bob) * s, z - Math.sin(walker.yaw) * shoulder);
+            hip.rotation.set(side === 0 ? -step * 0.8 : step * 0.8, walker.yaw, side === 0 ? 0.08 : -0.08);
+            hip.scale.setScalar(s);
+          } else {
+            hip.position.set(x, (0.94 + bob) * s, z);
+            hip.scale.setScalar(0);
+          }
+          hip.updateMatrix();
+          arms.setMatrixAt(index * 2 + side, hip.matrix);
         }
       }
       torso.instanceMatrix.needsUpdate = true;
       head.instanceMatrix.needsUpdate = true;
       hair.instanceMatrix.needsUpdate = true;
       legs.instanceMatrix.needsUpdate = true;
+      arms.instanceMatrix.needsUpdate = true;
     }
 
     node.userData.update = update;

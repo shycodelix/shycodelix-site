@@ -41,6 +41,42 @@ for (const root of ROOTS) {
   for (const path of files) sources.push({ path, source: readFileSync(path, "utf8") });
 }
 
+/* The district's draw cost is a craft property, not an optimisation note: a
+   crowd that quietly falls back to one mesh per person is the difference
+   between a street and a slideshow. This gate reads the two files that own the
+   living layer and refuses a regression to per-entity meshes. */
+const LIVING = [
+  { path: "components/openworld/district3d.js", need: ["function crowd(", "function trafficField(", "function streetProps(", "InstancedMesh"] },
+  { path: "components/openworld/render3d.js", need: ["rebuildLife", "kit.crowd(", "kit.trafficField(", "kit.streetProps("] },
+];
+const instancingProblems = [];
+for (const entry of LIVING) {
+  let source = "";
+  try {
+    source = readFileSync(entry.path, "utf8");
+  } catch {
+    instancingProblems.push(`${entry.path}: missing`);
+    continue;
+  }
+  for (const needle of entry.need) {
+    if (!source.includes(needle)) instancingProblems.push(`${entry.path}: missing ${needle}`);
+  }
+}
+// The crowd and traffic builders must not construct one mesh per entity.
+const districtSource = (() => {
+  try {
+    return readFileSync("components/openworld/district3d.js", "utf8");
+  } catch {
+    return "";
+  }
+})();
+for (const builder of ["function crowd(", "function trafficField("]) {
+  const start = districtSource.indexOf(builder);
+  const end = districtSource.indexOf("\n  }", start);
+  const body = start >= 0 && end > start ? districtSource.slice(start, end) : "";
+  if (body && !body.includes("InstancedMesh")) instancingProblems.push(`${builder} is not instanced`);
+}
+
 const report = craftReport(sources);
 for (const finding of report.findings) {
   const line = `${finding.path}:${finding.line}  ${finding.rule}  ${finding.evidence}`;
@@ -52,4 +88,9 @@ if (!report.pass) {
   console.error(`check-craft: ${summary} — a floor rule is violated; see above.`);
   process.exit(1);
 }
-console.log(`check-craft: ${summary}; no floor violations.`);
+if (instancingProblems.length) {
+  for (const problem of instancingProblems) console.error(`  ${problem}`);
+  console.error("check-craft: the living district lost its instancing; see above.");
+  process.exit(1);
+}
+console.log(`check-craft: ${summary}; no floor violations; the living district is instanced.`);

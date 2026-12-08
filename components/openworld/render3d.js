@@ -1598,7 +1598,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     // nothing but a matrix array it already owns.
     if (districtLife) {
       const now = performance.now() / 1000;
-      for (const layer of districtLife.children) layer.userData.update?.(step, now);
+      // The camera goes in because the crowd drops hair and limbs by distance:
+      // detail is a screen-space budget, not a per-sector constant.
+      for (const layer of districtLife.children) layer.userData.update?.(step, now, camera);
     }
     // The canvas starts hidden (the 2D view draws until a context exists), so
     // its first measured size can be 0. Re-measure on the way in rather than

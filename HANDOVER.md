@@ -328,3 +328,15 @@ out of the runtime build, which is a real change: `scripts/og-sync.mjs` and
 `scripts/test-cards.mjs` both read those files as the source of the committed
 `public/og/*.png` cards. It is a scoped pass of its own, not a step to smuggle into
 a publish.
+
+## Handover: the sandbox runtime, and the order a publish happens in
+
+The engine grew four modules — `signal.js`, `prefabs.js`, `population.js` and `datamodel.js` — exported from `packages/avante-engine/src/index.js`. This is a JS-only surface: no new `av_[a-z_]+` export, so `engine.lock.json`, `public/avante/build.json` and the ABI list `check:avante` reads are unchanged, and the checked-in `.wasm` still matches its source.
+
+One trap worth keeping written down. `out/` is tracked, so a peer's rebuild and a local rebuild are mutually destructive in a rebase. The order that works, every pass:
+
+1. Commit the source changes while `out/` is untouched.
+2. `git fetch`, then `git rebase FETCH_HEAD`.
+3. Rebuild (`npm run build:export`) on the **merged** source, run the checks, commit `out/` on its own, and push.
+
+Rebuilding before the rebase is how a deploy ships the previous peer's feature set with your tests passing. And because `deploy.json` publishes `./out` through `sites-static/serve.js`, a stale `out/` is not a cosmetic problem — it is the site.

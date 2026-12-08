@@ -380,6 +380,22 @@ export default function PauseMenu({
                     <div><dt>Chunks</dt><dd>{status.world?.chunks} · {status.world?.blocks} blocks</dd></div>
                     <div><dt>Foliage</dt><dd>{status.world?.palms} palms</dd></div>
                     <div><dt>Life</dt><dd>{status.world?.traffic} cars · {status.world?.peds} peds</dd></div>
+                    {/* The DataModel's own numbers: what the streamed ring is
+                        holding right now, rather than what the seed could hold. */}
+                    {status.population ? (
+                      <div>
+                        <dt>Streamed ring</dt>
+                        <dd>
+                          {status.population.layers?.find((layer) => layer.kind === "crowd")?.count || 0} people ·
+                          {" "}
+                          {status.population.layers?.find((layer) => layer.kind === "trafficField")?.count || 0} vehicles ·
+                          {" "}
+                          {status.population.layers?.find((layer) => layer.kind === "streetProps")?.count || 0} props ·
+                          {" "}
+                          {status.population.sectors} sectors
+                        </dd>
+                      </div>
+                    ) : null}
                     <div><dt>Zones</dt><dd>{status.world?.zones?.length} active</dd></div>
                   </dl>
 
