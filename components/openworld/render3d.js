@@ -1434,6 +1434,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
      flash their brake lamps when they turn around, and stand on the ground at the
      radius their tyres actually have — not at a guess. */
   const fleet = [];
+  // Only the three kit cars that actually name their wheels. `ToyCar` and the
+  // coupe are handled elsewhere, and a model without wheel nodes is not a fleet
+  // car however vehicle-shaped it looks.
+  const FLEET_IDS = ["vehicle-sedan", "vehicle-ambulance", "vehicle-box"];
   const FLEET_SPEED = 3.2;
   const FLEET_FROM = -9;
   const FLEET_TO = 13;
@@ -1531,7 +1535,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       }
     } else if (row.id === "vehicle-city-car") {
       mountCoupe(entry);
-    } else if (row.role === "vehicle" && fleet.length < FLEET_Z.length) {
+    } else if (FLEET_IDS.includes(row.id)) {
       mountFleetCar(entry, fleet.length);
     } else if (row.role === "building") {
       townModels.push(entry);

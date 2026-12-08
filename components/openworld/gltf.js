@@ -17,7 +17,7 @@ export const MANIFEST_URL = "/assets/open-world/manifest.json"
 /** How long one model may take before it is skipped for this visit. Long enough
  *  for a 5 MB car on a slow phone, short enough that a stuck request cannot
  *  keep the whole scene on its fallbacks. */
-export const LOAD_DEADLINE_MS = 30000
+export const LOAD_DEADLINE_MS = 60000
 
 /** Resolve to the value, or to null if the promise takes longer than `ms`. */
 function withDeadline(promise, ms) {
@@ -79,6 +79,29 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, on
       // A listener that throws must not cost the row.
     }
   }
+  // Bounded concurrency. Firing 38 `loadAsync` calls at once queued 38 parses on
+  // one main thread: each row waited behind the others and blew its own deadline,
+  // so 23 rows timed out with every byte already downloaded. Four at a time keeps
+  // the queue moving without thrashing the parser.
+  const LANE_CONCURRENCY = 4
+  const limited = async (list) => {
+    const queue = list.slice()
+    const entries = []
+    const worker = async () => {
+      while (queue.length) {
+        const row = queue.shift()
+        try {
+          const entry = await loadRow(row)
+          if (entry) entries.push(entry)
+        } catch {
+          // Already reported through `onRow`; one bad row must not stop the lane.
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(LANE_CONCURRENCY, queue.length)) }, worker))
+    return entries
+  }
+
   const loadRow = async (row) => {
     if (!row?.path) return null
     report(row, "start")
@@ -124,16 +147,14 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, on
   if (lazy.length) {
     const start = () => {
       // Fire and forget: these rows call `onModel` themselves as they land.
-      void Promise.allSettled(lazy.map(loadRow))
+      void limited(lazy)
     }
     if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 2000 })
     else setTimeout(start, 50)
   }
-  const settled = await Promise.allSettled((eager.length ? eager : rows.slice(0, 1)).map(loadRow))
+  const entries = await limited(eager.length ? eager : rows.slice(0, 1))
 
-  return settled
-    .map((entry) => (entry.status === "fulfilled" ? entry.value : null))
-    .filter(Boolean)
+  return entries
 }
 
 /** Material names that are body paint on a kit vehicle. */
