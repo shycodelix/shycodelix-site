@@ -42,7 +42,7 @@ function withDeadline(promise, ms) {
  * matches on `row.id`, so a partial result is a partial upgrade, never an
  * error. An empty array means "nothing arrived; keep what you had".
  */
-export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, onModel = null } = {}) {
+export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, onModel = null, onRow = null } = {}) {
   let manifest
   try {
     const response = await fetch(manifestUrl)
@@ -67,20 +67,46 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, on
   // pending forever, so the avatar, the coupe and the rigged crowd all silently
   // stayed at their fallbacks while the network tab showed every file loading.
   // Each row now has its own deadline, and what arrived is applied.
+  // `onRow(row, phase, detail)` is the phase table: fetch start, fetch end,
+  // parse end, mount, and the reason a row was dropped. A silent catch is how a
+  // whole row disappears while `stats()` keeps saying the scene is fine.
+  const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now())
+  const report = (row, phase, detail) => {
+    if (typeof onRow !== "function") return
+    try {
+      onRow(row, phase, detail)
+    } catch {
+      // A listener that throws must not cost the row.
+    }
+  }
   const loadRow = async (row) => {
     if (!row?.path) return null
-    const gltf = await withDeadline(loader.loadAsync(row.path), LOAD_DEADLINE_MS)
-    if (!gltf) return null
+    report(row, "start")
+    let gltf = null
+    try {
+      gltf = await withDeadline(loader.loadAsync(row.path), LOAD_DEADLINE_MS)
+    } catch (error) {
+      report(row, "error", error?.message ? String(error.message) : String(error))
+      throw error
+    }
+    if (!gltf) {
+      report(row, "timeout", LOAD_DEADLINE_MS)
+      return null
+    }
+    report(row, "parsed")
     const entry = { row, gltf }
     // Hand the row over the moment it parses. Waiting for the whole manifest
     // is what made the first person take half a minute to appear.
     if (typeof onModel === "function") {
       try {
         onModel(entry)
-      } catch {
-        // One row that the scene cannot use must not stop the others.
+      } catch (error) {
+        // One row that the scene cannot use must not stop the others — but it
+        // must never be silent either.
+        report(row, "mount-error", error?.message ? String(error.message) : String(error))
       }
     }
+    report(row, "mounted")
     return entry
   }
 
@@ -89,8 +115,12 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, on
   // longer compete with the first person for the pipe.
   const eager = rows.filter((row) => row?.priority === "eager")
   const lazy = rows.filter((row) => row?.priority !== "eager")
-  const settled = await Promise.allSettled((eager.length ? eager : rows.slice(0, 1)).map(loadRow))
 
+  // Both lanes start together. Waiting for the eager lane to *settle* before
+  // requesting idle time meant one slow row — a 30 s deadline, not an error —
+  // held every other model, so `stats()` showed `models: 1` a minute after load
+  // while every file had long since downloaded. Idle time is still used, but only
+  // to yield the frame the eager row is landing on.
   if (lazy.length) {
     const start = () => {
       // Fire and forget: these rows call `onModel` themselves as they land.
@@ -99,6 +129,7 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, on
     if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 2000 })
     else setTimeout(start, 50)
   }
+  const settled = await Promise.allSettled((eager.length ? eager : rows.slice(0, 1)).map(loadRow))
 
   return settled
     .map((entry) => (entry.status === "fulfilled" ? entry.value : null))

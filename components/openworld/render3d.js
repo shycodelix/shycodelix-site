@@ -1427,6 +1427,84 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     drawnModels += 1;
   }
 
+  /* ---------- the street fleet ----------
+     `k-car-sedan`, `k-car-ambulance` and `k-car-box` are vendored models with real
+     wheel nodes (`wheel-front-left`/`-right`, `wheel-back-left`/`-right`). They sit
+     in the boulevard lanes, drive their own four wheels from their own speed,
+     flash their brake lamps when they turn around, and stand on the ground at the
+     radius their tyres actually have — not at a guess. */
+  const fleet = [];
+  const FLEET_SPEED = 3.2;
+  const FLEET_FROM = -9;
+  const FLEET_TO = 13;
+  const FLEET_Z = [7.4, 9.1, 10.6];
+  const FLEET_BRAKE = 0.9; // seconds a car holds its brake lamps on after turning
+
+  function mountFleetCar(entry, index) {
+    const scene3d = entry?.gltf?.scene;
+    if (!scene3d) return;
+    const car = fitVehicle(THREE, scene3d, 4.2);
+    if (!car) return;
+    car.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+    });
+
+    // Clearcoat respray: the kit ships flat paint, and a street car at night is
+    // read by its highlight, so the paint gets a clearcoat layer over whatever
+    // base colour the model already carries.
+    for (const material of tagVehiclePaint(car)) {
+      if (!("clearcoat" in material)) continue;
+      material.clearcoat = 1;
+      material.clearcoatRoughness = 0.06;
+      if (typeof material.roughness === "number") material.roughness = Math.min(material.roughness, 0.32);
+      material.needsUpdate = true;
+    }
+
+    const wheels = wheelSpinNodes(THREE, car);
+    const brakes = [];
+    car.traverse((object) => {
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!material?.emissive) continue;
+        if (!/(lamp|light|brake|tail|signal)/i.test(String(material.name || ""))) continue;
+        material.emissive.set(0xff2a1a);
+        material.emissiveIntensity = 0.15;
+        brakes.push(material);
+      }
+    });
+
+    const wrapper = new THREE.Group();
+    wrapper.add(car);
+    const z = FLEET_Z[index % FLEET_Z.length];
+    wrapper.position.set(FLEET_FROM + ((index * 4.6) % (FLEET_TO - FLEET_FROM)), 0, z);
+    wrapper.rotation.y = index % 2 ? -Math.PI / 2 : Math.PI / 2;
+    scene.add(wrapper);
+    wrapper.updateMatrixWorld(true);
+
+    // The ground contact is measured, not assumed: half the tyre's own height.
+    let radius = WHEEL_RADIUS * 2;
+    if (wheels.length) {
+      const box = new THREE.Box3().setFromObject(wheels[0]);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      if (size.y > 0) radius = size.y / 2;
+    }
+
+    fleet.push({
+      id: entry.row.id,
+      wrapper,
+      wheels,
+      brakes,
+      radius,
+      dir: index % 2 ? -1 : 1,
+      angle: 0,
+      brakeUntil: 0,
+    });
+    drawnModels += 1;
+  }
+
   /** One row, applied in arrival order. */
   function applyModel(entry) {
     const row = entry?.row;
@@ -1453,6 +1531,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       }
     } else if (row.id === "vehicle-city-car") {
       mountCoupe(entry);
+    } else if (row.role === "vehicle" && fleet.length < FLEET_Z.length) {
+      mountFleetCar(entry, fleet.length);
     } else if (row.role === "building") {
       townModels.push(entry);
       rebuildTown();
@@ -1460,7 +1540,18 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   }
 
   timings.loaderStart = Math.round(performance.now());
-  loadManifestModels(THREE, { onModel: applyModel }).catch((error) => {
+
+  /** The per-row phase table, keyed by manifest id. `stats()` exposes it, so a
+   *  slow or dropped row is a number with a reason instead of a blank scene. */
+  function recordRow(row, phase, detail) {
+    if (!row?.id) return;
+    const at = Math.round(performance.now() - timings.startedAt);
+    const entry = (timings.rows[row.id] ||= { id: row.id, role: row.role || null, priority: row.priority || "lazy" });
+    if (phase === "mounted" || phase === "parsed" || phase === "start") entry[phase] = at;
+    else entry[phase] = { at, detail: detail === undefined || detail === null ? null : String(detail).slice(0, 220) };
+  }
+
+  loadManifestModels(THREE, { onModel: applyModel, onRow: recordRow }).catch((error) => {
     modelError = error?.message ? String(error.message) : String(error);
   });
 
@@ -1906,6 +1997,31 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
           if (rolled > 0) {
             wheelAngle -= rolled / WHEEL_RADIUS;
             for (const wheel of wheels) wheel.rotation.z = (wheel.userData.spinBase || 0) + wheelAngle;
+
+    // The street fleet: each car drives its own lane and turns around at the
+    // ends, so its wheels and brake lamps are visibly wired to its own motion.
+    if (fleet.length) {
+      const now = performance.now();
+      const step = Math.min(dt, 0.05);
+      for (const car of fleet) {
+        car.wrapper.position.x += car.dir * FLEET_SPEED * step;
+        if (car.wrapper.position.x > FLEET_TO) {
+          car.wrapper.position.x = FLEET_TO;
+          car.dir = -1;
+          car.brakeUntil = now + FLEET_BRAKE * 1000;
+        } else if (car.wrapper.position.x < FLEET_FROM) {
+          car.wrapper.position.x = FLEET_FROM;
+          car.dir = 1;
+          car.brakeUntil = now + FLEET_BRAKE * 1000;
+        }
+        car.wrapper.rotation.y = car.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        // Rolling without slipping: the angle is distance over the tyre's radius.
+        car.angle -= (FLEET_SPEED * step) / car.radius;
+        for (const wheel of car.wheels) wheel.rotation.z = (wheel.userData.spinBase || 0) + car.angle;
+        const lit = now < car.brakeUntil ? 2.4 : 0.15;
+        for (const material of car.brakes) material.emissiveIntensity = lit;
+      }
+    }
           }
         }
         lastCarX = state.car.x;
@@ -2111,7 +2227,26 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
           loaderStartMs: timings.loaderStart === null ? null : timings.loaderStart - timings.startedAt,
           firstMountMs: timings.firstMount === null ? null : timings.firstMount - timings.startedAt,
         },
-        town: townGroup ? { slots: townGroup.userData.slots, draws: townGroup.userData.draws, buildings: townGroup.userData.buildings } : null,
+        // "Town landed" as numbers: how many building rows the manifest handed
+        // over, how many blocks the ring offered, and how many instanced meshes
+        // the group actually holds. A null here means no building row has mounted.
+        town: {
+          rows: townModels.length,
+          slots: townGroup?.userData?.slots ?? 0,
+          buildings: townGroup?.userData?.buildings ?? 0,
+          draws: townGroup?.userData?.draws ?? 0,
+          children: townGroup?.children?.length ?? 0,
+        },
+        rowErrors: Object.values(timings.rows).filter((entry) => entry.error || entry["mount-error"] || entry.timeout).length,
+        // The fleet, as checkable facts: which cars stand in the street, how many
+        // named wheel nodes each drives, how many brake materials glow, and the
+        // radius the tyres actually measured.
+        fleet: fleet.map((car) => ({
+          id: car.id,
+          wheels: car.wheels.length,
+          brakes: car.brakes.length,
+          radius: Number(car.radius.toFixed(3)),
+        })),
         // Which crowd is actually standing in the street, and whether it is
         // rigged clones or the primitive fallback.
         crowd: districtLife?.children
