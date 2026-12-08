@@ -2339,6 +2339,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   function probe({ cols = 5, rows = 5, region = "centre" } = {}) {
     const raycaster = new THREE.Raycaster();
     raycaster.far = 80;
+    // Points default to a one-metre hit threshold, which makes a single dust mote
+    // read as a wall across the whole frame. Only geometry within 5 cm of a ray's
+    // path counts, and translucent dust is not geometry at all.
+    raycaster.params.Points.threshold = 0.05;
     const centre = region === "lowLeft" ? [-0.72, -0.6] : [0, 0];
     const span = region === "lowLeft" ? [0.26, 0.3] : [0.22, 0.22];
     const round = (value) => Number(value.toFixed(2));
@@ -2348,7 +2352,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         const nx = cols === 1 ? centre[0] : centre[0] + (i / (cols - 1) - 0.5) * 2 * span[0];
         const ny = rows === 1 ? centre[1] : centre[1] + (j / (rows - 1) - 0.5) * 2 * span[1];
         raycaster.setFromCamera({ x: nx, y: ny }, camera);
-        const first = raycaster.intersectObject(scene, true).filter((hit) => hit.object?.visible !== false)[0];
+        const first = raycaster
+          .intersectObject(scene, true)
+          .filter((hit) => hit.object?.visible !== false)
+          .filter((hit) => !(hit.object?.isPoints && (hit.object.material?.opacity ?? 1) < 0.9))
+          [0];
         const ndc = [round(nx), round(ny)];
         if (!first) { out.push({ ndc, hit: null }); continue; }
         const chain = [];
