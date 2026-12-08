@@ -564,7 +564,10 @@ try {
   // the pool's second slot is the thing under test. The wall is held to the
   // runs' own durations — a serial pool answers with their sum, a shared one
   // with the slower of the two — so the fixture's absolute cost is measured by
-  // nobody, and a fixture slow enough to overlap is not needed.
+  // nobody. What the fixture does need is to be long enough that dispatch is not
+  // the wall: at 256 px a fast runner finished each pipeline in 12–14 ms, the
+  // wall read 23 ms, and the claim was unmeasurable rather than false. The panel
+  // runs 512 px now, which is four times the work for the same two round trips.
   await page.locator(".tools-engine").click();
   await page.getByRole("button", { name: "Run two at once" }).click();
   await page.getByText(/Two at once: \d+ms wall for \d+ms \+ \d+ms/).waitFor({ timeout: 60000 });

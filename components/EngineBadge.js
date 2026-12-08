@@ -118,13 +118,15 @@ export function EnginePanel({ onClose }) {
       // A slot that refuses the warm-up still gets a measured answer below.
     }
     // The heaviest settings a photograph faces, at a size where the work is
-    // long beside the dispatch that starts it. Two buffers, because the
-    // request transfers each one away.
-    const shape = { width: 256, height: 256, block: 3, blind: 2, dither: 2 };
+    // long beside the dispatch that starts it. 256 was too small: on a fast
+    // runner each pipeline finished in 12–14 ms, so the wall (23 ms) was mostly
+    // dispatch and the panel could not show that the two slots overlapped. 512
+    // makes each run about four times the work, which is what the check reads.
+    const shape = { width: 512, height: 512, block: 3, blind: 2, dither: 2 };
     const wallStart = performance.now();
     const [a, b] = await Promise.all([
-      run("image.pipeline", { ...shape, rgba: pixels(256) }),
-      run("image.pipeline", { ...shape, rgba: pixels(256) }),
+      run("image.pipeline", { ...shape, rgba: pixels(512) }),
+      run("image.pipeline", { ...shape, rgba: pixels(512) }),
     ]).catch(() => [null, null]);
     const wall = Math.round(performance.now() - wallStart);
     if (!a || !b) {
