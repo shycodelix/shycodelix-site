@@ -1437,7 +1437,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   // Only the three kit cars that actually name their wheels. `ToyCar` and the
   // coupe are handled elsewhere, and a model without wheel nodes is not a fleet
   // car however vehicle-shaped it looks.
-  const FLEET_IDS = ["vehicle-sedan", "vehicle-ambulance", "vehicle-box"];
+  // `vehicle-box` is left out on purpose: its GLB contains one node named "box"
+  // and no wheel nodes at all, so it cannot satisfy "four named wheels".
+  const FLEET_IDS = ["vehicle-sedan", "vehicle-ambulance"];
   const FLEET_SPEED = 3.2;
   const FLEET_FROM = -9;
   const FLEET_TO = 13;
@@ -1458,7 +1460,23 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     // Clearcoat respray: the kit ships flat paint, and a street car at night is
     // read by its highlight, so the paint gets a clearcoat layer over whatever
     // base colour the model already carries.
-    for (const material of tagVehiclePaint(car)) {
+    let paint = tagVehiclePaint(car);
+    if (!paint.length) {
+      // The kit paints everything through one material called `colormap`, which
+      // matches no paint name. Fall back to every material that is not glass or
+      // rubber, so the respray still lands on the bodywork.
+      const seen = new Set();
+      car.traverse((object) => {
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          if (!material?.color || seen.has(material)) continue;
+          if (/(glass|tyre|tire|wheel|hub|chrome)/i.test(String(material.name || ""))) continue;
+          seen.add(material);
+          paint.push(material);
+        }
+      });
+    }
+    for (const material of paint) {
       if (!("clearcoat" in material)) continue;
       material.clearcoat = 1;
       material.clearcoatRoughness = 0.06;
@@ -1505,6 +1523,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       dir: index % 2 ? -1 : 1,
       angle: 0,
       brakeUntil: 0,
+      paint: paint.filter((material) => "clearcoat" in material).length,
     });
     drawnModels += 1;
   }
@@ -2255,6 +2274,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
           id: car.id,
           wheels: car.wheels.length,
           brakes: car.brakes.length,
+          paint: car.paint,
           radius: Number(car.radius.toFixed(3)),
         })),
         // Which crowd is actually standing in the street, and whether it is

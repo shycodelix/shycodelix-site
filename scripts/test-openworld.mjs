@@ -1382,9 +1382,24 @@ test("a wheel spins in place, or it is not spun at all", () => {
   scene.add(centred, orbiting, cabin);
 
   const wheels = wheelSpinNodes(THREE, scene);
-  assert.equal(wheels.length, 1, "only the wheel that can spin in place is animated");
+  // Both wheels are animated, because both now spin in place: the offset one has
+  // had its hub moved onto its pivot instead of being skipped. The kit authors its
+  // wheels away from the origin, so skipping them found zero wheels on every car.
+  assert.equal(wheels.length, 2, "a wheel with an offset hub is re-centred, not skipped");
   assert.equal(wheels[0].name, "Polygon tyre 001");
   assert.equal(wheels[0].userData.spinBase, 0, "the base pose is kept so a spin does not tilt the wheel");
+  // The invariant: after the call, every animated wheel's hub IS its pivot, and the
+  // wheel has not moved on the car — the geometry was shifted, the position matched.
+  for (const wheel of wheels) {
+    const geometry = wheel.isMesh ? wheel.geometry : wheel.children.find((child) => child.isMesh).geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const hub = new THREE.Vector3();
+    geometry.boundingBox.getCenter(hub);
+    assert.ok(hub.length() < 1e-6, `${wheel.name} turns about its own hub`);
+  }
+  const recentred = wheels.find((wheel) => wheel.name === "Wheel hub 002");
+  assert.ok(recentred, "the offset wheel is the one that was re-centred");
+  assert.ok(Math.abs(recentred.position.x - 5) < 1e-6, "the wheel stays where it was on the car");
 });
 
 test("a loaded model fits an avatar slot: human height, feet on zero, centred", () => {

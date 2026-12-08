@@ -279,22 +279,54 @@ export function tagVehiclePaint(scene) {
  * Returns the nodes to rotate, in the order they were found.
  */
 export function wheelSpinNodes(THREE, scene) {
-  const wheels = [];
-  scene.traverse((object) => {
-    if (!object.isMesh || !WHEEL_NAME.test(String(object.name || ""))) return;
-    const geometry = object.geometry;
-    if (!geometry) return;
+  // The kit names its wheels (`wheel-front-left`, …) on meshes whose geometry is
+  // authored away from the origin, so the old rule — "only an origin-centred mesh
+  // can spin" — found zero wheels on every kit car. The rule's *intent* is that a
+  // spun wheel must turn about its own hub, not orbit the car, so the hub is moved
+  // onto the pivot instead of the wheel being skipped: the geometry is re-centred
+  // on its own bounding-box centre and the mesh's position is compensated by the
+  // same offset. The wheel does not move; its pivot becomes its hub.
+  const NAMED_WHEEL = /wheel[-_ ]?(front|back|rear)[-_ ]?(left|right)|wheel[-_ ]?[lr][fb]|wheel[-_ ]?[fb][lr]/i;
+
+  /** Move a mesh's hub onto its own origin. Returns true when it is now centred. */
+  const recentre = (mesh) => {
+    const geometry = mesh?.geometry;
+    if (!geometry) return false;
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     const box = geometry.boundingBox;
-    if (!box) return;
-    const centre = new THREE.Vector3();
-    box.getCenter(centre);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const reach = Math.max(size.x, size.y, size.z) || 1;
-    if (Math.abs(centre.x) > reach * 0.1 || Math.abs(centre.y) > reach * 0.1 || Math.abs(centre.z) > reach * 0.1) return;
-    object.userData.spinBase = object.rotation.z;
-    wheels.push(object);
+    if (!box) return false;
+    const hub = new THREE.Vector3();
+    box.getCenter(hub);
+    if (hub.lengthSq() < 1e-12) return true;
+    geometry.translate(-hub.x, -hub.y, -hub.z);
+    // Compensate in the mesh's own parent space; kit wheels carry no rotation or
+    // scale of their own, which is what makes the offset a plain translation.
+    mesh.position.add(hub);
+    box.translate(new THREE.Vector3(-hub.x, -hub.y, -hub.z));
+    return true;
+  };
+
+  /** The object that owns this wheel, with its hub on its pivot, or null. */
+  const spinTarget = (object) => {
+    const name = String(object.name || "");
+    if (!WHEEL_NAME.test(name) && !NAMED_WHEEL.test(name)) return null;
+    if (object.isMesh) return recentre(object) ? object : null;
+    const meshes = [];
+    object.traverse((child) => {
+      if (child !== object && child.isMesh) meshes.push(child);
+    });
+    // One tyre per named node: a node holding several meshes has no single hub.
+    return meshes.length === 1 && recentre(meshes[0]) ? object : null;
+  };
+
+  const wheels = [];
+  scene.traverse((object) => {
+    const target = spinTarget(object);
+    if (!target) return;
+    // A node and its child can both match a wheel name; the outer one owns the hub.
+    if (wheels.some((wheel) => target.getObjectById(wheel.id))) return;
+    target.userData.spinBase = target.rotation.z;
+    wheels.push(target);
   });
   return wheels;
 }
