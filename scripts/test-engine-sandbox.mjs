@@ -295,6 +295,26 @@ test("datamodel: a stale handle cannot free a reused slot", () => {
   model.dispose();
 });
 
+test("datamodel: a streamed-out prefab clone is reused, but never its entity", () => {
+  const model = createDataModel({ seed: SEED });
+  const before = model.workspace.stats().reused;
+  const first = model.workspace.spawn("pedestrian", { x: 3, z: 4 });
+  const components = first.components;
+  assert.equal(model.workspace.despawn(first), true);
+  const second = model.workspace.spawn("pedestrian", { x: 9, z: 2 });
+  assert.equal(second.components, components, "the validated clone was rebuilt on respawn");
+  assert.notEqual(second, first, "an entity object must never be handed out twice");
+  assert.equal(second.x, 9);
+  assert.equal(model.workspace.stats().reused, before + 1);
+  // A spawn that overrides components owns a bespoke clone, so it neither takes
+  // a pooled one nor puts its own back in the bucket.
+  const custom = model.workspace.spawn("pedestrian", { components: { transform: { x: 1, y: 0, z: 1, yaw: 0 } } });
+  assert.ok(custom);
+  assert.notEqual(custom.components, components);
+  model.dispose();
+  assert.equal(model.workspace.stats().reused, 0, "clearing the world keeps the reuse counter");
+});
+
 test("datamodel: streaming loads the ring, fires events, and unloads behind the visitor", () => {
   const model = createDataModel({ seed: SEED, sectorCapacity: 25 });
   const loaded = [];

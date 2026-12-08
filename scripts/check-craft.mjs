@@ -76,6 +76,13 @@ for (const builder of ["function crowd(", "function trafficField("]) {
   const end = districtSource.indexOf("\n  }", start);
   const body = start >= 0 && end > start ? districtSource.slice(start, end) : "";
   if (body && !body.includes("InstancedMesh")) instancingProblems.push(`${builder} is not instanced`);
+  // The crowd's per-frame draw composes straight into the instance matrix
+  // arrays: a walker that goes back through a Matrix4 per part is the slow path
+  // this gate exists to refuse. Traffic still sets through its dummy matrices.
+  if (builder === "function crowd(") {
+    if (body && !body.includes("instanceMatrix.array")) instancingProblems.push("crowd does not write its instance buffers directly");
+    if (body && body.includes("setMatrixAt(")) instancingProblems.push("crowd still copies through setMatrixAt per part");
+  }
 }
 // The detail bands have to come from the engine's budgets, not from numbers
 // tuned in the view: a renderer that hides its own limbs at its own distance is

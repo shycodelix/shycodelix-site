@@ -367,7 +367,12 @@ This pass finished the items the last two briefs left open. In the engine:
 
 `check:craft` now fails if the crowd's detail bands stop coming from `LOD_DETAIL`, or if any LOD budget grows outward.
 
-**Still open, honestly:** the SoA crowd draw (the crowd is `InstancedMesh` but still builds a matrix per walker), entity pooling on stream-out (the workspace free list is the pool), and the Rust mirror plus its parity check — that one is blocked, not skipped: this host has no `cargo`, `rustc` or `wasm-pack`, so `crates/avante-engine` cannot be built or verified here.
+The two draw-cost items this section used to list as open are closed:
+
+- **The crowd draw is SoA.** `district3d.js` keeps walker state in packed `Float32Array`s (anchor x/z, yaw, speed, span, scale, phase) instead of one object per walker, and `writeInstanceMatrix()` composes `Rx·Ry·Rz` scale and translation straight into each `InstancedMesh`'s `instanceMatrix.array`. No `Object3D`, no `Matrix4`, no `setMatrixAt` per body part on the hot path. The maths is held to Three's own `Object3D.updateMatrix` by a numeric test in `test-openworld.mjs` (five poses, all 16 elements, 1e-6), and `check:craft` now fails if the crowd goes back to copying through `setMatrixAt`.
+- **Prefab clones are pooled on stream-out.** `datamodel.js` keeps a per-prefab bucket of released, already-validated `components` and hands one to the next spawn of that prefab, so a ring swap no longer pays a `zod` parse per pedestrian. Entity objects are never recycled — a stale handle has to stay stale — and a spawn that overrode its components keeps its bespoke clone out of the bucket. `workspace.stats().reused` counts the reuses; `test-engine-sandbox.mjs` covers reuse, entity identity and the custom-components exemption.
+
+**Still open, honestly:** the Rust mirror plus its parity check — blocked, not skipped: this host has no `cargo`, `rustc` or `wasm-pack`, so `crates/avante-engine` cannot be built or verified here.
 
 **Publishing:** `npm run patch:opennext` is now also `postbuild`, so `sites_prepare_next`'s own `npm run build` patches Next's manifest require in `node_modules` *before* OpenNext bundles, and the bundle ships fixed without anyone remembering a second command. The script still patches an already-built `worker/deploy-entry.js` when it finds one, and exits non-zero if either target's shape has moved.
 

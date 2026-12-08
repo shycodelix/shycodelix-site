@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as THREE from "three";
+import { writeInstanceMatrix } from "../components/openworld/district3d.js";
 import {
   GARAGE,
   REFERENCE_CARS,
@@ -445,6 +447,36 @@ test("world seeds accept presets, numbers and words", () => {
   assert.notEqual(worldSeed("my-city"), worldSeed("your-city"));
   assert.equal(seedLabel("neon"), "Neon Midnight");
   assert.match(seedLabel("my-city"), /^Seed \d+$/);
+});
+
+test("the crowd's packed instance matrices match the scene graph's own maths", () => {
+  // The draw composes Rx·Ry·Rz by hand into the instance buffer to avoid an
+  // Object3D and a Matrix4 per body part per frame. This holds it to the
+  // transform Three would have produced for the same rotation, scale and
+  // translation, so the shortcut can never drift into a wrong pose.
+  const object = new THREE.Object3D();
+  const out = new Float32Array(16);
+  const poses = [
+    [0, 0, 0, 0, 1, 0, 0],
+    [4, 1.2, -3, Math.PI / 2, 1, 0, 0],
+    [-8, 0.4, 6, 0.3, 0.95, 0.07, 0],
+    [2, 0.9, 1, -2.4, 1.08, 0, 0.08],
+    [12, 0.2, -11, 5.1, 0.9, -0.12, -0.08],
+  ];
+  for (const [x, y, z, yaw, scale, lean, roll] of poses) {
+    object.position.set(x, y, z);
+    object.rotation.set(lean, yaw, roll);
+    object.scale.setScalar(scale);
+    object.updateMatrix();
+    writeInstanceMatrix(out, 0, x, y, z, yaw, scale, lean, roll);
+    for (let index = 0; index < 16; index += 1) {
+      const expected = object.matrix.elements[index];
+      assert.ok(
+        Math.abs(out[index] - expected) < 1e-6,
+        `pose ${yaw.toFixed(2)} element ${index}: ${out[index]} vs ${expected}`,
+      );
+    }
+  }
 });
 
 test("the generator is a function, not a stream", () => {

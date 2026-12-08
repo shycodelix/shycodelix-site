@@ -69,6 +69,16 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
   /** Resident sectors, nearest first. */
   const resident = [];
   const entityById = new Map();
+  /**
+   * Validated component clones that came back when a sector streamed out, keyed
+   * by prefab. A ring swap despawns and respawns the same pedestrians, so
+   * without this the streamer pays a `zod` parse per pedestrian per ring — the
+   * single most expensive thing in a district rebuild. Only components are
+   * recycled: an entity object is never handed out twice, because a stale handle
+   * has to stay stale.
+   */
+  const recycled = new Map();
+  let reuseCount = 0;
 
   for (let index = 0; index < size; index += 1) free[index] = size - 1 - index;
   let freeCount = size;
@@ -101,8 +111,12 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
    * cannot introduce a component field the schema does not know.
    */
   function spawn(prefabId, overrides = {}) {
-    const prefab = clonePrefab(prefabId, overrides.components ? { components: overrides.components } : {});
+    const custom = overrides.components && typeof overrides.components === "object" ? overrides.components : null;
+    const bucket = custom ? null : recycled.get(prefabId);
+    const pooled = bucket && bucket.length ? bucket.pop() : null;
+    const prefab = pooled ? prefabById(prefabId) : clonePrefab(prefabId, custom ? { components: custom } : {});
     if (!prefab) return null;
+    if (pooled) reuseCount += 1;
     const slot = allocate();
     if (slot < 0) return null;
     const transform = { ...prefab.components.transform, ...(overrides.transform || {}) };
@@ -118,7 +132,10 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
       kind: prefab.kind,
       label: prefab.label,
       tags: prefab.tags,
-      components: prefab.components,
+      components: pooled || prefab.components,
+      // A spawn that overrode its components owns a bespoke clone; a district
+      // one is the prefab's own shape and may go back in the bucket untouched.
+      recyclable: !custom,
       x: transform.x,
       y: transform.y,
       z: transform.z,
@@ -151,6 +168,16 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     yaws[slot] = 0;
     free[freeCount++] = slot;
     entityById.delete(entity.id);
+    // The components were validated on spawn and never mutated in place, so the
+    // clone can be handed to the next entity of the same prefab as-is.
+    if (entity.recyclable && entity.components) {
+      let bucket = recycled.get(entity.prefab);
+      if (!bucket) {
+        bucket = [];
+        recycled.set(entity.prefab, bucket);
+      }
+      if (bucket.length < size) bucket.push(entity.components);
+    }
     return true;
   }
 
@@ -363,6 +390,8 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
     for (const record of [...resident]) despawnSector(record.key);
     for (const entity of children()) release(entity);
     resident.length = 0;
+    recycled.clear();
+    reuseCount = 0;
   }
 
   function stats() {
@@ -374,6 +403,7 @@ function createWorkspace({ seed, capacity, sectorCapacity, signals }) {
       free: freeCount,
       highWater,
       streaming,
+      reused: reuseCount,
     };
   }
 

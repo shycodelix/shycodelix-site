@@ -39,6 +39,40 @@ export const SKYLINE_SCALE = 1.7;
 // there, and a tower grown through the penthouse floor is not a skyline.
 const SKYLINE_HOLE = 30;
 
+/**
+ * Write `R = Rx(lean) · Ry(yaw) · Rz(roll)` (Three's default XYZ order), a
+ * uniform scale and a translation straight into a column-major instance matrix
+ * array. The crowd composes seven of these per walker per frame, so the
+ * trigonometry is done once per part and nothing is allocated: no `Object3D`,
+ * no `Matrix4`, no temporary quaternion, and the source of truth for the draw
+ * is the packed array itself. Exported because the view's maths is worth an
+ * exact test against `Object3D.updateMatrix` rather than a screenshot.
+ */
+export function writeInstanceMatrix(out, offset, x, y, z, yaw, scale, lean = 0, roll = 0) {
+  const cb = Math.cos(yaw);
+  const sb = Math.sin(yaw);
+  const ca = Math.cos(lean);
+  const sa = Math.sin(lean);
+  const cc = Math.cos(roll);
+  const sc = Math.sin(roll);
+  out[offset] = cb * cc * scale;
+  out[offset + 1] = (sa * sb * cc + ca * sc) * scale;
+  out[offset + 2] = (-ca * sb * cc + sa * sc) * scale;
+  out[offset + 3] = 0;
+  out[offset + 4] = -cb * sc * scale;
+  out[offset + 5] = (-sa * sb * sc + ca * cc) * scale;
+  out[offset + 6] = (ca * sb * sc + sa * cc) * scale;
+  out[offset + 7] = 0;
+  out[offset + 8] = sb * scale;
+  out[offset + 9] = -sa * cb * scale;
+  out[offset + 10] = ca * cb * scale;
+  out[offset + 11] = 0;
+  out[offset + 12] = x;
+  out[offset + 13] = y;
+  out[offset + 14] = z;
+  out[offset + 15] = 1;
+}
+
 export function createDistrictKit(THREE) {
   const box = new THREE.BoxGeometry(1, 1, 1);
   const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.18, ...options });
@@ -570,21 +604,32 @@ export function createDistrictKit(THREE) {
       node.add(mesh);
     }
 
-    /** Per-walker state the draw needs that the population does not carry. */
-    const walkers = list.map((npc, index) => ({
-      npc,
-      phase: index * 1.7,
-      anchor: { x: npc.x, z: npc.z },
-      yaw: Number.isFinite(npc.yaw) ? npc.yaw : 0,
-      speed: Math.max(0, Number(npc.speed) || 0),
-      span: Math.max(0.6, Number(npc.span) || 2),
-      scale: npc.appearance?.scale || 1,
-    }));
+    /**
+     * The walk state, struct-of-arrays. One packed attribute per field means the
+     * draw loop reads a `Float32Array` index rather than chasing a property per
+     * walker per part, and the whole set is laid out the way it is consumed.
+     */
+    const anchorX = new Float32Array(count);
+    const anchorZ = new Float32Array(count);
+    const yaws = new Float32Array(count);
+    const speeds = new Float32Array(count);
+    const spans = new Float32Array(count);
+    const scales = new Float32Array(count);
+    const phases = new Float32Array(count);
+    for (let index = 0; index < count; index += 1) {
+      const npc = list[index];
+      anchorX[index] = npc.x;
+      anchorZ[index] = npc.z;
+      yaws[index] = Number.isFinite(npc.yaw) ? npc.yaw : 0;
+      speeds[index] = Math.max(0, Number(npc.speed) || 0);
+      spans[index] = Math.max(0.6, Number(npc.span) || 2);
+      scales[index] = npc.appearance?.scale || 1;
+      phases[index] = index * 1.7;
+    }
 
     const colour = new THREE.Color();
     for (let index = 0; index < count; index += 1) {
-      const { npc } = walkers[index];
-      const look = npc.appearance || {};
+      const look = list[index].appearance || {};
       torso.setColorAt(index, colour.set(look.topTone || "#38e1ff"));
       head.setColorAt(index, colour.set(look.skinTone || "#c99a72"));
       hair.setColorAt(index, colour.set(look.hairTone || "#14100d"));
@@ -597,8 +642,13 @@ export function createDistrictKit(THREE) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
 
-    const dummy = new THREE.Object3D();
-    const hip = new THREE.Object3D();
+    // The instance matrices themselves are the draw's write target: the loop
+    // composes into these arrays directly instead of setting through a Matrix4.
+    const torsoOut = torso.instanceMatrix.array;
+    const headOut = head.instanceMatrix.array;
+    const hairOut = hair.instanceMatrix.array;
+    const legsOut = legs.instanceMatrix.array;
+    const armsOut = arms.instanceMatrix.array;
 
     // Detail bands, in world units, from the engine's own budgets rather than
     // from numbers tuned here: past the hair band a head is a dot with a dot on
@@ -611,69 +661,49 @@ export function createDistrictKit(THREE) {
       const time = Number.isFinite(now) ? now : 0;
       const eye = camera?.position || null;
       for (let index = 0; index < count; index += 1) {
-        const walker = walkers[index];
-        const distance = eye ? Math.hypot(walker.anchor.x - eye.x, walker.anchor.z - eye.z) : 0;
+        const distance = eye ? Math.hypot(anchorX[index] - eye.x, anchorZ[index] - eye.z) : 0;
         const showHair = distance <= HAIR_DISTANCE;
         const showLimbs = distance <= LEG_DISTANCE;
-        const stride = walker.speed > 0.05 ? walker.speed / 1.4 : 0;
+        const speed = speeds[index];
+        const yaw = yaws[index];
+        const phase = phases[index];
+        const s = scales[index];
+        const moving = speed > 0.05;
+        const stride = moving ? speed / 1.4 : 0;
         // A walker standing still still breathes; one patrolling swings between
         // its anchor and the end of its span.
-        const swing = Math.sin(time * (0.5 + stride * 0.9) + walker.phase);
-        const travel = walker.speed > 0.05 ? swing * walker.span : 0;
-        const x = walker.anchor.x + Math.sin(walker.yaw) * travel;
-        const z = walker.anchor.z + Math.cos(walker.yaw) * travel;
-        const bob = 0.014 + Math.abs(Math.sin(time * 3.4 + walker.phase)) * 0.018;
+        const swing = Math.sin(time * (0.5 + stride * 0.9) + phase);
+        const travel = moving ? swing * spans[index] : 0;
+        const x = anchorX[index] + Math.sin(yaw) * travel;
+        const z = anchorZ[index] + Math.cos(yaw) * travel;
+        const bob = 0.014 + Math.abs(Math.sin(time * 3.4 + phase)) * 0.018;
         const lean = Math.min(0.12, stride * 0.06);
-        const s = walker.scale;
+        const cos = Math.cos(yaw);
+        const sin = Math.sin(yaw);
 
-        dummy.position.set(x, (0.42 + bob) * s, z);
-        dummy.rotation.set(lean, walker.yaw, 0);
-        dummy.scale.setScalar(s);
-        dummy.updateMatrix();
-        torso.setMatrixAt(index, dummy.matrix);
+        const torsoAt = index * 16;
+        writeInstanceMatrix(torsoOut, torsoAt, x, (0.42 + bob) * s, z, yaw, s, lean);
+        writeInstanceMatrix(headOut, torsoAt, x, (1.13 + bob) * s, z, yaw, s);
+        writeInstanceMatrix(hairOut, torsoAt, x, (1.15 + bob) * s, z, yaw, showHair ? s : 0);
 
-        dummy.position.set(x, (1.13 + bob) * s, z);
-        dummy.updateMatrix();
-        head.setMatrixAt(index, dummy.matrix);
-
-        dummy.position.set(x, (1.15 + bob) * s, z);
-        dummy.updateMatrix();
-        if (showHair) hair.setMatrixAt(index, dummy.matrix);
-        else {
-          dummy.scale.setScalar(0);
-          dummy.updateMatrix();
-          hair.setMatrixAt(index, dummy.matrix);
-          dummy.scale.setScalar(s);
-        }
-
-        const step = Math.sin(time * (3 + stride * 5) + walker.phase) * (0.18 + stride * 0.34);
+        const step = Math.sin(time * (3 + stride * 5) + phase) * (0.18 + stride * 0.34);
         for (let side = 0; side < 2; side += 1) {
-          const offset = side === 0 ? 0.09 : -0.09;
+          const at = (index * 2 + side) * 16;
+          const sign = side === 0 ? 1 : -1;
+          const offset = 0.09 * sign;
           if (showLimbs) {
-            hip.position.set(x + Math.cos(walker.yaw) * offset, (0.21 + bob * 0.5) * s, z - Math.sin(walker.yaw) * offset);
-            hip.rotation.set(side === 0 ? step : -step, walker.yaw, 0);
-            hip.scale.setScalar(s);
+            writeInstanceMatrix(legsOut, at, x + cos * offset, (0.21 + bob * 0.5) * s, z - sin * offset, yaw, s, step * sign);
           } else {
-            hip.position.set(x, (0.21 + bob * 0.5) * s, z);
-            hip.rotation.set(0, walker.yaw, 0);
-            hip.scale.setScalar(0);
+            writeInstanceMatrix(legsOut, at, x, (0.21 + bob * 0.5) * s, z, yaw, 0);
           }
-          hip.updateMatrix();
-          legs.setMatrixAt(index * 2 + side, hip.matrix);
-
           // An arm swings against the leg on the same side: that opposition is
           // what makes a walk read as a walk from behind.
-          const shoulder = side === 0 ? -0.26 : 0.26;
+          const shoulder = 0.26 * -sign;
           if (showLimbs) {
-            hip.position.set(x + Math.cos(walker.yaw) * shoulder, (0.94 + bob) * s, z - Math.sin(walker.yaw) * shoulder);
-            hip.rotation.set(side === 0 ? -step * 0.8 : step * 0.8, walker.yaw, side === 0 ? 0.08 : -0.08);
-            hip.scale.setScalar(s);
+            writeInstanceMatrix(armsOut, at, x + cos * shoulder, (0.94 + bob) * s, z - sin * shoulder, yaw, s, -step * 0.8 * sign, 0.08 * sign);
           } else {
-            hip.position.set(x, (0.94 + bob) * s, z);
-            hip.scale.setScalar(0);
+            writeInstanceMatrix(armsOut, at, x, (0.94 + bob) * s, z, yaw, 0);
           }
-          hip.updateMatrix();
-          arms.setMatrixAt(index * 2 + side, hip.matrix);
         }
       }
       torso.instanceMatrix.needsUpdate = true;
