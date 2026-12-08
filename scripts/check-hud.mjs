@@ -135,12 +135,19 @@ try {
         label: element.getAttribute("aria-label") || element.textContent.trim().slice(0, 24),
         ...rect(element),
       }));
+      const plates = [...hudRoot.querySelectorAll("p")].length ? [] : [];
       const stick = hudRoot.querySelector('[data-stick="move"]');
       const actions = hudRoot.querySelector('[data-actions]') || hudRoot.querySelector("div[class*='actions']");
       const map = hudRoot.querySelector("canvas");
       return {
         viewport: { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio },
         targets,
+        // The plates are not buttons but they must stay on screen too: an
+        // objective card clipped by the notch is the same bug as a clipped button.
+        plates: [...hudRoot.querySelectorAll("[class*='stats'], [class*='objective'], [class*='mapWrap']")].map((element) => ({
+          label: element.className,
+          ...rect(element),
+        })),
         zones: {
           stick: stick ? rect(stick) : null,
           actions: actions ? rect(actions) : null,
@@ -157,6 +164,11 @@ try {
       }
       if (target.x < -0.5 || target.y < -0.5 || target.right > viewport.w + 0.5 || target.bottom > viewport.h + 0.5) {
         report(`${view.name}: "${target.label}" leaves the viewport (${Math.round(target.x)},${Math.round(target.y)} ${Math.round(target.w)}x${Math.round(target.h)})`);
+      }
+    }
+    for (const plate of data.plates) {
+      if (plate.x < -0.5 || plate.y < -0.5 || plate.right > viewport.w + 0.5 || plate.bottom > viewport.h + 0.5) {
+        report(`${view.name}: a HUD plate leaves the viewport (${plate.label}, ${Math.round(plate.x)},${Math.round(plate.y)} ${Math.round(plate.w)}x${Math.round(plate.h)})`);
       }
     }
     const overlaps = (a, b) =>

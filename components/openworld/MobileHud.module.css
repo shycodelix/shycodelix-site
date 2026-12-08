@@ -351,6 +351,15 @@
   .stick { width: 92px; height: 92px; }
 }
 
+/* Narrow phones: the objective's label wraps instead of ellipsising to
+   "MIDNIGHT TIME-TRIA" on a 320 px viewport. */
+@media (max-width: 359px) {
+  .objectiveLabel {
+    white-space: normal;
+    line-height: 1.18;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stickKnob,
   .wheel,
