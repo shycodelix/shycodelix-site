@@ -1483,8 +1483,22 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     clearWrapper(wrapper);
     if (spec.yaw) fitted.rotation.y = spec.yaw;
     wrapper.add(fitted);
+    wrapper.updateMatrixWorld(true);
     wrapper.userData.furniture = entry.row.id;
-    furniture.push({ id: entry.row.id, anchor: spec.anchor, meshes, height: spec.height });
+    // Where it actually stands and how big it actually is: a prop you cannot see
+    // in a number is a prop nobody can check.
+    const box = new THREE.Box3().setFromObject(fitted);
+    const size = new THREE.Vector3();
+    const centre = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(centre);
+    furniture.push({
+      id: entry.row.id,
+      anchor: spec.anchor,
+      meshes,
+      at: [Number(centre.x.toFixed(2)), Number(centre.y.toFixed(2)), Number(centre.z.toFixed(2))],
+      size: [Number(size.x.toFixed(2)), Number(size.y.toFixed(2)), Number(size.z.toFixed(2))],
+    });
     drawnModels += 1;
   }
 
@@ -2386,7 +2400,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         },
         rowErrors: Object.values(timings.rows).filter((entry) => entry.error || entry["mount-error"] || entry.timeout).length,
         // Which vendored furniture model replaced which hand-built prop.
-        furniture: furniture.map((item) => ({ id: item.id, anchor: item.anchor, meshes: item.meshes })),
+        furniture: furniture.map((item) => ({ ...item })),
+        camera: {
+          at: [Number(camera.position.x.toFixed(2)), Number(camera.position.y.toFixed(2)), Number(camera.position.z.toFixed(2))],
+          yaw: Number(camera.rotation.y.toFixed(3)),
+        },
         // The fleet, as checkable facts: which cars stand in the street, how many
         // named wheel nodes each drives, how many brake materials glow, and the
         // radius the tyres actually measured.
