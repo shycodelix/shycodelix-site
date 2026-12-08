@@ -22,18 +22,13 @@ const SRC = "crates/avante-engine/src";
 
 const SOURCES = [
   "crates/avante-engine/Cargo.toml",
-  "crates/avante-engine/src/lib.rs",
-  "crates/avante-engine/src/ecs.rs",
-  "crates/avante-engine/src/physics.rs",
-  "crates/avante-engine/src/gates.rs",
-  "crates/avante-engine/src/vehicle.rs",
-  "crates/avante-engine/src/abi.rs",
-  // The three the digest used to miss: a change to any of them moved the module
-  // without anything demanding a rebuild, so the hash missed them too. This list
-  // is `stamp-avante.mjs`'s list, in the same order, entry for entry.
-  "crates/avante-engine/src/bindings.rs",
-  "crates/avante-engine/src/procgen.rs",
-  "crates/avante-engine/src/sens.rs",
+  // Derived from the crate's own directory, so a module the upstream merge adds can
+  // never be left out of the digest again — which is exactly what happened when
+  // upstream's anim/body/nav/stream/world modules arrived.
+  ...readdirSync("crates/avante-engine/src")
+    .filter((file) => file.endsWith(".rs"))
+    .sort()
+    .map((file) => `crates/avante-engine/src/${file}`),
 ];
 
 const ABI_SOURCES = [SDK, FACADE, SHIM];

@@ -37,6 +37,25 @@ static HIT_ENTITY: AtomicU32 = AtomicU32::new(u32::MAX);
 static HIT_TARGET: AtomicU32 = AtomicU32::new(0);
 static JSON: Buf<Option<String>> = Buf(UnsafeCell::new(None));
 
+/// `queries, candidates, hits, shapes, cells, broadphase` — counters a HUD or a
+/// profiler can read instead of guessing whether the grid is earning its keep.
+const STATS_LEN: usize = 6;
+static STATS: Buf<[f32; STATS_LEN]> = Buf(UnsafeCell::new([0.0; STATS_LEN]));
+
+/// One sector's summary, in the order documented on `av_sector`:
+/// `originX, originZ, minCm, maxCm, meanCm, temperatureC, humidity,
+/// biomeIndex, landmarks, props, samples, lod`. Twelve floats is enough for a
+/// debug overlay or a streamer to decide without copying the whole plan across
+/// the boundary; the full plan (with every prop) is what the SDK generates.
+const SECTOR_LEN: usize = 12;
+static SECTOR: Buf<[f32; SECTOR_LEN]> = Buf(UnsafeCell::new([0.0; SECTOR_LEN]));
+
+/// The plan's content vectors, kept between calls so asking about a sector twice
+/// does not allocate twice. They are internal: the block above is what crosses
+/// the boundary.
+static SECTOR_LANDMARKS: Buf<Vec<crate::procgen::Landmark>> = Buf(UnsafeCell::new(Vec::new()));
+static SECTOR_PROPS: Buf<Vec<crate::procgen::Prop>> = Buf(UnsafeCell::new(Vec::new()));
+
 fn pack_state() -> *const f32 {
     let world = world();
     let state = unsafe { &mut *STATE.0.get() };
@@ -98,15 +117,8 @@ pub extern "C" fn av_spawn_box(minx: f32, miny: f32, minz: f32, maxx: f32, maxy:
 /// this, so a change lands in the simulation the next step, not in a copy.
 #[no_mangle]
 pub extern "C" fn av_move_target(index: u32, x: f32, y: f32, z: f32) -> u32 {
-    let world = world();
-    if let Some(target) = world.targets.iter_mut().find(|target| target.entity.index == index) {
-        target.x = x;
-        target.y = y;
-        target.z = z;
-        target.alive = true;
-        return 1;
-    }
-    0
+    // Through the world so the broadphase moves with the target.
+    u32::from(world().move_target(index, x, y, z))
 }
 
 #[no_mangle]
@@ -142,7 +154,9 @@ pub extern "C" fn av_ray(ox: f32, oy: f32, oz: f32, dx: f32, dy: f32, dz: f32, m
 #[no_mangle]
 pub extern "C" fn av_query(ox: f32, oy: f32, oz: f32, dx: f32, dy: f32, dz: f32, max: f32) -> f32 {
     let ray = crate::Ray { origin: [ox, oy, oz], dir: [dx, dy, dz], max };
-    match world().raycast(&ray) {
+    // The camera arm and the line-of-sight check run every frame, so they take
+    // the path that reuses the candidate buffer instead of allocating.
+    match world().raycast_mut(&ray) {
         Some(found) => {
             HIT_ENTITY.store(found.entity.index, Ordering::Relaxed);
             HIT_TARGET.store(if found.target { 1 } else { 0 }, Ordering::Relaxed);
@@ -211,6 +225,93 @@ pub extern "C" fn av_json() -> *const u8 {
     let slot = unsafe { &mut *JSON.0.get() };
     *slot = Some(json);
     slot.as_ref().map(|text| text.as_ptr()).unwrap_or(std::ptr::null())
+}
+
+#[no_mangle]
+pub extern "C" fn av_stats() -> *const f32 {
+    let stats = world().stats();
+    let out = unsafe { &mut *STATS.0.get() };
+    out[0] = stats.queries as f32;
+    out[1] = stats.candidates as f32;
+    out[2] = stats.hits as f32;
+    out[3] = stats.shapes as f32;
+    out[4] = stats.cells as f32;
+    out[5] = if stats.broadphase { 1.0 } else { 0.0 };
+    out.as_ptr()
+}
+
+#[no_mangle]
+pub extern "C" fn av_stats_len() -> u32 {
+    STATS_LEN as u32
+}
+
+/// Terrain height at a world position, in centimetres.
+///
+/// The sector generator is the one piece of world maths a physics probe, a
+/// ground snap and the renderer all need, so it is in the module rather than
+/// only in JavaScript. Same seed and point as `procgen::height_cm` in the SDK →
+/// same integer, which is what `scripts/smoke-sdk.mjs` asserts on both sides.
+#[no_mangle]
+pub extern "C" fn av_height(seed: u32, x: f64, z: f64) -> u32 {
+    crate::procgen::height_cm(seed, x, z) as u32
+}
+
+/// One sector's summary as a pointer into the module's own float block.
+///
+/// Deliberately not per frame: this allocates the plan's landmark and prop
+/// vectors. It exists so a HUD, a streamer or a bug report can ask the engine
+/// what a sector contains without reimplementing the generator.
+#[no_mangle]
+pub extern "C" fn av_sector(seed: u32, sx: i32, sy: i32, lod: u32) -> *const f32 {
+    let landmarks = unsafe { &mut *SECTOR_LANDMARKS.0.get() };
+    let props = unsafe { &mut *SECTOR_PROPS.0.get() };
+    let plan = crate::procgen::plan_into(seed, sx, sy, lod, landmarks, props);
+    let block = unsafe { &mut *SECTOR.0.get() };
+    block[0] = plan.origin_m[0] as f32;
+    block[1] = plan.origin_m[1] as f32;
+    block[2] = plan.min_cm as f32;
+    block[3] = plan.max_cm as f32;
+    block[4] = plan.mean_cm as f32;
+    block[5] = plan.temperature_c as f32;
+    block[6] = plan.humidity as f32;
+    block[7] = plan.biome_index as f32;
+    block[8] = plan.landmarks as f32;
+    block[9] = plan.props as f32;
+    block[10] = plan.samples as f32;
+    block[11] = plan.lod as f32;
+    block.as_ptr()
+}
+
+/// One sector's summary for the sector a world position falls in.
+///
+/// `procgen::sector_of` plus [`av_sector`]: a caller holding metres does not do
+/// the division, and so cannot get the negative-coordinate rounding wrong.
+#[no_mangle]
+pub extern "C" fn av_sector_at(seed: u32, x: f64, z: f64, lod: u32) -> *const f32 {
+    let (sx, sy) = crate::procgen::sector_of(x, z);
+    av_sector(seed, sx, sy, lod)
+}
+
+/// A sector's biome as an index into `procgen::BIOMES`.
+///
+/// A caller that only needs the label should not pay for a plan: no height
+/// samples, no scatter, no allocation.
+#[no_mangle]
+pub extern "C" fn av_biome(seed: u32, sx: i32, sy: i32) -> u32 {
+    crate::procgen::biome_index(seed, sx, sy) as u32
+}
+
+#[no_mangle]
+pub extern "C" fn av_sector_len() -> u32 {
+    SECTOR_LEN as u32
+}
+
+/// A sector's identity hash. Returned as `u32`, never as a float: the digest is
+/// the full 32 bits, and rounding it would let two sectors collide in a cache
+/// that keys on it.
+#[no_mangle]
+pub extern "C" fn av_sector_digest(seed: u32, sx: i32, sy: i32, lod: u32) -> u32 {
+    crate::procgen::sector_plan(seed, sx, sy, lod).digest
 }
 
 #[no_mangle]
