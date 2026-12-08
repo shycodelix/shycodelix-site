@@ -72,7 +72,10 @@ const districtSource = (() => {
   }
 })();
 let crowdWriteMode = "unknown";
-for (const builder of ["function crowd(", "function trafficField("]) {
+// The crowd clones a rig per walker now, so the builder that has to stay
+// instanced is `crowdFallback` — the silhouette drawn only when no character
+// loaded. The budget rule follows the code that actually draws instances.
+for (const builder of ["function crowdFallback(", "function trafficField("]) {
   const start = districtSource.indexOf(builder);
   const end = districtSource.indexOf("\n  }", start);
   const body = start >= 0 && end > start ? districtSource.slice(start, end) : "";
@@ -82,8 +85,18 @@ for (const builder of ["function crowd(", "function trafficField("]) {
   // this gate exists to refuse.
   if (body && !body.includes("instanceMatrix.array")) instancingProblems.push(`${builder} does not write its instance buffers directly`);
   if (body && body.includes("setMatrixAt(")) instancingProblems.push(`${builder} still copies through setMatrixAt per part`);
-  if (builder === "function crowd(") crowdWriteMode = body.includes("instanceMatrix.array") ? "instance buffers" : "setMatrixAt";
-  // A builder that draws an instance must have a cap, or a district can grow
+  if (builder === "function crowdFallback(") crowdWriteMode = body.includes("instanceMatrix.array") ? "instance buffers" : "setMatrixAt";
+  // And the rigged crowd must actually be rigged: a clone per walker, driven by a
+// mixer. "Neither instanced nor rigged" is one person per mesh per frame.
+const crowdStart = districtSource.indexOf("function crowd(");
+const crowdBody = crowdStart >= 0
+  ? districtSource.slice(crowdStart, districtSource.indexOf("function crowdFallback(", crowdStart))
+  : "";
+if (crowdBody && !crowdBody.includes("AnimationMixer")) {
+  instancingProblems.push("crowd() is neither instanced nor rigged — every walker would be its own mesh with no mixer");
+}
+
+// A builder that draws an instance must have a cap, or a district can grow
   // itself into the frame budget one plausible-looking function at a time.
   if (body && !/\{\s*cap\s*=/.test(body.slice(0, body.indexOf(")")))) {
     instancingProblems.push(`${builder} has no cap in its signature`);
@@ -91,7 +104,10 @@ for (const builder of ["function crowd(", "function trafficField("]) {
 }
 // Every instanced construction in the district has to belong to a builder this
 // gate knows about. A new one is a budget decision, not an implementation detail.
-const DECLARED_INSTANCED = new Set(["skyline", "crowd", "trafficField", "instance"]);
+// `crowdFallback` is the old instanced silhouette, kept only for the case where
+// no rigged character loaded. It draws what `crowd` used to draw, under the same
+// cap, so it inherits that builder's budget rather than asking for a new one.
+const DECLARED_INSTANCED = new Set(["skyline", "crowd", "crowdFallback", "trafficField", "instance"]);
 const instancedBuilders = new Set();
 for (const match of districtSource.matchAll(/new THREE\.InstancedMesh/g)) {
   const head = districtSource.slice(0, match.index);

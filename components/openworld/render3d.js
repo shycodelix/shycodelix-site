@@ -1346,6 +1346,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   let avatarMixer = null;
   let avatarAction = null;
   let drawnModels = 0;
+  /** The rigged characters the crowd clones, and SkeletonUtils' clone itself.
+   *  Both arrive with the manifest, so the crowd is rebuilt once they do: a
+   *  street of people is a street of skeletons, not a street of limb parts. */
+  let characterRigs = [];
+  let cloneSkeletonFn = null;
   /** The coupe's paint materials, once the manifest's car has taken the slot. */
   let carPaint = [];
   let wheelAngle = 0;
@@ -1381,6 +1386,22 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
           coupe.userData.model = fittedCar;
           drawnModels += 1;
         }
+      }
+
+      // Every rigged character the manifest ships, not just the avatar: the
+      // crowd indexes into this list, so adding a body is a manifest row rather
+      // than a change here. `SkeletonUtils` is imported once and handed to the
+      // kit, because a skinned mesh cannot be shared by two instance transforms.
+      characterRigs = models.filter(
+        (entry) => entry.row.role === "character" && entry.gltf?.scene && entry.gltf.animations?.length,
+      );
+      if (characterRigs.length) {
+        import("three/examples/jsm/utils/SkeletonUtils.js")
+          .then((mod) => {
+            cloneSkeletonFn = mod.clone;
+            rebuildLife();
+          })
+          .catch(() => {});
       }
 
       // By role, not by id: the manifest may swap a character for another
@@ -1436,6 +1457,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   /** Throw away the instanced geometry of the last ring. Shared palette
    *  materials are not ours, so only the per-crowd ones are disposed. */
   function disposeLife(group) {
+    // A rigged crowd owns cloned skeletons and cloned materials, and none of
+    // them are instanced: it hands back its own teardown rather than making this
+    // walk the scene graph guessing which meshes are temporary.
+    group.traverse((object) => object.userData?.dispose?.());
     group.traverse((object) => {
       if (!object.isInstancedMesh) return;
       object.geometry.dispose?.();
@@ -1459,7 +1484,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       else if (entity.prop) props.push(entity.prop);
     }
     const life = new THREE.Group();
-    life.add(kit.streetProps(props), kit.trafficField(cars), kit.crowd(npcs));
+    life.add(
+      kit.streetProps(props),
+      kit.trafficField(cars),
+      kit.crowd(npcs, { rigs: characterRigs, cloneSkeleton: cloneSkeletonFn }),
+    );
     districtLife = life;
     scene.add(life);
   }

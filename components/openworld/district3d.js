@@ -569,12 +569,164 @@ export function createDistrictKit(THREE) {
     return material;
   };
 
+  /* -------------------------------------------------------------------------
+     The crowd, rigged.
+
+     A person is a skinned mesh with a mixer, not a set of limb parts: a street
+     of people has to read as people, and the rig is the only thing that makes a
+     walk look like a walk. That costs draw calls and animation time, so the
+     cost is bounded in two places — a hard cap on how many rigs stand in the
+     ring, and an LOD that animates the walkers near the camera while distant
+     ones hold their pose. `crowdFallback` below is the old instanced silhouette
+     and is reached only when the manifest's characters did not load; it is named
+     that way so `stats()` can tell a review which one is standing in the street.
+     ------------------------------------------------------------------------- */
+  const RIGGED_CAP = 48;
+  const RIG_DETAIL = 42;   // metres: inside this a walker's mixer runs
+  const WALK_FADE = 0.18;  // seconds — the cross-fade the brief asks for
+
+  /** A cloned material with a per-walker hue and brightness. */
+  function tintMaterial(THREE_, material, hue, brightness) {
+    if (!material) return material;
+    const clone = material.clone();
+    if (clone.color) {
+      clone.color.multiplyScalar(brightness);
+      clone.color.offsetHSL(hue, 0, 0);
+    }
+    clone.userData = { ...(clone.userData || {}), owned: true };
+    return clone;
+  }
+
+  function crowd(npcs, { cap = CROWD_CAP, lod = 2, rigs = null, cloneSkeleton = null } = {}) {
+    if (!Array.isArray(rigs) || !rigs.length || typeof cloneSkeleton !== "function") {
+      return crowdFallback(npcs, { cap, lod });
+    }
+    const node = group();
+    const list = (npcs || []).slice(0, Math.min(cap, RIGGED_CAP));
+    const walkers = [];
+    node.userData = { kind: "crowd", count: 0, rigged: true, rigs: rigs.length, walkers, update() {}, dispose() {} };
+    if (!list.length) return node;
+
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+    // Deterministic per-walker look: one seed, one crowd, reproducible frames.
+    let state = 0x9e3779b9;
+    const random = () => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+
+    for (let index = 0; index < list.length; index += 1) {
+      const npc = list[index];
+      const rig = rigs[index % rigs.length];
+      if (!rig?.scene) continue;
+      const body = cloneSkeleton(rig.scene);
+      // Height and soles: the clone keeps its rig's proportions, so only the
+      // wrapper is scaled and lifted until min.y sits exactly on the pavement.
+      box.setFromObject(body);
+      box.getSize(size);
+      if (!(size.y > 0)) continue;
+      const wanted = 1.7 * (npc.appearance?.scale || 1);
+      body.scale.multiplyScalar(wanted / size.y);
+      body.updateMatrixWorld(true);
+      box.setFromObject(body);
+      body.position.y -= box.min.y;
+
+      const hue = random() * 0.14 - 0.07;
+      const brightness = 0.86 + random() * 0.28;
+      body.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+        object.material = Array.isArray(object.material)
+          ? object.material.map((material) => tintMaterial(THREE, material, hue, brightness))
+          : tintMaterial(THREE, object.material, hue, brightness);
+      });
+
+      const holder = new THREE.Group();
+      holder.add(body);
+      holder.position.set(npc.x, 0, npc.z);
+      holder.rotation.y = Number.isFinite(npc.yaw) ? npc.yaw : 0;
+      node.add(holder);
+
+      const mixer = new THREE.AnimationMixer(body);
+      const clips = rig.animations || [];
+      const pick = (pattern, fallbackIndex) => clips.find((clip) => pattern.test(clip.name || "")) || clips[fallbackIndex];
+      const idleClip = pick(/idle/i, 0);
+      const walkClip = pick(/walk(?!jump)/i, 1) || idleClip;
+      const idle = idleClip ? mixer.clipAction(idleClip) : null;
+      if (idle) { idle.play(); idle.setEffectiveWeight(1); }
+      const walk = walkClip && walkClip !== idleClip ? mixer.clipAction(walkClip) : null;
+      if (walk) { walk.play(); walk.setEffectiveWeight(0); }
+
+      walkers.push({
+        holder, mixer, idle, walk,
+        anchorX: npc.x, anchorZ: npc.z,
+        yaw: Number.isFinite(npc.yaw) ? npc.yaw : 0,
+        speed: Math.max(0, Number(npc.speed) || 0),
+        span: Math.max(0.6, Number(npc.span) || 2),
+        phase: index * 1.7,
+        moving: false,
+        near: true,
+      });
+    }
+
+    node.userData.count = walkers.length;
+    node.userData.dispose = () => {
+      for (const walker of walkers) {
+        walker.mixer.stopAllAction();
+        walker.holder.traverse((object) => {
+          if (!object.isMesh) return;
+          object.geometry?.dispose?.();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => material?.dispose?.());
+        });
+      }
+    };
+
+    function update(dt, now, camera) {
+      const time = Number.isFinite(now) ? now : 0;
+      const eye = camera?.position || null;
+      for (const walker of walkers) {
+        const distance = eye ? Math.hypot(walker.anchorX - eye.x, walker.anchorZ - eye.z) : 0;
+        const near = distance < RIG_DETAIL;
+        const moving = walker.speed > 0.05;
+        const travel = moving ? Math.sin(time * (0.5 + (walker.speed / 1.4) * 0.9) + walker.phase) * walker.span : 0;
+        walker.holder.position.set(
+          walker.anchorX + Math.sin(walker.yaw) * travel,
+          0,
+          walker.anchorZ + Math.cos(walker.yaw) * travel,
+        );
+        if (moving !== walker.moving) {
+          // One 0.18 s cross-fade per transition, and only when the walker
+          // actually changes state: fading every frame is a mixer that never
+          // settles, which looks like a limp.
+          if (walker.walk && walker.idle) {
+            if (moving) { walker.walk.reset().fadeIn(WALK_FADE).play(); walker.idle.fadeOut(WALK_FADE); }
+            else { walker.idle.reset().fadeIn(WALK_FADE).play(); walker.walk.fadeOut(WALK_FADE); }
+          }
+          walker.moving = moving;
+        }
+        // LOD: past the detail band the pose is held and the mixer is skipped,
+        // so the animation budget goes to the people the visitor can read.
+        walker.near = near;
+        if (near) walker.mixer.update(dt);
+      }
+    }
+
+    node.userData.update = update;
+    update(0, 0);
+    return node;
+  }
+
   /**
-   * People, from population data. `update(dt, now)` walks them: a ping-pong
-   * patrol along their facing keeps everyone inside their own sector, so a
-   * walker never wanders into a wall the streamer has already dropped.
+   * The instanced silhouette, kept as the named fallback: a pig-dressed head, a
+   * torso and out-of-phase limbs. Used only when no rigged character loaded.
+   * `update(dt, now)` walks them: a ping-pong patrol along their facing keeps
+   * everyone inside their own sector, so a walker never wanders into a wall the
+   * streamer has already dropped.
    */
-  function crowd(npcs, { cap = CROWD_CAP, lod = 2 } = {}) {
+  function crowdFallback(npcs, { cap = CROWD_CAP, lod = 2 } = {}) {
     const node = group();
     const npcLod = lod;
     const list = (npcs || []).slice(0, cap);
@@ -944,6 +1096,7 @@ export function createDistrictKit(THREE) {
     pedestrians,
     retune,
     crowd,
+    crowdFallback,
     trafficField,
     streetProps,
     palette,

@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 /* ---------------------------------------------------------------------------
    A chrome wordmark, painted rather than clipped.
 
-   The obvious way to build a metallic title is `background-clip: text` over a
-   gradient, and it is the one way this site cannot use: both contrast sweeps
+   The obvious way to build a metallic title is to clip a gradient to the
+   glyphs, and it is the one way this site cannot use: both contrast sweeps
    (`scripts/contrast-audit.mjs` and `scripts/zone-text-contrast.mjs`) read
    `color`, and a transparent text fill measures as nothing at all — a wordmark
    nobody can audit is a wordmark that can go unreadable without a check

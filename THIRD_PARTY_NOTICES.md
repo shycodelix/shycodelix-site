@@ -53,6 +53,7 @@ tables above are generated for the *dropped* textures by `scripts/sync-openworld
 | Model | File | Licence | Authors | Source |
 | --- | --- | --- | --- | --- |
 | Hero | `characters/Hero.glb` | CC0-1.0 | © Vuena (Free Blocky Characters, public-domain dedication) | https://github.com/Vuena/free-low-poly-characters-cc0 |
+| RobotExpressive | `characters/RobotExpressive.glb` | CC0-1.0 | © Tomás Laulhé; modifications by Don McCurdy | https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive |
 | ToyCar | `vehicles/ToyCar.glb` | CC0-1.0 | © 2020 Guido Odendahl; extensions & scene © 2020 Eric Chadwick | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar |
 | CityCar | `vehicles/CityCar.glb` | CC0-1.0 | © Innerscene | https://www.innerscene.com/tools/library/3d-parts/low-poly-city-car-6f062e21 |
 
