@@ -1433,15 +1433,21 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
      text, the dialogue and the interaction code all still resolve by prop id — and
      only the meshes under the wrapper change. A row that cannot be fitted leaves
      the anchor exactly as it was rather than blanking it. */
+  // `prop-desk` is deliberately absent: the room's desk is a 5.2 m quartz top on
+  // steel legs built into the monitor prop, and the kit desk is 0.73 m wide by
+  // 0.38 m tall. Stretching it to the room's width would make it 2.7 m tall, and
+  // standing it at its own size put a dark slab in front of the spawn camera. The
+  // hand-built studio desk stays; the verdict is recorded below.
   const FURNITURE = {
-    // prop id → the room anchor it stands in, the height it should stand at, and
-    // where a desk lives when the room never had a desk anchor of its own.
-    "prop-desk": { anchor: "desk", at: { x: 8.4, y: 2.0 }, height: 0.76, yaw: 0 },
     "prop-chair": { anchor: "chair", height: 0.95 },
     "prop-bookcase": { anchor: "shelf", height: 1.85 },
     "prop-lamp": { anchor: "lamp", height: 1.7 },
     "prop-screen": { anchor: "monitor", height: 0.44 },
     "prop-bench": { anchor: "bench", height: 0.46 },
+  };
+  /** Rows that cannot be placed, with the reason a review can argue with. */
+  const FURNITURE_REJECTED = {
+    "prop-desk": "kit desk is 0.73 m × 0.38 m; the room's desk is a 5.2 m quartz studio top, so stretching it to fit would stand 2.7 m tall",
   };
   const furniture = [];
 
@@ -1459,8 +1465,13 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
 
   /** Put one vendored furniture model where the hand-built prop stood. */
   function mountFurniture(entry) {
-    const spec = FURNITURE[entry?.row?.id];
-    if (!spec) return;
+    const id = entry?.row?.id;
+    const spec = FURNITURE[id];
+    if (!spec) {
+      const reason = FURNITURE_REJECTED[id];
+      if (reason && !furniture.some((item) => item.id === id)) furniture.push({ id, anchor: null, meshes: 0, mounted: false, reason });
+      return;
+    }
     const fitted = fitAvatar(THREE, entry.gltf.scene, spec.height);
     if (!fitted) return;
     let meshes = 0;
@@ -1495,6 +1506,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     furniture.push({
       id: entry.row.id,
       anchor: spec.anchor,
+      mounted: true,
       meshes,
       at: [Number(centre.x.toFixed(2)), Number(centre.y.toFixed(2)), Number(centre.z.toFixed(2))],
       size: [Number(size.x.toFixed(2)), Number(size.y.toFixed(2)), Number(size.z.toFixed(2))],
