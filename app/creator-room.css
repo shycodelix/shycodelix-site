@@ -497,8 +497,8 @@
 .lm-scenes { display: flex; gap: 0.2rem; }
 .lm-scenes button {
   border: 1px solid rgba(246, 243, 234, 0.24);
-  background: rgba(12, 10, 20, 0.7);
-  color: #c9c0da;
+  background: var(--paper-sunk);
+  color: var(--ink-dim);
   font-family: var(--font-micro), monospace;
   font-size: 0.55rem;
   text-transform: uppercase;
@@ -506,8 +506,8 @@
   padding: 0.2rem 0.34rem;
   cursor: pointer;
 }
-.lm-scenes button:hover { color: #f6f3ea; border-color: var(--tang); }
-.lm-scenes button[aria-pressed="true"] { background: #ff7a1a; color: #1e1633; border-color: #ff7a1a; }
+.lm-scenes button:hover { color: var(--ink); border-color: var(--signal); }
+.lm-scenes button[aria-pressed="true"] { background: var(--signal); color: var(--signal-ink); border-color: var(--signal); }
 .lm-play {
   font-family: var(--font-micro), monospace !important;
   font-size: 0.58rem !important;
@@ -603,10 +603,10 @@
   max-height: calc(100vh - 1.6rem);
   overflow: auto;
   padding: 1.1rem 1.1rem 1.3rem;
-  background: linear-gradient(180deg, rgba(36, 29, 54, 0.9), rgba(20, 16, 31, 0.94));
-  border: 2px solid var(--room-line);
-  border-radius: 4px;
-  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35);
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: none;
 }
 .room-panel-in { display: grid; gap: 0.6rem; }
 .room-kicker {
@@ -625,15 +625,15 @@
   text-transform: uppercase;
   line-height: 0.95;
 }
-.room-panel p { margin: 0; font-size: 0.82rem; line-height: 1.55; color: #d7d1e6; }
+.room-panel p { margin: 0; font-size: 0.82rem; line-height: 1.55; color: var(--ink-dim); }
 .room-note { color: var(--room-dim) !important; font-size: 0.72rem !important; }
-.room-honest { margin: 0; padding-left: 1rem; display: grid; gap: 0.2rem; font-size: 0.78rem; color: #d7d1e6; }
+.room-honest { margin: 0; padding-left: 1rem; display: grid; gap: 0.2rem; font-size: 0.78rem; color: var(--ink-dim); }
 .room-wins { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
 .room-wins li { display: grid; gap: 0.1rem; font-size: 0.78rem; border-top: 1px solid var(--room-line); padding-top: 0.4rem; }
 .room-wins li.is-award {
   border-top-color: var(--tang);
   box-shadow: inset 2px 0 0 var(--tang);
-  background: rgba(255, 122, 26, 0.08);
+  background: color-mix(in oklab, var(--signal) 8%, transparent);
   padding: 0.4rem 0.4rem 0.35rem 0.5rem;
 }
 .room-wins b { color: var(--tang); font-family: var(--font-micro), monospace; font-size: 0.64rem; text-transform: uppercase; }
@@ -641,26 +641,26 @@
 .room-wins a:hover { border-color: var(--tang); }
 .room-wins small { color: var(--room-dim); font-size: 0.64rem; }
 .room-rows { margin: 0; display: grid; gap: 0.2rem; font-family: var(--font-micro), monospace; font-size: 0.62rem; }
-.room-rows > div { display: flex; justify-content: space-between; gap: 0.6rem; border-bottom: 1px dotted rgba(246, 243, 234, 0.12); padding-bottom: 0.15rem; }
+.room-rows > div { display: flex; justify-content: space-between; gap: 0.6rem; border-bottom: 1px dotted var(--line); padding-bottom: 0.15rem; }
 .room-rows dt { color: var(--room-dim); }
-.room-rows dd { margin: 0; text-align: right; color: #e9e5f5; }
+.room-rows dd { margin: 0; text-align: right; color: var(--ink); }
 .room-cta {
   justify-self: start;
   display: inline-block;
   margin-top: 0.25rem;
   padding: 0.4rem 0.7rem;
-  background: #ff7a1a;
-  color: #1e1633;
+  background: var(--signal);
+  color: var(--signal-ink);
   font-family: var(--font-micro), monospace;
   font-size: 0.62rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   text-decoration: none;
-  border: 2px solid #1e1633;
-  box-shadow: 3px 3px 0 #1e1633;
+  border: 1px solid color-mix(in oklab, var(--signal) 70%, var(--n-0));
+  box-shadow: none;
   cursor: pointer;
 }
-.room-cta:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #1e1633; }
+.room-cta:hover { transform: none; box-shadow: none; background: var(--mint-200); }
 
 /* ---------- Prop list + footer ---------- */
 .room-picks {
@@ -673,14 +673,14 @@
   display: grid; gap: 0.1rem;
   text-align: left;
   padding: 0.5rem 0.6rem;
-  background: rgba(36, 29, 54, 0.55);
-  border: 1px solid var(--room-line);
+  background: var(--paper-sunk);
+  border: 1px solid var(--line);
   color: inherit;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, transform 0.12s;
 }
-.room-picks button:hover { border-color: var(--tang); transform: translateY(-1px); }
-.room-picks button[aria-pressed="true"] { background: rgba(255, 122, 26, 0.14); border-color: var(--tang); }
+.room-picks button:hover { border-color: var(--signal); transform: none; }
+.room-picks button[aria-pressed="true"] { background: color-mix(in oklab, var(--signal) 14%, var(--paper-sunk)); border-color: var(--signal); }
 .room-picks b { font-family: var(--font-micro), monospace; font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--room-bone); }
 .room-picks span { font-size: 0.7rem; color: var(--room-dim); line-height: 1.4; }
 
@@ -706,10 +706,10 @@
   z-index: 60;
   max-width: min(28rem, 90vw);
   padding: 0.55rem 0.85rem;
-  background: #f6f3ea;
-  color: #1e1633;
-  border: 2px solid #1e1633;
-  box-shadow: 4px 4px 0 rgba(30, 22, 51, 0.55);
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--elev-2);
   font-family: var(--font-micro), monospace;
   font-size: 0.64rem;
   text-transform: uppercase;
@@ -814,8 +814,8 @@
 }
 .room-flat-item > button:hover { border-color: var(--tang); }
 .room-flat-item > button[aria-pressed="true"] {
-  background: rgba(255, 122, 26, 0.14);
-  border-color: var(--tang);
+  background: color-mix(in oklab, var(--signal) 14%, var(--paper-sunk));
+  border-color: var(--signal);
 }
 .room-flat-item b {
   font-family: var(--font-micro), monospace;
@@ -827,8 +827,10 @@
 .room-flat-item span { font-size: 0.74rem; color: var(--room-dim); line-height: 1.4; }
 .room-flat-panel {
   padding: 0.9rem 0.9rem 1rem;
-  background: linear-gradient(180deg, rgba(36, 29, 54, 0.9), rgba(20, 16, 31, 0.94));
-  border: 2px solid var(--room-line);
+  /* The setup card is part of the site's chrome, not the room's art: paper on
+     ink, hairline edge, no gradient. */
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
   border-top: 0;
 }
 
@@ -956,9 +958,9 @@
   transform: translateX(-50%);
   margin: 0;
   padding: 0.18rem 0.45rem;
-  border: 1px solid rgba(191, 230, 255, 0.35);
-  background: rgba(10, 20, 34, 0.6);
-  color: #bfe6ff;
+  border: 1px solid var(--line);
+  background: var(--paper-sunk);
+  color: var(--ink-dim);
   font-family: var(--font-micro), monospace;
   font-size: 0.74rem;
   letter-spacing: 0.06em;

@@ -8,7 +8,7 @@
 :HL["/_next/static/chunks/0qovx2gqef17x.css","style"]
 :HL["/_next/static/chunks/0z6zkzbk1xyc4.css","style"]
 :HL["/_next/static/chunks/2dc93wg35hrs6.css","style"]
-:HL["/_next/static/chunks/25l87_ui66uno.css","style"]
+:HL["/_next/static/chunks/3uzuf5trk4-iu.css","style"]
 :HL["/photos/archive/me-studio-01.webp","image"]
 :HL["/photos/archive/team-boom-01.webp","image"]
 :HL["/photos/lionne.jpg","image"]
@@ -16,4 +16,4 @@
 :HL["/photos/abaddon-solo.jpg","image"]
 :HL["/avante/logo-white.svg","image"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"15OEHYhD3LDfcQPJtRUxK","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"mU8TBpz4QgOkJzH_UH-YQ","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

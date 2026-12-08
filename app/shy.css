@@ -169,27 +169,6 @@ body {
   align-items: center;
 }
 
-.page.rd .rd-portrait {
-  width: 88px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  filter: none;
-}
-
-.page.rd .rd-portrait img {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.page.rd .rd-portrait-cap {
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-label);
-  color: var(--ink-faint);
-  text-transform: uppercase;
-}
-
 .page.rd .rd-hero-rule {
   background: var(--line);
   height: 1px;
@@ -614,14 +593,6 @@ body {
   padding-block: 2px;
 }
 
-/* The note beside the portrait had a soft glass body; the direction has none. */
-.page.rd .rd-hero-note {
-  background: none;
-  box-shadow: none;
-  border: 0;
-  backdrop-filter: none;
-}
-
 .page.rd .rd-hero-actions {
   gap: var(--space-3);
 }
@@ -928,21 +899,35 @@ body {
   border-radius: 0;
 }
 
-/* /links on a wide screen pushed its card to the right edge: the grid had one
-   column and no centring, so the card's max-width decided the placement. */
+/* /links: the page already centres its one column (`justify-items: center` in
+   globals.css). The override that replaced that column with a fixed 30rem track
+   is what could shift the card, so it goes: one column, full width, centred,
+   and the card keeps its own max-width. */
 .lb {
   justify-items: center;
-  justify-content: center;
-  grid-template-columns: minmax(0, 30rem);
 }
 
 .lb-card {
-  width: 100%;
+  width: min(30rem, 100%);
   margin-inline: auto;
 }
 
-@media (max-width: 520px) {
-  .lb {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* ---------- /os: the room's chrome reads the tokens ---------- */
+
+/* The room kept its own ink, line and dim colour under --room-*. They are the
+   same three roles the token layer already names, so they alias it: every
+   border, label and note in the chrome follows the palette from here, and the
+   room's art keeps its own colours because that art is the product. */
+.room {
+  --room-line: var(--line);
+  --room-bone: var(--ink);
+  --room-dim: var(--ink-dim);
+  /* The room's one accent was the old orange; the site's accent is the signal. */
+  --tang: var(--signal);
+}
+
+/* The soft orange/blue/violet wash behind the room was the last glow on the
+   site. The direction has none. */
+.room-atmos {
+  display: none;
 }

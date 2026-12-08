@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import CopyButton from "../components/CopyButton";
 import Nav from "../components/Nav";
@@ -185,19 +184,6 @@ export default function Profile() {
                 <ReaderMagnetic pull={10}>
                   <Link className="rd-link" href="/os/?mode=room"><ShyIcon name="globe" size="0.95em" /> Open world</Link>
                 </ReaderMagnetic>
-              </div>
-              <div className="rd-hero-note">
-                <figure className="rd-portrait">
-                  <Image
-                    src="/photos/studio.jpg"
-                    alt="shycodelix, studio portrait in a black jacket"
-                    width={900}
-                    height={1160}
-                    priority
-                    sizes="8rem"
-                  />
-                </figure>
-                <p className="rd-mono rd-portrait-cap">Cebu, PH</p>
               </div>
             </div>
           </div>
