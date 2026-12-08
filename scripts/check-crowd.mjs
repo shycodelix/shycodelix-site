@@ -50,6 +50,11 @@ export function inspectCrowd(source) {
   //    are read from the kit as a whole.
   if (!/WALK_FADE\s*=\s*0\.18/.test(source)) problems.push("the walk/idle cross-fade is not 0.18 s");
 
+  // 2b. A body without a Walk clip still has to walk: Run retimed, never frozen.
+  if (!/run/i.test(crowd) || !/timeScale\s*=\s*0\.6/.test(crowd)) {
+    problems.push("no retimed Run fallback for a body that ships only Idle/Run");
+  }
+
   // 3. Sole alignment: a rig lifted to the floor, not left at its author origin.
   if (!/min\.y|box\.min\.y/.test(crowd)) problems.push("crowd() does not put soles on y = 0");
 

@@ -663,11 +663,22 @@ export function createDistrictKit(THREE) {
       const clips = rig.animations || [];
       const pick = (pattern, fallbackIndex) => clips.find((clip) => pattern.test(clip.name || "")) || clips[fallbackIndex];
       const idleClip = pick(/idle/i, 0);
-      const walkClip = pick(/walk(?!jump)/i, 1) || idleClip;
+      // Not every CC0 body ships a walk cycle: the toon-shooter set has Idle and
+      // Run but no Walk at all. Retiming Run to 0.6x is a walking pace, and it
+      // beats standing still or skipping the body — the clip is the fallback,
+      // the skeleton is not.
+      const walkClip = clips.find((clip) => /walk(?!jump)/i.test(clip.name || ""));
+      const runClip = clips.find((clip) => /run/i.test(clip.name || ""));
+      const motionClip = walkClip || runClip || idleClip;
       const idle = idleClip ? mixer.clipAction(idleClip) : null;
       if (idle) { idle.play(); idle.setEffectiveWeight(1); }
-      const walk = walkClip && walkClip !== idleClip ? mixer.clipAction(walkClip) : null;
-      if (walk) { walk.play(); walk.setEffectiveWeight(0); }
+      const walk = motionClip && motionClip !== idleClip ? mixer.clipAction(motionClip) : null;
+      if (walk) {
+        // Retime only the borrowed clip: a real Walk plays at its authored speed.
+        if (!walkClip && runClip) walk.timeScale = 0.6;
+        walk.play();
+        walk.setEffectiveWeight(0);
+      }
 
       walkers.push({
         holder, mixer, idle, walk,

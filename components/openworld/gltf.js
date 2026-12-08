@@ -42,7 +42,7 @@ function withDeadline(promise, ms) {
  * matches on `row.id`, so a partial result is a partial upgrade, never an
  * error. An empty array means "nothing arrived; keep what you had".
  */
-export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL } = {}) {
+export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, onModel = null } = {}) {
   let manifest
   try {
     const response = await fetch(manifestUrl)
@@ -70,9 +70,19 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL } =
   const settled = await Promise.allSettled(
     rows.map(async (row) => {
       if (!row?.path) return null
-      return withDeadline(loader.loadAsync(row.path), LOAD_DEADLINE_MS).then((gltf) =>
-        gltf ? { row, gltf } : null,
-      )
+      const gltf = await withDeadline(loader.loadAsync(row.path), LOAD_DEADLINE_MS)
+      if (!gltf) return null
+      const entry = { row, gltf }
+      // Hand the row over the moment it parses. Waiting for the whole manifest
+      // is what made the first person take half a minute to appear.
+      if (typeof onModel === "function") {
+        try {
+          onModel(entry)
+        } catch {
+          // One row that the scene cannot use must not stop the others.
+        }
+      }
+      return entry
     }),
   )
   return settled

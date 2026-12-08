@@ -1360,86 +1360,94 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   let lastCarX = null;
   let lastCarY = null;
   const WHEEL_RADIUS = 0.16;
-  loadManifestModels(THREE)
-    .then((models) => {
-      /* ---------- the coupe's real body ----------
-         The manifest's city car replaces the procedural coupe the way the
-         character replaced the capsules: fitted to the coupe's own 1.9 m
-         length, its tyres on the road, its paint materials tagged so the
-         garage's respray colours the car it says it is colouring, and its wheel
-         nodes kept so a moving car rolls instead of sliding. The procedural
-         body is hidden rather than disposed: it stays the fallback a failed
-         fetch leaves in place. */
-      const car = models.find((entry) => entry.row.id === "vehicle-city-car");
-      const coupe = propMeshes.get("coupe");
-      if (car?.gltf?.scene && coupe && !coupe.userData.model) {
-        const fittedCar = fitVehicle(THREE, car.gltf.scene, 1.9);
-        if (fittedCar) {
-          fittedCar.traverse((object) => {
-            if (!object.isMesh) return;
-            object.castShadow = true;
-            object.receiveShadow = true;
-          });
-          carPaint = tagVehiclePaint(fittedCar);
-          coupe.userData.wheels = wheelSpinNodes(THREE, fittedCar);
-          for (const child of [...coupe.children]) {
-            if (child !== coupe.userData.underglow) child.visible = false;
-          }
-          coupe.add(fittedCar);
-          coupe.userData.model = fittedCar;
-          drawnModels += 1;
-        }
-      }
+  /* ---------- the manifest, applied as it arrives ----------
+     Waiting for every row before standing anything in is what made the world
+     take half a minute to dress: one 5 MB car held the avatar, the coupe and the
+     crowd behind it while every file had already downloaded. Each row is applied
+     the moment it parses, so the first person is on screen in about a second and
+     the district fills in around them. */
+  let firstCharacterAt = null;
 
-      // Every rigged character the manifest ships, not just the avatar: the
-      // crowd indexes into this list, so adding a body is a manifest row rather
-      // than a change here. `SkeletonUtils` is imported once and handed to the
-      // kit, because a skinned mesh cannot be shared by two instance transforms.
-      characterRigs = models.filter(
-        (entry) => entry.row.role === "character" && entry.gltf?.scene && entry.gltf.animations?.length,
-      );
-      if (characterRigs.length) {
+  /** Stand the player's own body in, once. */
+  function mountAvatar(man) {
+    const fitted = fitAvatar(THREE, man.gltf.scene, 1.7);
+    if (!fitted) return;
+    fitted.traverse((object) => {
+      if (object.isMesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    // The capsules made way: nothing here is shared with the rest of the scene,
+    // so their geometry and materials go with them.
+    avatar.traverse((object) => {
+      if (object.geometry) object.geometry.dispose();
+      const material = object.material;
+      if (Array.isArray(material)) material.forEach((entry) => entry.dispose?.());
+      else material?.dispose?.();
+    });
+    avatar.clear();
+    avatar.add(fitted);
+    avatarMixer = new THREE.AnimationMixer(fitted);
+    // Walk if the body ships one, else Run retimed by the crowd's own fallback,
+    // else whatever came first: a body without a walk cycle still has to move.
+    const walkClip = man.gltf.animations.find((clip) => /walk/i.test(clip.name || ""))
+      || man.gltf.animations.find((clip) => /run/i.test(clip.name || ""))
+      || man.gltf.animations[0];
+    avatarAction = avatarMixer.clipAction(walkClip);
+    avatarAction.play();
+    drawnModels += 1;
+    firstCharacterAt = Math.round(performance.now());
+  }
+
+  /** Put the manifest's car in the coupe's slot, once. */
+  function mountCoupe(car) {
+    const coupe = propMeshes.get("coupe");
+    if (!car?.gltf?.scene || !coupe || coupe.userData.model) return;
+    const fittedCar = fitVehicle(THREE, car.gltf.scene, 1.9);
+    if (!fittedCar) return;
+    fittedCar.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+    });
+    carPaint = tagVehiclePaint(fittedCar);
+    coupe.userData.wheels = wheelSpinNodes(THREE, fittedCar);
+    for (const child of [...coupe.children]) {
+      if (child !== coupe.userData.underglow) child.visible = false;
+    }
+    coupe.add(fittedCar);
+    coupe.userData.model = fittedCar;
+    drawnModels += 1;
+  }
+
+  /** One row, applied in arrival order. */
+  function applyModel(entry) {
+    const row = entry?.row;
+    if (!row) return;
+    if (row.role === "character" && entry.gltf?.scene && entry.gltf.animations?.length) {
+      characterRigs.push(entry);
+      if (!avatarMixer) mountAvatar(entry);
+      // Every new body is a new silhouette the crowd can wear, so the street is
+      // re-dressed as bodies arrive rather than once at the end.
+      if (!cloneSkeletonFn) {
         import("three/examples/jsm/utils/SkeletonUtils.js")
           .then((mod) => {
             cloneSkeletonFn = mod.clone;
             rebuildLife();
           })
           .catch(() => {});
+      } else {
+        rebuildLife();
       }
+    } else if (row.id === "vehicle-city-car") {
+      mountCoupe(entry);
+    }
+  }
 
-      // By role, not by id: the manifest may swap a character for another
-      // licence-clean one without this file having to learn its name.
-      const man = models.find((entry) => entry.row.role === "character");
-      if (!man?.gltf?.scene || !man.gltf.animations?.length) return;
-      const fitted = fitAvatar(THREE, man.gltf.scene, 1.7);
-      if (!fitted) return;
-      fitted.traverse((object) => {
-        if (object.isMesh) {
-          object.castShadow = true;
-          object.receiveShadow = true;
-        }
-      });
-      // The capsules made way: nothing here is shared with the rest of the
-      // scene, so their geometry and materials go with them.
-      avatar.traverse((object) => {
-        if (object.geometry) object.geometry.dispose();
-        const material = object.material;
-        if (Array.isArray(material)) material.forEach((entry) => entry.dispose?.());
-        else material?.dispose?.();
-      });
-      avatar.clear();
-      avatar.add(fitted);
-      avatarMixer = new THREE.AnimationMixer(fitted);
-      // A character ships several clips; the walk is the one a moving body
-      // should read, so prefer it over whatever happens to be first.
-      const walkClip = man.gltf.animations.find((clip) => /walk/i.test(clip.name || "")) || man.gltf.animations[0];
-      avatarAction = avatarMixer.clipAction(walkClip);
-      avatarAction.play();
-      drawnModels += 1;
-    })
-    .catch((error) => {
-      modelError = error?.message ? String(error.message) : String(error);
-    });
+  loadManifestModels(THREE, { onModel: applyModel }).catch((error) => {
+    modelError = error?.message ? String(error.message) : String(error);
+  });
 
   let seedValue = worldSeed(seed);
   let chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
@@ -2054,6 +2062,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         // The reason a model did not take its slot, when one did not: "0 models"
         // with no reason is the least useful line in a review.
         modelError,
+        // Milliseconds from boot to the first rigged body on screen — the number
+        // that says whether the world dresses in one second or in thirty.
+        characterMs: firstCharacterAt,
         // Which crowd is actually standing in the street, and whether it is
         // rigged clones or the primitive fallback.
         crowd: districtLife?.children
