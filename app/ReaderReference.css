@@ -1713,6 +1713,12 @@
   --rd-text-soft: #dedbd2;
   --rd-ink: #f7f7f4;
   --rd-ink-soft: #dedbd2;
+  /* The byline is the one muted line in the hero, and on the light surface it
+     kept the light theme's dusk ink — #666259, a dark grey — over the dark
+     band, at 2.5:1. The dusk token follows the band like the rest of the ink:
+     the dark surface's muted grey, which clears the band's composite by a
+     wide margin at both sizes. */
+  --rd-dusk: #a9a49a;
   --rd-line: rgba(255, 255, 255, 0.34);
 }
 
