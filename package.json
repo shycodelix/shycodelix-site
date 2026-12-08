@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prebuild": "node scripts/content-feed.mjs",
+    "prebuild": "node scripts/content-feed.mjs && node scripts/verify-3d-assets.mjs",
     "build": "next build --webpack",
-    "build:export": "node scripts/content-feed.mjs && NEXT_BUILD_MODE=export next build",
+    "build:export": "node scripts/content-feed.mjs && node scripts/verify-3d-assets.mjs && NEXT_BUILD_MODE=export next build",
     "draw:cards": "node scripts/draw-cards.mjs",
     "og:sync": "node scripts/og-sync.mjs",
     "test": "node scripts/test.mjs",

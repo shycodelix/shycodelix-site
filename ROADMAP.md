@@ -28,7 +28,16 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-5. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+5. **The models are committed but nothing draws them yet.** The open world still
+   draws its prefabs procedurally; the three verified glTF binaries wait for a
+   loader. That is `components/openworld/render3d.js` + a new
+   `components/openworld/gltf.js`: `GLTFLoader` with `SkeletonUtils.clone()` per
+   instance, one `AnimationMixer` per character with a 0.18 s cross-fade, wheel
+   nodes separated for the car, and `scene.environment` set from a
+   `PMREMGenerator` pass — then the manifest's `role` decides which prefab slot
+   gets a model instead of a box. Unverifiable from here without a browser, which
+   is why it is not in this pass.
+6. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
@@ -37,6 +46,21 @@ that proves it. Nothing here adds a runtime npm dependency.
    driveway before the trigger has anything to point at.
 
 ## Done in the passes this file records
+
+- **Real models are in the repository, and the build will not start without them.**
+  Three glTF binaries from Khronos' `glTF-Sample-Assets` are committed under
+  `public/assets/open-world/` — `CesiumMan` (rigged, skinned, one animation),
+  `Fox` (three cycles, a skin) and `ToyCar` (clearcoat/transmission/sheen
+  materials) — 6 MB together, licences and per-file attributions recorded in
+  `public/assets/open-world/manifest.json` and in `THIRD_PARTY_NOTICES.md`.
+  `scripts/verify-3d-assets.mjs` reads the manifest and refuses the build when a
+  row points at a missing file, a file under the claimed size, a header that is
+  not `0x46546C67` with version 2, a declared length longer than the bytes on
+  disk, a first chunk that is not JSON or does not parse to `asset.version:
+  "2.0"`, a bounding box with no extent on any axis, or an `animated`/`skinned`
+  claim the file does not keep. It runs from `prebuild`, so every Next build and
+  every Vercel deploy is gated — the first pass that added it was verified by
+  `publish_preview` running the gate on this tree.
 
 - **One colour parser, three callers.** `scripts/lib/page-colour.mjs` holds the
   pixel-readback normaliser as an init script (`window.__rdColour`), installed
