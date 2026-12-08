@@ -110,11 +110,30 @@
   border-color: var(--signal);
 }
 
+/* A full-width button: its children stack, so a label and a line of detail read
+   as one unit instead of running together. */
 .shy-btn[data-size="block"] {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+}
+
+.shy-btn[data-size="block"] > b {
+  font-weight: 700;
+}
+
+.shy-btn[data-size="block"] > span {
+  font-weight: 500;
+}
+
+/* A full-width row: one icon and one label, centred. */
+.shy-btn[data-size="row"] {
   display: flex;
   width: 100%;
-  justify-content: space-between;
-  text-align: left;
+  justify-content: center;
+  gap: var(--space-2);
 }
 
 /* ---------- field ---------- */

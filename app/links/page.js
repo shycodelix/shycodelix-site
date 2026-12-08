@@ -92,7 +92,7 @@ export default function Links() {
         </div>
 
         <p className="lb-lab">Avante Esports</p>
-        <Button href={avante.links[0].href} size="block">
+        <Button href={avante.links[0].href} size="row">
           <Sprite art={icons.star} size={18} />
           Avante Esports
         </Button>
