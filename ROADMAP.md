@@ -13,14 +13,10 @@ that proves it. Nothing here adds a runtime npm dependency.
    shorter than a frame can finish before the button is on screen — no state
    change can paint earlier than a paint. The ladder in
    `scripts/workbench-browser.mjs` is the honest answer, and it is what runs.
-2. **The hero's sticky band under the sweeps.** The hero's own band (58% on
-   light, transparent on dark) is excluded from both sweeps today; the zone
-   script's band composite can cover it the way it now covers the reading
-   bands.
-3. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
+2. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
    verified here; until it does, `engine.lock.json` and both consumers
    stay where they are.
-4. **Room props with weight.** The room's props are drawn at fixed map
+3. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
    mug is a per-prop body plus a same-flight projection rather than a new
@@ -28,7 +24,7 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-5. **The models are committed but nothing draws them yet.** The open world still
+4. **The models are committed but nothing draws them yet.** The open world still
    draws its prefabs procedurally; the three verified glTF binaries wait for a
    loader. That is `components/openworld/render3d.js` + a new
    `components/openworld/gltf.js`: `GLTFLoader` with `SkeletonUtils.clone()` per
@@ -37,7 +33,7 @@ that proves it. Nothing here adds a runtime npm dependency.
    `PMREMGenerator` pass — then the manifest's `role` decides which prefab slot
    gets a model instead of a box. Unverifiable from here without a browser, which
    is why it is not in this pass.
-6. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+5. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
@@ -46,6 +42,17 @@ that proves it. Nothing here adds a runtime npm dependency.
    driveway before the trigger has anything to point at.
 
 ## Done in the passes this file records
+
+- **The hero's band is in the zone sweep, and the models' gate is a test.**
+  `scripts/zone-text-contrast.mjs` names `.rd-hero-sticky` in `BANDS`, so the
+  copy sitting directly on the hero's own band — the intro, the links, the status
+  label — is composited against that band's paint (90% of #101010 on light, 78%
+  of the reader surface on dark) instead of the bare veil. The item had been open
+  because the band was the one painted ancestor the composite skipped.
+  `scripts/test-assets.mjs` also runs `scripts/verify-3d-assets.mjs` in `npm
+  test`, so the three committed models are checked twice: by the build gate and
+  by the suite, with the bounding-box line asserted rather than just the exit
+  code.
 
 - **Real models are in the repository, and the build will not start without them.**
   Three glTF binaries from Khronos' `glTF-Sample-Assets` are committed under

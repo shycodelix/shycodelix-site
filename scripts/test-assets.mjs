@@ -8,6 +8,9 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   ASSET_LICENSES,
   AssetLicenseError,
@@ -138,4 +141,26 @@ test("freezing a catalogue cannot be edited afterwards", () => {
   assert.equal(Object.isFrozen(drops), true);
   assert.equal(Object.isFrozen(kits), true);
   assert.equal(CatalogSchema.safeParse({ version: 1, kits: KITS, drops: DROPS }).success, true);
+});
+
+
+/* ---------- the committed 3D models, through the same gate the build uses ---------- */
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+test("every committed 3D model passes the gate the build runs", () => {
+  // The gate is a script, not a library, so the test runs the same command
+  // `prebuild` runs. A model that is missing, truncated or not a glTF binary
+  // fails here as well as in the build — and here it fails with the reason
+  // rather than a blank page.
+  const run = spawnSync(process.execPath, [join(REPO, "scripts", "verify-3d-assets.mjs")], {
+    cwd: REPO,
+    encoding: "utf8",
+  });
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  assert.match(run.stdout, /\d+ asset\(s\) verified against public\/assets\/open-world\/manifest\.json/);
+  // The rows it printed are the models the manifest names, one line each.
+  const rows = run.stdout.split("\n").filter((line) => line.startsWith("ok  "));
+  assert.ok(rows.length >= 1, "at least one model is verified");
+  for (const row of rows) assert.match(row, /bbox \d+\.\d+×\d+\.\d+×\d+\.\d+/, `${row} carries a real bounding box`);
 });

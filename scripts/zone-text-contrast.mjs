@@ -118,7 +118,12 @@ const collect = () =>
     // `scripts/lib/page-colour.mjs` installs `window.__rdColour` before this
     // document runs, so this is the same parser the audit's collector and hover
     // probe use rather than a third copy of it.
-    const BANDS = ".rd-sec, .rd-statement, .rd-capabilities, .rd-contact, .rd-foot";
+    // The reading bands, plus the hero's own sticky band — the one band the
+    // sweep left out, so the copy directly on it (the intro, the links, the
+    // status label) was measured against the bare veil instead of against what
+    // is painted under it. On light that band is 90% of #101010, on dark 78% of
+    // the reader's surface; either way it is the paint the words sit on.
+    const BANDS = ".rd-sec, .rd-statement, .rd-capabilities, .rd-contact, .rd-foot, .rd-hero-sticky";
     const parse = (c) => {
       if (typeof window.__rdColour !== "function") {
         throw new Error("the colour readback was not installed — addInitScript did not run");
