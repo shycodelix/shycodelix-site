@@ -308,6 +308,13 @@ for (const id of ["aim", "mines", "scenes", "achievements", "finder", "textedit"
 }
 if (!/Minesweeper/.test(readFileSync(resolve(ROOT, "components/desktop/Apps2.js"), "utf8"))) fail("apps", "the minesweeper was not carried forward");
 if (!/Achievements/.test(readFileSync(resolve(ROOT, "components/desktop/Apps2.js"), "utf8"))) fail("apps", "achievements were not carried forward");
+/* The old components call beep/say/celebrate on their host. A window that hands
+   them nothing throws on the first press, so the callbacks must be wired. */
+const legacy = readFileSync(resolve(ROOT, "components/desktop/Apps2.js"), "utf8");
+for (const wire of ["beep={beep}", "say={say}", "celebrate={celebrate}"]) {
+  if (!legacy.includes(wire)) fail("apps", `the old tools are mounted without ${wire.split("=")[0]}`);
+}
+if (!/function useBeep/.test(legacy)) fail("apps", "no beep for the old tools");
 
 /* ---------- report ---------- */
 if (failures.length) {

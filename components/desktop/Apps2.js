@@ -5,7 +5,7 @@
    Achievements and Minesweeper are the old room desktop's own components, mounted
    here unchanged, so those two are carried forward rather than re-drawn. */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
 import Achievements from "../Achievements";
 import Minesweeper from "../Minesweeper";
@@ -527,18 +527,50 @@ export function Scenes() {
 }
 
 /* ---------- Achievements and Minesweeper: the old components, mounted ---------- */
+/*
+ * The old desktop's windows called beep(), say() and celebrate() on their host.
+ * Those are the desk's own sound and notification paths, not the components', so
+ * they are wired here: a short Web Audio tone, and a notification in the desk's
+ * centre. Nothing is faked and neither component is edited.
+ */
+function useBeep() {
+  return useCallback((hz = 440, ms = 90) => {
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      window.__deskAudio = window.__deskAudio || new Audio();
+      const audio = window.__deskAudio;
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = "square";
+      osc.frequency.value = hz;
+      gain.gain.value = 0.035;
+      osc.connect(gain).connect(audio.destination);
+      osc.start();
+      osc.stop(audio.currentTime + ms / 1000);
+    } catch {
+      /* a silent desk is not a broken desk */
+    }
+  }, []);
+}
+
 export function OldAchievements() {
+  const beep = useBeep();
   return (
     <div className="app-shell">
-      <Achievements />
+      <Achievements beep={beep} />
     </div>
   );
 }
 
-export function OldMines() {
+export function OldMines({ ctx }) {
+  const beep = useBeep();
+  const { notify } = ctx || {};
+  const say = useCallback((text) => notify?.("Minesweeper", String(text)), [notify]);
+  const celebrate = useCallback((text) => notify?.("Minesweeper", String(text)), [notify]);
   return (
     <div className="app-shell">
-      <Minesweeper />
+      <Minesweeper beep={beep} say={say} celebrate={celebrate} />
     </div>
   );
 }
