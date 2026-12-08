@@ -18,6 +18,7 @@
    --------------------------------------------------------------------------- */
 
 import { createDistrictKit } from "./district3d";
+import { loadManifestModels, fitAvatar } from "./gltf";
 import { createDataModel } from "../../packages/avante-engine/src/datamodel.js";
 import { generateAround, worldSeed } from "../../packages/avante-engine/src/procgen.js";
 import { parseStreamRadius, ringFor, shouldStream } from "./stream";
@@ -1244,6 +1245,45 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   avatar.visible = false;
   scene.add(avatar);
 
+  /* ---------- the protagonist's real body ----------
+     The manifest's character is a real rigged glTF the build gate refuses to
+     ship without; when its binary arrives it takes over the avatar wrapper,
+     playing its own walk clip at the pace the sim measures. The capsule
+     assembly stays as the fallback for a fetch that fails — a model the gate
+     verified can still fail at runtime, and the rule of this module is that a
+     quality downgrade is honest, a blank screen is not. */
+  let avatarMixer = null;
+  let avatarAction = null;
+  let drawnModels = 0;
+  loadManifestModels(THREE)
+    .then((models) => {
+      const man = models.find((entry) => entry.row.id === "character-cesium-man");
+      if (!man?.gltf?.scene || !man.gltf.animations?.length) return;
+      const fitted = fitAvatar(THREE, man.gltf.scene, 1.7);
+      if (!fitted) return;
+      fitted.traverse((object) => {
+        if (object.isMesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
+      // The capsules made way: nothing here is shared with the rest of the
+      // scene, so their geometry and materials go with them.
+      avatar.traverse((object) => {
+        if (object.geometry) object.geometry.dispose();
+        const material = object.material;
+        if (Array.isArray(material)) material.forEach((entry) => entry.dispose?.());
+        else material?.dispose?.();
+      });
+      avatar.clear();
+      avatar.add(fitted);
+      avatarMixer = new THREE.AnimationMixer(fitted);
+      avatarAction = avatarMixer.clipAction(man.gltf.animations[0]);
+      avatarAction.play();
+      drawnModels += 1;
+    })
+    .catch(() => {});
+
   let seedValue = worldSeed(seed);
   let chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
   let ambientTraffic = kit.traffic(chunkCenter);
@@ -1682,13 +1722,21 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     avatar.visible = !driving && footCam > 0;
     if (avatar.visible) {
       const stepped = Math.abs(state.walk - lastWalk);
-      const stride = Math.sin(state.walk * 3.1) * Math.min(1, stepped * 40 + 0.1);
-      const { torso, legPivots, armPivots } = avatar.userData;
-      legPivots[0].rotation.x = stride * 0.62;
-      legPivots[1].rotation.x = -stride * 0.62;
-      armPivots[0].rotation.x = -stride * 0.48;
-      armPivots[1].rotation.x = stride * 0.48;
-      torso.position.y = 1.23 + Math.sin(performance.now() / 900) * 0.008;
+      if (avatarMixer && avatarAction) {
+        // The clip's own pace follows the metres the sim moved this frame, the
+        // way the capsules' swing did; standing still nears a stop rather than
+        // marching in place at full stride.
+        avatarAction.timeScale = Math.min(1.8, Math.max(0, stepped * 40 + 0.08));
+        avatarMixer.update(Math.min(dt, 0.08));
+      } else {
+        const stride = Math.sin(state.walk * 3.1) * Math.min(1, stepped * 40 + 0.1);
+        const { torso, legPivots, armPivots } = avatar.userData;
+        legPivots[0].rotation.x = stride * 0.62;
+        legPivots[1].rotation.x = -stride * 0.62;
+        armPivots[0].rotation.x = -stride * 0.48;
+        armPivots[1].rotation.x = stride * 0.48;
+        torso.position.y = 1.23 + Math.sin(performance.now() / 900) * 0.008;
+      }
       avatar.position.set(state.x, 0, state.y);
       avatar.rotation.y = Math.PI / 2 - state.dir;
     }
@@ -1820,6 +1868,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         reflections: pools.visible,
         glow: glows.visible,
         scale: renderScale,
+        // How many manifest models actually took a slot, so a review can tell
+        // "the binary loaded and stood in" from "the capsule fell back".
+        models: drawnModels,
         // What the DataModel actually holds, so a review can tell a populated
         // district from a renderer that quietly drew nothing.
         district: { entities: population.entities, sectors: population.sectors, reused: population.reused, layers },

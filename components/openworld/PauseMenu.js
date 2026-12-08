@@ -400,6 +400,12 @@ export default function PauseMenu({
                         </dd>
                       </div>
                     ) : null}
+                    {/* The manifest's slot count: a row that reads 0 on the
+                        WebGL backend means the capsules fell back, which is a
+                        downgrade a review should see, not a silent one. */}
+                    {status.models != null ? (
+                      <div><dt>Models</dt><dd>{status.models} drawn</dd></div>
+                    ) : null}
                     <div><dt>Zones</dt><dd>{status.world?.zones?.length} active</dd></div>
                   </dl>
 

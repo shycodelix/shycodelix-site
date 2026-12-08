@@ -29,15 +29,19 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-4. **The models are committed but nothing draws them yet.** The open world still
-   draws its prefabs procedurally; the three verified glTF binaries wait for a
-   loader. That is `components/openworld/render3d.js` + a new
-   `components/openworld/gltf.js`: `GLTFLoader` with `SkeletonUtils.clone()` per
-   instance, one `AnimationMixer` per character with a 0.18 s cross-fade, wheel
-   nodes separated for the car, and `scene.environment` set from a
-   `PMREMGenerator` pass — then the manifest's `role` decides which prefab slot
-   gets a model instead of a box. Unverifiable from here without a browser, which
-   is why it is not in this pass.
+4. **The car slot still draws procedurally.** The character slot is closed: the
+   manifest's CesiumMan loads through `components/openworld/gltf.js`, is fitted
+   by `fitAvatar` to 1.7 m with its feet on the floor, takes over the
+   third-person avatar wrapper, and plays its own walk clip at the pace the sim
+   measures — with the capsule assembly kept as the fallback when a fetch
+   fails, and a `Models` row in the pause menu's status reading the count
+   `stats()` now reports. The vehicle slot is the remaining half: `ToyCar.glb`
+   is 5 MB of clearcoat and transmission, and the coupe's body is wired to a
+   respray contract (`setVehicle` looks for a `userData.body` tag) and an
+   underglow child — swapping it needs a material-tag map for the glTF's
+   materials first, or a respray would respray nothing. That map, plus wheel
+   nodes separated for the contact solver, is the next pass's work in
+   `components/openworld/render3d.js`.
 5. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
@@ -48,6 +52,21 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
+- **The third-person body is a real rigged character.** `components/openworld/gltf.js`
+  fetches the verified manifest and loads each row with three's GLTFLoader,
+  returning only what arrived — a manifest that cannot be read, a loader that
+  will not import or a binary that fails to parse all resolve to an empty
+  array, and the caller keeps drawing what it had. In
+  `components/openworld/render3d.js` the character row takes over the
+  third-person avatar: fitted to 1.7 m with its feet on the floor and centred
+  on its axis (`fitAvatar`, which refuses a model with no extent rather than
+  dividing by zero), its one walk clip driven at the pace the sim measures, the
+  capsule assembly kept as the fallback and disposed only when the model takes
+  over. `stats()` reports `models` and the pause menu's status reads it in a
+  `Models` row, so a fallback is visible rather than silent.
+  `scripts/test-openworld.mjs` holds the module's contract: a manifest that
+  cannot be parsed or is empty yields no models and never an error, and a
+  fitted body stands 1.7 tall with its feet at zero.
 - **The light surface's byline carries the plate too.** The pill was dark-only,
   and the light sweep read the dusk ink — #666259 — straight on the field's
   dark pools at 2.51:1, the same failure the dark surface had at 3.1:1, in the

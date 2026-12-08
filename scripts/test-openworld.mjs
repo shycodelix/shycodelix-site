@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { createDistrictKit, writeInstanceMatrix } from "../components/openworld/district3d.js";
+import { fitAvatar, loadManifestModels } from "../components/openworld/gltf.js";
 import {
   GARAGE,
   REFERENCE_CARS,
@@ -1314,4 +1315,34 @@ test("every district can be found within a few rings of the middle", () => {
     for (let cx = -6; cx <= 6; cx += 1) found.add(zoneAt(seed, cx, cz));
   }
   for (const zone of ZONE_IDS) assert.ok(found.has(zone), `${zone} exists in a 13×13 sweep`);
+});
+
+test("a manifest that cannot be read yields no models, never an error", async () => {
+  const broken = "data:application/json,this-is-not-json";
+  assert.deepEqual(await loadManifestModels(THREE, { manifestUrl: broken }), []);
+  const empty = `data:application/json,${encodeURIComponent(JSON.stringify({ assets: [] }))}`;
+  assert.deepEqual(await loadManifestModels(THREE, { manifestUrl: empty }), []);
+  const unreachable = "data:application/json,";
+  assert.deepEqual(await loadManifestModels(THREE, { manifestUrl: unreachable }), []);
+});
+
+test("a loaded model fits an avatar slot: human height, feet on zero, centred", () => {
+  const scene = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1));
+  body.position.set(4, 1, -6); // off centre, feet at y = 0, two metres tall
+  scene.add(body);
+  const fitted = fitAvatar(THREE, scene, 1.7);
+  assert.ok(fitted, "a model with extent fits");
+  const box = new THREE.Box3().setFromObject(fitted);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  assert.ok(Math.abs(size.y - 1.7) < 1e-6, `the body stands 1.7 tall (got ${size.y})`);
+  assert.ok(Math.abs(box.min.y) < 1e-6, `the feet rest on the floor (got ${box.min.y})`);
+  const centre = new THREE.Vector3();
+  box.getCenter(centre);
+  assert.ok(Math.abs(centre.x) < 1e-6 && Math.abs(centre.z) < 1e-6, "the body is centred on its own axis");
+  // A model with no extent on any axis is refused rather than divided by zero.
+  const flat = new THREE.Group();
+  flat.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0, 1)));
+  assert.equal(fitAvatar(THREE, flat, 1.7), null);
 });

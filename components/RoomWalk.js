@@ -2546,6 +2546,7 @@ export default function RoomWalk() {
           // What the DataModel is actually holding right now, not what the
           // seed says it could hold.
           population: renderer3d.current?.stats?.().district || null,
+          models: renderer3d.current?.stats?.().models ?? 0,
           phase,
           weather: settings.rain ? "Rain" : "Clear",
           mission: `${missionAt(mission).short} · ${mission.progress}/${missionAt(mission).target}`,
