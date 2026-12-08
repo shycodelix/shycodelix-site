@@ -18,6 +18,11 @@ export const MANIFEST_URL = "/assets/open-world/manifest.json"
  *  for a 5 MB car on a slow phone, short enough that a stuck request cannot
  *  keep the whole scene on its fallbacks. */
 export const LOAD_DEADLINE_MS = 60000
+/** Lazy rows are allowed a much longer deadline on purpose: the deadline exists
+ *  to stop a hung *fetch* holding the lane, but `loadAsync` also covers the parse,
+ *  and a parse cancelled mid-flight throws away bytes that already arrived. The
+ *  row table showed twenty-three rows timing out with every byte downloaded. */
+export const LAZY_DEADLINE_MS = 180000
 
 /** Resolve to the value, or to null if the promise takes longer than `ms`. */
 function withDeadline(promise, ms) {
@@ -107,13 +112,13 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL, on
     report(row, "start")
     let gltf = null
     try {
-      gltf = await withDeadline(loader.loadAsync(row.path), LOAD_DEADLINE_MS)
+      gltf = await withDeadline(loader.loadAsync(row.path), row.priority === "eager" ? LOAD_DEADLINE_MS : LAZY_DEADLINE_MS)
     } catch (error) {
       report(row, "error", error?.message ? String(error.message) : String(error))
       throw error
     }
     if (!gltf) {
-      report(row, "timeout", LOAD_DEADLINE_MS)
+      report(row, "timeout", row.priority === "eager" ? LOAD_DEADLINE_MS : LAZY_DEADLINE_MS)
       return null
     }
     report(row, "parsed")
