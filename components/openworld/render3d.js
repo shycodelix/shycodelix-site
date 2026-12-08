@@ -2356,6 +2356,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
           .intersectObject(scene, true)
           .filter((hit) => hit.object?.visible !== false)
           .filter((hit) => !(hit.object?.isPoints && (hit.object.material?.opacity ?? 1) < 0.9))
+          // The vignette is a multiply-blended plane on the lens, drawn over the
+          // frame with depthTest off. It is not room geometry: a sightline test
+          // that counts it measures the lens, not the room.
+          .filter((hit) => hit.object?.material?.depthTest !== false)
           [0];
         const ndc = [round(nx), round(ny)];
         if (!first) { out.push({ ndc, hit: null }); continue; }
