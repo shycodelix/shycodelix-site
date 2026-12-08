@@ -1,0 +1,135 @@
+/* ---------------------------------------------------------------------------
+   shycodelix — the design token layer.
+
+   Two tiers, on purpose:
+
+     1. primitives: raw ramps. Nothing on a page references these.
+     2. semantics: what a page actually uses (`--surface`, `--ink`, `--signal`…).
+
+   Every value that used to be a stray hex or px on `/`, `/os/` and `/links/` is
+   one of these. The rule the `check:design` gate enforces is simple: a colour
+   literal may exist in this file and nowhere else.
+
+   The direction the palette serves: paper and ink, one signal colour (mint, the
+   same mint the engine's gates turn when they are cleared), and warm neutrals.
+   No purple, no gradient mesh, no glow.
+   --------------------------------------------------------------------------- */
+
+:root {
+  /* ---------- primitives: neutral ramp (warm, 2% chroma) ---------- */
+  --n-0: #ffffff;
+  --n-50: #f7f5ef;
+  --n-100: #efece2;
+  --n-200: #ded9cc;
+  --n-300: #bdb7a8;
+  --n-400: #8f8979;
+  --n-500: #6a6558;
+  --n-600: #4b473d;
+  --n-700: #33302a;
+  --n-800: #201e1a;
+  --n-850: #171613;
+  --n-900: #111110;
+  --n-950: #0a0a09;
+
+  /* ---------- primitives: signal ---------- */
+  --mint-200: #c9fbe8;
+  --mint-400: #7cf0c0;
+  --mint-500: #3ed6a0;
+  --mint-700: #12836a;
+
+  --amber-300: #ffd79a;
+  --amber-400: #ffc75c;
+  --amber-700: #9a6412;
+
+  --red-400: #ff6b5e;
+  --red-700: #a12a22;
+
+  /* ---------- semantic: surfaces and ink ---------- */
+  --paper: var(--n-900);
+  --paper-raised: var(--n-850);
+  --paper-sunk: var(--n-950);
+  --ink: var(--n-50);
+  --ink-dim: color-mix(in oklab, var(--n-50) 62%, var(--paper));
+  --ink-faint: color-mix(in oklab, var(--n-50) 38%, var(--paper));
+  --line: color-mix(in oklab, var(--n-50) 14%, var(--paper));
+  --line-strong: color-mix(in oklab, var(--n-50) 26%, var(--paper));
+  --signal: var(--mint-400);
+  --signal-ink: #062018;
+  --warn: var(--amber-400);
+  --danger: var(--red-400);
+
+  /* ---------- semantic: type ---------- */
+  --font-ui: var(--font-grotesk), var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-display), "Archivo", Impact, sans-serif;
+  --font-mono: var(--font-micro), ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-md: 17px;
+  --text-lg: 20px;
+  --text-xl: clamp(24px, 2.4vw, 30px);
+  --text-2xl: clamp(30px, 3.6vw, 44px);
+  --text-3xl: clamp(40px, 6vw, 72px);
+  --text-hero: clamp(44px, 8.6vw, 118px);
+
+  --leading-tight: 0.94;
+  --leading-snug: 1.14;
+  --leading-body: 1.6;
+  --tracking-tight: -0.022em;
+  --tracking-label: 0.14em;
+
+  --measure: 66ch;
+  --measure-narrow: 52ch;
+
+  /* ---------- spacing ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --space-10: 128px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --section-y: clamp(56px, 9vw, 128px);
+
+  /* ---------- radii ---------- */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* ---------- elevation: hairlines first, shadow is a whisper ---------- */
+  --elev-0: none;
+  --elev-1: 0 1px 0 color-mix(in oklab, var(--n-0) 6%, transparent);
+  --elev-2: 0 10px 30px -18px color-mix(in oklab, var(--n-950) 90%, transparent);
+  --elev-3: 0 24px 60px -32px color-mix(in oklab, var(--n-950) 95%, transparent);
+
+  /* ---------- motion ---------- */
+  --dur-instant: 60ms;
+  --dur-fast: 110ms;
+  --dur-base: 160ms;
+  --dur-slow: 240ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---------- focus ---------- */
+  --focus-ring: 2px solid var(--signal);
+  --focus-offset: 2px;
+}
+
+/* On paper-coloured ancestors the same semantics invert. There is no second
+   palette: a surface is ink-on-paper or paper-on-ink, by swap. */
+[data-tone="light"] {
+  --paper: var(--n-50);
+  --paper-raised: var(--n-0);
+  --paper-sunk: var(--n-100);
+  --ink: var(--n-900);
+  --signal-ink: var(--n-900);
+}

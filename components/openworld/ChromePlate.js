@@ -32,8 +32,9 @@ export default function ChromePlate({ text, className = "" }) {
     if (!element || !context) return undefined;
 
     // Retina crispness is the point of a plate: the backing store is the CSS
-    // size times the device ratio, capped where a phone claims a silly one.
-    const ratio = Math.min(3, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
+    // size times the device ratio, with no cap — a 3× plate on a 3× screen is
+    // the promise, so the last step is the display's own density.
+    const ratio = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
     const reduce = typeof window !== "undefined"
       && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 

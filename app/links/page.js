@@ -2,6 +2,7 @@ import Link from "next/link";
 import Sprite from "../../components/Sprite";
 import { icons, mascot } from "../sprites";
 import { profile, avante, lookingFor } from "../data";
+import "../shy.css";
 
 export const metadata = {
   title: "Links",

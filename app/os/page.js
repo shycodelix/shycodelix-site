@@ -1,5 +1,6 @@
 import RoomGate from "../../components/RoomGate";
 import "../creator-room.css";
+import "../shy.css";
 
 export const metadata = {
   title: "Avante Open World",

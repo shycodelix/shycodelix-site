@@ -1,5 +1,7 @@
 import localFont from "next/font/local";
 import "./globals.css";
+// The design token layer: primitives and semantics every page reads.
+import "./tokens.css";
 // Rune's token layer: theme, spacing, type and springs as custom properties.
 import "./rune-tokens.css";
 // The generated micro-interaction utilities: press, lift, sheet.

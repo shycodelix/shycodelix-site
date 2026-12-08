@@ -7,6 +7,8 @@ import FramesStrip from "../components/FramesStrip";
 import Reveal from "../components/Reveal";
 import PixelImg from "../components/PixelImg";
 import ReaderHero from "../components/ReaderHero";
+import ShyProof from "../components/ShyProof";
+import ShyIcon from "../components/ShyIcon";
 import ReaderTheme from "../components/ReaderTheme";
 import CaseStudyList from "./work/CaseStudyList";
 import ReaderTicker from "../components/ReaderTicker";
@@ -51,6 +53,8 @@ import "./ReaderKinetic.css";
 import "./ReaderRuler.css";
 import "./ReaderSprites.css";
 import "./LabMonitor.css";
+// The design pass reads last: it replaces the template direction on this page.
+import "./shy.css";
 import { profile, lookingFor, capabilities, roles, achievements, experience, photos, avante, avanteMail, sensitivity, sensitivityNote, gear, valorant } from "./data";
 
 const jsonLd = {
@@ -161,7 +165,7 @@ export default function Profile() {
 
           <div className="rd-hero-copy">
             <ReaderHero
-              headline="operations,<br />production,<br />content<span style='color: #ff4a00'>*</span>"
+              headline="operations,<br />production,<br />content<span style='color: var(--signal)'>*</span>"
               subtitle="I run esports teams and tournaments, produce the broadcast around them, and have spent
                        nine years leading customer-facing teams in the corporate world. Currently founding
                        Avante Esports."
@@ -172,14 +176,14 @@ export default function Profile() {
               <div className="rd-hero-actions">
                 <ReaderMagnetic>
                   <a className="rd-cta" href={`mailto:${profile.email}?subject=Let%27s%20work%20together`}>
-                    Email me <span aria-hidden="true">↗</span>
+                    Email me <ShyIcon name="arrow-ne" size="1em" />
                   </a>
                 </ReaderMagnetic>
                 <ReaderMagnetic pull={10}>
-                  <a className="rd-link" href="/resume.pdf" target="_blank" rel="noreferrer">Résumé (PDF)</a>
+                  <a className="rd-link" href="/resume.pdf" target="_blank" rel="noreferrer"><ShyIcon name="file" size="0.95em" /> Résumé (PDF)</a>
                 </ReaderMagnetic>
                 <ReaderMagnetic pull={10}>
-                  <Link className="rd-link" href="/os/?mode=room">Open world</Link>
+                  <Link className="rd-link" href="/os/?mode=room"><ShyIcon name="globe" size="0.95em" /> Open world</Link>
                 </ReaderMagnetic>
               </div>
               <div className="rd-hero-note">
@@ -201,6 +205,10 @@ export default function Profile() {
         </div>
         <ReaderHeroMotion />
       </ReaderVelocityLayer>
+
+      {/* The claim has a receipt: four numbers from this repo and a screenshot of
+          the world they describe. */}
+      <ShyProof />
 
       {/* A short statement leads into the work, not a list of credentials. */}
       <ReaderStatement />

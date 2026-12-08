@@ -220,7 +220,7 @@ function Minimap({ world, gatesCleared, objective }) {
     let frame = 0;
     let last = 0;
     const paint = () => {
-      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const dpr = window.devicePixelRatio || 1;
       const css = canvas.clientWidth || 96;
       const pixels = Math.round(css * dpr);
       if (canvas.width !== pixels || canvas.height !== pixels) {
