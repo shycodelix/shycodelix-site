@@ -141,7 +141,7 @@ const wiring = [
   ['data-kind="min"', "minimise traffic light"],
   ["aria-expanded={openMenu", "menu open state"],
   ["onClick={() => runMenuAction", "menu item click"],
-  ["className=\"dock-item\"", "dock item"],
+  ["className=\"desk-dock-item\"", "dock item"],
   ["searchApps(query)", "spotlight search"],
   ["SHORTCUTS.close", "Cmd/Ctrl+W"],
   ["SHORTCUTS.minimise", "Cmd/Ctrl+M"],

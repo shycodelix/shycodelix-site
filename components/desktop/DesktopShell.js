@@ -105,7 +105,7 @@ function WindowFrame({ win, area, focused, dispatch, children }) {
 
   return (
     <section
-      className="win"
+      className="desk-win"
       style={{ left: win.x, top: win.y, width: win.w, height: win.h, zIndex: win.z }}
       data-focused={focused}
       data-window={win.appId}
@@ -115,18 +115,18 @@ function WindowFrame({ win, area, focused, dispatch, children }) {
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      <header className="win-bar" onPointerDown={startDrag} onDoubleClick={zoom}>
-        <div className="win-lights">
-          <button type="button" className="win-light" data-kind="close" aria-label={`Close ${win.title}`} onClick={() => dispatch({ type: "close", id: win.id })} />
-          <button type="button" className="win-light" data-kind="min" aria-label={`Minimise ${win.title}`} onClick={() => dispatch({ type: "minimise", id: win.id })} />
-          <button type="button" className="win-light" data-kind="zoom" aria-label={`Zoom ${win.title}`} onClick={zoom} />
+      <header className="desk-win-bar" onPointerDown={startDrag} onDoubleClick={zoom}>
+        <div className="desk-win-lights">
+          <button type="button" className="desk-win-light" data-kind="close" aria-label={`Close ${win.title}`} onClick={() => dispatch({ type: "close", id: win.id })} />
+          <button type="button" className="desk-win-light" data-kind="min" aria-label={`Minimise ${win.title}`} onClick={() => dispatch({ type: "minimise", id: win.id })} />
+          <button type="button" className="desk-win-light" data-kind="zoom" aria-label={`Zoom ${win.title}`} onClick={zoom} />
         </div>
-        <span className="win-title">{win.title}</span>
+        <span className="desk-win-title">{win.title}</span>
         <ShyIcon name={app?.icon || "cube"} size="0.9em" title={app?.title} />
       </header>
-      <div className="win-body">{children}</div>
+      <div className="desk-win-body">{children}</div>
       {["n", "s", "e", "w", "nw", "ne", "sw", "se"].map((edge) => (
-        <span key={edge} className="win-handle" data-edge={edge} onPointerDown={startResize(edge)} />
+        <span key={edge} className="desk-win-handle" data-edge={edge} onPointerDown={startResize(edge)} />
       ))}
     </section>
   );
@@ -563,7 +563,7 @@ export default function DesktopShell() {
       )}
 
       {/* windows */}
-      <div className="win-layer" ref={layer}>
+      <div className="desk-win-layer" ref={layer}>
         {state.windows
           .filter((win) => !win.min)
           .map((win) => (
@@ -574,13 +574,13 @@ export default function DesktopShell() {
       </div>
 
       {/* dock */}
-      <div className="dock-wrap">
+      <div className="desk-dock-wrap">
         <div
-          className="dock"
+          className="desk-dock"
           role="toolbar"
           aria-label="Dock"
           onPointerMove={(event) => {
-            event.currentTarget.querySelectorAll(".dock-item").forEach((item) => {
+            event.currentTarget.querySelectorAll(".desk-dock-item").forEach((item) => {
               const rect = item.getBoundingClientRect();
               const distance = Math.abs(event.clientX - (rect.left + rect.width / 2));
               const scale = distance > 90 ? 1 : 1 + 0.38 * (1 - distance / 90);
@@ -589,7 +589,7 @@ export default function DesktopShell() {
             });
           }}
           onPointerLeave={(event) => {
-            event.currentTarget.querySelectorAll(".dock-item").forEach((item) => {
+            event.currentTarget.querySelectorAll(".desk-dock-item").forEach((item) => {
               item.style.transform = "";
               item.style.removeProperty("--mag");
             });
@@ -601,21 +601,21 @@ export default function DesktopShell() {
               <button
                 key={id}
                 type="button"
-                className="dock-item"
+                className="desk-dock-item"
                 data-running={runningIds.has(id)}
                 data-bounce={bouncing === id}
                 aria-label={`Open ${app.title}`}
                 onClick={() => openApp(id)}
               >
                 <ShyIcon name={app.icon} size="1.35em" />
-                <span className="dock-tip">{app.title}</span>
+                <span className="desk-dock-tip">{app.title}</span>
               </button>
             );
           })}
-          <span className="dock-sep" aria-hidden="true" />
-          <button type="button" className="dock-item" aria-label="Move all windows aside" onClick={() => dispatch({ type: "minimiseAll" })}>
+          <span className="desk-dock-sep" aria-hidden="true" />
+          <button type="button" className="desk-dock-item" aria-label="Move all windows aside" onClick={() => dispatch({ type: "minimiseAll" })}>
             <ShyIcon name="play" size="1.35em" />
-            <span className="dock-tip">Show desktop</span>
+            <span className="desk-dock-tip">Show desktop</span>
           </button>
         </div>
       </div>

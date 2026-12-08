@@ -70,10 +70,10 @@
 
 /* The shell hook. `check:export` reads this file for it: the desk's material is
    the thing the stylesheet it links is supposed to carry. */
-[data-shell=glass] .win,
+[data-shell=glass] .desk-win,
 [data-shell=glass] .mb,
 [data-shell=glass] .mb-pop,
-[data-shell=glass] .dock,
+[data-shell=glass] .desk-dock,
 [data-shell=glass] .spot,
 [data-shell=glass] .cc {
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
@@ -363,13 +363,13 @@
 }
 
 /* ---------- windows ---------- */
-.win-layer {
+.desk-win-layer {
   position: absolute;
   inset: var(--menubar-h) 0 calc(var(--dock-h) + 10px);
   z-index: 10;
 }
 
-.win {
+.desk-win {
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -385,7 +385,7 @@
   animation: winIn 180ms var(--ease-out) both;
 }
 
-.win[data-focused="false"] {
+.desk-win[data-focused="false"] {
   opacity: 0.94;
   box-shadow: 0 20px 50px -30px color-mix(in oklab, var(--n-950) 90%, transparent), var(--glass-specular);
 }
@@ -395,7 +395,7 @@
   to { opacity: 1; transform: none; }
 }
 
-.win-bar {
+.desk-win-bar {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -408,13 +408,13 @@
   user-select: none;
 }
 
-.win-lights {
+.desk-win-lights {
   display: flex;
   gap: 7px;
   flex: none;
 }
 
-.win-light {
+.desk-win-light {
   width: 12px;
   height: 12px;
   padding: 0;
@@ -424,15 +424,15 @@
   transition: filter var(--dur-instant) linear;
 }
 
-.win-light:hover {
+.desk-win-light:hover {
   filter: brightness(1.25);
 }
 
-.win-light[data-kind="close"] { background: var(--danger); }
-.win-light[data-kind="min"] { background: var(--warn); }
-.win-light[data-kind="zoom"] { background: var(--signal); }
+.desk-win-light[data-kind="close"] { background: var(--danger); }
+.desk-win-light[data-kind="min"] { background: var(--warn); }
+.desk-win-light[data-kind="zoom"] { background: var(--signal); }
 
-.win-title {
+.desk-win-title {
   flex: 1;
   min-width: 0;
   text-align: center;
@@ -447,7 +447,7 @@
 
 /* A thin wash, not a lid: the body has to stay open enough that the field behind
    the pane shows through it, or the glass reads as a dark rectangle. */
-.win-body {
+.desk-win-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -461,23 +461,23 @@
 }
 
 /* The resize handles: eight of them, invisible but real. */
-.win-handle {
+.desk-win-handle {
   position: absolute;
   background: transparent;
   z-index: 2;
 }
 
-.win-handle[data-edge="n"] { top: -3px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
-.win-handle[data-edge="s"] { bottom: -3px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
-.win-handle[data-edge="w"] { left: -3px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
-.win-handle[data-edge="e"] { right: -3px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
-.win-handle[data-edge="nw"] { left: -3px; top: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
-.win-handle[data-edge="ne"] { right: -3px; top: -3px; width: 14px; height: 14px; cursor: nesw-resize; }
-.win-handle[data-edge="sw"] { left: -3px; bottom: -3px; width: 14px; height: 14px; cursor: nesw-resize; }
-.win-handle[data-edge="se"] { right: -3px; bottom: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
+.desk-win-handle[data-edge="n"] { top: -3px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
+.desk-win-handle[data-edge="s"] { bottom: -3px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
+.desk-win-handle[data-edge="w"] { left: -3px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
+.desk-win-handle[data-edge="e"] { right: -3px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
+.desk-win-handle[data-edge="nw"] { left: -3px; top: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
+.desk-win-handle[data-edge="ne"] { right: -3px; top: -3px; width: 14px; height: 14px; cursor: nesw-resize; }
+.desk-win-handle[data-edge="sw"] { left: -3px; bottom: -3px; width: 14px; height: 14px; cursor: nesw-resize; }
+.desk-win-handle[data-edge="se"] { right: -3px; bottom: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
 
-/* ---------- dock ---------- */
-.dock-wrap {
+/* ---------- desk-dock ---------- */
+.desk-dock-wrap {
   position: absolute;
   left: 50%;
   bottom: 8px;
@@ -489,7 +489,7 @@
   pointer-events: none;
 }
 
-.dock {
+.desk-dock {
   display: flex;
   align-items: flex-end;
   gap: 6px;
@@ -502,7 +502,7 @@
   pointer-events: auto;
 }
 
-.dock-item {
+.desk-dock-item {
   position: relative;
   width: 44px;
   height: 44px;
@@ -517,11 +517,11 @@
   transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
-.dock-item:hover {
+.desk-dock-item:hover {
   background: color-mix(in oklab, var(--n-0) 16%, transparent);
 }
 
-.dock-item[data-running="true"]::after {
+.desk-dock-item[data-running="true"]::after {
   content: "";
   position: absolute;
   bottom: -4px;
@@ -533,7 +533,7 @@
   transform: translateX(-50%);
 }
 
-.dock-item[data-bounce="true"] {
+.desk-dock-item[data-bounce="true"] {
   animation: dockBounce 620ms var(--ease-out) 2;
 }
 
@@ -542,14 +542,14 @@
   40% { transform: translateY(-14px) scale(var(--mag, 1)); }
 }
 
-.dock-sep {
+.desk-dock-sep {
   width: 1px;
   align-self: stretch;
   margin: 2px 4px;
   background: var(--line-strong);
 }
 
-.dock-tip {
+.desk-dock-tip {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -566,8 +566,8 @@
   transition: opacity var(--dur-fast) linear;
 }
 
-.dock-item:hover .dock-tip,
-.dock-item:focus-visible .dock-tip {
+.desk-dock-item:hover .desk-dock-tip,
+.desk-dock-item:focus-visible .desk-dock-tip {
   opacity: 1;
 }
 
@@ -892,30 +892,30 @@
   color: var(--glass-ink-dim);
 }
 
-.term {
+.desk-term {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: 1.55;
   color: var(--ink);
 }
 
-.term-line {
+.desk-term-line {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.term-form {
+.desk-term-form {
   display: flex;
   gap: 6px;
   align-items: center;
   margin-top: 8px;
 }
 
-.term-form span {
+.desk-term-form span {
   color: var(--signal);
 }
 
-.term-input {
+.desk-term-input {
   flex: 1;
   padding: 6px 8px;
   border: 1px solid var(--line);
@@ -1138,12 +1138,12 @@
 }
 
 /* ---------- Terminal ---------- */
-.term-shell {
+.desk-term-shell {
   min-height: 0;
   height: 100%;
 }
 
-.term-shell .term {
+.desk-term-shell .desk-term {
   height: 100%;
   min-height: 0;
   display: flex;
@@ -1153,11 +1153,11 @@
   cursor: text;
 }
 
-.term-cmd { color: var(--signal); }
-.term-err { color: var(--danger); }
-.term-muted { color: var(--glass-ink-dim); }
+.desk-term-cmd { color: var(--signal); }
+.desk-term-err { color: var(--danger); }
+.desk-term-muted { color: var(--glass-ink-dim); }
 
-.term-link {
+.desk-term-link {
   color: var(--signal);
 }
 
@@ -1488,36 +1488,36 @@
     font-size: var(--text-2xs);
   }
 
-  .win-layer {
+  .desk-win-layer {
     inset: var(--menubar-h) 0 calc(var(--dock-h) + 6px);
   }
 
-  .win {
+  .desk-win {
     min-width: 0;
     border-radius: 10px;
   }
 
-  .win-bar {
+  .desk-win-bar {
     height: 34px;
   }
 
-  .win-body {
+  .desk-win-body {
     padding: 10px;
   }
 
-  .dock {
+  .desk-dock {
     gap: 4px;
     padding: 5px 6px;
     border-radius: 14px;
   }
 
-  .dock-item {
+  .desk-dock-item {
     width: 38px;
     height: 38px;
     border-radius: 9px;
   }
 
-  .dock-tip {
+  .desk-dock-tip {
     display: none;
   }
 
@@ -1534,30 +1534,30 @@
   }
 }
 
-/* ---------- the narrow desk, second pass: dock, split panes, safe area ---------- */
+/* ---------- the narrow desk, second pass: desk-dock, split panes, safe area ---------- */
 @media (max-width: 640px) {
   .mb-fps {
     display: none;
   }
 
-  /* The dock never sits under the home indicator. */
-  .dock-wrap {
+  /* The desk-dock never sits under the home indicator. */
+  .desk-dock-wrap {
     bottom: calc(6px + env(safe-area-inset-bottom, 0px));
     max-width: calc(100vw - 8px);
   }
 
-  .dock {
+  .desk-dock {
     gap: 3px;
     padding: 4px 5px;
   }
 
-  .dock-item {
+  .desk-dock-item {
     width: 36px;
     height: 36px;
   }
 
-  .dock > .dock-item[aria-label="Move all windows aside"],
-  .dock-sep {
+  .desk-dock > .desk-dock-item[aria-label="Move all windows aside"],
+  .desk-dock-sep {
     display: none;
   }
 
@@ -1584,7 +1584,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .win-body {
+  .desk-win-body {
     padding: 8px;
   }
 

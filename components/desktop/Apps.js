@@ -354,15 +354,15 @@ export function Terminal({ ctx }) {
   };
 
   return (
-    <div className="app-shell term-shell">
-      <div className="term" ref={list} onClick={() => input.current?.focus()}>
+    <div className="app-shell desk-term-shell">
+      <div className="desk-term" ref={list} onClick={() => input.current?.focus()}>
         {lines.map((line, index) => (
-          <div key={index} className={`term-line term-${line.kind}`}>
+          <div key={index} className={`desk-term-line term-${line.kind}`}>
             {line.text}
           </div>
         ))}
         <form
-          className="term-form"
+          className="desk-term-form"
           onSubmit={(event) => {
             event.preventDefault();
             submit(cmd);
@@ -371,7 +371,7 @@ export function Terminal({ ctx }) {
           <span aria-hidden="true">{cwd.replace(HOME, "~")} $</span>
           <input
             ref={input}
-            className="term-input"
+            className="desk-term-input"
             value={cmd}
             autoFocus
             spellCheck="false"
@@ -449,7 +449,7 @@ export function Code({ ctx }) {
           </div>
           {!result && <p className="app-muted">Press Run. The script goes to a Worker; the desk keeps its thread.</p>}
           {result?.output.map((line, index) => (
-            <div key={index} className="term-line">
+            <div key={index} className="desk-term-line">
               {line}
             </div>
           ))}
@@ -506,7 +506,7 @@ export function Browser() {
             {status === "loaded" && `${url} answered. Some sites block framing and still count as loaded — if the frame is empty, that is why.`}
             {status === "loading" && `Waiting for ${url}…`}
             {status === "refused" && `${url} did not finish loading inside 4 s. It probably refuses to be framed.`}{" "}
-            <a className="term-link" href={url} target="_blank" rel="noreferrer">
+            <a className="desk-term-link" href={url} target="_blank" rel="noreferrer">
               Open in a real tab →
             </a>
           </p>
