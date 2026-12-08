@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { writeInstanceMatrix } from "../components/openworld/district3d.js";
+import { createDistrictKit, writeInstanceMatrix } from "../components/openworld/district3d.js";
 import {
   GARAGE,
   REFERENCE_CARS,
@@ -477,6 +477,54 @@ test("the crowd's packed instance matrices match the scene graph's own maths", (
       );
     }
   }
+});
+
+test("the district's living layers update without a GPU, and every matrix is finite", () => {
+  // The renderer's hot path is plain arithmetic, so it can be run headless — and
+  // it must be: an exception inside `update()` reaches the browser as a dead
+  // WebGL view with no error on screen. This drives both layers for two frames
+  // and reads the matrices the GPU would have been handed.
+  const kit = createDistrictKit(THREE);
+  const camera = new THREE.PerspectiveCamera(68, 1.6, 0.04, 140);
+  camera.position.set(6, 1.6, 4);
+
+  const npc = (x, z, speed) => ({
+    x, z, yaw: 0.4, speed, span: 2,
+    appearance: { scale: 1, topTone: "#38e1ff", skinTone: "#c99a72", hairTone: "#14100d", bottomTone: "#1b2230" },
+  });
+  const crowd = kit.crowd([npc(3, 3, 1), npc(40, 40, 0), npc(-9, 12, 2.5)]);
+  assert.equal(crowd.userData.count, 3);
+
+  const car = (x, z, speed, driver) => ({
+    x, z, yaw: Math.PI / 3, speed, paint: "#c8d2e0", driver, cruising: Boolean(speed),
+  });
+  const traffic = kit.trafficField([car(2, 2, 9, { id: 1 }), car(14, -3, 0, null)]);
+  assert.equal(traffic.userData.count, 2);
+
+  const matrices = (node) => node.children
+    .filter((mesh) => mesh.isInstancedMesh)
+    .map((mesh) => Array.from(mesh.instanceMatrix.array));
+
+  const first = matrices(crowd);
+  const firstCars = matrices(traffic);
+  crowd.userData.update(1 / 60, 1.2, camera);
+  traffic.userData.update(1 / 60, 1.2);
+  const second = matrices(crowd);
+  const secondCars = matrices(traffic);
+
+  for (const layer of [second, secondCars]) {
+    for (const array of layer) {
+      assert.ok(array.every((value) => Number.isFinite(value)), "a matrix with a NaN in it draws nothing and never says why");
+    }
+  }
+  assert.notDeepEqual(second, first, "the crowd walks between frames");
+  assert.notDeepEqual(secondCars, firstCars, "traffic moves between frames");
+
+  // Past the detail bands the parts fade to zero instead of popping out.
+  const far = kit.crowd([npc(400, 400, 1)]);
+  const farMesh = far.children.find((mesh) => mesh.isInstancedMesh && mesh.count === 1 && mesh.instanceMatrix.array.length === 16);
+  far.userData.update(1 / 60, 2, camera);
+  assert.ok(farMesh.instanceMatrix.array.every((value) => Number.isFinite(value)), "a culled walker still has a finite matrix");
 });
 
 test("the generator is a function, not a stream", () => {

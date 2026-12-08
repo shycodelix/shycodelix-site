@@ -669,12 +669,12 @@ export function createDistrictKit(THREE) {
         const distance = eye ? Math.hypot(anchorX[index] - eye.x, anchorZ[index] - eye.z) : 0;
         const hairFade = Math.max(0, Math.min(1, (HAIR_DISTANCE + HAIR_FADE - distance) / HAIR_FADE));
         const limbFade = Math.max(0, Math.min(1, (LEG_DISTANCE + LEG_FADE - distance) / LEG_FADE));
-        const hairScale = s * hairFade;
-        const limbScale = s * limbFade;
         const speed = speeds[index];
         const yaw = yaws[index];
         const phase = phases[index];
         const s = scales[index];
+        const hairScale = s * hairFade;
+        const limbScale = s * limbFade;
         const moving = speed > 0.05;
         const stride = moving ? speed / 1.4 : 0;
         // A walker standing still still breathes; one patrolling swings between
