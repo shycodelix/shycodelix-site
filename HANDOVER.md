@@ -340,3 +340,17 @@ One trap worth keeping written down. `out/` is tracked, so a peer's rebuild and 
 3. Rebuild (`npm run build:export`) on the **merged** source, run the checks, commit `out/` on its own, and push.
 
 Rebuilding before the rebase is how a deploy ships the previous peer's feature set with your tests passing. And because `deploy.json` publishes `./out` through `sites-static/serve.js`, a stale `out/` is not a cosmetic problem — it is the site.
+
+## Handover: publishing is OpenNext now, and one line of it has to be patched
+
+`deploy.json` still describes the static worker, and Sites no longer accepts it: the environment answers `This environment uses Next.js caching. Run sites_prepare_next and deploy the OpenNext manifest it writes.` So publishing is three steps, in this order:
+
+1. `npm run build` must be `next build --webpack`. The Turbopack server build produces a worker bundle that dies at the first request with `ReferenceError: e is not defined` inside Next's own manifest loader; the webpack build of the same source does not. This is why `package.json`'s `build` script carries the flag.
+2. `sites_prepare_next` builds and bundles, writing `freebuff-sites-build/manifest.json` (the path `sites_deploy` wants) and `freebuff.wrangler.jsonc` (the local preview config).
+3. `npm run patch:opennext`, then `sites_deploy` with the manifest.
+
+Step 3 exists because of a real adapter gap, not a local quirk. Next 16.5 writes `server/functions-config-manifest.json` as soon as the build has a route handler — here `app/api/[...path]/route.server.js` — and `@opennextjs/cloudflare@1.20.12` does not bundle it. `NextNodeServer.getMiddlewareConfig()` reads it with `require()`, and inside workerd that throws an error with no `code`, so the method's own `catch` rethrows and **every route 500s**, including `/api/health`. That is what a 502 on the Sites URL looks like from outside.
+
+`scripts/patch-opennext-bundle.mjs` turns that one guard into `if (false)` in `freebuff-sites-build/worker/deploy-entry.js`. This site has no middleware, so the lookup has nothing to find and `undefined` is the answer Node gives a site without middleware anyway. Nothing else in the bundle is touched, and the script refuses to run if the guard is not exactly where it expects — a silent no-op there is a production 502.
+
+Two more things learned the hard way. The webpack build needs roughly 3 GB: leftover `wrangler dev` / `workerd` processes from a previous preview are enough to have it SIGKILLed mid-compile (exit 137), so kill them before `sites_prepare_next`. And `wrangler dev` re-bundles the entry, so its local output is not the file that ships; verify a patched bundle by pointing a temporary config's `main` at `freebuff-sites-build/worker/deploy-entry.js` itself.
