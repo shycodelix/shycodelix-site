@@ -111,7 +111,10 @@ async function shareCardIssue(pathname) {
       if (bytes.length < 24 || !bytes.subarray(0, 8).equals(png)) return "not a PNG";
       const width = bytes.readUInt32BE(16);
       const height = bytes.readUInt32BE(20);
-      return width === 1200 && height === 630 ? "" : `${width}×${height}, expected 1200×630`;
+      // Cards are cut at 2× the 1200×630 share box so a 2× display gets native
+      // pixels. Both sizes are valid; anything else is not a share card.
+      const ok = (width === 2400 && height === 1260) || (width === 1200 && height === 630);
+      return ok ? "" : `${width}×${height}, expected 2400×1260 (or 1200×630)`;
     })();
     shareCardCache.set(pathname, result);
   }
@@ -627,7 +630,7 @@ if (missingImages.size) {
 }
 
 if (badShareImages.size) {
-  console.error("These local share cards are not 1200×630 PNGs:");
+  console.error("These local share cards are not 2400×1260 PNGs:");
   for (const [page, refs] of badShareImages) {
     console.error(`  ${page}`);
     refs.forEach((ref) => console.error(`    ${ref}`));

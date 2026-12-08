@@ -3,13 +3,35 @@ const require = createRequire(import.meta.url);
 const { createElement: h } = require("react");
 const { ImageResponse } = require("next/og");
 
+/* The cards are re-cut at twice the size a share network renders them (1200×630),
+   so a 2× screen sees a native 2400×1260 card and not an upscaled one. The design
+   is still authored at 1200×630 and scaled as a whole, so every measurement in the
+   layout keeps meaning what it says. */
+const CARD_W = 1200;
+const CARD_H = 630;
+const CARD_SCALE = 2;
+
+/** Wrap a card's element in the scale frame and render it at the full pixel size. */
+function render(element) {
+  const frame = h(
+    "div",
+    { style: { width: CARD_W * CARD_SCALE, height: CARD_H * CARD_SCALE, display: "flex" } },
+    h(
+      "div",
+      { style: { width: CARD_W, height: CARD_H, display: "flex", transform: `scale(${CARD_SCALE})`, transformOrigin: "top left" } },
+      element,
+    ),
+  );
+  return new ImageResponse(frame, { width: CARD_W * CARD_SCALE, height: CARD_H * CARD_SCALE });
+}
+
 /* One share card per case study, drawn with the case study palette so a link in
    Discord or X looks like the page it opens. Kept in one place because the cards
    differ only in copy: a card for the index overrides the eyebrow and the foot
    rather than growing a second drawing. */
 
 export function caseStudyCard({ label, kicker, title, stat, statLabel, meta, eyebrow, foot }) {
-  return new ImageResponse(
+  return render(
     h("div", {
       style: {
         width: "100%", height: "100%", display: "flex", flexDirection: "column",
@@ -39,14 +61,13 @@ export function caseStudyCard({ label, kicker, title, stat, statLabel, meta, eye
         h("div", { style: { display: "flex" } }, "Esports operations / content / Philippines"),
         h("div", { style: { display: "flex", color: "#f3ecf7" } }, foot || "Read the case study")
       )
-    ),
-    { width: 1200, height: 630 }
+    )
   );
 }
 
 export function desktopCard() {
   const win = { display: "flex", flexDirection: "column", border: "3px solid #120b1e", background: "#efe9d8" };
-  return new ImageResponse(
+  return render(
     h("div", { style: { width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(160deg, #3d7fc4, #86c8e8 58%, #a9dcc4)", padding: 40 } },
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1A63C4", color: "#FFFFFF", fontSize: 22, padding: "10px 16px", border: "3px solid #1450A8" } },
         h("div", { style: { display: "flex" } }, "shycodelix OS"),
@@ -75,7 +96,6 @@ export function desktopCard() {
         h("div", { style: { display: "flex", background: "#3C9B3C", color: "#FFFFFF", border: "3px solid #14560F", padding: "6px 20px", fontSize: 18 } }, "Start"),
         h("div", { style: { display: "flex", color: "#FFFFFF", fontSize: 18 } }, "shy-jble.freemilk.app")
       )
-    ),
-    { width: 1200, height: 630 }
+    )
   );
 }

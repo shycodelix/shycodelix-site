@@ -1427,6 +1427,67 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     drawnModels += 1;
   }
 
+  /* ---------- furniture as real meshes ----------
+     The six `props/k-furniture-*.glb` replace the hand-built desk, chair, shelf,
+     lamp, screen and settee. Each row keeps its existing trigger anchor — the pill
+     text, the dialogue and the interaction code all still resolve by prop id — and
+     only the meshes under the wrapper change. A row that cannot be fitted leaves
+     the anchor exactly as it was rather than blanking it. */
+  const FURNITURE = {
+    // prop id → the room anchor it stands in, the height it should stand at, and
+    // where a desk lives when the room never had a desk anchor of its own.
+    "prop-desk": { anchor: "desk", at: { x: 8.4, y: 2.0 }, height: 0.76, yaw: 0 },
+    "prop-chair": { anchor: "chair", height: 0.95 },
+    "prop-bookcase": { anchor: "shelf", height: 1.85 },
+    "prop-lamp": { anchor: "lamp", height: 1.7 },
+    "prop-screen": { anchor: "monitor", height: 0.44 },
+    "prop-bench": { anchor: "bench", height: 0.46 },
+  };
+  const furniture = [];
+
+  function clearWrapper(wrapper) {
+    for (const child of [...wrapper.children]) {
+      wrapper.remove(child);
+      child.traverse((object) => {
+        if (!object.isMesh) return;
+        object.geometry?.dispose?.();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) material?.dispose?.();
+      });
+    }
+  }
+
+  /** Put one vendored furniture model where the hand-built prop stood. */
+  function mountFurniture(entry) {
+    const spec = FURNITURE[entry?.row?.id];
+    if (!spec) return;
+    const fitted = fitAvatar(THREE, entry.gltf.scene, spec.height);
+    if (!fitted) return;
+    let meshes = 0;
+    fitted.traverse((object) => {
+      if (!object.isMesh) return;
+      meshes += 1;
+      object.castShadow = true;
+      object.receiveShadow = true;
+    });
+    // A model with no mesh is not furniture; the hand-built prop stays.
+    if (!meshes) return;
+    let wrapper = propMeshes.get(spec.anchor);
+    if (!wrapper) {
+      if (!spec.at) return;
+      wrapper = new THREE.Group();
+      wrapper.position.set(spec.at.x, 0, spec.at.y);
+      scene.add(wrapper);
+      propMeshes.set(spec.anchor, wrapper);
+    }
+    clearWrapper(wrapper);
+    if (spec.yaw) fitted.rotation.y = spec.yaw;
+    wrapper.add(fitted);
+    wrapper.userData.furniture = entry.row.id;
+    furniture.push({ id: entry.row.id, anchor: spec.anchor, meshes, height: spec.height });
+    drawnModels += 1;
+  }
+
   /* ---------- the street fleet ----------
      `k-car-sedan`, `k-car-ambulance` and `k-car-box` are vendored models with real
      wheel nodes (`wheel-front-left`/`-right`, `wheel-back-left`/`-right`). They sit
@@ -1476,16 +1537,71 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         }
       });
     }
+    // Clearcoat needs a physical material. The kit's paint is MeshStandardMaterial,
+    // which has no `clearcoat` at all — the old loop skipped every material it was
+    // handed and reported `paint: 0`. Convert in place, carrying the map (with its
+    // colour space and wrapping) and the base response across.
+    const painted = [];
     for (const material of paint) {
-      if (!("clearcoat" in material)) continue;
-      material.clearcoat = 1;
-      material.clearcoatRoughness = 0.06;
-      if (typeof material.roughness === "number") material.roughness = Math.min(material.roughness, 0.32);
-      material.needsUpdate = true;
+      let target = material;
+      if (!("clearcoat" in material)) {
+        target = new THREE.MeshPhysicalMaterial({
+          name: material.name,
+          color: material.color ? material.color.clone() : new THREE.Color(0xffffff),
+          map: material.map || null,
+          roughness: typeof material.roughness === "number" ? material.roughness : 0.4,
+          metalness: typeof material.metalness === "number" ? material.metalness : 0,
+          transparent: Boolean(material.transparent),
+          opacity: typeof material.opacity === "number" ? material.opacity : 1,
+          side: material.side,
+        });
+        if (target.map) {
+          target.map.colorSpace = material.map.colorSpace;
+          target.map.wrapS = material.map.wrapS;
+          target.map.wrapT = material.map.wrapT;
+        }
+        car.traverse((object) => {
+          const current = object.material;
+          if (current === material) object.material = target;
+          else if (Array.isArray(current)) object.material = current.map((entry) => (entry === material ? target : entry));
+        });
+      }
+      target.clearcoat = 1;
+      target.clearcoatRoughness = 0.06;
+      if (typeof target.roughness === "number") target.roughness = Math.min(target.roughness, 0.32);
+      target.needsUpdate = true;
+      painted.push(target);
     }
+    paint = painted;
 
     const wheels = wheelSpinNodes(THREE, car);
     const brakes = [];
+    // The kit has no lamp nodes and one shared material, so the rear lamps are
+    // built: two emissive boxes on the tail, parented to the body, so they travel
+    // (and turn) with it. This is two materials per car, not an asset problem.
+    {
+      car.updateMatrixWorld(true);
+      const body = new THREE.Box3().setFromObject(car);
+      const extent = new THREE.Vector3();
+      body.getSize(extent);
+      if (extent.x > 0 && extent.y > 0 && extent.z > 0) {
+        const lampGeometry = new THREE.BoxGeometry(extent.x * 0.04, extent.y * 0.11, extent.z * 0.17);
+        for (const side of [-1, 1]) {
+          const material = new THREE.MeshStandardMaterial({
+            name: "brake-lamp",
+            color: 0x2a0505,
+            emissive: new THREE.Color(0xff2a1a),
+            emissiveIntensity: 0.4,
+            roughness: 0.35,
+          });
+          const lamp = new THREE.Mesh(lampGeometry, material);
+          lamp.name = side < 0 ? "brake-left" : "brake-right";
+          lamp.position.set(body.min.x + extent.x * 0.015, body.min.y + extent.y * 0.46, side * extent.z * 0.35);
+          car.add(lamp);
+          brakes.push(material);
+        }
+      }
+    }
     car.traverse((object) => {
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) {
@@ -1556,6 +1672,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       mountCoupe(entry);
     } else if (FLEET_IDS.includes(row.id)) {
       mountFleetCar(entry, fleet.length);
+    } else if (row.role === "prop" || row.role === "furniture") {
+      mountFurniture(entry);
     } else if (row.role === "building") {
       townModels.push(entry);
       rebuildTown();
@@ -2267,6 +2385,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
           children: townGroup?.children?.length ?? 0,
         },
         rowErrors: Object.values(timings.rows).filter((entry) => entry.error || entry["mount-error"] || entry.timeout).length,
+        // Which vendored furniture model replaced which hand-built prop.
+        furniture: furniture.map((item) => ({ id: item.id, anchor: item.anchor, meshes: item.meshes })),
         // The fleet, as checkable facts: which cars stand in the street, how many
         // named wheel nodes each drives, how many brake materials glow, and the
         // radius the tyres actually measured.
