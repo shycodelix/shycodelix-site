@@ -510,6 +510,21 @@
   text-transform: none;
 }
 .page.rd .rd-shot figcaption span { color: #fff; }
+/* The strip's labels are centred on the photograph, and a full-bleed veil
+   strong enough for AA would hide the picture the label names. The 0.28 veil
+   stays for the look; the words carry a plate of their own — the surface the
+   glyphs actually sit on. Literal dark, like the scrim note in v2-reader.css:
+   at 0.86 the plate holds 4.5:1 for the white ink over the brightest pixel a
+   photo can put behind it, with or without the veil underneath. The clone
+   keeps a wrapped line's plate whole instead of open at the break. */
+.page.rd .rd-shot figcaption b,
+.page.rd .rd-shot figcaption span {
+  background: rgba(10, 8, 16, 0.86);
+  padding: 0.25em 0.7em;
+  border-radius: 0.6rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
 .page.rd .rd-ticker {
   background: #000;
   color: #aaa;

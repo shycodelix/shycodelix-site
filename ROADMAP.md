@@ -85,6 +85,15 @@ that proves it. Nothing here adds a runtime npm dependency.
   caller whose `addInitScript` did not run fails loudly. The check that dies
   when the readback drifts is no longer a browser job five minutes into the
   contrast pass.
+- **The zone sweeps finished, and the caption sweep got its first verdict.**
+  With opaque paint visible to the walk, dark 1440, dark 393 and light 1440
+  all read 0 below AA — the sweep's earlier reds were its own. The job then
+  reached `scripts/caption-contrast.mjs` for the first time: the frames-strip
+  labels sit on a 0.28 full-bleed veil, which white text clears at ~2:1 over
+  a bright photograph. `app/ReaderReference.css` gives the strip's label
+  lines a plate of their own at 0.86 of the caption's scrim colour — the
+  picture stays visible around the words, and the plate is the surface the
+  glyphs actually sit on, which is the box the caption sweep measures.
 - **Real models are in the repository, and the build will not start without them.**
   Three glTF binaries from Khronos' `glTF-Sample-Assets` are committed under
   `public/assets/open-world/` — `CesiumMan` (rigged, skinned, one animation),
