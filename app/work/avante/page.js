@@ -1,3 +1,4 @@
+import AvanteCapsules from "../../../components/AvanteCapsules";
 import CaseStudy from "../CaseStudy";
 import { caseStudies } from "../case-studies";
 
@@ -41,5 +42,10 @@ export const metadata = {
 };
 
 export default function Page() {
-  return <CaseStudy slug="avante" />;
+  return (
+    <>
+      <CaseStudy slug="avante" />
+      <AvanteCapsules />
+    </>
+  );
 }
