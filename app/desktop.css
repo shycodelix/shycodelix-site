@@ -872,9 +872,13 @@
   border-color: var(--signal);
 }
 
+/* Portrait captures stay portrait, but a tile is a tile: the grid keeps one
+   height and the whole still is one click away in the pane below. */
 .app-thumb img {
   width: 100%;
-  height: auto;
+  height: 132px;
+  object-fit: cover;
+  object-position: center;
   border-radius: var(--radius-xs);
   display: block;
 }
