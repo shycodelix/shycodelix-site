@@ -55,6 +55,7 @@ tables above are generated for the *dropped* textures by `scripts/sync-openworld
 | CesiumMan | `characters/CesiumMan.glb` | CC-BY-4.0 | © 2017 Cesium | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan |
 | Fox | `characters/Fox.glb` | CC0-1.0 model, CC-BY-4.0 rigging/animation/conversion | Model © 2014 PixelMannen; rigging & animation © 2014 tomkranis; conversion © 2017 @AsoboStudio and @scurest | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox |
 | ToyCar | `vehicles/ToyCar.glb` | CC0-1.0 | © 2020 Guido Odendahl; extensions & scene © 2020 Eric Chadwick | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar |
+| CityCar | `vehicles/CityCar.glb` | CC0-1.0 | © Innerscene | https://www.innerscene.com/tools/library/3d-parts/low-poly-city-car-6f062e21 |
 
 CesiumMan carries the Cesium logo, which is a trademark and is **not** covered by the CC-BY
 grant (the sample's own `LicenseRef-LegalMark-Cesium.txt`): it is used here only as a rigged

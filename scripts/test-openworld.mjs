@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { createDistrictKit, writeInstanceMatrix } from "../components/openworld/district3d.js";
-import { fitAvatar, loadManifestModels } from "../components/openworld/gltf.js";
+import { fitAvatar, fitVehicle, loadManifestModels, tagVehiclePaint, wheelSpinNodes } from "../components/openworld/gltf.js";
 import {
   GARAGE,
   REFERENCE_CARS,
@@ -1324,6 +1324,60 @@ test("a manifest that cannot be read yields no models, never an error", async ()
   assert.deepEqual(await loadManifestModels(THREE, { manifestUrl: empty }), []);
   const unreachable = "data:application/json,";
   assert.deepEqual(await loadManifestModels(THREE, { manifestUrl: unreachable }), []);
+});
+
+test("a vehicle fits the coupe's slot: 1.9 m long, tyres on the road, nose on +X", () => {
+  const scene = new THREE.Group();
+  // Long on Z (a car authored nose-along-Z), off centre, two metres tall.
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 4));
+  body.position.set(6, 1, -3);
+  scene.add(body);
+
+  const fitted = fitVehicle(THREE, scene, 1.9);
+  assert.ok(fitted, "a model with extent fits");
+  const box = new THREE.Box3().setFromObject(fitted);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  assert.ok(Math.abs(size.x - 1.9) < 1e-6, `the car is 1.9 m nose to tail (got ${size.x})`);
+  assert.ok(Math.abs(box.min.y) < 1e-6, `the tyres rest on the road (got ${box.min.y})`);
+  const centre = new THREE.Vector3();
+  box.getCenter(centre);
+  assert.ok(Math.abs(centre.x) < 1e-6 && Math.abs(centre.z) < 1e-6, "the car is centred on its own axis");
+  assert.equal(fitVehicle(THREE, new THREE.Group(), 1.9), null, "a model with no extent is refused");
+});
+
+test("the respray tags paint, and only paint", () => {
+  const scene = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ name: "Kit white" });
+  const accent = new THREE.MeshStandardMaterial({ name: "Kit blue" });
+  const glass = new THREE.MeshStandardMaterial({ name: "Kit glass" });
+  const rubber = new THREE.MeshStandardMaterial({ name: "Kit black" });
+  for (const material of [paint, accent, glass, rubber]) {
+    scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material));
+  }
+  assert.deepEqual(tagVehiclePaint(scene).sort(), ["Kit blue", "Kit white"]);
+  assert.equal(paint.userData.body, true);
+  assert.equal(accent.userData.body, true);
+  assert.equal(glass.userData.body, undefined, "a window is not paint");
+  assert.equal(rubber.userData.body, undefined, "a tyre is not paint");
+  assert.deepEqual(tagVehiclePaint(scene), [], "tagging twice tags nothing new");
+});
+
+test("a wheel spins in place, or it is not spun at all", () => {
+  const scene = new THREE.Group();
+  const centred = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12), new THREE.MeshStandardMaterial());
+  centred.name = "Polygon tyre 001";
+  const orbiting = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshStandardMaterial());
+  orbiting.name = "Wheel hub 002";
+  orbiting.geometry.translate(5, 0, 0); // geometry is not on its own origin
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
+  cabin.name = "Passenger cabin 010";
+  scene.add(centred, orbiting, cabin);
+
+  const wheels = wheelSpinNodes(THREE, scene);
+  assert.equal(wheels.length, 1, "only the wheel that can spin in place is animated");
+  assert.equal(wheels[0].name, "Polygon tyre 001");
+  assert.equal(wheels[0].userData.spinBase, 0, "the base pose is kept so a spin does not tilt the wheel");
 });
 
 test("a loaded model fits an avatar slot: human height, feet on zero, centred", () => {

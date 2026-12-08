@@ -18,7 +18,7 @@
    --------------------------------------------------------------------------- */
 
 import { createDistrictKit } from "./district3d";
-import { loadManifestModels, fitAvatar } from "./gltf";
+import { fitAvatar, fitVehicle, loadManifestModels, tagVehiclePaint, wheelSpinNodes } from "./gltf";
 import { createDataModel } from "../../packages/avante-engine/src/datamodel.js";
 import { generateAround, worldSeed } from "../../packages/avante-engine/src/procgen.js";
 import { parseStreamRadius, ringFor, shouldStream } from "./stream";
@@ -1255,8 +1255,43 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   let avatarMixer = null;
   let avatarAction = null;
   let drawnModels = 0;
+  /** The coupe's paint materials, once the manifest's car has taken the slot. */
+  let carPaint = [];
+  let wheelAngle = 0;
+  let lastCarX = null;
+  let lastCarY = null;
+  const WHEEL_RADIUS = 0.16;
   loadManifestModels(THREE)
     .then((models) => {
+      /* ---------- the coupe's real body ----------
+         The manifest's city car replaces the procedural coupe the way the
+         character replaced the capsules: fitted to the coupe's own 1.9 m
+         length, its tyres on the road, its paint materials tagged so the
+         garage's respray colours the car it says it is colouring, and its wheel
+         nodes kept so a moving car rolls instead of sliding. The procedural
+         body is hidden rather than disposed: it stays the fallback a failed
+         fetch leaves in place. */
+      const car = models.find((entry) => entry.row.id === "vehicle-city-car");
+      const coupe = propMeshes.get("coupe");
+      if (car?.gltf?.scene && coupe && !coupe.userData.model) {
+        const fittedCar = fitVehicle(THREE, car.gltf.scene, 1.9);
+        if (fittedCar) {
+          fittedCar.traverse((object) => {
+            if (!object.isMesh) return;
+            object.castShadow = true;
+            object.receiveShadow = true;
+          });
+          carPaint = tagVehiclePaint(fittedCar);
+          coupe.userData.wheels = wheelSpinNodes(THREE, fittedCar);
+          for (const child of [...coupe.children]) {
+            if (child !== coupe.userData.underglow) child.visible = false;
+          }
+          coupe.add(fittedCar);
+          coupe.userData.model = fittedCar;
+          drawnModels += 1;
+        }
+      }
+
       const man = models.find((entry) => entry.row.id === "character-cesium-man");
       if (!man?.gltf?.scene || !man.gltf.animations?.length) return;
       const fitted = fitAvatar(THREE, man.gltf.scene, 1.7);
@@ -1685,6 +1720,21 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       coupe.position.set(state.car.x, 0, state.car.y);
       coupe.rotation.y = -state.car.dir;
       coupe.visible = !state.car.active;
+      // A real body rolls: the wheel nodes turn by the distance the sim moved
+      // the car over the tyre's radius, so the wheels match the road at any
+      // speed instead of spinning on a fixed clock.
+      const wheels = coupe.userData.wheels;
+      if (wheels?.length) {
+        if (lastCarX !== null) {
+          const rolled = Math.hypot(state.car.x - lastCarX, state.car.y - lastCarY);
+          if (rolled > 0) {
+            wheelAngle -= rolled / WHEEL_RADIUS;
+            for (const wheel of wheels) wheel.rotation.z = (wheel.userData.spinBase || 0) + wheelAngle;
+          }
+        }
+        lastCarX = state.car.x;
+        lastCarY = state.car.y;
+      }
     }
     const bot = propMeshes.get("bot");
     if (bot) {
@@ -1871,6 +1921,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         // How many manifest models actually took a slot, so a review can tell
         // "the binary loaded and stood in" from "the capsule fell back".
         models: drawnModels,
+        // How many paint materials the garage can actually respray on the body
+        // that is standing in the coupe's slot: zero means the fallback is
+        // drawing and the respray has nothing real to colour.
+        carPaint: carPaint.length,
         // What the DataModel actually holds, so a review can tell a populated
         // district from a renderer that quietly drew nothing.
         district: { entities: population.entities, sectors: population.sectors, reused: population.reused, layers },

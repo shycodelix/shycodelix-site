@@ -54,6 +54,110 @@ export async function loadManifestModels(THREE, { manifestUrl = MANIFEST_URL } =
   return loaded.filter(Boolean)
 }
 
+/** Material names that are body paint on a kit vehicle. */
+const PAINT_NAME = /(white|blue|body|paint|cabin|livery|panel)/i;
+/** Material names that are never paint, even when they also match the above. */
+const NOT_PAINT_NAME = /(glass|tyre|tire|wheel|hub|metal|dark|black|red|lamp|light|chrome|bumper|grill)/i;
+/** Node names that are a wheel, a tyre or a hub. */
+const WHEEL_NAME = /(tyre|tire|wheel|hub)/i;
+
+/**
+ * Fit a loaded vehicle into the coupe's slot.
+ *
+ * The district's heading runs along +X (the coupe's body is long on X and the
+ * sim drives `rotation.y` from `car.dir`), so a car authored nose-along-Z is
+ * turned first. Then the longest horizontal run is scaled to `length`, the
+ * tyres are put on y = 0 and the body is centred on its own axis, which is what
+ * makes the contact solver's `wheelRadius` and the camera's shoulder offset
+ * land where they already expect a car to be.
+ *
+ * Returns null for a model with no extent rather than dividing by zero.
+ */
+export function fitVehicle(THREE, scene, length = 1.9) {
+  if (!scene || !(length > 0)) return null;
+  const box = new THREE.Box3().setFromObject(scene);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  if (!(size.x > 0) || !(size.y > 0) || !(size.z > 0)) return null;
+
+  // A nose-along-Z car would drive sideways: turn it once, before measuring.
+  if (size.z > size.x) {
+    scene.rotation.y = Math.PI / 2;
+    scene.updateMatrixWorld(true);
+  }
+
+  const turned = new THREE.Box3().setFromObject(scene);
+  const span = new THREE.Vector3();
+  turned.getSize(span);
+  const run = Math.max(span.x, span.z) || length;
+  scene.scale.multiplyScalar(length / run);
+  scene.updateMatrixWorld(true);
+
+  const fitted = new THREE.Box3().setFromObject(scene);
+  const centre = new THREE.Vector3();
+  fitted.getCenter(centre);
+  scene.position.x -= centre.x;
+  scene.position.z -= centre.z;
+  scene.position.y -= fitted.min.y;
+  return scene;
+}
+
+/**
+ * Tag the vehicle's paint materials the way the respray reads them.
+ *
+ * `setVehicle` looks for `material.userData.body`; a kit car ships named
+ * materials (`Kit white`, `Kit blue`, `Kit glass`, `Kit dark`), so the tag is
+ * derived from the name rather than from a per-file table that would rot the
+ * first time a model is re-cut. Returns the material names it tagged, which is
+ * what a test and the pause menu's status can count.
+ */
+export function tagVehiclePaint(scene) {
+  const tagged = [];
+  scene.traverse((object) => {
+    if (!object.isMesh) return;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (!material || material.userData?.body) continue;
+      const name = String(material.name || "");
+      if (!PAINT_NAME.test(name) || NOT_PAINT_NAME.test(name)) continue;
+      material.userData = { ...(material.userData || {}), body: true };
+      tagged.push(name);
+    }
+  });
+  return tagged;
+}
+
+/**
+ * The wheels a car can actually roll on.
+ *
+ * A wheel node spins about its own origin, so a node whose geometry is centred
+ * on that origin turns in place and one whose geometry sits off-centre would
+ * orbit a point beside the car — a worse artefact than a static wheel. So the
+ * geometry's centre is checked against its own size (within a tenth of its
+ * largest extent) and an off-centre wheel is left out rather than animated.
+ * Returns the nodes to rotate, in the order they were found.
+ */
+export function wheelSpinNodes(THREE, scene) {
+  const wheels = [];
+  scene.traverse((object) => {
+    if (!object.isMesh || !WHEEL_NAME.test(String(object.name || ""))) return;
+    const geometry = object.geometry;
+    if (!geometry) return;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    if (!box) return;
+    const centre = new THREE.Vector3();
+    box.getCenter(centre);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const reach = Math.max(size.x, size.y, size.z) || 1;
+    if (Math.abs(centre.x) > reach * 0.1 || Math.abs(centre.y) > reach * 0.1 || Math.abs(centre.z) > reach * 0.1) return;
+    object.userData.spinBase = object.rotation.z;
+    wheels.push(object);
+  });
+  return wheels;
+}
+
 /**
  * Fit a loaded scene into an avatar slot: scaled to a human height, feet on
  * the floor, centred on its own axis. Returns the prepared scene so the caller

@@ -394,3 +394,33 @@ Baseline for the next pass: `npm test` 377+ tests, `check:crowd` 131 walkers / 1
 **Publishing:** `npm run patch:opennext` is now also `postbuild`, so `sites_prepare_next`'s own `npm run build` patches Next's manifest require in `node_modules` *before* OpenNext bundles, and the bundle ships fixed without anyone remembering a second command. The script still patches an already-built `worker/deploy-entry.js` when it finds one, and exits non-zero if either target's shape has moved.
 
 Production URL: `https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site`. Production is the OpenNext Worker, so `/api/*` (health, shell, chat) runs there now — `deploy.json` and `sites-static/serve.js` describe the static worker that Sites no longer accepts, and are kept only because `check:deploy` reads them.
+
+### The pass after that: the car slot
+
+The character slot was already a real rigged model when this pass started; the
+car slot was the last thing still drawn from boxes, and its roadmap note had the
+right diagnosis but the wrong asset. `ToyCar.glb` is one welded mesh (its wheels
+live inside the body), at a 734-unit showcase scale, so it can neither roll nor
+be resprayed as a coupe. So the slot is closed with a model shaped for it:
+
+- `public/assets/open-world/vehicles/CityCar.glb` — CC0, Innerscene, 46628
+  bytes, 4.09 × 1.37 × 2.02 m, 22 parts with separate tyre and hub nodes and
+  named kit materials. A manifest row the build gate verifies, plus a notices
+  row; `prebuild` and `build:export` refuse to ship without it.
+- `components/openworld/gltf.js` grows three helpers. `fitVehicle` turns a
+  nose-along-Z car onto the district's +X heading, scales the longest run to the
+  coupe's 1.9 m, puts the tyres on y = 0 and centres the body. `tagVehiclePaint`
+  derives the respray tag from material names (`Kit white`, `Kit blue`) and
+  refuses glass, tyres, lamps and chrome, so `setVehicle` colours a body instead
+  of nothing. `wheelSpinNodes` keeps only the wheels that can spin in place — a
+  node whose geometry is off its own origin would orbit a point beside the car,
+  so it is left static, which is a smaller artefact than a wheel on a leash.
+- `render3d.js` binds it: the procedural coupe parts are hidden (not disposed —
+  they are the fallback), the underglow survives, the wheels turn by distance
+  over the 0.16 m tyre rather than on a clock, and `stats().carPaint` reports how
+  many materials a respray would reach. Tests hold all three behaviours.
+
+`npm test` 393/393, `check:3d` 4 assets, `lint`/`typecheck` 0, `build:export` 0
+with `CityCar.glb` in the export. **Not verified visually:** the car's heading
+and wheel roll are geometry, checked by numbers only — the deployed page is the
+first place this pass can see the car in the street.

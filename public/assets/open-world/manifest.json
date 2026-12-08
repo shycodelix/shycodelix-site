@@ -38,6 +38,18 @@
       "attribution": "© 2020 Guido Odendahl (initial car model) and Eric Chadwick (extensions, scene composition), released CC0.",
       "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar",
       "file": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb"
+    },
+    {
+      "id": "vehicle-city-car",
+      "role": "vehicle",
+      "path": "/assets/open-world/vehicles/CityCar.glb",
+      "minBytes": 45000,
+      "animated": false,
+      "skinned": false,
+      "license": "CC0-1.0",
+      "attribution": "Original model © Innerscene, released CC0 — no attribution required (credited here anyway).",
+      "source": "https://www.innerscene.com/tools/library/3d-parts/low-poly-city-car-6f062e21",
+      "file": "https://www.innerscene.com/api/library/low-poly-city-car-6f062e21/download"
     }
   ]
 }

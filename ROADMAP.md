@@ -29,19 +29,18 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-4. **The car slot still draws procedurally.** The character slot is closed: the
-   manifest's CesiumMan loads through `components/openworld/gltf.js`, is fitted
-   by `fitAvatar` to 1.7 m with its feet on the floor, takes over the
-   third-person avatar wrapper, and plays its own walk clip at the pace the sim
-   measures — with the capsule assembly kept as the fallback when a fetch
-   fails, and a `Models` row in the pause menu's status reading the count
-   `stats()` now reports. The vehicle slot is the remaining half: `ToyCar.glb`
-   is 5 MB of clearcoat and transmission, and the coupe's body is wired to a
-   respray contract (`setVehicle` looks for a `userData.body` tag) and an
-   underglow child — swapping it needs a material-tag map for the glTF's
-   materials first, or a respray would respray nothing. That map, plus wheel
-   nodes separated for the contact solver, is the next pass's work in
-   `components/openworld/render3d.js`.
+4. **The traffic is still instanced primitives.** The coupe's slot is closed (see
+   Done): the manifest's CC0 city car stands in the third-person car, its paint
+   is tagged so the garage's respray colours the body it claims to colour, and
+   its tyre and hub nodes roll by the distance the sim moved rather than on a
+   fixed clock. What is left is the street itself: `trafficField` still draws
+   every parked and cruising car from boxes, and putting a `.glb` there is a
+   draw-call budget question — a per-part `InstancedMesh` per car, or one merged
+   body per model — before it is a content one. `ToyCar.glb` stays verified but
+   unbound for that reason and one more: it is a single welded mesh at a
+   734-unit showcase scale with its wheels inside the body, so it can neither
+   roll nor be resprayed as a coupe.
+   `components/openworld/district3d.js` owns the traffic path.
 5. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
@@ -57,6 +56,25 @@ that proves it. Nothing here adds a runtime npm dependency.
    (`shy-jble.freemilk.app`) is unaffected.
 
 ## Done in the passes this file records
+
+- **The car slot is a real car, and the garage paints it.**
+  `public/assets/open-world/vehicles/CityCar.glb` (CC0, Innerscene, 46628
+  bytes, 4.09 × 1.37 × 2.02 m, 22 parts) is a manifest row the build gate
+  verifies, and `components/openworld/gltf.js` grows the three halves the slot
+  needed: `fitVehicle` turns a nose-along-Z car onto the district's +X heading,
+  scales its longest run to the coupe's 1.9 m, puts the tyres on y = 0 and
+  centres it on its own axis; `tagVehiclePaint` derives the garage's respray tag
+  from the kit's material names (`Kit white`, `Kit blue`) while refusing glass,
+  tyres, lamps and chrome, so `setVehicle` colours the body instead of nothing;
+  and `wheelSpinNodes` keeps the tyre and hub nodes a car can actually roll on —
+  a node whose geometry is not on its own origin would orbit a point beside the
+  car rather than spin, so it is left static instead. `render3d.js` swaps the
+  body into the coupe (procedural parts hidden, underglow kept, fallback intact
+  when a fetch fails) and turns the wheels by distance over the 0.16 m tyre,
+  and `stats().carPaint` reports how many materials a respray would reach.
+  `scripts/test-openworld.mjs` holds all three: the fitted car is 1.9 m on X
+  with its tyres at zero and centred, only paint is tagged, and a wheel whose
+  geometry sits off its origin is not animated.
 
 - **The third-person body is a real rigged character.** `components/openworld/gltf.js`
   fetches the verified manifest and loads each row with three's GLTFLoader,
