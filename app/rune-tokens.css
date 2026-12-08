@@ -36,6 +36,14 @@
   --rune-type-title-weight: 600;
   --rune-type-monoCaption-size: 12px;
   --rune-type-monoCaption-weight: 500;
+  --rune-type-desk-title-size: 13px;
+  --rune-type-desk-title-weight: 600;
+  --rune-type-desk-label-size: 12px;
+  --rune-type-desk-label-weight: 600;
+  --rune-type-desk-body-size: 15px;
+  --rune-type-desk-body-weight: 400;
+  --rune-type-desk-caption-size: 12.5px;
+  --rune-type-desk-caption-weight: 500;
 
   --rune-duration-instant: 147ms;
   --rune-spring-instant: linear(0, 0.058, 0.18, 0.321, 0.455, 0.573, 0.671, 0.75, 0.812, 0.86, 0.897, 0.924, 0.945, 0.96, 0.971, 0.979, 0.985, 0.989, 0.992, 0.994, 0.996, 0.997, 0.998, 0.999, 1);

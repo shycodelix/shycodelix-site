@@ -52,7 +52,6 @@ import "./ReaderRuler.css";
 import "./ReaderSprites.css";
 import "./LabMonitor.css";
 import { profile, lookingFor, capabilities, roles, achievements, experience, photos, avante, avanteMail, sensitivity, sensitivityNote, gear, valorant } from "./data";
-import { clips } from "./videos";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -110,8 +109,6 @@ export default function Profile() {
   const verified = profile.links.filter((l) => l.group === "verified");
   const stream = profile.links.filter((l) => l.group === "stream");
   const social = profile.links.filter((l) => l.group === "social");
-  // The archive is newest first, so the first clip is the last thing uploaded.
-  const latest = clips[0];
 
   return (
     <div className="page rd" data-rd-tab="work">
@@ -441,15 +438,6 @@ export default function Profile() {
           <p className="rd-lab-copy">
             A hands-on side of the portfolio: stream scenes, a talking model, live chat and an aim trainer in a working creator room. The monitor opens its own Windows XP-style desktop.
           </p>
-          {latest && (
-            <p className="rd-note">
-              Latest from the archive:{" "}
-              <a href={`https://drive.google.com/file/d/${latest.id}/view`} target="_blank" rel="noreferrer">
-                {latest.title}
-              </a>{" "}
-              · {latest.month}.
-            </p>
-          )}
           {/* The room's monitor, live, without the room. The room keeps its own
               route: it is a full-viewport surface with its own scroll model and
               keyboard contract, so inlining it here would put a second one

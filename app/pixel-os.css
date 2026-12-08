@@ -3950,3 +3950,509 @@ html.has-cursor .px-cursor { display: none !important; }
   letter-spacing: 0.05em;
   opacity: 0.65;
 }
+
+/* ==========================================================================
+   GLASS, THIRD PASS — the desk at Apple scale, on the engine's numbers
+
+   The glass shell repainted the frame and left the programmes inside it in the
+   8-bit register: Silkscreen behind every label (`--font-micro`), Press Start
+   on the folder headers, and a two-pixel bevel with a hard offset shadow on
+   every control in a folder window. A frosted pane around that is a costume.
+
+   So the modern shell gets its own two faces and its own scale, and neither is
+   invented here. `--rune-type-desk-*` comes from lib/runeTokens.js (the Rune
+   type scale, extended with the four sizes a desk actually uses),
+   `--rune-hairline` draws every rule, and state changes use the Rune spring
+   tokens the interaction presets are generated from. `--desk-type` carries the
+   tray's Text size choice into the glass shell, which used to ignore it.
+
+   The arcade keeps its cabinet: nothing below reaches a game canvas, and the
+   pixel faces survive intact inside the 8-bit shell. What changes is the
+   folder and workbench language — the part a person reads and clicks.
+   ========================================================================== */
+
+/* ---------- Faces and scale ---------- */
+.desk[data-shell="glass"] {
+  /* `--font-pixel` and `--font-micro` are set on <html> by next/font. Inside
+     the glass desk they resolve to the UI sans and the system mono, which takes
+     the pixel face off every `.pixel`, `.mono` and `var(--font-pixel)` label in
+     one decision. The 8-bit shell inherits the originals untouched. */
+  --font-pixel: var(--font-body);
+  --font-micro: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --desk-type: 1;
+  --desk-title-size: calc(var(--rune-type-desk-title-size) * var(--desk-type));
+  --desk-label-size: calc(var(--rune-type-desk-label-size) * var(--desk-type));
+  --desk-body-size: calc(var(--rune-type-desk-body-size) * var(--desk-type));
+  --desk-caption-size: calc(var(--rune-type-desk-caption-size) * var(--desk-type));
+  --desk-hover: var(--rune-duration-snap) var(--rune-spring-snap);
+  --desk-press: var(--rune-duration-instant) var(--rune-spring-instant);
+}
+.desk[data-shell="glass"][data-px-type="sm"] { --desk-type: 0.92; }
+.desk[data-shell="glass"][data-px-type="lg"] { --desk-type: 1.12; }
+
+/* ---------- The window: a 40 px bar and a 13 px title ---------- */
+.desk[data-shell="glass"] .win { border-radius: 16px; }
+.desk[data-shell="glass"] .wbar {
+  min-height: 40px;
+  padding: 0 12px 0 14px;
+  gap: 10px;
+  border-bottom: var(--rune-hairline) solid rgba(15, 18, 26, 0.1);
+  background: linear-gradient(rgba(255, 255, 255, 0.86), rgba(249, 249, 252, 0.72));
+}
+.desk[data-shell="glass"] .wbar span {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: var(--desk-title-size);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  color: #14171e;
+  margin-right: 3.2rem;
+}
+.desk[data-shell="glass"] .wbtns { gap: 8px; }
+/* The touch pass gave every title-bar button a 24 px floor. On glass the dot is
+   12 px and the 24 px target is its `::after` ring, so the floor has to come off
+   the painted dot or three 24 px ovals turn a 40 px bar into a toy. */
+.desk[data-shell="glass"] .wbtns button {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+  min-height: 12px;
+}
+.desk[data-shell="glass"] .win.max { border-radius: 0; }
+
+/* The body is the reading surface, so it is the one size that goes up rather
+   than the one that matches the chrome: 15 px at 1.62, on a pane that is nearly
+   opaque, because a frost behind running copy is a 4.5:1 problem waiting. */
+.desk[data-shell="glass"] .wbody {
+  padding: 18px 20px 22px;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: var(--desk-body-size);
+  line-height: 1.62;
+  letter-spacing: -0.006em;
+  color: #262a33;
+  /* Opaque, not 96%: the notebook rule under the pane was reading through the
+     body as a second texture behind every paragraph, and a content area with
+     text on it is the one surface that should not be translucent. */
+  background: #fff;
+}
+.desk[data-shell="glass"] .win.termwin .wbody { padding: 0; }
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody :is(h1, h2, h3, h4) {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-weight: 650;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody h1 { font-size: 20px; }
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody h2 { font-size: 17px; }
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody h3 { font-size: var(--desk-body-size); }
+.desk[data-shell="glass"] .win:not(.termwin):not(.avante) .wbody .note {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #62697a;
+}
+
+/* ---------- Menubar, icons, dock: one size each ---------- */
+.desk[data-shell="glass"] .topbar { padding: 9px 14px; gap: 8px; }
+.desk[data-shell="glass"] .topbar a,
+.desk[data-shell="glass"] .topbar .brand {
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: 0;
+}
+.desk[data-shell="glass"] .icons { top: 3.1rem; gap: 2px 6px; }
+.desk[data-shell="glass"] .ico {
+  width: 6.6rem;
+  padding: 6px 4px 7px;
+  border-radius: 12px;
+}
+/* The 8-bit pass gave every label a beige 1 px box so it could survive a bright
+   wallpaper. On glass the scrim on the tile carries the contrast and the box is
+   just a box around a word. */
+.desk[data-shell="glass"] .ico span {
+  border: 0;
+  background: none;
+  padding: 0 0.2rem;
+  font-size: 12.5px;
+  font-weight: 560;
+  line-height: 1.32;
+  letter-spacing: -0.005em;
+}
+.desk[data-shell="glass"] .task {
+  height: auto;
+  min-height: 46px;
+  padding: 7px 9px;
+  gap: 7px;
+  bottom: 14px;
+  border-radius: 22px;
+}
+.desk[data-shell="glass"] .startbtn {
+  font-size: 13px;
+  font-weight: 560;
+  padding: 0.44rem 0.8rem;
+  border-radius: 15px;
+  transition: background-color var(--desk-hover), transform var(--desk-press);
+}
+.desk[data-shell="glass"] .tabs button {
+  font-size: 13px;
+  padding: 0.34rem 0.75rem;
+}
+.desk[data-shell="glass"] .tray a,
+.desk[data-shell="glass"] .tray button,
+.desk[data-shell="glass"] .tray span {
+  font-size: 12.5px;
+}
+.desk[data-shell="glass"] .tray button { padding: 0.36rem 0.55rem; }
+.desk[data-shell="glass"] .start { width: 17.5rem; }
+.desk[data-shell="glass"] .start button,
+.desk[data-shell="glass"] .start a {
+  font-size: 13.5px;
+  padding: 0.52rem 0.85rem;
+}
+.desk[data-shell="glass"] .start .lab {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------- The folders: rows and controls, not tiny wooden panels ---------- */
+.desk[data-shell="glass"] .win[data-win="tools"] .px-game,
+.desk[data-shell="glass"] .win[data-win="games"] .px-game,
+.desk[data-shell="glass"] .win[data-win="memes"] .px-game {
+  font-family: var(--font-body), system-ui, sans-serif;
+  gap: 12px;
+}
+/* The bar already says TOOLS. Repeating it eight pixels under itself was the
+   one place the folder still looked like a web page in a frame, so the row
+   becomes what a toolbar is: the count and the engine, right-aligned. */
+.desk[data-shell="glass"] .win[data-win="tools"] .specs-head,
+.desk[data-shell="glass"] .win[data-win="games"] .specs-head,
+.desk[data-shell="glass"] .win[data-win="memes"] .specs-head {
+  justify-content: flex-end;
+}
+.desk[data-shell="glass"] .win[data-win="tools"] .specs-head > b,
+.desk[data-shell="glass"] .win[data-win="games"] .specs-head > b,
+.desk[data-shell="glass"] .win[data-win="memes"] .specs-head > b {
+  display: none;
+}
+
+/* The green terminal strip at the top of every folder becomes a toolbar: a
+   title, a count, and a hairline. The blinking LED was the one element on the
+   desk whose whole job was to say "computer". */
+.desk[data-shell="glass"] .specs-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: var(--rune-hairline) solid rgba(15, 18, 26, 0.12);
+  background: none;
+  color: #4a505d;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.desk[data-shell="glass"] .specs-head b {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: #14171e;
+}
+.desk[data-shell="glass"] .specs-head span { font-size: 12px; color: #6a7280; }
+.desk[data-shell="glass"] .specs-led { display: none; }
+
+.desk[data-shell="glass"] .tools-copy {
+  max-width: 62ch;
+  font-size: var(--desk-body-size);
+  line-height: 1.6;
+  color: #30353f;
+  text-wrap: pretty;
+}
+
+/* One button, everywhere: a hairline push button with a single shadow. The
+   `.px-btn` is the folder language's button, so restyling it is how the lucky
+   button, the eight categories and the drop zone's picker stop being arcade
+   keys — and the pressed state is the same blue as every other action. */
+.desk[data-shell="glass"] .px-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 6px 12px;
+  border: var(--rune-hairline) solid rgba(15, 18, 26, 0.16);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 2px rgba(15, 18, 26, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: #1d2129;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: var(--desk-caption-size);
+  font-weight: 560;
+  letter-spacing: -0.006em;
+  cursor: pointer;
+  transition: background-color var(--desk-hover), border-color var(--desk-hover), transform var(--desk-press);
+}
+.desk[data-shell="glass"] .px-btn:hover { background: #f1f3f7; }
+.desk[data-shell="glass"] .px-btn:active {
+  transform: scale(0.985);
+  box-shadow: inset 0 1px 2px rgba(15, 18, 26, 0.12);
+}
+.desk[data-shell="glass"] .px-btn[aria-pressed="true"],
+.desk[data-shell="glass"] .px-btn.primary {
+  border-color: #0a5cc6;
+  background: #0a63d6;
+  box-shadow: none;
+  color: #fff;
+}
+.desk[data-shell="glass"] .px-btn:focus-visible {
+  outline: 2px solid #0a63d6;
+  outline-offset: 2px;
+}
+.desk[data-shell="glass"] .tools-groups { gap: 6px; }
+
+/* A list row is a row: no border, no fill until the pointer is on it, the name
+   and its one sentence at two sizes. */
+.desk[data-shell="glass"] .tools-list { gap: 2px; }
+.desk[data-shell="glass"] .tools-item {
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 2px 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: #1d2129;
+  transition: background-color var(--desk-hover);
+}
+.desk[data-shell="glass"] .tools-item:hover { background: rgba(15, 18, 26, 0.06); }
+.desk[data-shell="glass"] .tools-item:focus-visible {
+  outline: 2px solid #0a63d6;
+  outline-offset: 0;
+  background: rgba(15, 18, 26, 0.06);
+}
+.desk[data-shell="glass"] .tools-item b {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: var(--desk-caption-size);
+  font-weight: 600;
+  letter-spacing: -0.008em;
+}
+.desk[data-shell="glass"] .tools-item em {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #62697a;
+}
+.desk[data-shell="glass"] .tools-tag {
+  margin: 4px 0 0;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #6a7280;
+}
+.desk[data-shell="glass"] .tools-note {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #62697a;
+}
+.desk[data-shell="glass"] .tools-empty {
+  border: var(--rune-hairline) dashed rgba(15, 18, 26, 0.2);
+  border-radius: 10px;
+  color: #62697a;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 13px;
+}
+.desk[data-shell="glass"] .tools-recent { gap: 6px; }
+.desk[data-shell="glass"] .tools-recent-label {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #6a7280;
+}
+
+/* The drop zone was a dashed 2 px box on beige; it is now the largest target in
+   the window, so it is a 14 px well with one dash hairline. */
+.desk[data-shell="glass"] .wb-drop {
+  gap: 8px;
+  padding: 18px;
+  border: var(--rune-hairline) dashed rgba(15, 18, 26, 0.22);
+  border-radius: 14px;
+  background: rgba(15, 18, 26, 0.025);
+}
+.desk[data-shell="glass"] .wb-drop[data-state="over"] {
+  border-color: #0a63d6;
+  background: rgba(10, 99, 214, 0.07);
+}
+.desk[data-shell="glass"] .wb-drop[data-state="rejected"] {
+  border-color: #b4231c;
+  background: rgba(180, 35, 28, 0.06);
+}
+.desk[data-shell="glass"] .wb-drop b {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.desk[data-shell="glass"] .wb-drop-prompt,
+.desk[data-shell="glass"] .wb-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #62697a;
+}
+.desk[data-shell="glass"] .wb-drop .px-btn { justify-self: start; }
+
+/* ---------- A tool panel: one header, one field, one label ---------- */
+.desk[data-shell="glass"] .wb-head {
+  padding-bottom: 10px;
+  border-bottom: var(--rune-hairline) solid rgba(15, 18, 26, 0.12);
+}
+.desk[data-shell="glass"] .wb-head b {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 650;
+}
+.desk[data-shell="glass"] .wb-head span { font-size: 12px; color: #62697a; }
+.desk[data-shell="glass"] .tool-label,
+.desk[data-shell="glass"] .tool-meta,
+.desk[data-shell="glass"] .tool-note,
+.desk[data-shell="glass"] .tool-badge,
+.desk[data-shell="glass"] .tool-error {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+.desk[data-shell="glass"] .win .wbody :is(.tool-input, select, textarea) {
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: var(--desk-caption-size);
+}
+.desk[data-shell="glass"] .tools-engine {
+  padding: 3px 8px;
+  border: var(--rune-hairline) solid rgba(15, 18, 26, 0.18);
+  border-radius: 7px;
+  background: rgba(15, 18, 26, 0.04);
+  color: #4a505d;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 11.5px;
+  letter-spacing: 0;
+}
+.desk[data-shell="glass"] .tools-engine-panel {
+  border: var(--rune-hairline) solid rgba(15, 18, 26, 0.14);
+  border-radius: 12px;
+  background: rgba(15, 18, 26, 0.03);
+  color: #30353f;
+}
+.desk[data-shell="glass"] .tools-engine-title {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* ---------- The two written shapes a game still draws ---------- */
+.desk[data-shell="glass"] .px-chip {
+  border: var(--rune-hairline) solid rgba(15, 18, 26, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: none;
+  color: #1d2129;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: var(--desk-caption-size);
+}
+.desk[data-shell="glass"] .px-chip:hover { background: #f1f3f7; }
+.desk[data-shell="glass"] .px-chip[aria-pressed="true"] { background: #0a63d6; color: #fff; }
+.desk[data-shell="glass"] .px-overlay h3,
+.desk[data-shell="glass"] .px-overlay .px-kicker {
+  font-family: var(--font-body), system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+.desk[data-shell="glass"] .px-overlay h3 { font-size: 15px; }
+.desk[data-shell="glass"] .px-label,
+.desk[data-shell="glass"] .px-kicker {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #6a7280;
+}
+.desk[data-shell="glass"] .px-help {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #62697a;
+}
+
+/* ---------- System Settings: the list is type and spacing, not chrome ---- */
+.desk[data-shell="glass"] .settings h2 {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: #4a505d;
+}
+.desk[data-shell="glass"] .settings-label b { font-size: 13.5px; font-weight: 600; }
+.desk[data-shell="glass"] .settings-label span { font-size: 12px; }
+/* A chosen option is a tinted row, not a black outline: the outline was the last
+   8-bit control left in the window, and it read as a selected menu item from
+   1998 next to a macOS list. */
+/* Scoped through `.win .wbody` on purpose: the glass `.btn` rule reaches the
+   same button with one more class, and a selected row that loses its background
+   to it is a row that looks unselected. */
+.desk[data-shell="glass"] .win .wbody .btn.settings-choice {
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 8px 12px;
+  border: var(--rune-hairline) solid rgba(15, 18, 26, 0.14);
+  border-radius: 10px;
+  background: #fff;
+  color: #1d2129;
+  font-size: 13px;
+  font-weight: 500;
+}
+.desk[data-shell="glass"] .win .wbody .btn.settings-choice[aria-pressed="true"] {
+  outline: 0;
+  border-color: rgba(10, 99, 214, 0.55);
+  background: rgba(10, 99, 214, 0.09);
+  color: #0a4fa0;
+  font-weight: 600;
+}
+.desk[data-shell="glass"] .win .wbody .btn.settings-choice[aria-pressed="true"] .settings-tag {
+  color: #0a4fa0;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  opacity: 0.8;
+}
+
+/* ---------- The notification bubble ----------
+   It arrives over the dock, so it is shaped like the dock and the windows: a
+   frosted card with one hairline. The XP-tail is gone — it pointed at a taskbar
+   this shell no longer has. */
+.desk[data-shell="glass"] .bubble {
+  right: 16px;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  width: 20rem;
+  padding: 14px 16px;
+  border: var(--rune-hairline) solid rgba(15, 18, 26, 0.14);
+  border-radius: 14px;
+  background: rgba(250, 250, 253, 0.94);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.45);
+}
+.desk[data-shell="glass"] .bubble::after { display: none; }
+.desk[data-shell="glass"] .bubble b {
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.desk[data-shell="glass"] .bubble p {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #5f6676;
+}

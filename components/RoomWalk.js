@@ -152,13 +152,13 @@ const PROPS = [
     "Scene four is labelled BRB but plays the ending. Nobody has noticed in two years.",
   ] },
   { id: "mic", x: 6.4, y: 2.1, label: "TOGGLE LIVE STREAM SCENE", action: "stream", art: icons.wave },
-  { id: "mug", x: 10.6, y: 2.4, label: "PONDER THE MUG", art: skull, speaker: "xx_skull_mug_xx", lines: [
+  { id: "mug", x: 9.6, y: 1.9, label: "PONDER THE MUG", art: skull, speaker: "xx_skull_mug_xx", lines: [
     "Forty-one polygons, and one of them is the handle.",
     "I have held every stream you ever clipped. Nobody clipped me.",
     "You keep filling me with coffee I cannot drink.",
     "Ponder somewhere else. I was mid-thought.",
   ] },
-  { id: "keyboard", x: 8.4, y: 2.6, label: "THE KEYBOARD", art: icons.sheet, speaker: "KEYBOARD.SYS", lines: [
+  { id: "keyboard", x: 8.4, y: 2.0, label: "THE KEYBOARD", art: icons.sheet, speaker: "KEYBOARD.SYS", lines: [
     "The load-bearing prop. Every argument this site makes walks across me.",
     "W, A, S, D. You knew that already. I am proud of you anyway.",
   ] },
@@ -336,7 +336,7 @@ export default function RoomWalk() {
   const noteTimer = useRef(null);
   const backRef = useRef(null);
   const world = useRef({
-    x: 8, y: 6.5, dir: -Math.PI / 2, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
+    x: 8, y: 4.4, dir: -Math.PI / 2, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
     touch: null, move: { x: 0, y: 0 }, look: { x: 0, y: 0, lastX: null }, sticks: { move: null, look: null },
     reduce: false, sound: false, psx: false, bobOn: true,
     up: 0, crouch: false, botT: 0, stream: false,
@@ -347,14 +347,14 @@ export default function RoomWalk() {
     // The open-world layer: a pause that stops the sim, a photo frame that
     // stops it without hiding the HUD, two protagonists, five tools, and the
     // numbers the pause menu reads back.
-    paused: false, photo: false, persona: 0, tool: 0, wheel: false,
+    paused: false, photo: false, persona: 0, tool: 0, wheel: false, footCam: 0,
     lights: true, tone: 0, drift: 0, driftBest: 0, topSpeed: 0, rampProp: RAMP_PROP,
     reflections: true, fog: true, bloom: true, rain: false, frameCap: 20,
     // The camera's field of view and the hour's look are settings, so the
     // render loop reads them off this ref rather than closing over React state.
     fov: 74, timeOfDay: "auto",
     sensitivity: 1, lookGain: 1, volume: 0.6, phase: "NIGHT", refresh: 60, deviceTier: "high",
-    personaAt: [{ x: 8, y: 6.5, dir: -Math.PI / 2 }, null],
+    personaAt: [{ x: 8, y: 4.4, dir: -Math.PI / 2 }, null],
     // Side activities, and the numbers they read.
     lastDrift: 0, airCount: 0, mission: createMissions(),
     // The living city: heat, the active contract, the garage, the frames taken
@@ -1100,12 +1100,16 @@ export default function RoomWalk() {
         return;
       }
       if (key === "v") {
-        // Camera cycle, and only in the car: there is nothing to change on foot.
+        // Camera cycle. In the car it is the three framings the cabinet offers;
+        // on foot it is first person, a shoulder camera and a wide one — which
+        // is also the switch that shows the body instead of clipping through it.
         if (world.current.car.active) {
           const next = ((state.car.camera || 0) + 1) % 3;
           state.car.camera = next;
-          play("click");
+        } else {
+          state.footCam = ((state.footCam || 0) + 1) % 3;
         }
+        play("click");
         return;
       }
       if (key === "c" || key === "control") {
