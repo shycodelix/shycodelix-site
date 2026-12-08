@@ -36,16 +36,25 @@ const CAPSULES = [
   },
 ];
 
-export default function AvanteCapsules() {
+/**
+ * @param {{ framed?: boolean }} [props] - Inside the desktop OS window the
+ *   shell draws its own frame, so the panel drops its page border and
+ *   max-width and fills the window body.
+ */
+export default function AvanteCapsules({ framed = false } = {}) {
   return (
     <section
       aria-label="Avante Esports colourway capsules"
       style={{
-        maxWidth: "44rem",
-        margin: "3rem auto 0",
-        border: "1px solid #26262b",
+        ...(framed
+          ? { padding: "0.4rem 0.6rem 0.8rem" }
+          : {
+              maxWidth: "44rem",
+              margin: "3rem auto 0",
+              border: "1px solid #26262b",
+              padding: "1.4rem 1.4rem 1.2rem",
+            }),
         backgroundColor: "#090a0f",
-        padding: "1.4rem 1.4rem 1.2rem",
       }}
     >
       <p style={{ margin: 0, color: "#f1ede3", fontSize: "0.95rem", fontWeight: 600 }}>
