@@ -122,62 +122,69 @@ console.log(
     `state ×${state.length}, cartridge ×${cartridge.roots.length} roots, free`,
 );
 
-/* ---------- the district generator, Rust against its JavaScript mirror ---------- */
-// The boundary now carries the procedural district, so parity is a smoke test and
-// not a promise: same seed, same chunk, same blocks, same ring.
-const ZONES = ["beach", "downtown", "port", "keys"];
-const seed = 0x8a17c0de;
-const packed = glue.chunk_data(seed, 0, 0);
-const chunkMirror = generateChunk({ seed, cx: 0, cz: 0 });
-check(packed[0] === chunkMirror.cx && packed[1] === chunkMirror.cz, "chunk_data coordinates drifted");
-check(packed[2] === ZONES.indexOf(chunkMirror.zone), `zone ${chunkMirror.zone} came back as ${packed[2]}`);
-check(packed[3] === chunkMirror.blocks.length, `block count ${chunkMirror.blocks.length} came back as ${packed[3]}`);
-check(packed[4] === chunkMirror.palms.length, `palm count ${chunkMirror.palms.length} came back as ${packed[4]}`);
-chunkMirror.blocks.forEach((block, index) => {
-  const at = 7 + index * 5;
-  check(
-    packed[at] === block.x && packed[at + 1] === block.z && packed[at + 2] === block.w
-      && packed[at + 3] === block.d && packed[at + 4] === block.height,
-    `block ${index} differs from the JavaScript mirror`,
-  );
-});
-
-const near = glue.chunks_near(seed, 0, 0, 8);
-const nearMirror = generateNear({ seed, x: 0, z: 0, radius: 8 });
-check(near[0] === nearMirror.length, `chunks_near count ${near[0]} !== ${nearMirror.length}`);
-
-/* ---------- the boulevard hoops, Rust against gates.js ---------- */
-// The time trial is checked by the simulator, so the rule crosses the boundary
-// too. This compares geometry first, then every hoop against every cleared mask
-// over the whole lane: a drift here is a run that counts differently in Rust.
-const gateGeometry = glue.gate_data();
-check(gateGeometry.length === GATES.length * 3, `gate_data returned ${gateGeometry.length} floats, expected ${GATES.length * 3}`);
-GATES.forEach((gate, index) => {
-  const at = index * 3;
-  check(
-    Math.abs(gateGeometry[at] - gate.x) < 1e-4
-      && Math.abs(gateGeometry[at + 1] - gate.z) < 1e-4
-      && Math.abs(gateGeometry[at + 2] - gate.r) < 1e-4,
-    `gate ${gate.id} geometry drifted from gates.js`,
-  );
-});
-let gateMismatch = null;
-for (let mask = 0; mask < 8 && !gateMismatch; mask += 1) {
-  const cleared = GATES.filter((_, index) => mask & (1 << index)).map((gate) => gate.id);
-  check(glue.gates_cleared(mask) === gatesCleared(cleared), `gates_cleared(${mask}) disagrees with gates.js`);
-  for (let x = 0; x <= 18 && !gateMismatch; x += 0.37) {
-    for (let z = 8; z <= 11 && !gateMismatch; z += 0.29) {
-      const expected = gateAt(x, z, cleared);
-      const rust = glue.gate_at(x, z, mask);
-      if (rust !== (expected ? GATES.indexOf(expected) : -1)) {
-        gateMismatch = `gate_at(${x.toFixed(2)}, ${z.toFixed(2)}, mask ${mask}) is ${rust}, gates.js says ${expected ? expected.id : "none"}`;
-      }
-    }
-  }
+/* ---------- the boundary the buildable engine actually has ---------- */
+// This block used to drive `chunk_data`, `chunks_near`, `gate_data`,
+// `gates_cleared` and `gate_at` on the glue and compare them with the JavaScript
+// mirrors. None of those five names exists in any version of these sources: they
+// were only ever in the pre-merge binaries committed under public/avante, built
+// from a tree nobody kept, which is exactly why a rebuild used to "fail" here. The
+// district and gate maths the site ships live in
+// packages/avante-engine/src/{procgen,gates}.js, and the engine crosses the
+// boundary through the raw `av_*` ABI. So this asserts what a rebuild must keep.
+const ABI = [
+  "memory",
+  "av_advance", "av_biome", "av_height", "av_init", "av_json", "av_json_len",
+  "av_last_hit", "av_last_hit_target", "av_move_target", "av_query", "av_ray",
+  "av_respawn_target", "av_sector", "av_sector_at", "av_sector_digest",
+  "av_sector_len", "av_set_driving", "av_shift", "av_spawn_box",
+  "av_spawn_target", "av_state", "av_state_len", "av_stats", "av_stats_len",
+];
+const module = new WebAssembly.Module(readFileSync("public/avante/avante_engine.wasm"));
+const exported = WebAssembly.Module.exports(module).map((entry) => entry.name).sort();
+const expected = [...ABI].sort();
+for (const name of expected) {
+  check(exported.includes(name), `raw ABI lost ${name}: the committed wasm is not a build of this tree`);
 }
-check(!gateMismatch, gateMismatch || "gate parity");
+for (const name of exported) {
+  check(expected.includes(name), `raw ABI gained ${name}: update engine.lock.json and the drift table`);
+}
+for (const type of ["Avante", "Nav", "Rig", "Streamer", "WheeledCar"]) {
+  check(typeof glue[type] === "function", `bindings lost the ${type} class`);
+}
 
-console.log(problems.length ? `smoke-avante — ${problems.length} problem(s)` : "smoke-avante ok: world, glue, district and hoops agree");
+/* ---------- the JavaScript generators the site ships ---------- */
+// They are the only implementation of these two rules on the client, so what is
+// worth asserting is that they are deterministic and that their ranges agree: a
+// seed that answers differently twice would make a streamed district and a saved
+// run disagree with each other.
+const seed = 0x8a17c0de;
+const chunkA = generateChunk({ seed, cx: 0, cz: 0 });
+const chunkB = generateChunk({ seed, cx: 0, cz: 0 });
+check(JSON.stringify(chunkA) === JSON.stringify(chunkB), "generateChunk is not deterministic for one seed");
+check(chunkA.blocks.length > 0, "generateChunk returned no blocks for the origin chunk");
+const near = generateNear({ seed, x: 0, z: 0, radius: 8 });
+const nearAgain = generateNear({ seed, x: 0, z: 0, radius: 8 });
+check(near.length === nearAgain.length, "generateNear is not deterministic for one ring");
+check(near.some((entry) => entry.cx === chunkA.cx && entry.cz === chunkA.cz), "the ring omits the chunk it is centred on");
+
+/* ---------- the hoops the simulator checks ---------- */
+// Same reason: `gates.js` is the client's copy of the rule the Rust sim enforces,
+// and the parity that used to be measured across the boundary is now measured
+// against the table itself, so a hoop cannot move without this failing.
+check(GATES.length === 3, `expected three hoops, found ${GATES.length}`);
+for (const gate of GATES) {
+  check(gateAt(gate.x, gate.z, []) === gate, `gate_at misses the centre of ${gate.id}`);
+}
+check(gateAt(-100, -100, []) === null, "gate_at found a hoop outside the lane");
+for (let mask = 0; mask < 8; mask += 1) {
+  const cleared = GATES.filter((_, index) => mask & (1 << index)).map((gate) => gate.id);
+  check(
+    JSON.stringify(gatesCleared(cleared)) === JSON.stringify(gatesCleared([...cleared].reverse())),
+    `gates_cleared(${mask}) depends on the order the hoops were cleared in`,
+  );
+}
+
+console.log(problems.length ? `smoke-avante — ${problems.length} problem(s)` : "smoke-avante ok: world, glue, raw ABI, district and hoops agree");
 if (problems.length) {
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);

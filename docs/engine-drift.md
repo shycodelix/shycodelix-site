@@ -33,6 +33,29 @@ The ABI grew from 20 exports to **25**, all upstream additions:
 `av_sector_len`, `av_stats`, `av_stats_len` (plus the existing `av_*` surface).
 Nothing the site called was removed.
 
+## Exports the old binaries had and the sources never did
+
+Rebuilding exposed a second kind of drift: `public/avante/pkg` was not a build of
+`crates/avante-engine/src` either. `scripts/smoke-avante.mjs` drove five names on the
+glue — `chunk_data`, `chunks_near`, `gate_data`, `gates_cleared`, `gate_at` — and
+none of them exists in any revision of the sources (`git show a475a2c:crates/avante-engine/src`
+has no match). They only ever existed in the committed binaries, built from a tree
+that was not kept, which is exactly why "rebuild and compare" never worked.
+
+Those five names are gone from the smoke test. What replaces them is a check a
+rebuild can satisfy:
+
+| assertion | what it catches |
+|---|---|
+| the raw module exports exactly the 24 `av_*` names plus `memory` | a dropped or added ABI export, in either direction |
+| the bindings still expose `Avante`, `Nav`, `Rig`, `Streamer`, `WheeledCar`, `ground_query` | a glue/bindings mismatch, the failure that shows as a blank canvas |
+| `generateChunk` / `generateNear` are deterministic for one seed and the ring contains its centre | the client-side district generator the site actually ships |
+| the three hoops answer `gateAt` at their own centres and `gatesCleared` is order-independent | the client's copy of the time-trial rule |
+
+The district and gate maths the site ships never lived in the engine boundary: they
+are `packages/avante-engine/src/procgen.js` and `gates.js`. The Rust `gates` module is
+used by the simulator's own stepping, which is why it stays in the crate.
+
 ## Reproducible build
 
 ```
