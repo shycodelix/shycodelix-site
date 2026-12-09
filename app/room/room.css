@@ -364,3 +364,39 @@
     transition: none;
   }
 }
+
+/* Five ways out of the room, in the pause menu: a list for a pointer that
+   cannot aim at a prop, so every destination is reachable without the crosshair. */
+.croom-go {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 0.4rem;
+  margin: 0.7rem 0 0.2rem;
+}
+.croom-go-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-align: left;
+}
+.croom-go-item b {
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 6px;
+  background: rgba(255, 207, 110, 0.16);
+  color: #ffcf6e;
+  font-size: 0.72rem;
+}
+.croom-go-item:hover { background: rgba(255, 255, 255, 0.12); }
+.croom-go-item:focus-visible { outline: 2px solid #ffcf6e; outline-offset: 2px; }

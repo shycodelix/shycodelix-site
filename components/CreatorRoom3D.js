@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DESTINATIONS, CREDITS, ROOM } from "./creator-room/layout";
+import { destinationList } from "./creator-room/destinations";
 import { createRoomAudio } from "./creator-room/audio";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -178,6 +179,16 @@ export default function CreatorRoom3D() {
             </span>
           </div>
           <p className="croom-hint">WASD to walk · drag to look · E to open · M for sound</p>
+          {/* Five ways out, without aiming: the same five the props open. */}
+          <div className="croom-go" role="group" aria-label="Go to a destination">
+            {destinationList().map((destination) => (
+              <button key={destination.id} type="button" className="croom-go-item" onClick={() => router.push(destination.href)}>
+                <b>{destination.number}</b>
+                <span>{destination.label}</span>
+              </button>
+            ))}
+          </div>
+          <p className="croom-hint">Or press 1 to 5 anywhere in the room</p>
           <button type="button" className="croom-close" onClick={() => setPaused(false)}>
             Back to the room
           </button>

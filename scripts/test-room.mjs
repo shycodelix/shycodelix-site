@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { destinationForKey, destinationForProp, destinationList, hrefPath } from "../components/creator-room/destinations.js";
 import { box, createBody, createRoom, stepRoom, stepBody, stepSlide, stepSwing, stepLift, groundAt, eyePoint, PLAYER, ROOM_STEP } from "../packages/avante-engine/src/room.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -147,4 +148,55 @@ test("a player in a corner cannot walk through it or out of the room", () => {
   assert.ok(room.player.x <= layout.ROOM.width / 2 - PLAYER.radius + 1e-6, `x ${room.player.x}`);
   assert.ok(room.player.z <= layout.ROOM.depth / 2 - PLAYER.radius + 1e-6, `z ${room.player.z}`);
   assert.ok(room.player.x > 0 && room.player.z > 0, "it stayed in the corner it started in");
+});
+
+/* ---------- the five props, proven to open ----------
+   A prop you cannot open is a picture of a prop. These tests do not need a
+   pointer: they ask the same module the scene and the HUD ask, for all five. */
+
+test("each of the five props opens its own destination", () => {
+  for (const destination of layout.DESTINATIONS) {
+    const found = destinationForProp(destination.prop);
+    assert.ok(found, `${destination.prop} opens nothing`);
+    assert.equal(found.id, destination.id);
+    assert.equal(found.href, destination.href);
+  }
+});
+
+test("the number keys 1 to 5 open the five destinations, in order", () => {
+  const keys = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"];
+  keys.forEach((code, index) => {
+    const found = destinationForKey(code);
+    assert.ok(found, `${code} opens nothing`);
+    assert.equal(found.id, layout.DESTINATIONS[index].id);
+  });
+  assert.equal(destinationForKey("Digit6"), null);
+  assert.equal(destinationForKey("KeyE"), null);
+});
+
+test("the pause list and the props name the same five destinations", () => {
+  const list = destinationList();
+  assert.equal(list.length, 5);
+  assert.deepEqual(list.map((d) => d.prop), layout.INTERACTIVES.map((i) => i.id));
+  assert.deepEqual(list.map((d) => d.number), [1, 2, 3, 4, 5]);
+});
+
+test("every destination points at a page the export actually built", () => {
+  // /work, /, /os?mode=world, /links, /os/desktop/?win=games -> a file in out/.
+  const candidates = (href) => {
+    const path = hrefPath(href).replace(/^\//, "").replace(/\/$/, "");
+    if (!path) return [join(ROOT, "out/index.html")];
+    return [join(ROOT, "out", path, "index.html"), join(ROOT, "out", `${path}.html`)];
+  };
+  for (const destination of layout.DESTINATIONS) {
+    const files = candidates(destination.href);
+    assert.ok(files.some((file) => existsSync(file)), `${destination.href} has no page in out/ — looked for ${files.join(", ")}`);
+  }
+});
+
+test("the monitor's screen faces the room, not the wall", () => {
+  const scene = readFileSync(join(ROOT, "components/creator-room/scene.js"), "utf8");
+  assert.match(scene, /screenMesh\.position\.set\(monitorX, monitorY, monitorZ - 0\.012\)/, "the screen plane must sit in front of the bezel");
+  assert.match(scene, /screenMesh\.rotation\.y = Math\.PI/, "the screen plane must turn to face -Z, into the room");
+  assert.ok(!/monitorZ \+ 0\.012/.test(scene), "the screen plane is still behind its own bezel");
 });
