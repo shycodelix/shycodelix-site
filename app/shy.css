@@ -248,7 +248,7 @@ body {
   /* The tile is `--paper-raised`, the dark token on every surface, so the
      note's soft ink is scoped here rather than inherited from the page theme:
      on light, the page's soft ink is dark grey on a near-black tile. */
-  --rd-ink-soft: var(--n-200);
+  --rd-ink-soft: color-mix(in oklab, var(--n-50) 84%, var(--paper));
   background: var(--paper-raised);
   padding: var(--space-5) var(--space-4);
   display: grid;
