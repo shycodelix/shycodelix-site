@@ -128,7 +128,10 @@ try {
   // Spotlight answers its own app's name with that app: the search is the
   // desk's keyboard way in, and the result row opens the window.
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Control+k");
+  // Ctrl+Shift+K, not Ctrl+K: Chromium owns plain Ctrl+K for its address bar,
+  // so that keydown never reaches the page on Windows/Linux (Cmd+K passes
+  // through on macOS). SHORTCUTS.spotlight accepts the delivered chord too.
+  await page.keyboard.press("Control+Shift+k");
   await page.locator(".spot-field").waitFor({ timeout: 5000 });
   await page.locator(".spot-field").fill("Terminal");
   await page.locator(".spot-row").first().waitFor({ timeout: 5000 });
