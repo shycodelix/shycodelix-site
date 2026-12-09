@@ -6,31 +6,32 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-- **The desk's browser checks still assert a desk that no longer renders — this
-  is the red set, and an earlier entry below claimed it was fixed.** CI on
-  `a373b84` fails Motion contract ("the desktop renders with the boot skipped",
-  "leaves the boot screen and its taskbar is there (none)"), Workbench, the desk
-  contrast sweep and the a11y audit. The page is not broken: `/os/desktop` serves
-  `components/desktop/DesktopShell.js` — a macOS-shaped desk with `.mb`,
-  `.desk-win`, `.desk-dock`, `?app=` deep links and no boot phase — while
-  `components/Desktop.js` (`.boot`, `.boot-skip`, `.startbtn`, `[data-pixel]`,
-  `.px-boss`, `.win[data-win=…]`) is imported by nothing. The four scripts are
-  210 / 932 / 579 / 404 lines and every one of them still waits on the retired
-  DOM, so they fail with "no page error" rather than a real fault. Re-pointing
-  them is the next pass's first job; nothing else in this file can be trusted
-  until the browser jobs have a subject again.
-- **The re-shelled desk's top bar does not paint its labels.** Read in a browser
-  at 393×852 on the preview: `.mb` is present, hit-testable and its menu opens
-  (`Settings… ⌘,`, `Hide all windows ⌥⌘H`), but the bar's own text renders as a
-  near-black band in both captures — the clock and the five triggers are
-  invisible. `app/desktop.css` owns it; a contrast/text-paint pass on `.mb` is
-  the fix, and the desk contrast sweep currently cannot report it because it
-  measures nothing.
+- **The browser jobs were reconciled with the re-shelled desk — read, not yet
+  re-run.** An earlier entry here said they still asserted the retired
+  `components/Desktop.js` DOM; that was true of `a373b84` and is not true of the
+  tree any more. `0f3eabf` ("reconcile the browser jobs with the re-shelled
+  desk") re-wrote all four, and the sizes say so: `scripts/motion-contract.mjs`
+  is 149 lines against 210, `scripts/workbench-browser.mjs` 277 against 932,
+  `scripts/a11y-audit.mjs` 320 against 404, and `scripts/contrast-audit.mjs`
+  carries the desk's own root (`lib/desktop/contrast.js`). What is *not* proven
+  is a green run: CI on `0f3eabf` reported nothing at all, and the head after it
+  (`7aabf06`) is a docs commit whose only check was Vercel, rate-limited. The
+  next pass's first job is to read those four jobs on a code commit; until then
+  "the desk's checks pass" is a claim about the source, not a result.
+- **The re-shelled desk's top bar did not paint its labels.** Read in a browser
+  at 393×852 on an earlier preview: `.mb` was present, hit-testable and its menu
+  opened (`Settings… ⌘,`, `Hide all windows ⌥⌘H`), but the bar's own text
+  rendered as a near-black band in both captures — the clock and the five
+  triggers invisible. `app/desktop.css` owns it and has since grown by ~70 lines;
+  whether that paint is fixed belongs to the first browser run above.
 
-1. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
-   verified here; until it does, `engine.lock.json` and both consumers
-   stay where they are. Verified green at `c8877c1` (engine, windows, shallow,
-   the family check and the consumer jobs); what still holds the pins is the
+1. **Consumer pins off `fb41fc8`.** The engine moved again while this pass was
+   reading: `../avante/avante-engine` was fifteen commits behind and is now
+   fast-forwarded to `6bc107e` (anim, body, colliders, driving, nav, stream,
+   world, `sim.js`, and a 178 KB wasm against the pinned 111 KB). The site's
+   `engine.lock.json` and both consumers are still at `fb41fc8` on purpose: a
+   bump needs the vendored copy re-synced at a revision whose checks have been
+   read here, and `6bc107e`'s have not. What still holds them otherwise is the
    fork's own source set, which the scheduled build moves when it takes a green
    head.
 2. **Room props with weight.** The room's props are drawn at fixed map
