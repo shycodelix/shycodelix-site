@@ -1,8 +1,9 @@
 # Avante Engine SDK
 
 The browser half of Avante Engine. The other half is Rust in
-[`crates/avante-engine`](../../crates/avante-engine), compiled to a raw-ABI
-WebAssembly module and committed as `public/avante/avante_engine.wasm`.
+`shycodelix/avante`, at the commit `engine.lock.json` pins; `scripts/fetch-engine.sh`
+checks that commit out and the build compiles it to a raw-ABI WebAssembly module,
+committed as `public/avante/avante_engine.wasm`.
 
 This package exists so that the engine can be lifted into a standalone
 repository without untangling it from the site. It knows nothing about the
@@ -58,7 +59,8 @@ so glue/module drift fails a check instead of a canvas.
 ## The contract that must not drift
 
 `STATE` in `src/engine.js` is the layout of the float block `av_state` returns,
-and the export list in `crates/avante-engine/src/abi.rs` is the call surface.
+and the export list in the engine's `crates/avante-engine/src/abi.rs` is the call
+surface.
 Both sides must change together. `npm run check:avante` at the site root guards
 the committed module: wasm magic, the export set, the stamp digest and the size
 budget.
@@ -73,8 +75,9 @@ Memory rules, briefly:
 
 ## Extraction checklist (to a standalone proprietary repo)
 
-1. Copy `crates/avante-engine/` and this package (`packages/avante-engine/`).
-   `EXTRACTION.md` is the full list, and `scripts/export.mjs` performs it.
+1. Copy `engine.lock.json`, `scripts/fetch-engine.sh` and this package
+   (`packages/avante-engine/`). `EXTRACTION.md` is the full list, and
+   `scripts/export.mjs` performs it.
 2. Move the built modules to whatever the new host serves, and change three
    constants in `src/engine.js`: `WASM_URL`, `GLUE_URL` and `GLUE_WASM`.
    Nothing else in the SDK knows a URL.

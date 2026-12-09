@@ -18,7 +18,7 @@ unchanged in the copy.
 | `packages/avante-engine/src/media-compute.js` | The vendored SDK media half (scoring, captions, framing). Pinned by `VENDOR.md` and checked by `scripts/test-avante-vendor.mjs`. |
 | `packages/avante-engine/VENDOR.md` | The commit and digests the vendored copy must match. |
 | `packages/avante-engine/scripts/vendor-media.mjs` | Refreshes the vendored copy from a commit, refusing a digest that moved without `--accept`. |
-| `crates/avante-engine/` | The Rust core: ECS, physics, vehicle, the raw ABI, the wasm-bindgen bindings behind the `bindings` feature. |
+| `engine.lock.json` | The pin: the `shycodelix/avante` commit the Rust core is built from. `scripts/fetch-engine.sh` turns it into a checkout; the crate is not copied. |
 | `public/avante/avante_engine.wasm` | The built raw artifact, import-free by contract. |
 | `public/avante/build.json` | The stamp: byte count, digest, ABI exports, source hash. |
 | `public/avante/pkg/` | The wasm-bindgen artifact and glue (`avante_engine_bg.wasm`, `avante_engine.js`). |
