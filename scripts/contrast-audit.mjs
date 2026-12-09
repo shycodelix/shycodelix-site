@@ -441,7 +441,11 @@ for (const theme of SURFACES) {
     const box = await el.boundingBox().catch(() => null);
     if (!box) continue;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2).catch(() => {});
-    await page.waitForTimeout(120);
+    // Let the hover (and any magnetic/press transition it starts) settle: at
+    // 120 ms the hero buttons were measured at opacity 0.12, mid-entrance,
+    // which blended their ink into their ground and reported ~1.1:1 for a
+    // pair that reads at 15:1 at rest.
+    await page.waitForTimeout(600);
     const h = await el.evaluate((node, rootSelector) => {
       const cs = getComputedStyle(node);
       // The same installed parser as the collector: one readback, three callers.
@@ -480,6 +484,10 @@ for (const theme of SURFACES) {
       };
     }, ROOT).catch(() => null);
     if (!h) continue;
+    // Still mid-transition after the settle: the resting sweep excludes these
+    // as animated, and the hover probe holds them to the same standard rather
+    // than measuring a fade as a colour.
+    if (h.opacity < 0.9) continue;
     const key = h.sel + h.text;
     if (seen.has(key)) continue;
     seen.add(key);

@@ -89,7 +89,7 @@ body {
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--ink-dim);
+  color: var(--rd-ink-soft, var(--ink-dim));
 }
 
 .page.rd .rd-status i {
@@ -197,14 +197,14 @@ body {
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--rd-ink-soft, var(--ink-faint));
   margin: 0;
 }
 
 .rd-proof-lede {
   grid-column: 1;
   max-width: var(--measure-narrow);
-  color: var(--ink-dim);
+  color: var(--rd-ink-soft, var(--ink-dim));
   font-size: var(--text-base);
   margin: var(--space-2) 0 0;
 }
@@ -214,7 +214,7 @@ body {
   grid-column: 2;
   align-self: start;
   background: transparent;
-  color: var(--ink-dim);
+  color: var(--rd-ink-soft, var(--ink-dim));
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   padding: 6px 12px;
@@ -227,7 +227,7 @@ body {
 }
 
 .rd-proof-pause:hover {
-  color: var(--ink);
+  color: var(--rd-text, var(--ink));
   border-color: var(--line-strong);
 }
 
@@ -245,6 +245,10 @@ body {
 }
 
 .rd-proof-stat {
+  /* The tile is `--paper-raised`, the dark token on every surface, so the
+     note's soft ink is scoped here rather than inherited from the page theme:
+     on light, the page's soft ink is dark grey on a near-black tile. */
+  --rd-ink-soft: #d3cfc4;
   background: var(--paper-raised);
   padding: var(--space-5) var(--space-4);
   display: grid;

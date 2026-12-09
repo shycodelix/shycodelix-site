@@ -723,3 +723,12 @@ that proves it. Nothing here adds a runtime npm dependency.
   white in light — a hover nobody can read is not a hover state. The rebuild
   commit `df5bd57` landed on top of the previous pass, so the artifact digest
   is current again; Vercel rate-limited that deploy (24 h), host unaffected.
+
+- **The contrast sweep is down to three classes, all named.** Status/proof
+  copy read `--ink-dim` (a dark-surface mix, ~150 grey on white in light) —
+  now `--rd-ink-soft`; proof tiles scope their own soft ink because
+  `--paper-raised` is the dark token on every surface, so the page's light
+  soft ink was dark grey on a near-black tile; and the audit's hover probe now
+  settles 600 ms and skips still-transitioning elements (`op=0.12` entrance
+  frames were being measured as colours). The walked-room prompt search runs
+  14 passes after losing the desk at 8 on a cold runner.

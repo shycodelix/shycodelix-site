@@ -67,7 +67,7 @@ async function walkToPrompt(label) {
     // and two degrees of start heading decide whether the spiral crosses the
     // monitor's reach. Eight passes now, swinging both ways the way a person
     // looks around, with the wider per-pass wait a loaded runner needs.
-    for (let pass = 0; pass < 8; pass += 1) {
+    for (let pass = 0; pass < 14; pass += 1) {
       if (await seen(5000)) return;
       await page.keyboard.up("w");
       await holdKey(pass % 2 ? "ArrowRight" : "ArrowLeft", 300);
