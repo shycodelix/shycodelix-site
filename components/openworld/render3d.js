@@ -23,6 +23,7 @@ import { createDataModel } from "../../packages/avante-engine/src/datamodel.js";
 import { generateAround, worldSeed } from "../../packages/avante-engine/src/procgen.js";
 import { parseStreamRadius, ringFor, shouldStream } from "./stream";
 import { GATES } from "../../packages/avante-engine/src/gates.js";
+import { PRIMITIVES } from "../../packages/avante-engine/src/design/tokens.js";
 
 const CELL = 1;
 const WALL_HEIGHT = 2.6;
@@ -144,15 +145,16 @@ function glowTexture(THREE) {
   return texture;
 }
 
-/** White in the middle, dim at the corners: multiplied over the frame, it is a
- *  vignette without a post-process pass. */
+/** Bright in the middle, dim at the corners: multiplied over the frame, it is a
+ *  vignette without a post-process pass. The centre is the token layer's warm
+ *  paper white, not pure white, so the frame keeps the room's warmth. */
 function vignetteTexture(THREE) {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 128;
   const ctx = canvas.getContext("2d");
   const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 92);
-  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0, PRIMITIVES.neutral[50]);
   gradient.addColorStop(0.62, "#efeff3");
   gradient.addColorStop(1, "#7a7d88");
   ctx.fillStyle = gradient;
