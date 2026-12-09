@@ -87,9 +87,11 @@ for (const file of TOUCHED) {
   }
 }
 
-/* Every custom property a design-pass rule reads has to exist somewhere. */
+/* Every custom property a design-pass rule reads has to exist somewhere. The
+   reader sheets declare the `--rd-*` surface tokens `.page.rd` rules read, so
+   they are part of "somewhere" alongside the token files proper. */
 const declared = new Set();
-for (const file of [TOKENS, "app/globals.css", "app/rune-tokens.css"]) {
+for (const file of [TOKENS, "app/globals.css", "app/rune-tokens.css", "app/ReaderTokens.css", "app/ReaderReference.css", "app/v2-reader.css"]) {
   if (!existsSync(resolve(ROOT, file))) continue;
   for (const m of read(file).matchAll(/(--[a-z0-9-]+)\s*:/gi)) declared.add(m[1]);
 }
