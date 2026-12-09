@@ -147,3 +147,4 @@ crates/**/pkg/
 /freebuff-sites-build/
 /.open-next/
 /.wrangler/
+.cache/world-assets
