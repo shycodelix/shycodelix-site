@@ -148,3 +148,6 @@ crates/**/pkg/
 /.open-next/
 /.wrangler/
 .cache/world-assets
+
+# The agent skills are shared, not local config: the mirror is committed.
+!.claude/skills/
