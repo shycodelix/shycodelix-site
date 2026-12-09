@@ -1,8 +1,8 @@
 {
   "bytes": 88907,
   "budgetKb": 96,
-  "sha256": "db48c0aba6b0a96b337ab52f559bdc773b6c7daf5aca16a013855bee1e5c6e44",
-  "sources": "09d41506162efc3f",
+  "sha256": "311aefd51452f5fe16e215327778d57cb0a80078f7871048200778a95b43a290",
+  "sources": "762ad542e3490f2a",
   "origin": "site-fork",
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
@@ -12,7 +12,7 @@
     "repository": "shycodelix/avante",
     "revision": "7ff7edf8c1be04c9c97b098b6877bbaaacba0641"
   },
-  "files": 20,
+  "files": 21,
   "exports": [
     "av_advance",
     "av_biome",
@@ -42,7 +42,7 @@
   ],
   "bindings": {
     "bytes": 181742,
-    "sha256": "f04ff35d4d47d6ca4f1f37dda25b0cacd163766813a5bdecf2a86e3111c3e12b",
+    "sha256": "41b113a70dddec8d82c715b8f3f6fae6f1aa1dde09324c893a166aba09796276",
     "glueBytes": 23293,
     "imports": [
       "__wbg___wbindgen_throw_4c88d8bf264fd984",
