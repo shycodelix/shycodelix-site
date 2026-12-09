@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
 import Achievements from "../Achievements";
+import AimTrainer from "../AimTrainer";
 import Minesweeper from "../Minesweeper";
 import { HOME, TRASH, basename, list, move, readFile, remove, resolvePath, usage, walk } from "../../lib/desktop/vfs.js";
 import { contrastRatio, composite, parseColor } from "../../lib/desktop/contrast.js";
@@ -399,101 +400,13 @@ export function TrashApp({ ctx }) {
   );
 }
 
-/* ---------- Aim trainer (carried forward from the room desktop) ---------- */
-const COLS = 4;
-const ROWS = 3;
-const ROUND = 30;
-
-export function Aim() {
-  const [running, setRunning] = useState(false);
-  const [left, setLeft] = useState(ROUND);
-  const [target, setTarget] = useState(0);
-  const [hits, setHits] = useState(0);
-  const [misses, setMisses] = useState(0);
-  const [best, setBest] = useState(0);
-  const arena = useRef(null);
-
-  useEffect(() => {
-    try {
-      setBest(Number(localStorage.getItem("aim-best") || 0));
-    } catch {
-      /* no storage */
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!running) return undefined;
-    if (left <= 0) {
-      setRunning(false);
-      const score = Math.max(0, hits * 10 - misses * 4);
-      if (score > best) {
-        setBest(score);
-        try {
-          localStorage.setItem("aim-best", String(score));
-        } catch {
-          /* no storage */
-        }
-      }
-      return undefined;
-    }
-    const timer = setTimeout(() => setLeft((value) => value - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [running, left, hits, misses, best]);
-
-  const start = async () => {
-    setRunning(true);
-    setLeft(ROUND);
-    setHits(0);
-    setMisses(0);
-    setTarget(Math.floor(Math.random() * COLS * ROWS));
-    try {
-      await arena.current?.requestPointerLock?.();
-    } catch {
-      /* pointer lock is a nicety, not the game */
-    }
-  };
-
-  const hit = (index) => {
-    if (!running) return;
-    if (index === target) {
-      setHits((value) => value + 1);
-      let next = Math.floor(Math.random() * COLS * ROWS);
-      if (next === index) next = (next + 1) % (COLS * ROWS);
-      setTarget(next);
-    } else {
-      setMisses((value) => value + 1);
-    }
-  };
-
-  const accuracy = hits + misses ? Math.round((hits / (hits + misses)) * 100) : 0;
-
+/* ---------- Aim trainer: the old component, mounted ---------- */
+export function Aim({ ctx }) {
+  const { notify } = ctx || {};
+  const say = useCallback((text) => notify?.("Aim Trainer", String(text)), [notify]);
   return (
     <div className="app-shell aim-app">
-      <div className="aim-head">
-        <span>{left}s</span>
-        <span>{hits} hits</span>
-        <span>{misses} misses</span>
-        <span>{accuracy}%</span>
-        <span>best {best}</span>
-      </div>
-      <div className="aim-grid" ref={arena} onContextMenu={(event) => event.preventDefault()}>
-        {Array.from({ length: COLS * ROWS }, (_, index) => (
-          <button
-            key={index}
-            type="button"
-            className="aim-cell"
-            data-lit={running && index === target}
-            aria-label={`Target cell ${index + 1}`}
-            onClick={() => hit(index)}
-          />
-        ))}
-      </div>
-      {!running && (
-        <button type="button" className="shy-btn" onClick={start}>
-          {left < ROUND ? "Go again" : "Start 30 s"}
-        </button>
-      )}
-      <p className="app-muted">Click the lit cell. Pointer lock is requested on start; Escape leaves it. The best score is kept in this browser.</p>
+      <AimTrainer say={say} />
     </div>
   );
 }

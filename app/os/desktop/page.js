@@ -1,4 +1,8 @@
 import DesktopShell from "../../../components/desktop/DesktopShell";
+// The ported room-desktop windows (aim trainer, achievements, minesweeper) keep
+// their own sheet; it is loaded before the desk's so the desk still wins.
+import "../../creator-room.css";
+import "../../pixel-os.css";
 import "../../desktop.css";
 
 const description =
