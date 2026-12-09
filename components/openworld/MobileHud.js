@@ -130,6 +130,10 @@ function Stick({ world, kind, label, variant }) {
       <span className={styles.stickGlyph} aria-hidden="true">
         {kind === "move" ? "MOVE" : "LOOK"}
       </span>
+      {/* The accessible name must contain the visible glyph word: axe's
+          `label-content-name-mismatch` fires when a voice-control user says
+          "MOVE" and the name the button answers to does not carry it. */}
+      <span className={styles.srOnly}>{kind === "move" ? " Move" : " Look"}</span>
     </button>
   );
 }
@@ -390,7 +394,7 @@ export default function MobileHud({
 
       <LookPad world={world} />
 
-      <Stick world={world} kind="move" variant="move" label="Movement stick. Push past the ring to run. Keyboard WASD still works." />
+      <Stick world={world} kind="move" variant="move" label="MOVE stick — push past the ring to run. Keyboard WASD still works." />
 
       {/* the thumb cluster: four targets, then a wheel for the rest */}
       <div className={styles.actions} data-actions="true">
@@ -431,7 +435,7 @@ export default function MobileHud({
         <button
           type="button"
           className={`${styles.action} ${styles.actionCar}`}
-          aria-label={inCar ? "Exit the vehicle" : "Enter the vehicle"}
+          aria-label={inCar ? "Exit the car" : "Enter the car"}
           data-pressed={inCar ? "true" : "false"}
           onClick={() => onCar?.()}
         >

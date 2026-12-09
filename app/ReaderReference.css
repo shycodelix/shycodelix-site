@@ -523,6 +523,12 @@
   background: rgba(10, 8, 16, 0.86);
   padding: 0.25em 0.7em;
   opacity: 1;
+  /* The figcaption's halo is for text over a photograph. These two lines sit on
+     a plate instead, and a light halo behind white ink is a bright fringe at
+     every glyph edge — the caption sweep sampled it at 1.12:1 on "2022", which
+     is the fringe, not the plate. The plate is the surface; the halo goes. */
+  text-shadow: none;
+  -webkit-text-stroke: 0;
 }
 .page.rd .rd-ticker {
   background: #000;

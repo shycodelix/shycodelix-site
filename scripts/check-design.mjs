@@ -87,9 +87,13 @@ for (const file of TOUCHED) {
   }
 }
 
-/* Every custom property a design-pass rule reads has to exist somewhere. */
+/* Every custom property a design-pass rule reads has to exist somewhere. The
+   reader's `--rd-*` tokens live in the reader sheets, not the global three —
+   listing only those three called every reader token undefined the first time
+   `shy.css` read one, which is how the headings ended up on the global
+   dark-surface tokens in the first place. */
 const declared = new Set();
-for (const file of [TOKENS, "app/globals.css", "app/rune-tokens.css"]) {
+for (const file of [TOKENS, "app/globals.css", "app/rune-tokens.css", "app/v2-reader.css", "app/ReaderTokens.css", "app/ReaderReference.css"]) {
   if (!existsSync(resolve(ROOT, file))) continue;
   for (const m of read(file).matchAll(/(--[a-z0-9-]+)\s*:/gi)) declared.add(m[1]);
 }

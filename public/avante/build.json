@@ -1,8 +1,8 @@
 {
   "bytes": 88907,
   "budgetKb": 96,
-  "sha256": "db48c0aba6b0a96b337ab52f559bdc773b6c7daf5aca16a013855bee1e5c6e44",
-  "sources": "09d41506162efc3f",
+  "sha256": "311aefd51452f5fe16e215327778d57cb0a80078f7871048200778a95b43a290",
+  "sources": "763d6259c368d4d2",
   "origin": "site-fork",
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
@@ -12,7 +12,7 @@
     "repository": "shycodelix/avante",
     "revision": "7ff7edf8c1be04c9c97b098b6877bbaaacba0641"
   },
-  "files": 20,
+  "files": 21,
   "exports": [
     "av_advance",
     "av_biome",
@@ -41,9 +41,9 @@
     "memory"
   ],
   "bindings": {
-    "bytes": 181742,
-    "sha256": "f04ff35d4d47d6ca4f1f37dda25b0cacd163766813a5bdecf2a86e3111c3e12b",
-    "glueBytes": 23293,
+    "bytes": 189632,
+    "sha256": "d0d20a4c991826b8bfb568b11eb13d56dc69f7ac87e611284123d648e99a8da6",
+    "glueBytes": 27573,
     "imports": [
       "__wbg___wbindgen_throw_4c88d8bf264fd984",
       "__wbindgen_init_externref_table"
@@ -59,6 +59,7 @@
       "__wbindgen_externrefs",
       "__wbindgen_free",
       "__wbindgen_malloc",
+      "__wbindgen_realloc",
       "__wbindgen_start",
       "av_advance",
       "av_biome",
@@ -102,7 +103,9 @@
       "avante_state",
       "avante_stats",
       "avante_ticks",
+      "device_profile",
       "ground_query",
+      "look_gain_for",
       "memory",
       "nav_add_agent",
       "nav_agents",
@@ -119,6 +122,7 @@
       "rig_samples",
       "rig_state",
       "rig_update",
+      "sens_convert",
       "streamer_instantiate",
       "streamer_live",
       "streamer_move_to",
@@ -133,7 +137,8 @@
       "wheeledcar_new",
       "wheeledcar_state",
       "wheeledcar_steering_lock",
-      "wheeledcar_torque_at"
+      "wheeledcar_torque_at",
+      "yaw_degrees"
     ]
   }
 }

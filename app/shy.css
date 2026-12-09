@@ -89,7 +89,7 @@ body {
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--ink-dim);
+  color: var(--rd-ink-soft, var(--ink-dim));
 }
 
 .page.rd .rd-status i {
@@ -197,14 +197,14 @@ body {
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--rd-ink-soft, var(--ink-faint));
   margin: 0;
 }
 
 .rd-proof-lede {
   grid-column: 1;
   max-width: var(--measure-narrow);
-  color: var(--ink-dim);
+  color: var(--rd-ink-soft, var(--ink-dim));
   font-size: var(--text-base);
   margin: var(--space-2) 0 0;
 }
@@ -214,7 +214,7 @@ body {
   grid-column: 2;
   align-self: start;
   background: transparent;
-  color: var(--ink-dim);
+  color: var(--rd-ink-soft, var(--ink-dim));
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   padding: 6px 12px;
@@ -227,7 +227,7 @@ body {
 }
 
 .rd-proof-pause:hover {
-  color: var(--ink);
+  color: var(--rd-text, var(--ink));
   border-color: var(--line-strong);
 }
 
@@ -245,6 +245,10 @@ body {
 }
 
 .rd-proof-stat {
+  /* The tile is `--paper-raised`, the dark token on every surface, so the
+     note's soft ink is scoped here rather than inherited from the page theme:
+     on light, the page's soft ink is dark grey on a near-black tile. */
+  --rd-ink-soft: color-mix(in oklab, var(--n-50) 84%, var(--paper));
   background: var(--paper-raised);
   padding: var(--space-5) var(--space-4);
   display: grid;
@@ -279,7 +283,7 @@ body {
 
 .rd-proof-note {
   font-size: var(--text-xs);
-  color: var(--ink-faint);
+  color: var(--rd-ink-soft, var(--ink-faint));
   line-height: 1.45;
   margin: 0;
   transition: opacity var(--dur-base) var(--ease-out);
@@ -319,7 +323,7 @@ body {
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--rd-ink-soft, var(--ink-faint));
   display: flex;
   gap: var(--space-2);
   align-items: baseline;
@@ -330,7 +334,7 @@ body {
   font-size: var(--text-3xl);
   letter-spacing: var(--tracking-tight);
   line-height: var(--leading-tight);
-  color: var(--ink);
+  color: var(--rd-text, var(--ink));
 }
 
 .page.rd .rd-ach,
@@ -345,14 +349,14 @@ body {
 
 .page.rd .rd-ach a,
 .page.rd .cs-index a {
-  color: var(--ink);
+  color: var(--rd-text, var(--ink));
   text-decoration: none;
   transition: color var(--dur-fast) var(--ease-out);
 }
 
 .page.rd .rd-ach a:hover,
 .page.rd .cs-index a:hover {
-  color: var(--signal);
+  color: var(--rd-accent-ink, var(--signal));
 }
 
 /* ---------- the rail ---------- */
@@ -373,13 +377,13 @@ body {
 
 .page.rd .rd-rail-tabs a,
 .page.rd .rd-rail-tabs button {
-  color: var(--ink-dim);
+  color: var(--rd-ink-soft, var(--ink-dim));
   transition: color var(--dur-fast) var(--ease-out);
 }
 
 .page.rd .rd-rail-tabs a:hover,
 .page.rd .rd-rail-tabs [aria-current="true"] {
-  color: var(--ink);
+  color: var(--rd-text, var(--ink));
 }
 
 /* ---------- /links ---------- */

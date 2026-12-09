@@ -6,22 +6,41 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The Stop button in the run's first frame — not closable this way.** The
-   item asked for `components/ToolRaster.js` to paint the button in the same
-   state commit that sets `aria-busy`; it already does. A commit is flushed at
-   the end of the task that set it and painted on the next frame, so a run
-   shorter than a frame can finish before the button is on screen — no state
-   change can paint earlier than a paint. The ladder in
-   `scripts/workbench-browser.mjs` is the honest answer, and it is what runs —
-   opened on the heaviest dither now, where the run outlasts the poll's tick
-   (this pass).
-2. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
-   verified here; until it does, `engine.lock.json` and both consumers
-   stay where they are. Verified green at `c8877c1` (engine, windows, shallow,
-   the family check and the consumer jobs); what still holds the pins is the
-   fork's own source set, which the scheduled build moves when it takes a green
-   head.
-3. **Room props with weight.** The room's props are drawn at fixed map
+- **Two of the four browser jobs are green; Workbench and Contrast are down to
+  diagnosed causes with fixes committed, awaiting a re-run.** Observed:
+  Motion contract PASS on `6ae7073` and `7fe33d5`; Accessibility PASS on
+  `7fe33d5` (the move stick's name now opens with its visible "MOVE" glyph);
+  Build the export PASS on `7fe33d5`. Workbench then got past Spotlight (the
+  flow opens it via the menu-bar button; `SHORTCUTS.spotlight` accepts the
+  delivered Ctrl chord) and failed at the room walk — "no [BOOT SHYCODELIX OS]
+  prompt" — because the spawn faces the skyline and a heading spiral does not
+  reliably cross the monitor's reach on a cold runner; the flow now enters
+  with the room's own `?facing=desk` flag. Contrast on `7fe33d5` was 14
+  failures in 743 elements: proof tile notes at 2.43:1 on the dark tile
+  (now scoped soft ink), status/proof greys at 3.00:1 on light (peer's
+  `84ff8e4` reader-token pass), hero hovers caught at 0.12 opacity (the probe
+  now settles and skips mid-transition, same commit). Browser jobs skip merge
+  commits, so the verdict lands on the first plain commit after them.
+- **The re-shelled desk's top bar paints its labels — verified.** Read in a
+  browser at 393×852 on the current preview: `.mb` ink resolves `#f7f5ef` on
+  `color-mix(in oklab, #111110 78%, transparent)` glass (≈17:1; ≈9:1 over the
+  mint bloom), clock and five triggers legible in two captures, no console
+  errors. The earlier near-black band was the desk's first frame (entrance
+  animation at opacity 0), not a token failure: `.desk` carries
+  `data-theme="paper"` with no `data-tone`, so the light-ink-on-dark-glass
+  pairing holds.
+
+1. **Consumer pins off `fb41fc8`.** The site's own lock has already moved: the
+   peer pass rebuilt the fork in-tree (`device.rs`, `sens.rs`) and re-stamped
+   `engine.lock.json` at `7ff7edf…` with a rebuilt wasm, merged here as
+   `db8b615`. The two downstream consumers (`avante`, `avanteesports`) are
+   still at `fb41fc8`: a bump there needs the vendored copy re-synced at a
+   revision whose checks have been read here. `../avante/avante-engine` sits
+   at `c202628` (anim, body, colliders, driving, nav, stream, world, `sim.js`,
+   device/sens, ai-cli);
+   what still holds the consumers is the fork's own source set, which the
+   scheduled build moves when it takes a green head.
+2. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
    mug is a per-prop body plus a same-flight projection rather than a new
@@ -29,34 +48,56 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-4. **The traffic is still instanced primitives.** The coupe's slot is closed (see
-   Done): the manifest's CC0 city car stands in the third-person car, its paint
-   is tagged so the garage's respray colours the body it claims to colour, and
-   its tyre and hub nodes roll by the distance the sim moved rather than on a
-   fixed clock. What is left is the street itself: `trafficField` still draws
-   every parked and cruising car from boxes, and putting a `.glb` there is a
-   draw-call budget question — a per-part `InstancedMesh` per car, or one merged
-   body per model — before it is a content one. `ToyCar.glb` stays verified but
-   unbound for that reason and one more: it is a single welded mesh at a
-   734-unit showcase scale with its wheels inside the body, so it can neither
-   roll nor be resprayed as a coupe.
-   `components/openworld/district3d.js` owns the traffic path.
-5. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+3. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
    `components/openworld/render3d.js`, and it needs the prefab graph
    (`packages/avante-engine/src/prefabs.js`) to place it beside the penthouse
    driveway before the trigger has anything to point at.
-6. **Upscaling the site's own imagery.** The 3D assets are real now (see Done),
+4. **Upscaling the site's own imagery.** The 3D assets are real now (see Done),
    but the reader's photography, the OG cards and the favicons are what they
    were. That is an artwork pass with a licence and provenance record per file,
    not a build fix, and it was not started here.
-7. **The mobile HUD and the drive-in garage bay** — both still open from the
-   previous list, untouched by this pass.
+5. **Vercel's deploys were rate-limited, then failed three commits running.**
+   The identical tree builds clean in CI every time, so this reads as the
+   Vercel-side build, not the repository: `npx vercel inspect <deployment>
+   --logs` from a machine signed in to the Vercel CLI is the step that names
+   it. The canonical host (`shy-jble.freemilk.app`) is unaffected.
 
 ## Done in the passes this file records
 
+- **The street's traffic is the kit's car, instanced per part.** `trafficField`
+  in `components/openworld/district3d.js` clones the manifest's fitted CC0 city
+  car, measures each part's transform inside it, and draws the whole street as
+  one `InstancedMesh` per part, painted per instance; the boxes remain only as
+  the no-model fallback. `render3d.js` hands the same loaded model over when it
+  lands and rebuilds the living layer, and a traffic rebuild disposes instance
+  buffers only, never the geometry the coupe is wearing.
+  `scripts/test-openworld.mjs` holds the heading as a direction (a fitted
+  column is not unit length), the shared geometry, and all three fallbacks.
+- **Recorded, wrongly, as "the four browser jobs were re-pointed at the desk
+  that exists".** They were not, and this file said so in the past tense for a
+  pass that only produced the paragraph. CI on `a373b84` is the evidence: the
+  motion contract still waits for a boot screen and a taskbar, the workbench
+  flow still walks `.win[data-win=…]` windows, the desk contrast sweep's root
+  selector still matches nothing, and the a11y audit still opens `?win=` deep
+  links. See the first item under **Still open** for the diagnosis, the two
+  generations of DOM, and the selectors involved. Nothing below this line that
+  claims the browser jobs pass is worth reading until they do.
+- **The desk's own real violations are fixed.** axe called `.mb`'s
+  `role="menubar"` a critical (`aria-required-children`) — the bar is a
+  disclosure pattern, so the role without its required children is gone and
+  the triggers keep `aria-haspopup`. The phone HUD's sticks and car button
+  failed `label-content-name-mismatch`: the accessible name now carries the
+  visible glyph word ("Move", "Look", "car"), which is the word a voice-control
+  user says.
+- **The new desk's logic gate runs in CI.** `check:design`, `check:components`,
+  `check:desktop`, `check:craft`, `check:glb` and `check:images` are pure node,
+  so they joined the build job — the desk's reducer, registry, search, shell,
+  worker runner and VFS are held to the gate every push, where the old browser
+  flows used to carry that coverage. The world and HUD gates stay in their own
+  browser jobs: their wrappers skip (exit 2) where no Chromium can launch.
 - **The penthouse shell is generated, not hand-placed.** Baseboard, crown mould
   and an LED cove are derived from the room's own 16×12 map — one instanced trim
   profile per visible wall face, each inset 4 mm so no two faces are coplanar, so
@@ -611,3 +652,93 @@ that proves it. Nothing here adds a runtime npm dependency.
   `· JS`, `· JS fallback`) from the same `shy:engine` event the badge reads.
 - `docs/engine.md` records the crate, the operations, the worker and the build.
 
+
+- **The corrupt-settings check reads both failure modes.** The motion contract
+  used to seed a truncated blob (`{"theme":"paper","accent":"min`) — the
+  unparseable half. A well-formed blob of the wrong shape
+  (`{"theme":42,"accent":7,"motion":"sometimes"}`) is the schema's refusal and
+  a different code path, so a desk that survived one and not the other had a
+  hole nobody was testing. `scripts/motion-contract.mjs` seeds both, in one
+  reload each, and both must leave the glass shell standing.
+- **The engine gained the pieces this site's fork already proved.**
+  `shycodelix/avante` now carries `crates/avante-engine/src/sens.rs` (the
+  cm/360° converter, ported from `packages/avante-engine/src/sensitivity.js`
+  and this fork's copy — one home for both), `crates/avante-engine/src/device.rs`
+  (the Low/Balanced/High/Ultra profiles and the pure core of this site's
+  `device.js`: bucketing, median refresh, P95, nearest rung) and
+  `crates/avante-cli`, a native `avante` binary with `caps`, `sens`, `device`
+  and `sector` commands whose JSON is the contract an LLM reads. The SDK
+  mirrors it as `@avante/ai-cli` with `validateArgs`, and
+  `scripts/test-ai-cli.mjs` holds the SDK's registry to `docs/CLI.md` so the
+  two halves cannot drift. No dependency was added; the profiles never scale
+  resolution below native, in either repo.
+- **The street-traffic heading test reads a direction, not a length.** The
+  fleet's new case asserted a matrix column of length 1, but the fitted body
+  carries the model's own scale (0.95 — a 2 m box fitted to a 1.9 m car), so a
+  correct car failed on its fit. `scripts/test-openworld.mjs` normalises the
+  column and asserts the nose runs along +Z at yaw 0 and −Z at yaw π; the
+  parked car's position check is unchanged. This was the single red in `npm
+  test` on the merge commit, and it took the whole build job with it.
+- **The corrupt-settings check now covers the third shape.** Truncated JSON,
+  valid JSON of the wrong types, and now valid JSON that is not an object at
+  all (`[]`) — a schema that reads keys off an array throws on the first
+  property, and that throw at mount is the route's error page. Each seeds one
+  reload and each must leave the glass shell standing.
+- **The upstream CLI grew the two look commands.** `shycodelix/avante`'s
+  `avante` binary now answers `yaw` (the yaw table, or one row) and `look`
+  (the engine's gain and the cm/360° behind it), mirrored in `@avante/ai-cli`
+  and documented in `docs/CLI.md`; the site's converter and the engine's
+  camera now read one table instead of two.
+- **The reader headings read the wrong token family.** `app/shy.css` painted
+  `.rd-sec h2` with the global `--ink` and eyebrows with `--ink-faint`, which
+  are `tokens.css`'s dark-surface semantics (`--n-50` off-white) and never flip
+  with `data-rd-theme` — on the light surface that is off-white ink on white
+  paper (1.09:1 on Experience/About, the rail tabs share the pattern). Both now
+  read the reader tokens (`--rd-text`, `--rd-ink-soft`), which each section
+  already re-scopes for its own surface (the lab, the dark wall, the orange
+  band), so one rule is right on every surface instead of right on one.
+- **The MOVE stick's name now starts with its visible word.** Axe's
+  `label-content-name-mismatch` fired once per walked-room surface: the button
+  shows `MOVE`, but its `aria-label` began "Movement stick…", and a
+  voice-control user saying "MOVE" needs the word itself in the name. The label
+  now opens `MOVE stick — …`.
+- **Still open from the `6ae7073` contrast run:** the rail-tab links, the
+  achievement/case-index links (off-white and mint on white in light), the
+  `.rd-proof-note` muted lines and the hero buttons measured mid-entrance at
+  `op=0.12`. The first three are the same token-family question in
+  `ReaderRail.css`/the ach rules; the last is the sweep reading elements
+  mid-animation. The zone sweeps (dark/light/393) were 0-below-AA on
+  `41423eb`; this audit is the stricter all-text sweep.
+- **The fork took upstream's `device.rs` and `sens.rs` finite checks.** The
+  vendored crate now exports the same Low/Balanced/High/Ultra table the CLI
+  and the typed bindings answer, and its converter refuses NaN/infinity like
+  upstream instead of letting `> 0.0` comparisons wave them through (NaN fails
+  every comparison, but the old form also let `inf` sens through to `inf cm`).
+
+- **The rest of the `shy.css` token family, moved in one pass.** Achievement
+  and case-index links read `--rd-text` now (was the dark-surface `--ink`),
+  rail tabs read `--rd-ink-soft`/`--rd-text` (was `--ink-dim`/`--ink`), proof
+  notes read `--rd-ink-soft` (was `--ink-faint`), and the ach/case-index hover
+  is `--rd-accent-ink` instead of the mint `--signal`, which measured 1.39:1 on
+  white in light — a hover nobody can read is not a hover state. The rebuild
+  commit `df5bd57` landed on top of the previous pass, so the artifact digest
+  is current again; Vercel rate-limited that deploy (24 h), host unaffected.
+
+- **The contrast sweep is down to three classes, all named.** Status/proof
+  copy read `--ink-dim` (a dark-surface mix, ~150 grey on white in light) —
+  now `--rd-ink-soft`; proof tiles scope their own soft ink because
+  `--paper-raised` is the dark token on every surface, so the page's light
+  soft ink was dark grey on a near-black tile; and the audit's hover probe now
+  settles 600 ms and skips still-transitioning elements (`op=0.12` entrance
+  frames were being measured as colours). The walked-room prompt search runs
+  14 passes after losing the desk at 8 on a cold runner.
+
+- **Reader contrast is green end to end.** The `e326479`/`3737735` runs read
+  0 below AA on dark and light (743 elements, incl. the prefers-contrast
+  sweep) after the token-family moves. What's left of that job is the desk
+  sweep: Finder column heads read `--ink-faint`, a 38% mix that lands at
+  2.75:1 on the dark `--paper-raised` tile — now `--ink-dim`, the same 62%
+  mix the desk's own contrast gate already measures. And the workbench's
+  prompt wait now waits for *attached*, not *visible*: the walk stops the
+  moment the prompt appears mid-fade, and `visible` timed out over a prompt
+  that was already clickable.

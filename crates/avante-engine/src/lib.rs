@@ -9,6 +9,7 @@ pub mod anim;
 pub mod body;
 pub mod broadphase;
 pub mod colliders;
+pub mod device;
 pub mod driving;
 pub mod ecs;
 // This fork's additions, kept across the upstream merge:
@@ -40,6 +41,13 @@ pub use anim::{BlendTree, ClipSample, Mixer, StateMachine, Transition};
 pub use body::{Accumulator, Body, Bodies, Material, TableProp, Tabletop, FIXED_HZ, GRAVITY};
 pub use broadphase::Grid;
 pub use colliders::{capsule_aabb_distance, ground_check, sweep_capsule, Capsule, Circle, Ground};
+// The device tiers the prompt names: Low, Balanced, High, Ultra — taken from
+// upstream with `device.rs`, so the fork answers the same profile the CLI and
+// the typed bindings answer. Scale never goes below native resolution.
+pub use device::{
+    bucket_refresh, nearest_rung, percentile, profile_for, profile_for_tier, refresh_from_deltas,
+    DeviceInput, Profile, Tier, PROFILES, REFRESH_STEPS, SCALE_LADDER,
+};
 pub use driving::{Car, Contact, Gearbox, Shift, TorqueCurve, Wheel};
 pub use ecs::{Allocator, BoxBody, Entity, Rng, Target};
 // The ECS world keeps its own module path: `crate::World` is the legacy scene

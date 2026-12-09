@@ -57,6 +57,11 @@ function WindowFrame({ win, area, focused, dispatch, children }) {
 
   const startDrag = (event) => {
     if (event.button !== 0) return;
+    // A press on a control is not a drag. Capturing the pointer on the bar
+    // retargets the click that follows to the bar itself, so a close light's
+    // own click never arrives and no window can be closed by it — the two
+    // browser jobs that click the lights caught exactly that.
+    if (event.target.closest("button")) return;
     dispatch({ type: "focus", id: win.id });
     drag.current = { mode: "move", startX: event.clientX, startY: event.clientY, rect: { x: win.x, y: win.y, w: win.w, h: win.h } };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -453,7 +458,11 @@ export default function DesktopShell() {
       <div className="desk-scrim" aria-hidden="true" />
 
       {/* menu bar */}
-      <div className="mb" role="menubar">
+      {/* No `role="menubar"`: a menubar requires `menu`/`menuitem` children and
+          this bar is a disclosure pattern — buttons that open panels — so the
+          role without its required children is axe's `aria-required-children`
+          critical. The triggers keep `aria-haspopup` and keyboard access. */}
+      <div className="mb">
         {/* Brand glyph only. The app menu beside it is the one place the name is
             printed, so the bar never reads the same word twice. */}
         <span className="mb-mark" aria-hidden="true"><ShyIcon name="spark" size="0.95em" /></span>

@@ -829,25 +829,104 @@ export function createDistrictKit(THREE) {
     return node;
   }
 
+  /** Parts of the street car, measured once.
+   *
+   *  Every mesh of a loaded model, with its transform relative to the car's own
+   *  root, so one `InstancedMesh` per part can place the whole street. The model
+   *  is *cloned*: the car the coupe is wearing stays exactly where it was, and a
+   *  rebuild costs a walk of the scene, not a second download. The fitted
+   *  transform travels with every part — scale, ride height and centring were
+   *  decided once, by the fitter. A scene with no meshes is no model at all, and
+   *  the caller keeps the boxes.
+   */
+  function carParts(source) {
+    if (!source || typeof source.clone !== "function") return null;
+    const root = source.clone(true);
+    root.updateMatrixWorld(true);
+    const parts = [];
+    root.traverse((object) => {
+      if (!object.isMesh || !object.geometry) return;
+      parts.push({ mesh: null, geometry: object.geometry, material: object.material, local: object.matrixWorld.clone() });
+    });
+    return parts.length ? parts : null;
+  }
+
   /**
-   * Vehicles, from population data: body, cabin, headlights, tail lamps. A
-   * cruising car patrols its lane; a parked one is a matrix set once per frame
+   * Vehicles, from population data: body, cabin, headlights, tail lamps.
+   *
+   * The body is the manifest's CC0 car when one arrived: each of its parts
+   * becomes one `InstancedMesh` for the whole street, so the traffic costs the
+   * model's own draw calls — which is the only reason it was ever boxes. A
+   * street with no model keeps the boxes; a load failure is a downgrade rather
+   * than an empty lane.
+   *
+   * A cruising car patrols its lane; a parked one is a matrix set once per frame
    * with zero speed, which is the same cost and one less branch.
    */
-  function trafficField(cars, { cap = CAR_CAP } = {}) {
+  function trafficField(cars, { cap = CAR_CAP, model = null } = {}) {
     const node = group();
     const list = (cars || []).slice(0, cap);
     const count = list.length;
-    node.userData = { kind: "trafficField", count, update() {} };
+    const parts = count ? carParts(model?.gltf?.scene) : null;
+    node.userData = {
+      kind: "trafficField",
+      count,
+      // Which body the street is drawn with, so a review can see it without a
+      // screenshot: "model" or "boxes".
+      body: parts ? "model" : "boxes",
+      parts: parts ? parts.length : 0,
+      draws: 0,
+      update() {},
+    };
     if (!count) return node;
 
-    const bodyGeo = new THREE.BoxGeometry(1.9, 0.52, 0.9);
-    const cabinGeo = new THREE.BoxGeometry(1.05, 0.36, 0.8);
+    // The model carries its own wheels, glass and bodywork, so the street's own
+    // lamps and the driver's capsule are all it still builds by hand.
     const lampGeo = new THREE.BoxGeometry(0.09, 0.08, 0.16);
-    const body = new THREE.InstancedMesh(bodyGeo, tintable(0.32, 0.55), count);
-    const cabin = new THREE.InstancedMesh(cabinGeo, palette.glass, count);
     const head = new THREE.InstancedMesh(lampGeo, neon.white, count * 2);
     const tail = new THREE.InstancedMesh(lampGeo, neon.red, count * 2);
+
+    const bodies = [];
+    if (parts) {
+      const paint = new THREE.Color();
+      for (const part of parts) {
+        const mesh = new THREE.InstancedMesh(part.geometry, part.material, count);
+        // Shared geometry and materials: a traffic rebuild disposes the instance
+        // buffers, never the model the coupe is still wearing.
+        mesh.userData.shared = true;
+        for (let index = 0; index < count; index += 1) {
+          mesh.setColorAt(index, paint.set(list[index].paint || "#c8d2e0"));
+        }
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.frustumCulled = false;
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+        node.add(mesh);
+        bodies.push(mesh);
+        part.mesh = mesh;
+        // The buffer the per-frame compose writes into, resolved once rather
+        // than property-walked per car per frame.
+        part.out = mesh.instanceMatrix.array;
+      }
+    } else {
+      const bodyGeo = new THREE.BoxGeometry(1.9, 0.52, 0.9);
+      const cabinGeo = new THREE.BoxGeometry(1.05, 0.36, 0.8);
+      const body = new THREE.InstancedMesh(bodyGeo, tintable(0.32, 0.55), count);
+      const cabin = new THREE.InstancedMesh(cabinGeo, palette.glass, count);
+      const colour = new THREE.Color();
+      for (let index = 0; index < count; index += 1) {
+        body.setColorAt(index, colour.set(list[index].paint || "#c8d2e0"));
+      }
+      if (body.instanceColor) body.instanceColor.needsUpdate = true;
+      for (const mesh of [body, cabin]) {
+        mesh.frustumCulled = false;
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+        node.add(mesh);
+        bodies.push(mesh);
+      }
+    }
+
     // Occupants: a torso and a head in the driver's seat. A cruising car with an
     // empty cabin is the tell that traffic is scenery, and it is visible from the
     // pavement long before the car itself is.
@@ -861,18 +940,12 @@ export function createDistrictKit(THREE) {
       occupants.setColorAt(index, occupantColour.set(list[index].driver ? "#3b2a22" : "#20242c"));
     }
     if (occupants.instanceColor) occupants.instanceColor.needsUpdate = true;
-    for (const mesh of [body, cabin, head, tail, occupants]) {
+    for (const mesh of [head, tail, occupants]) {
       mesh.frustumCulled = false;
       mesh.castShadow = false;
       mesh.receiveShadow = false;
       node.add(mesh);
     }
-
-    const colour = new THREE.Color();
-    for (let index = 0; index < count; index += 1) {
-      body.setColorAt(index, colour.set(list[index].paint || "#c8d2e0"));
-    }
-    if (body.instanceColor) body.instanceColor.needsUpdate = true;
 
     // Same struct-of-arrays layout as the crowd: one packed attribute per field,
     // so the per-frame loop indexes arrays instead of chasing per-car objects.
@@ -894,12 +967,21 @@ export function createDistrictKit(THREE) {
       seated[index] = car.driver ? 1 : 0;
     }
 
-    // Direct instance-buffer writes, the same path the crowd takes.
-    const bodyOut = body.instanceMatrix.array;
-    const cabinOut = cabin.instanceMatrix.array;
+    // Direct instance-buffer writes, the same path the crowd takes. The box body
+    // and cabin only exist on the fallback, so their arrays only exist there too.
+    const bodyOut = parts ? null : bodies[0].instanceMatrix.array;
+    const cabinOut = parts ? null : bodies[1].instanceMatrix.array;
     const headOut = head.instanceMatrix.array;
     const tailOut = tail.instanceMatrix.array;
     const occupantsOut = occupants.instanceMatrix.array;
+    // A model part's matrix is its own place inside the car, so placing the
+    // street is one compose per part per car. Both scratch matrices are allocated
+    // here rather than in the frame.
+    const carMatrix = new THREE.Matrix4();
+    const placed = new THREE.Matrix4();
+    /** Turn the fitted car onto the direction it travels: its nose is +X and the
+     *  lane's forward is (sin yaw, cos yaw), so +X maps onto that at yaw − π/2. */
+    const heading = (yaw) => yaw - Math.PI / 2;
 
     function update(dt, now) {
       const time = Number.isFinite(now) ? now : 0;
@@ -913,8 +995,20 @@ export function createDistrictKit(THREE) {
         const x = anchorX[index] + sin * travel;
         const z = anchorZ[index] + cos * travel;
         const at = index * 16;
-        writeInstanceMatrix(bodyOut, at, x, 0.34, z, yaw, 1);
-        writeInstanceMatrix(cabinOut, at, x, 0.72, z, yaw, 1);
+        if (parts) {
+          carMatrix.makeRotationY(heading(yaw));
+          carMatrix.setPosition(x, 0, z);
+          for (const part of parts) {
+            placed.multiplyMatrices(carMatrix, part.local);
+            // Straight into the part's instance buffer, the same path the crowd
+            // and the box body take: `setMatrixAt` per part per car is the copy
+            // `check:craft` exists to refuse.
+            placed.toArray(part.out, at);
+          }
+        } else {
+          writeInstanceMatrix(bodyOut, at, x, 0.34, z, yaw, 1);
+          writeInstanceMatrix(cabinOut, at, x, 0.72, z, yaw, 1);
+        }
 
         // The seat is the prefab's own offset, rotated into the car's frame —
         // the same numbers the DataModel seats its driver with. An empty car
@@ -931,13 +1025,13 @@ export function createDistrictKit(THREE) {
           writeInstanceMatrix(tailOut, lampAt, x - sin * 0.92, 0.36, z + cos * offset, yaw, 1);
         }
       }
-      body.instanceMatrix.needsUpdate = true;
-      cabin.instanceMatrix.needsUpdate = true;
+      for (const mesh of bodies) mesh.instanceMatrix.needsUpdate = true;
       head.instanceMatrix.needsUpdate = true;
       tail.instanceMatrix.needsUpdate = true;
       occupants.instanceMatrix.needsUpdate = true;
     }
 
+    node.userData.draws = node.children.filter((child) => child.isInstancedMesh).length;
     node.userData.update = update;
     update(0, 0);
     return node;
