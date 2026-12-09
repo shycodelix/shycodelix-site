@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* ---------------------------------------------------------------------------
    check:avante:drift — `engine.lock.json` is a promise, and a promise nobody
-   reads rots. The engine is vendored, so nothing fails when upstream moves on
-   or when a second consumer pins a different commit than this one: the site
-   keeps building against a snapshot while the SDK contract it was extracted
-   from drifts underneath it.
+   reads rots. The engine is built from the pin, so nothing fails when upstream
+   moves on or when a second consumer pins a different commit than this one: the
+   site keeps building against a snapshot while the SDK contract it was
+   extracted from drifts underneath it.
 
    This reads all four sides and prints them side by side:
 
@@ -148,28 +148,13 @@ if (unreachable) {
   if (!wasmDigest) {
     note(`${WASM} is missing`);
   } else if (upstreamDigest && upstreamDigest !== wasmDigest) {
-    // A fork that adds modules and a size-oriented release profile cannot emit
-    // upstream's bytes. When the committed wasm is the stamped output of this
-    // tree, the difference is the fork, not drift: say so on one line and move on.
-    const origin = local.artifact?.origin || "";
-    const fork = origin === "site-fork";
-    const stamped = (() => {
-      try {
-        return JSON.parse(readFileSync("public/avante/build.json", "utf8"));
-      } catch {
-        return null;
-      }
-    })();
-    const ownBuild = stamped?.sha256 || null;
-    if (fork && ownBuild === wasmDigest) {
-      report.artifact.matchesUpstream = "fork";
-      lines.push(
-        `  WASM digest        fork build (${short(wasmDigest)}) — expected: this fork adds src/gates.rs + src/sens.rs and a [profile.release] for size, so it cannot equal upstream's ${short(upstreamDigest)}`,
-      );
-    } else {
-      report.artifact.matchesUpstream = false;
-      note(`WASM digest differs from upstream's manifest: ${short(wasmDigest)} vs ${short(upstreamDigest)} and is not this tree's stamped build (${ownBuild || "no build.json"})`);
-    }
+    // The module is built from the pin, so it has to be the module the pin
+    // publishes. There is no fork to explain a difference away any more.
+    report.artifact.matchesUpstream = false;
+    note(
+      `WASM digest differs from upstream's manifest: ${short(wasmDigest)} vs ${short(upstreamDigest)} — ` +
+        `the pin and the artifact do not describe one build`,
+    );
   } else if (upstreamDigest) {
     report.artifact.matchesUpstream = true;
     lines.push(`  WASM digest        matches upstream (${short(wasmDigest)})`);

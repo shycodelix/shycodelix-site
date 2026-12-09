@@ -2,6 +2,11 @@
 # Build Avante Engine: the raw ABI module and the wasm-bindgen pair, then stamp
 # both and prove the stamps match.
 #
+# The sources are not in this repository. `scripts/fetch-engine.sh` turns the pin
+# in `engine.lock.json` into a checkout of shycodelix/avante at that commit, and
+# the module is built there. A pin bump therefore changes the bytes a browser
+# loads; a vendored copy made the pin a comment.
+#
 # Two artifacts, on purpose. The raw module has no imports and instantiates with
 # an empty import object, which is why it is the fallback. The typed module needs
 # generated glue, so it ships as `pkg/` beside it. The `bindings` feature is what
@@ -12,8 +17,12 @@ cd "$(dirname "$0")/.."
 # rustup installs here; a login shell would have it, a build agent might not.
 export PATH="$HOME/.cargo/bin:$PATH"
 
-CRATE=crates/avante-engine
-WASM="$CRATE/target/wasm32-unknown-unknown/release/avante_engine.wasm"
+ENGINE=$(bash scripts/fetch-engine.sh)
+CRATE="$ENGINE/crates/avante-engine"
+# The release profile lives in the engine's workspace manifest, so the build runs
+# from the checkout it came from. Building the crate alone lands on the default
+# profile and produces a module that is not the one upstream publishes.
+WASM="$ENGINE/target/wasm32-unknown-unknown/release/avante_engine.wasm"
 
 command -v cargo >/dev/null 2>&1 || {
   echo "build-avante: cargo not found. Install rustup and add wasm32-unknown-unknown." >&2

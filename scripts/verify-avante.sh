@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Verify Avante Engine end to end: the Rust core's own tests, the committed
-# artifacts against their stamp, and the generated glue actually running.
+# Verify Avante Engine end to end: the engine's own tests at the pin, the
+# committed artifacts against their stamp, and the generated glue actually
+# running.
 #
 # This is deliberately a shell script rather than an `npm test` one-liner: a
 # fresh checkout or an extracted engine tree may not have `cargo` on the PATH
@@ -16,6 +17,7 @@ command -v cargo >/dev/null 2>&1 || {
   exit 1
 }
 
-cargo test --manifest-path crates/avante-engine/Cargo.toml
+ENGINE=$(bash scripts/fetch-engine.sh)
+cargo test --manifest-path "$ENGINE/crates/avante-engine/Cargo.toml"
 node scripts/check-avante.mjs
 node scripts/smoke-avante.mjs
