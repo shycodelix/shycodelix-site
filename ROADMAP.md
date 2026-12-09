@@ -6,18 +6,23 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-- **The browser jobs were reconciled with the re-shelled desk — read, not yet
-  re-run.** An earlier entry here said they still asserted the retired
-  `components/Desktop.js` DOM; that was true of `a373b84` and is not true of the
-  tree any more. `0f3eabf` ("reconcile the browser jobs with the re-shelled
-  desk") re-wrote all four, and the sizes say so: `scripts/motion-contract.mjs`
-  is 149 lines against 210, `scripts/workbench-browser.mjs` 277 against 932,
-  `scripts/a11y-audit.mjs` 320 against 404, and `scripts/contrast-audit.mjs`
-  carries the desk's own root (`lib/desktop/contrast.js`). What is *not* proven
-  is a green run: CI on `0f3eabf` reported nothing at all, and the head after it
-  (`7aabf06`) is a docs commit whose only check was Vercel, rate-limited. The
-  next pass's first job is to read those four jobs on a code commit; until then
-  "the desk's checks pass" is a claim about the source, not a result.
+- **The browser jobs now run against the re-shelled desk; three of four are
+  still red, and each red now has a named cause.** CI on `6ae7073` is the first
+  green-capable evidence: Motion contract and Build the export passed, and the
+  reconciled scripts (`0f3eabf`, further worked by the peer) ran end to end.
+  Workbench failed waiting for `.spot-field` after `Control+k` — Chromium owns
+  that chord on Windows/Linux, so it never reaches the page; the flow now
+  presses `Control+Shift+k` and `SHORTCUTS.spotlight` in
+  `lib/desktop/windows.js` accepts the delivered chord alongside ⌘K.
+  Accessibility failed on one node only: the move stick's accessible name
+  ("Movement stick…") did not carry its visible "MOVE" glyph as a word; the
+  label now opens with the word a voice-control user says. Both fixes are
+  committed here but not yet re-run green. Contrast sweeps remain red with
+  named classes: light-surface headings at 1.09:1 (`h2` paper ink on white),
+  mint case-index links on white at 1.39:1, section eyebrow chips at
+  2.47–2.72:1, proof notes at 2.75:1, the capabilities eyebrow on orange at
+  1.95:1, and hero links caught at 0.12 opacity mid-reveal. The `.mb` label
+  paint item below is still unverified in a browser.
 - **The re-shelled desk's top bar did not paint its labels.** Read in a browser
   at 393×852 on an earlier preview: `.mb` was present, hit-testable and its menu
   opened (`Settings… ⌘,`, `Hide all windows ⌥⌘H`), but the bar's own text
@@ -42,30 +47,18 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-3. **The traffic is still instanced primitives.** The coupe's slot is closed (see
-   Done): the manifest's CC0 city car stands in the third-person car, its paint
-   is tagged so the garage's respray colours the body it claims to colour, and
-   its tyre and hub nodes roll by the distance the sim moved rather than on a
-   fixed clock. What is left is the street itself: `trafficField` still draws
-   every parked and cruising car from boxes, and putting a `.glb` there is a
-   draw-call budget question — a per-part `InstancedMesh` per car, or one merged
-   body per model — before it is a content one. `ToyCar.glb` stays verified but
-   unbound for that reason and one more: it is a single welded mesh at a
-   734-unit showcase scale with its wheels inside the body, so it can neither
-   roll nor be resprayed as a coupe.
-   `components/openworld/district3d.js` owns the traffic path.
-4. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+3. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
    `components/openworld/render3d.js`, and it needs the prefab graph
    (`packages/avante-engine/src/prefabs.js`) to place it beside the penthouse
    driveway before the trigger has anything to point at.
-5. **Upscaling the site's own imagery.** The 3D assets are real now (see Done),
+4. **Upscaling the site's own imagery.** The 3D assets are real now (see Done),
    but the reader's photography, the OG cards and the favicons are what they
    were. That is an artwork pass with a licence and provenance record per file,
    not a build fix, and it was not started here.
-6. **Vercel's deploys were rate-limited, then failed three commits running.**
+5. **Vercel's deploys were rate-limited, then failed three commits running.**
    The identical tree builds clean in CI every time, so this reads as the
    Vercel-side build, not the repository: `npx vercel inspect <deployment>
    --logs` from a machine signed in to the Vercel CLI is the step that names
@@ -73,6 +66,15 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
+- **The street's traffic is the kit's car, instanced per part.** `trafficField`
+  in `components/openworld/district3d.js` clones the manifest's fitted CC0 city
+  car, measures each part's transform inside it, and draws the whole street as
+  one `InstancedMesh` per part, painted per instance; the boxes remain only as
+  the no-model fallback. `render3d.js` hands the same loaded model over when it
+  lands and rebuilds the living layer, and a traffic rebuild disposes instance
+  buffers only, never the geometry the coupe is wearing.
+  `scripts/test-openworld.mjs` holds the heading as a direction (a fitted
+  column is not unit length), the shared geometry, and all three fallbacks.
 - **Recorded, wrongly, as "the four browser jobs were re-pointed at the desk
   that exists".** They were not, and this file said so in the past tense for a
   pass that only produced the paragraph. CI on `a373b84` is the evidence: the
