@@ -590,13 +590,19 @@ test("the street's traffic is the vendored car, instanced per part", () => {
   assert.equal(model.parent, null, "the source scene is never re-parented into the street");
 
   const matrix = new THREE.Matrix4();
+  const nose = new THREE.Vector3();
+  /** Which way the car's own +X runs, in world XZ, once the street placed it. */
+  const noseAt = (mesh, index) => {
+    mesh.getMatrixAt(index, matrix);
+    const e = matrix.elements;
+    return nose.set(e[0], e[1], e[2]).normalize();
+  };
   // The fitted car's nose is +X and the lane's forward is (sin yaw, cos yaw):
   // at yaw 0 the nose must run along +Z, and at yaw π along −Z.
-  bodies[0].getMatrixAt(0, matrix);
-  assert.ok(Math.abs(matrix.elements[2] - 1) < 1e-6, `a car at yaw 0 faces +Z (got ${matrix.elements[2]})`);
-  bodies[0].getMatrixAt(1, matrix);
-  assert.ok(Math.abs(matrix.elements[2] + 1) < 1e-6, `a car at yaw π faces −Z (got ${matrix.elements[2]})`);
+  assert.ok(Math.abs(noseAt(bodies[0], 0).z - 1) < 1e-6, `a car at yaw 0 faces +Z (got ${noseAt(bodies[0], 0).z})`);
+  assert.ok(Math.abs(noseAt(bodies[0], 1).z + 1) < 1e-6, `a car at yaw π faces −Z (got ${noseAt(bodies[0], 1).z})`);
   // The parked car sits where the workspace put it, give or take its own extent.
+  bodies[0].getMatrixAt(1, matrix);
   const parked = new THREE.Vector3(matrix.elements[12], matrix.elements[13], matrix.elements[14]);
   assert.ok(Math.hypot(parked.x - 14, parked.z + 3) < 2.5, `the parked car is off its anchor at ${parked.x},${parked.z}`);
 
