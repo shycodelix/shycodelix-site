@@ -86,6 +86,16 @@ check(scene.includes("PROPS.filter") && scene.includes("loader.load("), "scene.j
 check(PROPS.filter((p) => p.kind === "model").length >= 2, "the room must wear at least two real models");
 check(!/Placeholder|fallbackBox/.test(scene), "the room must not fall back to a placeholder block");
 
+/* ---------- the two things you can only see ---------- */
+// The screen faces the room. A plane at monitorZ + 0.012 faces +Z, which is
+// behind its own bezel: the monitor reads as a black slab with a glow.
+check(/screenMesh\.rotation\.y = Math\.PI/.test(scene), "the monitor screen must turn to face the room (-Z)");
+check(/monitorZ - 0\.012/.test(scene), "the monitor screen must sit in front of its bezel");
+check(!/screenMesh\.position\.set\(monitorX, monitorY, monitorZ \+/.test(scene), "the monitor screen is behind its bezel again");
+// The skyline is closer and busier than one dark band: at least three ranks.
+check(scene.includes("const ranks = [") && (scene.match(/colour: 0x/g) || []).length >= 3, "the window needs three ranks of buildings");
+check(scene.includes("pushQuad"), "the window's lit windows must be built as merged quads, not one mesh per light");
+
 if (problems.length) {
   for (const problem of problems) console.error(`room: ${problem}`);
   console.error(`verify-room: ${problems.length} problem(s)`);
