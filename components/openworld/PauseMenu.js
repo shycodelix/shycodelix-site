@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushEscape } from "../escStack";
+import LicencesPanel from "../LicencesPanel";
 import { LOOKS, PRESETS, QUALITIES, TARGET_FPS } from "../../lib/openworld/settings";
 import { GAMES, cm360, edpi, formatCm, formatSens, gameById } from "../../packages/avante-engine/src/sensitivity.js";
 import { WORLD_PRESETS, ZONE_IDS, ZONE_LABELS } from "../../packages/avante-engine/src/procgen.js";
@@ -117,17 +118,22 @@ export default function PauseMenu({
   onResetSave,
   onSpawn,
   prefabs,
+  initialSheet = null,
 }) {
   const shell = useRef(null);
   const returnTo = useRef(null);
   const [tab, setTab] = useState("graphics");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // "licences" and "credits" are sheets over the frozen scene, not tabs: Esc
+  // walks back sheet -> menu -> play, in that order.
+  const [sheet, setSheet] = useState(initialSheet);
   const [spawnId, setSpawnId] = useState("pedestrian");
 
   const close = useCallback(() => {
-    if (settingsOpen) setSettingsOpen(false);
+    if (sheet) setSheet(null);
+    else if (settingsOpen) setSettingsOpen(false);
     else onResume();
-  }, [settingsOpen, onResume]);
+  }, [sheet, settingsOpen, onResume]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -202,12 +208,41 @@ export default function PauseMenu({
           </p>
         </header>
 
-        {!settingsOpen ? (
+        {sheet === "licences" ? (
+          <div className="ow-pause-body ow-pause-sheet">
+            <button type="button" className="ow-btn ow-back" onClick={() => setSheet(null)}>
+              <span aria-hidden="true">‹</span> Back
+            </button>
+            <LicencesPanel onClose={() => setSheet(null)} onBack={() => setSheet(null)} autoFocus />
+          </div>
+        ) : sheet === "credits" ? (
+          <div className="ow-pause-body ow-pause-sheet">
+            <button type="button" className="ow-btn ow-back" onClick={() => setSheet(null)}>
+              <span aria-hidden="true">‹</span> Back
+            </button>
+            <section className="ow-pause-panel" aria-label="Credits">
+              <h3>Credits</h3>
+              <p className="ow-note">
+                Built by shycodelix. Every asset and library is free and open source; the licences sheet
+                lists each one with its source. The district, the room and this menu are original work.
+              </p>
+              <button type="button" className="ow-btn" onClick={() => setSheet("licences")}>
+                Open the licences sheet <span aria-hidden="true">›</span>
+              </button>
+            </section>
+          </div>
+        ) : !settingsOpen ? (
           <div className="ow-pause-body">
             <div className="ow-pause-actions">
               <button type="button" className="ow-primary" onClick={onResume}>Resume</button>
               <button type="button" className="ow-btn" onClick={() => setSettingsOpen(true)}>
                 Settings <span aria-hidden="true">›</span>
+              </button>
+              <button type="button" className="ow-btn" onClick={() => setSheet("licences")}>
+                Licences <span aria-hidden="true">›</span>
+              </button>
+              <button type="button" className="ow-btn" onClick={() => setSheet("credits")}>
+                Credits <span aria-hidden="true">›</span>
               </button>
               <button type="button" className="ow-btn" onClick={onPhoto}>Photo mode</button>
               <button type="button" className="ow-btn ow-quiet" onClick={onLeave}>Back to the desk</button>

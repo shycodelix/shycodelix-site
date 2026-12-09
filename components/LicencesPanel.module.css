@@ -1,0 +1,286 @@
+/* The licence sheet. One component, two houses: a sheet over the frozen world
+   and a pane in the desktop Settings window. Everything sizes in rem so text is
+   never downscaled, and the rows are 44px tall for a thumb. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  max-height: min(80vh, 720px);
+  padding: 20px 20px 14px;
+  border-radius: 18px;
+  background: rgba(12, 15, 21, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+  color: #f2ede4;
+  outline: none;
+  text-align: left;
+}
+
+.compact {
+  /* Inside a window that already has a heading, the panel's own title is a
+     second title for the same list. The statement stays. */
+  max-height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.compact .title {
+  display: none;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.statement {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  opacity: 0.72;
+  max-width: 46ch;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.action,
+.close {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.close {
+  width: 44px;
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+.action:hover,
+.close:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.action:focus-visible,
+.close:focus-visible,
+.row:focus-visible,
+.link:focus-visible,
+.search:focus-visible {
+  outline: 2px solid #ffcf6e;
+  outline-offset: 2px;
+}
+
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.search {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-size: 0.875rem;
+}
+
+.count {
+  font-size: 0.75rem;
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
+.list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding-right: 4px;
+  /* One column at any width: a licence list is read, not scanned sideways. */
+  display: block;
+}
+
+.group + .group {
+  margin-top: 14px;
+}
+
+.groupTitle {
+  position: sticky;
+  top: 0;
+  margin: 0 0 6px;
+  padding: 6px 0;
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  background: rgba(12, 15, 21, 0.96);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.row {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name badge"
+    "copyright meta";
+  gap: 2px 10px;
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.rowOn {
+  background: rgba(255, 207, 110, 0.1);
+}
+
+.name {
+  grid-area: name;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  grid-area: badge;
+  align-self: start;
+  font-size: 0.6875rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  white-space: nowrap;
+}
+
+.badge[data-licence="CC0-1.0"],
+.badge[data-licence="Unlicense"] {
+  border-color: rgba(120, 220, 170, 0.4);
+  color: #a9e8c8;
+}
+
+.badge[data-licence="CC-BY-3.0"],
+.badge[data-licence="CC-BY-4.0"] {
+  border-color: rgba(255, 207, 110, 0.45);
+  color: #ffd98c;
+}
+
+.copyright,
+.meta {
+  font-size: 0.75rem;
+  opacity: 0.62;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copyright {
+  grid-area: copyright;
+}
+
+.meta {
+  grid-area: meta;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.copied {
+  font-style: normal;
+  font-size: 0.6875rem;
+  color: #ffd98c;
+}
+
+.link {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: #ffcf6e;
+  text-decoration: none;
+  padding: 8px;
+  border-radius: 8px;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.empty,
+.hint {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+@media (max-width: 560px) {
+  .panel {
+    padding: 16px 14px 10px;
+    border-radius: 16px;
+  }
+  .head {
+    flex-direction: column;
+  }
+  .actions {
+    width: 100%;
+  }
+  .action {
+    flex: 1;
+  }
+  /* A thumb gets a taller row, and the badge drops under the name. */
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "name"
+      "badge"
+      "copyright";
+    gap: 3px;
+  }
+  .meta {
+    display: none;
+  }
+  .badge {
+    justify-self: start;
+  }
+}

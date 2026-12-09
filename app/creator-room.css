@@ -1344,6 +1344,9 @@
 }
 .ow-pause-sub { margin: 0; font-size: 0.66rem; letter-spacing: 0.06em; color: #a9b8cd; font-variant-numeric: tabular-nums; }
 .ow-pause-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; padding: 0.9rem 1.1rem 1rem; }
+/* Licences and Credits are one sheet across the box, not a two-column grid. */
+.ow-pause-body.ow-pause-sheet { display: block; }
+.ow-pause-body.ow-pause-sheet .ow-back { width: auto; margin-bottom: 0.6rem; padding-inline: 0.9rem; }
 .ow-pause-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .ow-primary, .ow-btn {
   font-family: var(--font-micro), monospace; font-size: 0.7rem; letter-spacing: 0.08em;

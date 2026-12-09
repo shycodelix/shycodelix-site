@@ -298,8 +298,15 @@ export default function DesktopShell() {
 
   /* first paint: one window, and ?app= can name another */
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("app");
-    openApp(wanted && appById(wanted) ? wanted : "finder");
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get("app");
+    // ?panel=licences is a shareable door into Settings, on the licences
+    // section, so the pause menu and a link land on the same screen.
+    const licences = params.get("panel") === "licences";
+    openApp(licences ? "settings" : wanted && appById(wanted) ? wanted : "finder");
+    if (licences) {
+      setTimeout(() => document.getElementById("settings-licences")?.scrollIntoView({ block: "start" }), 420);
+    }
   }, []);
 
   /* ---------- keys ---------- */

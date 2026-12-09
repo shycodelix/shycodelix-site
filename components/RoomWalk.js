@@ -426,6 +426,12 @@ export default function RoomWalk() {
   // Pause, settings, the wheel, the two protagonists and the photo frame.
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [paused, setPaused] = useState(false);
+  // /os?panel=licences and the pause menu's Licences row are the same place, so
+  // a link can be shared and it lands on the sheet, not on the menu.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("panel") === "licences") setPaused(true);
+  }, []);
   const [persona, setPersona] = useState(0);
   const [mission, setMission] = useState(() => createMissions());
   const [reel, setReel] = useState(false);
@@ -2585,6 +2591,7 @@ export default function RoomWalk() {
 
       <PauseMenu
         open={paused}
+        initialSheet={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("panel") === "licences" ? "licences" : null}
         settings={settings}
         status={{
           district: place,

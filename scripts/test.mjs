@@ -10,7 +10,7 @@
  */
 import { spawn } from "node:child_process";
 
-const SUITES = ["test-worker", "test-llm", "test-ask", "test-work", "test-tools", "test-nerd", "test-cards", "test-feed", "test-wasm", "test-storage", "test-palette", "test-openworld", "test-physics", "test-city", "test-engine-sandbox", "test-engine-core", "test-engine-design", "test-engine-craft", "test-engine-revision", "test-motion", "test-assets", "test-contain-glb", "test-room", "test-deploy-manifest", "test-colour-probe", "test-route-manifest", "test-crowd"].map((name) => `scripts/${name}.mjs`);
+const SUITES = ["test-worker", "test-llm", "test-ask", "test-work", "test-tools", "test-nerd", "test-cards", "test-feed", "test-wasm", "test-storage", "test-palette", "test-openworld", "test-physics", "test-city", "test-engine-sandbox", "test-engine-core", "test-engine-design", "test-engine-craft", "test-engine-revision", "test-motion", "test-assets", "test-contain-glb", "test-room", "test-licences", "test-deploy-manifest", "test-colour-probe", "test-route-manifest", "test-crowd"].map((name) => `scripts/${name}.mjs`);
 
 const child = spawn(process.execPath, ["--test", ...SUITES], { stdio: ["ignore", "pipe", "pipe"] });
 let seen = "";

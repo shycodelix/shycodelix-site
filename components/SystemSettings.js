@@ -12,6 +12,7 @@ import {
   WALLPAPERS,
   WALLPAPER_NAME,
 } from "../lib/deskSettings";
+import LicencesPanel from "./LicencesPanel";
 
 /* ---------------------------------------------------------------------------
    SYSTEM SETTINGS — the one window the desk's choices live in.
@@ -148,6 +149,15 @@ export default function SystemSettings({
             On
           </Choice>
         </Row>
+      </section>
+
+      <section aria-labelledby="settings-licences" id="settings-licences">
+        <h2 id="settings-licences-title">Licences</h2>
+        <p className="note">
+          Every third-party asset and library on this site, with its licence and its source. The same
+          list is in the Open World pause menu: one file, one screen, both houses.
+        </p>
+        <LicencesPanel compact autoFocus={false} />
       </section>
 
       <section aria-labelledby="settings-storage">
