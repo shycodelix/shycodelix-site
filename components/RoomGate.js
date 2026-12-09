@@ -16,7 +16,7 @@ const RoomWalk = dynamic(() => import("./RoomWalk"), { ssr: false });
 function RoomRoute() {
   const search = useSearchParams();
   const mode = search.get("mode");
-  const walking = mode === "room" || mode === "world" || mode === "open-world";
+  const walking = mode === "room" || mode === "world" || mode === "open-world" || search.get("panel") === "licences";
   const previous = useRef(walking);
 
   useEffect(() => {
