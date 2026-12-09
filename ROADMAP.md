@@ -714,3 +714,12 @@ that proves it. Nothing here adds a runtime npm dependency.
   and the typed bindings answer, and its converter refuses NaN/infinity like
   upstream instead of letting `> 0.0` comparisons wave them through (NaN fails
   every comparison, but the old form also let `inf` sens through to `inf cm`).
+
+- **The rest of the `shy.css` token family, moved in one pass.** Achievement
+  and case-index links read `--rd-text` now (was the dark-surface `--ink`),
+  rail tabs read `--rd-ink-soft`/`--rd-text` (was `--ink-dim`/`--ink`), proof
+  notes read `--rd-ink-soft` (was `--ink-faint`), and the ach/case-index hover
+  is `--rd-accent-ink` instead of the mint `--signal`, which measured 1.39:1 on
+  white in light — a hover nobody can read is not a hover state. The rebuild
+  commit `df5bd57` landed on top of the previous pass, so the artifact digest
+  is current again; Vercel rate-limited that deploy (24 h), host unaffected.
