@@ -1592,3 +1592,41 @@
     height: 96px;
   }
 }
+
+/* A phone-width window must not scroll sideways: the head wraps and every
+   field takes the width it is given, so nothing runs off the glass. */
+@media (max-width: 700px) {
+  .desk-win .app-shell,
+  .desk-win .app-split,
+  .desk-win .app-field {
+    min-width: 0;
+  }
+
+  .desk-win .app-head {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+
+  .desk-win .app-head p {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .desk-win input,
+  .desk-win textarea {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .desk-win .finder-bar {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .desk-win .finder-path {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
