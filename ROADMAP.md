@@ -6,30 +6,29 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-- **The browser jobs now run against the re-shelled desk; three of four are
-  still red, and each red now has a named cause.** CI on `6ae7073` is the first
-  green-capable evidence: Motion contract and Build the export passed, and the
-  reconciled scripts (`0f3eabf`, further worked by the peer) ran end to end.
-  Workbench failed waiting for `.spot-field` after `Control+k` — Chromium owns
-  that chord on Windows/Linux, so it never reaches the page; the flow now opens
-  Spotlight through the menu-bar button (the path a mouse visitor takes), and
-  `SHORTCUTS.spotlight` in `lib/desktop/windows.js` accepts the delivered
-  Ctrl chord alongside ⌘K, asserted by `check:desktop`.
-  Accessibility failed on one node only: the move stick's accessible name
-  ("Movement stick…") did not carry its visible "MOVE" glyph as a word; the
-  label now opens with the glyph word itself. Both fixes are committed here
-  but not yet re-run green. Contrast sweeps remain red with
-  named classes: light-surface headings at 1.09:1 (`h2` paper ink on white),
-  mint case-index links on white at 1.39:1, section eyebrow chips at
-  2.47–2.72:1, proof notes at 2.75:1, the capabilities eyebrow on orange at
-  1.95:1, and hero links caught at 0.12 opacity mid-reveal. The `.mb` label
-  paint item below is still unverified in a browser.
-- **The re-shelled desk's top bar did not paint its labels.** Read in a browser
-  at 393×852 on an earlier preview: `.mb` was present, hit-testable and its menu
-  opened (`Settings… ⌘,`, `Hide all windows ⌥⌘H`), but the bar's own text
-  rendered as a near-black band in both captures — the clock and the five
-  triggers invisible. `app/desktop.css` owns it and has since grown by ~70 lines;
-  whether that paint is fixed belongs to the first browser run above.
+- **Two of the four browser jobs are green; Workbench and Contrast are down to
+  diagnosed causes with fixes committed, awaiting a re-run.** Observed:
+  Motion contract PASS on `6ae7073` and `7fe33d5`; Accessibility PASS on
+  `7fe33d5` (the move stick's name now opens with its visible "MOVE" glyph);
+  Build the export PASS on `7fe33d5`. Workbench then got past Spotlight (the
+  flow opens it via the menu-bar button; `SHORTCUTS.spotlight` accepts the
+  delivered Ctrl chord) and failed at the room walk — "no [BOOT SHYCODELIX OS]
+  prompt" — because the spawn faces the skyline and a heading spiral does not
+  reliably cross the monitor's reach on a cold runner; the flow now enters
+  with the room's own `?facing=desk` flag. Contrast on `7fe33d5` was 14
+  failures in 743 elements: proof tile notes at 2.43:1 on the dark tile
+  (now scoped soft ink), status/proof greys at 3.00:1 on light (peer's
+  `84ff8e4` reader-token pass), hero hovers caught at 0.12 opacity (the probe
+  now settles and skips mid-transition, same commit). Browser jobs skip merge
+  commits, so the verdict lands on the first plain commit after them.
+- **The re-shelled desk's top bar paints its labels — verified.** Read in a
+  browser at 393×852 on the current preview: `.mb` ink resolves `#f7f5ef` on
+  `color-mix(in oklab, #111110 78%, transparent)` glass (≈17:1; ≈9:1 over the
+  mint bloom), clock and five triggers legible in two captures, no console
+  errors. The earlier near-black band was the desk's first frame (entrance
+  animation at opacity 0), not a token failure: `.desk` carries
+  `data-theme="paper"` with no `data-tone`, so the light-ink-on-dark-glass
+  pairing holds.
 
 1. **Consumer pins off `fb41fc8`.** The site's own lock has already moved: the
    peer pass rebuilt the fork in-tree (`device.rs`, `sens.rs`) and re-stamped
@@ -37,7 +36,8 @@ that proves it. Nothing here adds a runtime npm dependency.
    `db8b615`. The two downstream consumers (`avante`, `avanteesports`) are
    still at `fb41fc8`: a bump there needs the vendored copy re-synced at a
    revision whose checks have been read here. `../avante/avante-engine` sits
-   at `6bc107e` (anim, body, colliders, driving, nav, stream, world, `sim.js`);
+   at `c202628` (anim, body, colliders, driving, nav, stream, world, `sim.js`,
+   device/sens, ai-cli);
    what still holds the consumers is the fork's own source set, which the
    scheduled build moves when it takes a green head.
 2. **Room props with weight.** The room's props are drawn at fixed map
