@@ -6,22 +6,13 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-1. **The Stop button in the run's first frame — not closable this way.** The
-   item asked for `components/ToolRaster.js` to paint the button in the same
-   state commit that sets `aria-busy`; it already does. A commit is flushed at
-   the end of the task that set it and painted on the next frame, so a run
-   shorter than a frame can finish before the button is on screen — no state
-   change can paint earlier than a paint. The ladder in
-   `scripts/workbench-browser.mjs` is the honest answer, and it is what runs —
-   opened on the heaviest dither now, where the run outlasts the poll's tick
-   (this pass).
-2. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
+1. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
    verified here; until it does, `engine.lock.json` and both consumers
    stay where they are. Verified green at `c8877c1` (engine, windows, shallow,
    the family check and the consumer jobs); what still holds the pins is the
    fork's own source set, which the scheduled build moves when it takes a green
    head.
-3. **Room props with weight.** The room's props are drawn at fixed map
+2. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
    mug is a per-prop body plus a same-flight projection rather than a new
@@ -29,7 +20,7 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-4. **The traffic is still instanced primitives.** The coupe's slot is closed (see
+3. **The traffic is still instanced primitives.** The coupe's slot is closed (see
    Done): the manifest's CC0 city car stands in the third-person car, its paint
    is tagged so the garage's respray colours the body it claims to colour, and
    its tyre and hub nodes roll by the distance the sim moved rather than on a
@@ -41,22 +32,55 @@ that proves it. Nothing here adds a runtime npm dependency.
    734-unit showcase scale with its wheels inside the body, so it can neither
    roll nor be resprayed as a coupe.
    `components/openworld/district3d.js` owns the traffic path.
-5. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+4. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
    `components/openworld/render3d.js`, and it needs the prefab graph
    (`packages/avante-engine/src/prefabs.js`) to place it beside the penthouse
    driveway before the trigger has anything to point at.
-6. **Upscaling the site's own imagery.** The 3D assets are real now (see Done),
+5. **Upscaling the site's own imagery.** The 3D assets are real now (see Done),
    but the reader's photography, the OG cards and the favicons are what they
    were. That is an artwork pass with a licence and provenance record per file,
    not a build fix, and it was not started here.
-7. **The mobile HUD and the drive-in garage bay** — both still open from the
-   previous list, untouched by this pass.
+6. **Vercel's deploys were rate-limited, then failed three commits running.**
+   The identical tree builds clean in CI every time, so this reads as the
+   Vercel-side build, not the repository: `npx vercel inspect <deployment>
+   --logs` from a machine signed in to the Vercel CLI is the step that names
+   it. The canonical host (`shy-jble.freemilk.app`) is unaffected.
 
 ## Done in the passes this file records
 
+- **The four browser jobs were re-pointed at the desk that exists.** The
+  re-shelled desk (`components/desktop/DesktopShell.js` — a new app set whose
+  windows carry `data-window`, whose deep link is `?app=`, whose dock is
+  `.desk-dock-item`) replaced the old TOOLS/RASTER desk, and the four old
+  browser jobs failed on a DOM that no longer renders: the motion contract
+  waited for a boot screen that is gone, the workbench flow walked tool
+  windows that cannot open, the desk contrast sweep measured nothing (its root
+  selector matched nothing), and the a11y audit failed three `?win=` deep
+  links it could not open. The reconciliation keeps every check that still has
+  a subject: the motion contract proves the desk mounts, opens Finder on
+  mount, answers `?app=`, launches from the dock and survives a corrupt saved
+  setting; the workbench flow is the desk as it is now plus the walked room,
+  the streamed city and the phone HUD sections it already held; the desk
+  contrast sweep measures `.desk[data-shell="glass"]` on one surface; and the
+  a11y audit retires the three deep-link surfaces and reads both generations
+  of the walked room's sticks (`.rw-stick-move` and the phone HUD's
+  `[data-stick]`), so a named control is never called unnamed.
+- **The desk's own real violations are fixed.** axe called `.mb`'s
+  `role="menubar"` a critical (`aria-required-children`) — the bar is a
+  disclosure pattern, so the role without its required children is gone and
+  the triggers keep `aria-haspopup`. The phone HUD's sticks and car button
+  failed `label-content-name-mismatch`: the accessible name now carries the
+  visible glyph word ("Move", "Look", "car"), which is the word a voice-control
+  user says.
+- **The new desk's logic gate runs in CI.** `check:design`, `check:components`,
+  `check:desktop`, `check:craft`, `check:glb` and `check:images` are pure node,
+  so they joined the build job — the desk's reducer, registry, search, shell,
+  worker runner and VFS are held to the gate every push, where the old browser
+  flows used to carry that coverage. The world and HUD gates stay in their own
+  browser jobs: their wrappers skip (exit 2) where no Chromium can launch.
 - **The penthouse shell is generated, not hand-placed.** Baseboard, crown mould
   and an LED cove are derived from the room's own 16×12 map — one instanced trim
   profile per visible wall face, each inset 4 mm so no two faces are coplanar, so

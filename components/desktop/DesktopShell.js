@@ -453,7 +453,11 @@ export default function DesktopShell() {
       <div className="desk-scrim" aria-hidden="true" />
 
       {/* menu bar */}
-      <div className="mb" role="menubar">
+      {/* No `role="menubar"`: a menubar requires `menu`/`menuitem` children and
+          this bar is a disclosure pattern — buttons that open panels — so the
+          role without its required children is axe's `aria-required-children`
+          critical. The triggers keep `aria-haspopup` and keyboard access. */}
+      <div className="mb">
         {/* Brand glyph only. The app menu beside it is the one place the name is
             printed, so the bar never reads the same word twice. */}
         <span className="mb-mark" aria-hidden="true"><ShyIcon name="spark" size="0.95em" /></span>

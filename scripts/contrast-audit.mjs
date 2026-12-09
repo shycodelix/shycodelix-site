@@ -54,14 +54,13 @@ const OPEN_DETAILS = argv.includes("--open-details");
 // One flag turns it on, so the rail sweep can be repeated the way a low-vision
 // reader reaches it.
 const ZOOM = Number(arg("zoom", 100));
-const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[data-pixel="8bit"]' : ".page.rd";
-// The desk walk opens TOOLS on RASTER, unless the caller already named the
-// window it wants (`?win=freemilk`); appending a path to a URL that carries a
-// query would ask for a route the export has not got. The room walk opens the
+const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[data-shell="glass"]' : ".page.rd";
+// The desk walk opens the re-shelled desk plain: the desk's own text is on one
+// glass surface, so one pass is the whole of it. The room walk opens the
 // first-person surface the way `?mode=room` does.
 const START = ROOM
   ? `${URL.replace(/\/$/, "")}/os/?mode=room`
-  : DESK ? (URL.includes("?") ? URL : `${URL.replace(/\/$/, "")}/os/desktop/?win=tools&tool=raster`) : URL;
+  : DESK ? `${URL.replace(/\/$/, "")}/os/desktop/` : URL;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -324,16 +323,13 @@ async function settleReveal(cap = 6000) {
   );
 }
 
-const SURFACES = ROOM ? ["room"] : DESK ? ["off", "soft", "hard"] : THEMES;
+// The desk is one glass surface with no scanline settings to walk: a single
+// pass is the whole of it. The room is one dark surface: no switch to walk.
+const SURFACES = ROOM ? ["room"] : DESK ? ["glass"] : THEMES;
 for (const theme of SURFACES) {
-  // The desk's three settings are an attribute on the shell, set here the way
-  // the Display tray sets it, so one walk covers the scanlines without a
-  // second script. The room is one dark surface: no switch to walk.
   if (DESK) {
-    await page.evaluate(
-      (value) => document.querySelector('.desk[data-pixel="8bit"]')?.setAttribute("data-crt", value),
-      theme,
-    );
+    // Nothing to switch: the desk's own themes live in System Settings, and the
+    // sweep measures the desk as it ships.
   } else if (!ROOM) {
     // Below 48rem the chip row folds behind the HUD's "Aa" toggle, so the chip
     // is in the page but has no box for the pointer: Playwright refused it as
@@ -500,7 +496,7 @@ for (const theme of SURFACES) {
 }
 
 console.log(
-  `\n${total} elements checked at ${WIDTH}px${ZOOM !== 100 ? ` at ${ZOOM}% zoom` : ""}${REDUCED ? " with reduced motion" : ""}${MORE ? " with prefers-contrast: more" : ""} across ${ROOM ? "the walked room" : DESK ? "the desk's three CRT settings" : `${THEMES.length} surfaces`}; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
+  `\n${total} elements checked at ${WIDTH}px${ZOOM !== 100 ? ` at ${ZOOM}% zoom` : ""}${REDUCED ? " with reduced motion" : ""}${MORE ? " with prefers-contrast: more" : ""} across ${ROOM ? "the walked room" : DESK ? "the desk's glass shell" : `${THEMES.length} surfaces`}; ${failures.length} failure(s); ${consoleErrors.length} console error(s).`,
 );
 if (failures.length) {
   // Worst last, and capped: a CI log is read from its tail, so the forty worst
