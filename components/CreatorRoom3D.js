@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { DESTINATIONS, CREDITS, ROOM } from "./creator-room/layout";
 import { destinationList } from "./creator-room/destinations";
 import { createRoomAudio } from "./creator-room/audio";
+import LicencesPanel from "./LicencesPanel";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -36,6 +37,7 @@ export default function CreatorRoom3D() {
   const [target, setTarget] = useState(null);
   const [paused, setPaused] = useState(false);
   const [credits, setCredits] = useState(false);
+  const [licences, setLicences] = useState(false);
   const [muted, setMuted] = useState(true);
   const [psx, setPsx] = useState(false);
   const [stats, setStats] = useState(null);
@@ -81,8 +83,8 @@ export default function CreatorRoom3D() {
   }, [router]);
 
   useEffect(() => {
-    handle.current?.setPaused(paused || credits);
-  }, [paused, credits]);
+    handle.current?.setPaused(paused || credits || licences);
+  }, [paused, credits, licences]);
 
   useEffect(() => {
     handle.current?.setLowFi(psx);
@@ -157,7 +159,7 @@ export default function CreatorRoom3D() {
         {ready ? "Room ready" : `Loading the room · ${stats ? stats.loaded.length : 0}/4 props`}
       </p>
 
-      {paused && !credits && (
+      {paused && !credits && !licences && (
         <div className="croom-window" role="dialog" aria-modal="true" aria-label="Pause menu">
           <h2>Paused</h2>
           <div className="croom-row">
@@ -189,9 +191,18 @@ export default function CreatorRoom3D() {
             ))}
           </div>
           <p className="croom-hint">Or press 1 to 5 anywhere in the room</p>
+          <button type="button" className="croom-close" onClick={() => setLicences(true)}>
+            Licences
+          </button>
           <button type="button" className="croom-close" onClick={() => setPaused(false)}>
             Back to the room
           </button>
+        </div>
+      )}
+
+      {licences && (
+        <div className="croom-window" role="dialog" aria-modal="true" aria-label="Licences">
+          <LicencesPanel onClose={() => setLicences(false)} onBack={() => setLicences(false)} autoFocus />
         </div>
       )}
 
