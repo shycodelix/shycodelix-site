@@ -394,7 +394,7 @@ export default function MobileHud({
 
       <LookPad world={world} />
 
-      <Stick world={world} kind="move" variant="move" label="Movement stick. Push past the ring to run. Keyboard WASD still works." />
+      <Stick world={world} kind="move" variant="move" label="MOVE stick — push past the ring to run. Keyboard WASD still works." />
 
       {/* the thumb cluster: four targets, then a wheel for the rest */}
       <div className={styles.actions} data-actions="true">

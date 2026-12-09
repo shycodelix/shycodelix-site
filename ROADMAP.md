@@ -685,3 +685,28 @@ that proves it. Nothing here adds a runtime npm dependency.
   (the engine's gain and the cm/360° behind it), mirrored in `@avante/ai-cli`
   and documented in `docs/CLI.md`; the site's converter and the engine's
   camera now read one table instead of two.
+- **The reader headings read the wrong token family.** `app/shy.css` painted
+  `.rd-sec h2` with the global `--ink` and eyebrows with `--ink-faint`, which
+  are `tokens.css`'s dark-surface semantics (`--n-50` off-white) and never flip
+  with `data-rd-theme` — on the light surface that is off-white ink on white
+  paper (1.09:1 on Experience/About, the rail tabs share the pattern). Both now
+  read the reader tokens (`--rd-text`, `--rd-ink-soft`), which each section
+  already re-scopes for its own surface (the lab, the dark wall, the orange
+  band), so one rule is right on every surface instead of right on one.
+- **The MOVE stick's name now starts with its visible word.** Axe's
+  `label-content-name-mismatch` fired once per walked-room surface: the button
+  shows `MOVE`, but its `aria-label` began "Movement stick…", and a
+  voice-control user saying "MOVE" needs the word itself in the name. The label
+  now opens `MOVE stick — …`.
+- **Still open from the `6ae7073` contrast run:** the rail-tab links, the
+  achievement/case-index links (off-white and mint on white in light), the
+  `.rd-proof-note` muted lines and the hero buttons measured mid-entrance at
+  `op=0.12`. The first three are the same token-family question in
+  `ReaderRail.css`/the ach rules; the last is the sweep reading elements
+  mid-animation. The zone sweeps (dark/light/393) were 0-below-AA on
+  `41423eb`; this audit is the stricter all-text sweep.
+- **The fork took upstream's `device.rs` and `sens.rs` finite checks.** The
+  vendored crate now exports the same Low/Balanced/High/Ultra table the CLI
+  and the typed bindings answer, and its converter refuses NaN/infinity like
+  upstream instead of letting `> 0.0` comparisons wave them through (NaN fails
+  every comparison, but the old form also let `inf` sens through to `inf cm`).

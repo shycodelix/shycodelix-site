@@ -44,12 +44,19 @@ pub fn yaw_for(id: &str) -> Option<f32> {
     YAWS.iter().find(|entry| entry.id == id).map(|entry| entry.degrees)
 }
 
+/// A number that can describe a turn: finite, and greater than zero. `NaN` and
+/// an infinity are rejected here so a caller never formats `NaN cm`.
+fn usable(value: f32) -> bool {
+    value.is_finite() && value > 0.0
+}
+
 /// Centimetres of mouse travel for one full turn.
 ///
 /// Returns `None` for inputs that cannot describe a turn (zero or negative DPI,
-/// sensitivity or yaw), so a caller never formats `inf`.
+/// sensitivity or yaw, plus the non-finite numbers that round to those), so a
+/// caller never formats `inf`.
 pub fn cm_per_360(dpi: f32, sens: f32, yaw: f32) -> Option<f32> {
-    if !(dpi > 0.0) || !(sens > 0.0) || !(yaw > 0.0) {
+    if !(usable(dpi) && usable(sens) && usable(yaw)) {
         return None;
     }
     Some((TURN_DEGREES * CM_PER_INCH) / (dpi * sens * yaw))
@@ -62,7 +69,7 @@ pub fn in_per_360(dpi: f32, sens: f32, yaw: f32) -> Option<f32> {
 
 /// Effective DPI — the number two players actually compare.
 pub fn edpi(dpi: f32, sens: f32) -> Option<f32> {
-    if !(dpi > 0.0) || !(sens > 0.0) {
+    if !(usable(dpi) && usable(sens)) {
         return None;
     }
     Some(dpi * sens)
@@ -72,7 +79,7 @@ pub fn edpi(dpi: f32, sens: f32) -> Option<f32> {
 ///
 /// `target = source × (sourceYaw / targetYaw) × (sourceDpi / targetDpi)`
 pub fn convert_sensitivity(source_sens: f32, source_yaw: f32, target_yaw: f32, source_dpi: f32, target_dpi: f32) -> Option<f32> {
-    if !(source_sens > 0.0) || !(source_yaw > 0.0) || !(target_yaw > 0.0) || !(source_dpi > 0.0) || !(target_dpi > 0.0) {
+    if !(usable(source_sens) && usable(source_yaw) && usable(target_yaw) && usable(source_dpi) && usable(target_dpi)) {
         return None;
     }
     Some(source_sens * (source_yaw / target_yaw) * (source_dpi / target_dpi))
@@ -142,6 +149,22 @@ mod tests {
         assert_eq!(edpi(0.0, 1.0), None);
         assert_eq!(convert_sensitivity(1.0, 0.022, 0.0, 1600.0, 1600.0), None);
         assert_eq!(yaw_for("nope"), None);
+    }
+
+    #[test]
+    fn a_number_that_is_not_finite_is_not_a_turn() {
+        assert_eq!(cm_per_360(f32::NAN, 1.0, 0.022), None);
+        assert_eq!(cm_per_360(f32::INFINITY, 1.0, 0.022), None);
+        assert_eq!(edpi(f32::NAN, 1.0), None);
+        assert_eq!(convert_sensitivity(f32::NAN, 0.022, 0.07, 1600.0, 1600.0), None);
+    }
+
+    #[test]
+    fn the_yaw_table_covers_the_presets_the_tools_ship() {
+        for id in ["valorant", "cs2", "roblox", "pubg", "tarkov", "avante"] {
+            let yaw = yaw_for(id).unwrap_or_else(|| panic!("{id} is missing from the table"));
+            assert!(usable(yaw), "{id} has an unusable yaw: {yaw}");
+        }
     }
 
     #[test]

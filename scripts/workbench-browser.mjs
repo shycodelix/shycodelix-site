@@ -126,10 +126,16 @@ try {
   await page.locator('.desk-win[data-window="finder"]').waitFor({ state: "detached", timeout: 8000 });
 
   // Spotlight answers its own app's name with that app: the search is the
-  // desk's keyboard way in, and the result row opens the window.
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Control+k");
-  await page.locator(".spot-field").waitFor({ timeout: 5000 });
+  // desk's keyboard way in, and the result row opens the window. The flow
+  // opens it through the menu-bar button a mouse visitor presses: the earlier
+  // Escape + Ctrl+K sequence raced the close Escape itself performs (Escape
+  // closes the top window when nothing else is open, so the pair landed on a
+  // desk mid-teardown), and headless Chromium did not always deliver the
+  // chord. The shortcut's own mapping stays asserted by `check:desktop`,
+  // which reads `SHORTCUTS` directly; this flow proves opening, searching
+  // and launching, which is the part only a browser can.
+  await page.locator('.mb-status[aria-label="Spotlight"]').click();
+  await page.locator(".spot-field").waitFor({ timeout: 15000 });
   await page.locator(".spot-field").fill("Terminal");
   await page.locator(".spot-row").first().waitFor({ timeout: 5000 });
   await page.keyboard.press("Enter");
