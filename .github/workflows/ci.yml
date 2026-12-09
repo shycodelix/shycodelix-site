@@ -394,8 +394,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/bin/wasm-bindgen
-            crates/avante-engine/target
-          key: engine-rebuild-${{ runner.os }}-wb0.2.130-${{ hashFiles('rust-toolchain.toml', 'crates/avante-engine/Cargo.lock') }}
+            .cache/avante-engine
+          key: engine-rebuild-${{ runner.os }}-wb0.2.130-${{ hashFiles('rust-toolchain.toml', 'engine.lock.json') }}
       # The cache restores whatever wasm-bindgen it saved, and a glue produced by
       # another version differs byte for byte — which is exactly what a red
       # rebuild guard reported while a fresh build elsewhere was green. Ask for
@@ -411,6 +411,6 @@ jobs:
       - name: The committed module is what the crate builds
         run: |
           if ! git diff --exit-code -- public/avante engine.lock.json; then
-            echo "::error::public/avante does not match a fresh build of crates/avante-engine — run npm run engine:rebuild and commit the result"
+            echo "::error::public/avante does not match a fresh build of the engine at the pin — run npm run engine:rebuild and commit the result"
             exit 1
           fi

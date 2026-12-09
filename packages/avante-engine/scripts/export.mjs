@@ -4,9 +4,9 @@
 
    The layout is the *same* layout as this repo, on purpose. The build, stamp,
    guard and smoke scripts are path-relative to the repository root
-   (`crates/avante-engine`, `public/avante`, `lib/avante`, `scripts/…`), so an
+   (`engine.lock.json`, `public/avante`, `lib/avante`, `scripts/…`), so an
    export that flattened them into `crate/` and `artifacts/` produced a tree
-   whose own scripts could not find the crate they were supposed to build. A
+   whose own scripts could not find the pin they were supposed to build. A
    copied script has to run unchanged in the copy, or the copy is not an export.
 
    So: preserve the paths, write a root `package.json` that wires the scripts up,
@@ -44,7 +44,11 @@ const LAYOUT = [
   // copy but loses the only record of which engine revision it came from.
   "packages/avante-engine/VENDOR.md",
   "packages/avante-engine/scripts/vendor-media.mjs",
-  "crates/avante-engine",
+  // The engine's Rust is not copied: the export carries the pin and the two
+  // scripts that turn it into a checkout, so the copy builds the same commit.
+  "engine.lock.json",
+  "scripts/fetch-engine.sh",
+  "scripts/engine-cache.mjs",
   "public/avante/avante_engine.wasm",
   "public/avante/build.json",
   "public/avante/pkg",
@@ -112,7 +116,7 @@ scripts in \`scripts/\` run here unchanged.
 | Path | What it is |
 | --- | --- |
 | \`packages/avante-engine/src/\` | The JavaScript runtime (\`engine.js\`), the device/tier facade (\`facade.js\`), the sensitivity catalogue (\`sensitivity.js\`), the adaptive device profiler and frame governor (\`device.js\`), the procedural districts (\`procgen.js\`), the asset registry (\`assets.js\`), the vehicle catalogue (\`vehicles.js\`), contracts and heat (\`contracts.js\`), the spec-sheet recompiler (\`asakura.js\`) and the barrel. |
-| \`crates/avante-engine/\` | The Rust core: ECS, physics, vehicle model, the raw ABI, optional wasm-bindgen bindings. |
+| \`engine.lock.json\` | The pin: the \`shycodelix/avante\` commit the module is built from, fetched by \`scripts/fetch-engine.sh\`. |
 | \`public/avante/\` | The committed artifacts: the import-free raw module, the wasm-bindgen pair, and \`build.json\`. |
 | \`lib/avante/\` | Two-line re-export shims kept so the site's imports stayed unchanged. |
 | \`scripts/\` | \`build-avante.sh\` (raw → copy → bindings → stamp → check), \`smoke-avante.mjs\`. |
@@ -125,7 +129,7 @@ npm test        # cargo test + check + smoke
 Read \`EXTRACTION.md\` for the boundary: what is engine, what stayed with the site.
 `);
 
-  writeFileSync(join(target, ".gitignore"), "crates/avante-engine/target/\nnode_modules/\n");
+  writeFileSync(join(target, ".gitignore"), ".cache/avante-engine/\nnode_modules/\n");
   console.log("wrote package.json, README.md and .gitignore");
 }
 

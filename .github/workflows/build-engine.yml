@@ -1,11 +1,11 @@
 name: Build engine artifact
 
-# An engine bump is three files that have to move together: the pin in
-# engine.lock.json, the sources under crates/avante-engine, and the two committed
-# artifacts the page loads. Only the last one needs a Rust toolchain, which is why
-# it happens here: push the sources, dispatch this with the upstream revision, and
-# the artifacts land in the same commit as the pin. `wasm.yml` handles the case
-# where the sources moved on their own; this handles the case where the pin did.
+# An engine bump is two things that have to move together: the pin in
+# engine.lock.json and the two committed artifacts the page loads. The sources
+# are not in this repository — the build fetches the engine at the pin — so a
+# dispatch with an upstream revision is all it takes, and the artifacts land in
+# the same commit as the pin. `wasm.yml` handles the case where the engine moved
+# on its own; this handles the case where the pin did.
 on:
   workflow_dispatch:
     inputs:
@@ -107,13 +107,14 @@ jobs:
           # value of the whole script in addition to anything it logs, so
           # `VERSION` came out as "0.2.130\nundefined" and `cargo install` refused
           # it. The shape check below is the same mistake caught one step later.
+          ENGINE=$(bash scripts/fetch-engine.sh)
           VERSION=$(node -e '
             const fs = require("fs");
-            const toml = fs.readFileSync("crates/avante-engine/Cargo.toml", "utf8");
+            const toml = fs.readFileSync(process.argv[1], "utf8");
             const m = /wasm-bindgen\s*=\s*\{\s*version\s*=\s*"([0-9.]+)"/.exec(toml);
-            if (!m) { console.error("crates/avante-engine/Cargo.toml names no wasm-bindgen version"); process.exit(1); }
+            if (!m) { console.error("the engine crate names no wasm-bindgen version"); process.exit(1); }
             process.stdout.write(m[1]);
-          ')
+          ' "$ENGINE/crates/avante-engine/Cargo.toml")
           case "$VERSION" in
             [0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "::error::wasm-bindgen version read as '$VERSION'"; exit 1 ;;
@@ -125,7 +126,9 @@ jobs:
           wasm-bindgen --version
 
       - name: Test the crate natively
-        run: cargo test --manifest-path crates/avante-engine/Cargo.toml --locked
+        run: |
+          ENGINE=$(bash scripts/fetch-engine.sh)
+          cargo test --manifest-path "$ENGINE/crates/avante-engine/Cargo.toml" --locked
 
       - name: Build and stamp both artifacts
         run: bash scripts/build-avante.sh
