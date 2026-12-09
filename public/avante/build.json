@@ -2,7 +2,7 @@
   "bytes": 88907,
   "budgetKb": 96,
   "sha256": "311aefd51452f5fe16e215327778d57cb0a80078f7871048200778a95b43a290",
-  "sources": "762ad542e3490f2a",
+  "sources": "763d6259c368d4d2",
   "origin": "site-fork",
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
@@ -41,9 +41,9 @@
     "memory"
   ],
   "bindings": {
-    "bytes": 181742,
-    "sha256": "41b113a70dddec8d82c715b8f3f6fae6f1aa1dde09324c893a166aba09796276",
-    "glueBytes": 23293,
+    "bytes": 189632,
+    "sha256": "d0d20a4c991826b8bfb568b11eb13d56dc69f7ac87e611284123d648e99a8da6",
+    "glueBytes": 27573,
     "imports": [
       "__wbg___wbindgen_throw_4c88d8bf264fd984",
       "__wbindgen_init_externref_table"
@@ -59,6 +59,7 @@
       "__wbindgen_externrefs",
       "__wbindgen_free",
       "__wbindgen_malloc",
+      "__wbindgen_realloc",
       "__wbindgen_start",
       "av_advance",
       "av_biome",
@@ -102,7 +103,9 @@
       "avante_state",
       "avante_stats",
       "avante_ticks",
+      "device_profile",
       "ground_query",
+      "look_gain_for",
       "memory",
       "nav_add_agent",
       "nav_agents",
@@ -119,6 +122,7 @@
       "rig_samples",
       "rig_state",
       "rig_update",
+      "sens_convert",
       "streamer_instantiate",
       "streamer_live",
       "streamer_move_to",
@@ -133,7 +137,8 @@
       "wheeledcar_new",
       "wheeledcar_state",
       "wheeledcar_steering_lock",
-      "wheeledcar_torque_at"
+      "wheeledcar_torque_at",
+      "yaw_degrees"
     ]
   }
 }
