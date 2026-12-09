@@ -7,8 +7,8 @@
 :HL["/_next/static/media/silkscreen-s.p.02ey6hpcaxq4u.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
 :HL["/_next/static/chunks/0qovx2gqef17x.css","style"]
 :HL["/_next/static/chunks/0z6zkzbk1xyc4.css","style"]
-:HL["/_next/static/chunks/2dc93wg35hrs6.css","style"]
-:HL["/_next/static/chunks/3uzuf5trk4-iu.css","style"]
+:HL["/_next/static/chunks/0ifx1tnytc-w9.css","style"]
+:HL["/_next/static/chunks/0e6ead3m_zmcn.css","style"]
 :HL["/photos/archive/me-studio-01.webp","image"]
 :HL["/photos/archive/team-boom-01.webp","image"]
 :HL["/photos/lionne.jpg","image"]
@@ -16,4 +16,4 @@
 :HL["/photos/abaddon-solo.jpg","image"]
 :HL["/avante/logo-white.svg","image"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"daMjdzeqWA2eqFsvqV7Mk","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"X0zzayGR0U6LXrQhNy6_L","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
