@@ -65,7 +65,7 @@ async function walkToPrompt(label) {
     // Cold CI runs kept losing the desk: the walk is heading-based, so a spawn
     // that starts facing away needs more left turns than four passes gave it,
     // and two degrees of start heading decide whether the spiral crosses the
-    // monitor's reach. Eight passes now, swinging both ways the way a person
+    // monitor's reach. Fourteen passes now, swinging both ways the way a person
     // looks around, with the wider per-pass wait a loaded runner needs.
     for (let pass = 0; pass < 14; pass += 1) {
       if (await seen(5000)) return;
@@ -84,7 +84,11 @@ async function usePrompt() {
   // key is not reliably delivered to a page that is driving a canvas in
   // headless Chromium, so the control is clicked — it is the affordance a mouse
   // visitor uses, and the one a keyboard reaches with Enter.
-  await page.locator(".rw-prompt").waitFor({ timeout: 10000 });
+  // Attached, not visible: the walk stops the moment the prompt appears, which
+  // can be mid-fade — Playwright's `visible` waited on the transition and timed
+  // out over a prompt that was already there and clickable. The poll below is
+  // the real assertion (it clicks only a prompt that exists).
+  await page.locator(".rw-prompt").waitFor({ state: "attached", timeout: 20000 });
   const used = await page.evaluate(async () => {
     const deadline = performance.now() + 8000;
     while (performance.now() < deadline) {

@@ -1084,7 +1084,7 @@
   font-size: var(--text-2xs);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-dim);
   background: var(--paper-raised);
   border-bottom: 1px solid var(--line);
   z-index: 1;

@@ -732,3 +732,13 @@ that proves it. Nothing here adds a runtime npm dependency.
   settles 600 ms and skips still-transitioning elements (`op=0.12` entrance
   frames were being measured as colours). The walked-room prompt search runs
   14 passes after losing the desk at 8 on a cold runner.
+
+- **Reader contrast is green end to end.** The `e326479`/`3737735` runs read
+  0 below AA on dark and light (743 elements, incl. the prefers-contrast
+  sweep) after the token-family moves. What's left of that job is the desk
+  sweep: Finder column heads read `--ink-faint`, a 38% mix that lands at
+  2.75:1 on the dark `--paper-raised` tile — now `--ink-dim`, the same 62%
+  mix the desk's own contrast gate already measures. And the workbench's
+  prompt wait now waits for *attached*, not *visible*: the walk stops the
+  moment the prompt appears mid-fade, and `visible` timed out over a prompt
+  that was already clickable.
