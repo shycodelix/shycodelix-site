@@ -551,6 +551,76 @@ test("the district's living layers update without a GPU, and every matrix is fin
   assert.ok(farMesh.instanceMatrix.array.every((value) => Number.isFinite(value)), "a culled walker still has a finite matrix");
 });
 
+test("the street's traffic is the vendored car, instanced per part", () => {
+  // The lane was boxes because a box per car per part is a draw call per car.
+  // The fix is the model's own parts — one `InstancedMesh` each for the whole
+  // street — which only works if every part's place inside the car travels with
+  // it, so this holds the body, the paint, the heading and the fallback.
+  const kit = createDistrictKit(THREE);
+  const model = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 1), new THREE.MeshStandardMaterial({ name: "Kit white" }));
+  body.position.set(0, 0.5, 0);
+  const wheel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshStandardMaterial({ name: "Kit black" }));
+  wheel.position.set(0.7, 0.2, 0.4);
+  model.add(body, wheel);
+  assert.ok(fitVehicle(THREE, model, 1.9), "the street's body is fitted exactly like the coupe's");
+
+  const car = (x, z, speed, paint, yaw = 0) => ({ x, z, yaw, speed, paint, driver: { id: 1 } });
+  const street = kit.trafficField(
+    [car(2, 2, 9, "#ff0000"), car(14, -3, 0, "#0000ff", Math.PI)],
+    { model: { gltf: { scene: model } } },
+  );
+  assert.equal(street.userData.body, "model");
+  assert.equal(street.userData.count, 2);
+  assert.equal(street.userData.parts, 2, "one instanced pass per part of the model");
+
+  const passes = street.children.filter((child) => child.isInstancedMesh);
+  assert.equal(street.userData.draws, passes.length, "the reported draw count is the passes it made");
+  const bodies = passes.filter((mesh) => mesh.userData.shared);
+  assert.equal(bodies.length, 2, "the model's own parts are the body, and they are shared");
+  for (const mesh of bodies) {
+    assert.equal(mesh.count, 2, "one instance per car");
+    assert.equal(mesh.instanceColor?.count, 2, "one paint per car");
+  }
+  // The parts are the model's own geometry: the clone shares them, so a rebuild
+  // costs no download and the coupe keeps the car it is wearing.
+  const geometries = new Set();
+  model.traverse((object) => object.isMesh && geometries.add(object.geometry));
+  for (const mesh of bodies) assert.ok(geometries.has(mesh.geometry), "a pass draws the model's own geometry");
+  assert.equal(model.parent, null, "the source scene is never re-parented into the street");
+
+  const matrix = new THREE.Matrix4();
+  // The fitted car's nose is +X and the lane's forward is (sin yaw, cos yaw):
+  // at yaw 0 the nose must run along +Z, and at yaw π along −Z.
+  bodies[0].getMatrixAt(0, matrix);
+  assert.ok(Math.abs(matrix.elements[2] - 1) < 1e-6, `a car at yaw 0 faces +Z (got ${matrix.elements[2]})`);
+  bodies[0].getMatrixAt(1, matrix);
+  assert.ok(Math.abs(matrix.elements[2] + 1) < 1e-6, `a car at yaw π faces −Z (got ${matrix.elements[2]})`);
+  // The parked car sits where the workspace put it, give or take its own extent.
+  const parked = new THREE.Vector3(matrix.elements[12], matrix.elements[13], matrix.elements[14]);
+  assert.ok(Math.hypot(parked.x - 14, parked.z + 3) < 2.5, `the parked car is off its anchor at ${parked.x},${parked.z}`);
+
+  const read = () => passes.map((mesh) => Array.from(mesh.instanceMatrix.array));
+  const first = read();
+  street.userData.update(1 / 60, 1.2);
+  const second = read();
+  street.userData.update(1 / 60, 1.4);
+  for (const array of second.concat(read())) {
+    assert.ok(array.every((value) => Number.isFinite(value)), "a matrix with a NaN in it draws nothing and never says why");
+  }
+  assert.notDeepEqual(second, first, "the cruising car moves between frames");
+
+  // No model, no meshes, and no cars at all: each keeps the boxes rather than
+  // an empty lane or a strut standing in for a car.
+  assert.equal(kit.trafficField([car(2, 2, 0, null)]).userData.body, "boxes");
+  assert.equal(
+    kit.trafficField([car(2, 2, 0, null)], { model: { gltf: { scene: new THREE.Group() } } }).userData.body,
+    "boxes",
+    "a model with no mesh in it is not a body",
+  );
+  assert.equal(kit.trafficField([]).userData.count, 0);
+});
+
 test("the generator is a function, not a stream", () => {
   const seed = 0x1234;
   const first = generateChunk({ seed, cx: 0, cz: 0 });
