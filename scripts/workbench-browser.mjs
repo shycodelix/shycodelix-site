@@ -103,10 +103,15 @@ async function usePrompt() {
 try {
   /* ---------- the re-shelled desk ---------- */
   await page.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
+  // The shell is there before any window: this waits for the shell, and the
+  // first window is asserted on its own wait below. A count taken in the gap
+  // between the two races hydration on a cold runner and reported "no Finder"
+  // over a desk whose own state — printed on failure — already showed it.
   await page.locator('.desk[data-shell="glass"]').waitFor({ timeout: 20000 });
   assert.ok(!(await page.locator(".boot").count()), "the re-shelled desk has no boot screen");
   // The desk mounts with its first window already up, and `?app=` names another:
   // the deep link a share can point at rather than at the whole desktop.
+  await page.locator('.desk-win[data-window="finder"]').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('.desk-win[data-window="finder"]').count(), 1, "the desk opens Finder on mount");
   await page.goto(`${base}/os/desktop/?app=terminal`, { waitUntil: "domcontentloaded" });
   await page.locator('.desk-win[data-window="terminal"]').waitFor({ timeout: 20000 });
