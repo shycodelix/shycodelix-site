@@ -55,7 +55,8 @@
     "measure:glass": "node scripts/measure-glass.mjs",
     "check:props": "node scripts/check-props.mjs",
     "shoot:world": "node scripts/shoot-world.mjs",
-    "check:licences": "node scripts/check-licences.mjs --root . && node --test scripts/test-licences.mjs"
+    "check:licences": "node scripts/check-licences.mjs --root . && node --test scripts/test-licences.mjs",
+    "design:lint": "node scripts/design-lint.mjs app components"
   },
   "dependencies": {
     "gsap": "^3.15.1",
