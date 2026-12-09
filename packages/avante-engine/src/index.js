@@ -19,6 +19,7 @@ export * from "./interactables.js";
 export * from "./assets.js";
 export * from "./vehicles.js";
 export * from "./physics.js";
+export * from "./room.js";
 export * from "./asakura.js";
 export * from "./contracts.js";
 export * from "./city.js";

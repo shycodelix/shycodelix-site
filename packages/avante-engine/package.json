@@ -23,7 +23,8 @@
     "./design": "./src/design.js",
     "./interactions": "./src/interactions.js",
     "./craft": "./src/craft.js",
-    "./media-compute": "./src/media-compute.js"
+    "./media-compute": "./src/media-compute.js",
+    "./room": "./src/room.js"
   },
   "sideEffects": false,
   "scripts": {
