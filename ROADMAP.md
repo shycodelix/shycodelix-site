@@ -6,33 +6,40 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-- **The desk's browser checks still assert a desk that no longer renders — this
-  is the red set, and an earlier entry below claimed it was fixed.** CI on
-  `a373b84` fails Motion contract ("the desktop renders with the boot skipped",
-  "leaves the boot screen and its taskbar is there (none)"), Workbench, the desk
-  contrast sweep and the a11y audit. The page is not broken: `/os/desktop` serves
-  `components/desktop/DesktopShell.js` — a macOS-shaped desk with `.mb`,
-  `.desk-win`, `.desk-dock`, `?app=` deep links and no boot phase — while
-  `components/Desktop.js` (`.boot`, `.boot-skip`, `.startbtn`, `[data-pixel]`,
-  `.px-boss`, `.win[data-win=…]`) is imported by nothing. The four scripts are
-  210 / 932 / 579 / 404 lines and every one of them still waits on the retired
-  DOM, so they fail with "no page error" rather than a real fault. Re-pointing
-  them is the next pass's first job; nothing else in this file can be trusted
-  until the browser jobs have a subject again.
-- **The re-shelled desk's top bar does not paint its labels.** Read in a browser
-  at 393×852 on the preview: `.mb` is present, hit-testable and its menu opens
-  (`Settings… ⌘,`, `Hide all windows ⌥⌘H`), but the bar's own text renders as a
-  near-black band in both captures — the clock and the five triggers are
-  invisible. `app/desktop.css` owns it; a contrast/text-paint pass on `.mb` is
-  the fix, and the desk contrast sweep currently cannot report it because it
-  measures nothing.
+- **The browser jobs now run against the re-shelled desk; three of four are
+  still red, and each red now has a named cause.** CI on `6ae7073` is the first
+  green-capable evidence: Motion contract and Build the export passed, and the
+  reconciled scripts (`0f3eabf`, further worked by the peer) ran end to end.
+  Workbench failed waiting for `.spot-field` after `Control+k` — Chromium owns
+  that chord on Windows/Linux, so it never reaches the page; the flow now opens
+  Spotlight through the menu-bar button (the path a mouse visitor takes), and
+  `SHORTCUTS.spotlight` in `lib/desktop/windows.js` accepts the delivered
+  Ctrl chord alongside ⌘K, asserted by `check:desktop`.
+  Accessibility failed on one node only: the move stick's accessible name
+  ("Movement stick…") did not carry its visible "MOVE" glyph as a word; the
+  label now opens with the glyph word itself. Both fixes are committed here
+  but not yet re-run green. Contrast sweeps remain red with
+  named classes: light-surface headings at 1.09:1 (`h2` paper ink on white),
+  mint case-index links on white at 1.39:1, section eyebrow chips at
+  2.47–2.72:1, proof notes at 2.75:1, the capabilities eyebrow on orange at
+  1.95:1, and hero links caught at 0.12 opacity mid-reveal. The `.mb` label
+  paint item below is still unverified in a browser.
+- **The re-shelled desk's top bar did not paint its labels.** Read in a browser
+  at 393×852 on an earlier preview: `.mb` was present, hit-testable and its menu
+  opened (`Settings… ⌘,`, `Hide all windows ⌥⌘H`), but the bar's own text
+  rendered as a near-black band in both captures — the clock and the five
+  triggers invisible. `app/desktop.css` owns it and has since grown by ~70 lines;
+  whether that paint is fixed belongs to the first browser run above.
 
-1. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
-   verified here; until it does, `engine.lock.json` and both consumers
-   stay where they are. Verified green at `c8877c1` (engine, windows, shallow,
-   the family check and the consumer jobs); what still holds the pins is the
-   fork's own source set, which the scheduled build moves when it takes a green
-   head.
+1. **Consumer pins off `fb41fc8`.** The site's own lock has already moved: the
+   peer pass rebuilt the fork in-tree (`device.rs`, `sens.rs`) and re-stamped
+   `engine.lock.json` at `7ff7edf…` with a rebuilt wasm, merged here as
+   `db8b615`. The two downstream consumers (`avante`, `avanteesports`) are
+   still at `fb41fc8`: a bump there needs the vendored copy re-synced at a
+   revision whose checks have been read here. `../avante/avante-engine` sits
+   at `6bc107e` (anim, body, colliders, driving, nav, stream, world, `sim.js`);
+   what still holds the consumers is the fork's own source set, which the
+   scheduled build moves when it takes a green head.
 2. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
@@ -41,30 +48,18 @@ that proves it. Nothing here adds a runtime npm dependency.
    click that grabs, or a walk that bumps, and what the mug does when it
    lands. `components/RoomWalk.js` owns the projection; the crate's
    `crates/avante-engine/src/physics.rs` owns the math.
-3. **The traffic is still instanced primitives.** The coupe's slot is closed (see
-   Done): the manifest's CC0 city car stands in the third-person car, its paint
-   is tagged so the garage's respray colours the body it claims to colour, and
-   its tyre and hub nodes roll by the distance the sim moved rather than on a
-   fixed clock. What is left is the street itself: `trafficField` still draws
-   every parked and cruising car from boxes, and putting a `.glb` there is a
-   draw-call budget question — a per-part `InstancedMesh` per car, or one merged
-   body per model — before it is a content one. `ToyCar.glb` stays verified but
-   unbound for that reason and one more: it is a single welded mesh at a
-   734-unit showcase scale with its wheels inside the body, so it can neither
-   roll nor be resprayed as a coupe.
-   `components/openworld/district3d.js` owns the traffic path.
-4. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
+3. **A drive-in garage bay.** `lib/openworld/garage.js` has the cars, paints,
    tunes and mods and the pause menu can apply all of them, but there is no
    room to drive into: the bay is a prefab plus a trigger in
    `components/RoomWalk.js` and a lift camera in
    `components/openworld/render3d.js`, and it needs the prefab graph
    (`packages/avante-engine/src/prefabs.js`) to place it beside the penthouse
    driveway before the trigger has anything to point at.
-5. **Upscaling the site's own imagery.** The 3D assets are real now (see Done),
+4. **Upscaling the site's own imagery.** The 3D assets are real now (see Done),
    but the reader's photography, the OG cards and the favicons are what they
    were. That is an artwork pass with a licence and provenance record per file,
    not a build fix, and it was not started here.
-6. **Vercel's deploys were rate-limited, then failed three commits running.**
+5. **Vercel's deploys were rate-limited, then failed three commits running.**
    The identical tree builds clean in CI every time, so this reads as the
    Vercel-side build, not the repository: `npx vercel inspect <deployment>
    --logs` from a machine signed in to the Vercel CLI is the step that names
@@ -72,6 +67,15 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
+- **The street's traffic is the kit's car, instanced per part.** `trafficField`
+  in `components/openworld/district3d.js` clones the manifest's fitted CC0 city
+  car, measures each part's transform inside it, and draws the whole street as
+  one `InstancedMesh` per part, painted per instance; the boxes remain only as
+  the no-model fallback. `render3d.js` hands the same loaded model over when it
+  lands and rebuilds the living layer, and a traffic rebuild disposes instance
+  buffers only, never the geometry the coupe is wearing.
+  `scripts/test-openworld.mjs` holds the heading as a direction (a fitted
+  column is not unit length), the shared geometry, and all three fallbacks.
 - **Recorded, wrongly, as "the four browser jobs were re-pointed at the desk
   that exists".** They were not, and this file said so in the past tense for a
   pass that only produced the paragraph. CI on `a373b84` is the evidence: the

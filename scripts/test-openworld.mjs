@@ -608,6 +608,7 @@ test("the street's traffic is the vendored car, instanced per part", () => {
   const backwards = noseAt(1);
   assert.ok(Math.abs(backwards.z + 1) < 1e-6, `a car at yaw π faces −Z (got ${backwards.z.toFixed(4)})`);
   // The parked car sits where the workspace put it, give or take its own extent.
+  bodies[0].getMatrixAt(1, matrix);
   const parked = new THREE.Vector3(matrix.elements[12], matrix.elements[13], matrix.elements[14]);
   assert.ok(Math.hypot(parked.x - 14, parked.z + 3) < 2.5, `the parked car is off its anchor at ${parked.x},${parked.z}`);
 
