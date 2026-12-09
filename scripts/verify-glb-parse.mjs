@@ -9,6 +9,16 @@
  * document with a dangling reference is the loader itself.
  */
 import { readFileSync } from "node:fs";
+
+/* three's loaders reach for `self` and for the browser's image decoders. Node
+ * has neither, and a model that carries real textures now takes that path — the
+ * stripped Kenney files never did, which is why this went unnoticed. The two
+ * shims below let the loader build the scene graph and the texture records in
+ * Node; pixels are not decoded, which is exactly the part this gate is not
+ * testing. */
+globalThis.self ||= globalThis;
+if (typeof globalThis.createImageBitmap !== "function") globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const manifest = JSON.parse(readFileSync("public/assets/open-world/manifest.json", "utf8"));

@@ -136,7 +136,7 @@
 }
 
 .mapWrap {
-  width: clamp(78px, 22vw, 104px);
+  width: clamp(80px, 22vw, 104px);
   aspect-ratio: 1;
   border-radius: 50%;
   border: 1px solid var(--edge);
@@ -168,14 +168,22 @@
   padding-bottom: 6px;
 }
 
+/* The hint teaches once and then leaves: a permanent caption on a live view is
+   clutter, and after the first drag the finger already knows. It comes back on
+   hover for a mouse, and it never animates when the visitor asked for calm. */
 .lookHint {
   font-size: 8px;
   letter-spacing: 0.18em;
   color: rgba(244, 246, 255, 0.26);
   transition: opacity 120ms linear;
+  animation: lookHintFade 1.2s ease 6s forwards;
 }
 
-.lookPad[data-touching="true"] .lookHint { opacity: 0; }
+.lookPad[data-touching="true"] .lookHint { opacity: 0; animation: none; }
+
+@keyframes lookHintFade {
+  to { opacity: 0; }
+}
 
 /* ---------- the left thumb's stick ---------- */
 .stick {
@@ -366,5 +374,6 @@
   .action,
   .lookHint {
     transition: none;
+    animation: none;
   }
 }

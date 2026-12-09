@@ -162,5 +162,10 @@ test("every committed 3D model passes the gate the build runs", () => {
   // The rows it printed are the models the manifest names, one line each.
   const rows = run.stdout.split("\n").filter((line) => line.startsWith("ok  "));
   assert.ok(rows.length >= 1, "at least one model is verified");
-  for (const row of rows) assert.match(row, /bbox \d+\.\d+×\d+\.\d+×\d+\.\d+/, `${row} carries a real bounding box`);
+  // A model line carries a measured bounding box. An environment map is not a
+  // mesh, so the HDR lines are the one kind that legitimately has none.
+  const models = rows.filter((row) => !row.includes("· hdr ·"));
+  assert.ok(models.length >= 30, "the pack is still a pack, not one survivor");
+  for (const row of models) assert.match(row, /bbox \d+\.\d+×\d+\.\d+×\d+\.\d+/, `${row} carries a real bounding box`);
+  assert.ok(rows.some((row) => row.includes("· hdr ·")), "the environment map is verified too");
 });

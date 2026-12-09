@@ -566,9 +566,45 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     scene.environmentIntensity = 0.75;
     pmrem.dispose();
     envScene.traverse((object) => {
-      object.geometry?.dispose();
+      object.geometry?.dispose?.();
       object.material?.dispose?.();
     });
+  }
+
+  /* ---------- the real environment map ----------
+     The synthetic room above is the floor, not the ceiling: it gives a material
+     something to reflect, but it is one grey box. A CC0 HDRI of a real city
+     square is what makes a photoscanned bench, a car roof and a wet street read
+     as lit by the same sky. It loads after first paint (1.5 MB, PMREM'd once),
+     and if it never arrives the synthetic room stays — a downgrade, not a hole.
+     Both maps are CC0 from Poly Haven; the manifest carries their hashes. */
+  const envMaps = { day: null, night: null };
+  let envWanted = "day";
+  let envApplied = "synthetic";
+  {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const load = async (slot, url) => {
+      const { RGBELoader } = await import("three/examples/jsm/loaders/RGBELoader.js");
+      const hdr = await new RGBELoader().loadAsync(url);
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      envMaps[slot] = pmrem.fromEquirectangular(hdr).texture;
+      hdr.dispose();
+      if (slot === envWanted) {
+        scene.environment = envMaps[slot];
+        envApplied = `hdr:${slot}`;
+      }
+    };
+    load("day", "/assets/open-world/env/city-day-1k.hdr").catch(() => {});
+    load("night", "/assets/open-world/env/city-night-1k.hdr").catch(() => {});
+  }
+  /** Pick the map the hour wants, once it has arrived. */
+  function applyEnvironment(phaseName) {
+    const slot = phaseName === "NIGHT" ? "night" : "day";
+    envWanted = slot;
+    if (envMaps[slot]) {
+      scene.environment = envMaps[slot];
+      envApplied = `hdr:${slot}`;
+    }
   }
 
   /* ---------- sky, sun, fog ---------- */
@@ -1671,9 +1707,46 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   }
 
   /** One row, applied in arrival order. */
+  /**
+   * Dress a vendored model for this scene: real shadows, sRGB maps, and an
+   * environment response that matches the sky it stands under. Without this a
+   * photoscanned prop keeps the loader's defaults and reads as a cut-out.
+   */
+  function dressModel(entry) {
+    const row = entry?.row;
+    const root = entry?.gltf?.scene;
+    if (!row || !root) return;
+    const skinned = row.role === "character" || !!root.getObjectByProperty?.("isSkinnedMesh", true);
+    root.traverse((object) => {
+      if (!object.isMesh) return;
+      // A skinned crowd with shadow-casting skin is the most expensive thing in
+      // this scene; people keep their contact shadow from the ground pass instead.
+      object.castShadow = !skinned;
+      object.receiveShadow = true;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!material) continue;
+        material.envMapIntensity = row.role === "vehicle" ? 1.35 : 1.1;
+        for (const key of ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) {
+          const texture = material[key];
+          if (!texture) continue;
+          if (key === "map" || key === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+          texture.needsUpdate = true;
+        }
+        material.needsUpdate = true;
+      }
+    });
+  }
+
   function applyModel(entry) {
     const row = entry?.row;
     if (!row) return;
+    try {
+      dressModel(entry);
+    } catch {
+      // A material that refuses to dress is still a model that draws.
+    }
     if (row.role === "character" && entry.gltf?.scene && entry.gltf.animations?.length) {
       characterRigs.push(entry);
       // Mini bodies first: a quarter of the weight and a real walk cycle, so a
@@ -2005,7 +2078,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     for (const lamp of interiorLights) lamp.intensity = lamp.userData.base * indoor;
     sunPatch.material.opacity = nextPhase === "DAY" ? 0.28 : nextPhase === "DUSK" ? 0.34 : nextPhase === "DAWN" ? 0.16 : 0.02;
     shaft.material.opacity = nextPhase === "DAY" ? 0.13 : nextPhase === "DUSK" ? 0.2 : nextPhase === "DAWN" ? 0.1 : 0.012;
-    scene.environmentIntensity = nextPhase === "NIGHT" ? 0.5 : 0.9;
+    applyEnvironment(nextPhase);
+    // An HDRI is a measurement of a real sky, so it carries more light than the
+    // synthetic room it replaces; the intensity is what keeps a night street
+    // dark instead of washed by a graphic of a sky.
+    scene.environmentIntensity = nextPhase === "NIGHT" ? 0.35 : nextPhase === "DUSK" ? 0.62 : 0.8;
     wetness = wet;
     // Asphalt is a different material wet: rough when dry, close to a mirror
     // when wet, with a clearcoat that gives the sky and the signs back.
