@@ -37,7 +37,12 @@ const SKY = {
   DAWN: { top: "#1a2b46", mid: "#5a6a86", low: "#d8a274", fog: "#7c8298", haze: "#c9a281", bounce: "#ffb27a", sun: "#ffd2a0", density: 0.028, sunY: 0.18, sunI: 1.5, amb: 0.5, exposure: 1.08, wet: 0.45 },
   DAY: { top: "#1f4f82", mid: "#6ea3cd", low: "#dbeaf5", fog: "#a9c6da", haze: "#cfe4f2", bounce: "#9fc6e8", sun: "#fff6e0", density: 0.018, sunY: 0.75, sunI: 2.1, amb: 0.8, exposure: 1.02, wet: 0.16 },
   DUSK: { top: "#2a1730", mid: "#9b4652", low: "#ffab63", fog: "#8c5a54", haze: "#ff9a5a", bounce: "#ff8a4a", sun: "#ff8f45", density: 0.026, sunY: 0.14, sunI: 1.7, amb: 0.45, exposure: 1.14, wet: 0.58 },
-  NIGHT: { top: "#04060e", mid: "#0a1224", low: "#1b2b4a", fog: "#0b1322", haze: "#173055", bounce: "#2b4a8c", sun: "#9fc0ff", density: 0.034, sunY: 0.35, sunI: 0.35, amb: 0.22, exposure: 1.25, wet: 0.72 },
+  // `amb` is what a surface the sun cannot see still gets, and at night a room
+  // needs more of it than a street: 0.22 left the penthouse ceiling pure black,
+  // which reads as an unlit box rather than a room with the lights on. The
+  // bounce colour is the city's own sodium-lit haze, so the fill is warm, not
+  // a neutral grey that would flatten the wood.
+  NIGHT: { top: "#04060e", mid: "#0a1224", low: "#1b2b4a", fog: "#0b1322", haze: "#173055", bounce: "#4a5a7a", sun: "#9fc0ff", density: 0.034, sunY: 0.35, sunI: 0.35, amb: 0.38, exposure: 1.32, wet: 0.72 },
 };
 
 function skyMaterial(THREE, uniforms) {
@@ -642,6 +647,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 40;
   key.shadow.bias = -0.0008;
+  // Soft, not smeared: a 2.5 texel radius is a contact shadow with a penumbra,
+  // where the default 1 reads as a hard stencil under a photoscanned prop.
+  key.shadow.radius = 2.5;
   // The district is centred on the map, not the origin: a light aimed at (0,0,0)
   // would throw its shadow camera at the corner of the room.
   key.target.position.set(8, 0, 6);
@@ -652,6 +660,15 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   const warmFill = new THREE.PointLight(0xffc78a, 5, 9, 1.4);
   warmFill.position.set(7.6, 1.2, 2.4);
   scene.add(warmFill);
+
+  // The room's own bounce. A point light low in the studio only reaches what it
+  // faces, so the ceiling stayed black; this one sits at head height and washes
+  // the slab and the wall tops, which is the light a real room gets back off its
+  // floor. No shadows: it is fill, and a second shadow map at night costs a
+  // phone frame it does not need to spend.
+  const interiorBounce = new THREE.PointLight(0xffd9b0, 7, 11, 1.6);
+  interiorBounce.position.set(8, 2.1, 4.6);
+  scene.add(interiorBounce);
 
   const neonA = new THREE.PointLight(0xff7a1a, 0, 12, 1.5);
   neonA.position.set(3.5, 2, 9.2);

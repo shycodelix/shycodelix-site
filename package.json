@@ -53,7 +53,8 @@
     "check:desktop": "node scripts/check-desktop.mjs",
     "check:components": "node scripts/check-components.mjs",
     "measure:glass": "node scripts/measure-glass.mjs",
-    "check:props": "node scripts/check-props.mjs"
+    "check:props": "node scripts/check-props.mjs",
+    "shoot:world": "node scripts/shoot-world.mjs"
   },
   "dependencies": {
     "gsap": "^3.15.1",
