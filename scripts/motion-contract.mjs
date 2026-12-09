@@ -109,8 +109,10 @@ try {
 
   // Corrupt saved state is the crash the desk used to have: the settings key
   // the schema refuses must leave the desk standing, not replace it with the
-  // route's error page. The value here is a truncated settings blob, seeded the
-  // way a half-written write would leave one.
+  // route's error page. Two halves of the same failure, because they are two
+  // different code paths: a truncated blob is unparseable JSON, and a
+  // well-formed blob of the wrong shape is the schema's refusal. A desk that
+  // survives one and not the other is a desk with a hole in it.
   await desktop.evaluate(() => {
     localStorage.setItem("shy.desk.settings.v2", '{"theme":"paper","accent":"min');
   });
@@ -118,6 +120,25 @@ try {
   await desktop.waitForTimeout(1200);
   const deskStanding = await desktop.evaluate(() => !!document.querySelector('.desk[data-shell="glass"]'));
   check("a corrupt saved setting does not take the desk down", deskStanding);
+
+  await desktop.evaluate(() => {
+    localStorage.setItem("shy.desk.settings.v2", '{"theme":42,"accent":7,"motion":"sometimes"}');
+  });
+  await desktop.reload({ waitUntil: "domcontentloaded" });
+  await desktop.waitForTimeout(1200);
+  const deskAgainstTypes = await desktop.evaluate(() => !!document.querySelector('.desk[data-shell="glass"]'));
+  check("a well-formed setting of the wrong shape does not take the desk down", deskAgainstTypes);
+
+  // The third shape: valid JSON that is not an object at all. A schema that
+  // reads keys off an array or a number throws on the first property, and that
+  // throw at mount is the route's error page instead of a desk.
+  await desktop.evaluate(() => {
+    localStorage.setItem("shy.desk.settings.v2", "[]");
+  });
+  await desktop.reload({ waitUntil: "domcontentloaded" });
+  await desktop.waitForTimeout(1200);
+  const deskAgainstArray = await desktop.evaluate(() => !!document.querySelector('.desk[data-shell="glass"]'));
+  check("a saved setting that is not an object does not take the desk down", deskAgainstArray);
   await desktop.evaluate(() => localStorage.removeItem("shy.desk.settings.v2"));
 
   // The work filter is a place: a shared `?discipline=` link must actually

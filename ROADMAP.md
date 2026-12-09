@@ -649,3 +649,40 @@ that proves it. Nothing here adds a runtime npm dependency.
   `· JS`, `· JS fallback`) from the same `shy:engine` event the badge reads.
 - `docs/engine.md` records the crate, the operations, the worker and the build.
 
+
+- **The corrupt-settings check reads both failure modes.** The motion contract
+  used to seed a truncated blob (`{"theme":"paper","accent":"min`) — the
+  unparseable half. A well-formed blob of the wrong shape
+  (`{"theme":42,"accent":7,"motion":"sometimes"}`) is the schema's refusal and
+  a different code path, so a desk that survived one and not the other had a
+  hole nobody was testing. `scripts/motion-contract.mjs` seeds both, in one
+  reload each, and both must leave the glass shell standing.
+- **The engine gained the pieces this site's fork already proved.**
+  `shycodelix/avante` now carries `crates/avante-engine/src/sens.rs` (the
+  cm/360° converter, ported from `packages/avante-engine/src/sensitivity.js`
+  and this fork's copy — one home for both), `crates/avante-engine/src/device.rs`
+  (the Low/Balanced/High/Ultra profiles and the pure core of this site's
+  `device.js`: bucketing, median refresh, P95, nearest rung) and
+  `crates/avante-cli`, a native `avante` binary with `caps`, `sens`, `device`
+  and `sector` commands whose JSON is the contract an LLM reads. The SDK
+  mirrors it as `@avante/ai-cli` with `validateArgs`, and
+  `scripts/test-ai-cli.mjs` holds the SDK's registry to `docs/CLI.md` so the
+  two halves cannot drift. No dependency was added; the profiles never scale
+  resolution below native, in either repo.
+- **The street-traffic heading test reads a direction, not a length.** The
+  fleet's new case asserted a matrix column of length 1, but the fitted body
+  carries the model's own scale (0.95 — a 2 m box fitted to a 1.9 m car), so a
+  correct car failed on its fit. `scripts/test-openworld.mjs` normalises the
+  column and asserts the nose runs along +Z at yaw 0 and −Z at yaw π; the
+  parked car's position check is unchanged. This was the single red in `npm
+  test` on the merge commit, and it took the whole build job with it.
+- **The corrupt-settings check now covers the third shape.** Truncated JSON,
+  valid JSON of the wrong types, and now valid JSON that is not an object at
+  all (`[]`) — a schema that reads keys off an array throws on the first
+  property, and that throw at mount is the route's error page. Each seeds one
+  reload and each must leave the glass shell standing.
+- **The upstream CLI grew the two look commands.** `shycodelix/avante`'s
+  `avante` binary now answers `yaw` (the yaw table, or one row) and `look`
+  (the engine's gain and the cm/360° behind it), mirrored in `@avante/ai-cli`
+  and documented in `docs/CLI.md`; the site's converter and the engine's
+  camera now read one table instead of two.

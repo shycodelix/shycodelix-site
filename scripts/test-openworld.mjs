@@ -590,17 +590,23 @@ test("the street's traffic is the vendored car, instanced per part", () => {
   assert.equal(model.parent, null, "the source scene is never re-parented into the street");
 
   const matrix = new THREE.Matrix4();
-  const nose = new THREE.Vector3();
-  /** Which way the car's own +X runs, in world XZ, once the street placed it. */
-  const noseAt = (mesh, index) => {
-    mesh.getMatrixAt(index, matrix);
-    const e = matrix.elements;
-    return nose.set(e[0], e[1], e[2]).normalize();
-  };
   // The fitted car's nose is +X and the lane's forward is (sin yaw, cos yaw):
-  // at yaw 0 the nose must run along +Z, and at yaw π along −Z.
-  assert.ok(Math.abs(noseAt(bodies[0], 0).z - 1) < 1e-6, `a car at yaw 0 faces +Z (got ${noseAt(bodies[0], 0).z})`);
-  assert.ok(Math.abs(noseAt(bodies[0], 1).z + 1) < 1e-6, `a car at yaw π faces −Z (got ${noseAt(bodies[0], 1).z})`);
+  // at yaw 0 the nose must run along +Z, and at yaw π along −Z. The fitted body
+  // carries the model's own scale — 0.95 here, because a 2 m box is fitted to a
+  // 1.9 m car — so the axis is read as a direction: a column of the matrix is
+  // not a unit vector once the model has been fitted, and asserting on its raw
+  // length tested the fit, not the heading.
+  const noseAt = (index) => {
+    bodies[0].getMatrixAt(index, matrix);
+    return new THREE.Vector3(matrix.elements[0], matrix.elements[1], matrix.elements[2]).normalize();
+  };
+  const nose = noseAt(0);
+  assert.ok(
+    Math.abs(nose.z - 1) < 1e-6 && Math.abs(nose.x) < 1e-6,
+    `a car at yaw 0 faces +Z (got ${nose.z.toFixed(4)}, ${nose.x.toFixed(4)})`,
+  );
+  const backwards = noseAt(1);
+  assert.ok(Math.abs(backwards.z + 1) < 1e-6, `a car at yaw π faces −Z (got ${backwards.z.toFixed(4)})`);
   // The parked car sits where the workspace put it, give or take its own extent.
   bodies[0].getMatrixAt(1, matrix);
   const parked = new THREE.Vector3(matrix.elements[12], matrix.elements[13], matrix.elements[14]);

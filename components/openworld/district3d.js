@@ -904,6 +904,9 @@ export function createDistrictKit(THREE) {
         node.add(mesh);
         bodies.push(mesh);
         part.mesh = mesh;
+        // The buffer the per-frame compose writes into, resolved once rather
+        // than property-walked per car per frame.
+        part.out = mesh.instanceMatrix.array;
       }
     } else {
       const bodyGeo = new THREE.BoxGeometry(1.9, 0.52, 0.9);
@@ -997,7 +1000,10 @@ export function createDistrictKit(THREE) {
           carMatrix.setPosition(x, 0, z);
           for (const part of parts) {
             placed.multiplyMatrices(carMatrix, part.local);
-            part.mesh.setMatrixAt(index, placed);
+            // Straight into the part's instance buffer, the same path the crowd
+            // and the box body take: `setMatrixAt` per part per car is the copy
+            // `check:craft` exists to refuse.
+            placed.toArray(part.out, at);
           }
         } else {
           writeInstanceMatrix(bodyOut, at, x, 0.34, z, yaw, 1);
