@@ -315,6 +315,8 @@ for (const wire of ["beep={beep}", "say={say}", "celebrate={celebrate}"]) {
   if (!legacy.includes(wire)) fail("apps", `the old tools are mounted without ${wire.split("=")[0]}`);
 }
 if (!/function useBeep/.test(legacy)) fail("apps", "no beep for the old tools");
+/* An app's own width replaces the spot's, so the open path must clamp after it. */
+if (!/clampWindow\(\{ \.\.\.spot/.test(shell)) fail("layout", "openApp replaces the spot size without clamping it again");
 
 /* ---------- report ---------- */
 if (failures.length) {

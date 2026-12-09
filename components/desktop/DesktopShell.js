@@ -274,9 +274,12 @@ export default function DesktopShell() {
         safeBottom: insets.bottom,
       });
       const spot = spotFor(here, state.seq);
+      // The app's own size replaces the spot's, so clamp again: an app wider
+      // than the work area must still start inside it, not off the right edge.
+      const box = clampWindow({ ...spot, w: Math.min(app.w, here.w), h: Math.min(app.h, here.h) }, here);
       dispatch({
         type: "open",
-        options: { ...spot, w: Math.min(app.w, here.w), h: Math.min(app.h, here.h), path: options.path, title: options.title || app.title },
+        options: { ...box, path: options.path, title: options.title || app.title },
         app,
       });
       setBouncing(id);
