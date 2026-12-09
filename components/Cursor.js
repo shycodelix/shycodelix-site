@@ -10,7 +10,7 @@ export default function Cursor() {
   useEffect(() => {
     // The desk is a desktop: it keeps the real arrow, because a window you drag
     // needs the pointer you already have, not a ring that eases behind it.
-    const desk = pathname === "/os/desktop";
+    const desk = pathname.replace(/\/$/, "") === "/os/desktop";
     const ok = !desk && window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
       (pathname === "/" || !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (!ok) return;
