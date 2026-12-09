@@ -23,7 +23,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { APPS, DOCK_APPS, MENU_BAR, appById } from "../lib/desktop/apps.js";
-import { createState, windowsReducer, topWindow, MIN_W, MIN_H } from "../lib/desktop/windows.js";
+import { createState, windowsReducer, topWindow, SHORTCUTS, MIN_W, MIN_H } from "../lib/desktop/windows.js";
 import { searchApps, SEARCHABLE } from "../lib/desktop/search.js";
 import { contrastRatio, composite, parseColor } from "../lib/desktop/contrast.js";
 import { seedTree, writeFile, readFile, mkdir, list, trash, move, exists } from "../lib/desktop/vfs.js";
@@ -114,6 +114,26 @@ for (const item of SEARCHABLE.filter((entry) => entry.kind === "setting")) {
 }
 if (searchApps("zzzzqqq").length) fail("spotlight", "a nonsense query returned results");
 
+/* The spotlight chord, as a behaviour: ⌘K passes through on macOS, plain
+   Ctrl+K is Chromium's own on Windows/Linux and never reaches the page, so
+   the delivered Ctrl chord (with or without Shift) must open it too — and
+   Cmd+Shift+K / Alt chords must not, because those belong to the browser. */
+const key = (over) => ({ metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, key: "k", ...over });
+const chordCases = [
+  [key({ metaKey: true }), true, "Cmd+K"],
+  [key({ ctrlKey: true }), true, "Ctrl+K"],
+  [key({ ctrlKey: true, shiftKey: true }), true, "Ctrl+Shift+K"],
+  [key({ metaKey: true, shiftKey: true }), false, "Cmd+Shift+K"],
+  [key({ ctrlKey: true, altKey: true }), false, "Alt+Ctrl+K"],
+  [key({}), false, "plain K"],
+  [key({ metaKey: true, key: "w" }), false, "Cmd+W"],
+];
+for (const [event, expected, label] of chordCases) {
+  if (SHORTCUTS.spotlight(event) !== expected) {
+    fail("spotlight", `${label} ${expected ? "does not open" : "opens"} Spotlight`);
+  }
+}
+
 /* ---------- 6. contrast on glass ---------- */
 const paper = parseColor("#111110");
 const ink = parseColor("#f7f5ef");
@@ -146,6 +166,7 @@ const wiring = [
   ["SHORTCUTS.close", "Cmd/Ctrl+W"],
   ["SHORTCUTS.minimise", "Cmd/Ctrl+M"],
   ["SHORTCUTS.cycle", "Cmd/Ctrl+Tab"],
+  ["SHORTCUTS.spotlight", "Cmd/Ctrl+K spotlight"],
 ];
 for (const [needle, label] of wiring) {
   if (!shell.includes(needle)) fail("wiring", `${label} is not in DesktopShell.js`);
