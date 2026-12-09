@@ -57,6 +57,11 @@ function WindowFrame({ win, area, focused, dispatch, children }) {
 
   const startDrag = (event) => {
     if (event.button !== 0) return;
+    // A press on a control is not a drag. Capturing the pointer on the bar
+    // retargets the click that follows to the bar itself, so a close light's
+    // own click never arrives and no window can be closed by it — the two
+    // browser jobs that click the lights caught exactly that.
+    if (event.target.closest("button")) return;
     dispatch({ type: "focus", id: win.id });
     drag.current = { mode: "move", startX: event.clientX, startY: event.clientY, rect: { x: win.x, y: win.y, w: win.w, h: win.h } };
     event.currentTarget.setPointerCapture?.(event.pointerId);
