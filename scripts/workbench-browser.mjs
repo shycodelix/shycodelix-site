@@ -155,7 +155,12 @@ try {
   assert.deepEqual(pageErrors, [], `the desk threw nothing: ${pageErrors.join(" | ")}`);
 
   /* ---------- the walked room ---------- */
-  await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
+  // `?facing=desk` is the room's own review flag: the spawn faces the desk
+  // instead of the skyline, so the walk is a straight line to the monitor
+  // rather than a spiral whose heading depends on how many sim-seconds a cold
+  // runner granted each held key. The spiral in walkToPrompt stays as the
+  // fallback for any heading the flag does not cover.
+  await page.goto(`${base}/os/?mode=room&facing=desk`, { waitUntil: "domcontentloaded" });
   // The HUD is the room's own nameplate: the district card says where the
   // player is standing, and the radar draws the map beside it.
   const district = page.locator(".rw-district .rw-card-label");
