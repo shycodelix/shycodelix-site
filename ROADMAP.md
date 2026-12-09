@@ -11,13 +11,14 @@ that proves it. Nothing here adds a runtime npm dependency.
   green-capable evidence: Motion contract and Build the export passed, and the
   reconciled scripts (`0f3eabf`, further worked by the peer) ran end to end.
   Workbench failed waiting for `.spot-field` after `Control+k` — Chromium owns
-  that chord on Windows/Linux, so it never reaches the page; the flow now
-  presses `Control+Shift+k` and `SHORTCUTS.spotlight` in
-  `lib/desktop/windows.js` accepts the delivered chord alongside ⌘K.
+  that chord on Windows/Linux, so it never reaches the page; the flow now opens
+  Spotlight through the menu-bar button (the path a mouse visitor takes), and
+  `SHORTCUTS.spotlight` in `lib/desktop/windows.js` accepts the delivered
+  Ctrl chord alongside ⌘K, asserted by `check:desktop`.
   Accessibility failed on one node only: the move stick's accessible name
   ("Movement stick…") did not carry its visible "MOVE" glyph as a word; the
-  label now opens with the word a voice-control user says. Both fixes are
-  committed here but not yet re-run green. Contrast sweeps remain red with
+  label now opens with the glyph word itself. Both fixes are committed here
+  but not yet re-run green. Contrast sweeps remain red with
   named classes: light-surface headings at 1.09:1 (`h2` paper ink on white),
   mint case-index links on white at 1.39:1, section eyebrow chips at
   2.47–2.72:1, proof notes at 2.75:1, the capabilities eyebrow on orange at
@@ -30,15 +31,15 @@ that proves it. Nothing here adds a runtime npm dependency.
   triggers invisible. `app/desktop.css` owns it and has since grown by ~70 lines;
   whether that paint is fixed belongs to the first browser run above.
 
-1. **Consumer pins off `fb41fc8`.** The engine moved again while this pass was
-   reading: `../avante/avante-engine` was fifteen commits behind and is now
-   fast-forwarded to `6bc107e` (anim, body, colliders, driving, nav, stream,
-   world, `sim.js`, and a 178 KB wasm against the pinned 111 KB). The site's
-   `engine.lock.json` and both consumers are still at `fb41fc8` on purpose: a
-   bump needs the vendored copy re-synced at a revision whose checks have been
-   read here, and `6bc107e`'s have not. What still holds them otherwise is the
-   fork's own source set, which the scheduled build moves when it takes a green
-   head.
+1. **Consumer pins off `fb41fc8`.** The site's own lock has already moved: the
+   peer pass rebuilt the fork in-tree (`device.rs`, `sens.rs`) and re-stamped
+   `engine.lock.json` at `7ff7edf…` with a rebuilt wasm, merged here as
+   `db8b615`. The two downstream consumers (`avante`, `avanteesports`) are
+   still at `fb41fc8`: a bump there needs the vendored copy re-synced at a
+   revision whose checks have been read here. `../avante/avante-engine` sits
+   at `6bc107e` (anim, body, colliders, driving, nav, stream, world, `sim.js`);
+   what still holds the consumers is the fork's own source set, which the
+   scheduled build moves when it takes a green head.
 2. **Room props with weight.** The room's props are drawn at fixed map
    positions — a pole, a case, a bumper — and the engine's `step_body`,
    `Aabb` push-out and swept ray are pure and already vendored, so a knockable
