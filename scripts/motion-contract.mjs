@@ -128,6 +128,17 @@ try {
   await desktop.waitForTimeout(1200);
   const deskAgainstTypes = await desktop.evaluate(() => !!document.querySelector('.desk[data-shell="glass"]'));
   check("a well-formed setting of the wrong shape does not take the desk down", deskAgainstTypes);
+
+  // The third shape: valid JSON that is not an object at all. A schema that
+  // reads keys off an array or a number throws on the first property, and that
+  // throw at mount is the route's error page instead of a desk.
+  await desktop.evaluate(() => {
+    localStorage.setItem("shy.desk.settings.v2", "[]");
+  });
+  await desktop.reload({ waitUntil: "domcontentloaded" });
+  await desktop.waitForTimeout(1200);
+  const deskAgainstArray = await desktop.evaluate(() => !!document.querySelector('.desk[data-shell="glass"]'));
+  check("a saved setting that is not an object does not take the desk down", deskAgainstArray);
   await desktop.evaluate(() => localStorage.removeItem("shy.desk.settings.v2"));
 
   // The work filter is a place: a shared `?discipline=` link must actually
