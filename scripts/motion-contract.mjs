@@ -97,7 +97,10 @@ try {
   await desktop.locator('.desk-win[data-window="terminal"]').waitFor({ timeout: 8000 });
   await desktop.locator('.desk-win[data-window="terminal"] .desk-win-light[data-kind="close"]').click();
   await desktop.locator('.desk-win[data-window="terminal"]').waitFor({ state: "detached", timeout: 8000 });
-  check("the dock launches and the window closes");
+  // The detach itself is the assertion: the waitFor above throws if the window
+  // survived its close light. This records the outcome — a call without the
+  // `ok` argument reads as a failure whatever happened.
+  check("the dock launches and the window closes", true);
   // Escape closes the top window: the keyboard's own way out of the desk.
   await desktop.keyboard.press("Escape");
   await desktop.locator(".desk-win").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});

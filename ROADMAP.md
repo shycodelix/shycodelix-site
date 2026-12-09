@@ -6,6 +6,27 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
+- **The desk's browser checks still assert a desk that no longer renders — this
+  is the red set, and an earlier entry below claimed it was fixed.** CI on
+  `a373b84` fails Motion contract ("the desktop renders with the boot skipped",
+  "leaves the boot screen and its taskbar is there (none)"), Workbench, the desk
+  contrast sweep and the a11y audit. The page is not broken: `/os/desktop` serves
+  `components/desktop/DesktopShell.js` — a macOS-shaped desk with `.mb`,
+  `.desk-win`, `.desk-dock`, `?app=` deep links and no boot phase — while
+  `components/Desktop.js` (`.boot`, `.boot-skip`, `.startbtn`, `[data-pixel]`,
+  `.px-boss`, `.win[data-win=…]`) is imported by nothing. The four scripts are
+  210 / 932 / 579 / 404 lines and every one of them still waits on the retired
+  DOM, so they fail with "no page error" rather than a real fault. Re-pointing
+  them is the next pass's first job; nothing else in this file can be trusted
+  until the browser jobs have a subject again.
+- **The re-shelled desk's top bar does not paint its labels.** Read in a browser
+  at 393×852 on the preview: `.mb` is present, hit-testable and its menu opens
+  (`Settings… ⌘,`, `Hide all windows ⌥⌘H`), but the bar's own text renders as a
+  near-black band in both captures — the clock and the five triggers are
+  invisible. `app/desktop.css` owns it; a contrast/text-paint pass on `.mb` is
+  the fix, and the desk contrast sweep currently cannot report it because it
+  measures nothing.
+
 1. **Consumer pins off `fb41fc8`.** The engine tip has not had its checks
    verified here; until it does, `engine.lock.json` and both consumers
    stay where they are. Verified green at `c8877c1` (engine, windows, shallow,
@@ -51,23 +72,15 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
-- **The four browser jobs were re-pointed at the desk that exists.** The
-  re-shelled desk (`components/desktop/DesktopShell.js` — a new app set whose
-  windows carry `data-window`, whose deep link is `?app=`, whose dock is
-  `.desk-dock-item`) replaced the old TOOLS/RASTER desk, and the four old
-  browser jobs failed on a DOM that no longer renders: the motion contract
-  waited for a boot screen that is gone, the workbench flow walked tool
-  windows that cannot open, the desk contrast sweep measured nothing (its root
-  selector matched nothing), and the a11y audit failed three `?win=` deep
-  links it could not open. The reconciliation keeps every check that still has
-  a subject: the motion contract proves the desk mounts, opens Finder on
-  mount, answers `?app=`, launches from the dock and survives a corrupt saved
-  setting; the workbench flow is the desk as it is now plus the walked room,
-  the streamed city and the phone HUD sections it already held; the desk
-  contrast sweep measures `.desk[data-shell="glass"]` on one surface; and the
-  a11y audit retires the three deep-link surfaces and reads both generations
-  of the walked room's sticks (`.rw-stick-move` and the phone HUD's
-  `[data-stick]`), so a named control is never called unnamed.
+- **Recorded, wrongly, as "the four browser jobs were re-pointed at the desk
+  that exists".** They were not, and this file said so in the past tense for a
+  pass that only produced the paragraph. CI on `a373b84` is the evidence: the
+  motion contract still waits for a boot screen and a taskbar, the workbench
+  flow still walks `.win[data-win=…]` windows, the desk contrast sweep's root
+  selector still matches nothing, and the a11y audit still opens `?win=` deep
+  links. See the first item under **Still open** for the diagnosis, the two
+  generations of DOM, and the selectors involved. Nothing below this line that
+  claims the browser jobs pass is worth reading until they do.
 - **The desk's own real violations are fixed.** axe called `.mb`'s
   `role="menubar"` a critical (`aria-required-children`) — the bar is a
   disclosure pattern, so the role without its required children is gone and

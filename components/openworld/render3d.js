@@ -1670,6 +1670,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     drawnModels += 1;
   }
 
+  /** The manifest's car, kept as the street's traffic body too: the same
+   *  verified model, instanced per part by `trafficField`, so parked and
+   *  cruising cars on the block are the car the visitor drives. */
+  let trafficModel = null;
+
   /** One row, applied in arrival order. */
   function applyModel(entry) {
     const row = entry?.row;
@@ -1696,6 +1701,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       }
     } else if (row.id === "vehicle-city-car") {
       mountCoupe(entry);
+      // The street gets the same body: `trafficField` clones the fitted scene
+      // and instances each part, so the lane stops being boxes the moment the
+      // car arrives. A rebuild is a matrix pass, not a download.
+      trafficModel = entry;
+      rebuildLife();
     } else if (FLEET_IDS.includes(row.id)) {
       mountFleetCar(entry, fleet.length);
     } else if (row.role === "prop" || row.role === "furniture") {
@@ -1755,6 +1765,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     group.traverse((object) => object.userData?.dispose?.());
     group.traverse((object) => {
       if (!object.isInstancedMesh) return;
+      // A pass whose geometry belongs to a model the scene still draws (the
+      // street's cars, the town) gives up its instance buffer only: disposing the
+      // shared geometry would make the coupe re-upload the car it is wearing.
+      if (object.userData?.shared) return;
       object.geometry.dispose?.();
       if (object.material?.userData?.owned) object.material.dispose?.();
     });
@@ -1778,7 +1792,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     const life = new THREE.Group();
     life.add(
       kit.streetProps(props),
-      kit.trafficField(cars),
+      kit.trafficField(cars, { model: trafficModel }),
       kit.crowd(npcs, { rigs: characterRigs, cloneSkeleton: cloneSkeletonFn }),
     );
     districtLife = life;
