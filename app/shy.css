@@ -279,7 +279,7 @@ body {
 
 .rd-proof-note {
   font-size: var(--text-xs);
-  color: var(--ink-faint);
+  color: var(--rd-ink-soft, var(--ink-faint));
   line-height: 1.45;
   margin: 0;
   transition: opacity var(--dur-base) var(--ease-out);
@@ -345,14 +345,14 @@ body {
 
 .page.rd .rd-ach a,
 .page.rd .cs-index a {
-  color: var(--ink);
+  color: var(--rd-text, var(--ink));
   text-decoration: none;
   transition: color var(--dur-fast) var(--ease-out);
 }
 
 .page.rd .rd-ach a:hover,
 .page.rd .cs-index a:hover {
-  color: var(--signal);
+  color: var(--rd-accent-ink, var(--signal));
 }
 
 /* ---------- the rail ---------- */
@@ -373,13 +373,13 @@ body {
 
 .page.rd .rd-rail-tabs a,
 .page.rd .rd-rail-tabs button {
-  color: var(--ink-dim);
+  color: var(--rd-ink-soft, var(--ink-dim));
   transition: color var(--dur-fast) var(--ease-out);
 }
 
 .page.rd .rd-rail-tabs a:hover,
 .page.rd .rd-rail-tabs [aria-current="true"] {
-  color: var(--ink);
+  color: var(--rd-text, var(--ink));
 }
 
 /* ---------- /links ---------- */
