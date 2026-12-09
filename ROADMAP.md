@@ -635,3 +635,23 @@ that proves it. Nothing here adds a runtime npm dependency.
   `· JS`, `· JS fallback`) from the same `shy:engine` event the badge reads.
 - `docs/engine.md` records the crate, the operations, the worker and the build.
 
+
+- **The corrupt-settings check reads both failure modes.** The motion contract
+  used to seed a truncated blob (`{"theme":"paper","accent":"min`) — the
+  unparseable half. A well-formed blob of the wrong shape
+  (`{"theme":42,"accent":7,"motion":"sometimes"}`) is the schema's refusal and
+  a different code path, so a desk that survived one and not the other had a
+  hole nobody was testing. `scripts/motion-contract.mjs` seeds both, in one
+  reload each, and both must leave the glass shell standing.
+- **The engine gained the pieces this site's fork already proved.**
+  `shycodelix/avante` now carries `crates/avante-engine/src/sens.rs` (the
+  cm/360° converter, ported from `packages/avante-engine/src/sensitivity.js`
+  and this fork's copy — one home for both), `crates/avante-engine/src/device.rs`
+  (the Low/Balanced/High/Ultra profiles and the pure core of this site's
+  `device.js`: bucketing, median refresh, P95, nearest rung) and
+  `crates/avante-cli`, a native `avante` binary with `caps`, `sens`, `device`
+  and `sector` commands whose JSON is the contract an LLM reads. The SDK
+  mirrors it as `@avante/ai-cli` with `validateArgs`, and
+  `scripts/test-ai-cli.mjs` holds the SDK's registry to `docs/CLI.md` so the
+  two halves cannot drift. No dependency was added; the profiles never scale
+  resolution below native, in either repo.
