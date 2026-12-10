@@ -80,6 +80,25 @@ test("the pool rotates within a tier and keeps tier order", () => {
   );
 });
 
+test("a sticky lane is asked first within its own tier, without touching the others", () => {
+  const pool = buildPool({ GROQ_API_KEY: "test-groq" });
+  const tierOne = pool.filter((lane) => lane.tier === 1);
+  const sticky = tierOne[1].id; // rotation at cursor 0 puts tierOne[0] first…
+  const ordered = orderPool(pool, 0, sticky);
+  const orderedTierOne = ordered.filter((lane) => lane.tier === 1);
+  assert.equal(orderedTierOne[0].id, sticky, "the lane that answered last is asked again first");
+  assert.deepEqual(
+    new Set(orderedTierOne.map((lane) => lane.id)),
+    new Set(tierOne.map((lane) => lane.id)),
+    "sticky reorders its tier, it never drops a lane"
+  );
+  // An absent sticky — a lane from another deployment, or nothing at all —
+  // leaves the plain rotation, so nothing new is invented for it.
+  const absent = orderPool(pool, 0, "nonexistent:lane");
+  const plain = orderPool(pool, 0);
+  assert.deepEqual(absent.map((lane) => lane.id), plain.map((lane) => lane.id));
+});
+
 test("a 429 moves to the next lane in the same request", async () => {
   const circuit = createCircuit();
   const calls = [];

@@ -28,6 +28,9 @@ import {
   planJobs,
   renderPlan,
   verifyBeforeClose,
+  ABSORB_STAGES,
+  ABSORB_TARGETS,
+  absorbPlan,
   TELEGRAM_COMMANDS,
   TELEGRAM_LIMIT,
   chunkReply,
@@ -261,6 +264,27 @@ function answer(parsed, prompt) {
       const answered = lastLane(prompt.chat.id);
       const laneLine = answered?.model ? `last answering lane: ${answered.model} (${answered.lane})` : "last answering lane: none — no model is configured or reachable on this host";
       return `${telegramStatus({ sessions: [{ id: prompt.chat.id, title: `@${prompt.from?.username || prompt.chat.id}` }], jobs: planJobs([]) })}\nturns: ${session.turn}\n${laneLine}`;
+    }
+    case "absorb": {
+      // The gate's plan, not the mutation itself: a serverless webhook holds
+      // no checkout, so what it can honestly hand back is the four stages the
+      // pipeline walks and the refusal rules that bind them — license first,
+      // permissive only, the 40-character commit, VerifyBeforeClose at the end.
+      const [target, ...rest] = parsed.arg.trim().split(/\s+/);
+      const source = rest.join(" ").trim();
+      if (!source) {
+        return "absorb needs a target and a source: /absorb <repo|agent|app> <source>.";
+      }
+      if (!ABSORB_TARGETS.includes(target)) {
+        return `absorb target '${target}' is not one of: ${ABSORB_TARGETS.join(", ")}.`;
+      }
+      const plan = absorbPlan(source, { kind: target });
+      return [
+        `Absorption plan for ${source} (${target}) — four stages, in order:`,
+        ...plan.stages.map((stage) => `  ${stage.stage} — ${stage.ask}`),
+        `gate: ${ABSORB_STAGES[3]} — VerifyBeforeClose closes it (goldens, cargo, tsc, zero primitive blocks, zero downscales).`,
+        "refusals: a licence off the permissive list, or an upstream commit shorter than 40 characters, is a refusal, not a review.",
+      ].join("\n");
     }
     case "clear":
     case "reset": {
