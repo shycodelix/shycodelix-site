@@ -23,6 +23,7 @@ import {
   renderPlan,
   SPONSORS,
   sponsorFor,
+  adsEnabled,
   createAgentSession,
   parseSlash,
   laneOf,
@@ -34,7 +35,14 @@ import {
   jobNote,
   railGroups,
   relativeAge,
+  PROMPT_PROFILES,
+  SAFETY,
+  profileById,
+  parseStructured,
+  planEnsemble,
+  judgeCandidates,
 } from "../packages/avante-engine/src/agent.js";
+import * as agentModule from "../packages/avante-engine/src/agent.js";
 
 test("the vendored router answers offline first, and the tier a task asks for", () => {
   assert.equal(pickModel({ keyed: false }).model.id, EDGE_MODEL.id, "no key means the edge profile");
@@ -67,7 +75,13 @@ test("Buffy's plan orders by dependency and says what it folded", () => {
 test("the sponsored card is deterministic, disclosed, and can be off", () => {
   assert.equal(sponsorFor(0).id, SPONSORS[0].id);
   assert.match(sponsorFor(1).disclosure, /subsidized/);
+  // One card per turn, and the next turn is somebody else's: a slot that showed
+  // the same sponsor forever would be a banner, not a rotation.
+  if (SPONSORS.length > 1) assert.notEqual(sponsorFor(0).id, sponsorFor(1).id);
   assert.equal(createAgentSession().ads, true, "the slot is on by default");
+  assert.equal(adsEnabled({ ads: true }), true);
+  assert.equal(adsEnabled({ ads: false }), false, "off means no card is rendered at all");
+  assert.equal(adsEnabled(), true, "an unset setting is the shipping default");
 });
 
 test("the session persists a mode and survives a corrupt row", () => {
@@ -132,4 +146,125 @@ test("Buffy's jobs carry an honest strip and the rail never duplicates a row", (
   assert.equal(groups.sessions[0].age, "2d");
   assert.equal(Object.values(groups).reduce((sum, list) => sum + list.length, 0), 3);
   assert.equal(relativeAge(now, now), "now");
+});
+
+
+/* ---------- the composer's profiles, the parser and the ensemble ---------- */
+
+test("the profile picker is the upstream four, and the boundary is stated once", () => {
+  assert.deepEqual(
+    PROMPT_PROFILES.map((profile) => profile.id),
+    ["diff-only", "architect", "direct", "verifier"],
+    "a re-vendor that drops or renames a profile fails here, not in the picker",
+  );
+  for (const profile of PROMPT_PROFILES) {
+    assert.ok(profile.label && profile.system, `${profile.id} needs a label and a system line`);
+    assert.equal(profileById(profile.id).id, profile.id);
+  }
+  assert.equal(profileById("nope").id, "diff-only", "an unknown id falls back rather than throwing");
+  assert.match(SAFETY, /^No malware/, "the boundary every profile inherits, in upstream's words");
+});
+
+test("a structured answer is three parts, and a fence is a patch", () => {
+  const parts = parseStructured(
+    "planning\n<thinking>read the file first</thinking>\nhere:\n```js\nconst x = 1;\n```\ndone",
+  );
+  assert.equal(parts.reasoning, "read the file first", "the reasoning block is lifted out");
+  assert.equal(parts.language, "js");
+  assert.equal(parts.patch, "const x = 1;", "the patch keeps no trailing newline");
+  assert.ok(parts.prose.includes("planning") && parts.prose.includes("done"));
+  assert.ok(!parts.prose.includes("const x"), "the patch is not printed twice");
+  assert.ok(!parts.prose.includes("read the file"), "the reasoning is not printed twice");
+  assert.deepEqual(
+    parseStructured(),
+    { reasoning: "", language: "", patch: "", prose: "" },
+    "an empty answer formats as empty strings, never undefined",
+  );
+});
+
+test("the ensemble plans two lanes and never crowns an unverifiable answer", () => {
+  const plan = planEnsemble("port the bench", { width: 2 });
+  assert.equal(plan.prompt, "port the bench");
+  assert.equal(plan.candidates.length, 2, "the default fan-out is two lanes");
+  for (const candidate of plan.candidates) assert.ok(candidate.model?.id, `${candidate.lane} has no model`);
+  assert.equal(plan.safety, SAFETY, "every fan-out carries the same boundary");
+  assert.ok(plan.judge?.id, "and names the judge that will pick");
+  const judged = judgeCandidates([
+    { id: "a", ok: true, complete: true, todos: 0 },
+    { id: "b", ok: false, complete: true, todos: 2 },
+  ]);
+  assert.equal(judged.best.id, "a", "a verified, complete patch outranks a cleaner sentence");
+  assert.equal(judged.reason, "verified");
+  assert.equal(judgeCandidates([{ id: "c", ok: false, complete: false, todos: 3 }]).reason, "no verifiable candidate");
+  assert.equal(judgeCandidates([]).reason, "empty");
+});
+
+/* ---------- the parity contract with upstream ---------- */
+
+test("the copy carries every export upstream's agent half has, and only those", () => {
+  // `packages/avante-engine/src/agent.js` is upstream's `ai-cli.js` minus the
+  // registry the CLI owns (COMMANDS, cliName, commandById, validateArgs,
+  // renderHelp). The five live in the Rust CLI and `crates/avante-cli`, so the
+  // site has no surface for them and never imports them. Everything else must be
+  // present: a re-vendor that forgets a table fails here rather than at the
+  // first turn that reads it.
+  assert.deepEqual(
+    Object.keys(agentModule).sort(),
+    [
+      "DATA_HANDLING",
+      "EDGE_MODEL",
+      "FREE_TIER",
+      "HANDLING_BY_MODEL",
+      "JOB_STATUS",
+      "LANE_BY_MODEL",
+      "MODEL_LANES",
+      "MODEL_POOL",
+      "MODEL_TIERS",
+      "PERMISSION_MODES",
+      "PROMPT_PROFILES",
+      "RAIL_GROUPS",
+      "SAFETY",
+      "SESSION_VIEWS",
+      "SLASH_COMMANDS",
+      "SPONSORS",
+      "SPONSOR_DISCLOSURE",
+      "TASK_TIERS",
+      "TRACE_VERBS",
+      "adsEnabled",
+      "consolidate",
+      "createAgentSession",
+      "createAllowance",
+      "cyclePermission",
+      "describeLane",
+      "describeModel",
+      "finishJob",
+      "formatElapsed",
+      "handlingOf",
+      "judgeCandidates",
+      "jobNote",
+      "laneOf",
+      "modelsForLane",
+      "parseSlash",
+      "parseStructured",
+      "permissionMode",
+      "pickModel",
+      "planEnsemble",
+      "planJobs",
+      "profileById",
+      "railGroups",
+      "relativeAge",
+      "renderPlan",
+      "sponsorFor",
+      "startJob",
+      "traceStep",
+    ],
+    "the vendored agent layer's exports are a fixed set",
+  );
+  // The slash registry is the other half of the contract: the desk's terminal
+  // answers `/prompt` because upstream lists it, so the two registries move
+  // together or not at all.
+  assert.deepEqual(
+    SLASH_COMMANDS.map((entry) => entry.id),
+    ["model", "buffy", "plan", "permissions", "prompt", "ads", "allowance", "sessions", "clear"],
+  );
 });
