@@ -38,10 +38,11 @@ guarantee a lockfile gives, without pretending this repository owns the source.
 `src/agent.js` in this folder is a copy of the agent half of the Avante SDK's
 `src/ai-cli.js` — the model router, the permission modes, the trace, Buffy's
 consolidator, the sponsored slot, the session, the lanes and their disclosures,
-the daily allowance, the jobs, the rail, the prompt profiles and the ensemble
-judge. The other half of `ai-cli.js` (the `engine.*` command registry the Rust
-CLI owns: `COMMANDS`, `cliName`, `commandById`, `validateArgs`, `renderHelp`)
-is not vendored and has no surface here.
+the daily allowance, the jobs, the rail (now five groups, the bot's chats
+included), the prompt profiles and the ensemble judge, the `@avanteenginebot`
+bridge and the absorption gate. The other half of `ai-cli.js` (the `engine.*`
+command registry the Rust CLI owns: `COMMANDS`, `cliName`, `commandById`,
+`validateArgs`, `renderHelp`) is not vendored and has no surface here.
 
 | | |
 | --- | --- |

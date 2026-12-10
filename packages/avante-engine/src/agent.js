@@ -410,7 +410,7 @@ export const SESSION_VIEWS = [
   { id: "jobs", label: "Scheduled jobs" },
 ];
 
-export const RAIL_GROUPS = ["pinned", "projects", "active", "sessions"];
+export const RAIL_GROUPS = ["pinned", "projects", "active", "sessions", "telegram"];
 
 export function relativeAge(now, then) {
   const seconds = Math.max(0, Math.round(((Number.isFinite(now) ? now : 0) - (Number.isFinite(then) ? then : 0)) / 1000));
@@ -423,10 +423,11 @@ export function relativeAge(now, then) {
 }
 
 export function railGroups(sessions = [], now = 0) {
-  const groups = { pinned: [], projects: [], active: [], sessions: [] };
+  const groups = { pinned: [], projects: [], active: [], sessions: [], telegram: [] };
   for (const session of sessions) {
     const row = { ...session, age: relativeAge(now, session.updatedAt) };
-    if (session.pinned) groups.pinned.push(row);
+    if (session.kind === "telegram") groups.telegram.push(row);
+    else if (session.pinned) groups.pinned.push(row);
     else if (session.project) groups.projects.push(row);
     else if (session.active) groups.active.push(row);
     else groups.sessions.push(row);
@@ -505,4 +506,221 @@ export function judgeCandidates(candidates = []) {
   const ranked = [...candidates].sort((a, b) => score(b) - score(a) || String(a?.id).localeCompare(String(b?.id)));
   const best = ranked[0] || null;
   return { best, ranked, reason: !best ? "empty" : score(best) > 0 ? "verified" : "no verifiable candidate" };
+}
+
+
+/* ---------- the Telegram surface (@avanteenginebot) ---------- */
+
+/**
+ * The bot's chat surface, as the pure half of two transports. The long-polling
+ * CLI and the serverless webhook are different runtimes, but what they share —
+ * the command set, the reply chunking, the secret check, the allowlist and the
+ * `tg:<chatId>` session key — is fixed here so the two can never drift.
+ * `crates/avante-engine/src/telegram.rs` mirrors this layer in std Rust and
+ * this repository's webhook route is the Node transport.
+ */
+
+/** Telegram's hard message ceiling. Nothing sends a longer single message. */
+export const TELEGRAM_LIMIT = 4000;
+
+/** The commands the bot answers, with what each one does. */
+export const TELEGRAM_COMMANDS = [
+  { id: "start", summary: "Name the engine and the commands it answers." },
+  { id: "buffy", summary: "Consolidate a task into an ordered, verified plan (/buffy <task>)." },
+  { id: "model", summary: "List the lanes, or pin one with /model <lane>." },
+  { id: "status", summary: "Active worker sessions, cron jobs and the repo sync SHAs." },
+  { id: "clear", summary: "Reset this chat's session context." },
+];
+
+/** The environment name the chat allowlist is read from. Never a committed list. */
+export const TELEGRAM_ALLOWLIST_ENV = "TELEGRAM_ALLOWED_CHAT_IDS";
+
+/**
+ * A chat message is a command only when it starts with `/`; a sentence is a
+ * prompt, which is a different thing from an unknown command, exactly as the
+ * composer's own `parseSlash` decides.
+ */
+export function parseTelegramCommand(input) {
+  const text = String(input || "").trim();
+  if (!text.startsWith("/")) return null;
+  const [head, ...rest] = text.slice(1).split(/\s+/);
+  return { command: head.toLowerCase(), arg: rest.join(" "), known: TELEGRAM_COMMANDS.some((entry) => entry.id === head.toLowerCase()) };
+}
+
+/** The session a chat's turns live under, mirrored in the desktop rail. */
+export function telegramSessionKey(chatId) {
+  return `tg:${chatId}`;
+}
+
+/**
+ * Split a reply into sendable chunks on the boundaries a reader would break on:
+ * a blank line, then a line, then hard, in that order. A single token longer
+ * than the limit is hard-split rather than dropped — a code answer that lost
+ * its tail is worse than a mid-identifier break.
+ */
+export function chunkReply(text = "", limit = TELEGRAM_LIMIT) {
+  const ceiling = Math.max(1, Math.trunc(Number(limit) || TELEGRAM_LIMIT));
+  const source = String(text);
+  if (source.length <= ceiling) return source ? [source] : [];
+  const paragraphs = source.split(/\n{2,}/);
+  const chunks = [];
+  let current = "";
+  const push = (part) => {
+    for (let at = 0; at < part.length; at += ceiling) chunks.push(part.slice(at, at + ceiling));
+  };
+  for (const paragraph of paragraphs) {
+    const block = current ? `${current}\n\n${paragraph}` : paragraph;
+    if (block.length <= ceiling) {
+      current = block;
+      continue;
+    }
+    if (current) {
+      chunks.push(current);
+      current = "";
+    }
+    if (paragraph.length <= ceiling) {
+      current = paragraph;
+      continue;
+    }
+    const lines = paragraph.split("\n");
+    for (const line of lines) {
+      const joined = current ? `${current}\n${line}` : line;
+      if (joined.length <= ceiling) {
+        current = joined;
+        continue;
+      }
+      if (current) {
+        chunks.push(current);
+        current = "";
+      }
+      push(line);
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+/**
+ * The pure reference for the webhook's secret check. Node's `timingSafeEqual`
+ * is the authoritative one on a Node host (and the webhook route uses it);
+ * this is the comparison both transports agree on, written so a caller can
+ * test that a wrong secret is refused and a right one is not.
+ */
+export function sameSecret(expected = "", provided = "") {
+  const left = String(expected);
+  const right = String(provided);
+  const span = Math.max(left.length, right.length);
+  let diff = left.length ^ right.length;
+  for (let at = 0; at < span; at += 1) {
+    diff |= (left.charCodeAt(at) || 0) ^ (right.charCodeAt(at) || 0);
+  }
+  return diff === 0 && span > 0;
+}
+
+/** `TELEGRAM_ALLOWED_CHAT_IDS` as a list: trimmed, no empties, in the order given. */
+export function allowlistFromEnv(value) {
+  return String(value || "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Fail closed. An empty allowlist is a bot that answers nobody, not a bot that
+ * answers everybody — an unset env must never read as "allow all".
+ */
+export function chatAllowed(list = [], chatId = "") {
+  const id = String(chatId ?? "");
+  if (!list.length || !id) return false;
+  return list.some((entry) => String(entry) === id);
+}
+
+/** The `/status` answer: what is running, what is queued, and where each repo sits. */
+export function telegramStatus({ sessions = [], jobs = [], pins = [] } = {}) {
+  const lines = [];
+  lines.push(`sessions: ${sessions.length ? sessions.map((s) => s.id || s.title || "?").join(", ") : "none"}`);
+  if (jobs.length) lines.push(`jobs: ${jobNote(jobs)}`);
+  if (pins.length) {
+    for (const pin of pins) lines.push(`${pin.consumer || pin.repo || "?"}: ${pin.revision ? String(pin.revision).slice(0, 12) : "unpinned"}`);
+  }
+  return lines.join("\n");
+}
+
+/* ---------- the absorption gate (@avante/absorb) ---------- */
+
+/**
+ * What it takes to bring outside work in. Four stages, in order, and the gate
+ * that closes the last one is adversarial on purpose: an absorbed module that
+ * cannot be verified is not merged, it is refused. The policy lives with the
+ * agent layer because Buffy is the one who runs it; the heavy ports land in
+ * `crates/avante-engine/` with typed bindings, never as vendored blobs.
+ */
+
+export const ABSORB_STAGES = ["inspect", "license", "distill", "verify"];
+
+/** `avante absorb <target> <source>` — the three things can be absorbed. */
+export const ABSORB_TARGETS = ["repo", "agent", "app"];
+
+/** Licences that may be absorbed. Anything else is a refusal, not a review. */
+export const PERMISSIVE_LICENSES = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1.0"];
+
+export function licenseAccepted(id) {
+  return PERMISSIVE_LICENSES.includes(String(id || "").trim());
+}
+
+/**
+ * The provenance record every absorbed module carries: where it came from, at
+ * which commit, under which licence, and where its notice line went. A missing
+ * licence or commit is an error, not a default — an unattributed module is the
+ * one thing this pipeline must never produce.
+ */
+export function absorbRecord({ source, kind = "repo", license, commit = "", url = "" } = {}) {
+  const name = String(source || "").trim();
+  if (!name) throw new Error("absorb: a source is required");
+  const id = String(license || "").trim();
+  if (!licenseAccepted(id)) {
+    throw new Error(`absorb: ${name} is ${id || "unlicensed"} — not on the permissive list, refused`);
+  }
+  const sha = String(commit || "").trim();
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`absorb: ${name} needs a full 40-character upstream commit`);
+  const record = { source: name, kind, license: id, commit: sha, url: url || "", notice: "THIRD_PARTY_NOTICES.md" };
+  record.stages = ABSORB_STAGES.map((stage) => ({ stage, done: false }));
+  return record;
+}
+
+/** The line `THIRD_PARTY_NOTICES.md` gains for an absorbed module. */
+export function noticeEntry(record) {
+  return `- ${record.source} — ${record.license} — upstream ${record.url || record.source} @ ${record.commit}`;
+}
+
+/**
+ * Buffy's VerifyBeforeClose gate. Four checks and two counts, and every one of
+ * them has to be true before a session closes: the golden fixtures ran, the
+ * Rust and the declarations both compile, and the two rules the briefs keep
+ * repeating are zero — no primitive-block fallback where a real asset belongs,
+ * and no graphical asset scaled down from its native resolution.
+ */
+export function verifyBeforeClose({ golden = false, cargo = false, tsc = false, primitiveBlocks = 0, downscales = 0 } = {}) {
+  const reasons = [];
+  if (!golden) reasons.push("the golden fixtures did not run");
+  if (!cargo) reasons.push("the Rust target did not compile");
+  if (!tsc) reasons.push("the declarations did not typecheck");
+  if (Number(primitiveBlocks) > 0) reasons.push(`${primitiveBlocks} primitive-block fallback(s)`);
+  if (Number(downscales) > 0) reasons.push(`${downscales} downscaled asset(s)`);
+  return { ok: reasons.length === 0, reasons };
+}
+
+/** The four stages as the checklist a Buffy session walks, with the stage that closes it. */
+export function absorbPlan(source, { kind = "repo" } = {}) {
+  const name = String(source || "");
+  return {
+    source: name,
+    kind,
+    stages: [
+      { stage: "inspect", ask: `read ${name}'s architecture and name the parts worth porting` },
+      { stage: "license", ask: "find the licence and the upstream commit; refuse anything not permissive" },
+      { stage: "distill", ask: kind === "app" ? "port the patterns, discard the framework" : "port the compute-heavy paths into the Rust core with typed bindings" },
+      { stage: "verify", ask: "run VerifyBeforeClose: goldens, cargo, tsc, zero primitive blocks, zero downscales" },
+    ],
+  };
 }

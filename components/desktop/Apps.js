@@ -350,6 +350,9 @@ const DESK_SESSIONS = [
   { id: "site", title: "shycodelix-site", project: "shycodelix-site", updatedAt: 0 },
   { id: "live", title: "Agent session", active: true, updatedAt: 0 },
   { id: "reader", title: "Reader contrast audit", updatedAt: 0 },
+  // The bot's chats: the session a turn started on the phone is the same session
+  // the rail shows, in its own group, wherever it is later answered from.
+  { id: "tg", title: "@avanteenginebot", kind: "telegram", updatedAt: 0 },
 ];
 
 function deskStore() {
@@ -522,7 +525,7 @@ export function Terminal({ ctx }) {
         // grouping the app shell would draw, not a caption about it.
         const groups = railGroups(rail, Date.now());
         emit({ kind: "out", text: `SESSIONS · ${SESSION_VIEWS.map((view) => view.label).join(" · ")}` });
-        for (const [key, label] of [["pinned", "PINNED"], ["projects", "PROJECTS"], ["active", "ACTIVE"], ["sessions", "SESSIONS"]]) {
+        for (const [key, label] of [["pinned", "PINNED"], ["projects", "PROJECTS"], ["active", "ACTIVE"], ["sessions", "SESSIONS"], ["telegram", "TELEGRAM"]]) {
           if (!groups[key].length) continue;
           emit({ kind: "out", text: label });
           for (const row of groups[key]) emit({ kind: "muted", text: `  ${row.title}${row.project ? ` · ${row.project}` : ""}  ${row.age}` });

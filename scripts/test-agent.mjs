@@ -42,6 +42,22 @@ import {
   parseStructured,
   planEnsemble,
   judgeCandidates,
+  TELEGRAM_LIMIT,
+  TELEGRAM_COMMANDS,
+  parseTelegramCommand,
+  telegramSessionKey,
+  chunkReply,
+  sameSecret,
+  allowlistFromEnv,
+  chatAllowed,
+  ABSORB_STAGES,
+  ABSORB_TARGETS,
+  PERMISSIVE_LICENSES,
+  licenseAccepted,
+  absorbRecord,
+  noticeEntry,
+  verifyBeforeClose,
+  absorbPlan,
 } from "../packages/avante-engine/src/agent.js";
 import * as agentModule from "../packages/avante-engine/src/agent.js";
 
@@ -212,6 +228,8 @@ test("the copy carries every export upstream's agent half has, and only those", 
   assert.deepEqual(
     Object.keys(agentModule).sort(),
     [
+      "ABSORB_STAGES",
+      "ABSORB_TARGETS",
       "DATA_HANDLING",
       "EDGE_MODEL",
       "FREE_TIER",
@@ -222,6 +240,7 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "MODEL_POOL",
       "MODEL_TIERS",
       "PERMISSION_MODES",
+      "PERMISSIVE_LICENSES",
       "PROMPT_PROFILES",
       "RAIL_GROUPS",
       "SAFETY",
@@ -230,8 +249,16 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "SPONSORS",
       "SPONSOR_DISCLOSURE",
       "TASK_TIERS",
+      "TELEGRAM_ALLOWLIST_ENV",
+      "TELEGRAM_COMMANDS",
+      "TELEGRAM_LIMIT",
       "TRACE_VERBS",
+      "absorbPlan",
+      "absorbRecord",
       "adsEnabled",
+      "allowlistFromEnv",
+      "chatAllowed",
+      "chunkReply",
       "consolidate",
       "createAgentSession",
       "createAllowance",
@@ -244,9 +271,12 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "jobNote",
       "judgeCandidates",
       "laneOf",
+      "licenseAccepted",
       "modelsForLane",
+      "noticeEntry",
       "parseSlash",
       "parseStructured",
+      "parseTelegramCommand",
       "permissionMode",
       "pickModel",
       "planEnsemble",
@@ -255,9 +285,13 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "railGroups",
       "relativeAge",
       "renderPlan",
+      "sameSecret",
       "sponsorFor",
       "startJob",
+      "telegramSessionKey",
+      "telegramStatus",
       "traceStep",
+      "verifyBeforeClose",
     ],
     "the vendored agent layer's exports are a fixed set",
   );
@@ -268,4 +302,53 @@ test("the copy carries every export upstream's agent half has, and only those", 
     SLASH_COMMANDS.map((entry) => entry.id),
     ["model", "buffy", "plan", "permissions", "prompt", "ads", "allowance", "sessions", "clear"],
   );
+});
+
+/* ---------- the Telegram bridge and the absorption gate (vendored) ---------- */
+
+test("the bot's commands are the five, and the webhook's guards fail closed", () => {
+  assert.deepEqual(TELEGRAM_COMMANDS.map((entry) => entry.id), ["start", "buffy", "model", "status", "clear"]);
+  const buffy = parseTelegramCommand("/buffy re-record the bench");
+  assert.equal(buffy.command, "buffy");
+  assert.equal(buffy.arg, "re-record the bench");
+  assert.equal(parseTelegramCommand("fix the bench"), null, "a sentence is a prompt");
+  assert.equal(telegramSessionKey(42), "tg:42", "the key the rail mirrors");
+  assert.equal(TELEGRAM_LIMIT, 4000);
+  const long = "a".repeat(64);
+  assert.equal(sameSecret(long, long), true);
+  assert.equal(sameSecret(long, long.slice(0, 63)), false);
+  assert.deepEqual(allowlistFromEnv(" 1, 2,,3 "), ["1", "2", "3"]);
+  assert.equal(chatAllowed([], "1"), false, "an unset allowlist allows nobody");
+  assert.equal(chatAllowed(["1"], ""), false);
+});
+
+test("a reply chunks on the boundaries a reader would break on, and loses nothing", () => {
+  assert.deepEqual(chunkReply("short"), ["short"]);
+  assert.deepEqual(chunkReply(""), []);
+  assert.deepEqual(chunkReply("a\n\nb\nc", 4), ["a", "b\nc"]);
+  const hard = "x".repeat(10_000);
+  const chunks = chunkReply(hard, TELEGRAM_LIMIT);
+  assert.equal(chunks.join(""), hard, "nothing is dropped, not even a hard split");
+  for (const chunk of chunks) assert.ok(chunk.length <= TELEGRAM_LIMIT, "every chunk is sendable");
+});
+
+test("the absorption gate refuses an unlicensed source and closes only on evidence", () => {
+  assert.deepEqual(ABSORB_STAGES, ["inspect", "license", "distill", "verify"]);
+  assert.deepEqual(ABSORB_TARGETS, ["repo", "agent", "app"]);
+  for (const id of PERMISSIVE_LICENSES) assert.equal(licenseAccepted(id), true, `${id} is on the list`);
+  assert.equal(licenseAccepted("GPL-3.0"), false, "a copyleft source is refused, not reviewed");
+  const sha = "a".repeat(40);
+  const record = absorbRecord({ source: "anomalyco/rune", kind: "agent", license: "MIT", commit: sha });
+  assert.equal(record.stages.length, 4);
+  assert.equal(record.notice, "THIRD_PARTY_NOTICES.md");
+  assert.match(noticeEntry(record), /— MIT — upstream anomalyco\/rune @ a{40}/);
+  assert.throws(() => absorbRecord({ source: "x", license: "GPL-3.0", commit: sha }), /not on the permissive list/);
+  assert.throws(() => absorbRecord({ source: "x", license: "MIT", commit: "short" }), /40-character/);
+  const clean = verifyBeforeClose({ golden: true, cargo: true, tsc: true, primitiveBlocks: 0, downscales: 0 });
+  assert.deepEqual(clean, { ok: true, reasons: [] });
+  const dirty = verifyBeforeClose({ golden: false, cargo: true, tsc: false, primitiveBlocks: 2, downscales: 1 });
+  assert.equal(dirty.ok, false);
+  assert.match(dirty.reasons.join(" | "), /2 primitive-block fallback/);
+  assert.match(dirty.reasons.join(" | "), /1 downscaled asset/);
+  assert.equal(absorbPlan("a tool", { kind: "app" }).stages[3].stage, "verify");
 });
