@@ -446,3 +446,28 @@ exists here. To propagate: clone `avante`, copy
 `npm test` plus `node scripts/verify-3d-assets.mjs` before pushing. Internal
 handover notes belong in `avante/.internal/HANDOVER_SUMMARY.md`, untracked, per
 the brief.
+
+
+### The room route's metadata and skip contract
+
+`/room` is a route like any other to the crawler and to `check-export.mjs`, and its
+contract is written down here because it was learned three red runs in a row:
+
+- **One share card.** `app/room/page.js` points `openGraph.images` and
+  `twitter.images` at `/og/os.png` — the penthouse is the district's card, and a
+  route may reuse a card that exists rather than ship a second PNG nobody drew.
+- **The trail.** Two stops: Reader mode at `/`, The creator room at `/room`, in
+  the same `BreadcrumbList` shape `/os` uses, plus a `Place` node describing the
+  room itself. `check-export` requires `BreadcrumbList` on every deep route and
+  `check-seo-live.mjs` names `/room` in its route table, so the audit fails if
+  the page falls out of the index.
+- **The skip target is three things at once.** The element the skip link lands in
+  must carry `id="content"` (the link's own href), `data-skip-target` (the marker
+  `check-export` reads), and `tabIndex={-1}` so focus can actually land; the room
+  root in `components/CreatorRoom3D.js` carries all three, and
+  `app/room/room.css` paints its `:focus-visible` ring.
+- **Touch targets.** The room's two corner buttons and its action pill are 44 px
+  squares, the same floor the walked room's sticks and Use button are held to.
+  The pause and licences windows both live inside `.croom-window`, which caps at
+  `min(76vh, 620px)` and scrolls — a long credit list scrolls inside the window
+  rather than pushing its close button off a phone.

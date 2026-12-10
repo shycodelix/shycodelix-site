@@ -180,8 +180,8 @@
 .croom-pill-action {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 0;
   background: #ffcf6e;
@@ -204,8 +204,10 @@
 .croom-pause {
   position: absolute;
   bottom: clamp(20px, 4vh, 34px);
-  width: 40px;
-  height: 40px;
+  /* 44 px: the same touch target the walked room's sticks and Use button are
+     held to. 40 was a mouse-sized button on a surface a thumb has to reach. */
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(18, 22, 30, 0.6);
