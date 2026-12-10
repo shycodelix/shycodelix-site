@@ -1630,3 +1630,115 @@
     text-overflow: ellipsis;
   }
 }
+
+
+/* ---------------------------------------------------------------------------
+   The agent terminal's chrome: the permission pill, the trace line, the
+   sponsored card. Everything here sits inside the terminal's own window; none
+   of it is a floating overlay, and the sponsored card never covers the input
+   or the scrollback above it.
+   --------------------------------------------------------------------------- */
+
+.term-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 0 2px;
+}
+
+.term-pill {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.term-pill:hover {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.term-pill-soft {
+  cursor: default;
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.term-meta {
+  opacity: 0.66;
+  font-size: 11.5px;
+}
+
+.term-sponsor {
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.term-sponsor-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+
+.term-sponsor-tag {
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.62;
+}
+
+.term-sponsor-head a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.term-sponsor-line {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+
+.term-sponsor-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 10.5px;
+  opacity: 0.7;
+}
+
+.term-sponsor-foot span {
+  flex: 1;
+}
+
+.term-sponsor-foot button {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  min-width: 26px;
+  min-height: 26px;
+  cursor: pointer;
+}
+
+/* The card's controls are keyboard-reachable, so the ring has to be visible on
+   a dark desk as well as the default. */
+.term-pill:focus-visible,
+.term-sponsor-head a:focus-visible,
+.term-sponsor-foot button:focus-visible {
+  outline: 2px solid #ffcf6e;
+  outline-offset: 2px;
+}
