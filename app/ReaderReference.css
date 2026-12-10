@@ -1749,3 +1749,13 @@
   background: #f7f7f4;
   border-color: #f7f7f4;
 }
+
+/* Dark surface, same pill: the design sheet's `.rd-link:hover` paints the
+   signal mint, which on the inverted light pill read 1.24:1 at 320px. The
+   pill keeps the v2-reader inversion here — paper2 ink on ink ground. */
+.page.rd[data-rd-theme="dark"] .rd-hero-actions .rd-link:hover,
+.page.rd[data-rd-theme="dark"] .rd-hero-actions .rd-link:focus-visible {
+  color: var(--rd-paper2);
+  background: var(--rd-ink);
+  border-color: var(--rd-ink);
+}
