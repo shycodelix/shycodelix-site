@@ -118,6 +118,61 @@ function buffyPlan(task) {
   return [renderPlan(plan).trim(), `gate: ${gate.ok ? "VerifyBeforeClose ok — goldens, cargo, tsc, zero primitive blocks, zero downscales" : gate.reasons.join("; ")}`].join("\n\n");
 }
 
+// The lane a chat's last real answer came from, per chat: a `/model` question
+// is answered with the truth about this deployment, not a table of wishes.
+const lanes = new Map();
+const LANE_LIMIT = 256;
+
+function rememberLane(chatId, lane, model) {
+  if (!lane && !model) return;
+  if (lanes.size >= LANE_LIMIT) lanes.delete(lanes.keys().next().value);
+  lanes.set(telegramSessionKey(chatId), { lane: lane || "", model: model || "", at: Date.now() });
+}
+
+function lastLane(chatId) {
+  return lanes.get(telegramSessionKey(chatId)) || null;
+}
+
+/**
+ * The answer a prompt earns. A model reply is the reply plus which lane
+ * produced it; everything else is a diagnostic that names the cause and the
+ * env var that fixes it. The static bio and its "on record" prefix are
+ * deliberately never sent: a failure that answers as if it were a model is
+ * the one thing a bridge must not do, because a reader cannot tell the
+ * difference from the chat.
+ */
+function modelAnswer(out, fallbackPrompt) {
+  if (out.status === "facts" || out.status === "lastKnownGood") {
+    const lane = out.lane || "no lane answered";
+    return [
+      `No model lane answered — this reply came from the ${out.status === "facts" ? "on-record fallback" : "last-known-good cache"} (${lane}).`,
+      "Nothing was hallucinated in its place, but no model produced it.",
+      "Fix on this host's environment: set OPENAI_API_KEY (the shell's keyed lane; OPENAI_BASE_URL points it at any OpenAI-compatible provider, e.g. https://openrouter.ai/api/v1 with an OpenRouter key), or GROQ_API_KEY / GEMINI_API_KEY / CEREBRAS_API_KEY for the chat lanes. Then /model reports the lane that answers.",
+    ].join("\n");
+  }
+  if (out.reply) {
+    const source = out.status === "cached" ? "cached" : out.status === "ok" ? "model" : out.status;
+    return [out.reply, out.lane ? `lane: ${out.lane}` : `source: ${source}`].join("\n");
+  }
+  // A failure status is a diagnostic, in the open: what failed, and the one
+  // sentence that moves the reader forward.
+  const reasons = {
+    notWired: "this build does not carry /api/shell (the server deployment is not live)",
+    offline: "this host could not reach the model service at all",
+    limited: "the model service rate-limited this host",
+    server: "the model service answered with a server error",
+    malformed: "the model service answered with something that is not an answer",
+    empty: "the model service returned nothing usable",
+    timeout: "the model service did not answer inside 15 s",
+    blank: "the prompt was empty",
+  };
+  return [
+    `No model lane answered (${out.status}: ${reasons[out.status] || "unknown failure"}).`,
+    "Fix on this host's environment: set OPENAI_API_KEY (the shell's keyed lane; OPENAI_BASE_URL points it at any OpenAI-compatible provider), or GROQ_API_KEY / GEMINI_API_KEY / CEREBRAS_API_KEY for the chat lanes.",
+    fallbackPrompt ? `Your prompt was kept: “${fallbackPrompt.slice(0, 120)}” — ask again once a lane is configured.` : "Ask again once a lane is configured.",
+  ].join("\n");
+}
+
 function answer(parsed, prompt) {
   switch (parsed.command) {
     case "start":
@@ -125,24 +180,32 @@ function answer(parsed, prompt) {
     case "buffy":
       return buffyPlan(parsed.arg);
     case "model": {
+      const answered = lastLane(prompt.chat.id);
+      const header = answered?.model
+        ? `The lane that answered this chat last: ${answered.model} (${answered.lane}) — ${new Date(answered.at).toISOString()}.\n`
+        : "No lane has answered this chat yet (or none is configured).\n";
       if (!parsed.arg) {
-        return MODEL_LANES.map((lane) => `${lane.id} — ${lane.detail}`).join("\n");
+        return `${header}${MODEL_LANES.map((lane) => `${lane.id} — ${lane.detail}`).join("\n")}`;
       }
       const lane = MODEL_LANES.find((entry) => entry.id === parsed.arg);
       if (!lane) return `unknown lane '${parsed.arg}'. /model lists them.`;
       const models = modelsForLane(lane.id);
-      return [`${lane.label}: ${lane.detail}`, ...models.map((model) => `  ${model.id} · ${describeLaneSafe(model)}`), `  ${EDGE_MODEL.id} — no key needed`].join("\n");
+      return `${header}${[`${lane.label}: ${lane.detail}`, ...models.map((model) => `  ${model.id} · ${describeLaneSafe(model)}`), `  ${EDGE_MODEL.id} — no key needed`].join("\n")}`;
     }
     case "status": {
       const { session } = chat(prompt.chat.id);
-      return telegramStatus({ sessions: [{ id: prompt.chat.id, title: `@${prompt.from?.username || prompt.chat.id}` }], jobs: planJobs([]) }) + `\nturns: ${session.turn}`;
+      const answered = lastLane(prompt.chat.id);
+      const laneLine = answered?.model ? `last answering lane: ${answered.model} (${answered.lane})` : "last answering lane: none — no model is configured or reachable on this host";
+      return `${telegramStatus({ sessions: [{ id: prompt.chat.id, title: `@${prompt.from?.username || prompt.chat.id}` }], jobs: planJobs([]) })}\nturns: ${session.turn}\n${laneLine}`;
     }
-    case "clear": {
+    case "clear":
+    case "reset": {
       chats.delete(telegramSessionKey(prompt.chat.id));
+      lanes.delete(telegramSessionKey(prompt.chat.id));
       return "Session cleared.";
     }
     default:
-      return `/${parsed.command} is not one of the five: ${TELEGRAM_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.`;
+      return `/${parsed.command} is not one of the bot's commands: ${TELEGRAM_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.`;
   }
 }
 
@@ -179,20 +242,39 @@ export async function POST(request) {
   const parsed = parseTelegramCommand(text);
   await typing(token, chatId);
 
-  if (parsed) {
+  // `/improve <target> <instruction>` is a prompt like any other, but it names
+  // the gate the change must close, so the answer carries its own verification
+  // contract whether a model produces it or a diagnostic explains why none did.
+  const improve = /^\/improve\b/.test(text)
+    ? text.replace(/^\/improve\b\s*/, "").trim()
+    : "";
+
+  if (parsed && parsed.command !== "improve") {
     const reply = answer(parsed, { chat: message.chat, from: message.from });
     await say(token, chatId, reply);
     return new Response(null, { status: 204 });
   }
 
   // A sentence is a prompt: the same service the desk's shell asks, answered
-  // with this deployment's own origin so the relative route resolves.
+  // with this deployment's own origin so the relative route resolves. What
+  // comes back is either a model answer with its lane, or an honest diagnostic
+  // — never a bio dressed up as a reply.
   const { session } = chat(chatId);
-  const out = await askShell(text, {
+  const askText = improve
+    ? `Improve ${improve} — answer with the smallest change that closes the task, then the VerifyBeforeClose gate it must pass: goldens, cargo, tsc, zero primitive-block fallbacks, zero downscaled assets.`
+    : text;
+  const out = await askShell(askText, {
     fetchImpl: (url, init) => fetch(new URL("/api/shell", request.url), init),
   });
-  const reply = out.reply ? out.reply : out.message || "No answer. Try again in a moment.";
-  session.append([{ kind: "out", text: reply.slice(0, TELEGRAM_LIMIT) }]);
+  // The lane that actually answered is persisted per chat, so /model and
+  // /status report the truth about this deployment rather than a wish.
+  rememberLane(chatId, out.lane, out.model);
+  const reply = modelAnswer(out, text);
+  const answered = lastLane(chatId);
+  session.append([
+    { kind: "cmd", text: text },
+    { kind: answered?.model ? "out" : "err", text: reply.slice(0, TELEGRAM_LIMIT) },
+  ]);
   await say(token, chatId, reply);
   return new Response(null, { status: 204 });
 }

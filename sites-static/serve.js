@@ -265,9 +265,16 @@ function lanesFor(env, messages) {
   const lanes = [];
   const key = env?.OPENAI_API_KEY;
   if (key) {
+    // The lane's own label rides with it, so an answer can say which lane
+    // actually produced it rather than leaving the caller to guess.
+    const label = env.OPENAI_BASE_URL
+      ? `openai-compatible · ${env.SHELL_MODEL || KEY_MODEL}`
+      : `${KEY_MODEL} (keyed)`;
     lanes.push({
       endpoint: env.OPENAI_BASE_URL || KEY_ENDPOINT,
       keyed: true,
+      label,
+      model: env.SHELL_MODEL || KEY_MODEL,
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${key}`,
@@ -283,6 +290,8 @@ function lanesFor(env, messages) {
   lanes.push({
     endpoint: FALLBACK,
     keyed: false,
+    label: `${FALLBACK_MODEL} (keyless, throttle-prone)`,
+    model: FALLBACK_MODEL,
     headers: { "content-type": "application/json" },
     body: { model: FALLBACK_MODEL, temperature: 0.6, max_tokens: 180, messages },
   });
@@ -425,7 +434,10 @@ async function shell(request, env) {
         const cachedAt = Date.now();
         rememberAnswer(question, out.reply, cachedAt);
         if (debug) trace.push(`${lane.endpoint} ok`);
-        return json({ reply: out.reply, source: "model", cachedAt, ...(debug ? { trace } : {}) });
+        // The lane rides with the answer: a caller (the terminal, the Telegram
+        // bridge) can say which model actually produced it, and a `/model`
+        // question is answered with the truth rather than a table.
+        return json({ reply: out.reply, source: "model", cachedAt, lane: lane.label, model: lane.model, ...(debug ? { trace } : {}) });
       }
       if (debug) trace.push(out.error);
       const canRetry = lane.keyed && attempt === 0 && out.retry
@@ -436,10 +448,12 @@ async function shell(request, env) {
   }
 
   // The isolate-local cache is a short-lived last-known answer; facts are the
-  // final fallback and never pretend to be a model response.
+  // final fallback and never pretend to be a model response. The lane field
+  // says so in as many words, so a bridge can diagnose instead of repeating
+  // the bio.
   const lastGood = cachedAnswer(question);
   if (lastGood) return json({ reply: lastGood.reply, source: "cache", cachedAt: lastGood.cachedAt, ...(debug ? { trace } : {}) });
-  return json({ reply: offlineAnswer(question), source: "facts", ...(debug ? { trace } : {}) });
+  return json({ reply: offlineAnswer(question), source: "facts", lane: "no lane answered (the keyless lane is throttled or unreachable, and no keyed lane is configured)", ...(debug ? { trace } : {}) });
 }
 
 /* POST /api/chat — FREEMILK_AI.EXE.

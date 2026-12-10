@@ -307,7 +307,7 @@ test("the copy carries every export upstream's agent half has, and only those", 
 /* ---------- the Telegram bridge and the absorption gate (vendored) ---------- */
 
 test("the bot's commands are the five, and the webhook's guards fail closed", () => {
-  assert.deepEqual(TELEGRAM_COMMANDS.map((entry) => entry.id), ["start", "buffy", "model", "status", "clear"]);
+  assert.deepEqual(TELEGRAM_COMMANDS.map((entry) => entry.id), ["start", "buffy", "model", "status", "improve", "clear", "reset"]);
   const buffy = parseTelegramCommand("/buffy re-record the bench");
   assert.equal(buffy.command, "buffy");
   assert.equal(buffy.arg, "re-record the bench");
