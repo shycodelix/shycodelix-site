@@ -240,6 +240,44 @@ async function askChatRouter(prompt, origin) {
   }
 }
 
+/**
+ * Buffy's worker session: when the host carries a dispatch token, an
+ * /improve aimed at a wired repository also fires a `repository_dispatch`
+ * at that repo, where the `Buffy worker` workflow verifies the tree with
+ * its own checks — and, when a patch rides the payload, lands it only if
+ * everything is green. The bridge never performs the mutation itself; it
+ * dispatches the session that does, on a runner that holds git and the
+ * toolchains. Fail closed: no token, no dispatch, and the reply says so.
+ */
+const BUFFY_REPOS = new Map([
+  ["site", "shycodelix/shycodelix-site"],
+  ["shycodelix-site", "shycodelix/shycodelix-site"],
+  ["avante", "shycodelix/avante"],
+  ["engine", "shycodelix/avante"],
+]);
+
+async function dispatchBuffy(instruction, target) {
+  const token = process.env.GH_DISPATCH_TOKEN || "";
+  const repo = BUFFY_REPOS.get(String(target || "").trim().toLowerCase());
+  if (!repo) return { wired: false, why: "the target names no wired repository" };
+  if (!token) return { wired: false, why: "GH_DISPATCH_TOKEN is not set on this host" };
+  const res = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      accept: "application/vnd.github+json",
+      "content-type": "application/json",
+      "user-agent": "avanteenginebot",
+    },
+    body: JSON.stringify({
+      event_type: "buffy",
+      client_payload: { instruction, title: `buffy: ${instruction.slice(0, 60)}`, from: "telegram", at: new Date().toISOString() },
+    }),
+  });
+  if (!res.ok) return { wired: false, why: `GitHub refused the dispatch (HTTP ${res.status})` };
+  return { wired: true, repo, actions: `https://github.com/${repo}/actions/workflows/buffy.yml` };
+}
+
 function answer(parsed, prompt) {
   switch (parsed.command) {
     case "start":
@@ -351,8 +389,16 @@ export async function POST(request) {
   // as a reply.
   const { session } = chat(chatId);
   let askText = "";
+  let buffyNote = "";
   if (improve) {
     askText = `Improve ${improve} — answer with the smallest change that closes the task, then the VerifyBeforeClose gate it must pass: goldens, cargo, tsc, zero primitive-block fallbacks, zero downscaled assets.`;
+    // The plan is dispatched before the answer is asked for, so the note rides
+    // with the reply: what was dispatched, where its report will appear, or —
+    // in the bridge's own words — why nothing was.
+    const dispatched = await dispatchBuffy(askText, improve.trim().split(/\s+/)[0]);
+    buffyNote = dispatched.wired
+      ? `Buffy session dispatched to ${dispatched.repo} — the Actions run verifies the tree with its own checks and its summary is the report: ${dispatched.actions}`
+      : `No Buffy session was dispatched: ${dispatched.why}.`;
   } else {
     // A prompt waits out the coalesce window first, so a paste that Telegram
     // split arrives as one turn; a null here means an earlier waker already
@@ -375,6 +421,7 @@ export async function POST(request) {
     rememberLane(chatId, out.lane, out.model);
     reply = modelAnswer(out, text);
   }
+  if (buffyNote) reply = `${reply}\n${buffyNote}`;
   const answered = lastLane(chatId);
   session.append([
     { kind: "cmd", text: text },
