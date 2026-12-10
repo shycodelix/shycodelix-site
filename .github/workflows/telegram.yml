@@ -13,6 +13,11 @@ on:
       webhook_url:
         description: "The public webhook URL (https://<host>/api/telegram/webhook)"
         required: true
+      drop_pending:
+        description: "Drop the pending-update backlog (clears a stuck delivery loop)"
+        required: false
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -32,4 +37,4 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           TELEGRAM_WEBHOOK_URL: ${{ inputs.webhook_url }}
-        run: node scripts/telegram-setup.mjs
+        run: node scripts/telegram-setup.mjs "${{ inputs.webhook_url }}" ${{ inputs.drop_pending && '--drop-pending' || '' }}
