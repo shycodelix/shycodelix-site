@@ -1,0 +1,61 @@
+name: Telegram bridge
+
+on:
+  push:
+    paths:
+      - .github/workflows/telegram-bridge.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-bridge
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: fetch the patch set
+        run: git clone --depth 1 https://github.com/shycodelix/avante.git /tmp/avante
+
+      - name: apply what is missing
+        run: |
+          set -eu
+          applied=0
+          for f in /tmp/avante/patches/telegram-bridge/*.patch; do
+            if git apply --check "$f" >/dev/null 2>&1; then
+              git apply "$f"
+              echo "applied $(basename "$f")"
+              applied=$((applied+1))
+            else
+              echo "skip $(basename "$f")"
+            fi
+          done
+          echo "applied=$applied" >> "$GITHUB_ENV"
+
+      - name: install
+        if: env.applied != '0'
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      - name: check
+        if: env.applied != '0'
+        run: npm run check:llm
+
+      - name: commit and push
+        if: env.applied != '0'
+        run: |
+          git config user.name "avante-sync"
+          git config user.email "avante-sync@users.noreply.github.com"
+          git add -A
+          git commit -m "feat(telegram): the bot talks like Buffy, remembers, and takes jobs"
+          git push origin HEAD:main
