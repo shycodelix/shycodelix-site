@@ -22,7 +22,7 @@
     "check:seo:live": "node scripts/check-seo-live.mjs",
     "check:content": "node scripts/check-content.mjs",
     "check:api": "node scripts/api-docs.mjs",
-    "check:llm": "node --test scripts/test-llm.mjs",
+    "check:llm": "node --test scripts/test-llm.mjs scripts/test-telegram-webhook.mjs",
     "check:wasm": "node scripts/check-wasm.mjs",
     "check:avante": "node scripts/check-avante.mjs && node scripts/smoke-avante.mjs",
     "check:avante:drift": "node scripts/check-avante-drift.mjs",

@@ -22,6 +22,7 @@ import {
   restoreCircuit,
   compressMessages,
   readChatBody,
+  replyFrom,
   runChat,
   healthSnapshot,
 } from "../lib/llm/router.js";
@@ -533,4 +534,29 @@ test("a lane's failure record decays when it answers", () => {
   assert.deepEqual([circuit.stats.get("groq:x").ok, circuit.stats.get("groq:x").fail], [1, 2]);
   markSuccess(circuit, "groq:x");
   assert.equal(circuit.stats.get("groq:x").fail, 1, "one good answer halves the record, it does not erase it");
+});
+
+test("a reply is read from every shape a provider sends", () => {
+  // The engine's `replyText` is the canonical list; this is the worker's copy
+  // of it, and the shapes it misses are lanes marked "empty reply" and
+  // dropped. A model that answered in `reasoning_content` did answer.
+  const message = (value) => ({ choices: [{ message: value }] });
+  assert.equal(replyFrom(message({ content: "the answer" })), "the answer");
+  assert.equal(replyFrom(message({ content: [{ text: "two " }, { text: "parts" }] })), "two parts");
+  assert.equal(replyFrom({ output_text: "the responses api" }), "the responses api");
+  assert.equal(replyFrom({ output: [{ content: [{ text: "from output" }] }] }), "from output");
+  assert.equal(replyFrom(message({ content: "", reasoning_content: "the thinking lane" })), "the thinking lane");
+  assert.equal(replyFrom(message({ reasoning: "the reasoning field" })), "the reasoning field");
+  assert.equal(replyFrom({ reasoning: "at the top level" }), "at the top level");
+  assert.equal(
+    replyFrom(message({ content: "the answer", reasoning_content: "the trace" })),
+    "the answer",
+    "content wins; reasoning is a fallback"
+  );
+  assert.equal(replyFrom({ candidates: [{ content: { parts: [{ text: "gemini shape" }] } }] }), "gemini shape");
+  assert.equal(replyFrom({}), "", "an empty body is not an answer");
+  assert.equal(replyFrom(message({ content: "   " })), "", "whitespace is not an answer");
+  // The house cleanup still applies to the shape that won.
+  assert.equal(replyFrom(message({ reasoning_content: "```js\nconst a = 1;\n```" })), "const a = 1;");
+  assert.equal(replyFrom(message({ content: "x".repeat(2000) })).length, 1400, "the cap is the cap");
 });

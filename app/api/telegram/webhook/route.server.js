@@ -20,7 +20,12 @@ import { timingSafeEqual } from "node:crypto";
 // depth: the server build did, and the deploy failed on it twice.
 import { askShell } from "../../../../lib/ask.js";
 import {
+  ackFor,
+  applyJobCommand,
+  botSystemPrompt,
+  composeReply,
   consolidate,
+  contextFromStatus,
   createAgentSession,
   EDGE_MODEL,
   MODEL_LANES,
@@ -41,6 +46,10 @@ import {
   telegramStatus,
   TELEGRAM_COALESCE_MS,
   coalesceTexts,
+  isStateQuestion,
+  jobCommand,
+  quipFor,
+  statusBrief,
 } from "../../../../packages/avante-engine/src/agent.js";
 
 export const runtime = "nodejs";
@@ -121,6 +130,33 @@ function buffyPlan(task) {
   const plan = consolidate([{ id: "tg", repo: "telegram", title }]);
   const gate = verifyBeforeClose({ golden: true, cargo: true, tsc: true, primitiveBlocks: 0, downscales: 0 });
   return [renderPlan(plan).trim(), `gate: ${gate.ok ? "VerifyBeforeClose ok — goldens, cargo, tsc, zero primitive blocks, zero downscales" : gate.reasons.join("; ")}`].join("\n\n");
+}
+
+/**
+ * The engine's status file (section 12.4).
+ *
+ * The bot's facts live in `avante/.internal/`, which is private and not in this
+ * deployment. `scripts/bot-status.mjs` writes the same facts, without the
+ * handover prose, to `status.json` at the engine's master branch; this route
+ * reads that file. A minute of caching keeps a chatty session to one fetch, and
+ * a failed read keeps the last good facts rather than answering from nothing.
+ */
+const STATUS_URL =
+  process.env.AVANTE_STATUS_URL || "https://raw.githubusercontent.com/shycodelix/avante/master/status.json";
+let statusCache = { at: 0, context: null };
+
+async function avanteStatus() {
+  if (statusCache.context && Date.now() - statusCache.at < 60_000) return statusCache.context;
+  try {
+    const res = await fetch(STATUS_URL, { headers: { accept: "application/json" } });
+    if (!res.ok) return statusCache.context;
+    const data = await res.json().catch(() => null);
+    if (!data) return statusCache.context;
+    statusCache = { at: Date.now(), context: data };
+    return data;
+  } catch {
+    return statusCache.context;
+  }
 }
 
 // The lane a chat's last real answer came from, per chat: a `/model` question
@@ -215,14 +251,28 @@ async function coalesceWindow(chatId, text) {
  * hops) is not a model answering, so it is null here and the shell's keyed
  * lane gets the turn before any diagnostic is rendered.
  */
-async function askChatRouter(prompt, origin) {
+async function askChatRouter(prompt, origin, system = "") {
   const clock = new AbortController();
   const timer = setTimeout(() => clock.abort(), 20_000);
   try {
+    // The facts ride as a system message when the deployment has them, so a
+    // lane answers about the work from the same file the facts answer comes
+    // from. Without them the prompt is unchanged.
+    const body = system
+      ? {
+          bot: "freemilk",
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: prompt },
+          ],
+          rtk: false,
+          pinned: "auto",
+        }
+      : { bot: "freemilk", prompt, rtk: false, pinned: "auto" };
     const res = await fetch(new URL("/api/chat", origin), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ bot: "freemilk", prompt, rtk: false, pinned: "auto" }),
+      body: JSON.stringify(body),
       signal: clock.signal,
     });
     if (!res.ok) return null;
@@ -266,6 +316,27 @@ function wiredTargets(requested) {
   return BUFFY_ALL.has(want) ? ["site", "avante"] : [want];
 }
 
+/** A repository dispatch for the engine's workers (orders, jobs). */
+async function dispatchEngine(eventType, payload) {
+  const token = process.env.GH_DISPATCH_TOKEN || "";
+  if (!token) return { ok: false, why: "GH_DISPATCH_TOKEN is not set on this host" };
+  try {
+    const res = await fetch("https://api.github.com/repos/shycodelix/avante/dispatches", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: "application/vnd.github+json",
+        "content-type": "application/json",
+        "user-agent": "avanteenginebot",
+      },
+      body: JSON.stringify({ event_type: eventType, client_payload: payload }),
+    });
+    return res.ok ? { ok: true, why: "dispatched" } : { ok: false, why: `GitHub refused the dispatch (HTTP ${res.status})` };
+  } catch {
+    return { ok: false, why: "the dispatch request did not go through" };
+  }
+}
+
 async function dispatchBuffy(instruction, target) {
   const token = process.env.GH_DISPATCH_TOKEN || "";
   const repo = BUFFY_REPOS.get(String(target || "").trim().toLowerCase());
@@ -288,7 +359,7 @@ async function dispatchBuffy(instruction, target) {
   return { wired: true, repo, actions: `https://github.com/${repo}/actions/workflows/buffy.yml` };
 }
 
-function answer(parsed, prompt) {
+function answer(parsed, prompt, status = null) {
   switch (parsed.command) {
     case "start":
       return `Avante Engine — the desk's agent, on the phone. Commands: ${TELEGRAM_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}. A sentence is a prompt.`;
@@ -311,7 +382,10 @@ function answer(parsed, prompt) {
       const { session } = chat(prompt.chat.id);
       const answered = lastLane(prompt.chat.id);
       const laneLine = answered?.model ? `last answering lane: ${answered.model} (${answered.lane})` : "last answering lane: none — no model is configured or reachable on this host";
-      return `${telegramStatus({ sessions: [{ id: prompt.chat.id, title: `@${prompt.from?.username || prompt.chat.id}` }], jobs: planJobs([]) })}\nturns: ${session.turn}\n${laneLine}`;
+      // Section 12.4: /status carries the facts, so it answers the same
+      // question the free text does and not only the session's counters.
+      const facts = status ? `\n\n${statusBrief(contextFromStatus(status))}` : "";
+      return `${telegramStatus({ sessions: [{ id: prompt.chat.id, title: `@${prompt.from?.username || prompt.chat.id}` }], jobs: planJobs([]) })}\nturns: ${session.turn}\n${laneLine}${facts}`;
     }
     case "absorb": {
       // The gate's plan, not the mutation itself: a serverless webhook holds
@@ -385,8 +459,32 @@ export async function POST(request) {
     ? text.replace(/^\/improve\b\s*/, "").trim()
     : "";
 
+  // `/jobs` (14.4): the list is read from the status file; a change is a
+  // dispatch, because a serverless route has no checkout to commit into. The
+  // engine's jobs workflow writes plans/jobs.json and pushes it.
+  if (/^\/jobs\b/.test(text)) {
+    const command = jobCommand(text) || { action: "list", id: "" };
+    const status = await avanteStatus();
+    const facts = status ? contextFromStatus(status) : { jobs: [] };
+    let reply;
+    if (command.action === "list") {
+      reply = applyJobCommand({ jobs: facts.jobs || [] }, command).reply;
+    } else {
+      const dispatched = await dispatchEngine("jobs", {
+        command: text,
+        owner: String(chatId),
+      });
+      reply = dispatched.ok
+        ? `on it. the worker is applying that now; /jobs shows it when the commit lands.`
+        : `i could not reach the worker: ${dispatched.why}.`;
+    }
+    await say(token, chatId, reply);
+    return new Response(null, { status: 204 });
+  }
+
   if (parsed && parsed.command !== "improve") {
-    const reply = answer(parsed, { chat: message.chat, from: message.from });
+    const status = parsed.command === "status" ? await avanteStatus() : null;
+    const reply = answer(parsed, { chat: message.chat, from: message.from }, status);
     await say(token, chatId, reply);
     return new Response(null, { status: 204 });
   }
@@ -423,11 +521,39 @@ export async function POST(request) {
     if (!merged) return new Response(null, { status: 204 });
     askText = merged;
   }
+  // The engine's facts, from `status.json`. A question about the work is
+  // answered from this file and not from a lane: the 00:15 bug was a model
+  // replying "email shycodelix@gmail.com to check" to exactly this question.
+  const status = await avanteStatus();
+  const facts = status ? contextFromStatus(status) : null;
+  if (!improve && isStateQuestion(askText)) {
+    const brief = facts
+      ? statusBrief(facts)
+      : "The engine's status file could not be read just now, so I have no facts to answer from. Nothing is lost: /status tries again. What I can say is that this bridge is up and your message arrived.";
+    const reply = composeReply({
+      ack: ackFor(askText, { seed: update.update_id }),
+      body: brief,
+      quip: quipFor("none", { seed: update.update_id }),
+    });
+    rememberLane(chatId, facts ? "avante status" : "status read failed", facts ? "facts (no model)" : "no model");
+    session.append([
+      { kind: "cmd", text },
+      { kind: "out", text: reply.slice(0, TELEGRAM_LIMIT) },
+    ]);
+    await say(token, chatId, reply);
+    return new Response(null, { status: 204 });
+  }
+
+  // 14.1/14.1a: an ack first, the answer, one bit at the end, and the lane as
+  // the last line. The bit follows what happened: a real hop is silent ("none"
+  // is a quiet line, not a joke about success), the shell fallback gets the
+  // weak-lane bit, and a total failure gets the red one.
+  const seed = update.update_id;
   let reply = "";
-  const routed = await askChatRouter(askText, request.url);
+  const routed = await askChatRouter(askText, request.url, facts ? botSystemPrompt(facts) : "");
   if (routed) {
     rememberLane(chatId, routed.lane, routed.model);
-    reply = `${routed.reply}\nlane: ${routed.lane}`;
+    reply = `${composeReply({ ack: ackFor(askText, { seed }), body: routed.reply, quip: quipFor("none", { seed }) })}\n\nlane: ${routed.lane}`;
   } else {
     const out = await askShell(askText, {
       fetchImpl: (url, init) => fetch(new URL("/api/shell", request.url), init),
@@ -435,7 +561,8 @@ export async function POST(request) {
     // The lane that actually answered is persisted per chat, so /model and
     // /status report the truth about this deployment rather than a wish.
     rememberLane(chatId, out.lane, out.model);
-    reply = modelAnswer(out, text);
+    const kind = out.reply ? "weak" : "red";
+    reply = composeReply({ ack: ackFor(askText, { seed }), body: modelAnswer(out, text), quip: quipFor(kind, { seed }) });
   }
   if (buffyNote) reply = `${reply}\n${buffyNote}`;
   const answered = lastLane(chatId);
