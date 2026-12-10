@@ -302,6 +302,14 @@
   --rd-outline-glow: rgba(0, 0, 0, 0.5);
 }
 
+/* The proof stat's tile is `--paper-raised` — the dark token on every
+   surface — so its soft ink is scoped here, in the token sheet, rather than
+   inherited from the page theme: on light, the page's soft ink is dark grey
+   on a near-black tile. */
+.page.rd .rd-proof-stat {
+  --rd-ink-soft: #d3cfc4;
+}
+
 /* ---------- One minimal outline ---------- */
 .page.rd .rd-hero-copy .rh-lines,
 .page.rd .rd-motion-title-text,

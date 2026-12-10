@@ -146,8 +146,9 @@ export default function DesktopShell() {
   const [noticeCentre, setNoticeCentre] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [spotlight, setSpotlight] = useState(false);
-  /* ?from=room: the walked room's monitor boots the desk with this flag, and
-     the way back to the room is a door on the desk, not a typed address. */
+  // Arrived from the walked room (`?from=room`): the door back. The legacy desk
+  // rendered it and the re-shell kept its styles but dropped the element, so
+  // the room's own flow had no way back.
   const [fromRoom, setFromRoom] = useState(false);
   const [query, setQuery] = useState("");
   const [activeRow, setActiveRow] = useState(0);
@@ -468,6 +469,10 @@ export default function DesktopShell() {
       />
       <div className="desk-scrim" aria-hidden="true" />
 
+      {fromRoom && (
+        <a className="room-back" href="/os">← Back to the room</a>
+      )}
+
       {/* menu bar */}
       {/* No `role="menubar"`: a menubar requires `menu`/`menuitem` children and
           this bar is a disclosure pattern — buttons that open panels — so the
@@ -642,11 +647,6 @@ export default function DesktopShell() {
           </button>
         </div>
       </div>
-
-      {/* the way back to the room, when the room's monitor sent the visitor here */}
-      {fromRoom && (
-        <a className="room-back" href="/os/">← Back to the room</a>
-      )}
 
       {/* spotlight */}
       {spotlight && (

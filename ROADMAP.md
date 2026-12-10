@@ -742,3 +742,11 @@ that proves it. Nothing here adds a runtime npm dependency.
   prompt wait now waits for *attached*, not *visible*: the walk stops the
   moment the prompt appears mid-fade, and `visible` timed out over a prompt
   that was already clickable.
+
+- **The door back exists again, and the link hover inverts properly.** The
+  re-shelled desk kept `.room-back` styles but dropped the element, so the
+  room → desk flow had no way back; `DesktopShell` renders it again under
+  `?from=room`. And `.rd-link:hover` in `shy.css` painted the text mint while
+  `v2-reader.css` painted the pill ink — mint on the light pill measured
+  1.24:1 at 320px dark. The mint now only colours the border; the text follows
+  the inversion (paper on ink) it was always meant to.
