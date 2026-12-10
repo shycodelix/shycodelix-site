@@ -388,7 +388,10 @@
   text-decoration: none;
   transition: transform var(--rd-motion-fast) var(--rd-motion-ease);
 }
-.page.rd .rd-launch-go span { font-size: 0.68rem; opacity: 0.7; }
+/* The hint sat at 0.7 over the accent fill: 3.68:1, under AA for its 0.68rem
+   line. Full ink on the green clears it (5.8:1) and loses nothing — the hint
+   is already the smaller of the two lines. */
+.page.rd .rd-launch-go span { font-size: 0.68rem; opacity: 1; }
 .page.rd .rd-launch-go:active { transform: scale(0.97); }
 .page.rd .rd-launch-go:focus-visible { outline: 2px solid var(--rd-tab-ink); outline-offset: 3px; }
 .page.rd .rd-launch-note { font-size: 0.92rem; max-width: 48ch; }

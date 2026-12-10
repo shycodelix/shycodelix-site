@@ -173,6 +173,39 @@ function modelAnswer(out, fallbackPrompt) {
   ].join("\n");
 }
 
+/**
+ * The multi-lane router's answer, or null when no lane produced one. A real
+ * hop returns `{ reply, lane, model }` — `route.label` is the lane that
+ * answered and `route.model` the provider-resolved model id that /model
+ * reports. A persona fallback (`route.id: "local"`, `mode: "local"`, zero
+ * hops) is not a model answering, so it is null here and the shell's keyed
+ * lane gets the turn before any diagnostic is rendered.
+ */
+async function askChatRouter(prompt, origin) {
+  const clock = new AbortController();
+  const timer = setTimeout(() => clock.abort(), 20_000);
+  try {
+    const res = await fetch(new URL("/api/chat", origin), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ bot: "freemilk", prompt, rtk: false, pinned: "auto" }),
+      signal: clock.signal,
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    const reply = typeof data?.reply === "string" ? data.reply.trim() : "";
+    const hops = Number(data?.hops) || 0;
+    const route = data?.route;
+    if (!reply || !route || !hops || route.id === "local" || data?.mode === "local") return null;
+    const model = route.model || route.id;
+    return { reply, lane: `${route.label || route.id} (${model})`, model };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function answer(parsed, prompt) {
   switch (parsed.command) {
     case "start":
@@ -255,21 +288,30 @@ export async function POST(request) {
     return new Response(null, { status: 204 });
   }
 
-  // A sentence is a prompt: the same service the desk's shell asks, answered
-  // with this deployment's own origin so the relative route resolves. What
-  // comes back is either a model answer with its lane, or an honest diagnostic
-  // — never a bio dressed up as a reply.
+  // A sentence is a prompt: the multi-lane router first (/api/chat asks every
+  // keyed lane in rotation and reports the one that answered in its route),
+  // then the shell's keyed lane (/api/shell, this deployment's own origin so
+  // the relative route resolves). Only a real model hop is presented as an
+  // answer; everything else is an honest diagnostic — never a bio dressed up
+  // as a reply.
   const { session } = chat(chatId);
   const askText = improve
     ? `Improve ${improve} — answer with the smallest change that closes the task, then the VerifyBeforeClose gate it must pass: goldens, cargo, tsc, zero primitive-block fallbacks, zero downscaled assets.`
     : text;
-  const out = await askShell(askText, {
-    fetchImpl: (url, init) => fetch(new URL("/api/shell", request.url), init),
-  });
-  // The lane that actually answered is persisted per chat, so /model and
-  // /status report the truth about this deployment rather than a wish.
-  rememberLane(chatId, out.lane, out.model);
-  const reply = modelAnswer(out, text);
+  let reply = "";
+  const routed = await askChatRouter(askText, request.url);
+  if (routed) {
+    rememberLane(chatId, routed.lane, routed.model);
+    reply = `${routed.reply}\nlane: ${routed.lane}`;
+  } else {
+    const out = await askShell(askText, {
+      fetchImpl: (url, init) => fetch(new URL("/api/shell", request.url), init),
+    });
+    // The lane that actually answered is persisted per chat, so /model and
+    // /status report the truth about this deployment rather than a wish.
+    rememberLane(chatId, out.lane, out.model);
+    reply = modelAnswer(out, text);
+  }
   const answered = lastLane(chatId);
   session.append([
     { kind: "cmd", text: text },

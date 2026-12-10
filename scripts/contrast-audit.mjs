@@ -419,7 +419,14 @@ for (const theme of SURFACES) {
     animated += pass.animated || 0;
     for (const row of pass.rows) {
       const key = `${row.sel}|${row.text}`;
-      if (!merged.has(key)) merged.set(key, row);
+      // The same text is sighted at several scroll positions, and a scrubbed
+      // reveal (the hero's exit, the statement's lines) is a position on a
+      // timeline, not the design: its resting state is the most-revealed one.
+      // Keep that sighting rather than the first, which is where the sweep
+      // happened to catch it — the bar reads 1.8:1 mid-exit and 15:1 at rest,
+      // and judging the exit judged the animation, not the page.
+      const seen = merged.get(key);
+      if (!seen || row.opacity > seen.opacity) merged.set(key, row);
     }
   }
   await scrollToAudit(0);
