@@ -58,6 +58,11 @@ const ROUTES = [
   ["/os/?mode=room", "the walked creator room"],
   ["/os/?mode=world&debug=1", "the streamed world (debug surface)"],
   ["/os/desktop/", "the desktop"],
+  // The agent terminal is the desk's window with the most chrome of its own: the
+  // permission pill, the lane pill that opens the picker, the profile pill and
+  // the picker's rows are labels inside the same surface the desk has always
+  // held, and a window inside a compliant shell is not compliant by inheritance.
+  ["/os/desktop/?app=terminal", "the desktop with the agent terminal open"],
 ];
 const VIEWPORTS = [
   { width: 320, height: 800 },
@@ -215,7 +220,7 @@ for (const [path, name] of ROUTES) {
     console.log(`\n${where} (${path})`);
     await page.setViewportSize(viewport);
     await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 45000 });
-    await page.waitForTimeout(path === "/os/desktop/" ? 2100 : 1400);
+    await page.waitForTimeout(path.startsWith("/os/desktop") ? 2100 : 1400);
     await audit(where);
     await checkReflow(where);
     if (viewport.width === 320) {

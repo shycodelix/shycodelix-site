@@ -150,6 +150,9 @@ jobs:
       # The desk's own text on the glass shell: the same collector, one surface
       # — the re-shelled desk has no scanline settings to walk.
       - run: node scripts/contrast-audit.mjs --desk
+      # And the agent terminal inside that shell: its pill bar, the picker it
+      # opens and the trace line are text the shell's own sweep never reaches.
+      - run: node scripts/contrast-audit.mjs --desk --desk-app=terminal
       # 320px is where the rail drops the place name and keeps the clock, so it
       # is the tightest the cluster ever gets.
       - run: node scripts/contrast-audit.mjs --width=320
