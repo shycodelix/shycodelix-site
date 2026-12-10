@@ -471,3 +471,38 @@ contract is written down here because it was learned three red runs in a row:
   The pause and licences windows both live inside `.croom-window`, which caps at
   `min(76vh, 620px)` and scrolls — a long credit list scrolls inside the window
   rather than pushing its close button off a phone.
+
+- **Touch targets.** The room's two corner buttons and its action pill are 44 px
+  squares, the same floor the walked room's sticks and Use button are held to.
+  The pause and licences windows both live inside `.croom-window`, which caps at
+  `min(76vh, 620px)` and scrolls — a long credit list scrolls inside the window
+  rather than pushing its close button off a phone.
+
+### The desk terminal's agent contract
+
+`components/desktop/Apps.js`'s `Terminal` is the desk's shell with the vendored
+agent layer behind it. What a reader of the code needs to know, learned across
+this pass:
+
+- **One model pick per render.** `activePick` is a `useMemo` over the session's
+  pinned model, and the pill, the turn, the allowance check and the picker all
+  read it — a pill and the turn it labels can never disagree about which lane
+  was spent.
+- **The lane pill is a control.** It opens `term-picker`, the pool plus the edge
+  profile as rows inside the window (not a floating menu), with the pinned one
+  named by `aria-pressed`. The profile pill cycles `PROMPT_PROFILES`; `/prompt`
+  names and sets the same four, and prints `SAFETY` with them.
+- **An answer is three parts.** `parseStructured` splits it, the scrollback
+  prints the prose, then a `reasoning ·` line and a `patch · <lang> · n lines`
+  heading with the patch under it — a cached or on-record fallback keeps its
+  label on the prose exactly as before.
+- **The rail is aged, not captioned.** `/sessions` groups `rail` — the desk's
+  own rows, whose `updatedAt` is the moment they were last touched; the turn
+  that just ran updates the live row. The ages are `relativeAge`'s, so they tick
+  like the app shell's.
+- **The sponsor slot is one card a turn.** `sponsorFor(session.turn)` is called
+  once in `prompt()` and only when `adsEnabled({ ads })`; `/ads` off renders no
+  card at all. `scripts/test-agent.mjs` holds the whole layer to that contract,
+  and its export-set test is the parity gate against upstream's `ai-cli.js` —
+  copy the agent half there first, then let this suite name what is missing
+  (`packages/avante-engine/VENDOR.md` records the rule).

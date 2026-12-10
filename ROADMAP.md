@@ -6,29 +6,30 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-- **Two of the four browser jobs are green; Workbench and Contrast are down to
-  diagnosed causes with fixes committed, awaiting a re-run.** Observed:
-  Motion contract PASS on `6ae7073` and `7fe33d5`; Accessibility PASS on
-  `7fe33d5` (the move stick's name now opens with its visible "MOVE" glyph);
-  Build the export PASS on `7fe33d5`. Workbench then got past Spotlight (the
-  flow opens it via the menu-bar button; `SHORTCUTS.spotlight` accepts the
-  delivered Ctrl chord) and failed at the room walk — "no [BOOT SHYCODELIX OS]
-  prompt" — because the spawn faces the skyline and a heading spiral does not
-  reliably cross the monitor's reach on a cold runner; the flow now enters
-  with the room's own `?facing=desk` flag. Contrast on `7fe33d5` was 14
-  failures in 743 elements: proof tile notes at 2.43:1 on the dark tile
-  (now scoped soft ink), status/proof greys at 3.00:1 on light (peer's
-  `84ff8e4` reader-token pass), hero hovers caught at 0.12 opacity (the probe
-  now settles and skips mid-transition, same commit). Browser jobs skip merge
-  commits, so the verdict lands on the first plain commit after them.
-- **The re-shelled desk's top bar paints its labels — verified.** Read in a
-  browser at 393×852 on the current preview: `.mb` ink resolves `#f7f5ef` on
-  `color-mix(in oklab, #111110 78%, transparent)` glass (≈17:1; ≈9:1 over the
-  mint bloom), clock and five triggers legible in two captures, no console
-  errors. The earlier near-black band was the desk's first frame (entrance
-  animation at opacity 0), not a token failure: `.desk` carries
-  `data-theme="paper"` with no `data-tone`, so the light-ink-on-dark-glass
-  pairing holds.
+- **Workbench and Contrast are down to diagnosed causes, with fixes committed
+  this pass and awaiting a re-run.** Contrast's byline failure was the ink, not
+  the plate: `.rh-by` sat on the reader's own paper (ReaderReference's plate
+  wins the cascade) but took `--ink-dim`, which is measured against the page,
+  so the light sheet read 2.42:1 on a 17px line — the exact washed-out line the
+  "field on a dark phone" item below names. The sweep also judged text a
+  running opacity animation was still painting (2.42:1 at 0.92, passing a frame
+  later), which is how three pushes went red on a different mid-transition
+  count each time; a running animation is counted now, and a designed softness
+  without one is still judged. Workbench failed at `.ow-phone` after a travel
+  click: the world swallows a focused control's keys on purpose, so the flow
+  hands the keyboard back before the M — and if that is not the cause, the
+  failure now prints the room's own state (`aria-pressed` of the Phone rail
+  button, the overlay count, paused/driving, focus, the HUD's rows). The desk
+  is also audited with the terminal open, and its text is swept with
+  `--desk-app=terminal`.
+- **The touch HUD has no way to open the phone.** `touchUi` matches on
+  `(pointer: coarse), (max-width: 64rem)`, and that surface's HUD is MobileHud's
+  stick and its four-button cluster — crouch, camera, crew, pause — with no
+  phone, map or travel control, while the quick wheel's PHONE row only prints a
+  crew line. On a phone or a narrow laptop the GPS overlay (`M`) and the pause
+  menu's travel list are the only ways out of the room, and one of them needs a
+  keyboard. `components/openworld/MobileHud.js` owns the cluster; the pause
+  menu's travel panel is the pattern to copy.
 
 1. **Consumer pins off `fb41fc8`.** The site's own lock has already moved: the
    peer pass rebuilt the fork in-tree (`device.rs`, `sens.rs`) and re-stamped
@@ -67,6 +68,14 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Done in the passes this file records
 
+- **The re-shelled desk's top bar paints its labels — verified.** Read in a
+  browser at 393×852 on the current preview: `.mb` ink resolves `#f7f5ef` on
+  `color-mix(in oklab, #111110 78%, transparent)` glass (≈17:1; ≈9:1 over the
+  mint bloom), clock and five triggers legible in two captures, no console
+  errors. The earlier near-black band was the desk's first frame (entrance
+  animation at opacity 0), not a token failure: `.desk` carries
+  `data-theme="paper"` with no `data-tone`, so the light-ink-on-dark-glass
+  pairing holds.
 - **The street's traffic is the kit's car, instanced per part.** `trafficField`
   in `components/openworld/district3d.js` clones the manifest's fitted CC0 city
   car, measures each part's transform inside it, and draws the whole street as
