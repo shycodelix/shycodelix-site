@@ -146,6 +146,9 @@ export default function DesktopShell() {
   const [noticeCentre, setNoticeCentre] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [spotlight, setSpotlight] = useState(false);
+  /* ?from=room: the walked room's monitor boots the desk with this flag, and
+     the way back to the room is a door on the desk, not a typed address. */
+  const [fromRoom, setFromRoom] = useState(false);
   const [query, setQuery] = useState("");
   const [activeRow, setActiveRow] = useState(0);
   const [brightness, setBrightness] = useState(100);
@@ -299,6 +302,7 @@ export default function DesktopShell() {
   /* first paint: one window, and ?app= can name another */
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    setFromRoom(params.get("from") === "room");
     const wanted = params.get("app");
     // ?panel=licences is a shareable door into Settings, on the licences
     // section, so the pause menu and a link land on the same screen.
@@ -638,6 +642,11 @@ export default function DesktopShell() {
           </button>
         </div>
       </div>
+
+      {/* the way back to the room, when the room's monitor sent the visitor here */}
+      {fromRoom && (
+        <a className="room-back" href="/os/">← Back to the room</a>
+      )}
 
       {/* spotlight */}
       {spotlight && (
