@@ -160,7 +160,6 @@ body {
 }
 
 .page.rd .rd-link:hover {
-  color: var(--signal);
   border-color: var(--signal);
 }
 

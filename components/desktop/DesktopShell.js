@@ -146,6 +146,10 @@ export default function DesktopShell() {
   const [noticeCentre, setNoticeCentre] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [spotlight, setSpotlight] = useState(false);
+  // Arrived from the walked room (`?from=room`): the door back. The legacy desk
+  // rendered it and the re-shell kept its styles but dropped the element, so
+  // the room's own flow had no way back.
+  const [fromRoom, setFromRoom] = useState(false);
   const [query, setQuery] = useState("");
   const [activeRow, setActiveRow] = useState(0);
   const [brightness, setBrightness] = useState(100);
@@ -299,6 +303,7 @@ export default function DesktopShell() {
   /* first paint: one window, and ?app= can name another */
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    setFromRoom(params.get("from") === "room");
     const wanted = params.get("app");
     // ?panel=licences is a shareable door into Settings, on the licences
     // section, so the pause menu and a link land on the same screen.
@@ -463,6 +468,10 @@ export default function DesktopShell() {
         aria-hidden="true"
       />
       <div className="desk-scrim" aria-hidden="true" />
+
+      {fromRoom && (
+        <a className="room-back" href="/os">← Back to the room</a>
+      )}
 
       {/* menu bar */}
       {/* No `role="menubar"`: a menubar requires `menu`/`menuitem` children and
