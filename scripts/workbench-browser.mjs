@@ -79,7 +79,7 @@ async function walkToPrompt(label) {
   }
 }
 
-async function usePrompt() {
+async function usePrompt(label) {
   // The prompt is a button, and [E] and a click run the same action. A synthetic
   // key is not reliably delivered to a page that is driving a canvas in
   // headless Chromium, so the control is clicked — it is the affordance a mouse
@@ -88,11 +88,15 @@ async function usePrompt() {
   // can be mid-fade — Playwright's `visible` waited on the transition and timed
   // out over a prompt that was already there and clickable. The poll below is
   // the real assertion (it clicks only a prompt that exists).
-  await page.locator(".rw-prompt").waitFor({ state: "attached", timeout: 20000 });
-  const used = await page.evaluate(async () => {
+  // The prompt is named: the room keeps one row for the prop in reach, but the
+  // DOM can hold more than one row during a transition, and clicking "the
+  // first .rw-prompt" used to take the door to the street and navigate to /os.
+  const target = page.locator(".rw-prompt").filter({ hasText: label });
+  await target.first().waitFor({ state: "attached", timeout: 20000 });
+  const used = await page.evaluate(async (wanted) => {
     const deadline = performance.now() + 8000;
     while (performance.now() < deadline) {
-      const prompt = document.querySelector(".rw-prompt");
+      const prompt = [...document.querySelectorAll(".rw-prompt")].find((el) => el.textContent.includes(wanted));
       if (prompt) {
         prompt.click();
         return true;
@@ -100,8 +104,8 @@ async function usePrompt() {
       await new Promise((resolve) => setTimeout(resolve, 30));
     }
     return false;
-  });
-  assert.ok(used, "the prompt is on screen when it is used");
+  }, label);
+  assert.ok(used, `the [${label}] prompt is on screen when it is used`);
 }
 
 try {
@@ -172,7 +176,7 @@ try {
   assert.equal(await district.innerText(), "PENTHOUSE STUDIO", "the room names the place the player is standing in");
   await page.locator(".rw-map").waitFor();
   await walkToPrompt("BOOT SHYCODELIX OS");
-  await usePrompt();
+  await usePrompt("BOOT SHYCODELIX OS");
   await page.waitForURL((url) => url.pathname.endsWith("/os/desktop/") && url.searchParams.get("from") === "room", { timeout: 15000 });
   await page.locator(".room-back").waitFor({ timeout: 15000 });
 
