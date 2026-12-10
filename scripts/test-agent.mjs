@@ -43,6 +43,7 @@ import {
   planEnsemble,
   judgeCandidates,
   TELEGRAM_LIMIT,
+  TELEGRAM_COALESCE_MS,
   TELEGRAM_COMMANDS,
   parseTelegramCommand,
   telegramSessionKey,

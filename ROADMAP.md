@@ -6,22 +6,20 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-- **Workbench and Contrast are down to diagnosed causes, with fixes committed
-  this pass and awaiting a re-run.** Contrast's byline failure was the ink, not
-  the plate: `.rh-by` sat on the reader's own paper (ReaderReference's plate
-  wins the cascade) but took `--ink-dim`, which is measured against the page,
-  so the light sheet read 2.42:1 on a 17px line — the exact washed-out line the
-  "field on a dark phone" item below names. The sweep also judged text a
-  running opacity animation was still painting (2.42:1 at 0.92, passing a frame
-  later), which is how three pushes went red on a different mid-transition
-  count each time; a running animation is counted now, and a designed softness
-  without one is still judged. Workbench failed at `.ow-phone` after a travel
-  click: the world swallows a focused control's keys on purpose, so the flow
-  hands the keyboard back before the M — and if that is not the cause, the
-  failure now prints the room's own state (`aria-pressed` of the Phone rail
-  button, the overlay count, paused/driving, focus, the HUD's rows). The desk
-  is also audited with the terminal open, and its text is swept with
-  `--desk-app=terminal`.
+- **Workbench and Contrast: fixes committed, first re-run pending.** Contrast's
+  byline ink and plate are fixed, the launch-go hint sits at full ink, and the
+  sweep now judges the hero's resting entry instead of its scrubbed exit (the
+  same deliberate-state precedent as the `.words` exclusion) and keeps the
+  most-revealed sighting per text — the runs on `6751e82` proved the two real
+  pairs and left only timeline positions, which `33e21f5` stops judging. The
+  Accessibility job was first infra (the newest runner image ships without the
+  font packages `install-deps` asks for; the browser is mandatory, the extras
+  advisory) and is now a real page check: its one violation, the terminal's
+  lane and profile pills naming themselves differently to axe than to a
+  reader, is fixed in `33e21f5`. A run of `4882822` or later is the verdict;
+  Workbench failed once after a travel click and its failure now prints the
+  room's own state (`aria-pressed` of the Phone rail button, the overlay
+  count, paused/driving, focus, the HUD's rows).
 - **The touch HUD has no way to open the phone.** `touchUi` matches on
   `(pointer: coarse), (max-width: 64rem)`, and that surface's HUD is MobileHud's
   stick and its four-button cluster — crouch, camera, crew, pause — with no
@@ -60,11 +58,10 @@ that proves it. Nothing here adds a runtime npm dependency.
    but the reader's photography, the OG cards and the favicons are what they
    were. That is an artwork pass with a licence and provenance record per file,
    not a build fix, and it was not started here.
-5. **Vercel's deploys were rate-limited, then failed three commits running.**
-   The identical tree builds clean in CI every time, so this reads as the
-   Vercel-side build, not the repository: `npx vercel inspect <deployment>
-   --logs` from a machine signed in to the Vercel CLI is the step that names
-   it. The canonical host (`shy-jble.freemilk.app`) is unaffected.
+5. **Vercel's deploy failures were the server build's import depth.** The
+   webhook route lives four directories deep and its two relative imports were
+   written three deep; the fixed imports turned the deploy green and it has
+   stayed green through every push since.
 
 ## Done in the passes this file records
 
@@ -759,3 +756,33 @@ that proves it. Nothing here adds a runtime npm dependency.
   `v2-reader.css` painted the pill ink — mint on the light pill measured
   1.24:1 at 320px dark. The mint now only colours the border; the text follows
   the inversion (paper on ink) it was always meant to.
+
+- **The door back exists again, and the link hover inverts properly.** The
+  re-shelled desk kept `.room-back` styles but dropped the element, so the
+  room → desk flow had no way back; `DesktopShell` renders it again under
+  `?from=room`. And `.rd-link:hover` in `shy.css` painted the text mint while
+  `v2-reader.css` painted the pill ink — mint on the light pill measured
+  1.24:1 at 320px dark. The mint now only colours the border; the text follows
+  the inversion (paper on ink) it was always meant to.
+
+- **The bot's answers come from the site's own lanes, and the host's env
+  reaches them.** The worker adapter handed `/api/chat` and `/api/shell` an
+  environment with no variables on a Node host, so no key ever reached a lane
+  and the bot answered from the on-record facts no matter what was
+  configured; `resolveEnv` now falls back to `process.env` there, and the
+  chat pool's OpenAI lane honours `OPENAI_BASE_URL`. The webhook asks the
+  multi-lane router first and renders the lane that answered; a persona
+  fallback or zero hops is never presented as a model answer. Pasted text
+  that Telegram split across updates coalesces inside the engine's 750 ms
+  window before it is answered. What is still true: the desk's TELEGRAM rail
+  row stays declared until the bridge's sessions persist server-side — the
+  per-instance in-memory state a read endpoint would expose does not survive
+  a cold start, and an endpoint that lies about sessions is worse than a row
+  that says it is the desk's own.
+
+- **The terminal contract is one surface.** `components/Terminal.js` rides the
+  legacy pixel-OS shell (`Desktop.js`), which nothing imports since the desk
+  re-shell; the live terminal is `components/desktop/Apps.js`, which already
+  carries the picker, the profile pill, the structured-answer rendering and
+  the axe-clean pill names. Parity with a dead shell is not a job; if the
+  pixel OS ever returns, it returns through the desk's terminal.
