@@ -106,7 +106,7 @@ export default function CreatorRoom3D() {
   };
 
   return (
-    <div className="croom" data-ready={ready ? "1" : "0"}>
+    <div className="croom" id="content" data-ready={ready ? "1" : "0"}>
       <div className="croom-stage" ref={host} />
 
       {/* The grain and the vignette are a CSS layer: cheaper than a pass, and
