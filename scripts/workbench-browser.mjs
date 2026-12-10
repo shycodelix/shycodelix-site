@@ -177,13 +177,17 @@ try {
   await page.locator(".rw-map").waitFor();
   await walkToPrompt("BOOT SHYCODELIX OS");
   await usePrompt("BOOT SHYCODELIX OS");
-  await page.waitForURL((url) => url.pathname.endsWith("/os/desktop/") && url.searchParams.get("from") === "room", { timeout: 15000 });
+  // `/os/desktop` and `/os/desktop/` are the same address to a person and to
+  // Next, which may or may not add the trailing slash on a client push; the
+  // flow used to insist on the slash and time out over a desk that had opened.
+  const deskUrl = (url) => url.pathname.replace(/\/+$/, "").endsWith("/os/desktop") && url.searchParams.get("from") === "room";
+  await page.waitForURL(deskUrl, { timeout: 15000 });
   await page.locator(".room-back").waitFor({ timeout: 15000 });
 
   // The door back is a real address, not a one-way trip: the desk it opened from
   // is one press away, and pressing it returns to the room on the site.
   await page.locator(".room-back").click();
-  await page.waitForURL((url) => url.pathname.endsWith("/os/"), { timeout: 15000 });
+  await page.waitForURL((url) => url.pathname.replace(/\/+$/, "").endsWith("/os"), { timeout: 15000 });
   await page.locator(".room").waitFor({ timeout: 20000 });
   assert.equal(await page.locator(".rw").count(), 0, "the door back leaves the walk");
 
@@ -292,6 +296,7 @@ try {
     /* the page may be gone; the error stands on its own */
   }
   console.error(`Workbench browser flows failed: ${error.message}`);
+  console.error(`URL: ${page.url()}`);
   console.error(`Desk state: ${JSON.stringify(state)}`);
   if (pageErrors.length) console.error(`Page errors: ${pageErrors.join(" | ")}`);
   if (pageConsole.length) console.error(`Console errors: ${pageConsole.join(" | ")}`);
