@@ -36,6 +36,8 @@ import {
   parseTelegramCommand,
   telegramSessionKey,
   telegramStatus,
+  TELEGRAM_COALESCE_MS,
+  coalesceTexts,
 } from "../../../../packages/avante-engine/src/agent.js";
 
 export const runtime = "nodejs";
@@ -174,6 +176,35 @@ function modelAnswer(out, fallbackPrompt) {
 }
 
 /**
+ * The coalesce window: messages posted faster than `TELEGRAM_COALESCE_MS` read
+ * as one prompt, because Telegram splits a long paste into several updates.
+ * Each waiting invocation sleeps once and the first to wake takes the chat's
+ * whole buffer; a later waker finds its own message already taken and returns
+ * without answering twice. The buffer is per instance, like `seen`: a
+ * deployment with several instances may split a paste in two, and Telegram
+ * keeps the session rail whole either way.
+ */
+const buffers = new Map();
+const BUFFER_LIMIT = 256;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function coalesceWindow(chatId, text) {
+  const key = telegramSessionKey(chatId);
+  let buf = buffers.get(key);
+  if (!buf) {
+    if (buffers.size >= BUFFER_LIMIT) buffers.delete(buffers.keys().next().value);
+    buf = { texts: [] };
+    buffers.set(key, buf);
+  }
+  buf.texts.push(text);
+  await sleep(TELEGRAM_COALESCE_MS);
+  if (!buf.texts.length) return null;
+  const merged = coalesceTexts(buf.texts);
+  buf.texts.length = 0;
+  return merged;
+}
+
+/**
  * The multi-lane router's answer, or null when no lane produced one. A real
  * hop returns `{ reply, lane, model }` — `route.label` is the lane that
  * answered and `route.model` the provider-resolved model id that /model
@@ -295,9 +326,17 @@ export async function POST(request) {
   // answer; everything else is an honest diagnostic — never a bio dressed up
   // as a reply.
   const { session } = chat(chatId);
-  const askText = improve
-    ? `Improve ${improve} — answer with the smallest change that closes the task, then the VerifyBeforeClose gate it must pass: goldens, cargo, tsc, zero primitive-block fallbacks, zero downscaled assets.`
-    : text;
+  let askText = "";
+  if (improve) {
+    askText = `Improve ${improve} — answer with the smallest change that closes the task, then the VerifyBeforeClose gate it must pass: goldens, cargo, tsc, zero primitive-block fallbacks, zero downscaled assets.`;
+  } else {
+    // A prompt waits out the coalesce window first, so a paste that Telegram
+    // split arrives as one turn; a null here means an earlier waker already
+    // took this chat's turn and is answering it.
+    const merged = await coalesceWindow(chatId, text);
+    if (!merged) return new Response(null, { status: 204 });
+    askText = merged;
+  }
   let reply = "";
   const routed = await askChatRouter(askText, request.url);
   if (routed) {

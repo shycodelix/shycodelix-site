@@ -46,6 +46,7 @@ import {
   TELEGRAM_COMMANDS,
   parseTelegramCommand,
   telegramSessionKey,
+  coalesceTexts,
   chunkReply,
   sameSecret,
   allowlistFromEnv,
@@ -250,6 +251,7 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "SPONSOR_DISCLOSURE",
       "TASK_TIERS",
       "TELEGRAM_ALLOWLIST_ENV",
+      "TELEGRAM_COALESCE_MS",
       "TELEGRAM_COMMANDS",
       "TELEGRAM_LIMIT",
       "TRACE_VERBS",
@@ -259,6 +261,7 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "allowlistFromEnv",
       "chatAllowed",
       "chunkReply",
+      "coalesceTexts",
       "consolidate",
       "createAgentSession",
       "createAllowance",
@@ -330,6 +333,14 @@ test("a reply chunks on the boundaries a reader would break on, and loses nothin
   const chunks = chunkReply(hard, TELEGRAM_LIMIT);
   assert.equal(chunks.join(""), hard, "nothing is dropped, not even a hard split");
   for (const chunk of chunks) assert.ok(chunk.length <= TELEGRAM_LIMIT, "every chunk is sendable");
+});
+
+test("a paste that Telegram split into updates reads as one prompt", () => {
+  assert.equal(TELEGRAM_COALESCE_MS, 750, "the window both transports share");
+  assert.deepEqual(coalesceTexts(["line one", "line two"]), "line one\nline two");
+  assert.deepEqual(coalesceTexts(["  spaced  ", "", "  "]), "spaced", "blank updates are dropped, not joined");
+  assert.equal(coalesceTexts([]), "", "an empty window is an empty prompt, never a crash");
+  assert.equal(coalesceTexts(), "");
 });
 
 test("the absorption gate refuses an unlicensed source and closes only on evidence", () => {
