@@ -26,6 +26,7 @@ import {
   adsEnabled,
   createAgentSession,
   parseSlash,
+  SLASH_COMMANDS,
   laneOf,
   handlingOf,
   describeLane,
