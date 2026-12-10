@@ -223,28 +223,17 @@ target, and wasm-bindgen 0.2.130 installed, `cargo clean` plus
 `scripts/build-avante.sh` reproduces the committed module exactly — 63 350 B,
 `9dab1bee` — so the served artifact really is this repo's Rust and nothing else.
 
-The pin is the part that was wrong. `crates/avante-engine` is a **fork**: it has
-`gates.rs` and `sens.rs`, upstream has `broadphase.rs`, and its `[profile.release]`
-is sized and stripped where upstream's is default. Upstream at the pinned
-`4e3edd33` publishes 84 339 B / `c518c825`; this fork cannot produce those bytes.
-Every re-pin since `fb41fc81` (`90a085aa`, `5c9beb0`, `4e3edd3`) moved the
-revision and restamped `build.json` without changing a single byte of Rust, which
-is why the drift job stayed red through all of them.
+The pin was the part that was wrong, and the copy was why. `crates/avante-engine`
+was a **fork** — its own `gates.rs`, an older `device.rs`, no `model.rs` — and the
+build compiled the fork, not the pin. Every re-pin moved the revision and
+restamped `build.json` without changing a byte of Rust.
 
-So the lock now says both things: `revision` is the upstream contract this fork
-follows, and `artifact.origin: "site-fork"` with `artifact.sources` is what is
-actually served. `stamp-avante.mjs` records the toolchain that made the bytes,
-and `check:avante` fails if the lock's source hash, digest or byte count is not
-the module's. Equalling upstream's digest requires vendoring upstream's crate
-instead of this fork — a real migration, tracked in `docs/engine.md`.
-
-**Upstream's digest reproduces, so the migration is proven before it starts.**
-A scratch checkout of `avante@d92a46af` built with the workspace manifest on
-rustc 1.100.1 yields 84 406 B / `90cefa95` — the published artifact, byte for
-byte. The profile is identical to this crate's, so the size difference is code
-(`broadphase.rs`, `av_biome`, `av_height`, `av_sector`) and not flags. One trap
-worth remembering: copying only `crates/avante-engine` drops the workspace
-`[profile.release]` and produces 105 280 B, which reads as irreproducible.
+**2026-12-09: the fork is gone.** The crate is deleted, `scripts/fetch-engine.sh`
+checks out `shycodelix/avante` at the pin under `.cache/avante-engine/<sha>`, and
+the build compiles it in the engine's own workspace. At `b323d3c` the module is
+88 971 B / `c2dc6ba8…` — the engine's published artifact, byte for byte — and
+`check:avante` holds the committed module against the engine's own manifest.
+`artifact.origin` is `upstream`. `docs/engine.md` carries the migration note.
 
 `rust-toolchain.toml` now pins 1.100.1 plus the wasm target, `npm run
 engine:rebuild` names the build, and the `Engine rebuild` CI job rebuilds from

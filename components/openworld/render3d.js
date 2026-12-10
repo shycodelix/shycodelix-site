@@ -23,6 +23,7 @@ import { createDataModel } from "../../packages/avante-engine/src/datamodel.js";
 import { generateAround, worldSeed } from "../../packages/avante-engine/src/procgen.js";
 import { parseStreamRadius, ringFor, shouldStream } from "./stream";
 import { GATES } from "../../packages/avante-engine/src/gates.js";
+import { PRIMITIVES } from "../../packages/avante-engine/src/design/tokens.js";
 
 const CELL = 1;
 const WALL_HEIGHT = 2.6;
@@ -37,7 +38,12 @@ const SKY = {
   DAWN: { top: "#1a2b46", mid: "#5a6a86", low: "#d8a274", fog: "#7c8298", haze: "#c9a281", bounce: "#ffb27a", sun: "#ffd2a0", density: 0.028, sunY: 0.18, sunI: 1.5, amb: 0.5, exposure: 1.08, wet: 0.45 },
   DAY: { top: "#1f4f82", mid: "#6ea3cd", low: "#dbeaf5", fog: "#a9c6da", haze: "#cfe4f2", bounce: "#9fc6e8", sun: "#fff6e0", density: 0.018, sunY: 0.75, sunI: 2.1, amb: 0.8, exposure: 1.02, wet: 0.16 },
   DUSK: { top: "#2a1730", mid: "#9b4652", low: "#ffab63", fog: "#8c5a54", haze: "#ff9a5a", bounce: "#ff8a4a", sun: "#ff8f45", density: 0.026, sunY: 0.14, sunI: 1.7, amb: 0.45, exposure: 1.14, wet: 0.58 },
-  NIGHT: { top: "#04060e", mid: "#0a1224", low: "#1b2b4a", fog: "#0b1322", haze: "#173055", bounce: "#2b4a8c", sun: "#9fc0ff", density: 0.034, sunY: 0.35, sunI: 0.35, amb: 0.22, exposure: 1.25, wet: 0.72 },
+  // `amb` is what a surface the sun cannot see still gets, and at night a room
+  // needs more of it than a street: 0.22 left the penthouse ceiling pure black,
+  // which reads as an unlit box rather than a room with the lights on. The
+  // bounce colour is the city's own sodium-lit haze, so the fill is warm, not
+  // a neutral grey that would flatten the wood.
+  NIGHT: { top: "#04060e", mid: "#0a1224", low: "#1b2b4a", fog: "#0b1322", haze: "#173055", bounce: "#4a5a7a", sun: "#9fc0ff", density: 0.034, sunY: 0.35, sunI: 0.35, amb: 0.38, exposure: 1.32, wet: 0.72 },
 };
 
 function skyMaterial(THREE, uniforms) {
@@ -139,15 +145,16 @@ function glowTexture(THREE) {
   return texture;
 }
 
-/** White in the middle, dim at the corners: multiplied over the frame, it is a
- *  vignette without a post-process pass. */
+/** Bright in the middle, dim at the corners: multiplied over the frame, it is a
+ *  vignette without a post-process pass. The centre is the token layer's warm
+ *  paper white, not pure white, so the frame keeps the room's warmth. */
 function vignetteTexture(THREE) {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 128;
   const ctx = canvas.getContext("2d");
   const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 92);
-  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0, PRIMITIVES.neutral[50]);
   gradient.addColorStop(0.62, "#efeff3");
   gradient.addColorStop(1, "#7a7d88");
   ctx.fillStyle = gradient;
@@ -566,9 +573,45 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     scene.environmentIntensity = 0.75;
     pmrem.dispose();
     envScene.traverse((object) => {
-      object.geometry?.dispose();
+      object.geometry?.dispose?.();
       object.material?.dispose?.();
     });
+  }
+
+  /* ---------- the real environment map ----------
+     The synthetic room above is the floor, not the ceiling: it gives a material
+     something to reflect, but it is one grey box. A CC0 HDRI of a real city
+     square is what makes a photoscanned bench, a car roof and a wet street read
+     as lit by the same sky. It loads after first paint (1.5 MB, PMREM'd once),
+     and if it never arrives the synthetic room stays — a downgrade, not a hole.
+     Both maps are CC0 from Poly Haven; the manifest carries their hashes. */
+  const envMaps = { day: null, night: null };
+  let envWanted = "day";
+  let envApplied = "synthetic";
+  {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const load = async (slot, url) => {
+      const { RGBELoader } = await import("three/examples/jsm/loaders/RGBELoader.js");
+      const hdr = await new RGBELoader().loadAsync(url);
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      envMaps[slot] = pmrem.fromEquirectangular(hdr).texture;
+      hdr.dispose();
+      if (slot === envWanted) {
+        scene.environment = envMaps[slot];
+        envApplied = `hdr:${slot}`;
+      }
+    };
+    load("day", "/assets/open-world/env/city-day-1k.hdr").catch(() => {});
+    load("night", "/assets/open-world/env/city-night-1k.hdr").catch(() => {});
+  }
+  /** Pick the map the hour wants, once it has arrived. */
+  function applyEnvironment(phaseName) {
+    const slot = phaseName === "NIGHT" ? "night" : "day";
+    envWanted = slot;
+    if (envMaps[slot]) {
+      scene.environment = envMaps[slot];
+      envApplied = `hdr:${slot}`;
+    }
   }
 
   /* ---------- sky, sun, fog ---------- */
@@ -606,6 +649,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 40;
   key.shadow.bias = -0.0008;
+  // Soft, not smeared: a 2.5 texel radius is a contact shadow with a penumbra,
+  // where the default 1 reads as a hard stencil under a photoscanned prop.
+  key.shadow.radius = 2.5;
   // The district is centred on the map, not the origin: a light aimed at (0,0,0)
   // would throw its shadow camera at the corner of the room.
   key.target.position.set(8, 0, 6);
@@ -616,6 +662,15 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   const warmFill = new THREE.PointLight(0xffc78a, 5, 9, 1.4);
   warmFill.position.set(7.6, 1.2, 2.4);
   scene.add(warmFill);
+
+  // The room's own bounce. A point light low in the studio only reaches what it
+  // faces, so the ceiling stayed black; this one sits at head height and washes
+  // the slab and the wall tops, which is the light a real room gets back off its
+  // floor. No shadows: it is fill, and a second shadow map at night costs a
+  // phone frame it does not need to spend.
+  const interiorBounce = new THREE.PointLight(0xffd9b0, 7, 11, 1.6);
+  interiorBounce.position.set(8, 2.1, 4.6);
+  scene.add(interiorBounce);
 
   const neonA = new THREE.PointLight(0xff7a1a, 0, 12, 1.5);
   neonA.position.set(3.5, 2, 9.2);
@@ -1676,9 +1731,46 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   let trafficModel = null;
 
   /** One row, applied in arrival order. */
+  /**
+   * Dress a vendored model for this scene: real shadows, sRGB maps, and an
+   * environment response that matches the sky it stands under. Without this a
+   * photoscanned prop keeps the loader's defaults and reads as a cut-out.
+   */
+  function dressModel(entry) {
+    const row = entry?.row;
+    const root = entry?.gltf?.scene;
+    if (!row || !root) return;
+    const skinned = row.role === "character" || !!root.getObjectByProperty?.("isSkinnedMesh", true);
+    root.traverse((object) => {
+      if (!object.isMesh) return;
+      // A skinned crowd with shadow-casting skin is the most expensive thing in
+      // this scene; people keep their contact shadow from the ground pass instead.
+      object.castShadow = !skinned;
+      object.receiveShadow = true;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!material) continue;
+        material.envMapIntensity = row.role === "vehicle" ? 1.35 : 1.1;
+        for (const key of ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) {
+          const texture = material[key];
+          if (!texture) continue;
+          if (key === "map" || key === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+          texture.needsUpdate = true;
+        }
+        material.needsUpdate = true;
+      }
+    });
+  }
+
   function applyModel(entry) {
     const row = entry?.row;
     if (!row) return;
+    try {
+      dressModel(entry);
+    } catch {
+      // A material that refuses to dress is still a model that draws.
+    }
     if (row.role === "character" && entry.gltf?.scene && entry.gltf.animations?.length) {
       characterRigs.push(entry);
       // Mini bodies first: a quarter of the weight and a real walk cycle, so a
@@ -2019,7 +2111,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     for (const lamp of interiorLights) lamp.intensity = lamp.userData.base * indoor;
     sunPatch.material.opacity = nextPhase === "DAY" ? 0.28 : nextPhase === "DUSK" ? 0.34 : nextPhase === "DAWN" ? 0.16 : 0.02;
     shaft.material.opacity = nextPhase === "DAY" ? 0.13 : nextPhase === "DUSK" ? 0.2 : nextPhase === "DAWN" ? 0.1 : 0.012;
-    scene.environmentIntensity = nextPhase === "NIGHT" ? 0.5 : 0.9;
+    applyEnvironment(nextPhase);
+    // An HDRI is a measurement of a real sky, so it carries more light than the
+    // synthetic room it replaces; the intensity is what keeps a night street
+    // dark instead of washed by a graphic of a sky.
+    scene.environmentIntensity = nextPhase === "NIGHT" ? 0.35 : nextPhase === "DUSK" ? 0.62 : 0.8;
     wetness = wet;
     // Asphalt is a different material wet: rough when dry, close to a mirror
     // when wet, with a clearcoat that gives the sky and the signs back.

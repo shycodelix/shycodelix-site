@@ -8,7 +8,8 @@
    --------------------------------------------------------------------------- */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { engineCheckout, engineManifest, engineSourceDigest } from "./engine-cache.mjs";
 
 const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
@@ -18,18 +19,6 @@ const BIND_GLUE = "public/avante/pkg/avante_engine.js";
 const SDK = "packages/avante-engine/src/engine.js";
 const FACADE = "packages/avante-engine/src/facade.js";
 const SHIM = "lib/avante/engine.js";
-const SRC = "crates/avante-engine/src";
-
-const SOURCES = [
-  "crates/avante-engine/Cargo.toml",
-  // Derived from the crate's own directory, so a module the upstream merge adds can
-  // never be left out of the digest again — which is exactly what happened when
-  // upstream's anim/body/nav/stream/world modules arrived.
-  ...readdirSync("crates/avante-engine/src")
-    .filter((file) => file.endsWith(".rs"))
-    .sort()
-    .map((file) => `crates/avante-engine/src/${file}`),
-];
 
 const ABI_SOURCES = [SDK, FACADE, SHIM];
 
@@ -76,23 +65,6 @@ for (const name of ABI) {
 }
 if (!exports.includes("memory")) note("ABI export missing: memory");
 
-// The digest only guards the files it is handed, so a source file that is not
-// in `SOURCES` is Rust that can change without anything demanding a rebuild:
-// `bindings.rs`, `procgen.rs` and `sens.rs` were all added to that list by hand
-// after they had already drifted. This makes the list self-checking.
-try {
-  const listed = new Set(SOURCES);
-  for (const entry of readdirSync(SRC).filter((name) => name.endsWith(".rs"))) {
-    const file = `${SRC}/${entry}`;
-    if (!listed.has(file)) note(`${file} is not in SOURCES, so the digest cannot catch it changing`);
-  }
-  for (const file of SOURCES) {
-    if (!existsSync(file)) note(`SOURCES lists ${file}, which does not exist`);
-  }
-} catch (error) {
-  note(`the source list could not be checked: ${error.message}`);
-}
-
 // The float block is a contract between two languages and both sides live in
 // this repository: the module says how long it is, and the SDK's `STATE` says
 // what each index means. A Rust build that added a float without the SDK, or
@@ -122,6 +94,7 @@ try {
 }
 
 let lock = null;
+let sourcesChecked = false;
 try {
   lock = JSON.parse(readFileSync(LOCK, "utf8"));
   if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revision)) {
@@ -179,16 +152,25 @@ if (stamp) {
     const actual = [...exports].sort().join(" ");
     if (recorded !== actual) note(`${STAMP}'s export list is not the module's — rerun scripts/build-avante.sh`);
   } else note(`${STAMP} records no export list`);
-  // The source hash is what catches the dangerous case: Rust edited, module not
-  // rebuilt. Byte and digest checks pass happily in that world.
-  const sources = createHash("sha256");
-  for (const file of SOURCES) {
-    sources.update(file);
-    sources.update(readFileSync(file));
-  }
-  const current = sources.digest("hex").slice(0, 16);
-  if (stamp.sources && stamp.sources !== current) {
-    note(`${STAMP} was built from other sources (${stamp.sources} ≠ ${current}) — run scripts/build-avante.sh`);
+  // The sources are the engine's, at the pin, not this repository's. When the
+  // checkout is on disk the digest is recomputed, and the module is held against
+  // the one the engine publishes for that commit — the check that a pin bump
+  // cannot pass without a rebuild. Without the checkout there is nothing local
+  // to hash, and the summary says so instead of implying it was verified.
+  const engine = lock ? engineCheckout(lock.revision) : { dir: null, present: false };
+  if (engine.present) {
+    const current = engineSourceDigest(engine.dir);
+    if (stamp.sources && stamp.sources !== current) {
+      note(`${STAMP} was built from other sources (${stamp.sources} ≠ ${current}) — run scripts/build-avante.sh`);
+    }
+    const published = engineManifest(engine.dir)?.artifacts?.raw?.sha256 ?? null;
+    if (published && stamp.sha256 !== published) {
+      note(
+        `${WASM} is not the module shycodelix/avante@${String(lock.revision).slice(0, 12)} publishes ` +
+          `(${stamp.sha256.slice(0, 12)} ≠ ${published.slice(0, 12)}) — run scripts/build-avante.sh`,
+      );
+    }
+    sourcesChecked = true;
   }
 }
 
@@ -256,5 +238,6 @@ if (problems.length) {
 
 console.log(
   `check:avante ok: ${exports.length} exports, ${Math.round(wasm.length / 1024)} kB of ${stamp.budgetKb} kB, ` +
-    `${ABI.length} ABI calls, four quality tiers, ${SOURCES.length} sources`,
+    `${ABI.length} ABI calls, four quality tiers, ${stamp.files} engine sources ` +
+    `${sourcesChecked ? "verified" : "not cached (run scripts/build-avante.sh to verify them)"}`,
 );

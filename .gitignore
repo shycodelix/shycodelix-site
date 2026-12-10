@@ -32,6 +32,10 @@ skills-lock.json
 # free-asset downloads: verified, gitignored, refetched on demand (never a build input)
 .cache/openworld
 
+# the engine checkout the pin names: fetched by scripts/fetch-engine.sh, never
+# committed. The site keeps the pin and the artifact, not a copy of the Rust.
+.cache/avante-engine/
+
 # local agent test artifacts
 .openclaw/
 .openclaw-start-check.log
@@ -147,3 +151,4 @@ crates/**/pkg/
 /freebuff-sites-build/
 /.open-next/
 /.wrangler/
+.cache/world-assets

@@ -22,6 +22,7 @@
  * Usage:  node scripts/verify-3d-assets.mjs
  * Runs from `prebuild`, so every Next build (and every Vercel deploy) is gated.
  */
+import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -188,6 +189,53 @@ for (const asset of assets) {
   if (asset.animated && !(gltf.animations || []).length) fail(id, "manifest says animated, the file has no animations");
   if (asset.skinned && !(gltf.skins || []).length) fail(id, "manifest says skinned, the file has no skins");
 
+  /* ---------- the bytes are the bytes the manifest names ---------- */
+  if (asset.sha256) {
+    const digest = createHash("sha256").update(buffer).digest("hex");
+    if (digest !== asset.sha256) fail(id, `sha256 ${digest.slice(0, 12)}… does not match the manifest ${String(asset.sha256).slice(0, 12)}…`);
+  }
+
+  /* ---------- a material has to be able to draw something ---------- */
+  const textures = gltf.textures || [];
+  const plain = [];
+  for (const material of gltf.materials || []) {
+    const pbr = material.pbrMetallicRoughness || {};
+    const slot = pbr.baseColorTexture?.index;
+    const hasMap = Number.isInteger(slot) && !!textures[slot];
+    const factor = pbr.baseColorFactor || material.extensions?.KHR_materials_pbrSpecularGlossiness?.diffuseFactor;
+    const coloured = Array.isArray(factor) && factor.slice(0, 3).some((value) => value < 0.92);
+    if (!hasMap && !coloured) plain.push(material.name || "(unnamed)");
+  }
+  if (plain.length) {
+    fail(id, `${plain.length} material(s) with no baseColorTexture and a white factor would draw flat grey: ${plain.slice(0, 3).join(", ")}`);
+  }
+
+  /* ---------- the image count is the upstream count ---------- */
+  const fileImages = (gltf.images || []).length;
+  const withMime = (gltf.images || []).filter((image) => image.bufferView != null && image.mimeType).length;
+  if (fileImages !== withMime) fail(id, `${fileImages - withMime} image(s) are embedded without a mimeType`);
+  if (!asset.textureless && fileImages === 0) fail(id, "no image at all: a realistic model needs a texture");
+  if (Number.isInteger(asset.images) && asset.images !== fileImages) {
+    fail(id, `the manifest says ${asset.images} image(s), the file carries ${fileImages}`);
+  }
+  if (Number.isInteger(asset.upstreamImages) && asset.upstreamImages !== fileImages) {
+    fail(id, `upstream has ${asset.upstreamImages} image(s), the vendored file has ${fileImages}`);
+  }
+
+  /* ---------- the triangle count is the measured one ---------- */
+  if (Number.isInteger(asset.triangles)) {
+    let tris = 0;
+    for (const mesh of gltf.meshes || []) {
+      for (const primitive of mesh.primitives || []) {
+        if ((primitive.mode ?? 4) !== 4) continue;
+        const count = primitive.indices != null ? accessors[primitive.indices]?.count : accessors[primitive.attributes?.POSITION]?.count;
+        if (Number.isFinite(count)) tris += Math.floor(count / 3);
+      }
+    }
+    const drift = Math.abs(tris - asset.triangles) / Math.max(1, asset.triangles);
+    if (drift > 0.01) fail(id, `the manifest says ${asset.triangles} triangles, the file has ${tris}`);
+  }
+
   rows.push({
     id,
     kind: "glb",
@@ -196,7 +244,29 @@ for (const asset of assets) {
     animations: (gltf.animations || []).length,
     skins: (gltf.skins || []).length,
     extent,
+    images: fileImages,
+    plain: plain.length,
   });
+}
+
+/* ---------- the environment maps the light comes from ---------- */
+for (const map of manifest.environment?.maps || []) {
+  const file = join(ROOT, "public", String(map.path || ""));
+  if (!file.startsWith(join(ROOT, "public", "assets", "open-world"))) {
+    fail(map.id, "an environment map lives under public/assets/open-world/");
+    continue;
+  }
+  let bytes;
+  try {
+    bytes = readFileSync(file);
+  } catch {
+    fail(map.id, `missing ${map.path}`);
+    continue;
+  }
+  if (bytes.subarray(0, 10).toString("latin1") !== "#?RADIANCE") fail(map.id, "not a Radiance .hdr file");
+  if (map.sha256 && createHash("sha256").update(bytes).digest("hex") !== map.sha256) fail(map.id, "sha256 does not match the manifest");
+  if (!/^CC0/.test(String(map.license || ""))) fail(map.id, "an environment map has to be CC0");
+  rows.push({ id: map.id, kind: "hdr", bytes: bytes.length, meshes: 0, animations: 0 });
 }
 
 for (const row of rows) {
@@ -204,7 +274,7 @@ for (const row of rows) {
   const shape = row.extent ? row.extent.map((value) => value.toFixed(2)).join("×") : "—";
   console.log(
     `ok  ${row.id} · ${row.kind} · ${size} · ${row.meshes} mesh(es) · ${row.animations} animation(s)`
-      + `${row.skins !== undefined ? ` · ${row.skins} skin(s)` : ""} · bbox ${shape}`
+      + `${row.skins !== undefined ? ` · ${row.skins} skin(s)` : ""} · ${row.images ?? 0} image(s) · bbox ${shape}`
   );
 }
 

@@ -1,0 +1,402 @@
+/* The creator room's own chrome. Four pieces, as the reference does it, and a
+   pause window. Everything here sits over the canvas and never in it. */
+
+.croom {
+  position: fixed;
+  inset: 0;
+  background: #05070c;
+  color: #f4efe6;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.croom-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.croom-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.croom-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+}
+
+.croom-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+.croom-context {
+  position: absolute;
+  top: clamp(12px, 3vh, 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.65);
+}
+
+.croom-date {
+  margin: 0;
+  font-size: clamp(12px, 1.4vw, 15px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+.croom-year {
+  margin: 0;
+  font-size: clamp(44px, 11vw, 116px);
+  line-height: 0.92;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.croom-place {
+  margin: 4px 0 0;
+  font-size: clamp(12px, 1.3vw, 15px);
+  opacity: 0.85;
+}
+
+.croom-place span {
+  opacity: 0.6;
+}
+
+.croom-card {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(86px, 14vh, 132px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: rgba(20, 24, 33, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.croom-card-art {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  font-size: 20px;
+  background: linear-gradient(140deg, #ff8a3d, #b64ad4);
+}
+
+.croom-card-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.croom-card-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.croom-card-artist {
+  margin: 2px 0 6px;
+  font-size: 12px;
+  opacity: 0.72;
+}
+
+.croom-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+}
+
+.croom-bars span {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 1px;
+  min-height: 2px;
+}
+
+.croom-icon {
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.croom-pill {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(18px, 4vh, 34px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 22px 8px 8px;
+  border-radius: 999px;
+  background: rgba(18, 22, 30, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px);
+  max-width: calc(100vw - 24px);
+}
+
+.croom-pill p {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.croom-pill-action {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  background: #ffcf6e;
+  color: #1b1206;
+  font-size: 18px;
+  cursor: pointer;
+  transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.croom-pill-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.croom-pill-action:not(:disabled):hover {
+  transform: scale(1.06);
+}
+
+.croom-info,
+.croom-pause {
+  position: absolute;
+  bottom: clamp(20px, 4vh, 34px);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(18, 22, 30, 0.6);
+  color: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.croom-info {
+  left: clamp(14px, 3vw, 28px);
+}
+
+.croom-pause {
+  right: clamp(14px, 3vw, 28px);
+}
+
+.croom-load {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+.croom-window {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(100vw - 28px));
+  max-height: min(76vh, 620px);
+  overflow: auto;
+  padding: 24px;
+  border-radius: 20px;
+  background: rgba(11, 14, 20, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.croom-window h2 {
+  margin: 0 0 16px;
+  font-size: 22px;
+}
+
+.croom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 14px;
+}
+
+.croom-switch {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  border-radius: 999px;
+  padding: 6px 16px;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.croom-switch[aria-pressed="true"] {
+  background: #ffcf6e;
+  color: #1b1206;
+  border-color: #ffcf6e;
+}
+
+.croom-hint {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  opacity: 0.7;
+}
+
+.croom-hint a {
+  color: #ffcf6e;
+}
+
+.croom-close {
+  margin-top: 18px;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.croom-x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  cursor: pointer;
+}
+
+.croom-credits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.croom-credits li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13.5px;
+}
+
+.croom-credits small {
+  opacity: 0.6;
+  font-size: 11.5px;
+  word-break: break-all;
+}
+
+.croom-touch {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .croom-card {
+    bottom: 96px;
+  }
+  .croom-touch {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 54%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .croom-pill {
+    bottom: 16px;
+  }
+  /* A thumb needs 44 pixels, so the touch controls grow and the glyphs go. */
+  .croom-pill-action {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .croom-pill-action {
+    transition: none;
+  }
+}
+
+/* Five ways out of the room, in the pause menu: a list for a pointer that
+   cannot aim at a prop, so every destination is reachable without the crosshair. */
+.croom-go {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 0.4rem;
+  margin: 0.7rem 0 0.2rem;
+}
+.croom-go-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-align: left;
+}
+.croom-go-item b {
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 6px;
+  background: rgba(255, 207, 110, 0.16);
+  color: #ffcf6e;
+  font-size: 0.72rem;
+}
+.croom-go-item:hover { background: rgba(255, 255, 255, 0.12); }
+.croom-go-item:focus-visible { outline: 2px solid #ffcf6e; outline-offset: 2px; }

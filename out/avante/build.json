@@ -1,18 +1,18 @@
 {
-  "bytes": 88907,
+  "bytes": 88971,
   "budgetKb": 96,
-  "sha256": "db48c0aba6b0a96b337ab52f559bdc773b6c7daf5aca16a013855bee1e5c6e44",
-  "sources": "09d41506162efc3f",
-  "origin": "site-fork",
+  "sha256": "c2dc6ba86f10b3c38e5fff1282d911d34dc452d1088c19fac458723140cfbf4f",
+  "sources": "e5b245dfb2a6fbcf",
+  "origin": "upstream",
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
     "wasmBindgen": "wasm-bindgen 0.2.130"
   },
   "upstream": {
     "repository": "shycodelix/avante",
-    "revision": "7ff7edf8c1be04c9c97b098b6877bbaaacba0641"
+    "revision": "b323d3ce9eb19b3d48e8a497baee76847b518141"
   },
-  "files": 20,
+  "files": 21,
   "exports": [
     "av_advance",
     "av_biome",
@@ -41,9 +41,9 @@
     "memory"
   ],
   "bindings": {
-    "bytes": 181742,
-    "sha256": "f04ff35d4d47d6ca4f1f37dda25b0cacd163766813a5bdecf2a86e3111c3e12b",
-    "glueBytes": 23293,
+    "bytes": 189789,
+    "sha256": "cb9bd52c769e7dca828e7a57956e00f81582bf76f187735b6230da21811221a8",
+    "glueBytes": 27727,
     "imports": [
       "__wbg___wbindgen_throw_4c88d8bf264fd984",
       "__wbindgen_init_externref_table"
@@ -59,6 +59,7 @@
       "__wbindgen_externrefs",
       "__wbindgen_free",
       "__wbindgen_malloc",
+      "__wbindgen_realloc",
       "__wbindgen_start",
       "av_advance",
       "av_biome",
@@ -102,7 +103,9 @@
       "avante_state",
       "avante_stats",
       "avante_ticks",
+      "device_profile",
       "ground_query",
+      "look_gain_for",
       "memory",
       "nav_add_agent",
       "nav_agents",
@@ -119,6 +122,7 @@
       "rig_samples",
       "rig_state",
       "rig_update",
+      "sens_convert",
       "streamer_instantiate",
       "streamer_live",
       "streamer_move_to",
@@ -133,7 +137,8 @@
       "wheeledcar_new",
       "wheeledcar_state",
       "wheeledcar_steering_lock",
-      "wheeledcar_torque_at"
+      "wheeledcar_torque_at",
+      "yaw_degrees"
     ]
   }
 }

@@ -12,6 +12,7 @@ import AimTrainer from "../AimTrainer";
 import Minesweeper from "../Minesweeper";
 import { HOME, TRASH, basename, list, move, readFile, remove, resolvePath, usage, walk } from "../../lib/desktop/vfs.js";
 import { contrastRatio, composite, parseColor } from "../../lib/desktop/contrast.js";
+import LicencesPanel from "../LicencesPanel";
 
 const size = (n) => (n > 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : n > 1024 ? `${(n / 1024).toFixed(1)} kB` : `${n} B`);
 
@@ -311,6 +312,17 @@ export function Settings({ ctx }) {
           Reset the files to their first state
         </button>
       </div>
+
+      {/* Under About: the same sheet the Open World pause menu draws, from the
+          same JSON. One list, two houses, no second copy to forget. */}
+      <section id="settings-licences" aria-labelledby="settings-licences-title" style={{ marginTop: 18 }}>
+        <h3 id="settings-licences-title">About · Licences</h3>
+        <p>
+          Every font, model, texture and library on this site, with its licence and its source. The
+          Open World pause menu draws this same list.
+        </p>
+        <LicencesPanel compact autoFocus={false} />
+      </section>
     </div>
   );
 }

@@ -598,7 +598,8 @@ export function ground_query(px, py, pz, radius, half_height, reach, boxes) {
 
 /**
  * The look multiplier a sensitivity implies for one game, where 1.0 is the
- * reference feel. An unknown game answers 1.0.
+ * reference feel. An unknown game answers 1.0, the same neutral answer the
+ * converter gives a turn it cannot describe.
  * @param {string} game
  * @param {number} sens
  * @param {number} dpi
@@ -650,7 +651,8 @@ export function sens_convert(from, to, sens, dpi) {
 }
 
 /**
- * One game's yaw in degrees per count, or -1 when the table does not know it.
+ * One game's yaw in degrees per count, or -1 when the table does not know it:
+ * a caller distinguishes "unknown" from a real yaw of zero, which no game has.
  * @param {string} game
  * @returns {number}
  */

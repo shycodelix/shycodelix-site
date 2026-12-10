@@ -426,6 +426,12 @@ export default function RoomWalk() {
   // Pause, settings, the wheel, the two protagonists and the photo frame.
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [paused, setPaused] = useState(false);
+  // /os?panel=licences and the pause menu's Licences row are the same place, so
+  // a link can be shared and it lands on the sheet, not on the menu.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("panel") === "licences") setPaused(true);
+  }, []);
   const [persona, setPersona] = useState(0);
   const [mission, setMission] = useState(() => createMissions());
   const [reel, setReel] = useState(false);
@@ -598,9 +604,20 @@ export default function RoomWalk() {
   // A read-only window for automated review: `?debug=1` exposes numbers the
   // world already keeps, so a script can drive the coupe without guessing. It
   // never writes, and it is not there unless the URL asks for it.
+  // The pose hook is the same read-only window's other half: a reviewer asks for
+  // one of the four named spots, so two builds can be compared from the same
+  // place instead of from wherever a timed walk happened to stop. The ref is
+  // filled next to `travel` itself, because that callback is defined far below
+  // this effect and reading it here would be a temporal dead zone crash.
+  const travelRef = useRef(null);
+
   useEffect(() => {
     const params = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
     if (params?.get("debug") !== "1") return undefined;
+    window.__avantePose = (id) => {
+      travelRef.current?.(id);
+      return true;
+    };
     window.__avante = () => {
       const state = world.current;
       return {
@@ -633,7 +650,10 @@ export default function RoomWalk() {
         probe: (options) => renderer3d.current?.probe?.(options) || [],
       };
     };
-    return () => { delete window.__avante; };
+    return () => {
+      delete window.__avante;
+      delete window.__avantePose;
+    };
   }, []);
 
   // A run that is still open when the page goes away keeps its clock: the last
@@ -2252,6 +2272,10 @@ export default function RoomWalk() {
     say(`Moved: ${id}.`);
   }, [play, say, setPause]);
 
+  useEffect(() => {
+    travelRef.current = travel;
+  }, [travel]);
+
   // The clock decides the light description; the district is on GMT+8 and the
   // banner says so rather than pretending everyone is on the visitor's clock.
   const hour = Number(clock.slice(0, 2));
@@ -2567,6 +2591,7 @@ export default function RoomWalk() {
 
       <PauseMenu
         open={paused}
+        initialSheet={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("panel") === "licences" ? "licences" : null}
         settings={settings}
         status={{
           district: place,

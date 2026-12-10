@@ -1,16 +1,16 @@
 {
-  "bytes": 88907,
+  "bytes": 88971,
   "budgetKb": 96,
-  "sha256": "311aefd51452f5fe16e215327778d57cb0a80078f7871048200778a95b43a290",
-  "sources": "763d6259c368d4d2",
-  "origin": "site-fork",
+  "sha256": "c2dc6ba86f10b3c38e5fff1282d911d34dc452d1088c19fac458723140cfbf4f",
+  "sources": "e5b245dfb2a6fbcf",
+  "origin": "upstream",
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
     "wasmBindgen": "wasm-bindgen 0.2.130"
   },
   "upstream": {
     "repository": "shycodelix/avante",
-    "revision": "7ff7edf8c1be04c9c97b098b6877bbaaacba0641"
+    "revision": "b323d3ce9eb19b3d48e8a497baee76847b518141"
   },
   "files": 21,
   "exports": [
@@ -41,9 +41,9 @@
     "memory"
   ],
   "bindings": {
-    "bytes": 189632,
-    "sha256": "d0d20a4c991826b8bfb568b11eb13d56dc69f7ac87e611284123d648e99a8da6",
-    "glueBytes": 27573,
+    "bytes": 189789,
+    "sha256": "cb9bd52c769e7dca828e7a57956e00f81582bf76f187735b6230da21811221a8",
+    "glueBytes": 27727,
     "imports": [
       "__wbg___wbindgen_throw_4c88d8bf264fd984",
       "__wbindgen_init_externref_table"
