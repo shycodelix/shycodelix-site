@@ -256,6 +256,16 @@ const BUFFY_REPOS = new Map([
   ["engine", "shycodelix/avante"],
 ]);
 
+// `all` (or `repos`, `both`, `everything`) aims one session at every wired
+// repository at once; each dispatch reports its own line in the reply, so a
+// partial failure — one repo wired, one not — says exactly which is which.
+const BUFFY_ALL = new Set(["all", "repos", "both", "everything"]);
+
+function wiredTargets(requested) {
+  const want = String(requested || "").trim().toLowerCase();
+  return BUFFY_ALL.has(want) ? ["site", "avante"] : [want];
+}
+
 async function dispatchBuffy(instruction, target) {
   const token = process.env.GH_DISPATCH_TOKEN || "";
   const repo = BUFFY_REPOS.get(String(target || "").trim().toLowerCase());
@@ -395,10 +405,16 @@ export async function POST(request) {
     // The plan is dispatched before the answer is asked for, so the note rides
     // with the reply: what was dispatched, where its report will appear, or —
     // in the bridge's own words — why nothing was.
-    const dispatched = await dispatchBuffy(askText, improve.trim().split(/\s+/)[0]);
-    buffyNote = dispatched.wired
-      ? `Buffy session dispatched to ${dispatched.repo} — the Actions run verifies the tree with its own checks and its summary is the report: ${dispatched.actions}`
-      : `No Buffy session was dispatched: ${dispatched.why}.`;
+    const dispatches = await Promise.all(
+      wiredTargets(improve.trim().split(/\s+/)[0]).map((target) => dispatchBuffy(askText, target))
+    );
+    buffyNote = dispatches
+      .map((dispatched) =>
+        dispatched.wired
+          ? `Buffy session dispatched to ${dispatched.repo} — the Actions run verifies the tree with its own checks and its summary is the report: ${dispatched.actions}`
+          : `No Buffy session was dispatched: ${dispatched.why}.`
+      )
+      .join("\n");
   } else {
     // A prompt waits out the coalesce window first, so a paste that Telegram
     // split arrives as one turn; a null here means an earlier waker already
