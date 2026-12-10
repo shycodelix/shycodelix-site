@@ -534,6 +534,7 @@ export async function POST(request) {
       ack: ackFor(askText, { seed: update.update_id }),
       body: brief,
       quip: quipFor("none", { seed: update.update_id }),
+      prompt: askText,
     });
     rememberLane(chatId, facts ? "avante status" : "status read failed", facts ? "facts (no model)" : "no model");
     session.append([
@@ -553,7 +554,7 @@ export async function POST(request) {
   const routed = await askChatRouter(askText, request.url, facts ? botSystemPrompt(facts) : "");
   if (routed) {
     rememberLane(chatId, routed.lane, routed.model);
-    reply = `${composeReply({ ack: ackFor(askText, { seed }), body: routed.reply, quip: quipFor("none", { seed }) })}\n\nlane: ${routed.lane}`;
+    reply = `${composeReply({ ack: ackFor(askText, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: askText })}\n\nlane: ${routed.lane}`;
   } else {
     const out = await askShell(askText, {
       fetchImpl: (url, init) => fetch(new URL("/api/shell", request.url), init),
@@ -562,7 +563,7 @@ export async function POST(request) {
     // /status report the truth about this deployment rather than a wish.
     rememberLane(chatId, out.lane, out.model);
     const kind = out.reply ? "weak" : "red";
-    reply = composeReply({ ack: ackFor(askText, { seed }), body: modelAnswer(out, text), quip: quipFor(kind, { seed }) });
+    reply = composeReply({ ack: ackFor(askText, { seed }), body: modelAnswer(out, text), quip: quipFor(kind, { seed }), prompt: askText || text });
   }
   if (buffyNote) reply = `${reply}\n${buffyNote}`;
   const answered = lastLane(chatId);
