@@ -25,6 +25,15 @@ import {
   sponsorFor,
   createAgentSession,
   parseSlash,
+  laneOf,
+  handlingOf,
+  describeLane,
+  createAllowance,
+  FREE_TIER,
+  planJobs,
+  jobNote,
+  railGroups,
+  relativeAge,
 } from "../packages/avante-engine/src/agent.js";
 
 test("the vendored router answers offline first, and the tier a task asks for", () => {
@@ -78,4 +87,49 @@ test("the composer separates a slash command from a sentence", () => {
   assert.equal(parseSlash("/buffy").known, true);
   assert.equal(parseSlash("/nonsense").known, false);
   assert.equal(formatElapsed(65_000), "Worked for 1m 05s");
+});
+
+
+
+test("the vendored router names a lane and a disclosure for every model", () => {
+  for (const model of MODEL_POOL) {
+    assert.ok(laneOf(model).id, `${model.id} has no lane`);
+    assert.match(describeLane(model), /· /, `${model.id} has no disclosure line`);
+  }
+  assert.equal(handlingOf(EDGE_MODEL), "local", "the edge profile is local");
+  assert.equal(laneOf("qwen3-coder").id, "uncensored-code");
+});
+
+test("the free tier spends per lane and refuses what does not fit", () => {
+  const memory = new Map();
+  const store = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
+  const allowance = createAllowance({ store, today: "2026-12-10" });
+  assert.equal(allowance.remaining(), FREE_TIER.turnsPerDay);
+  assert.equal(allowance.spend("deep-synth").ok, true);
+  assert.equal(allowance.remaining(), FREE_TIER.turnsPerDay - 3);
+  let guard = 100;
+  while (allowance.remaining() > 2 && guard-- > 0) allowance.spend("fast-scout");
+  assert.equal(allowance.canAfford("deep-synth").ok, false);
+  assert.equal(allowance.spend("deep-synth").ok, false);
+  assert.equal(allowance.roll("2026-12-11").remaining(), FREE_TIER.turnsPerDay);
+});
+
+test("Buffy's jobs carry an honest strip and the rail never duplicates a row", () => {
+  const jobs = planJobs([{ id: "a", repo: "avante", title: "one" }, { id: "b", repo: "site", title: "two" }]);
+  assert.equal(jobNote(jobs), "0 of 2 verified · 2 queued");
+  const now = 10 * 3_600_000;
+  const groups = railGroups(
+    [
+      { id: "p", title: "Pinned", pinned: true, updatedAt: now - 3_600_000 },
+      { id: "a", title: "Active", active: true, updatedAt: now - 5_000 },
+      { id: "h", title: "Old", updatedAt: now - 2 * 86_400_000 },
+    ],
+    now,
+  );
+  assert.deepEqual(groups.pinned.map((row) => row.id), ["p"]);
+  assert.equal(groups.pinned[0].age, "1h");
+  assert.equal(groups.active[0].age, "now");
+  assert.equal(groups.sessions[0].age, "2d");
+  assert.equal(Object.values(groups).reduce((sum, list) => sum + list.length, 0), 3);
+  assert.equal(relativeAge(now, now), "now");
 });

@@ -241,6 +241,8 @@ export const SLASH_COMMANDS = [
   { id: "plan", summary: "Show the plan without running it." },
   { id: "permissions", summary: "Cycle Ask Before Edits → Auto-Accept → Bypass." },
   { id: "ads", summary: "Toggle the sponsored card slot (on by default; it never blocks a turn)." },
+  { id: "allowance", summary: "Today's free turns, what each lane costs, and whether the next turn fits." },
+  { id: "sessions", summary: "The rail: pinned, project, active and history, as the desktop agent draws them." },
   { id: "clear", summary: "Wipe the scrollback, keeping the session's settings." },
 ];
 
@@ -249,4 +251,184 @@ export function parseSlash(input) {
   if (!text.startsWith("/")) return null;
   const [head, ...rest] = text.slice(1).split(/\s+/);
   return { command: head.toLowerCase(), arg: rest.join(" "), known: SLASH_COMMANDS.some((entry) => entry.id === head.toLowerCase()) };
+}
+
+
+/* ---------- lanes, handling and the free tier (mirrors @avante/ai-cli) ---------- */
+
+export const MODEL_LANES = [
+  { id: "uncensored-code", label: "Uncensored code", detail: "Permissive open-weight coding models: code without a policy filter." },
+  { id: "fast-scout", label: "Fast scout", detail: "Low-latency turns: reading, searching, small edits." },
+  { id: "deep-synth", label: "Deep synthesis", detail: "Plans, refactors and multi-file diffs." },
+  { id: "local/byok", label: "Local / BYOK", detail: "Your key or the on-device profile; nothing leaves the machine." },
+];
+
+export const DATA_HANDLING = {
+  "no-retention": "Provider states zero retention: prompts are not logged or used for training.",
+  "may-train": "Provider may log prompts for training. Keep secrets and private code out of the prompt.",
+  local: "Runs on the on-device profile. No request leaves this machine.",
+};
+
+export const LANE_BY_MODEL = {
+  "solar-pro-4": "fast-scout",
+  "nemotron-3.5-lightning": "fast-scout",
+  "llama-3.3-70b": "deep-synth",
+  "qwen3-coder": "uncensored-code",
+  "qwen2.5-coder-32b": "uncensored-code",
+  "deepseek-v3": "deep-synth",
+  "deepseek-r1-distill": "deep-synth",
+  "glm-4": "uncensored-code",
+  "avante-edge": "local/byok",
+};
+
+export const HANDLING_BY_MODEL = { "glm-4": "may-train", "deepseek-r1-distill": "may-train", "avante-edge": "local" };
+
+export function laneOf(model) {
+  const id = typeof model === "string" ? model : model?.id;
+  return MODEL_LANES.find((lane) => lane.id === LANE_BY_MODEL[id]) || MODEL_LANES[1];
+}
+
+export function handlingOf(model) {
+  const id = typeof model === "string" ? model : model?.id;
+  return HANDLING_BY_MODEL[id] || "no-retention";
+}
+
+export function describeLane(model) {
+  return `${laneOf(model).label} · ${handlingOf(model)}`;
+}
+
+export function modelsForLane(lane = null, { refuseTraining = false, keyed = true } = {}) {
+  const pool = keyed ? [...MODEL_POOL, EDGE_MODEL] : [EDGE_MODEL];
+  return pool.filter((model) => {
+    if (lane && LANE_BY_MODEL[model.id] !== lane) return false;
+    if (refuseTraining && handlingOf(model) === "may-train") return false;
+    return true;
+  });
+}
+
+export const FREE_TIER = { turnsPerDay: 40, cost: { "fast-scout": 1, "uncensored-code": 2, "deep-synth": 3, "local/byok": 0 } };
+
+export function createAllowance({ store = null, key = "avante.allowance.v1", today = "", plan = FREE_TIER } = {}) {
+  let day = today;
+  let spent = 0;
+
+  const allowance = {
+    get day() {
+      return day;
+    },
+    get spent() {
+      return spent;
+    },
+    get plan() {
+      return plan;
+    },
+    costFor(lane = "fast-scout") {
+      return plan.cost[lane] ?? plan.cost["fast-scout"];
+    },
+    remaining() {
+      return Math.max(0, plan.turnsPerDay - spent);
+    },
+    canAfford(lane = "fast-scout") {
+      const cost = allowance.costFor(lane);
+      return { ok: cost <= allowance.remaining(), cost, remaining: allowance.remaining() };
+    },
+    roll(today2) {
+      if (today2 && today2 !== day) {
+        day = today2;
+        spent = 0;
+        allowance.save();
+      }
+      return allowance;
+    },
+    spend(lane = "fast-scout", today2 = day) {
+      allowance.roll(today2);
+      const check = allowance.canAfford(lane);
+      if (!check.ok) return { ...check, ok: false };
+      spent += check.cost;
+      allowance.save();
+      return { ...check, ok: true, remaining: allowance.remaining() };
+    },
+    save() {
+      if (!store) return allowance;
+      try {
+        store.setItem(key, JSON.stringify({ day, spent }));
+      } catch {
+        /* a refused store is not a reason to lose the count */
+      }
+      return allowance;
+    },
+    load() {
+      if (!store) return allowance;
+      try {
+        const saved = JSON.parse(store.getItem(key) || "null");
+        if (saved && typeof saved.day === "string" && Number.isFinite(saved.spent)) {
+          day = saved.day;
+          spent = Math.max(0, Math.trunc(saved.spent));
+        }
+      } catch {
+        /* a truncated row reads as a fresh day */
+      }
+      return allowance;
+    },
+  };
+  return allowance.load();
+}
+
+export const JOB_STATUS = ["queued", "running", "done", "gap"];
+
+export function planJobs(tasks = []) {
+  return tasks.map((task) => ({ id: task.id, repo: task.repo, title: task.title, status: "queued", elapsedMs: 0, note: "" }));
+}
+
+export function startJob(jobs, id) {
+  return jobs.map((job) => (job.id === id && job.status === "queued" ? { ...job, status: "running" } : job));
+}
+
+export function finishJob(jobs, id, { ok = true, note = "", elapsedMs = 0 } = {}) {
+  return jobs.map((job) =>
+    job.id === id
+      ? { ...job, status: ok ? "done" : "gap", note: note || (ok ? "verified" : "stopped"), elapsedMs: Math.max(0, elapsedMs) }
+      : job,
+  );
+}
+
+export function jobNote(jobs = []) {
+  const count = (status) => jobs.filter((job) => job.status === status).length;
+  const parts = [`${count("done")} of ${jobs.length} verified`];
+  if (count("gap")) parts.push(`${count("gap")} gap`);
+  if (count("running")) parts.push(`${count("running")} running`);
+  if (count("queued")) parts.push(`${count("queued")} queued`);
+  return parts.join(" · ");
+}
+
+export const SESSION_VIEWS = [
+  { id: "capabilities", label: "Capabilities" },
+  { id: "messaging", label: "Messaging" },
+  { id: "inbox", label: "Inbox" },
+  { id: "artifacts", label: "Artifacts" },
+  { id: "jobs", label: "Scheduled jobs" },
+];
+
+export const RAIL_GROUPS = ["pinned", "projects", "active", "sessions"];
+
+export function relativeAge(now, then) {
+  const seconds = Math.max(0, Math.round(((Number.isFinite(now) ? now : 0) - (Number.isFinite(then) ? then : 0)) / 1000));
+  if (seconds < 60) return "now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.round(hours / 24)}d`;
+}
+
+export function railGroups(sessions = [], now = 0) {
+  const groups = { pinned: [], projects: [], active: [], sessions: [] };
+  for (const session of sessions) {
+    const row = { ...session, age: relativeAge(now, session.updatedAt) };
+    if (session.pinned) groups.pinned.push(row);
+    else if (session.project) groups.projects.push(row);
+    else if (session.active) groups.active.push(row);
+    else groups.sessions.push(row);
+  }
+  return groups;
 }

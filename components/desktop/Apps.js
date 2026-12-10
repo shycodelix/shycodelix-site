@@ -29,6 +29,13 @@ import {
   createAgentSession,
   parseSlash,
   SLASH_COMMANDS,
+  laneOf,
+  describeLane,
+  createAllowance,
+  planJobs,
+  jobNote,
+  railGroups,
+  SESSION_VIEWS,
 } from "../../packages/avante-engine/src/agent";
 import { browserRunner, runInWorker, RUN_TIMEOUT } from "../../lib/desktop/runner.js";
 
@@ -331,6 +338,28 @@ const OPEN_WORK = [
   { id: "esports-pin", repo: "avanteesports", title: "Confirm the dispatched engine pin on a machine with the clone", kind: "sync" },
 ];
 
+// The desk's own sessions, as the rail groups them. Declared like OPEN_WORK: a
+// browser tab cannot read another repository's history, so the rail is this
+// desk's, and the grouping it shows is the real thing.
+const DESK_SESSIONS = [
+  { id: "desk", title: "This desk", pinned: true, updatedAt: 0 },
+  { id: "site", title: "shycodelix-site", project: "shycodelix-site", updatedAt: 0 },
+  { id: "live", title: "Agent session", active: true, updatedAt: 0 },
+  { id: "reader", title: "Reader contrast audit", updatedAt: 0 },
+];
+
+function deskStore() {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export function Terminal({ ctx }) {
   const { tree, apply, openApp, notify } = ctx;
   const [cwd, setCwd] = useState(HOME);
@@ -340,15 +369,9 @@ export function Terminal({ ctx }) {
   const [at, setAt] = useState(-1);
   const [busy, setBusy] = useState(false);
   const session = useRef(null);
-  if (!session.current) {
-    let store = null;
-    try {
-      store = typeof window !== "undefined" ? window.localStorage : null;
-    } catch {
-      store = null;
-    }
-    session.current = createAgentSession({ store, key: "shy.agent.v1", limit: 200 });
-  }
+  if (!session.current) session.current = createAgentSession({ store: deskStore(), key: "shy.agent.v1", limit: 200 });
+  const allowance = useRef(null);
+  if (!allowance.current) allowance.current = createAllowance({ store: deskStore(), key: "shy.allowance.v1", today: todayKey() });
   const [permission, setPermission] = useState(() => session.current.permission);
   const [model, setModel] = useState(() => session.current.model);
   const [ads, setAds] = useState(() => session.current.ads);
@@ -399,6 +422,7 @@ export function Terminal({ ctx }) {
         emit({ kind: "sponsor", card: sponsorFor(session.current.turn) });
       }
       session.current.endTurn();
+      allowance.current.spend(laneOf(pick.model).id, todayKey());
     } finally {
       asking.current = false;
       setBusy(false);
@@ -444,6 +468,27 @@ export function Terminal({ ctx }) {
         session.current.setAds(next).save();
         setAds(next);
         emit({ kind: "out", text: next ? "Sponsored card slot on: one card below a finished turn, disclosed." : "Sponsored card slot off: no card is rendered at all." });
+        return;
+      }
+      case "allowance": {
+        const activePick = pickModel({ task: "chat", keyed: false, prefer: model });
+        const lane = laneOf(activePick.model).id;
+        const check = allowance.current.canAfford(lane);
+        emit({ kind: "out", text: `${allowance.current.remaining()} of ${allowance.current.plan.turnsPerDay} free turns left today · ${allowance.current.spent} spent` });
+        for (const entry of Object.entries(allowance.current.plan.cost)) emit({ kind: "muted", text: `  ${entry[0].padEnd(16)} ${entry[1]} turn${entry[1] === 1 ? "" : "s"}` });
+        emit({ kind: check.ok ? "muted" : "err", text: check.ok ? `This turn (${lane}) costs ${check.cost}.` : `This turn (${lane}) costs ${check.cost} and does not fit; /model can pick a cheaper lane.` });
+        return;
+      }
+      case "sessions": {
+        const now = Date.now();
+        const groups = railGroups(DESK_SESSIONS.map((row) => ({ ...row, updatedAt: row.updatedAt ? now - row.updatedAt : now })), now);
+        emit({ kind: "out", text: `SESSIONS · ${SESSION_VIEWS.map((view) => view.label).join(" · ")}` });
+        for (const [key, label] of [["pinned", "PINNED"], ["projects", "PROJECTS"], ["active", "ACTIVE"], ["sessions", "SESSIONS"]]) {
+          if (!groups[key].length) continue;
+          emit({ kind: "out", text: label });
+          for (const row of groups[key]) emit({ kind: "muted", text: `  ${row.title}${row.project ? ` · ${row.project}` : ""}  ${row.age}` });
+        }
+        emit({ kind: "muted", text: `Jobs: ${jobNote(planJobs(OPEN_WORK))}` });
         return;
       }
       case "clear":
@@ -551,7 +596,9 @@ export function Terminal({ ctx }) {
           <button type="button" className="term-pill" onClick={() => setMode(cyclePermission(permission))} title={permissionMode(permission).detail}>
             {permissionMode(permission).label}
           </button>
-          <span className="term-pill term-pill-soft">{describeModel(pickModel({ task: "chat", keyed: false, prefer: model }).model)}</span>
+          <span className="term-pill term-pill-soft">
+            {describeModel(pickModel({ task: "chat", keyed: false, prefer: model }).model)} · {describeLane(pickModel({ task: "chat", keyed: false, prefer: model }).model)}
+          </span>
           {ads && <span className="term-pill term-pill-soft">sponsored slot on</span>}
         </div>
         <form
