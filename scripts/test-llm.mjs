@@ -61,7 +61,9 @@ test("the local 9Router daemon is tier zero and only exists when it is given", (
 test("every configured provider contributes its free models, and the keyless lane is last", () => {
   const pool = buildPool(OPEN_LANES);
   const ids = pool.map((lane) => lane.id);
-  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 4);
+  // OpenRouter's table carries only what the live catalogue named — nine
+  // lanes as of the last verification pass.
+  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 9);
   assert.equal(ids.filter((id) => id.startsWith("groq:")).length, 2);
   assert.equal(ids[ids.length - 1], "pollinations");
   assert.equal(pool.every((lane) => lane.endpoint.startsWith("https://")), true);
