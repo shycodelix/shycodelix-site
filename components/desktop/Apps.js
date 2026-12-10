@@ -36,6 +36,10 @@ import {
   jobNote,
   railGroups,
   SESSION_VIEWS,
+  PROMPT_PROFILES,
+  profileById,
+  parseStructured,
+  SAFETY,
 } from "../../packages/avante-engine/src/agent";
 import { browserRunner, runInWorker, RUN_TIMEOUT } from "../../lib/desktop/runner.js";
 
@@ -375,9 +379,27 @@ export function Terminal({ ctx }) {
   const [permission, setPermission] = useState(() => session.current.permission);
   const [model, setModel] = useState(() => session.current.model);
   const [ads, setAds] = useState(() => session.current.ads);
+  // The rail's rows are the desk's own sessions, and the one the agent is holding
+  // is aged by the turn that just ran: `updatedAt` is a moment, not a distance, so
+  // the group a row lands in and the age it prints are the real ones.
+  const [rail, setRail] = useState(() => DESK_SESSIONS.map((row) => ({ ...row, updatedAt: Date.now() })));
+  // The prompt profile is the composer's own, not the session's: it changes what
+  // the answer is asked to be, and the safety boundary above it never moves.
+  const [profile, setProfile] = useState(() => PROMPT_PROFILES[0].id);
+  const [picker, setPicker] = useState(false);
   const input = useRef(null);
   const list = useRef(null);
   const asking = useRef(false);
+
+  // One pick per model, not one per render: the pill, the turn, the allowance and
+  // the picker all read the same answer, so a pill and the turn it labels can
+  // never disagree about which lane was spent.
+  const activePick = useMemo(() => pickModel({ task: "chat", keyed: false, prefer: model }), [model]);
+
+  const nextProfile = () => {
+    const at = PROMPT_PROFILES.findIndex((entry) => entry.id === profile);
+    setProfile(PROMPT_PROFILES[(at + 1) % PROMPT_PROFILES.length].id);
+  };
 
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -403,11 +425,17 @@ export function Terminal({ ctx }) {
     asking.current = true;
     setBusy(true);
     const started = Date.now();
-    const pick = pickModel({ task: "chat", keyed: false, prefer: model });
+    const pick = activePick;
+    const shape = profileById(profile);
     emit({ kind: "muted", text: traceStep("Read", "this desk's files").text });
     emit({ kind: "muted", text: traceStep("Search", question.split(/\s+/).slice(0, 4).join(" ")).text });
     try {
       const out = await askShell(question);
+      // One answer, three parts: the reasoning the model printed above its fence,
+      // the patch it wants applied, and the prose left over. A coding terminal
+      // renders the patch as a patch; pasting it into a wall of markdown is what
+      // makes people stop reading the answer.
+      const parts = parseStructured(out.reply || "");
       const stamp = out.cachedAt ? new Date(out.cachedAt).toLocaleString() : "";
       const label = out.status === "facts"
         ? "On-record fallback (model offline): "
@@ -416,12 +444,22 @@ export function Terminal({ ctx }) {
           : out.status === "cached"
             ? `Cached answer${stamp ? ` from ${stamp}` : ""}: `
             : "";
-      emit({ kind: out.reply && !["facts", "lastKnownGood"].includes(out.status) ? "out" : "err", text: out.reply ? label + out.reply : out.message });
-      emit({ kind: "muted", text: `${formatElapsed(Date.now() - started)} · ${describeModel(pick.model)} · ${permissionMode(permission).label}` });
+      emit({
+        kind: out.reply && !["facts", "lastKnownGood"].includes(out.status) ? "out" : "err",
+        text: out.reply ? label + (parts.prose || parts.patch) : out.message,
+      });
+      if (parts.reasoning) emit({ kind: "muted", text: `reasoning · ${parts.reasoning.split(/\r?\n/)[0]}` });
+      if (parts.patch) {
+        const rows = parts.patch.split("\n").length;
+        emit({ kind: "muted", text: `patch · ${parts.language || "text"} · ${rows} line${rows === 1 ? "" : "s"}` });
+        emit({ kind: "out", text: parts.patch });
+      }
+      emit({ kind: "muted", text: `${formatElapsed(Date.now() - started)} · ${describeModel(pick.model)} · ${permissionMode(permission).label} · prompt: ${shape.label}` });
       if (adsEnabled({ ads })) {
         emit({ kind: "sponsor", card: sponsorFor(session.current.turn) });
       }
       session.current.endTurn();
+      setRail((rows) => rows.map((row) => (row.id === "live" ? { ...row, updatedAt: Date.now(), active: true } : row)));
       allowance.current.spend(laneOf(pick.model).id, todayKey());
     } finally {
       asking.current = false;
@@ -471,7 +509,6 @@ export function Terminal({ ctx }) {
         return;
       }
       case "allowance": {
-        const activePick = pickModel({ task: "chat", keyed: false, prefer: model });
         const lane = laneOf(activePick.model).id;
         const check = allowance.current.canAfford(lane);
         emit({ kind: "out", text: `${allowance.current.remaining()} of ${allowance.current.plan.turnsPerDay} free turns left today · ${allowance.current.spent} spent` });
@@ -480,8 +517,10 @@ export function Terminal({ ctx }) {
         return;
       }
       case "sessions": {
-        const now = Date.now();
-        const groups = railGroups(DESK_SESSIONS.map((row) => ({ ...row, updatedAt: row.updatedAt ? now - row.updatedAt : now })), now);
+        // The rail is the desk's own rows, aged from the moments they were last
+        // touched — this turn updates the live one — so the grouping is the same
+        // grouping the app shell would draw, not a caption about it.
+        const groups = railGroups(rail, Date.now());
         emit({ kind: "out", text: `SESSIONS · ${SESSION_VIEWS.map((view) => view.label).join(" · ")}` });
         for (const [key, label] of [["pinned", "PINNED"], ["projects", "PROJECTS"], ["active", "ACTIVE"], ["sessions", "SESSIONS"]]) {
           if (!groups[key].length) continue;
@@ -491,12 +530,26 @@ export function Terminal({ ctx }) {
         emit({ kind: "muted", text: `Jobs: ${jobNote(planJobs(OPEN_WORK))}` });
         return;
       }
+      case "prompt": {
+        // The profile is a composer setting with a name, so it is readable from
+        // the command line the way the permission mode is.
+        const shape = profileById(parsed.arg || profile);
+        if (parsed.arg && shape.id !== parsed.arg) {
+          emit({ kind: "err", text: `unknown profile '${parsed.arg}'. /prompt lists them.` });
+          return;
+        }
+        if (parsed.arg) setProfile(shape.id);
+        emit({ kind: "out", text: `prompt: ${shape.label}` });
+        emit({ kind: "muted", text: `  ${shape.system}` });
+        emit({ kind: "muted", text: "  safety · " + SAFETY });
+        return;
+      }
       case "clear":
         setLines([]);
         session.current.clear();
         return;
       default:
-        emit({ kind: "err", text: `/${parsed.command} is not a slash command. The six are: ${SLASH_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.` });
+        emit({ kind: "err", text: `/${parsed.command} is not a slash command. Try: ${SLASH_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.` });
     }
   };
 
@@ -596,11 +649,55 @@ export function Terminal({ ctx }) {
           <button type="button" className="term-pill" onClick={() => setMode(cyclePermission(permission))} title={permissionMode(permission).detail}>
             {permissionMode(permission).label}
           </button>
-          <span className="term-pill term-pill-soft">
-            {describeModel(pickModel({ task: "chat", keyed: false, prefer: model }).model)} · {describeLane(pickModel({ task: "chat", keyed: false, prefer: model }).model)}
-          </span>
+          {/* The lane pill is the picker's door: it already names the model the
+              next turn will use, so the list of the others belongs under the name
+              a person is reading rather than behind a slash command alone. */}
+          <button
+            type="button"
+            className="term-pill term-pill-soft"
+            onClick={() => setPicker((open) => !open)}
+            aria-expanded={picker}
+            aria-label={`Model: ${describeModel(activePick.model)}. Choose another model`}
+            title={activePick.reason === "offline" ? "No key in this page: the on-device profile answers." : "Pick an open-weight model"}
+          >
+            {describeModel(activePick.model)} · {describeLane(activePick.model)}
+          </button>
+          {/* The profile is a composer setting, so it sits in the composer's own
+              row and cycles in place; /prompt names the same four. */}
+          <button
+            type="button"
+            className="term-pill term-pill-soft"
+            onClick={nextProfile}
+            aria-label={`Prompt profile: ${profileById(profile).label}. Switch to the next profile`}
+            title={profileById(profile).system}
+          >
+            prompt: {profileById(profile).label}
+          </button>
           {ads && <span className="term-pill term-pill-soft">sponsored slot on</span>}
         </div>
+        {picker && (
+          <ul className="term-picker" aria-label="Choose a model">
+            {[...MODEL_POOL, EDGE_MODEL].map((entry) => (
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  aria-pressed={entry.id === model}
+                  onClick={() => {
+                    session.current.setModel(entry.id).save();
+                    setModel(entry.id);
+                    setPicker(false);
+                    emit({ kind: "muted", text: `pinned ${entry.id} · ${entry.name}` });
+                  }}
+                >
+                  <b>{entry.name}</b>
+                  <span>
+                    {entry.tier} · {entry.context.toLocaleString()} ctx
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <form
           className="desk-term-form"
           onSubmit={(event) => {
