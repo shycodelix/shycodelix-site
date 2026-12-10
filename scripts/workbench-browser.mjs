@@ -30,11 +30,31 @@ page.on("console", (message) => {
    --------------------------------------------------------------------------- */
 
 function deskStateSummary() {
-  return page.evaluate(() => ({
-    shell: Boolean(document.querySelector('.desk[data-shell="glass"]')),
-    windows: [...document.querySelectorAll(".desk-win")].map((el) => el.getAttribute("data-window")),
-    dock: document.querySelectorAll(".desk-dock-item").length,
-  }));
+  return page.evaluate(() => {
+    // The rail's Phone button carries the phone's own state in aria-pressed, and
+    // `__avante` is the debug view the room publishes under `?debug=1`: between
+    // them a failure says whether the key opened the overlay, opened the state
+    // without painting it, or never reached the world at all — three failures
+    // that look identical from the outside.
+    const rail = () => [...document.querySelectorAll(".rw-actions .rw-btn")];
+    const phoneButton = () => rail().find((b) => /^phone\b/i.test(b.textContent.trim()));
+    const state = window.__avante?.();
+    return {
+      shell: Boolean(document.querySelector('.desk[data-shell="glass"]')),
+      windows: [...document.querySelectorAll(".desk-win")].map((el) => el.getAttribute("data-window")),
+      dock: document.querySelectorAll(".desk-dock-item").length,
+      room: document.querySelector(".rw")
+        ? {
+            phonePressed: phoneButton()?.getAttribute("aria-pressed") ?? null,
+            phoneOverlays: document.querySelectorAll(".ow-phone").length,
+            paused: typeof state?.paused === "boolean" ? state.paused : null,
+            driving: typeof state?.car?.active === "boolean" ? state.car.active : null,
+            focus: [document.activeElement?.tagName?.toLowerCase(), document.activeElement?.className || ""].join("."),
+            hudButtons: rail().map((b) => b.textContent.trim().replace(/\s+/g, " ")).slice(0, 12),
+          }
+        : null,
+    };
+  });
 }
 
 async function holdKey(key, duration) {
@@ -221,6 +241,12 @@ try {
   // The phone is where the map lives, and the map is drawn from the generator
   // rather than shipped as a picture: a canvas with nothing on it is a phone
   // showing a blank sheet, which is what this checks against.
+  // A real click leaves the keyboard on the control that was pressed, and the
+  // HUD claims the keys of a focused control on purpose (a tab stop must not
+  // open the tool wheel). Playwright's press goes to the focused element, so the
+  // flow hands the keyboard back to the page first — the same thing a visitor
+  // does by clicking the world before pressing M.
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   await page.keyboard.press("m");
   await page.locator(".ow-phone").waitFor({ timeout: 15000 });
   const lit = await page.evaluate(() => {
