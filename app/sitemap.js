@@ -17,6 +17,7 @@ export default function sitemap() {
     { path: "/work", changeFrequency: "monthly", priority: 0.8 },
     { path: "/os", changeFrequency: "yearly", priority: 0.6 },
     { path: "/os/desktop", changeFrequency: "yearly", priority: 0.6 },
+    { path: "/room", changeFrequency: "yearly", priority: 0.6 },
     { path: "/links", changeFrequency: "monthly", priority: 0.7 },
   ].map(({ path, changeFrequency, priority }) => ({
     url: `${host}${path}`,

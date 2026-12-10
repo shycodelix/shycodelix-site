@@ -35,6 +35,15 @@ const breadcrumb = {
         { "@type": "ListItem", position: 2, name: "The creator room", item: "https://shy-jble.freemilk.app/room" },
       ],
     },
+    {
+      // The room is a place, so it is described as one: a penthouse studio at
+      // real proportions, with the district outside its window.
+      "@type": "Place",
+      name: "The creator room — shy penthouse",
+      description:
+        "A penthouse studio walked in first person: PBR surfaces, a window onto the shy district, and five props that open the rest of the site.",
+      url: "https://shy-jble.freemilk.app/room",
+    },
   ],
 };
 
