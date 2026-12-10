@@ -660,7 +660,7 @@ export function Terminal({ ctx }) {
             className="term-pill term-pill-soft"
             onClick={() => setPicker((open) => !open)}
             aria-expanded={picker}
-            aria-label={`Model: ${describeModel(activePick.model)}. Choose another model`}
+            aria-label={`${describeModel(activePick.model)} · ${describeLane(activePick.model)} — choose another model`}
             title={activePick.reason === "offline" ? "No key in this page: the on-device profile answers." : "Pick an open-weight model"}
           >
             {describeModel(activePick.model)} · {describeLane(activePick.model)}
@@ -671,7 +671,7 @@ export function Terminal({ ctx }) {
             type="button"
             className="term-pill term-pill-soft"
             onClick={nextProfile}
-            aria-label={`Prompt profile: ${profileById(profile).label}. Switch to the next profile`}
+            aria-label={`prompt: ${profileById(profile).label} — switch to the next profile`}
             title={profileById(profile).system}
           >
             prompt: {profileById(profile).label}

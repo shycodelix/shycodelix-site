@@ -241,6 +241,16 @@ const collect = (selector, walkAll = false) =>
       let eff = 1;
       for (let n = el; n; n = n.parentElement) eff *= +getComputedStyle(n).opacity;
       if (eff < 0.05) continue;
+      // The hero sequence's exit is a scrubbed fade the reader is leaving
+      // through: the bar drops to its timeline's end value (0.2) and the copy
+      // to its own (0.12) while the sticky screen still shows them — the same
+      // deliberate animated state as ScrollWords' un-revealed words. A
+      // position on the exit is counted, not judged; the resting entry
+      // (opacity 1) is still judged wherever the sweep sees it.
+      if (eff < 0.95 && el.closest(".rd-hero-sequence")) {
+        animated++;
+        continue;
+      }
 
       // Text painted by something else (a masked word, a ghosted line lower
       // down) reports a transparent or infinitely repeated colour: the ratio
