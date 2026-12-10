@@ -32,7 +32,7 @@ jobs:
         run: |
           set -eu
           applied=0
-          for f in /tmp/avante/patches/telegram-bridge/*.patch; do
+          for f in $(find /tmp/avante/patches/telegram-bridge -name '*.patch' | sort); do
             if git apply --check "$f" >/dev/null 2>&1; then
               git apply "$f"
               echo "applied $(basename "$f")"
@@ -57,5 +57,5 @@ jobs:
           git config user.name "avante-sync"
           git config user.email "avante-sync@users.noreply.github.com"
           git add -A
-          git commit -m "feat(telegram): the bot talks like Buffy, remembers, and takes jobs"
+          git commit -m "feat(telegram): apply the engine patch set"
           git push origin HEAD:main
