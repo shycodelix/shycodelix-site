@@ -15,7 +15,10 @@
 
 import { timingSafeEqual } from "node:crypto";
 
-import { askShell } from "../../../lib/ask.js";
+// Four levels up from app/api/telegram/webhook/ is the repository root. The
+// static export never compiles a `*.server.js` route, so CI did not catch the
+// depth: the server build did, and the deploy failed on it twice.
+import { askShell } from "../../../../lib/ask.js";
 import {
   consolidate,
   createAgentSession,
@@ -33,7 +36,7 @@ import {
   parseTelegramCommand,
   telegramSessionKey,
   telegramStatus,
-} from "../../../packages/avante-engine/src/agent.js";
+} from "../../../../packages/avante-engine/src/agent.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
