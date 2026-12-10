@@ -37,6 +37,13 @@ if (!/^https:\/\/[^\s]+$/.test(url)) {
 }
 if (!token) fail("TELEGRAM_BOT_TOKEN is not set");
 if (secret.length < 16) fail("TELEGRAM_WEBHOOK_SECRET is not set, or is shorter than 16 characters");
+// Telegram's own rule for `secret_token`: A–Z, a–z, 0–9, `_` and `-` only,
+// 1–256 characters. A password-manager secret full of punctuation is refused
+// by the API with a message that does not name the rule, so it is named here
+// before the call.
+if (!/^[A-Za-z0-9_-]{1,256}$/.test(secret)) {
+  fail("TELEGRAM_WEBHOOK_SECRET may only contain letters, digits, '_' and '-' (Telegram's rule for secret_token) — pick a URL-safe random string instead");
+}
 
 const api = (method, body) =>
   fetch(`https://api.telegram.org/bot${token}/${method}`, {
