@@ -58,11 +58,18 @@ const registered = await api("setWebhook", {
   // Only the updates the route reads: a chat message, never an edited one or
   // a callback the bot has no handler for.
   allowed_updates: ["message"],
+  // A jam is a delivery loop, not a queue: when the route was failing, every
+  // retry of the same stuck update hit the same failure, and Telegram stopped
+  // re-delivering. `--drop-pending` clears that backlog so the next message is
+  // the first one the healthy route sees. Ordinary messages were answered by
+  // their own send while the route was alive, so the backlog is the jam
+  // itself, not a conversation someone is waiting on.
+  ...(process.argv.includes("--drop-pending") ? { drop_pending_updates: true } : {}),
 });
 if (!registered.ok) {
   fail(`Telegram refused setWebhook: ${registered.description || "unknown error"}`);
 }
-console.log("setWebhook accepted.");
+console.log(`setWebhook accepted${process.argv.includes("--drop-pending") ? " (pending updates dropped)" : ""}.`);
 
 const info = await api("getWebhookInfo", {});
 const result = info.ok ? info.result : null;
@@ -71,6 +78,9 @@ if (!result) {
 }
 console.log(`registered url: ${result.url || "(none)"}`);
 console.log(`pending updates: ${result.pending_update_count ?? 0}`);
+if ((result.pending_update_count ?? 0) > 0 && !process.argv.includes("--drop-pending")) {
+  console.error("there is a backlog — re-run with --drop-pending to clear it, then message the bot again");
+}
 if (result.last_error_message) {
   console.error(`last delivery error: ${result.last_error_message} (${result.last_error_date ? new Date(result.last_error_date * 1000).toISOString() : "unknown time"})`);
 }
