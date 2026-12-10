@@ -506,3 +506,41 @@ this pass:
   and its export-set test is the parity gate against upstream's `ai-cli.js` —
   copy the agent half there first, then let this suite name what is missing
   (`packages/avante-engine/VENDOR.md` records the rule).
+- **The sponsor slot is one card a turn.** `sponsorFor(session.turn)` is called
+  once in `prompt()` and only when `adsEnabled({ ads })`; `/ads` off renders no
+  card at all. `scripts/test-agent.mjs` holds the whole layer to that contract,
+  and its export-set test is the parity gate against upstream's `ai-cli.js` —
+  copy the agent half there first, then let this suite name what is missing
+  (`packages/avante-engine/VENDOR.md` records the rule).
+
+### The Telegram bridge, and how it stays one bot
+
+`@avanteenginebot` has two transports and one pure half, and the split is the
+whole point:
+
+- **The pure half is vendored.** `packages/avante-engine/src/agent.js` carries
+  the five commands (`/start`, `/buffy <task>`, `/model <lane>`, `/status`,
+  `/clear`), `chunkReply` (4,000 chars, split on a blank line, then a line,
+  then hard, never dropping a tail), `sameSecret`, the fail-closed allowlist
+  (`TELEGRAM_ALLOWED_CHAT_IDS`; an unset env allows nobody), `tg:<chatId>` and
+  `/status`. `crates/avante-engine/src/telegram.rs` mirrors it in std Rust.
+- **The webhook is a transport, not a brain.**
+  `app/api/telegram/webhook/route.server.js` — the `.server.js` suffix keeps it
+  out of the static export, so it exists only on the server build the webhook
+  URL points at, and `api-docs.mjs` stays the four routes the worker serves.
+  It verifies `X-Telegram-Bot-Api-Secret-Token` with `timingSafeEqual`
+  (`TELEGRAM_WEBHOOK_SECRET`), dedupes `update_id` in a bounded set, answers
+  through `askShell` with this deployment's own origin, and heartbeats
+  `sendChatAction: typing`. `TELEGRAM_BOT_TOKEN` and the two other secrets come
+  from the environment only; none is logged.
+- **The rail is where a chat lands.** `kind: "telegram"` is the first group a
+  session qualifies for, so the desk's `/sessions` shows `TELEGRAM` rows of the
+  same sessions the phone started. The absorption gate
+  (`inspect → license → distill → verify`) rides in the same layer, and Buffy's
+  `/buffy` answer carries the `VerifyBeforeClose` checklist with it.
+- **Not wired yet, honestly:** the `teloxide` long-polling binary (a token and
+  a network are runtime things no CI can verify), and the Rust half of the
+  absorb pipeline. The webhook needs `TELEGRAM_BOT_TOKEN`,
+  `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_ALLOWED_CHAT_IDS` set on the host
+  that serves `/api/*`, plus `setWebhook` pointed at that URL with the same
+  secret.
