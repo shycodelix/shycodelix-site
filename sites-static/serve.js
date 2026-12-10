@@ -265,13 +265,19 @@ function lanesFor(env, messages) {
   const lanes = [];
   const key = env?.OPENAI_API_KEY;
   if (key) {
+    // OPENAI_BASE_URL is a base URL ("…/v1"), not the endpoint itself, so the
+    // chat completions path is appended unless the value already carries it —
+    // a base posted to directly answers a 404, which reads as "the keyed lane
+    // is broken" when only its URL was.
+    const base = String(env.OPENAI_BASE_URL || "").replace(/\/+$/, "");
+    const endpoint = base && !/\/chat\/completions$/i.test(base) ? `${base}/chat/completions` : base || KEY_ENDPOINT;
     // The lane's own label rides with it, so an answer can say which lane
     // actually produced it rather than leaving the caller to guess.
-    const label = env.OPENAI_BASE_URL
+    const label = base
       ? `openai-compatible · ${env.SHELL_MODEL || KEY_MODEL}`
       : `${KEY_MODEL} (keyed)`;
     lanes.push({
-      endpoint: env.OPENAI_BASE_URL || KEY_ENDPOINT,
+      endpoint,
       keyed: true,
       label,
       model: env.SHELL_MODEL || KEY_MODEL,
@@ -449,11 +455,20 @@ async function shell(request, env) {
 
   // The isolate-local cache is a short-lived last-known answer; facts are the
   // final fallback and never pretend to be a model response. The lane field
-  // says so in as many words, so a bridge can diagnose instead of repeating
-  // the bio.
+  // says what actually happened in as many words — a keyed lane that existed
+  // and failed is a different sentence from one that was never configured, so
+  // a bridge can diagnose instead of repeating the bio.
   const lastGood = cachedAnswer(question);
   if (lastGood) return json({ reply: lastGood.reply, source: "cache", cachedAt: lastGood.cachedAt, ...(debug ? { trace } : {}) });
-  return json({ reply: offlineAnswer(question), source: "facts", lane: "no lane answered (the keyless lane is throttled or unreachable, and no keyed lane is configured)", ...(debug ? { trace } : {}) });
+  const keyed = lanes.some((lane) => lane.keyed);
+  return json({
+    reply: offlineAnswer(question),
+    source: "facts",
+    lane: keyed
+      ? "no lane answered (the keyed lane failed or was unreachable — check OPENAI_API_KEY / OPENAI_BASE_URL on this host — and the keyless lane is throttled or unreachable)"
+      : "no lane answered (the keyless lane is throttled or unreachable, and no keyed lane is configured)",
+    ...(debug ? { trace } : {}),
+  });
 }
 
 /* POST /api/chat — FREEMILK_AI.EXE.
