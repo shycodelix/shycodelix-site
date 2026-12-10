@@ -36,6 +36,10 @@ const MORE = argv.includes("--contrast-more");
 // held to AA in the three CRT settings, reached the way a link reaches the
 // folder.
 const DESK = argv.includes("--desk");
+// One window of the desk, rather than the whole shell: the terminal's pill bar
+// and picker are text on the same glass as the desk's own, and a sweep of the
+// shell alone measures none of it.
+const DESK_APP = arg("desk-app", "");
 // The rail's cluster is the tightest text in the reader (a 0.6rem key chip, a
 // clock, a door), and at 320px it is the only navigation left. Narrowing the
 // sweep to it proves the small type holds AA at the width where it is smallest.
@@ -60,7 +64,7 @@ const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[d
 // first-person surface the way `?mode=room` does.
 const START = ROOM
   ? `${URL.replace(/\/$/, "")}/os/?mode=room`
-  : DESK ? `${URL.replace(/\/$/, "")}/os/desktop/` : URL;
+  : DESK ? `${URL.replace(/\/$/, "")}/os/desktop/${DESK_APP ? `?app=${DESK_APP}` : ""}` : URL;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -183,6 +187,25 @@ const collect = (selector, walkAll = false) =>
       return parts.join(" < ");
     };
 
+    // Every element an animation is still painting an opacity on, itself or
+    // through a parent: the hero's reveal fades the whole copy in, and a line
+    // inside it reads 0.92 a frame and 1.0 the next. What an animation is moving
+    // is a position on a timeline, not a design value, so it is counted rather
+    // than judged — and judged text is already composited with its opacity, so a
+    // line softly coloured on purpose keeps its own ratio.
+    const fading = new Set();
+    for (const animation of document.getAnimations()) {
+      if (animation.playState !== "running") continue;
+      const target = animation.effect?.target;
+      if (!(target instanceof Element)) continue;
+      try {
+        const frames = animation.effect.getKeyframes?.() || [];
+        if (frames.some((frame) => frame.opacity !== undefined)) fading.add(target);
+      } catch {
+        fading.add(target);
+      }
+    }
+
     for (const el of root.querySelectorAll("*")) {
       const own = Array.from(el.childNodes)
         .filter((n) => n.nodeType === 3)
@@ -247,12 +270,26 @@ const collect = (selector, walkAll = false) =>
       let op = 1;
       for (let n = el; n; n = n.parentElement) op *= +getComputedStyle(n).opacity;
 
-      // Below this the element is mid-transition — a scroll-linked fade, a
-      // statement running its line in — and it is not resting text. Judging it
-      // measures an animation, not the design; the count is printed instead.
-      if (op < 0.9) {
-        animated++;
-        continue;
+      // Below 1 the element is either mid-animation or soft on purpose: a
+      // scroll-linked fade, a statement running its line in. Judging a position
+      // on a timeline measures an animation, not the design — the hero byline
+      // reads 2.4:1 at 0.92 and 5.4:1 a frame later, so a sweep that judged the
+      // intermediate frames passed or failed on where the scroll happened to
+      // sit. An animation that is still running is counted and skipped; a
+      // stillness the design asked for has no running animation and is judged,
+      // with its opacity composited.
+      if (op < 0.999) {
+        let moving = false;
+        for (let n = el; n; n = n.parentElement) {
+          if (fading.has(n)) {
+            moving = true;
+            break;
+          }
+        }
+        if (moving) {
+          animated++;
+          continue;
+        }
       }
 
       rows.push({
