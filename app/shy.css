@@ -118,10 +118,24 @@ body {
 
 .page.rd .rd-hero .rd-lede,
 .page.rd .rd-hero-copy .rd-lede,
-.page.rd .rd-hero .rh-by {
+.page.rd .rd-hero .rh-sub {
   font-size: var(--text-md);
   line-height: var(--leading-body);
   color: var(--ink-dim);
+  max-width: var(--measure-narrow);
+}
+
+/* The byline is the one muted line that sits on the hero's field inside a plate
+   of the reader's own paper (ReaderReference), so its ink is the plate's
+   partner token. `--ink-dim` is measured against the page, not against the
+   field: over the light plate it read 2.42:1 on a 17px line, which is the
+   washed-out byline the contrast sweep names. `--rd-dusk` holds 5.4:1 on the
+   light sheet and keeps the dark surface's own grey on the dark one. */
+.page.rd .rd-hero .rh-by,
+.page.rd .rd-hero-copy .rh-by {
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+  color: var(--rd-dusk, var(--ink-dim));
   max-width: var(--measure-narrow);
 }
 
