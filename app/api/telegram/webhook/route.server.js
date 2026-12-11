@@ -31,6 +31,9 @@ import {
   ABSORB_STAGES,
   ABSORB_TARGETS,
   absorbPlan,
+  syncLedger,
+  SKILL_ROUTES,
+  resolveSkillRoute,
   TELEGRAM_COMMANDS,
   TELEGRAM_LIMIT,
   chunkReply,
@@ -339,6 +342,28 @@ function answer(parsed, prompt) {
       chats.delete(telegramSessionKey(prompt.chat.id));
       lanes.delete(telegramSessionKey(prompt.chat.id));
       return "Session cleared.";
+    }
+    case "sync":
+      // The read-only answer the roadmap reads from: where every repo sits,
+      // the order they move in, and why an offline repo is a queue. A
+      // serverless webhook holds no checkout, so this is the matrix, never a
+      // push.
+      return syncLedger();
+    case "skills": {
+      // The Freemilk-style router, read back: what a prompt auto-loads, by
+      // intent. With an argument it names the route that prompt would take —
+      // the same table a heartbeat would load.
+      const arg = parsed.arg.trim();
+      if (!arg) {
+        return [
+          "The skill router — what a prompt auto-loads, by intent:",
+          ...SKILL_ROUTES.map((route) => `  ${route.id} — ${route.intent}: loads ${route.skills.join(" + ")}; checks ${route.tools.join(", ")}`),
+          "a prompt picks its route by intent; /skills <a sentence> names the route it would take.",
+        ].join("\n");
+      }
+      const route = resolveSkillRoute(arg);
+      if (!route) return `"${arg}" matches no skill route — a plain prompt, answered by the lane rotation with nothing auto-loaded.`;
+      return `"${arg}" → ${route.id}: loads ${route.skills.join(" + ")}; checks ${route.tools.join(", ")}.`;
     }
     default:
       return `/${parsed.command} is not one of the bot's commands: ${TELEGRAM_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.`;

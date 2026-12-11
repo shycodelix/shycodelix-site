@@ -786,3 +786,29 @@ that proves it. Nothing here adds a runtime npm dependency.
   carries the picker, the profile pill, the structured-answer rendering and
   the axe-clean pill names. Parity with a dead shell is not a job; if the
   pixel OS ever returns, it returns through the desk's terminal.
+- **The lane table is balance-gated, and the brief's lanes are all real.**
+  Every model id the master-control brief names was verified against
+  OpenRouter's live catalogue (474 lanes): the $0 free tier is now
+  `recursive/flint-v1.1:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`,
+  `google/gemma-4-31b-it:free`, `nvidia/nemotron-3.5-super-vl:free`,
+  `nvidia/nemotron-3.5-lightning:free`, `openrouter/free` plus the four
+  classics, and the paid tier is `z-ai/glm-5.3-flash`,
+  `minimax/minimax-m3.1-flash`, `deepseek/deepseek-v4.1-flash-1017` beside
+  the existing glm-5.4 / ergo / kimi-pro lanes. The paid tier answers only
+  when `AVANTE_PAID_LANES_ENABLED=true` and `GET
+  openrouter.ai/api/v1/key` reports `limit_remaining` above
+  `AVANTE_MIN_CREDIT_RESERVE_USD` (default `0.25`), cached 60 s per key; a
+  402/403 from a paid lane drops the tier for the rest of that request. A
+  missing key, a null cap, a failed check and the switch being off all read
+  as locked — no spend is the default. `lib/llm/router.js`, asserted by
+  `scripts/test-llm.mjs`.
+- **The bot answers `/ava`, `/sync` and `/skills`.** `/ava` is one alias
+  table (`TELEGRAM_COMMAND_ALIASES`, mirrored in
+  `crates/avante-engine/src/telegram.rs`) that resolves to `/buffy` — the
+  manager's own name in the chat is not a second surface. `/sync` reads the
+  sync matrix (every wired repo, its role, the upstream-first push order,
+  never a force); `/skills` reads the Freemilk-style intent → skill router
+  and names the route a given prompt would auto-load. The command table,
+  the vendored `packages/avante-engine/src/agent.js` mirror and both pinned
+  test suites moved together; upstream's `AVA_MEMORY.md` and
+  `ROADMAP_LEDGER.md` now carry the shared brain the consumers read.

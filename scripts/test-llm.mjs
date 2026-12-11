@@ -24,6 +24,13 @@ import {
   readChatBody,
   runChat,
   healthSnapshot,
+  creditGate,
+  paidLanesEnabled,
+  minReserveUsd,
+  PAID_LANES_ENV,
+  MIN_RESERVE_ENV,
+  DEFAULT_MIN_RESERVE_USD,
+  CREDIT_TTL_MS,
 } from "../lib/llm/router.js";
 import { BOTS, localReply, pickSponsor } from "../lib/llm/bots.js";
 // The prompts are the worker's half, so they are imported from where they live.
@@ -58,15 +65,18 @@ test("the local 9Router daemon is tier zero and only exists when it is given", (
   assert.equal(pool[0].model, "kr/claude-sonnet-4.5");
 });
 
-test("every configured provider contributes its free models, and the keyless lane is last", () => {
+test("every configured provider contributes its lanes, and the keyless lane is last", () => {
   const pool = buildPool(OPEN_LANES);
   const ids = pool.map((lane) => lane.id);
-  // OpenRouter's table carries only what the live catalogue named — nine
-  // lanes as of the last verification pass.
-  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 9);
+  // OpenRouter's table carries only what the live catalogue named — eleven
+  // free lanes and six paid ones as of the last verification pass, and the
+  // paid tier is the set the balance gate holds back.
+  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 17);
+  assert.equal(pool.filter((lane) => lane.paid).length, 6);
   assert.equal(ids.filter((id) => id.startsWith("groq:")).length, 2);
   assert.equal(ids[ids.length - 1], "pollinations");
   assert.equal(pool.every((lane) => lane.endpoint.startsWith("https://")), true);
+  assert.equal(pool.filter((lane) => lane.paid).every((lane) => lane.keyed), true, "a paid lane is a keyed lane");
 });
 
 test("the pool rotates within a tier and keeps tier order", () => {
@@ -533,4 +543,148 @@ test("a lane's failure record decays when it answers", () => {
   assert.deepEqual([circuit.stats.get("groq:x").ok, circuit.stats.get("groq:x").fail], [1, 2]);
   markSuccess(circuit, "groq:x");
   assert.equal(circuit.stats.get("groq:x").fail, 1, "one good answer halves the record, it does not erase it");
+});
+
+/* ---- The balance gate -----------------------------------------------------
+   The paid tier is the only part of the pool that can spend a card, so the
+   one question before it is asked is what the key still has. Every failure
+   reads as locked: no spend is the default, never the opt-in. */
+
+const okCredit = () =>
+  new Response(JSON.stringify({ data: { limit_remaining: 10 } }), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+
+test("the credit gate unlocks only a capped key with credit above the reserve", async () => {
+  assert.equal(DEFAULT_MIN_RESERVE_USD, 0.25);
+  assert.equal(CREDIT_TTL_MS, 60_000);
+  assert.equal(PAID_LANES_ENV, "AVANTE_PAID_LANES_ENABLED");
+  assert.equal(MIN_RESERVE_ENV, "AVANTE_MIN_CREDIT_RESERVE_USD");
+
+  const on = { OPENROUTER_API_KEY: "credit-key-a", AVANTE_PAID_LANES_ENABLED: "true" };
+  const open = await creditGate(on, { fetchImpl: okCredit, now: 1_000 });
+  assert.equal(open.unlocked, true);
+  assert.equal(open.limitRemaining, 10);
+
+  // The switch off is a lock, whatever the credit says.
+  const off = await creditGate({ OPENROUTER_API_KEY: "credit-key-b" }, { fetchImpl: okCredit });
+  assert.equal(off.unlocked, false);
+  assert.match(off.reason, /AVANTE_PAID_LANES_ENABLED/);
+
+  // No key is a lock — and never a fetch.
+  let calls = 0;
+  const none = await creditGate({}, { fetchImpl: async () => { calls += 1; return okCredit(); } });
+  assert.equal(none.unlocked, false);
+  assert.equal(calls, 0);
+
+  // At or below the reserve is a lock.
+  const thin = await creditGate(
+    { OPENROUTER_API_KEY: "credit-key-c", AVANTE_PAID_LANES_ENABLED: "true" },
+    { fetchImpl: async () => new Response(JSON.stringify({ data: { limit_remaining: 0.1 } })) }
+  );
+  assert.equal(thin.unlocked, false, "$0.10 does not clear the $0.25 reserve");
+
+  // A custom reserve is honoured over the default.
+  const raised = await creditGate(
+    { OPENROUTER_API_KEY: "credit-key-h", AVANTE_PAID_LANES_ENABLED: "1", AVANTE_MIN_CREDIT_RESERVE_USD: "10" },
+    { fetchImpl: okCredit }
+  );
+  assert.equal(raised.unlocked, false, "at the reserve is not above it");
+  assert.equal(minReserveUsd({ AVANTE_MIN_CREDIT_RESERVE_USD: "1.5" }), 1.5);
+  assert.equal(minReserveUsd({ AVANTE_MIN_CREDIT_RESERVE_USD: "potato" }), DEFAULT_MIN_RESERVE_USD, "a bad reserve reads as the default");
+  assert.equal(paidLanesEnabled({ AVANTE_PAID_LANES_ENABLED: "TRUE" }), true);
+  assert.equal(paidLanesEnabled({ AVANTE_PAID_LANES_ENABLED: "yes" }), false, "an enthusiasm is not a boolean");
+
+  // A null cap, an HTTP error and a thrown fetch all read as locked.
+  const uncapped = await creditGate(
+    { OPENROUTER_API_KEY: "credit-key-d", AVANTE_PAID_LANES_ENABLED: "true" },
+    { fetchImpl: async () => new Response(JSON.stringify({ data: { limit_remaining: null } })) }
+  );
+  assert.equal(uncapped.unlocked, false, "an uncapped key is a refusal, not a blank cheque");
+  const broken = await creditGate(
+    { OPENROUTER_API_KEY: "credit-key-e", AVANTE_PAID_LANES_ENABLED: "true" },
+    { fetchImpl: async () => new Response("nope", { status: 503 }) }
+  );
+  assert.equal(broken.unlocked, false);
+  const thrown = await creditGate(
+    { OPENROUTER_API_KEY: "credit-key-f", AVANTE_PAID_LANES_ENABLED: "true" },
+    { fetchImpl: async () => { throw new Error("offline"); } }
+  );
+  assert.equal(thrown.unlocked, false);
+});
+
+test("the credit answer is cached for the TTL, per key and reserve", async () => {
+  let checks = 0;
+  const counting = async () => { checks += 1; return okCredit(); };
+  const memoKey = { OPENROUTER_API_KEY: "credit-key-g", AVANTE_PAID_LANES_ENABLED: "true" };
+  await creditGate(memoKey, { fetchImpl: counting, now: 5_000 });
+  await creditGate(memoKey, { fetchImpl: counting, now: 30_000 });
+  assert.equal(checks, 1, "one check per key per minute, not one per request");
+  await creditGate(memoKey, { fetchImpl: counting, now: 65_001 });
+  assert.equal(checks, 2, "and re-asked once the minute is up");
+});
+
+test("the gate orders the paid tier ahead of the free one, and drops it when locked", () => {
+  const pool = buildPool({ OPENROUTER_API_KEY: "k" });
+  const open = orderPool(pool, 0, null, true).filter((lane) => lane.id.startsWith("openrouter:"));
+  const locked = orderPool(pool, 0, null, false).filter((lane) => lane.id.startsWith("openrouter:"));
+  assert.equal(open.length, 17);
+  assert.equal(open[0].paid, true, "unlocked, the best-value paid lane is asked first");
+  assert.ok(open.some((lane) => !lane.paid), "the free tier is still in the pool");
+  assert.ok(locked.every((lane) => !lane.paid), "locked, no paid lane may spend");
+  assert.equal(locked.length, 11);
+  // A pool with no paid lanes orders exactly as it did before the gate.
+  const groq = buildPool({ GROQ_API_KEY: "k" });
+  assert.deepEqual(orderPool(groq, 0, null, true).map((lane) => lane.id), orderPool(groq, 0).map((lane) => lane.id));
+});
+
+test("a 402 from a paid lane drops the tier for the rest of the request", async () => {
+  const circuit = createCircuit();
+  const paidIds = new Set(buildPool({ OPENROUTER_API_KEY: "k" }).filter((lane) => lane.paid).map((lane) => lane.id));
+  const calls = [];
+  const out = await runChat({
+    env: { OPENROUTER_API_KEY: "k" },
+    circuit,
+    paid: true,
+    messages: [{ role: "user", content: "hello" }],
+    fetchImpl: async (url, init) => {
+      const model = JSON.parse(init.body).model;
+      calls.push(model);
+      if (paidIds.has(`openrouter:${model}`)) return new Response("no credit", { status: 402 });
+      return reply("from the free tier");
+    },
+  });
+
+  assert.equal(out.reply, "from the free tier");
+  assert.equal(out.attempts[0].status, 402);
+  assert.equal(calls.filter((model) => paidIds.has(`openrouter:${model}`)).length, 1, "the paid tier is asked once and abandoned");
+  assert.ok(out.attempts.some((attempt) => attempt.status === "gated"), "the rest of the paid tier is gated, not asked");
+  assert.equal(out.hops, 2, "one spent hop on the 402, one on the answer");
+});
+
+test("runChat asks the gate once per request, and a locked pool spends nothing paid", async () => {
+  const circuit = createCircuit();
+  const seen = [];
+  const out = await runChat({
+    env: { OPENROUTER_API_KEY: "k", AVANTE_PAID_LANES_ENABLED: "true" },
+    circuit,
+    messages: [{ role: "user", content: "hi" }],
+    fetchImpl: async (url, init) => {
+      if (String(url).endsWith("/key")) {
+        seen.push("credit");
+        return new Response(JSON.stringify({ data: { limit_remaining: 0.05 } }), { status: 200 });
+      }
+      const model = JSON.parse(init?.body || "{}").model;
+      seen.push(model);
+      return reply(`answered by ${model}`);
+    },
+  });
+
+  assert.equal(seen.filter((entry) => entry === "credit").length, 1, "the gate is asked once, before the pool");
+  assert.ok(out.route.id.startsWith("openrouter:") && !out.route.id.includes("glm-5.3"), "the answer came from the free tier");
+  const asked = new Set(buildPool({ OPENROUTER_API_KEY: "k" }).filter((lane) => lane.paid).map((lane) => lane.id));
+  assert.equal(out.attempts.filter((attempt) => asked.has(attempt.lane)).length, 0, "a locked gate never asks a paid lane");
+  assert.equal(out.attempts.filter((attempt) => attempt.status === 402 || attempt.status === 403).length, 0, "and never spends a hop discovering that");
+  assert.ok(out.hops >= 1);
 });

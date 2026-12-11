@@ -45,6 +45,8 @@ import {
   TELEGRAM_LIMIT,
   TELEGRAM_COALESCE_MS,
   TELEGRAM_COMMANDS,
+  TELEGRAM_COMMAND_ALIASES,
+  resolveTelegramCommand,
   parseTelegramCommand,
   telegramSessionKey,
   coalesceTexts,
@@ -52,6 +54,10 @@ import {
   sameSecret,
   allowlistFromEnv,
   chatAllowed,
+  SKILL_ROUTES,
+  resolveSkillRoute,
+  SYNC_REPOS,
+  syncLedger,
   ABSORB_STAGES,
   ABSORB_TARGETS,
   PERMISSIVE_LICENSES,
@@ -247,13 +253,16 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "RAIL_GROUPS",
       "SAFETY",
       "SESSION_VIEWS",
+      "SKILL_ROUTES",
       "SLASH_COMMANDS",
       "SPONSORS",
       "SPONSOR_DISCLOSURE",
+      "SYNC_REPOS",
       "TASK_TIERS",
       "TELEGRAM_ALLOWLIST_ENV",
       "TELEGRAM_COALESCE_MS",
       "TELEGRAM_COMMANDS",
+      "TELEGRAM_COMMAND_ALIASES",
       "TELEGRAM_LIMIT",
       "TRACE_VERBS",
       "absorbPlan",
@@ -289,9 +298,12 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "railGroups",
       "relativeAge",
       "renderPlan",
+      "resolveSkillRoute",
+      "resolveTelegramCommand",
       "sameSecret",
       "sponsorFor",
       "startJob",
+      "syncLedger",
       "telegramSessionKey",
       "telegramStatus",
       "traceStep",
@@ -311,7 +323,7 @@ test("the copy carries every export upstream's agent half has, and only those", 
 /* ---------- the Telegram bridge and the absorption gate (vendored) ---------- */
 
 test("the bot's commands are the registry, and the webhook's guards fail closed", () => {
-  assert.deepEqual(TELEGRAM_COMMANDS.map((entry) => entry.id), ["start", "buffy", "model", "status", "improve", "absorb", "clear", "reset"]);
+  assert.deepEqual(TELEGRAM_COMMANDS.map((entry) => entry.id), ["start", "buffy", "model", "status", "improve", "absorb", "sync", "skills", "clear", "reset"]);
   const buffy = parseTelegramCommand("/buffy re-record the bench");
   assert.equal(buffy.command, "buffy");
   assert.equal(buffy.arg, "re-record the bench");
@@ -324,6 +336,26 @@ test("the bot's commands are the registry, and the webhook's guards fail closed"
   assert.deepEqual(allowlistFromEnv(" 1, 2,,3 "), ["1", "2", "3"]);
   assert.equal(chatAllowed([], "1"), false, "an unset allowlist allows nobody");
   assert.equal(chatAllowed(["1"], ""), false);
+  // `/ava` is the manager's own name and it resolves to `/buffy`, exactly as
+  // the upstream copy's alias table says.
+  assert.deepEqual(TELEGRAM_COMMAND_ALIASES, { ava: "buffy" });
+  assert.equal(resolveTelegramCommand("AVA"), "buffy");
+  const ava = parseTelegramCommand("/ava ship the fix");
+  assert.equal(ava.command, "buffy");
+  assert.equal(ava.known, true);
+  assert.equal(ava.arg, "ship the fix");
+});
+
+test("the vendored skill router and sync matrix match upstream's answers", () => {
+  assert.ok(SKILL_ROUTES.length >= 4);
+  assert.equal(resolveSkillRoute("the garage glb is missing").id, "3d");
+  assert.equal(resolveSkillRoute("absorb anomalyco/rune").id, "absorb");
+  assert.equal(resolveSkillRoute("delete the temp file"), null, "a plain prompt is plain");
+  assert.equal(resolveSkillRoute(""), null);
+  assert.equal(SYNC_REPOS[0].repo, "shycodelix/avante", "upstream is first in the matrix");
+  assert.match(syncLedger(), /push order: avante first/);
+  assert.match(syncLedger(), /never a force/);
+  for (const row of SYNC_REPOS) assert.ok(syncLedger().includes(row.repo));
 });
 
 test("a reply chunks on the boundaries a reader would break on, and loses nothing", () => {
