@@ -14,7 +14,7 @@ test("tooltips: a tip above its button, centred", () => {
   const tip = { width: 160, height: 30 };
   const at = placeTip(anchor, tip, { width: 1000, height: 700 });
   assert.equal(at.x, 360);
-  assert.equal(at.y, 262);
+  assert.equal(at.y, 258);
   assert.equal(at.placement, "above");
 });
 

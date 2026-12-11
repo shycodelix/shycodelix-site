@@ -41,7 +41,9 @@ export function placeTip(anchor, size, viewport, safe = {}) {
   const right = safe.right || 0;
   const bottom = safe.bottom || 0;
   const left = safe.left || 0;
-  const gap = 8;
+  // 12 px, not 8: the touch chips are round and close together, and a tip that
+  // touches one reads as part of it.
+  const gap = 12;
   const minX = left + gap;
   const maxX = Math.max(minX, viewport.width - right - gap - size.width);
   const centred = anchor.x + anchor.width / 2 - size.width / 2;
