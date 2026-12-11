@@ -1,0 +1,343 @@
+/**
+ * The Telegram transport's tests.
+ *
+ * `app/api/telegram/webhook/route.server.js` is the one file that stands
+ * between Telegram and the lanes, and it was the only part of the bridge with
+ * no test: the pure half (`packages/avante-engine/src/agent.js`) is covered by
+ * `test-agent.mjs`, but the transport's own rules were checked by hand.
+ *
+ * What is held here, in the order the handler runs them: the token is
+ * configured, the secret matches, the chat is on the allowlist, a repeated
+ * `update_id` answers nothing, a real prompt is answered by the lane that
+ * answered it (and `/model` reports that lane's real model id), two updates
+ * inside the coalesce window become one prompt, and a run where every lane
+ * fails says so instead of dressing the built-in bio up as a model answer.
+ *
+ * The network is a fake: `api.telegram.org`, `/api/chat` and `/api/shell` are
+ * answered here, so no key and no live bot are needed.
+ *
+ * Usage:  node --test scripts/test-telegram-webhook.mjs
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
+
+const ORIGIN = "https://site.test";
+const SECRET = "s3cret-webhook-value";
+const BOT = "123:test-token";
+// The owner first, then the chats this file uses. 999999 is deliberately not
+// on it: that is the chat the refusal test asks from.
+const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939393,949494,959595,969696,979797,989898";
+
+let sends = [];
+let chatRequests = [];
+let shellRequests = [];
+let statusRequests = 0;
+let nextChat = () => new Response("{}", { status: 500 });
+let nextShell = () => new Response("{}", { status: 500 });
+
+// The engine's `status.json`, as `scripts/bot-status.mjs` writes it.
+const STATUS = {
+  schema: 1,
+  version: "0.1.0",
+  engine: { head: "c2564eb", subject: "the master merge" },
+  run: { last: "Pass 20 — the master merge, the lane's answer shape" },
+  queue: ["- [ ] site: apply the patches"],
+  orders: [{ id: "o1", title: "teach the bot the run's facts", state: "open" }],
+  sync: { line: "| 2026-12-10 | 96f50bb | site | 96f50bb | ok | Vercel: live |" },
+  memory: ["the site deploys on Vercel"],
+  tasks: [{ id: "t1", title: "worker coding step", state: "open", next: "land a patch" }],
+  jobs: [{ id: "1", cron: "0 8 * * *", prompt: "check the repos", paused: false, lastRun: "" }],
+  generated: "2026-12-10T16:34:09.590Z",
+};
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+function installFetch() {
+  sends = [];
+  chatRequests = [];
+  shellRequests = [];
+  statusRequests = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.startsWith("https://raw.githubusercontent.com/")) {
+      statusRequests += 1;
+      return json(STATUS);
+    }
+    if (href.startsWith("https://api.telegram.org/")) {
+      const method = href.split("/").pop();
+      sends.push({ method, body: init.body ? JSON.parse(init.body) : {} });
+      return json({ ok: true, result: {} });
+    }
+    if (href === `${ORIGIN}/api/chat`) {
+      chatRequests.push(JSON.parse(init.body));
+      return nextChat();
+    }
+    if (href === `${ORIGIN}/api/shell`) {
+      shellRequests.push(JSON.parse(init.body));
+      return nextShell();
+    }
+    throw new Error(`the test made an unexpected request: ${href}`);
+  };
+}
+
+function setEnv(values) {
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}
+
+// The handler reads the environment per request, so each test sets the host it
+// means to describe. `TELEGRAM_ALLOWED_CHAT_IDS` carries the owner only.
+setEnv({
+  TELEGRAM_BOT_TOKEN: BOT,
+  TELEGRAM_WEBHOOK_SECRET: SECRET,
+  TELEGRAM_ALLOWED_CHAT_IDS: ALLOWED,
+  GH_DISPATCH_TOKEN: undefined,
+});
+
+let updateId = 5000;
+
+function post(text, chatId = 424242, { secret = SECRET, id = null } = {}) {
+  return new Request(`${ORIGIN}/api/telegram/webhook`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "X-Telegram-Bot-Api-Secret-Token": secret },
+    body: JSON.stringify({
+      update_id: id ?? (updateId += 1),
+      message: { chat: { id: chatId }, from: { username: "andy", id: chatId }, text },
+    }),
+  });
+}
+
+/** A real hop: one lane answered, and the provider named the model it resolved. */
+function laneAnswer(reply = "the engine is up", model = "recursive/flint-v1.1:free") {
+  return () =>
+    json({
+      reply,
+      hops: 1,
+      mode: "auto-rotate",
+      route: { id: "openrouter", label: "OpenRouter", model, tier: 1 },
+    });
+}
+
+function sentText() {
+  return sends.filter((entry) => entry.method === "sendMessage").map((entry) => entry.body.text);
+}
+
+test("a GET names the deployment without naming a secret", async () => {
+  installFetch();
+  const res = await GET();
+  const body = await res.json();
+  assert.equal(body.webhook, true);
+  assert.ok(body.limit > 0);
+  assert.equal(JSON.stringify(body).includes(BOT), false, "the token is not in the answer");
+});
+
+test("no bot token is a 503, not a silent drop", async () => {
+  installFetch();
+  setEnv({ TELEGRAM_BOT_TOKEN: undefined });
+  const res = await POST(post("hello"));
+  assert.equal(res.status, 503);
+  assert.equal(sends.length, 0);
+  setEnv({ TELEGRAM_BOT_TOKEN: BOT });
+});
+
+test("a wrong secret is a 403 and nothing is sent", async () => {
+  installFetch();
+  const res = await POST(post("hello", 424242, { secret: "not-the-secret" }));
+  assert.equal(res.status, 403);
+  assert.equal(sends.length, 0, "a refused request does not type or answer");
+});
+
+test("a missing secret header is refused the same way", async () => {
+  installFetch();
+  const res = await POST(post("hello", 424242, { secret: "" }));
+  assert.equal(res.status, 403);
+  assert.equal(sends.length, 0);
+});
+
+test("a chat that is not on the allowlist gets no answer", async () => {
+  installFetch();
+  const res = await POST(post("let me in", 999999));
+  assert.equal(res.status, 204);
+  assert.equal(sends.length, 0, "an unlisted chat is not even typed at");
+});
+
+test("an unset allowlist allows nobody", async () => {
+  installFetch();
+  setEnv({ TELEGRAM_ALLOWED_CHAT_IDS: undefined });
+  const res = await POST(post("let me in", 424242));
+  assert.equal(res.status, 204);
+  assert.equal(sends.length, 0);
+  setEnv({ TELEGRAM_ALLOWED_CHAT_IDS: ALLOWED });
+});
+
+test("a repeated update_id is answered once", async () => {
+  installFetch();
+  nextChat = laneAnswer();
+  const id = 7001;
+  assert.equal((await POST(post("/start", 424242, { id }))).status, 204);
+  const before = sentText().length;
+  assert.equal(before, 1);
+  assert.equal((await POST(post("/start", 424242, { id }))).status, 204);
+  assert.equal(sentText().length, before, "Telegram's retry does not send a second line");
+});
+
+test("a real prompt is answered by the lane that answered it", async () => {
+  installFetch();
+  nextChat = laneAnswer("the engine is up", "recursive/flint-v1.1:free");
+  const res = await POST(post("is the engine up?", 424242));
+  assert.equal(res.status, 204);
+  assert.equal(chatRequests.length, 1, "the prompt went to the multi-lane router");
+  assert.equal(chatRequests[0].messages[1].content, "is the engine up?", "the question is the user message");
+  assert.match(chatRequests[0].messages[0].content, /Avante Engine's assistant/, "the facts ride as a system message");
+  const [text] = sentText();
+  assert.match(text, /the engine is up/);
+  assert.match(text, /lane: OpenRouter \(recursive\/flint-v1\.1:free\)/);
+  assert.equal(sends.some((entry) => entry.method === "sendChatAction" && entry.body.action === "typing"), true);
+});
+
+test("after an answer, /model reports the provider's real model id", async () => {
+  installFetch();
+  nextChat = laneAnswer("answered", "nvidia/nemotron-3-ultra-550b-a55b:free");
+  await POST(post("read the manifest", 515151));
+  sends = [];
+  await POST(post("/model", 515151));
+  const [text] = sentText();
+  assert.match(text, /nvidia\/nemotron-3-ultra-550b-a55b:free/);
+  assert.match(text, /OpenRouter/, "the lane is named beside the model");
+});
+
+test("two updates inside the coalesce window become one prompt and one answer", async () => {
+  installFetch();
+  nextChat = laneAnswer("one answer for one paste");
+  const [first, second] = await Promise.all([
+    POST(post("first half of the paste", 616161)),
+    POST(post("second half of the paste", 616161)),
+  ]);
+  assert.equal(first.status, 204);
+  assert.equal(second.status, 204);
+  assert.equal(chatRequests.length, 1, "the window produced one question");
+  assert.equal(chatRequests[0].messages[1].content, "first half of the paste\nsecond half of the paste");
+  assert.equal(sentText().length, 1, "and one answer");
+});
+
+test("when every lane fails the reply is a diagnostic, never the bio", async () => {
+  installFetch();
+  nextChat = () => json({ reply: "a stock persona line", mode: "local", hops: 0, route: { id: "local", label: "Built-in responder", model: "none", tier: 2 } });
+  nextShell = () => json({ reply: "" }, 429);
+  await POST(post("explain the pin guard", 717171));
+  const [text] = sentText();
+  assert.match(text, /No model lane answered/);
+  assert.match(text, /rate-limited/, "the reason is named");
+  assert.match(text, /Your prompt was kept/, "the prompt is not lost");
+  assert.equal(text.includes("a stock persona line"), false, "the persona fallback is never presented as an answer");
+});
+
+test("a prompt the router refuses falls to the shell lane, and still names no fake", async () => {
+  installFetch();
+  nextChat = () => json({ error: "busy" }, 429);
+  nextShell = () => json({ reply: "answered by the shell lane" });
+  await POST(post("explain the lane order", 818181));
+  const [text] = sentText();
+  assert.match(text, /answered by the shell lane/);
+  assert.equal(shellRequests.length, 1, "the second lane was asked");
+  assert.equal(text.includes("No model lane answered"), false);
+});
+
+test("a question about the work is answered from the status file, not a lane", async () => {
+  installFetch();
+  nextChat = () => json({ reply: "a lane that should not be asked", hops: 1, route: { id: "openrouter", label: "OpenRouter", model: "x", tier: 1 } });
+  await POST(post("are you doing the updates", 919191));
+  const [text] = sentText();
+  assert.equal(chatRequests.length, 0, "no model was asked about the work");
+  assert.match(text, /Engine master: c2564eb/);
+  assert.match(text, /Last recorded run: Pass 20/);
+  assert.match(text, /Open work orders: 1/);
+  assert.equal(/email/i.test(text), false, "the 00:15 answer cannot come back");
+  assert.equal(text.includes("a lane that should not be asked"), false);
+  assert.equal(text.includes("Facts only"), true, "the answer says it holds facts, not a model's guess");
+});
+
+test("is this being worked on now gets the same facts path", async () => {
+  installFetch();
+  await POST(post("is this being worked on now", 929292));
+  const [text] = sentText();
+  assert.match(text, /Avante Engine status/);
+  assert.match(text, /Last sync: \| 2026-12-10/);
+  assert.equal(chatRequests.length, 0);
+});
+
+test("/status carries the facts beside the session counters", async () => {
+  installFetch();
+  await POST(post("/status", 939393));
+  const [text] = sentText();
+  assert.match(text, /Last recorded run: Pass 20/);
+  assert.match(text, /Queue, as last written/);
+});
+
+test("a model answer opens with an ack, holds one bit and ends with the lane", async () => {
+  installFetch();
+  nextChat = laneAnswer("the bench row is in", "recursive/flint-v1.1:free");
+  await POST(post("add the bench row please", 949494));
+  const [text] = sentText();
+  const lines = text.split("\n");
+  assert.equal(lines[0], "on it", "the first line is the ack");
+  assert.equal(lines[lines.length - 1], "lane: OpenRouter (recursive/flint-v1.1:free)", "the lane is the last line");
+  const bits = ["we are so back", "we are so not back", "this is fine", "it's giving 'on it'.", "no thoughts, head empty. what do you need?"];
+  const found = bits.filter((bit) => text.includes(bit));
+  assert.ok(found.length <= 1, `one bit per reply, found ${found.join(" | ")}`);
+});
+
+test("a total failure gets one short bit and then the plain facts", async () => {
+  installFetch();
+  nextChat = () => json({ error: "busy" }, 429);
+  nextShell = () => json({ reply: "" }, 503);
+  await POST(post("summarise the queue", 959595));
+  const [text] = sentText();
+  assert.match(text, /No model lane answered/);
+  assert.match(text, /Your prompt was kept/);
+  assert.ok(/we are so not back|this is fine/.test(text), "the red bit is there");
+  assert.equal(/email/i.test(text), false, "a failure never sends him to email");
+});
+
+test("/jobs lists the schedule from the status file", async () => {
+  installFetch();
+  await POST(post("/jobs", 969696));
+  const [text] = sentText();
+  assert.match(text, /1 0 8 \* \* \* — check the repos/);
+});
+
+test("/jobs pause asks the worker, and says it did when the dispatch is refused", async () => {
+  installFetch();
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+  await POST(post("/jobs pause 1", 979797));
+  const [text] = sentText();
+  assert.match(text, /i could not reach the worker/);
+  assert.match(text, /GH_DISPATCH_TOKEN/);
+
+  installFetch();
+  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
+  globalThis.fetch = (() => {
+    const inner = globalThis.fetch;
+    return async (url, init = {}) => {
+      const href = typeof url === "string" ? url : url?.href || String(url);
+      if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
+        sends.push({ method: "dispatch", body: JSON.parse(init.body) });
+        return new Response(null, { status: 204 });
+      }
+      return inner(url, init);
+    };
+  })();
+  await POST(post("/jobs pause 1", 989898));
+  const [text2] = sentText();
+  assert.match(text2, /the worker is applying that now/);
+  const dispatch = sends.find((entry) => entry.method === "dispatch");
+  assert.equal(dispatch.body.event_type, "jobs");
+  assert.equal(dispatch.body.client_payload.command, "/jobs pause 1");
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+});

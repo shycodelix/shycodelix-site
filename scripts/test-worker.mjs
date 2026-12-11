@@ -10,6 +10,7 @@
  *
  * Usage:  npm test
  */
+import { banned } from "../lib/llm/policy.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import handler, { assetPathFor, cachedAnswer, clearAnswerCache, limit, offlineAnswer, rememberAnswer, resetThrottle } from "../sites-static/serve.js";
@@ -45,8 +46,8 @@ const env = {
   },
 };
 
-const call = (path, init = {}) =>
-  handler.fetch(new Request(`https://shy-jble.freemilk.app${path}`, init), env);
+const call = (path, init = {}, envOverride = env) =>
+  handler.fetch(new Request(`https://shy-jble.freemilk.app${path}`, init), envOverride);
 
 test("a URL becomes the file the export wrote", () => {
   assert.equal(assetPathFor("/"), "/index.html");
@@ -118,7 +119,12 @@ test("a page the export does not have is a 404", async () => {
 });
 
 test("the facts answer covers availability and skills", () => {
-  assert.match(offlineAnswer("are you available for hire?"), /@/);
+  // It asserted the address, and Andy banned the bot from giving one, so the
+  // claim it makes now is the one that is still true: an answer, and no banned
+  // line in it.
+  const availability = offlineAnswer("are you available for hire?");
+  assert.match(availability, /work/i);
+  assert.equal(banned(availability), null);
   assert.match(offlineAnswer("what are your skills"), /video editing/i);
   assert.match(offlineAnswer("where are you based?"), /Cebu/i);
 });
@@ -168,11 +174,14 @@ test("upstream answers are shape-checked and returned with source timestamps", a
     });
   };
   try {
+    // There is no keyless lane to answer any more, so this test carries the key
+    // its own keyed lane needs. The shape check is what is under test here.
+    const keyed = { ...env, OPENAI_API_KEY: "test-key" };
     const res = await call("/api/shell", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.41" },
       body: JSON.stringify({ question: "a fresh question" }),
-    });
+    }, keyed);
     const answer = await res.json();
     assert.equal(res.status, 200);
     assert.equal(answer.reply, "model reply");
@@ -183,7 +192,7 @@ test("upstream answers are shape-checked and returned with source timestamps", a
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.42" },
       body: JSON.stringify({ question: "  A   fresh QUESTION " }),
-    });
+    }, keyed);
     const cachedAnswerBody = await cached.json();
     assert.equal(cachedAnswerBody.source, "cache");
     assert.equal(cachedAnswerBody.cachedAt, answer.cachedAt);
@@ -239,7 +248,9 @@ test("health answers for the model pool as well as the files", async () => {
   const res = await call("/api/health");
   const body = await res.json();
   assert.ok(body.llm, "the health check carries the pool's own state");
-  assert.ok(body.llm.lanes >= 1, "the keyless lane always exists");
+  // No key in this environment and no keyless lane any more: the pool is empty,
+  // and the health check says so rather than inventing a provider.
+  assert.equal(body.llm.lanes, 0, "no key, no lane");
   assert.ok(Array.isArray(body.llm.cooling) && Array.isArray(body.llm.hops));
 });
 
@@ -332,7 +343,15 @@ test("a throttled chat still answers with the chip row's fields", async () => {
   assert.equal(last.status, 429);
   const body = await last.json();
   assert.ok(body.error);
-  assert.ok(body.sponsor?.label, "the chip row still has a sponsor to show");
+  // No network, no chip: the row is empty until AVANTE_ADS_LIVE is true.
+  assert.equal(body.sponsor, null, "a chip with no network behind it");
+  const live = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.98" },
+    body: JSON.stringify({ bot: "freemilk", prompt: "hi", pinned: "no-such-lane" }),
+  }), { ...env, AVANTE_ADS_LIVE: "true" });
+  const liveBody = await live.json();
+  assert.ok(liveBody.sponsor?.label, "a wired network shows a chip");
   assert.ok(body.checkedAt, "and a timestamp for the badge");
 });
 
@@ -349,24 +368,27 @@ test("the hop trace survives an isolate that was recycled", async () => {
   try {
     // A second import is a second module instance: a new isolate with the same
     // cache, which is the only way to test what a recycle actually keeps.
+    // No keyless lane any more, so this test gives the pool one keyed lane. The
+    // hop it records is the point: a recycled isolate must still report it.
+    const keyedEnv = { ...env, OPENAI_API_KEY: "test-key", OPENAI_LANE_VERIFIED: "1" };
     const first = await import("../sites-static/serve.js?isolate=1");
     const waits = [];
     await first.default.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.90" },
-      body: JSON.stringify({ bot: "freemilk", prompt: "hello", pinned: "pollinations" }),
-    }), env, { waitUntil: (promise) => waits.push(promise) });
+      body: JSON.stringify({ bot: "freemilk", prompt: "hello", pinned: "openai:gpt-4o-mini" }),
+    }), keyedEnv, { waitUntil: (promise) => waits.push(promise) });
     await Promise.all(waits);
     assert.ok(store.size >= 2, "the circuit and the trace are both written");
 
     const second = await import("../sites-static/serve.js?isolate=2");
     const res = await second.default.fetch(
       new Request("https://shy-jble.freemilk.app/api/llm/health"),
-      env
+      keyedEnv
     );
     const body = await res.json();
     assert.ok(body.recent.length >= 1, "a recycled isolate still reports what happened");
-    assert.equal(body.recent[0].lane, "pollinations");
+    assert.equal(body.recent[0].lane, "openai:gpt-4o-mini");
     assert.equal(body.recent[0].status, 503);
   } finally {
     globalThis.caches = originalCaches;
@@ -381,7 +403,7 @@ test("a degraded deployment still reports the model pool", async () => {
   const body = await res.json();
   assert.equal(body.status, "degraded");
   assert.equal(body.snapshot, "missing");
-  assert.ok(body.llm && body.llm.lanes >= 1, "a broken mirror still says whether a lane could answer");
+  assert.ok(body.llm && body.llm.lanes === 0, "a broken mirror still says whether a lane could answer");
 });
 
 

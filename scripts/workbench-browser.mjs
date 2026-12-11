@@ -45,7 +45,8 @@ function deskStateSummary() {
       dock: document.querySelectorAll(".desk-dock-item").length,
       room: document.querySelector(".rw")
         ? {
-            phonePressed: phoneButton()?.getAttribute("aria-pressed") ?? null,
+            phonePressed: phoneButton()?.getAttribute("aria-pressed") === "true",
+            phoneOpen: typeof state?.phone === "boolean" ? state.phone : null,
             phoneOverlays: document.querySelectorAll(".ow-phone").length,
             paused: typeof state?.paused === "boolean" ? state.paused : null,
             driving: typeof state?.car?.active === "boolean" ? state.car.active : null,

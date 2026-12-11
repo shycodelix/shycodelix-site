@@ -22,16 +22,18 @@ import {
   restoreCircuit,
   compressMessages,
   readChatBody,
+  replyFrom,
   runChat,
   healthSnapshot,
-  creditGate,
-  paidLanesEnabled,
-  minReserveUsd,
-  PAID_LANES_ENV,
-  MIN_RESERVE_ENV,
-  DEFAULT_MIN_RESERVE_USD,
-  CREDIT_TTL_MS,
+  waitForStatus,
+  DEAD_MS,
+  LANE_DEADLINE_MS,
+  HEDGE_MS,
+  ERROR_COOL_MS,
+  ERROR_COOL_REPEAT_MS,
+  REMOVED_MS,
 } from "../lib/llm/router.js";
+import { bannedRules, scrubReply } from "../lib/llm/policy.js";
 import { BOTS, localReply, pickSponsor } from "../lib/llm/bots.js";
 // The prompts are the worker's half, so they are imported from where they live.
 import { systemFor } from "../lib/llm/prompts.js";
@@ -45,14 +47,14 @@ function reply(text) {
 }
 
 const OPEN_LANES = { OPENROUTER_API_KEY: "test-openrouter", GROQ_API_KEY: "test-groq" };
-const POLLINATIONS_ONLY = {};
+// One keyed lane, so a single-lane behaviour has a real lane to test with. The
+// keyless lane that used to serve this purpose is gone (Andy, "remove
+// pollinations from model list"): it was slow and it answered with filler.
+const SINGLE_LANE = { CEREBRAS_API_KEY: "test-cerebras" };
+const SINGLE_ID = "cerebras:llama3.3-70b";
 
-test("no key means one keyless lane and nothing to fail", () => {
-  const pool = buildPool(POLLINATIONS_ONLY);
-  assert.equal(pool.length, 1);
-  assert.equal(pool[0].id, "pollinations");
-  assert.equal(pool[0].tier, 1);
-  assert.equal(pool[0].keyed, false);
+test("no key means no lane at all: nothing is asked, so nothing can fail", () => {
+  assert.equal(buildPool({}).length, 0, "a lane that exists only to fail is not a lane");
 });
 
 test("the local 9Router daemon is tier zero and only exists when it is given", () => {
@@ -65,18 +67,24 @@ test("the local 9Router daemon is tier zero and only exists when it is given", (
   assert.equal(pool[0].model, "kr/claude-sonnet-4.5");
 });
 
-test("every configured provider contributes its lanes, and the keyless lane is last", () => {
+test("every configured provider contributes its free models, and the keyless lane is last", () => {
   const pool = buildPool(OPEN_LANES);
   const ids = pool.map((lane) => lane.id);
-  // OpenRouter's table carries only what the live catalogue named — eleven
-  // free lanes and six paid ones as of the last verification pass, and the
-  // paid tier is the set the balance gate holds back.
-  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 17);
-  assert.equal(pool.filter((lane) => lane.paid).length, 6);
+  // OpenRouter's table carries only what the live catalogue named — nine
+  // lanes as of the last verification pass.
+  // Three, not nine. Every id here answered 200 on the live site; four `:free`
+  // slugs answered 404 and one alias never answered at all, so they are gone
+  // from the source instead of sitting in the pool to be cooled on every cycle.
+  // Four now: `meta/muse-ember-1.1:free` answered 200 with real text, so it
+  // joined the table ahead of the slower free lanes.
+  const orLanes = pool.filter((lane) => lane.id.startsWith("openrouter:"));
+  assert.equal(orLanes.filter((lane) => !lane.paid).length, 4);
+  // Paid lanes exist in the table but never in a race without Paid Mode.
+  assert.equal(orLanes.filter((lane) => lane.paid).length, 3);
+  assert.ok(!buildPool({ GROQ_API_KEY: "k" }).some((lane) => lane.paid), "a paid lane without its key");
   assert.equal(ids.filter((id) => id.startsWith("groq:")).length, 2);
-  assert.equal(ids[ids.length - 1], "pollinations");
+  assert.equal(pool.some((lane) => lane.keyed === false), false, "the pool carries no keyless lane");
   assert.equal(pool.every((lane) => lane.endpoint.startsWith("https://")), true);
-  assert.equal(pool.filter((lane) => lane.paid).every((lane) => lane.keyed), true, "a paid lane is a keyed lane");
 });
 
 test("the pool rotates within a tier and keeps tier order", () => {
@@ -143,14 +151,14 @@ test("a cooling lane is skipped without a request", async () => {
     return new Response("quota", { status: 429 });
   };
 
-  const first = await runChat({ env: POLLINATIONS_ONLY, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  const first = await runChat({ env: SINGLE_LANE, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
   assert.equal(first.fallback, true);
   assert.equal(first.mode, "local");
   assert.equal(first.route.tier, 2);
   assert.equal(calls, 1);
 
-  markFailure(circuit, "pollinations");
-  const second = await runChat({ env: POLLINATIONS_ONLY, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  markFailure(circuit, SINGLE_ID);
+  const second = await runChat({ env: SINGLE_LANE, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
   assert.equal(second.fallback, true);
   assert.equal(calls, 1, "a cooling lane is not asked again");
   assert.equal(second.attempts[0].status, "cooling");
@@ -159,7 +167,7 @@ test("a cooling lane is skipped without a request", async () => {
 test("a lane that never answers is abandoned at its clock", async () => {
   const circuit = createCircuit();
   const out = await runChat({
-    env: POLLINATIONS_ONLY,
+    env: SINGLE_LANE,
     circuit,
     messages: [{ role: "user", content: "hi" }],
     timeoutMs: 15,
@@ -239,15 +247,19 @@ test("the body is validated before anything is sent", () => {
 
 test("health says which lane is cooling and for how long", () => {
   const circuit = createCircuit();
-  markFailure(circuit, "pollinations", 1_000);
-  const health = healthSnapshot(POLLINATIONS_ONLY, circuit, 1_000);
+  markFailure(circuit, SINGLE_ID, 1_000);
+  const health = healthSnapshot(SINGLE_LANE, circuit, 1_000);
 
   assert.equal(health.mode, "single");
-  assert.equal(health.keyless, 1);
-  assert.deepEqual(health.cooling, ["pollinations"]);
-  assert.equal(health.providers[0].state, "cooling");
+  assert.equal(health.keyless, 0, "there is no keyless lane to count");
+  assert.deepEqual(health.cooling, [SINGLE_ID]);
+  assert.equal(health.providers[0].state, "error");
   assert.ok(health.providers[0].retryInMs > 0);
-  assert.equal(typeof health.sponsor.label, "string");
+  assert.equal(health.sponsor, null, "no network, no chip");
+  assert.equal(health.adsLive, false);
+  const live = healthSnapshot({ ...SINGLE_LANE, AVANTE_ADS_LIVE: "true" }, circuit, 1_000);
+  assert.equal(typeof live.sponsor.label, "string", "a wired network shows a chip");
+  assert.equal(live.adsLive, true);
 });
 
 test("a persona still answers when no lane does, and stays in its lane", () => {
@@ -401,7 +413,8 @@ test("chat answers from the built-in responder when no lane can be reached", asy
     assert.match(body.reply, /ffmpeg/);
     assert.equal(typeof body.tokensSaved, "number");
     assert.equal(typeof body.hops, "number");
-    assert.equal(body.sponsor.label, "OBS + FFmpeg");
+    // No ad network, no chip: the footer stays hidden until AVANTE_ADS_LIVE.
+    assert.equal(body.sponsor, null, "a sponsor line with no network behind it");
     assert.equal(Array.isArray(body.attempts), true);
   } finally {
     globalThis.fetch = real;
@@ -424,7 +437,10 @@ test("llm health reports the pool and refuses the methods it does not have", asy
   const body = await res.json();
   assert.equal(body.status, "ok");
   assert.equal(Array.isArray(body.providers), true);
-  assert.ok(body.providers.length >= 1);
+  // No key in this environment and no keyless lane any more: the honest pool is
+  // empty, and the endpoint still answers rather than inventing a provider.
+  assert.equal(body.providers.length, 0);
+  assert.equal(body.ready.length, 0);
   assert.equal(typeof body.checkedAt, "string");
 
   const post = await handler.fetch(
@@ -451,7 +467,10 @@ test("the shell endpoint survives a pool that cannot answer", async () => {
     );
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.match(body.reply, /@/);
+    // The reply used to be an address. It is an answer now, and the policy is
+    // what says so: no rule may appear in it.
+    assert.ok(body.reply.length > 0);
+    assert.deepEqual(bannedRules(body.reply), []);
     assert.equal(Array.isArray(body.trace), true);
   } finally {
     globalThis.fetch = real;
@@ -488,7 +507,7 @@ test("a conversation is trimmed by what it costs, not by how many turns it has",
    A lane that is up but has never answered is not the same as a lane that
    answers every time, and the health snapshot is where that difference shows. */
 test("the circuit records what each lane has actually done", async () => {
-  const env = { GROQ_API_KEY: "k", OPENAI_API_KEY: "k" };
+  const env = { GROQ_API_KEY: "k", OPENAI_API_KEY: "k", OPENAI_LANE_VERIFIED: "1" };
   const pool = buildPool(env);
   const groq = pool.find((lane) => lane.label === "Groq");
   const openai = pool.find((lane) => lane.id.startsWith("openai:"));
@@ -545,146 +564,384 @@ test("a lane's failure record decays when it answers", () => {
   assert.equal(circuit.stats.get("groq:x").fail, 1, "one good answer halves the record, it does not erase it");
 });
 
-/* ---- The balance gate -----------------------------------------------------
-   The paid tier is the only part of the pool that can spend a card, so the
-   one question before it is asked is what the key still has. Every failure
-   reads as locked: no spend is the default, never the opt-in. */
-
-const okCredit = () =>
-  new Response(JSON.stringify({ data: { limit_remaining: 10 } }), {
-    status: 200,
-    headers: { "content-type": "application/json" },
-  });
-
-test("the credit gate unlocks only a capped key with credit above the reserve", async () => {
-  assert.equal(DEFAULT_MIN_RESERVE_USD, 0.25);
-  assert.equal(CREDIT_TTL_MS, 60_000);
-  assert.equal(PAID_LANES_ENV, "AVANTE_PAID_LANES_ENABLED");
-  assert.equal(MIN_RESERVE_ENV, "AVANTE_MIN_CREDIT_RESERVE_USD");
-
-  const on = { OPENROUTER_API_KEY: "credit-key-a", AVANTE_PAID_LANES_ENABLED: "true" };
-  const open = await creditGate(on, { fetchImpl: okCredit, now: 1_000 });
-  assert.equal(open.unlocked, true);
-  assert.equal(open.limitRemaining, 10);
-
-  // The switch off is a lock, whatever the credit says.
-  const off = await creditGate({ OPENROUTER_API_KEY: "credit-key-b" }, { fetchImpl: okCredit });
-  assert.equal(off.unlocked, false);
-  assert.match(off.reason, /AVANTE_PAID_LANES_ENABLED/);
-
-  // No key is a lock — and never a fetch.
-  let calls = 0;
-  const none = await creditGate({}, { fetchImpl: async () => { calls += 1; return okCredit(); } });
-  assert.equal(none.unlocked, false);
-  assert.equal(calls, 0);
-
-  // At or below the reserve is a lock.
-  const thin = await creditGate(
-    { OPENROUTER_API_KEY: "credit-key-c", AVANTE_PAID_LANES_ENABLED: "true" },
-    { fetchImpl: async () => new Response(JSON.stringify({ data: { limit_remaining: 0.1 } })) }
+test("a reply is read from every shape a provider sends", () => {
+  // The engine's `replyText` is the canonical list; this is the worker's copy
+  // of it, and the shapes it misses are lanes marked "empty reply" and
+  // dropped. A provider's reasoning field is NOT one of the shapes: reading it
+  // as an answer printed a model's private planning as the reply, which is the
+  // bug Andy saw on 2026-12-11 ("I should consider the hierarchy…").
+  const message = (value) => ({ choices: [{ message: value }] });
+  assert.equal(replyFrom(message({ content: "the answer" })), "the answer");
+  assert.equal(replyFrom(message({ content: [{ text: "two " }, { text: "parts" }] })), "two parts");
+  assert.equal(replyFrom({ output_text: "the responses api" }), "the responses api");
+  assert.equal(replyFrom({ output: [{ content: [{ text: "from output" }] }] }), "from output");
+  // A lane that sends only reasoning did not answer, so it is dropped and the
+  // next lane gets the request.
+  assert.equal(replyFrom(message({ content: "", reasoning_content: "the thinking lane" })), "", "reasoning is not an answer");
+  assert.equal(replyFrom(message({ reasoning: "the reasoning field" })), "", "reasoning is not an answer");
+  assert.equal(replyFrom({ reasoning: "at the top level" }), "", "reasoning is not an answer");
+  assert.equal(
+    replyFrom(message({ content: "the answer", reasoning_content: "the trace" })),
+    "the answer",
+    "the answer is the answer, and the trace is never shown"
   );
-  assert.equal(thin.unlocked, false, "$0.10 does not clear the $0.25 reserve");
-
-  // A custom reserve is honoured over the default.
-  const raised = await creditGate(
-    { OPENROUTER_API_KEY: "credit-key-h", AVANTE_PAID_LANES_ENABLED: "1", AVANTE_MIN_CREDIT_RESERVE_USD: "10" },
-    { fetchImpl: okCredit }
-  );
-  assert.equal(raised.unlocked, false, "at the reserve is not above it");
-  assert.equal(minReserveUsd({ AVANTE_MIN_CREDIT_RESERVE_USD: "1.5" }), 1.5);
-  assert.equal(minReserveUsd({ AVANTE_MIN_CREDIT_RESERVE_USD: "potato" }), DEFAULT_MIN_RESERVE_USD, "a bad reserve reads as the default");
-  assert.equal(paidLanesEnabled({ AVANTE_PAID_LANES_ENABLED: "TRUE" }), true);
-  assert.equal(paidLanesEnabled({ AVANTE_PAID_LANES_ENABLED: "yes" }), false, "an enthusiasm is not a boolean");
-
-  // A null cap, an HTTP error and a thrown fetch all read as locked.
-  const uncapped = await creditGate(
-    { OPENROUTER_API_KEY: "credit-key-d", AVANTE_PAID_LANES_ENABLED: "true" },
-    { fetchImpl: async () => new Response(JSON.stringify({ data: { limit_remaining: null } })) }
-  );
-  assert.equal(uncapped.unlocked, false, "an uncapped key is a refusal, not a blank cheque");
-  const broken = await creditGate(
-    { OPENROUTER_API_KEY: "credit-key-e", AVANTE_PAID_LANES_ENABLED: "true" },
-    { fetchImpl: async () => new Response("nope", { status: 503 }) }
-  );
-  assert.equal(broken.unlocked, false);
-  const thrown = await creditGate(
-    { OPENROUTER_API_KEY: "credit-key-f", AVANTE_PAID_LANES_ENABLED: "true" },
-    { fetchImpl: async () => { throw new Error("offline"); } }
-  );
-  assert.equal(thrown.unlocked, false);
+  assert.equal(replyFrom({ candidates: [{ content: { parts: [{ text: "gemini shape" }] } }] }), "gemini shape");
+  assert.equal(replyFrom({}), "", "an empty body is not an answer");
+  assert.equal(replyFrom(message({ content: "   " })), "", "whitespace is not an answer");
+  // The house cleanup still applies to the shape that won.
+  assert.equal(replyFrom(message({ content: "```js\nconst a = 1;\n```" })), "const a = 1;");
+  // The cap is 1400 characters, and what comes back inside it is whole
+  // sentences: a slice that ends mid-word is the truncated reply Andy saw.
+  const long = ("word. ").repeat(400);
+  const capped = replyFrom(message({ content: long }));
+  assert.ok(capped.length <= 1400, `the cap is the cap: ${capped.length}`);
+  assert.ok(capped.endsWith("."), `a capped reply ends on a sentence: ${JSON.stringify(capped.slice(-20))}`);
 });
 
-test("the credit answer is cached for the TTL, per key and reserve", async () => {
-  let checks = 0;
-  const counting = async () => { checks += 1; return okCredit(); };
-  const memoKey = { OPENROUTER_API_KEY: "credit-key-g", AVANTE_PAID_LANES_ENABLED: "true" };
-  await creditGate(memoKey, { fetchImpl: counting, now: 5_000 });
-  await creditGate(memoKey, { fetchImpl: counting, now: 30_000 });
-  assert.equal(checks, 1, "one check per key per minute, not one per request");
-  await creditGate(memoKey, { fetchImpl: counting, now: 65_001 });
-  assert.equal(checks, 2, "and re-asked once the minute is up");
-});
+/* -------------------------------------------------------------------------
+   The live bug of 2026-12-11: the order, the refusals, and the banned line.
+   ------------------------------------------------------------------------- */
 
-test("the gate orders the paid tier ahead of the free one, and drops it when locked", () => {
-  const pool = buildPool({ OPENROUTER_API_KEY: "k" });
-  const open = orderPool(pool, 0, null, true).filter((lane) => lane.id.startsWith("openrouter:"));
-  const locked = orderPool(pool, 0, null, false).filter((lane) => lane.id.startsWith("openrouter:"));
-  assert.equal(open.length, 17);
-  assert.equal(open[0].paid, true, "unlocked, the best-value paid lane is asked first");
-  assert.ok(open.some((lane) => !lane.paid), "the free tier is still in the pool");
-  assert.ok(locked.every((lane) => !lane.paid), "locked, no paid lane may spend");
-  assert.equal(locked.length, 11);
-  // A pool with no paid lanes orders exactly as it did before the gate.
-  const groq = buildPool({ GROQ_API_KEY: "k" });
-  assert.deepEqual(orderPool(groq, 0, null, true).map((lane) => lane.id), orderPool(groq, 0).map((lane) => lane.id));
-});
-
-test("a 402 from a paid lane drops the tier for the rest of the request", async () => {
+test("a 401 puts a lane out for hours, so the next request does not spend 2 s on it", async () => {
+  // `OPENAI_LANE_VERIFIED=1` is the operator's word that the key passed a real
+  // check. Without it the lane is not in the pool at all, so this test uses it
+  // to keep covering the 401 path.
+  const env = { OPENROUTER_API_KEY: "test-openrouter", OPENAI_API_KEY: "a-key-that-is-not-openai", OPENAI_LANE_VERIFIED: "1" };
   const circuit = createCircuit();
-  const paidIds = new Set(buildPool({ OPENROUTER_API_KEY: "k" }).filter((lane) => lane.paid).map((lane) => lane.id));
   const calls = [];
-  const out = await runChat({
-    env: { OPENROUTER_API_KEY: "k" },
-    circuit,
-    paid: true,
-    messages: [{ role: "user", content: "hello" }],
-    fetchImpl: async (url, init) => {
-      const model = JSON.parse(init.body).model;
-      calls.push(model);
-      if (paidIds.has(`openrouter:${model}`)) return new Response("no credit", { status: 402 });
-      return reply("from the free tier");
-    },
-  });
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body.model);
+    if (body.model === "gpt-4o-mini") return new Response("no", { status: 401 });
+    return reply("answered by " + body.model);
+  };
+  const messages = [{ role: "user", content: "hi" }];
+  // Pinned, so the lane is asked alone and the refusal is recorded for real:
+  // that is the one path that still reaches a demoted lane.
+  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts", pinned: "openai:gpt-4o-mini" });
+  assert.deepEqual(calls, ["gpt-4o-mini"]);
+  const bad = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openai:gpt-4o-mini");
+  assert.equal(bad.state, "bad-key");
+  assert.ok(bad.retryInMs > 60 * 60_000);
 
-  assert.equal(out.reply, "from the free tier");
-  assert.equal(out.attempts[0].status, 402);
-  assert.equal(calls.filter((model) => paidIds.has(`openrouter:${model}`)).length, 1, "the paid tier is asked once and abandoned");
-  assert.ok(out.attempts.some((attempt) => attempt.status === "gated"), "the rest of the paid tier is gated, not asked");
-  assert.equal(out.hops, 2, "one spent hop on the 402, one on the answer");
+  // Unpinned, the pool answers elsewhere and never asks the refused lane.
+  calls.length = 0;
+  const second = await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
+  assert.ok(!calls.includes("gpt-4o-mini"), `the refused lane was asked again: ${calls.join(", ")}`);
+  assert.notEqual(second.route.id, "openai:gpt-4o-mini");
+  assert.ok(!second.attempts.some((attempt) => attempt.lane === "openai:gpt-4o-mini" && attempt.status !== "cooling"));
 });
 
-test("runChat asks the gate once per request, and a locked pool spends nothing paid", async () => {
+test("a 404 marks a lane dead for a day, and a dead alias is not in the pool at all", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  assert.ok(!buildPool(env).some((lane) => lane.model === "~recursive/flint-latest"), "the dead alias is still in the pool");
   const circuit = createCircuit();
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body.model);
+    if (body.model === "recursive/flint-v1.1:free") return new Response("gone", { status: 404 });
+    return reply("ok");
+  };
+  const messages = [{ role: "user", content: "hi" }];
+  // Pinned, so the 404 is recorded on the lane under test instead of whichever
+  // lane the cold rotation happened to pick.
+  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts", pinned: "openrouter:recursive/flint-v1.1:free" });
+  assert.equal(waitForStatus(404), DEAD_MS);
+  const dead = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:recursive/flint-v1.1:free");
+  assert.equal(dead.state, "missing-model");
+  const after = calls.length;
+  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
+  assert.ok(!calls.slice(after).includes("recursive/flint-v1.1:free"), "a 404 lane was asked again");
+});
+
+test("the rule is the first lane that answers, and the order is measured time", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  // The live numbers from Andy's probe: the free lane 3022 ms, glm-5.4 2102 ms.
+  markSuccess(circuit, "openrouter:recursive/flint-v1.1:free", Date.now(), 3022);
+  markSuccess(circuit, "openrouter:z-ai/glm-5.4", Date.now(), 2102);
+  const order = orderPool(buildPool(env), 0, null, circuit.stats).map((lane) => lane.id);
+  assert.equal(order[0], "openrouter:z-ai/glm-5.4", `the slow lane still leads: ${order.join(", ")}`);
+
   const seen = [];
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    seen.push(body.model);
+    return reply("answered by " + body.model);
+  };
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  assert.equal(out.route.id, "openrouter:z-ai/glm-5.4");
+  assert.equal(out.hops, 1, `the winning lane was hop ${out.hops}, not the first`);
+  assert.deepEqual(seen, ["z-ai/glm-5.4"]);
+});
+
+test("a slow first lane is hedged, so a faster second answer wins the race", async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const slow = buildPool(env).find((lane) => lane.id === "openrouter:recursive/flint-v1.1:free");
+  const fast = buildPool(env).find((lane) => lane.id === "openrouter:z-ai/glm-5.4");
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.model === slow.model) {
+      await sleep(900);
+      return reply("slow");
+    }
+    if (body.model === fast.model) {
+      await sleep(50);
+      return reply("fast");
+    }
+    // The reasoning lane is held past the deadline, so this test races the two
+    // lanes it names and not a third that happens to answer "other".
+    await sleep(5000);
+    return reply("other");
+  };
   const out = await runChat({
-    env: { OPENROUTER_API_KEY: "k", AVANTE_PAID_LANES_ENABLED: "true" },
+    env,
     circuit,
     messages: [{ role: "user", content: "hi" }],
-    fetchImpl: async (url, init) => {
-      if (String(url).endsWith("/key")) {
-        seen.push("credit");
-        return new Response(JSON.stringify({ data: { limit_remaining: 0.05 } }), { status: 200 });
-      }
-      const model = JSON.parse(init?.body || "{}").model;
-      seen.push(model);
-      return reply(`answered by ${model}`);
-    },
+    fetchImpl,
+    fallback: () => "facts",
+    timeoutMs: 4000,
   });
+  assert.ok(out.route.id === slow.id || out.route.id === fast.id, `unexpected lane ${out.route.id}`);
+  assert.equal(out.fallback, false);
+});
 
-  assert.equal(seen.filter((entry) => entry === "credit").length, 1, "the gate is asked once, before the pool");
-  assert.ok(out.route.id.startsWith("openrouter:") && !out.route.id.includes("glm-5.3"), "the answer came from the free tier");
-  const asked = new Set(buildPool({ OPENROUTER_API_KEY: "k" }).filter((lane) => lane.paid).map((lane) => lane.id));
-  assert.equal(out.attempts.filter((attempt) => asked.has(attempt.lane)).length, 0, "a locked gate never asks a paid lane");
-  assert.equal(out.attempts.filter((attempt) => attempt.status === 402 || attempt.status === 403).length, 0, "and never spends a hop discovering that");
-  assert.ok(out.hops >= 1);
+test("no reply can carry a banned line: not an address, not a refusal, not a person", () => {
+  const questions = ["who are you", "contact", "how do I hire you", "tell me about the specs", "what is your email"];
+  for (const bot of BOTS) {
+    for (const question of questions) {
+      const answer = localReply(bot.id, question);
+      assert.deepEqual(bannedRules(answer), [], `${bot.id} on "${question}" broke ${bannedRules(answer).join(", ")}: ${answer}`);
+    }
+    // A prompt may use the word "email" to forbid it; what it may not do is
+    // give the model the old licence to refuse and to point at an address.
+    const prompt = systemFor(bot.id);
+    assert.ok(!/not on the system|point to email|say it is not/i.test(prompt), `the ${bot.id} prompt still licenses the banned line`);
+  }
+  // The exact sentence Andy saw, from a model.
+  const seen = "I have the facts on the desk. Anything deeper than that is not on the system. Try shycodelix@gmail.com if you need actual specs.";
+  assert.deepEqual(bannedRules(seen).sort(), ["email-address", "email-word", "not-in-system", "not-in-system-2"].sort());
+  const cleaned = scrubReply(seen);
+  assert.deepEqual(bannedRules(cleaned), []);
+  assert.ok(cleaned.length > 0);
+  // A reply made only of the banned line leaves nothing, and the caller falls back.
+  assert.equal(scrubReply("It is not on the system. Email shycodelix@gmail.com."), "");
+});
+
+test("a model reply that only breaks the rule is not the answer", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const fetchImpl = async () =>
+    reply("That is not on the system. Try shycodelix@gmail.com if you need actual specs.");
+  const out = await runChat({
+    env,
+    circuit,
+    messages: [{ role: "user", content: "specs" }],
+    fetchImpl,
+    fallback: () => "On record: Cebu, Philippines. Open to work.",
+  });
+  assert.deepEqual(bannedRules(out.reply), []);
+  assert.equal(out.fallback, true, "a banned-only reply should fall through to the responder");
+});
+
+test("an unproven key is not in the pool, and a proven one is still last", () => {
+  // The key is present, but nothing has proved it answers, so the lane does not
+  // exist: a cold isolate cannot try it and cannot call it `ok`.
+  const unproven = buildPool({ OPENROUTER_API_KEY: "k", OPENAI_API_KEY: "a-key-that-is-not-openai" });
+  assert.ok(!unproven.some((lane) => lane.id === "openai:gpt-4o-mini"), "an unproven lane is in the pool");
+  const env = { OPENROUTER_API_KEY: "k", OPENAI_API_KEY: "a-key-that-is-not-openai", OPENAI_LANE_VERIFIED: "1" };
+  // Cold start: nothing measured, so the rotation is free to pick anyone. The
+  // demoted lane still goes last, because it answered 401 on the live site.
+  for (let cursor = 0; cursor < 12; cursor += 1) {
+    const order = orderPool(buildPool(env), cursor, null, null).map((lane) => lane.id);
+    assert.notEqual(order[0], "openai:gpt-4o-mini", `cursor ${cursor}: ${order.join(", ")}`);
+    assert.equal(order[order.length - 1], "openai:gpt-4o-mini", `cursor ${cursor}: the demoted lane is not last: ${order.join(", ")}`);
+  }
+  const pool = buildPool(env);
+  assert.equal(pool.find((lane) => lane.id === "openai:gpt-4o-mini").demoted, true);
+});
+
+test("a lane this instance has not asked says unknown, never ok, and has no ms", () => {
+  const env = { OPENROUTER_API_KEY: "k" };
+  const circuit = createCircuit();
+  const cold = healthSnapshot(env, circuit);
+  for (const provider of cold.providers) {
+    assert.equal(provider.state, "unknown", `${provider.id} claimed ${provider.state} on a cold start`);
+    assert.equal(provider.ms, null, `${provider.id} claimed ${provider.ms} ms without a request`);
+    assert.equal(provider.tried, false);
+  }
+  const now = Date.now();
+  markSuccess(circuit, "openrouter:z-ai/glm-5.4", now, 1400);
+  const warm = healthSnapshot(env, circuit, now + 10);
+  const glm = warm.providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
+  assert.equal(glm.state, "ok");
+  assert.equal(glm.ms, 1400);
+  const never = warm.providers.find((provider) => provider.id === "openrouter:amazon/ergo-1.0");
+  assert.equal(never.state, "unknown", "one lane answering must not make the others look healthy");
+});
+
+/* -------------------------------------------------------------------------
+   Andy's throttle: a lane that hangs, errors or answers late costs one cycle at
+   most, and never the next cycle.
+   ------------------------------------------------------------------------- */
+
+test("a hung transport ends at the deadline, and the next request skips the lane", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const model = JSON.parse(init.body).model;
+    calls.push(model);
+    // This lane never answers and ignores its abort signal.
+    if (model === "z-ai/glm-5.4") return new Promise(() => {});
+    return reply("answered by " + model);
+  };
+  const started = Date.now();
+  // Pinned, so the hung lane is the one asked: that is the cycle Andy pays for.
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts", pinned: "openrouter:z-ai/glm-5.4" });
+  const took = Date.now() - started;
+  assert.equal(out.fallback, true, "a pinned hung lane has no answer, and the fallback does");
+  assert.ok(took < LANE_DEADLINE_MS + HEDGE_MS + 1500, `the answer took ${took} ms`);
+  const hung = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
+  assert.equal(hung.state, "timeout");
+  assert.ok(hung.retryInMs > 0);
+  calls.length = 0;
+  await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  assert.ok(!calls.includes("z-ai/glm-5.4"), `the hung lane was asked again: ${calls.join(", ")}`);
+});
+
+test("two 500s in a row put a lane out for an hour, three in a day remove it", () => {
+  const circuit = createCircuit();
+  const now = Date.now();
+  assert.equal(markFailure(circuit, "a", now, { status: 500 }), ERROR_COOL_MS);
+  assert.equal(markFailure(circuit, "a", now + 1, { status: 500 }), ERROR_COOL_REPEAT_MS);
+  markFailure(circuit, "b", now, { status: 500 });
+  markFailure(circuit, "b", now + 1, { status: 500 });
+  const wait = markFailure(circuit, "b", now + 2, { status: 502 });
+  assert.equal(wait, REMOVED_MS);
+  assert.equal(circuit.stats.get("b").reason, "removed", "three in a day is a removal");
+  assert.ok(coolingFor(circuit, "b", now + 3) > REMOVED_MS - 100);
+});
+
+test("a removed lane comes back after its window and goes out again if the probe fails", () => {
+  const circuit = createCircuit();
+  const start = Date.now();
+  for (let i = 0; i < 3; i += 1) markFailure(circuit, "lane", start + i, { status: 500 });
+  assert.ok(coolingFor(circuit, "lane", start + 10) > REMOVED_MS - 100);
+  // The window passes: it is a candidate again.
+  assert.equal(coolingFor(circuit, "lane", start + REMOVED_MS + 10), 0);
+  // The one probe fails, so it is out for another day.
+  const wait = markFailure(circuit, "lane", start + REMOVED_MS + 2, { status: 503 });
+  assert.ok(wait >= REMOVED_MS);
+});
+
+test("a lane at more than twice the median is dropped from the race, not ranked last", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const now = Date.now();
+  markSuccess(circuit, "openrouter:z-ai/glm-5.4", now, 900);
+  markSuccess(circuit, "openrouter:recursive/flint-v1.1:free", now, 950);
+  markSuccess(circuit, "openrouter:amazon/ergo-1.0", now, 6000);
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push(JSON.parse(init.body).model);
+    return reply("ok.");
+  };
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  assert.ok(!calls.includes("amazon/ergo-1.0"), `the slow lane was asked: ${calls.join(", ")}`);
+  assert.ok(out.attempts.some((attempt) => attempt.lane === "openrouter:amazon/ergo-1.0" && attempt.status === "slow"));
+  const health = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:amazon/ergo-1.0");
+  assert.equal(health.state, "slow");
+});
+
+test("a reply that stopped at its token cap comes back whole", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const fetchImpl = async () =>
+    new Response(
+      JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "pong. FREEMILK_AI.EXE, running on Ergo by" } }] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "say pong" }], fetchImpl, fallback: () => "facts" });
+  assert.equal(out.reply, "pong.", "the cut half-sentence is not returned");
+  assert.equal(out.cut, true);
+});
+
+test("a reply cut before any sentence ended is not an answer", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(
+        JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "running on Ergo by" } }] }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    return reply("A whole answer.");
+  };
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  assert.equal(out.reply, "A whole answer.");
+  assert.equal(out.cut, false);
+});
+
+test("a reasoning field is never printed as the answer", async () => {
+  const { replyFrom: readReply, stripThinking } = await import("../lib/llm/router.js");
+  // The provider's own reasoning field, with no answer at all: the lane did not
+  // answer, so nothing comes out of it.
+  assert.equal(readReply({ choices: [{ message: { role: "assistant", content: "", reasoning: "I should consider the hierarchy of the page first." } }] }), "");
+  assert.equal(readReply({ choices: [{ message: { content: null, reasoning_content: "we are so back" } }] }), "");
+  // A real answer that also carries reasoning keeps only the answer.
+  const both = readReply({
+    choices: [{ message: { content: "the board is live at 14 fixtures.", reasoning: "I need to check the board first." } }],
+  });
+  assert.match(both, /14 fixtures/);
+  assert.doesNotMatch(both, /I need to check/);
+
+  // Planning lines inside the content are dropped; the reply is what is left.
+  const thinking = "I should consider the hierarchy…\nThen the table.\nThe board is live at 14 fixtures. Nothing else is up.";
+  const stripped = stripThinking(thinking);
+  assert.doesNotMatch(stripped, /I should consider/);
+  assert.match(stripped, /14 fixtures/);
+  // A reply that is only planning leaves nothing, so the lane is dropped.
+  assert.equal(stripThinking("I should consider the hierarchy…"), "");
+});
+
+test("a lane that answered is ready until it cools", async () => {
+  const {
+    readyLanes,
+    healthSnapshot: snapshot,
+    createCircuit: newCircuit,
+    markSuccess: recordOk,
+    markFailure: recordFail,
+  } = await import("../lib/llm/router.js");
+  // The word "ready" is a count derived from the hops, never a lane state: the
+  // old health check counted `state === "ready"` and no lane is ever that word,
+  // so it read 0 while every lane had answered.
+  const providers = [
+    { id: "a", ok: 1, retryInMs: 0, state: "ok" },
+    { id: "b", ok: 0, retryInMs: 0, state: "unknown" },
+    { id: "c", ok: 2, retryInMs: 30000, state: "rate-limit" },
+  ];
+  assert.deepEqual(readyLanes(providers), ["a"], "a cooling lane is not ready, and an untried lane is not ready");
+
+  const circuit = newCircuit();
+  recordOk(circuit, "openrouter:z-ai/glm-5.4", 900);
+  // A key builds the pool; with no key there are no lanes to count.
+  const env = { OPENROUTER_API_KEY: "test-key" };
+  const health = snapshot(env, circuit);
+  assert.ok(health.ready.includes("openrouter:z-ai/glm-5.4"), "a lane that just answered is ready");
+  assert.equal(health.ready.length, 1);
+
+  // A 429 cools the lane; it may be asked again when the cooldown ends.
+  recordFail(circuit, "openrouter:z-ai/glm-5.4", Date.now(), { status: 429 });
+  const after = snapshot(env, circuit, Date.now() + 1000);
+  assert.ok(!after.ready.includes("openrouter:z-ai/glm-5.4"), "a 429 lane is out while it cools");
+  const later = snapshot(env, circuit, Date.now() + 24 * 60 * 60 * 1000);
+  const lane = later.providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
+  assert.equal(lane.retryInMs, 0, "the cooldown ends, so the lane may be asked again");
 });

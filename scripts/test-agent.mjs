@@ -24,6 +24,7 @@ import {
   SPONSORS,
   sponsorFor,
   adsEnabled,
+  sponsorCard,
   createAgentSession,
   parseSlash,
   SLASH_COMMANDS,
@@ -103,10 +104,14 @@ test("the sponsored card is deterministic, disclosed, and can be off", () => {
   // One card per turn, and the next turn is somebody else's: a slot that showed
   // the same sponsor forever would be a banner, not a rotation.
   if (SPONSORS.length > 1) assert.notEqual(sponsorFor(0).id, sponsorFor(1).id);
-  assert.equal(createAgentSession().ads, true, "the slot is on by default");
-  assert.equal(adsEnabled({ ads: true }), true);
-  assert.equal(adsEnabled({ ads: false }), false, "off means no card is rendered at all");
-  assert.equal(adsEnabled(), true, "an unset setting is the shipping default");
+  assert.equal(createAgentSession().ads, true, "the setting starts on");
+  // The setting is not enough any more: the network has to be real. No flag, no
+  // card, whatever the visitor's setting says.
+  assert.equal(adsEnabled({ ads: true }), false, "an unwired slot is off");
+  assert.equal(adsEnabled({ ads: true }, { AVANTE_ADS_LIVE: "true" }), true);
+  assert.equal(adsEnabled({ ads: false }, { AVANTE_ADS_LIVE: "true" }), false, "off means no card is rendered at all");
+  assert.equal(adsEnabled(), false, "an unset setting with no network renders nothing");
+  assert.equal(sponsorCard({ env: { AVANTE_ADS_LIVE: "true" }, surface: "hud" }), null, "never in a HUD");
 });
 
 test("the session persists a mode and survives a corrupt row", () => {
@@ -227,17 +232,29 @@ test("the ensemble plans two lanes and never crowns an unverifiable answer", () 
 /* ---------- the parity contract with upstream ---------- */
 
 test("the copy carries every export upstream's agent half has, and only those", () => {
+  // The list is written out, not derived: a re-vendor that drops a table or a
+  // section-14 helper fails here. `contextFromStatus` is the site's own reader
+  // of `status.json`; the engine builds the same facts with `contextFromSources`.
   // `packages/avante-engine/src/agent.js` is upstream's `ai-cli.js` minus the
   // registry the CLI owns (COMMANDS, cliName, commandById, validateArgs,
   // renderHelp). The five live in the Rust CLI and `crates/avante-cli`, so the
   // site has no surface for them and never imports them. Everything else must be
   // present: a re-vendor that forgets a table fails here rather than at the
   // first turn that reads it.
+  //
+  // Added with the greeting fix: upstream `ai-cli.js` exports both, and the
+  // vendored copy carries them, so the parity list names them. The ads gate
+  // (`ADS_LIVE_ENV`, `NO_AD_SURFACES`, `adsLive`, `sponsorAllowed`,
+  // `sponsorCard`) and the money report (`MONEY_FREE`, `moneyLine`,
+  // `modelReport`) came with section 17 and are held the same way.
   assert.deepEqual(
     Object.keys(agentModule).sort(),
     [
       "ABSORB_STAGES",
       "ABSORB_TARGETS",
+      "ADS_LIVE_ENV",
+      "BITS",
+      "BOT_PERSONA",
       "DATA_HANDLING",
       "EDGE_MODEL",
       "FREE_TIER",
@@ -247,8 +264,11 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "MODEL_LANES",
       "MODEL_POOL",
       "MODEL_TIERS",
+      "MONEY_FREE",
+      "NO_AD_SURFACES",
       "PERMISSION_MODES",
       "PERMISSIVE_LICENSES",
+      "PERSONALITY",
       "PROMPT_PROFILES",
       "RAIL_GROUPS",
       "SAFETY",
@@ -265,27 +285,47 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "TELEGRAM_COMMAND_ALIASES",
       "TELEGRAM_LIMIT",
       "TRACE_VERBS",
+      "VOICE_RULES",
       "absorbPlan",
       "absorbRecord",
+      "ackFor",
       "adsEnabled",
+      "adsLive",
       "allowlistFromEnv",
+      "applyJobCommand",
+      "botSystemPrompt",
       "chatAllowed",
       "chunkReply",
       "coalesceTexts",
+      "composeReply",
       "consolidate",
+      "contextFromStatus",
       "createAgentSession",
       "createAllowance",
+      "cronFieldMatches",
+      "cronMatches",
+      "cronValid",
       "cyclePermission",
       "describeLane",
       "describeModel",
+      "dueJobs",
       "finishJob",
       "formatElapsed",
+      "greetingFor",
       "handlingOf",
+      "isStateQuestion",
+      "jobCommand",
       "jobNote",
+      "jobNotice",
+      "jobsFrom",
       "judgeCandidates",
       "laneOf",
       "licenseAccepted",
+      "memoryFrom",
+      "modelReport",
       "modelsForLane",
+      "moneyLine",
+      "nextRun",
       "noticeEntry",
       "parseSlash",
       "parseStructured",
@@ -295,21 +335,27 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "planEnsemble",
       "planJobs",
       "profileById",
+      "quipFor",
       "railGroups",
       "relativeAge",
       "renderPlan",
       "resolveSkillRoute",
       "resolveTelegramCommand",
       "sameSecret",
+      "sponsorAllowed",
+      "sponsorCard",
       "sponsorFor",
       "startJob",
+      "statusBrief",
+      "stripMarkup",
       "syncLedger",
+      "taskFrom",
       "telegramSessionKey",
       "telegramStatus",
+      "thanksFor",
       "traceStep",
       "verifyBeforeClose",
-    ],
-    "the vendored agent layer's exports are a fixed set",
+    ]
   );
   // The slash registry is the other half of the contract: the desk's terminal
   // answers `/prompt` because upstream lists it, so the two registries move
@@ -336,8 +382,8 @@ test("the bot's commands are the registry, and the webhook's guards fail closed"
   assert.deepEqual(allowlistFromEnv(" 1, 2,,3 "), ["1", "2", "3"]);
   assert.equal(chatAllowed([], "1"), false, "an unset allowlist allows nobody");
   assert.equal(chatAllowed(["1"], ""), false);
-  // `/ava` is the manager's own name and it resolves to `/buffy`, exactly as
-  // the upstream copy's alias table says.
+  // `/ava` is the manager's own name and it resolves to the command the
+  // transport answers, exactly as the one alias table says.
   assert.deepEqual(TELEGRAM_COMMAND_ALIASES, { ava: "buffy" });
   assert.equal(resolveTelegramCommand("AVA"), "buffy");
   const ava = parseTelegramCommand("/ava ship the fix");
@@ -346,7 +392,7 @@ test("the bot's commands are the registry, and the webhook's guards fail closed"
   assert.equal(ava.arg, "ship the fix");
 });
 
-test("the vendored skill router and sync matrix match upstream's answers", () => {
+test("the vendored skill router and sync matrix answer the two read-only commands", () => {
   assert.ok(SKILL_ROUTES.length >= 4);
   assert.equal(resolveSkillRoute("the garage glb is missing").id, "3d");
   assert.equal(resolveSkillRoute("absorb anomalyco/rune").id, "absorb");
