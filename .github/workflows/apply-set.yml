@@ -31,7 +31,7 @@ concurrency:
 jobs:
   apply:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       # The build reads these; a missing key must not fail a landing that has
       # nothing to do with the network, so they are placeholders for the gate.
@@ -87,6 +87,12 @@ jobs:
           done
           echo "applied=$applied set file(s)" >> "$GITHUB_STEP_SUMMARY"
           npm ci
+          # out/ is committed, and the room's gate reads it: `npm test` asserts
+          # that every destination points at a page the export actually built.
+          # A route the set adds (app/about) has no page in a stale out/, so the
+          # export runs before the tests. A plain `next build` never writes out/,
+          # which is why the gate could not simply test first.
+          npm run build:export
           npm test
           npm run build
           echo "build: green (the same command Vercel runs)" >> "$GITHUB_STEP_SUMMARY"
