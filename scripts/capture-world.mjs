@@ -103,7 +103,16 @@ try {
   });
   await page.waitForTimeout(SETTLE);
   await mkdir(DIR, { recursive: true });
-  await page.screenshot({ path: join(DIR, `${NAME}.png`), timeout: 120000 });
+  // The shutter is 300 s because a software-rasterised 2880x1800 frame took
+  // longer than two minutes to encode once. The clip is the app window when the
+  // desk has one: the rest of the desk is the same in every capture, and a
+  // smaller rectangle is a cheaper one to encode.
+  const win = await page.locator(".desk-win").first().boundingBox().catch(() => null);
+  const shot = win && win.width > 0
+    ? { clip: { x: Math.round(win.x), y: Math.round(win.y), width: Math.round(win.width), height: Math.round(win.height) } }
+    : {};
+  facts.clip = shot.clip || "whole page";
+  await page.screenshot({ path: join(DIR, `${NAME}.png`), timeout: 300000, ...shot });
   const { statSync } = await import("node:fs");
   facts.file = join(DIR, `${NAME}.png`);
   facts.bytes = statSync(join(DIR, `${NAME}.png`)).size;
