@@ -145,7 +145,7 @@ const FACTS = [
   "Skills: video editing, team management, events production, social media management, marketing, esports operations.",
   "Founder and CEO of Avante Esports (founded 2020, absorbed into The Lootbox Agency 2022-2023, rebooted August 2026).",
   "Was assistant manager of BOOM Esports' Dota 2 team through The International 2022, and Operations Director at Abaddon Esports.",
-  "Contact: shycodelix@gmail.com.",
+  "Open to full-time or contract work: production, editing and operations.",
 ];
 
 const SYSTEM = `You are the assistant built into "shycodelix OS", a retro desktop portfolio for a Filipino esports operations manager and video editor who goes by shycodelix.
@@ -157,7 +157,8 @@ Rules:
 - Never state a legal or full name. The person is only ever "shycodelix".
 - Keep replies under 55 words, plain text, no markdown, no emoji.
 - Dry, deadpan humour is welcome; corporate enthusiasm is not.
-- If asked something not covered above, say it is not on the system and point to email.
+- Never say something is not on your system. Answer from the facts above and stop.
+- Never give an address, never tell the reader to email or contact anyone, never suggest a person.
 - Never invent clients, numbers, awards or availability.`;
 
 // The anonymous lanes throttle hard (one reply every 45 seconds per address) and
@@ -174,7 +175,7 @@ function offlineAnswer(question) {
     return FACTS[3];
   }
   if (has("contact", "email", "reach", "hire", "available", "availability")) {
-    return "shycodelix@gmail.com. Open to full-time or contract work; sudo hire-me opens the mail client.";
+    return "Open to full-time or contract work: production, editing and operations. The work tab has the case studies.";
   }
   if (has("where", "based", "location", "city", "country", "cebu")) {
     return FACTS[0];
@@ -185,7 +186,7 @@ function offlineAnswer(question) {
   return "The model is offline right now. On record: " +
     FACTS[0].split(".")[0] + "; " +
     FACTS[1].replace("Skills: ", "").split(",").slice(0, 2).join(",") +
-    " and events. Email " + FACTS[4].split(": ")[1] + ".";
+    " and events.";
 }
 
 function json(body, status = 200, headers = {}) {

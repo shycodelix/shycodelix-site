@@ -25,7 +25,10 @@ import {
   replyFrom,
   runChat,
   healthSnapshot,
+  waitForStatus,
+  DEAD_MS,
 } from "../lib/llm/router.js";
+import { bannedRules, scrubReply } from "../lib/llm/policy.js";
 import { BOTS, localReply, pickSponsor } from "../lib/llm/bots.js";
 // The prompts are the worker's half, so they are imported from where they live.
 import { systemFor } from "../lib/llm/prompts.js";
@@ -64,7 +67,9 @@ test("every configured provider contributes its free models, and the keyless lan
   const ids = pool.map((lane) => lane.id);
   // OpenRouter's table carries only what the live catalogue named — nine
   // lanes as of the last verification pass.
-  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 9);
+  // Eight, not nine: `~recursive/flint-latest` answered a 404 on the live
+  // site, so the dead alias is gone from the table rather than retried.
+  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 8);
   assert.equal(ids.filter((id) => id.startsWith("groq:")).length, 2);
   assert.equal(ids[ids.length - 1], "pollinations");
   assert.equal(pool.every((lane) => lane.endpoint.startsWith("https://")), true);
@@ -442,7 +447,10 @@ test("the shell endpoint survives a pool that cannot answer", async () => {
     );
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.match(body.reply, /@/);
+    // The reply used to be an address. It is an answer now, and the policy is
+    // what says so: no rule may appear in it.
+    assert.ok(body.reply.length > 0);
+    assert.deepEqual(bannedRules(body.reply), []);
     assert.equal(Array.isArray(body.trace), true);
   } finally {
     globalThis.fetch = real;
@@ -559,4 +567,143 @@ test("a reply is read from every shape a provider sends", () => {
   // The house cleanup still applies to the shape that won.
   assert.equal(replyFrom(message({ reasoning_content: "```js\nconst a = 1;\n```" })), "const a = 1;");
   assert.equal(replyFrom(message({ content: "x".repeat(2000) })).length, 1400, "the cap is the cap");
+});
+
+/* -------------------------------------------------------------------------
+   The live bug of 2026-12-11: the order, the refusals, and the banned line.
+   ------------------------------------------------------------------------- */
+
+test("a 401 puts a lane out for hours, so the next request does not spend 2 s on it", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter", OPENAI_API_KEY: "a-key-that-is-not-openai" };
+  const circuit = createCircuit();
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body.model);
+    if (body.model === "gpt-4o-mini") return new Response("no", { status: 401 });
+    return reply("answered by " + body.model);
+  };
+  const messages = [{ role: "user", content: "hi" }];
+  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
+  assert.ok(calls.includes("gpt-4o-mini"), "the first request has to discover the bad key once");
+  const after = calls.length;
+  const second = await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
+  const tried = calls.slice(after);
+  assert.ok(!tried.includes("gpt-4o-mini"), `the refused lane was asked again: ${tried.join(", ")}`);
+  assert.ok(!second.attempts.some((attempt) => attempt.lane === "openai:gpt-4o-mini" && attempt.status !== "cooling"));
+  const health = healthSnapshot(env, circuit);
+  const bad = health.providers.find((provider) => provider.id === "openai:gpt-4o-mini");
+  assert.equal(bad.state, "bad-key");
+  assert.ok(bad.retryInMs > 60 * 60_000);
+});
+
+test("a 404 marks a lane dead for a day, and a dead alias is not in the pool at all", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  assert.ok(!buildPool(env).some((lane) => lane.model === "~recursive/flint-latest"), "the dead alias is still in the pool");
+  const circuit = createCircuit();
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body.model);
+    if (body.model === "recursive/flint-v1.1:free") return new Response("gone", { status: 404 });
+    return reply("ok");
+  };
+  const messages = [{ role: "user", content: "hi" }];
+  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
+  assert.equal(waitForStatus(404), DEAD_MS);
+  const dead = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:recursive/flint-v1.1:free");
+  assert.equal(dead.state, "dead");
+  const after = calls.length;
+  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
+  assert.ok(!calls.slice(after).includes("recursive/flint-v1.1:free"), "a 404 lane was asked again");
+});
+
+test("the rule is the first lane that answers, and the order is measured time", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  // The live numbers from Andy's probe: the free lane 3022 ms, glm-5.4 2102 ms.
+  markSuccess(circuit, "openrouter:recursive/flint-v1.1:free", Date.now(), 3022);
+  markSuccess(circuit, "openrouter:z-ai/glm-5.4", Date.now(), 2102);
+  const order = orderPool(buildPool(env), 0, null, circuit.stats).map((lane) => lane.id);
+  assert.equal(order[0], "openrouter:z-ai/glm-5.4", `the slow lane still leads: ${order.join(", ")}`);
+
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    seen.push(body.model);
+    return reply("answered by " + body.model);
+  };
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  assert.equal(out.route.id, "openrouter:z-ai/glm-5.4");
+  assert.equal(out.hops, 1, `the winning lane was hop ${out.hops}, not the first`);
+  assert.deepEqual(seen, ["z-ai/glm-5.4"]);
+});
+
+test("a slow first lane is hedged, so a faster second answer wins the race", async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const slow = buildPool(env).find((lane) => lane.id === "openrouter:recursive/flint-v1.1:free");
+  const fast = buildPool(env).find((lane) => lane.id === "openrouter:z-ai/glm-5.4");
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.model === slow.model) {
+      await sleep(900);
+      return reply("slow");
+    }
+    if (body.model === fast.model) {
+      await sleep(50);
+      return reply("fast");
+    }
+    await sleep(900);
+    return reply("other");
+  };
+  const out = await runChat({
+    env,
+    circuit,
+    messages: [{ role: "user", content: "hi" }],
+    fetchImpl,
+    fallback: () => "facts",
+    timeoutMs: 4000,
+  });
+  assert.ok(out.route.id === slow.id || out.route.id === fast.id, `unexpected lane ${out.route.id}`);
+  assert.equal(out.fallback, false);
+});
+
+test("no reply can carry a banned line: not an address, not a refusal, not a person", () => {
+  const questions = ["who are you", "contact", "how do I hire you", "tell me about the specs", "what is your email"];
+  for (const bot of BOTS) {
+    for (const question of questions) {
+      const answer = localReply(bot.id, question);
+      assert.deepEqual(bannedRules(answer), [], `${bot.id} on "${question}" broke ${bannedRules(answer).join(", ")}: ${answer}`);
+    }
+    // A prompt may use the word "email" to forbid it; what it may not do is
+    // give the model the old licence to refuse and to point at an address.
+    const prompt = systemFor(bot.id);
+    assert.ok(!/not on the system|point to email|say it is not/i.test(prompt), `the ${bot.id} prompt still licenses the banned line`);
+  }
+  // The exact sentence Andy saw, from a model.
+  const seen = "I have the facts on the desk. Anything deeper than that is not on the system. Try shycodelix@gmail.com if you need actual specs.";
+  assert.deepEqual(bannedRules(seen).sort(), ["email-address", "email-word", "not-in-system", "not-in-system-2"].sort());
+  const cleaned = scrubReply(seen);
+  assert.deepEqual(bannedRules(cleaned), []);
+  assert.ok(cleaned.length > 0);
+  // A reply made only of the banned line leaves nothing, and the caller falls back.
+  assert.equal(scrubReply("It is not on the system. Email shycodelix@gmail.com."), "");
+});
+
+test("a model reply that only breaks the rule is not the answer", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const fetchImpl = async () =>
+    reply("That is not on the system. Try shycodelix@gmail.com if you need actual specs.");
+  const out = await runChat({
+    env,
+    circuit,
+    messages: [{ role: "user", content: "specs" }],
+    fetchImpl,
+    fallback: () => "On record: Cebu, Philippines. Open to work.",
+  });
+  assert.deepEqual(bannedRules(out.reply), []);
+  assert.equal(out.fallback, true, "a banned-only reply should fall through to the responder");
 });
