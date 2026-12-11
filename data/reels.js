@@ -55,4 +55,11 @@ export const youTubeRail = [
     views: "1,052+ views",
     url: "https://www.youtube.com/watch?v=QZZpX7yhZWo",
   },
+  {
+    platform: "youtube",
+    id: "_TOuNSnRv4o",
+    title: "the hidden emotional cost of putting everyone else first for years",
+    views: "352+ views",
+    url: "https://www.youtube.com/watch?v=_TOuNSnRv4o",
+  },
 ];

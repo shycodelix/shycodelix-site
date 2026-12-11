@@ -5,6 +5,7 @@ import ShyIcon from "../components/ShyIcon";
 import { Button } from "../components/ShyUI";
 import CreatorReels from "../components/CreatorReels";
 import CreatorBooking from "../components/CreatorBooking";
+import CreatorLab from "../components/CreatorLab";
 import { archive, photos, profile } from "./data";
 import { caseStudies } from "./work/case-studies";
 import { instagramFeatured, youTubeRail } from "../data/reels";
@@ -174,7 +175,8 @@ export default function Creator() {
           <a href="/work/?discipline=Editing">edits</a>
           <a href="/work/?discipline=Operations">talent</a>
           <a href="#about">about</a>
-          <a href="/os">lab</a>
+          {/* The lab pull-up: the Desktop OS opens in place, no navigation. */}
+          <CreatorLab label="lab" variant="link" />
         </nav>
         <a className="cr-bar-cta" href="#contact">got a project?</a>
       </header>
@@ -235,6 +237,7 @@ export default function Creator() {
           </ol>
           <div className="cr-viewall">
             <Button as="a" href="/work/" tone="quiet">view all work <ShyIcon name="arrow-ne" size="0.9em" /></Button>
+            <Button as="a" href="/resume.pdf" tone="quiet"><ShyIcon name="file" size="0.9em" /> Résumé (PDF)</Button>
             <span className="cr-mono">the /work index filters by Editing, Operations, Production, Brand &amp; social and Creator work</span>
           </div>
         </section>
