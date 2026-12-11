@@ -117,7 +117,7 @@ import {
 } from "../packages/avante-engine/src/sensitivity.js";
 import {
   PROFILES,
-  SCALE_LADDER,
+  DETAIL_STEPS,
   bucketRefresh,
   createAdaptiveGovernor,
   percentile,
@@ -351,9 +351,10 @@ test("a target follows the display unless it is explicit", () => {
   assert.equal(targetFpsFor("nonsense", 60), 60);
 });
 
-test("the governor steps down after two bad windows and up after three good ones", () => {
-  const govern = createAdaptiveGovernor({ targetFps: 60, scale: 1, windowMs: 500 });
-  assert.ok(SCALE_LADDER.includes(govern.scale));
+test("the governor sheds effects after two bad windows and never the scale", () => {
+  const govern = createAdaptiveGovernor({ targetFps: 60, windowMs: 500 });
+  assert.equal(govern.scale, 1, "the picture is drawn at the display's resolution");
+  assert.equal(govern.detail.id, "full");
   const decisions = [];
   // Two seconds of 30 ms frames: way past a 16.6 ms budget.
   for (let index = 0; index < 80; index += 1) {
@@ -361,15 +362,27 @@ test("the governor steps down after two bad windows and up after three good ones
     if (decision) decisions.push(decision);
   }
   const first = decisions.find((decision) => decision.direction === "down");
-  assert.ok(first, "the governor demoted");
-  assert.ok(first.scale < 1, `scale fell to ${first.scale}`);
-  const demoted = govern.scale;
+  assert.ok(first, "the governor shed a rung");
+  // Shadow resolution first, and the render scale untouched: a budget is paid
+  // in effects here, never in pixels.
+  assert.equal(first.detail.id, "shadows");
+  assert.equal(first.detail.shadowMap, 512);
+  assert.equal(first.scale, 1, `scale stayed 1, was ${first.scale}`);
+  assert.equal(govern.scale, 1);
 
-  // Now plenty of headroom for three windows: it climbs back.
-  // Three clean windows after the polluted one: 500 ms each, 4 ms frames.
-  for (let index = 0; index < 620; index += 1) govern.push(4);
-  assert.ok(govern.scale > demoted, "the governor climbed after sustained headroom");
-  assert.ok(govern.scale <= SCALE_LADDER[SCALE_LADDER.length - 1]);
+  // A budget that never recovers walks to the end of the ladder and stops.
+  for (let index = 0; index < 600; index += 1) govern.push(30);
+  assert.equal(govern.detail.id, "draw");
+  assert.equal(govern.detail.effects, false);
+  assert.equal(govern.scale, 1);
+  const demoted = govern.step;
+
+  // Now plenty of headroom for three windows: it climbs back the same way.
+  for (let index = 0; index < 900; index += 1) govern.push(4);
+  assert.ok(govern.step < demoted, "the governor climbed after sustained headroom");
+  assert.equal(govern.scale, 1);
+  // One order, on the way down and on the way up.
+  assert.deepEqual(DETAIL_STEPS.map((step) => step.id), ["full", "shadows", "effects", "draw"]);
 });
 
 test("the governor ignores nonsense samples and resets cleanly", () => {

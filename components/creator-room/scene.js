@@ -28,9 +28,11 @@ export function mountCreatorRoom(container, options = {}) {
   globalThis.__THREE_ROOM__ = THREE;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  // Native pixels: the brief forbids a DPR clamp, so the only cap is the
-  // device's own report. A phone that says 3 gets 3.
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, options.maxPixelRatio ?? 2));
+  // Native pixels: the brief forbids a DPR clamp, so the ratio is the device's
+  // own report and nothing else. A phone that says 3 gets 3 — the old `?? 2`
+  // ceiling said the opposite of this comment, and check:fidelity reads the
+  // code, not the comment.
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.85;
@@ -686,7 +688,7 @@ export function mountCreatorRoom(container, options = {}) {
   const onResize = () => {
     const width = container.clientWidth;
     const height = container.clientHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, options.maxPixelRatio ?? 2));
+    renderer.setPixelRatio(window.devicePixelRatio || 1);
     renderer.setSize(width, height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -721,7 +723,7 @@ export function mountCreatorRoom(container, options = {}) {
       // default, and it does not touch the textures.
       state.lowFi = value;
       renderer.shadowMap.enabled = !value;
-      renderer.setPixelRatio(value ? 1 : Math.min(window.devicePixelRatio || 1, options.maxPixelRatio ?? 2));
+      renderer.setPixelRatio(value ? 1 : (window.devicePixelRatio || 1));
       renderer.setSize(container.clientWidth, container.clientHeight);
     },
     openDrawer() {

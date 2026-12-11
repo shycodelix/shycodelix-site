@@ -1401,15 +1401,18 @@ export default function RoomWalk() {
       if (renderer3d.current) renderer3d.current.render(state, dt);
       else draw();
       drawMap(state);
-      // Adaptive scaling: P95 over two-second windows, one rung at a time.
-      // Only WebGL has a scale to move; the raycaster is already 320 pixels wide.
+      // Adaptive detail: P95 over two-second windows, one rung at a time. The
+      // rung sheds effects, never pixels — shadow resolution, then post effects,
+      // then draw distance — so the picture stays at the display's own
+      // resolution and the scale above is always 1. Only WebGL has effects to
+      // shed; the raycaster is already 320 pixels wide.
       if (renderer3d.current && settingsRef.current.autoScale) {
         const decision = governor.current?.push(performance.now() - drawStart);
         if (decision) {
           setFrameMs(Math.round(decision.p95 * 10) / 10);
           if (decision.direction !== "hold") {
-            renderer3d.current.setScale(decision.scale);
-            setScale(decision.scale);
+            renderer3d.current.setDetail(decision.detail);
+            setScale(renderer3d.current.stats?.().scale ?? 1);
           }
         }
       }

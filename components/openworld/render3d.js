@@ -2062,7 +2062,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     scene.fog.color.set(palette.fog);
     // The fog toggle is a 3D setting too: off is a thinner haze, not an absent
     // world, because a horizon with no atmosphere is a horizon with no distance.
-    scene.fog.density = palette.density * (state.fog === false ? 0.32 : 1);
+    fogBase = palette.density * (state.fog === false ? 0.32 : 1);
+    scene.fog.density = fogBase * shed.draw;
     const angle = nextPhase === "DAY" ? 0.9 : nextPhase === "DAWN" ? 2.3 : nextPhase === "DUSK" ? 3.9 : 5.2;
     const dir = new THREE.Vector3(Math.cos(angle), palette.sunY, Math.sin(angle)).normalize();
     skyUniforms.uSunDir.value.copy(dir);
@@ -2100,10 +2101,12 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     streetFloor.clearcoatRoughness = lerp(0.18, 0.03, wet);
     streetFloor.metalness = lerp(0.06, 0.3, wet);
     // Two toggles, two effects: each one is a frame-budget decision, not a mood.
-    pools.visible = state.reflections !== false;
+    pools.visible = !shed.effects && state.reflections !== false;
     poolMaterial.opacity = POOL_BASE_OPACITY + wet * POOL_WET_OPACITY;
-    glows.visible = state.bloom !== false;
-    vignette.visible = state.bloom !== false;
+    glows.visible = !shed.effects && state.bloom !== false;
+    vignette.visible = !shed.effects && state.bloom !== false;
+    // The palette's density, before the detail rung multiplies it: a shorter
+    // draw distance is a thicker haze, which costs nothing and pops nothing.
     phase = nextPhase;
   }
 
@@ -2155,20 +2158,47 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   }
 
   let lastSize = initial;
-  // The adaptive governor owns this: one rung of the scale ladder at a time.
-  // It is a multiplier on the pixel ratio, not a resize, so the CSS box and the
-  // camera aspect never change when the picture gets cheaper.
+  // The render scale is a multiplier on the pixel ratio, not a resize, so the
+  // CSS box and the camera aspect never change when it moves. It never goes
+  // below 1: the promise is native resolution, and a cheaper frame comes from
+  // the detail ladder (`setDetail`) instead of from a smaller backing store.
   let renderScale = 1;
   let lastWalk = 0;
   const baseRatio = () => window.devicePixelRatio || 1;
 
   function setScale(next) {
     if (!Number.isFinite(next)) return;
-    renderScale = Math.min(2, Math.max(0.5, next));
+    // 1 is the floor, 2 the ceiling (a supersampled capture). Never below the
+    // display: check-fidelity has no exemption for this file, on purpose.
+    renderScale = Math.min(2, Math.max(1, next));
     renderer.setPixelRatio(baseRatio() * renderScale);
     const live = size();
     lastSize = live;
     renderer.setSize(live.width, live.height, false);
+  }
+
+  // What a missed frame budget may take away, in the order the governor takes
+  // it: shadow resolution, then the post effects, then the fog that reads as
+  // draw distance. The visitor's own toggles always win — this can take an
+  // effect away, never switch on one they turned off.
+  const shed = { effects: false, draw: 1 };
+  // The palette's own fog density, kept so a rung can be applied without a
+  // phase change to re-run the mood pass.
+  let fogBase = null;
+
+  function setDetail(next) {
+    if (!next || typeof next !== "object") return;
+    if (Number.isFinite(next.shadowMap) && next.shadowMap !== key.shadow.mapSize.x) {
+      key.shadow.mapSize.set(next.shadowMap, next.shadowMap);
+      // A shadow map is allocated at its size, so a new mapSize is ignored
+      // until the old map is thrown away.
+      if (key.shadow.map) {
+        key.shadow.map.dispose();
+        key.shadow.map = null;
+      }
+    }
+    shed.effects = next.effects === false;
+    shed.draw = Number.isFinite(next.draw) && next.draw > 0 ? next.draw : 1;
   }
 
   // Rolling cost of the last draws, in ms, for the HUD's before/after numbers.
@@ -2226,6 +2256,16 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       moodKey = nextMood;
       applyMood(palettePhase, state, wetFor(SKY[palettePhase], state));
     }
+    // The detail rung applies every frame, not only when the mood changes: a
+    // budget that recovers has to hand the effects back without a phase change
+    // to trigger it, and a rung is one boolean and one multiplier.
+    const wantEffects = !shed.effects;
+    const wantPools = wantEffects && state.reflections !== false;
+    const wantGlow = wantEffects && state.bloom !== false;
+    if (pools.visible !== wantPools) pools.visible = wantPools;
+    if (glows.visible !== wantGlow) glows.visible = wantGlow;
+    if (vignette.visible !== wantGlow) vignette.visible = wantGlow;
+    if (fogBase !== null) scene.fog.density = fogBase * shed.draw;
 
     if (rainOn !== Boolean(state.rain)) {
       rainOn = Boolean(state.rain);
@@ -2502,6 +2542,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     render,
     resize,
     setScale,
+    setDetail,
     setWorld,
     setVehicle,
     setGates,
