@@ -349,9 +349,13 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
   // put a wall (and, while the kit desk was mounted, a desk back) across the whole
   // frame: a spawn view is a view of the world, not of the nearest surface.
   // `?facing=desk` keeps the old orientation for a desk screenshot.
+  // The spawn faces the room, not the east wall. The probe measured the wall at
+  // x 14.19–16 as the centre of the frame at 6–7 m, which is why capture runs 4,
+  // 7 and 8 were one flat surface: the camera was pointed at it. Facing -X puts
+  // the window, the shelving and the door in the first frame instead.
   const startDir = (() => {
-    if (typeof window === "undefined") return 0;
-    return new URLSearchParams(window.location.search).get("facing") === "desk" ? -Math.PI / 2 : 0;
+    if (typeof window === "undefined") return Math.PI;
+    return new URLSearchParams(window.location.search).get("facing") === "desk" ? -Math.PI / 2 : Math.PI;
   })();
   const world = useRef({
     x: 8, y: 4.4, dir: startDir, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,

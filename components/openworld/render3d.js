@@ -2564,6 +2564,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         const value = node?.userData.nearestTo(STANDING_SPAWN.x, STANDING_SPAWN.z);
         return Number.isFinite(value) ? Number(value.toFixed(2)) : null;
       })(),
+      // The whole centre grid, so a frame that is one flat surface can name the
+      // mesh instead of describing it.
+      centre: centre.map((e) => ({ ndc: e.ndc, name: e.name, chain: e.chain, geometry: e.geometry, distance: e.distance, box: e.box })),
       heldBackWalkers: districtLife?.children?.find((child) => child.userData?.heldBack)?.userData.heldBack ?? 0,
     };
   }
