@@ -1,11 +1,10 @@
 name: Telegram bridge
 
 # A push that touches this file applies every patch set under
-# shycodelix/avante/patches and commits what lands. The lane-order pass uses it
-# as its landing door: a set that is already in the tree fails git apply --check
-# and is skipped, so a re-run is always safe. Sets land in path order, so 0004
-# goes in before 0005 and 0006. It runs the whole suite first, so a patch that
-# leaves npm test red is never committed.
+# shycodelix/avante/patches and commits what lands. The engine chat publishes
+# sets; this is their landing door. A set already in the tree fails
+# `git apply --check` and is skipped, so a re-run is always safe. Sets land in
+# path order, and the whole suite runs before anything is committed.
 #
 # A patch set may not touch .github/workflows/: GITHUB_TOKEN cannot push a
 # workflow file, and the run fails at `git push`. Buffy lands workflow files
