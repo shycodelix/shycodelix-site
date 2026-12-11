@@ -79,8 +79,16 @@ const facts = { viewport: `${W}x${H}`, dpr: DPR, route: ROUTE, name: NAME };
 try {
   await page.goto(`http://127.0.0.1:${PORT}${ROUTE}`, { waitUntil: "domcontentloaded", timeout: 120000 });
   if (OPEN_APP) {
-    const icon = await page.waitForSelector(".desk-icon", { timeout: 60000 });
-    await icon.click();
+    // The wallpaper icon is hidden below 640 px on purpose — the Dock carries
+    // the app there — so the door is whichever of the two is actually visible.
+    const icon = page.locator(".desk-icon");
+    if (await icon.isVisible().catch(() => false)) {
+      await icon.click();
+    } else {
+      const dock = page.locator('.desk-dock-item[aria-label="Open AVANTE_OPEN_WORLD.EXE"]');
+      await dock.waitFor({ state: "visible", timeout: 60000 });
+      await dock.click();
+    }
   }
   const canvas = await page.waitForSelector("canvas", { timeout: 120000 });
   facts.canvas = await canvas.boundingBox();
