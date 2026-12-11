@@ -75,7 +75,13 @@ test("every configured provider contributes its free models, and the keyless lan
   // Three, not nine. Every id here answered 200 on the live site; four `:free`
   // slugs answered 404 and one alias never answered at all, so they are gone
   // from the source instead of sitting in the pool to be cooled on every cycle.
-  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 3);
+  // Four now: `meta/muse-ember-1.1:free` answered 200 with real text, so it
+  // joined the table ahead of the slower free lanes.
+  const orLanes = pool.filter((lane) => lane.id.startsWith("openrouter:"));
+  assert.equal(orLanes.filter((lane) => !lane.paid).length, 4);
+  // Paid lanes exist in the table but never in a race without Paid Mode.
+  assert.equal(orLanes.filter((lane) => lane.paid).length, 3);
+  assert.ok(!buildPool({ GROQ_API_KEY: "k" }).some((lane) => lane.paid), "a paid lane without its key");
   assert.equal(ids.filter((id) => id.startsWith("groq:")).length, 2);
   assert.equal(ids[ids.length - 1], "pollinations");
   assert.equal(pool.every((lane) => lane.endpoint.startsWith("https://")), true);
@@ -493,7 +499,7 @@ test("a conversation is trimmed by what it costs, not by how many turns it has",
    A lane that is up but has never answered is not the same as a lane that
    answers every time, and the health snapshot is where that difference shows. */
 test("the circuit records what each lane has actually done", async () => {
-  const env = { GROQ_API_KEY: "k", OPENAI_API_KEY: "k" };
+  const env = { GROQ_API_KEY: "k", OPENAI_API_KEY: "k", OPENAI_LANE_VERIFIED: "1" };
   const pool = buildPool(env);
   const groq = pool.find((lane) => lane.label === "Groq");
   const openai = pool.find((lane) => lane.id.startsWith("openai:"));
@@ -585,7 +591,10 @@ test("a reply is read from every shape a provider sends", () => {
    ------------------------------------------------------------------------- */
 
 test("a 401 puts a lane out for hours, so the next request does not spend 2 s on it", async () => {
-  const env = { OPENROUTER_API_KEY: "test-openrouter", OPENAI_API_KEY: "a-key-that-is-not-openai" };
+  // `OPENAI_LANE_VERIFIED=1` is the operator's word that the key passed a real
+  // check. Without it the lane is not in the pool at all, so this test uses it
+  // to keep covering the 401 path.
+  const env = { OPENROUTER_API_KEY: "test-openrouter", OPENAI_API_KEY: "a-key-that-is-not-openai", OPENAI_LANE_VERIFIED: "1" };
   const circuit = createCircuit();
   const calls = [];
   const fetchImpl = async (url, init) => {
@@ -623,7 +632,9 @@ test("a 404 marks a lane dead for a day, and a dead alias is not in the pool at 
     return reply("ok");
   };
   const messages = [{ role: "user", content: "hi" }];
-  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
+  // Pinned, so the 404 is recorded on the lane under test instead of whichever
+  // lane the cold rotation happened to pick.
+  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts", pinned: "openrouter:recursive/flint-v1.1:free" });
   assert.equal(waitForStatus(404), DEAD_MS);
   const dead = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:recursive/flint-v1.1:free");
   assert.equal(dead.state, "missing-model");
@@ -669,7 +680,9 @@ test("a slow first lane is hedged, so a faster second answer wins the race", asy
       await sleep(50);
       return reply("fast");
     }
-    await sleep(900);
+    // The reasoning lane is held past the deadline, so this test races the two
+    // lanes it names and not a third that happens to answer "other".
+    await sleep(5000);
     return reply("other");
   };
   const out = await runChat({
@@ -722,17 +735,40 @@ test("a model reply that only breaks the rule is not the answer", async () => {
   assert.equal(out.fallback, true, "a banned-only reply should fall through to the responder");
 });
 
-test("a lane that cannot answer is never the first attempt", () => {
-  const env = { OPENROUTER_API_KEY: "k", OPENAI_API_KEY: "a-key-that-is-not-openai" };
+test("an unproven key is not in the pool, and a proven one is still last", () => {
+  // The key is present, but nothing has proved it answers, so the lane does not
+  // exist: a cold isolate cannot try it and cannot call it `ok`.
+  const unproven = buildPool({ OPENROUTER_API_KEY: "k", OPENAI_API_KEY: "a-key-that-is-not-openai" });
+  assert.ok(!unproven.some((lane) => lane.id === "openai:gpt-4o-mini"), "an unproven lane is in the pool");
+  const env = { OPENROUTER_API_KEY: "k", OPENAI_API_KEY: "a-key-that-is-not-openai", OPENAI_LANE_VERIFIED: "1" };
   // Cold start: nothing measured, so the rotation is free to pick anyone. The
   // demoted lane still goes last, because it answered 401 on the live site.
   for (let cursor = 0; cursor < 12; cursor += 1) {
     const order = orderPool(buildPool(env), cursor, null, null).map((lane) => lane.id);
     assert.notEqual(order[0], "openai:gpt-4o-mini", `cursor ${cursor}: ${order.join(", ")}`);
-    assert.equal(order[order.length - 1], "openai:gpt-4o-mini", `cursor ${cursor}: the demoted lane is not last`);
+    assert.equal(order[order.length - 1], "openai:gpt-4o-mini", `cursor ${cursor}: the demoted lane is not last: ${order.join(", ")}`);
   }
   const pool = buildPool(env);
   assert.equal(pool.find((lane) => lane.id === "openai:gpt-4o-mini").demoted, true);
+});
+
+test("a lane this instance has not asked says unknown, never ok, and has no ms", () => {
+  const env = { OPENROUTER_API_KEY: "k" };
+  const circuit = createCircuit();
+  const cold = healthSnapshot(env, circuit);
+  for (const provider of cold.providers) {
+    assert.equal(provider.state, "unknown", `${provider.id} claimed ${provider.state} on a cold start`);
+    assert.equal(provider.ms, null, `${provider.id} claimed ${provider.ms} ms without a request`);
+    assert.equal(provider.tried, false);
+  }
+  const now = Date.now();
+  markSuccess(circuit, "openrouter:z-ai/glm-5.4", now, 1400);
+  const warm = healthSnapshot(env, circuit, now + 10);
+  const glm = warm.providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
+  assert.equal(glm.state, "ok");
+  assert.equal(glm.ms, 1400);
+  const never = warm.providers.find((provider) => provider.id === "openrouter:amazon/ergo-1.0");
+  assert.equal(never.state, "unknown", "one lane answering must not make the others look healthy");
 });
 
 /* -------------------------------------------------------------------------

@@ -19,6 +19,7 @@ import {
   runChat,
 } from "../lib/llm/router.js";
 import { localReply, pickSponsor } from "../lib/llm/bots.js";
+import { moneyLabel, paidBlocked, paidMode, readBalance } from "../lib/llm/balance.js";
 // The prompts are the worker's half of the personas; the browser gets the rest.
 import { systemFor } from "../lib/llm/prompts.js";
 
@@ -515,12 +516,19 @@ async function chat(request, env, ctx) {
   const packed = read.rtk ? compressMessages(raw) : { messages: raw, tokensSaved: 0 };
 
   const circuit = circuitFor();
+  // One cached read a minute, and only when a key exists: the money line and
+  // the paid gate come from the same fact.
+  const balance = env.OPENROUTER_API_KEY ? await readBalance(env) : null;
+  const gate = paidMode(env, balance);
+  const blocked = paidBlocked(circuit);
   const out = await runChat({
     env,
     circuit,
     messages: packed.messages,
     pinned: read.pinned,
     onAttempt: noteHop,
+    paidOn: gate.on && !blocked,
+    paidReason: blocked ? `blocked-${blocked.reason}` : gate.reason,
     fallback: (question) => localReply(read.bot, question),
   });
 
@@ -547,6 +555,13 @@ async function chat(request, env, ctx) {
     hops: out.hops,
     ms: out.ms,
     tokensSaved: packed.tokensSaved,
+    // The resolved model id that answered, the lane and its time, and the money
+    // state. Never a model name we did not see answer.
+    model: out.route?.model || null,
+    lane: out.route?.id || null,
+    lastMs: out.attempts.find((attempt) => attempt.lane === out.route?.id)?.ms ?? null,
+    money: moneyLabel(balance),
+    paidMode: { on: gate.on && !blocked, reason: blocked ? `blocked-${blocked.reason}` : gate.reason },
     attempts: out.attempts.map(({ lane, status, ms }) => ({ lane, status, ms })),
     sponsor: pickSponsor(question),
     checkedAt: new Date().toISOString(),
@@ -558,10 +573,11 @@ async function chat(request, env, ctx) {
    so a badge never reads a stale route. */
 async function llmHealth(env) {
   await ready();
+  const balance = env.OPENROUTER_API_KEY ? await readBalance(env) : null;
   return json({
     status: "ok",
     site: "shycodelix",
-    ...healthSnapshot(env, circuitFor()),
+    ...healthSnapshot(env, circuitFor(), Date.now(), balance),
     recent: [...recent].reverse(),
   });
 }
