@@ -1,0 +1,111 @@
+/* One picture of the world, taken where WebGL can actually draw.
+
+   The sandbox a pass runs in has no GPU and its Chromium refuses to make a
+   WebGL context that survives a screenshot, so every visual claim has been
+   "Andy's capture, not this pass's". This script runs on a GitHub runner
+   instead, where Chromium can fall back to SwiftShader — a software
+   rasteriser — and the picture is real.
+
+     xvfb-run -a node scripts/capture-world.mjs
+
+   Inputs, all from the environment so a workflow input can drive them:
+
+     CAPTURE_W / CAPTURE_H   viewport in CSS pixels        (default 1440 x 900)
+     CAPTURE_DPR             device pixel ratio            (default 2)
+     CAPTURE_NAME            file name without extension   (default world-1440)
+     CAPTURE_ROUTE           route to open                 (default /os/desktop/)
+     CAPTURE_APP             press the desktop icon first  (default 1)
+     CAPTURE_SETTLE          ms to wait before the shutter (default 12000)
+
+   It serves `out/` itself, so no dev server is started and the tree under test
+   is the export that ships.
+*/
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { mkdir, readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+
+const W = Number(process.env.CAPTURE_W || 1440);
+const H = Number(process.env.CAPTURE_H || 900);
+const DPR = Number(process.env.CAPTURE_DPR || 2);
+const NAME = process.env.CAPTURE_NAME || `world-${W}`;
+const ROUTE = process.env.CAPTURE_ROUTE || "/os/desktop/";
+const OPEN_APP = process.env.CAPTURE_APP !== "0";
+const SETTLE = Number(process.env.CAPTURE_SETTLE || 12000);
+const OUT = "out";
+const DIR = "captures";
+const PORT = Number(process.env.CAPTURE_PORT || 3400);
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
+  ".mjs": "text/javascript", ".json": "application/json", ".png": "image/png",
+  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+  ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf",
+  ".wasm": "application/wasm", ".glb": "model/gltf-binary", ".hdr": "image/vnd.radiance",
+  ".mp4": "video/mp4", ".txt": "text/plain", ".xml": "application/xml", ".pdf": "application/pdf",
+};
+
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(String(req.url || "/").split("?")[0]));
+  for (const candidate of [join(OUT, path), join(OUT, path, "index.html")]) {
+    try {
+      const body = await readFile(candidate);
+      res.writeHead(200, { "content-type": TYPES[extname(candidate)] || "application/octet-stream" });
+      res.end(body);
+      return;
+    } catch {}
+  }
+  res.writeHead(404, { "content-type": "text/plain" });
+  res.end("not in the export");
+});
+await new Promise((resolve) => server.listen(PORT, "127.0.0.1", resolve));
+
+// SwiftShader is the point of this job: a runner has no GPU, so the software
+// rasteriser is the only thing that can draw the scene at all.
+const browser = await chromium.launch({
+  headless: true,
+  args: [
+    "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+    "--ignore-gpu-blocklist", "--enable-webgl", "--disable-dev-shm-usage", "--no-sandbox",
+  ],
+});
+const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (error) => errors.push(String(error).slice(0, 240)));
+page.on("console", (message) => { if (message.type() === "error") errors.push(message.text().slice(0, 240)); });
+
+const facts = { viewport: `${W}x${H}`, dpr: DPR, route: ROUTE, name: NAME };
+try {
+  await page.goto(`http://127.0.0.1:${PORT}${ROUTE}`, { waitUntil: "domcontentloaded", timeout: 120000 });
+  if (OPEN_APP) {
+    const icon = await page.waitForSelector(".desk-icon", { timeout: 60000 });
+    await icon.click();
+  }
+  const canvas = await page.waitForSelector("canvas", { timeout: 120000 });
+  facts.canvas = await canvas.boundingBox();
+  // A WebGL context is proof the rasteriser is drawing, not a blank sheet: the
+  // screenshot of a dead context is a white page that looks like a bug.
+  facts.webgl = await page.evaluate(() => {
+    const c = document.querySelector("canvas");
+    const gl = c && (c.getContext("webgl2") || c.getContext("webgl"));
+    if (!gl) return "no context";
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "context without a renderer name";
+  });
+  await page.waitForTimeout(SETTLE);
+  await mkdir(DIR, { recursive: true });
+  await page.screenshot({ path: join(DIR, `${NAME}.png`), timeout: 120000 });
+  const { statSync } = await import("node:fs");
+  facts.file = join(DIR, `${NAME}.png`);
+  facts.bytes = statSync(join(DIR, `${NAME}.png`)).size;
+  facts.ok = facts.bytes > 20000;
+} catch (error) {
+  facts.ok = false;
+  facts.failure = String(error).slice(0, 400);
+}
+facts.errors = errors.slice(0, 8);
+console.log(`capture ${facts.ok ? "ok" : "FAILED"}: ${JSON.stringify(facts, null, 1)}`);
+await browser.close();
+server.close();
+process.exit(facts.ok ? 0 : 1);
