@@ -2044,6 +2044,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
 
   const clamp01 = (value) => Math.min(1, Math.max(0, value));
   const lerp = (from, to, t) => from + (to - from) * t;
+  // R-013 #11: the eye settles instead of being welded to the body.
+  const cameraWeight = { eye: null };
 
   /**
    * How wet the asphalt is. Rain dominates; the hour sets the base, because a
@@ -2439,9 +2441,14 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       const x = state.x;
       const z = state.y;
       const dir = state.dir;
-      camera.position.set(x, eye + bob, z);
+      // The height is eased, so a step is a settle and a stop is a stop:
+      // weight comes from the lag, not from a bigger bob. Reduced motion takes
+      // the same eye with no lag at all, because lag is motion.
+      const target = eye + bob;
+      cameraWeight.eye = cameraWeight.eye == null || state.reduce ? target : lerp(cameraWeight.eye, target, 0.25);
       const pitch = state.crouch ? -0.18 : 0;
-      camera.lookAt(x + Math.cos(dir) * 3, eye + bob + pitch, z + Math.sin(dir) * 3);
+      camera.position.set(x, cameraWeight.eye, z);
+      camera.lookAt(x + Math.cos(dir) * 3, cameraWeight.eye + pitch, z + Math.sin(dir) * 3);
       camera.fov = 68;
     }
     camera.updateProjectionMatrix();
