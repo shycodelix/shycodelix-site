@@ -18,6 +18,7 @@ import {
   parseSlash,
   SLASH_COMMANDS,
 } from "../packages/avante-engine/src/agent";
+import { createPluginHost, pluginsReply } from "../packages/avante-engine/src/plugins/index.js";
 
 /* ---------------------------------------------------------------------------
    The Desktop OS terminal, with an agent in it.
@@ -33,6 +34,8 @@ import {
 
 const HELP = [
   "help                    this list",
+  "/plugins [id]           the seven runtime plugins; switch one by id",
+  "/awake on|off|status    hold this tab awake for a long run",
   "ask <question>          the on-board model, or start with ?",
   "/model [id]             the open-weight pool; pin one by id",
   "/buffy                  fold every open row into one ordered plan",
@@ -52,6 +55,10 @@ const HELP = [
   "exit                    closes this window",
   "anything else           is a prompt: the agent reads, checks and answers",
 ];
+
+// The seven runtime plugins (master brief section 23). The host is the
+// engine's; this desk prints it and switches one, and nothing else.
+const pluginHost = createPluginHost();
 
 const FILES = [
   "about_me.txt   stream_kit.exe  it_was_lag.mp4  Stream.cal",
@@ -228,6 +235,30 @@ export default function Terminal({ open, close, say }) {
         push([{ k: "ok", t: `pinned ${known.id} · ${known.name}` }]);
         return;
       }
+      case "plugins": {
+        const id = parsed.arg.trim();
+        if (!id) {
+          push(pluginsReply(pluginHost).split("\n").map((line) => ({ k: line.startsWith("off") ? "warn" : "ok", t: line })));
+          return;
+        }
+        try {
+          const on = pluginHost.toggle(id);
+          push([{ k: "ok", t: `${id} is now ${on ? "on" : "off"}. /plugins lists them all.` }]);
+        } catch (error) {
+          push([{ k: "warn", t: String(error.message || error) }]);
+        }
+        return;
+      }
+      case "awake": {
+        const action = (parsed.arg.trim().toLowerCase() || "status");
+        if (!["on", "off", "status"].includes(action)) {
+          push([{ k: "warn", t: "/awake on|off|status" }]);
+          return;
+        }
+        const result = pluginHost.first("awake", { action, platform: "browser" });
+        push([{ k: result?.ok ? "ok" : "warn", t: result?.ok ? `keep-awake ${result.on ? "on" : "off"} — ${result.command || "released"}` : (result?.reason || "keep-awake is off") }]);
+        return;
+      }
       case "buffy":
         buffy();
         return;
@@ -253,7 +284,7 @@ export default function Terminal({ open, close, say }) {
         session.current.clear();
         return;
       default:
-        push([{ k: "warn", t: `/${parsed.command} is not a slash command. The six are: ${SLASH_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.` }]);
+        push([{ k: "warn", t: `/${parsed.command} is not a slash command. ${SLASH_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.` }]);
     }
   }
 

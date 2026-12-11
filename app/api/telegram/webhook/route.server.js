@@ -56,6 +56,7 @@ import {
   modelReport,
 } from "../../../../packages/avante-engine/src/agent.js";
 import { moneyLabel, paidMode, readBalance } from "../../../../lib/llm/balance.js";
+import { createPluginHost, pluginsReply } from "../../../../packages/avante-engine/src/plugins/index.js";
 
 /**
  * The money state and the paid gate for the bot's own answers. One cached read a
@@ -177,6 +178,9 @@ async function avanteStatus() {
 // is answered with the truth about this deployment, not a table of wishes.
 const lanes = new Map();
 const LANE_LIMIT = 256;
+// The seven runtime plugins (section 23), one host per process. A switch lasts
+// for the life of this instance, and the reply says so.
+const pluginHost = createPluginHost();
 
 function rememberLane(chatId, lane, model) {
   if (!lane && !model) return;
@@ -373,6 +377,9 @@ async function dispatchBuffy(instruction, target) {
   return { wired: true, repo, actions: `https://github.com/${repo}/actions/workflows/buffy.yml` };
 }
 
+// One host per process: the seven plugins, each one switchable from /plugins.
+const pluginHost = createPluginHost();
+
 async function answer(parsed, prompt, status = null) {
   switch (parsed.command) {
     case "start":
@@ -464,29 +471,23 @@ async function answer(parsed, prompt, status = null) {
       if (!route) return `"${arg}" matches no skill route — a plain prompt, answered by the lane rotation with nothing auto-loaded.`;
       return `"${arg}" → ${route.id}: loads ${route.skills.join(" + ")}; checks ${route.tools.join(", ")}.`;
     }
-    case "plugins":
-      // The seven runtime plugins, in pipeline order. Each is a pure decision
-      // in the SDK (`packages/avante-engine-sdk/src/plugins.js`); the host runs
-      // the side effect — the wake lock, the abort, the re-prompt.
-      return [
-        "The seven runtime plugins, in pipeline order:",
-        "  reasoning-effort-router — scales the reasoning budget to the task; a manual level wins.",
-        "  rea — bounds the trace: steps, checkpoints and a token budget per effort.",
-        "  context-compressor — at 65% of the window, folds old turns and keeps the memory deltas.",
-        "  system-prompt-rewriter — one prompt per model family and surface, boilerplate stripped.",
-        "  tool-call-leak-guard — strips raw tool-call markup before anything is posted.",
-        "  degeneration-guard — catches loops and cut streams, hands off to the steady lane.",
-        "  dsh-awake — names the platform's keep-awake call and releases it on exit.",
-      ].join("\n");
-    case "awake":
-      // Honest on this transport: a serverless webhook is not a daemon, so
-      // there is no idle sleep to prevent here. The watchdog belongs where the
-      // work runs, and the plan for each platform is what this answers.
-      return [
-        `awake: ${parsed.arg.trim() || "status"} — this transport is a serverless webhook: no daemon runs here, so there is no idle sleep to hold off.`,
-        "where the work runs: caffeinate -i -w <pid> (macOS) · systemd-inhibit --what=idle:sleep … (Linux) · powercfg /requestsoverride … (Windows) · navigator.wakeLock(\"screen\") (a Desktop OS tab).",
-        "the plan is a pure decision in the SDK (awakePlan / awakeState); the host holds the lock and releases it on completion, error or exit.",
-      ].join("\n");
+    case "plugins": {
+      const id = parsed.arg.trim();
+      if (!id) return pluginsReply(pluginHost);
+      try {
+        const on = pluginHost.toggle(id);
+        return `${id} is now ${on ? "on" : "off"}. /plugins lists them all.`;
+      } catch (error) {
+        return String(error.message || error);
+      }
+    }
+    case "awake": {
+      const action = (parsed.arg.trim().toLowerCase() || "status");
+      if (!["on", "off", "status"].includes(action)) return "/awake on|off|status";
+      const result = pluginHost.first("awake", { action, platform: process.platform });
+      if (!result?.ok) return result?.reason || "keep-awake is off";
+      return `keep-awake ${result.on ? "on" : "off"} — ${result.command || "released"}`;
+    }
     default:
       return `/${parsed.command} is not one of the bot's commands: ${TELEGRAM_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.`;
   }
