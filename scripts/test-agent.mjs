@@ -287,6 +287,9 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "dueJobs",
       "finishJob",
       "formatElapsed",
+      // Added with the greeting fix: upstream `ai-cli.js` exports both, and the
+      // vendored copy carries them, so the parity list must name them.
+      "greetingFor",
       "handlingOf",
       "isStateQuestion",
       "jobCommand",
@@ -320,6 +323,7 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "taskFrom",
       "telegramSessionKey",
       "telegramStatus",
+      "thanksFor",
       "traceStep",
       "verifyBeforeClose",
     ]

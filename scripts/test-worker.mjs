@@ -10,6 +10,7 @@
  *
  * Usage:  npm test
  */
+import { banned } from "../lib/llm/policy.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import handler, { assetPathFor, cachedAnswer, clearAnswerCache, limit, offlineAnswer, rememberAnswer, resetThrottle } from "../sites-static/serve.js";
@@ -118,7 +119,12 @@ test("a page the export does not have is a 404", async () => {
 });
 
 test("the facts answer covers availability and skills", () => {
-  assert.match(offlineAnswer("are you available for hire?"), /@/);
+  // It asserted the address, and Andy banned the bot from giving one, so the
+  // claim it makes now is the one that is still true: an answer, and no banned
+  // line in it.
+  const availability = offlineAnswer("are you available for hire?");
+  assert.match(availability, /work/i);
+  assert.equal(banned(availability), null);
   assert.match(offlineAnswer("what are your skills"), /video editing/i);
   assert.match(offlineAnswer("where are you based?"), /Cebu/i);
 });

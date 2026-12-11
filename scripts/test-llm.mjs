@@ -584,17 +584,20 @@ test("a 401 puts a lane out for hours, so the next request does not spend 2 s on
     return reply("answered by " + body.model);
   };
   const messages = [{ role: "user", content: "hi" }];
-  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
-  assert.ok(calls.includes("gpt-4o-mini"), "the first request has to discover the bad key once");
-  const after = calls.length;
-  const second = await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
-  const tried = calls.slice(after);
-  assert.ok(!tried.includes("gpt-4o-mini"), `the refused lane was asked again: ${tried.join(", ")}`);
-  assert.ok(!second.attempts.some((attempt) => attempt.lane === "openai:gpt-4o-mini" && attempt.status !== "cooling"));
-  const health = healthSnapshot(env, circuit);
-  const bad = health.providers.find((provider) => provider.id === "openai:gpt-4o-mini");
+  // Pinned, so the lane is asked alone and the refusal is recorded for real:
+  // that is the one path that still reaches a demoted lane.
+  await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts", pinned: "openai:gpt-4o-mini" });
+  assert.deepEqual(calls, ["gpt-4o-mini"]);
+  const bad = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openai:gpt-4o-mini");
   assert.equal(bad.state, "bad-key");
   assert.ok(bad.retryInMs > 60 * 60_000);
+
+  // Unpinned, the pool answers elsewhere and never asks the refused lane.
+  calls.length = 0;
+  const second = await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
+  assert.ok(!calls.includes("gpt-4o-mini"), `the refused lane was asked again: ${calls.join(", ")}`);
+  assert.notEqual(second.route.id, "openai:gpt-4o-mini");
+  assert.ok(!second.attempts.some((attempt) => attempt.lane === "openai:gpt-4o-mini" && attempt.status !== "cooling"));
 });
 
 test("a 404 marks a lane dead for a day, and a dead alias is not in the pool at all", async () => {
@@ -706,4 +709,17 @@ test("a model reply that only breaks the rule is not the answer", async () => {
   });
   assert.deepEqual(bannedRules(out.reply), []);
   assert.equal(out.fallback, true, "a banned-only reply should fall through to the responder");
+});
+
+test("a lane that cannot answer is never the first attempt", () => {
+  const env = { OPENROUTER_API_KEY: "k", OPENAI_API_KEY: "a-key-that-is-not-openai" };
+  // Cold start: nothing measured, so the rotation is free to pick anyone. The
+  // demoted lane still goes last, because it answered 401 on the live site.
+  for (let cursor = 0; cursor < 12; cursor += 1) {
+    const order = orderPool(buildPool(env), cursor, null, null).map((lane) => lane.id);
+    assert.notEqual(order[0], "openai:gpt-4o-mini", `cursor ${cursor}: ${order.join(", ")}`);
+    assert.equal(order[order.length - 1], "openai:gpt-4o-mini", `cursor ${cursor}: the demoted lane is not last`);
+  }
+  const pool = buildPool(env);
+  assert.equal(pool.find((lane) => lane.id === "openai:gpt-4o-mini").demoted, true);
 });
