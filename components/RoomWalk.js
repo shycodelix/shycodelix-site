@@ -637,6 +637,10 @@ export default function RoomWalk() {
           done: [...(state.contract?.done || [])],
         },
         paused: Boolean(state.paused),
+        // The world's own answer, as a boolean. The rail's `aria-pressed` is an
+        // attribute, so reading it back gave the string "true" — true-looking
+        // and useless to a check that wants to know whether the phone is open.
+        phone: Boolean(phone),
         // The ring cache's counters: a review of the streamed district can see
         // whether the LRU is doing its job instead of guessing.
         stream: ringStats(),
