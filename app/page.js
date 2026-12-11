@@ -2,9 +2,9 @@ import Creator from "./creator";
 import { FEED_TYPES } from "../lib/feed";
 
 export const metadata = {
-  title: { absolute: "shycodelix — creator & ops lead" },
+  title: { absolute: "shycodelix — video editing, talent management, creator" },
   description:
-    "Short-form content that travels, esports rosters and tournaments run end to end, and the shows around them. Reels, portraits, services and a direct booking desk — plus the Desktop OS sandbox.",
+    "Short and long form that holds, creator rosters run end to end, and a live presence across five platforms. Featured work, the numbered capability matrix, the client roster and a direct line — plus the Desktop OS sandbox.",
   alternates: { canonical: "/", types: FEED_TYPES },
 };
 
