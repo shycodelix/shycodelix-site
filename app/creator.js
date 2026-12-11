@@ -98,6 +98,27 @@ const CLIENTS = [
   "Alorica", "IntouchCX", "McDonald's", "Nooga Taxi", "Gazoop",
 ];
 
+// The résumé in full: a role only where the record states one (the four
+// titles Andy has used), the organisation alone where it does not. No
+// invented titles, no invented dates.
+const EXPERIENCE = [
+  ["Avante Esports", "Content Creator"],
+  ["Drippy Lab", "Team Manager"],
+  ["Glitch Agency", "Talent Lead"],
+  ["AXA Philippines", "Unit Head"],
+  ["PUBG Mobile Esports · VNG Corporation · Tencent Games", "event & broadcast edits"],
+  ["BOOM Esports · Abaddon Esports · Lionne Esports · Polaris Esports", "roster & talent operations"],
+  ["Alorica", "DoorDash"],
+  ["IntouchCX", "Whatnot"],
+  ["AcadArena", ""],
+  ["UNITY Productions", ""],
+  ["Nooga Taxi", ""],
+  ["Amazon UK", ""],
+  ["McDonald's PH", ""],
+  ["Gazoop", ""],
+  ["Bertulfo-Piasidad Law Firm", ""],
+];
+
 // The three lanes the site is balanced across, as the about section states them.
 const LANES = [
   {
@@ -308,6 +329,24 @@ export default function Creator() {
               ))}
             </div>
           </div>
+        </section>
+
+        {/* ---- experience* ---- */}
+        <section id="cv" className="cr-sec">
+          <h2 className="cr-title">experience<span className="cr-sig" aria-hidden="true">*</span></h2>
+          <p className="cr-note">
+            <span className="cr-sig" aria-hidden="true">* </span>
+            The résumé in full — role where the record states one, the organisation where it does not. The PDF
+            carries the same lines.
+          </p>
+          <ul className="cr-cv">
+            {EXPERIENCE.map(([org, note]) => (
+              <li key={org}>
+                <b>{org}</b>
+                {note ? <span>{note}</span> : null}
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* ---- got a project in mind? ---- */}

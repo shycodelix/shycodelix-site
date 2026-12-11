@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import {
   CRTS,
   CRT_NAME,
@@ -12,6 +13,7 @@ import {
   WALLPAPERS,
   WALLPAPER_NAME,
 } from "../lib/deskSettings";
+import { PLUGINS } from "../packages/avante-engine/src/plugins/index.js";
 import LicencesPanel from "./LicencesPanel";
 
 /* ---------------------------------------------------------------------------
@@ -55,6 +57,61 @@ function Choice({ active, onClick, children, note }) {
     >
       {children}
     </button>
+  );
+}
+
+/* Keep awake — the browser half of dsh-awake, the desk's own toggle: this
+   tab's screen wake lock. The browser releases the lock when the tab hides,
+   so the status says that instead of promising more than the platform does. */
+function KeepAwake({ say, beep }) {
+  const supported = typeof navigator !== "undefined" && "wakeLock" in navigator;
+  const [on, setOn] = useState(false);
+  const [note, setNote] = useState(supported ? "off until you hold it" : "this browser holds no wake lock");
+  const sentinel = useRef(null);
+
+  const release = async () => {
+    try { await sentinel.current?.release(); } catch { /* the lock is already gone */ }
+    sentinel.current = null;
+  };
+
+  const hold = async () => {
+    if (!supported) return;
+    try {
+      sentinel.current = await navigator.wakeLock.request("screen");
+      sentinel.current.addEventListener("release", () => {
+        setOn(false);
+        setNote("released — the tab hid, or the run finished");
+      });
+      setOn(true);
+      setNote("held until you turn it off or this tab hides");
+      beep(620);
+      say("Keep awake on. This tab will not idle-sleep.");
+    } catch (error) {
+      setOn(false);
+      setNote(error?.message || "the browser refused the lock");
+    }
+  };
+
+  useEffect(() => () => { release(); }, []);
+
+  return (
+    <Row label="Keep awake" hint="dsh-awake's browser half: holds this tab awake for a long render.">
+      <Choice
+        active={!on}
+        onClick={() => {
+          release().then(() => {
+            setOn(false);
+            setNote("off until you hold it");
+            beep(520);
+            say("Keep awake off.");
+          });
+        }}
+      >
+        Off
+      </Choice>
+      <Choice active={on} onClick={hold}>On</Choice>
+      <span className="settings-note">{note}</span>
+    </Row>
   );
 }
 
@@ -149,6 +206,26 @@ export default function SystemSettings({
             On
           </Choice>
         </Row>
+      </section>
+
+      <section aria-labelledby="settings-automation">
+        <h2 id="settings-automation">Automation</h2>
+        <p className="note">
+          The desk's Ava runs on seven runtime middleware plugins. This window holds the keep-awake
+          toggle and the map; the Terminal's <code>/plugins</code> switches any one of the seven off.
+        </p>
+        <KeepAwake say={say} beep={beep} />
+        <div className="settings-row">
+          <div className="settings-label">
+            <b>Runtime plugins</b>
+            <span>Each one decides; each one can be switched off. The map, not the switches.</span>
+          </div>
+          <ul className="settings-list">
+            {PLUGINS.map((plugin) => (
+              <li key={plugin.id}><b>{plugin.id}</b><span>{plugin.summary}</span></li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <section aria-labelledby="settings-licences" id="settings-licences">

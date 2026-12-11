@@ -764,6 +764,34 @@
   margin: 0;
 }
 
+/* ---------- experience* ---------- */
+
+.cr-cv {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.cr-cv li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.cr-cv b {
+  font-weight: 600;
+}
+
+.cr-cv span {
+  color: var(--ink-faint);
+  text-align: right;
+}
+
 /* ---------- responsive ---------- */
 
 @media (max-width: 920px) {
@@ -803,6 +831,15 @@
 
   .cr-bar-cta {
     margin-left: auto;
+  }
+
+  .cr-cv li {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .cr-cv span {
+    text-align: left;
   }
 }
 
