@@ -1,18 +1,13 @@
-import SmoothScroll from "../components/SmoothScroll";
-import Reader from "./reader";
+import Creator from "./creator";
 import { FEED_TYPES } from "../lib/feed";
 
 export const metadata = {
-  title: { absolute: "shycodelix — esports operations, production and content" },
+  title: { absolute: "shycodelix — creator & ops lead" },
   description:
-    "Esports operations, production and content: nine years of customer-facing leadership, a Dota 2 squad through The International, and Avante Esports. Verified record, selected work and contact.",
+    "Short-form content that travels, esports rosters and tournaments run end to end, and the shows around them. Reels, portraits, services and a direct booking desk — plus the Desktop OS sandbox.",
   alternates: { canonical: "/", types: FEED_TYPES },
 };
 
 export default function Home() {
-  return (
-    <SmoothScroll>
-      <Reader />
-    </SmoothScroll>
-  );
+  return <Creator />;
 }

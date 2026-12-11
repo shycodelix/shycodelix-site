@@ -53,7 +53,8 @@ for (const file of styleFiles) {
 
 /* ---------- 2. the four routes reach the module ---------- */
 const ROUTES = [
-  { route: "/", file: "app/reader.js" },
+  { route: "/", file: "app/creator.js" },
+  { route: "/reader-mode/", file: "app/reader.js" },
   { route: "/os/", file: "components/CreatorRoom.js" },
   { route: "/os/desktop", file: "components/desktop/Apps.js" },
   { route: "/links/", file: "app/links/page.js" },
