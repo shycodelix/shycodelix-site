@@ -194,7 +194,8 @@ test("a real prompt is answered by the lane that answered it", async () => {
   assert.match(chatRequests[0].messages[0].content, /Avante Engine's assistant/, "the facts ride as a system message");
   const [text] = sentText();
   assert.match(text, /the engine is up/);
-  assert.match(text, /lane: OpenRouter \(recursive\/flint-v1\.1:free\)/);
+  // Section 22.5's one line: the resolved model, written once, last.
+  assert.match(text, /model: recursive\/flint-v1\.1:free/);
   assert.equal(sends.some((entry) => entry.method === "sendChatAction" && entry.body.action === "typing"), true);
 });
 
@@ -284,7 +285,7 @@ test("a model answer opens with an ack, holds one bit and ends with the lane", a
   const [text] = sentText();
   const lines = text.split("\n");
   assert.equal(lines[0], "on it", "the first line is the ack");
-  assert.equal(lines[lines.length - 1], "lane: OpenRouter (recursive/flint-v1.1:free)", "the lane is the last line");
+  assert.equal(lines[lines.length - 1], "model: recursive/flint-v1.1:free", "the model line is the last line");
   const bits = ["we are so back", "we are so not back", "this is fine", "it's giving 'on it'.", "no thoughts, head empty. what do you need?"];
   const found = bits.filter((bit) => text.includes(bit));
   assert.ok(found.length <= 1, `one bit per reply, found ${found.join(" | ")}`);

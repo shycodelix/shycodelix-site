@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import Link from "next/link";
 import ShyIcon from "../components/ShyIcon";
 import { Button } from "../components/ShyUI";
@@ -112,10 +113,14 @@ const EVENT_FRAMES = [
 
 /* The synced reels: data/reels.generated.json, written by
    scripts/fetch-reels.mjs (Graph API sync or --add pins) and merged under the
-   hand-pinned slots in data/reels.js at build time. Absent file, empty array. */
+   hand-pinned slots in data/reels.js at build time. Absent file, empty array.
+   The path is built at read time from the working directory — a static
+   `new URL(..., import.meta.url)` would make webpack demand the file even
+   when the sync has not run yet (the Vercel build proved that). */
 function syncedReels() {
   try {
-    const parsed = JSON.parse(readFileSync(new URL("./reels.generated.json", import.meta.url), "utf8"));
+    const file = resolve(process.cwd(), "data", "reels.generated.json");
+    const parsed = JSON.parse(readFileSync(file, "utf8"));
     const pins = Array.isArray(parsed.pinned) ? parsed.pinned : [];
     const fresh = Array.isArray(parsed.synced) ? parsed.synced : [];
     const known = new Set(pins.map((reel) => reel.id));
