@@ -28,7 +28,7 @@ const flag = (name, fallback) => {
   return index >= 0 && argv[index + 1] ? argv[index + 1] : fallback;
 };
 
-const URL = flag("url", "http://127.0.0.1:3000") + "/os?mode=world";
+const ORIGIN = flag("url", "http://127.0.0.1:3000");
 const OUT = resolve(ROOT, flag("out", "qa-reports/world-pass"));
 const PREFIX = flag("prefix", "world");
 const SETTLE_MS = Number(flag("settle", "18000"));
@@ -53,7 +53,9 @@ for (const size of WIDTHS) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(URL, { waitUntil: "domcontentloaded", timeout: 120000 });
+  // The one door: the desk, then AVANTE_OPEN_WORLD.EXE.
+  const { openWorld } = await import("./lib/open-world.mjs");
+  await openWorld(page, { origin: ORIGIN, timeout: 120000 });
   // The canvas is created before the models arrive; the HUD's own counter is the
   // honest signal that the stream has landed.
   await page.waitForSelector("canvas", { timeout: 60000 }).catch(() => {});

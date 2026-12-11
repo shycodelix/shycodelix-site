@@ -215,7 +215,7 @@ export default function Nav() {
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
       if (event.key === "r" || event.key === "R") {
         event.preventDefault();
-        router.push("/os/?mode=room");
+        router.push("/os/desktop/");
         return;
       }
       const step = event.key === "]" ? 1 : event.key === "[" ? -1 : 0;
@@ -288,17 +288,17 @@ export default function Nav() {
           >
             <kbd aria-hidden="true">⌘</kbd>K
           </button>
-          {/* The door is the only way into the room from here, so it stays on
-              every width. On a phone it drops to "Room" rather than vanishing:
-              the long label is what there is no space for, not the door. */}
+          {/* The rail's door opens the desktop, not the game. The game has one
+              door and it is AVANTE_OPEN_WORLD.EXE on that desk; a rail link
+              that dropped a reader into the scene was a second door. */}
           <Link
             className="rd-rail-room"
-            href="/os/?mode=room"
+            href="/os/desktop/"
             prefetch={false}
-            title="Enter Avante Open World — press R"
+            title="Open the desktop — press R"
           >
-            <span className="rd-rail-room-long">Enter open world</span>{" "}
-            <span className="rd-rail-room-short">Room</span>{" "}
+            <span className="rd-rail-room-long">Open the desk</span>{" "}
+            <span className="rd-rail-room-short">Desk</span>{" "}
             <kbd className="rd-rail-room-key">R</kbd>
           </Link>
         </div>

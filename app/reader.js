@@ -183,7 +183,7 @@ export default function Profile() {
                   <a className="rd-link" href="/resume.pdf" target="_blank" rel="noreferrer"><ShyIcon name="file" size="0.95em" /> Résumé (PDF)</a>
                 </ReaderMagnetic>
                 <ReaderMagnetic pull={10}>
-                  <Link className="rd-link" href="/os/?mode=room"><ShyIcon name="globe" size="0.95em" /> Open world</Link>
+                  <Link className="rd-link" href="/os/desktop/"><ShyIcon name="globe" size="0.95em" /> Desktop OS</Link>
                 </ReaderMagnetic>
               </div>
             </div>
@@ -440,24 +440,17 @@ export default function Profile() {
           <LabMonitor />
           <div className="rd-launch">
             <span className="rd-mono">First-person · 320×200 · keyboard or two thumbs</span>
-            <Link className="rd-launch-go" href="/os/?mode=room" prefetch={false}>
-              Launch Avante Open World <span>[WASD + E]</span>
-            </Link>
             <span className="rd-launch-note">
-              A penthouse studio that opens onto a coastal boulevard and a neon block. The monitor boots the desktop; Esc pauses.
+              The game boots from the desktop as <b>AVANTE_OPEN_WORLD.EXE</b>: one icon, one window, and Esc returns to the desk.
             </span>
           </div>
           <div className="rd-lab-links">
-            <Link href="/os/?mode=room" prefetch={false}>
-              <b>Avante Open World</b>
-              <span>Walk the district: WASD to move, the mouse to look, E to use what is in front of you, P to pause.</span>
-            </Link>
             <Link href="/os/desktop" prefetch={false}>
               <b>Windows XP desktop</b>
               <span>Open the nested desktop directly.</span>
             </Link>
           </div>
-          <a className="rd-kit" href="/os">
+          <a className="rd-kit" href="/os/desktop/">
             <img src="/kit/scene-starting.webp" alt="Starting scene from the Pixels-3 stream overlay pack" width={1200} height={675} loading="lazy" />
             <span className="rd-kit-body">
               <em className="rd-mono">Stream kit</em>
@@ -482,7 +475,7 @@ export default function Profile() {
 
       <footer className="rd-foot">
         <p>Gamer tag: {profile.tag} · reader mode of shycodelix OS</p>
-        <p><Link href="/links">Links</Link> · <Link href="/os/?mode=room">Open world</Link> · <a href={profile.source} target="_blank" rel="noreferrer">Konect</a></p>
+        <p><Link href="/links">Links</Link> · <Link href="/os/desktop/">Desktop</Link> · <a href={profile.source} target="_blank" rel="noreferrer">Konect</a></p>
         {/* Provenance, not decoration: the stamp is the newest content file's
             mtime, so this says when the record last changed rather than when
             the page was built. */}

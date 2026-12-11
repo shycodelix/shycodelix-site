@@ -545,7 +545,7 @@ export default function Desktop() {
     for (const id of TOOL_IDS) add(id, "Tool", "window");
     for (const id of ICON_IDS) add(id, "Window", "window");
     for (const id of START_ONLY) add(id, "System", "window");
-    items.push({ key: "scene-room", group: "District", label: "Avante Open World · walk the district", hint: "?mode=room", run: () => router.push("/os/?mode=room") });
+    items.push({ key: "scene-room", group: "District", label: "AVANTE_OPEN_WORLD.EXE · the desk", hint: "/os/desktop", run: () => router.push("/os/desktop/") });
     items.push({ key: "scene-reader", group: "Site", label: "Reader mode", hint: "/", run: () => router.push("/") });
     items.push({ key: "scene-avante", group: "Avante", label: "Avante Engine case study", hint: "/work/avante", run: () => router.push("/work/avante/") });
     // An id can appear in more than one list; the palette should show it once.
@@ -1197,13 +1197,13 @@ export default function Desktop() {
         <span className="brand"><Wordmark /> OS</span>
         <span className="topbar-links">
           <Link href="/links">Links</Link>
-          <Link href="/os">Creator room</Link>
+          <Link href="/os/desktop/">Desktop</Link>
           <Link href="/">Reader mode &rarr;</Link>
         </span>
       </header>
 
       {fromRoom && (
-        <Link className="room-back" href="/os">← Back to the room</Link>
+        <Link className="room-back" href="/os/desktop/">← Back to the desk</Link>
       )}
 
       <div className="icons">

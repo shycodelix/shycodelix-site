@@ -62,9 +62,9 @@ const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[d
 // The desk walk opens the re-shelled desk plain: the desk's own text is on one
 // glass surface, so one pass is the whole of it. The room walk opens the
 // first-person surface the way `?mode=room` does.
-const START = ROOM
-  ? `${URL.replace(/\/$/, "")}/os/?mode=room`
-  : DESK ? `${URL.replace(/\/$/, "")}/os/desktop/${DESK_APP ? `?app=${DESK_APP}` : ""}` : URL;
+// The room walk opens the one door: the desk, then AVANTE_OPEN_WORLD.EXE.
+const START = DESK ? `${URL.replace(/\/$/, "")}/os/desktop/${DESK_APP ? `?app=${DESK_APP}` : ""}` : URL;
+const OPEN_WORLD = ROOM;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -90,7 +90,12 @@ page.on("console", (m) => {
 
 // RASTER is the panel whose chrome the sweep is for, so the desk walk opens
 // the folder on it and everything .wb-* is mounted.
-await page.goto(START, { waitUntil: "load", timeout: 45000 });
+if (OPEN_WORLD) {
+  const { openWorld } = await import("./lib/open-world.mjs");
+  await openWorld(page, { origin: URL.replace(/\/$/, ""), timeout: 45000 });
+} else {
+  await page.goto(START, { waitUntil: "load", timeout: 45000 });
+}
 await page.waitForTimeout(1600);
 
 if (ZOOM !== 100) {

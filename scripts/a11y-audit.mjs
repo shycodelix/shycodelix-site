@@ -55,10 +55,8 @@ const ROUTES = [
   ["/work/vcl-ph/", "VCL Philippines case study"],
   ["/work/avante/", "Avante case study"],
   ["/links/", "the Links page"],
-  ["/os/", "the creator room"],
-  ["/os/?mode=room", "the walked creator room"],
-  ["/os/?mode=world&debug=1", "the streamed world (debug surface)"],
-  ["/os/desktop/", "the desktop"],
+  ["/os/", "the world route, which redirects to the desk"],
+  ["/os/desktop/", "the desktop, with AVANTE_OPEN_WORLD.EXE closed"],
   // The agent terminal is the desk's window with the most chrome of its own: the
   // permission pill, the lane pill that opens the picker, the profile pill and
   // the picker's rows are labels inside the same surface the desk has always
@@ -249,9 +247,10 @@ const thumb = (box) => !box || (box.w >= 44 && box.h >= 44);
 
 {
   const where = "the walked room at 320×800";
-  console.log(`\n${where} (/os/?mode=room)`);
+  console.log(`\n${where} (AVANTE_OPEN_WORLD.EXE on the desk)`);
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(`${BASE}/os/?mode=room`, { waitUntil: "load", timeout: 45000 });
+  const { openWorld } = await import("./lib/open-world.mjs");
+  await openWorld(page, { origin: BASE, timeout: 45000 });
   await page.waitForTimeout(2100);
   if (await page.locator(".rw").count()) {
     await audit(where);
@@ -296,7 +295,7 @@ const thumb = (box) => !box || (box.w >= 44 && box.h >= 44);
       where,
       id: "surface-not-audited",
       impact: "serious",
-      help: "The walked room did not mount from /os/?mode=room for the accessibility audit.",
+      help: "The world did not mount inside AVANTE_OPEN_WORLD.EXE for the accessibility audit.",
       helpUrl: "",
       nodes: [],
       count: 0,

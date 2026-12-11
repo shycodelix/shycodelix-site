@@ -319,7 +319,11 @@ const insideMap = (x, y) => {
 };
 const wall = (seed, x, y) => (insideMap(x, y) ? solid(x, y) : blockedAt(seed, x, y));
 
-export default function RoomWalk() {
+/* `embedded` and `onExit` are the desk's two hooks. Embedded, the world sits in
+   a desktop window instead of owning the viewport: it keeps its own id off the
+   document (the desk already has `#content`) and every "leave" closes the
+   window instead of navigating to the world route, which no longer exists. */
+export default function RoomWalk({ embedded = false, onExit = null }) {
 
   // Leaving the room is leaving the scene: the district holds a WebGL context,
   // a simulation loop and an audio graph, and a client-side transition started
@@ -461,7 +465,12 @@ export default function RoomWalk() {
   // The one thing the HUD reports that the room does not need React for.
   const frames = useRef({ count: 0, since: 0 });
 
-  backRef.current = () => go("/os");
+  const leave = useCallback(() => {
+    if (onExit) return onExit();
+    return go("/os/desktop/");
+  }, [go, onExit]);
+
+  backRef.current = leave;
 
   const primeSound = useCallback(() => {
     if (!world.current.sound) return;
@@ -2328,7 +2337,7 @@ export default function RoomWalk() {
 
   return (
     <main
-      id="content"
+      id={embedded ? undefined : "content"}
       data-skip-target
       tabIndex={-1}
       className="rw"
@@ -2524,7 +2533,7 @@ export default function RoomWalk() {
               {driving ? (
                 <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
               ) : (
-                <button type="button" className="rw-btn" onClick={() => go("/os")}>Step back</button>
+                <button type="button" className="rw-btn" onClick={leave}>Step back</button>
               )}
               <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?from=room")}>Boot OS</button>
               <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?win=studio")}>Avante Studio</button>
@@ -2651,7 +2660,7 @@ export default function RoomWalk() {
           yaw: driving ? world.current.car.yaw : world.current.dir || 0,
         })}
         prefabs={renderer3d.current?.prefabs?.() || []}
-        onLeave={() => go("/os")}
+        onLeave={leave}
         onPhoto={() => { setPause(false); setPhotoMode(true); world.current.frames = (world.current.frames || 0) + 1; }}
       />
 

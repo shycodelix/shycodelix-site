@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* ---------------------------------------------------------------------------
-   check:world — the guard that would have caught a dead `/os/?mode=world`.
+   check:world — the guard that opens the desk, presses AVANTE_OPEN_WORLD.EXE and
+   checks the world inside that window.
 
    A green build that serves a route the browser cannot boot is worse than a red
    one, so this drives the *production export* in real Chromium and fails on:
@@ -110,14 +111,15 @@ page.on("console", (message) => {
   if (message.type() === "error") consoleErrors.push(message.text());
 });
 
-const target = `${origin}/os/?mode=world&debug=1`;
+const target = `${origin}/os/desktop/?debug=1`;
 let canvasUp = false;
 try {
-  await page.goto(target, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
-  await page.waitForSelector("canvas", { timeout: TIMEOUT });
+  // The desk, then the one door: AVANTE_OPEN_WORLD.EXE.
+  const { openWorld } = await import("./lib/open-world.mjs");
+  await openWorld(page, { origin, search: "debug=1", timeout: TIMEOUT });
   canvasUp = true;
 } catch {
-  report(`no <canvas> on ${target} within ${TIMEOUT} ms`);
+  report(`no world canvas behind ${target} within ${TIMEOUT} ms`);
 }
 
 const body = await page.evaluate(() => document.body?.innerText?.slice(0, 2000) || "").catch(() => "");

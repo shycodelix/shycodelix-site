@@ -444,7 +444,7 @@ export function Scenes() {
       <figure className="app-pane" style={{ margin: 0 }}>
         <img src={still.path} alt={still.note} style={{ width: "100%", height: "auto", borderRadius: 6 }} />
         <figcaption className="app-muted">
-          {still.note}. <a className="desk-term-link" href="/os/?mode=world">Walk it →</a>
+          {still.note}. <a className="desk-term-link" href="/os/desktop/">Open the desk →</a>
         </figcaption>
       </figure>
     </div>

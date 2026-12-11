@@ -3,7 +3,7 @@
    check:boot — the built open world, booted in a real browser.
 
    Every other check here proves a module's logic. This one proves the page
-   actually mounts: it serves `out/`, loads `/os/?mode=world&debug=1` in
+   actually mounts: it serves `out/`, opens the desk with `debug=1`, presses
    headless Chromium and fails on any client exception, on the route error
    boundary, or on a missing debug hook. A `useCallback` dependency that names
    a `const` declared below it throws only at mount, which is exactly the bug
@@ -125,7 +125,10 @@ try {
     }));
   });
 
-  await page.goto(`${ORIGIN}/os/?mode=world&debug=1&contract=trial`, { waitUntil: "load", timeout: 30000 });
+  // One door: the desk, then AVANTE_OPEN_WORLD.EXE. The review flags ride on
+  // the desk's URL and the world reads them from it.
+  const { openWorld } = await import("./lib/open-world.mjs");
+  await openWorld(page, { origin: ORIGIN, search: "debug=1&contract=trial", timeout: 30000 });
 
   // The HUD paints a frame before the renderer's first ring query, so the
   // counters are part of the readiness condition: misses > 0 means the streamer

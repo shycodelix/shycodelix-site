@@ -110,7 +110,7 @@ export default function Links() {
 
         <Hairline className="lb-rule" />
         <div className="lb-foot">
-          <Link href="/os">Open world &rarr;</Link>
+          <Link href="/os/desktop/">Desktop OS &rarr;</Link>
           <Link href="/">Reader mode &rarr;</Link>
           <a href={mail}>{profile.email}</a>
         </div>

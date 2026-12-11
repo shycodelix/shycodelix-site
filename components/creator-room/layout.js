@@ -99,7 +99,7 @@ export const DESTINATIONS = Object.freeze([
   // away in the bars, so the room's screen is the desk.
   { id: "desktop", label: "Desktop", prompt: "Open the desktop", href: "/os/desktop/", prop: "monitor" },
   { id: "about", label: "About", prompt: "Read about", href: "/about/", prop: "poster" },
-  { id: "lab", label: "Lab", prompt: "Warm the lab", href: "/os?mode=world", prop: "lavalamp" },
+  { id: "lab", label: "Lab", prompt: "Warm the lab", href: "/os/desktop/?app=terminal", prop: "lavalamp" },
   { id: "links", label: "Links", prompt: "Open links", href: "/links", prop: "phone" },
   { id: "games", label: "Games", prompt: "Pick up a game", href: "/os/desktop/?win=games", prop: "gamebox" },
 ]);

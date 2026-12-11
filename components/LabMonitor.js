@@ -127,7 +127,7 @@ export default function LabMonitor() {
         </p>
         <p className="rd-lab-note">{now.note}</p>
         <p className="rd-lab-actions">
-          <Link href="/os" prefetch={false}>Enter the room</Link>
+          <Link href="/os/desktop/" prefetch={false}>Open the desk</Link>
           <Link href="/os/desktop" prefetch={false}>Boot the desktop</Link>
         </p>
       </div>

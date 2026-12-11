@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+// The world has one door now: the desk, then AVANTE_OPEN_WORLD.EXE.
+import { openWorld } from "./lib/open-world.mjs";
 
 const base = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
 const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
@@ -189,7 +191,7 @@ try {
   // rather than a spiral whose heading depends on how many sim-seconds a cold
   // runner granted each held key. The spiral in walkToPrompt stays as the
   // fallback for any heading the flag does not cover.
-  await page.goto(`${base}/os/?mode=room&facing=desk`, { waitUntil: "domcontentloaded" });
+  await openWorld(page, { origin: base, search: "facing=desk" });
   // The HUD is the room's own nameplate: the district card says where the
   // player is standing, and the radar draws the map beside it.
   const district = page.locator(".rw-district .rw-card-label");
@@ -213,7 +215,7 @@ try {
   assert.equal(await page.locator(".rw").count(), 0, "the door back leaves the walk");
 
   /* ---------- the streamed city ---------- */
-  await page.goto(`${base}/os/?mode=room&debug=1`, { waitUntil: "domcontentloaded" });
+  await openWorld(page, { origin: base, search: "debug=1" });
   const placeLabel = page.locator(".rw-district .rw-card-label");
   await placeLabel.waitFor({ timeout: 25000 });
   await page.locator(".rw-actions .rw-btn").first().waitFor({ timeout: 20000 });
@@ -295,7 +297,7 @@ try {
   // The HUD's switches are controls, not decor: each flips its own state. The
   // stream line is the room's scene state, and the low-poly switch is the PS1
   // look the district grew up with, kept as a toggle.
-  await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
+  await openWorld(page, { origin: base });
   await page.locator(".rw").waitFor({ timeout: 20000 });
   // The clean HUD does not print the stream card, so the scene's state lives on
   // the shell where a visitor's assistive tech and this check both read it.

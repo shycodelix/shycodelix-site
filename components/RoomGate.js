@@ -8,9 +8,9 @@ import CreatorRoom from "./CreatorRoom";
    as it has always been. The walk is a canvas, loaded lazily and never on the
    server, so the flat room's load pays nothing for it.
 
-   `?mode=world` and `?mode=open-world` are the names the district answers to
-   now. The old address keeps working: a link someone saved in 2024 is not a
-   link that gets to 404 because the copy changed. */
+   The world's own flags still select the walk, because the desk opens it in a
+   window and the review harnesses pass them through. No public URL reaches the
+   scene any more: the one door is AVANTE_OPEN_WORLD.EXE on the desktop. */
 const RoomWalk = dynamic(() => import("./RoomWalk"), { ssr: false });
 
 function RoomRoute() {
