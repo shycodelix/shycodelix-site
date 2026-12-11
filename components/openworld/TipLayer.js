@@ -11,7 +11,6 @@
    Two rules, still: one at a time, inside the safe area.
    --------------------------------------------------------------------------- */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { nextTip, placeTip, readInsets } from "./tooltips";
 
 const SELECTOR = "button[data-tip], button[aria-label], [role='button'][aria-label]";
@@ -21,6 +20,7 @@ const idOf = (el) => el.dataset?.tip || nameOf(el);
 export default function TipLayer() {
   const [tip, setTip] = useState(null);
   const [size, setSize] = useState({ width: 200, height: 30 });
+  const [pos, setPos] = useState({ x: 0, y: 0 });
   const tipRef = useRef(null);
   const probeRef = useRef(null);
 
@@ -60,6 +60,15 @@ export default function TipLayer() {
     if (Math.abs(box.width - size.width) > 1 || Math.abs(box.height - size.height) > 1) {
       setSize({ width: box.width, height: box.height });
     }
+    // Same arrangement as the BEANBAG prompt, which paints: an absolutely
+    // positioned child of this container, no portal, no z-index of its own. The
+    // frame is the offset parent, so the numbers are the ones that paint.
+    const host = tipRef.current.offsetParent || document.body;
+    const frame = host.getBoundingClientRect();
+    const safe = readInsets(probeRef.current ? getComputedStyle(probeRef.current) : null);
+    const anchor = { x: tip.rect.x - frame.x, y: tip.rect.y - frame.y, width: tip.rect.width, height: tip.rect.height };
+    const at = placeTip(anchor, { width: box.width, height: box.height }, { width: frame.width, height: frame.height }, safe);
+    setPos((current) => (current.x === at.x && current.y === at.y ? current : { x: at.x, y: at.y }));
   }, [tip, size.width, size.height]);
 
   if (typeof document === "undefined") return null;
@@ -67,28 +76,15 @@ export default function TipLayer() {
   return (
     <>
       <i className="rw-safe-probe" aria-hidden="true" ref={probeRef} />
-      {tip && createPortal(
+      {tip && (
         <p
           className="rw-tip"
           role="tooltip"
           ref={tipRef}
-          style={(() => {
-            // The tip lives inside the app window, in the same coordinate space
-            // as the desk's transform. Runs 14, 15, 20 and 21 had a tip that was
-            // visible, sized and inside the page — and absent from the picture,
-            // because a fixed box inside a transformed ancestor reports a rect
-            // that is not where it paints. Absolute, in the window, no guess.
-            const win = document.querySelector(".desk-win");
-            const frame = win ? win.getBoundingClientRect() : { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
-            const safe = readInsets(probeRef.current ? getComputedStyle(probeRef.current) : null);
-            const anchor = { x: tip.rect.x - frame.x, y: tip.rect.y - frame.y, width: tip.rect.width, height: tip.rect.height };
-            const at = placeTip(anchor, size, { width: frame.width, height: frame.height }, safe);
-            return { left: at.x, top: at.y };
-          })()}
+          style={{ left: pos.x, top: pos.y }}
         >
           {tip.label}
-        </p>,
-        (typeof document !== "undefined" && document.querySelector(".desk-win")) || document.body,
+        </p>
       )}
     </>
   );

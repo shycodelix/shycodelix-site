@@ -1775,7 +1775,6 @@
 }
 .rw-tip {
   position: absolute;
-  z-index: 9999;
   margin: 0;
   max-width: min(18rem, 70vw);
   padding: 0.3rem 0.5rem;
