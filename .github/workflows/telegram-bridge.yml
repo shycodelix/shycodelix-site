@@ -4,8 +4,12 @@ name: Telegram bridge
 # shycodelix/avante/patches and commits what lands. The lane-order pass uses it
 # as its landing door: a set that is already in the tree fails git apply --check
 # and is skipped, so a re-run is always safe. Sets land in path order, so 0004
-# goes in before 0005. It runs the whole suite first, so a patch that leaves
-# npm test red is never committed.
+# goes in before 0005 and 0006. It runs the whole suite first, so a patch that
+# leaves npm test red is never committed.
+#
+# A patch set may not touch .github/workflows/: GITHUB_TOKEN cannot push a
+# workflow file, and the run fails at `git push`. Buffy lands workflow files
+# with the GitHub app instead (see .github/workflows/lanes.yml).
 
 on:
   push:
@@ -44,6 +48,10 @@ jobs:
           # A patch that is already in the tree fails `git apply --check` and is
           # skipped, so widening the search cannot apply anything twice.
           for f in $(find /tmp/avante/patches -name '*.patch' | sort); do
+            if grep -qE '^diff --git a/\.github/workflows/' "$f"; then
+              echo "refuse $(basename "$f"): a patch set may not change a workflow file"
+              continue
+            fi
             if git apply --check "$f" >/dev/null 2>&1; then
               git apply "$f"
               echo "applied $(basename "$f")"
