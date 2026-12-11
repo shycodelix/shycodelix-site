@@ -1218,6 +1218,10 @@
   .rw-mission-card { bottom: 15rem; width: 9rem; }
   /* The era toggles are desktop indulgences; the actions are not. */
   .rw-actions .rw-btn:nth-child(n + 6) { display: none; }
+  /* A touch target is a thumb, not a cursor. Every button in the row is at
+     least 44 px square, and the key glyphs go: a phone has no P, Q or M. */
+  .rw-actions .rw-btn, .rw-prompt, .rw-dialog button { min-height: 44px; min-width: 44px; }
+  .rw-actions kbd, .rw-wheel kbd { display: none; }
 }
 
 /* The district's motion is decoration; a reader who asked for less gets none
