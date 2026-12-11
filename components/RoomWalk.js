@@ -1,13 +1,12 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { nextTip, placeTip, readInsets } from "./openworld/tooltips";
 import { icons, skull, bot } from "../app/sprites";
 import { createEngine } from "./Chiptune";
 import { createAvante } from "../lib/avante/facade";
 import { TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
 import PauseMenu from "./openworld/PauseMenu";
+import TipLayer from "./openworld/TipLayer";
 import MobileHud from "./openworld/MobileHud";
 import ChromePlate from "./openworld/ChromePlate";
 import Phone from "./openworld/Phone";
@@ -402,12 +401,6 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
   const vehicleRef = useRef(null);
   const [prompt, setPrompt] = useState(null);
   const [note, setNote] = useState("");
-  // One tip at a time, placed inside the safe area. The rect is the button the
-  // pointer or focus is on; the size is measured once the tip has a box.
-  const [tip, setTip] = useState(null);
-  const [tipSize, setTipSize] = useState({ width: 200, height: 30 });
-  const tipRef = useRef(null);
-  const safeRef = useRef(null);
   const [dialogue, setDialogue] = useState(null);
   const [sound, setSound] = useState(false);
   const [touchUi, setTouchUi] = useState(false);
@@ -2137,27 +2130,6 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
 
   /* ---------- the pause menu's world actions ---------- */
 
-  // The row is one listener, not eleven: whatever button under the pointer or
-  // focus carries a data-tip opens, and opening one closes the last.
-  const tipFrom = useCallback((event) => {
-    const button = event.target?.closest?.("button[data-tip]");
-    if (!button) { setTip(null); return; }
-    const id = button.dataset.tip;
-    const rect = button.getBoundingClientRect();
-    setTip((open) => {
-      const next = nextTip(open?.id || null, id);
-      return next ? { id: next, label: button.dataset.tipLabel || next, rect } : null;
-    });
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!tip || !tipRef.current) return;
-    const box = tipRef.current.getBoundingClientRect();
-    if (Math.abs(box.width - tipSize.width) > 1 || Math.abs(box.height - tipSize.height) > 1) {
-      setTipSize({ width: box.width, height: box.height });
-    }
-  }, [tip, tipSize.width, tipSize.height]);
-
   const setPause = useCallback((value) => {
     const state = world.current;
     state.paused = value;
@@ -2568,13 +2540,7 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
                 ))}
               </select>
             </label>
-            <div
-              className="rw-actions"
-              onPointerOver={tipFrom}
-              onPointerLeave={() => setTip(null)}
-              onFocus={tipFrom}
-              onBlur={() => setTip(null)}
-            >
+            <div className="rw-actions">
               <button type="button" className="rw-btn rw-btn-key" onClick={() => setPause(true)} data-tip="pause" data-tip-label="Stop the world, keep the frame">Pause <kbd>P</kbd></button>
               <button type="button" className="rw-btn" onClick={toggleWheel} aria-pressed={wheel} data-tip="tools" data-tip-label="Quick actions: five tools, keys 1 to 5">Tools <kbd>Q</kbd></button>
               {/* The visible "Phone M" is the name: an `aria-label` of "Phone"
@@ -2608,27 +2574,7 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
         </div>
       )}
 
-      {/* The safe area, as four numbers: a hidden box whose padding is the
-          device's own. Reading it means the tip follows the notch instead of
-          assuming there is none. */}
-      <i className="rw-safe-probe" aria-hidden="true" ref={safeRef} />
-      {tip && createPortal(
-        <p
-          className="rw-tip"
-          role="tooltip"
-          ref={tipRef}
-          style={(() => {
-            const viewport = { width: window.innerWidth, height: window.innerHeight };
-            const safe = readInsets(safeRef.current ? getComputedStyle(safeRef.current) : null);
-            const at = placeTip(tip.rect, tipSize, viewport, safe);
-            return { left: at.x, top: at.y, ["--tip-below"]: at.placement === "below" ? 1 : 0 };
-          })()}
-        >
-          {tip.label}
-        </p>
-        ,
-        document.body,
-      )}
+      <TipLayer />
 
       {prompt && (
         <button type="button" className="rw-prompt" onClick={useInFront}>

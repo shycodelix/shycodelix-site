@@ -106,7 +106,12 @@ try {
   });
   await page.waitForTimeout(SETTLE);
   if (TIP) {
-    const button = page.locator(`.rw-actions button[data-tip="${TIP}"]`).first();
+    // The desk row names its buttons with data-tip; the phone layout has no row
+    // and names its chips with aria-label. Whichever is on screen opens the tip.
+    const desktop = page.locator(`.rw-actions button[data-tip="${TIP}"]`).first();
+    const button = (await desktop.isVisible().catch(() => false))
+      ? desktop
+      : page.locator(`button[aria-label="${TIP}"]`).first();
     await button.focus({ timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(1200);
     facts.tip = await page.evaluate(() => {
