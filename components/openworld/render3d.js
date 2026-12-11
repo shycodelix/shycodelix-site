@@ -1852,6 +1852,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     });
   }
 
+  // Where the walk starts, kept in step with RoomWalk's `x: 8, y: 4.4`. Declared
+  // above its first reader: a const used by rebuildLife while the closure is
+  // still building is a temporal-dead-zone crash, not a missing value.
+  const STANDING_SPAWN = { x: 8, z: 4.4 };
+
   /** Rebuild the crowd, traffic and street furniture from the workspace. */
   function rebuildLife() {
     if (districtLife) {
@@ -1871,7 +1876,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     life.add(
       kit.streetProps(worldProps),
       kit.trafficField(cars, { model: trafficModel }),
-      kit.crowd(npcs, { rigs: characterRigs, cloneSkeleton: cloneSkeletonFn }),
+      kit.crowd(npcs, { rigs: characterRigs, cloneSkeleton: cloneSkeletonFn, clear: { ...STANDING_SPAWN, radius: 2.5 } }),
     );
     districtLife = life;
     scene.add(life);
@@ -2545,11 +2550,21 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       nearest: nearest === null ? null : nearest,
       nearestName: nearestHit?.name || null,
       nearestChain: nearestHit?.chain || null,
+      nearestBox: nearestHit?.box || null,
+      nearestGeometry: nearestHit?.geometry || null,
       lowLeftCoverage: Number((blocked / low.length).toFixed(2)),
       centreNearest: Number(centre.filter((e) => typeof e.distance === "number").reduce((min, e) => Math.min(min, e.distance), Infinity).toFixed(2)),
       // A wall answers every ray at the same range: a spawn that is "clear" by
       // distance but flat across the frame still shows the player nothing.
       centreSpread: Number(spread.toFixed(2)),
+      // The nearest walker the street actually draws, and how many it held back
+      // so the first frame is room rather than a shoulder.
+      nearestWalker: (() => {
+        const node = districtLife?.children?.find((child) => child.userData?.nearestTo);
+        const value = node?.userData.nearestTo(STANDING_SPAWN.x, STANDING_SPAWN.z);
+        return Number.isFinite(value) ? Number(value.toFixed(2)) : null;
+      })(),
+      heldBackWalkers: districtLife?.children?.find((child) => child.userData?.heldBack)?.userData.heldBack ?? 0,
     };
   }
 

@@ -536,7 +536,7 @@ export function createDistrictKit(THREE) {
     return clone;
   }
 
-  function crowd(npcs, { cap = CROWD_CAP, lod = 2, rigs = null, cloneSkeleton = null } = {}) {
+  function crowd(npcs, { cap = CROWD_CAP, lod = 2, rigs = null, cloneSkeleton = null, clear = null } = {}) {
     // The loader hands back `{ row, gltf }`; the kit wants `{ scene, animations }`.
     // Accepting both here is what stops a silent mismatch building a crowd of
     // zero walkers while every layer reports the rigged path (that happened).
@@ -565,10 +565,15 @@ export function createDistrictKit(THREE) {
       return state / 0x100000000;
     };
 
+    let heldBack = 0;
     for (let index = 0; index < list.length; index += 1) {
       const npc = list[index];
       const rig = sources[index % sources.length];
       if (!rig?.scene) continue;
+      // A walker standing on the spawn is a wall of skin in the first frame: the
+      // capture camera sits at eye height, so a body half a metre away fills it.
+      // The roster keeps its walker; the street just does not draw it there.
+      if (clear && Math.hypot(npc.x - clear.x, npc.z - clear.z) < clear.radius) { heldBack += 1; continue; }
       const body = cloneSkeleton(rig.scene);
       // Height and soles: the clone keeps its rig's proportions, so only the
       // wrapper is scaled and lifted until min.y sits exactly on the pavement.
@@ -632,6 +637,13 @@ export function createDistrictKit(THREE) {
     }
 
     node.userData.count = walkers.length;
+    node.userData.heldBack = heldBack;
+    // The nearest drawn walker to a point, so a gate can assert the spawn is not
+    // occupied instead of trusting that the roster changed.
+    node.userData.nearestTo = (x, z) => walkers.reduce(
+      (min, walker) => Math.min(min, Math.hypot((walker.anchorX ?? walker.holder.position.x) - x, (walker.anchorZ ?? walker.holder.position.z) - z)),
+      Infinity,
+    );
     node.userData.dispose = () => {
       for (const walker of walkers) {
         walker.mixer.stopAllAction();

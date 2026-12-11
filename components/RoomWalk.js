@@ -627,6 +627,13 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
       travelRef.current?.(id);
       return true;
     };
+    // A review hook, like __avantePose: turn the walk camera without a pointer
+    // lock, so a spawn direction can be measured from every angle before one is
+    // chosen. Debug only, and it ships nowhere.
+    window.__avanteLook = (dir) => {
+      world.current.dir = Number(dir) || 0;
+      return world.current.dir;
+    };
     window.__avante = () => {
       const state = world.current;
       return {
@@ -666,6 +673,7 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
     return () => {
       delete window.__avante;
       delete window.__avantePose;
+      delete window.__avanteLook;
     };
   }, []);
 

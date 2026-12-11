@@ -167,6 +167,14 @@ if (!spawn) {
       `spawn centre grid is a flat surface: all hits within ${spawn.centreSpread} m of each other, need >= 0.5 m of depth variety`,
     );
   }
+  // A walker on the spawn is the same fault as a wall: a body 0.5 m from an eye
+  // -height camera is a skin-coloured sheet across the frame. Measured, not
+  // assumed, because the crowd is rebuilt from the workspace roster.
+  if (typeof spawn.nearestWalker === "number" && spawn.nearestWalker < 1.5) {
+    report(
+      `a walker stands on the spawn: nearest drawn walker ${spawn.nearestWalker} m (need >= 1.5 m)`,
+    );
+  }
   if (spawn.lowLeftCoverage > 0.15) {
     report(
       `spawn low-left quadrant is blocked: ${Math.round(spawn.lowLeftCoverage * 100)}% of its rays hit within 2 m (max 15%)`,
