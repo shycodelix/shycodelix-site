@@ -56,6 +56,14 @@ import {
   modelReport,
 } from "../../../../packages/avante-engine/src/agent.js";
 import { moneyLabel, paidMode, readBalance } from "../../../../lib/llm/balance.js";
+import {
+  MODES,
+  formatPick,
+  modelListReply,
+  parseModelCommand,
+  pickLane,
+} from "../../../../packages/avante-engine/src/policy.js";
+import MODEL_POLICY from "../../../../packages/avante-engine/registry/models.js";
 import { createPluginHost, pluginsReply } from "../../../../packages/avante-engine/src/plugins/index.js";
 
 /**
@@ -178,6 +186,19 @@ async function avanteStatus() {
 // is answered with the truth about this deployment, not a table of wishes.
 const lanes = new Map();
 const LANE_LIMIT = 256;
+// The picker's state, per chat: a pinned lane, a mode and an effort. `/model
+// auto` and `/reset` clear it, and the pin rides with the next prompt.
+const pins = new Map();
+const PIN_LIMIT = 256;
+
+function rememberPin(key, value) {
+  if (pins.size >= PIN_LIMIT) pins.delete(pins.keys().next().value);
+  pins.set(key, value);
+}
+
+function pinnedLane(chatId) {
+  return pins.get(telegramSessionKey(chatId))?.model || "";
+}
 // The seven runtime plugins (section 23), one host per process. A switch lasts
 // for the life of this instance, and the reply says so.
 const pluginHost = createPluginHost();
@@ -388,8 +409,6 @@ async function answer(parsed, prompt, status = null) {
       return buffyPlan(parsed.arg);
     case "model": {
       const answered = lastLane(prompt.chat.id);
-      // The header is the engine's own report: model id, lane, last ms, money.
-      // A lane that never answered prints no model name at all.
       const money = await lastMoney();
       const header = `${modelReport({
         answered: answered
@@ -398,13 +417,29 @@ async function answer(parsed, prompt, status = null) {
         money: money.balance,
         paidMode: money.paid,
       }).join("\n")}\n`;
-      if (!parsed.arg) {
-        return `${header}${MODEL_LANES.map((lane) => `${lane.id} — ${lane.detail}`).join("\n")}`;
+      const key = telegramSessionKey(prompt.chat.id);
+      const command = parseModelCommand(parsed.arg);
+      if (command.action === "list") {
+        const current = pins.get(key)?.model || null;
+        return `${header}modes: ${MODES.map((mode) => mode.label).join(" · ")}\neffort: Auto · Low · Balanced · High\n${modelListReply(MODEL_POLICY, { current })}`;
       }
-      const lane = MODEL_LANES.find((entry) => entry.id === parsed.arg);
-      if (!lane) return `unknown lane '${parsed.arg}'. /model lists them.`;
-      const models = modelsForLane(lane.id);
-      return `${header}${[`${lane.label}: ${lane.detail}`, ...models.map((model) => `  ${model.id} · ${describeLaneSafe(model)}`), `  ${EDGE_MODEL.id} — no key needed`].join("\n")}`;
+      if (command.action === "auto") {
+        pins.delete(key);
+        return `${header}automatic: the policy picks the lane per task, and nothing is pinned.`;
+      }
+      if (command.action === "mode") {
+        const mode = MODES.find((entry) => entry.id === command.mode);
+        rememberPin(key, { ...(pins.get(key) || {}), mode: command.mode });
+        return `${header}mode: ${mode?.label || command.mode}`;
+      }
+      if (command.action === "effort") {
+        rememberPin(key, { ...(pins.get(key) || {}), effort: command.effort });
+        return `${header}effort: ${command.effort}`;
+      }
+      const pick = pickLane(MODEL_POLICY, { mode: "manual", pinned: command.id, modelId: command.id });
+      if (!pick.ok) return `${header}${pick.reason}`;
+      rememberPin(key, { ...(pins.get(key) || {}), model: pick.lane.id, mode: "manual" });
+      return `${header}pinned ${pick.lane.id} · ${formatPick(pick)} · the next prompt asks it`;
     }
     case "status": {
       const { session } = chat(prompt.chat.id);
@@ -447,6 +482,7 @@ async function answer(parsed, prompt, status = null) {
     case "reset": {
       chats.delete(telegramSessionKey(prompt.chat.id));
       lanes.delete(telegramSessionKey(prompt.chat.id));
+      pins.delete(telegramSessionKey(prompt.chat.id));
       return "Session cleared.";
     }
     case "sync":
@@ -632,6 +668,7 @@ export async function POST(request) {
   } else {
     const out = await askShell(askText, {
       fetchImpl: (url, init) => fetch(new URL("/api/shell", request.url), init),
+      model: pinnedLane(chatId),
     });
     // The lane that actually answered is persisted per chat, so /model and
     // /status report the truth about this deployment rather than a wish.

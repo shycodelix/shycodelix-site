@@ -403,7 +403,10 @@ async function shell(request, env) {
     return json({ error: `Question must be ${MAX_QUESTION_CHARS} characters or fewer.` }, 413);
   }
 
-  const previous = cachedAnswer(question);
+  // The picker's pin: a lane asked for by hand is asked, and never served
+  // from the answer cache, because a cached line belongs to another lane.
+  const pinned = typeof body.model === "string" ? body.model.trim().slice(0, 120) : "";
+  const previous = pinned ? null : cachedAnswer(question);
   if (previous) return json({ reply: previous.reply, source: "cache", cachedAt: previous.cachedAt });
 
   const ip =
@@ -418,9 +421,24 @@ async function shell(request, env) {
     { role: "user", content: question },
   ];
   const lanes = lanesFor(env, messages);
+  if (pinned) {
+    for (const lane of lanes) {
+      lane.model = pinned;
+      lane.label = `pinned · ${pinned}`;
+      if (lane.body) lane.body.model = pinned;
+    }
+  }
   const debug = request.headers.get("x-shell-debug") === "1";
   const trace = [];
   const deadline = Date.now() + UPSTREAM_BUDGET_MS;
+
+  if (pinned && !lanes.length) {
+    return json({
+      reply: `The pinned lane ${pinned} cannot answer: this host has no keyed lane configured (OPENAI_API_KEY / OPENAI_BASE_URL). /model auto clears the pin.`,
+      source: "facts",
+      pinned,
+    });
+  }
 
   for (const lane of lanes) {
     for (let attempt = 0; attempt < (lane.keyed ? 2 : 1); attempt++) {
@@ -430,12 +448,12 @@ async function shell(request, env) {
       const out = await ask(lane, Math.min(LANE_TIMEOUT_MS, remaining));
       if (out.reply) {
         const cachedAt = Date.now();
-        rememberAnswer(question, out.reply, cachedAt);
+        if (!pinned) rememberAnswer(question, out.reply, cachedAt);
         if (debug) trace.push(`${lane.endpoint} ok`);
         // The lane rides with the answer: a caller (the terminal, the Telegram
         // bridge) can say which model actually produced it, and a `/model`
         // question is answered with the truth rather than a table.
-        return json({ reply: out.reply, source: "model", cachedAt, lane: lane.label, model: lane.model, ...(debug ? { trace } : {}) });
+        return json({ reply: out.reply, source: "model", cachedAt, lane: lane.label, model: lane.model, pinned: pinned || null, ...(debug ? { trace } : {}) });
       }
       if (debug) trace.push(out.error);
       const canRetry = lane.keyed && attempt === 0 && out.retry
