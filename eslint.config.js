@@ -76,6 +76,10 @@ export default [
       ".codex/**",
       "public/wasm/**",
       "public/avante/pkg/**",
+      // The engine's standalone snapshot: `scripts/build-embedded.mjs` in
+      // `shycodelix/avante` writes it byte for byte, and the engine's own lint
+      // reads the source. A fix here is overwritten by the next build.
+      "packages/avante-embedded/**",
     ],
   },
   {
