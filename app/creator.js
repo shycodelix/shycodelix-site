@@ -167,7 +167,7 @@ export default function Creator() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <header className="cr-bar">
-        <a className="cr-mark" href="#top" aria-label="shycodelix — top of the page">
+        <a className="cr-mark" href="#top" aria-label="sc* — top of the page">
           sc<span aria-hidden="true">*</span>
         </a>
         <nav className="cr-nav" aria-label="Sections">

@@ -10,6 +10,10 @@
   color: var(--ink);
   font-family: var(--font-ui);
   min-height: 100vh;
+  /* Stray overflow is clipped at the page box: the reels row scrolls inside
+     its own container, and nothing else may push the document 8px past a
+     phone viewport. Inner scrollers are unaffected. */
+  overflow-x: clip;
 }
 
 .cr a {
@@ -699,7 +703,8 @@
   margin: 0;
 }
 
-/* The lab pull-up: the Desktop OS fills the viewport in place. */
+/* The lab pull-up: the Desktop OS fills the viewport in place. The frame
+   stays mounted while hidden, so the desk's session survives a close. */
 .cr-lab {
   position: fixed;
   inset: 0;
@@ -707,6 +712,10 @@
   display: flex;
   flex-direction: column;
   background: var(--paper);
+}
+
+.cr-lab[hidden] {
+  display: none;
 }
 
 .cr-lab-bar {
