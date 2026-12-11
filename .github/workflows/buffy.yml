@@ -87,4 +87,9 @@ jobs:
           fi
       - name: Read-only sessions report a clean tree
         if: env.PATCH_B64 == ''
-        run: echo "read-only session: the tree was verified, nothing was written" >> "$GITHUB_STEP_SUMMARY"
+        # A block scalar, because a plain one cannot hold ": ": the colon
+        # inside the sentence ended the value and made the whole file invalid
+        # YAML, so GitHub never parsed it and every push opened a failed run
+        # with no jobs.
+        run: |
+          echo "read-only session: the tree was verified, nothing was written" >> "$GITHUB_STEP_SUMMARY"
