@@ -360,7 +360,11 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
     return new URLSearchParams(window.location.search).get("facing") === "desk" ? -Math.PI / 2 : 0;
   })();
   const world = useRef({
-    x: 8, y: 4.4, dir: startDir, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
+    // The walk starts four metres back from where it used to. The probe put the
+    // room's east wall (x 14.19–16) in the centre of the spawn frame at 6–7 m, so
+    // the first view was one lit surface. From x 4 the same wall is 10–12 m out
+    // and the room is in front of it.
+    x: 4, y: 4.4, dir: startDir, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
     touch: null, move: { x: 0, y: 0 }, look: { x: 0, y: 0, lastX: null }, sticks: { move: null, look: null },
     reduce: false, sound: false, psx: false, bobOn: true,
     up: 0, crouch: false, botT: 0, stream: false,

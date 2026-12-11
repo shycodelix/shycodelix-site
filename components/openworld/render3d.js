@@ -1855,7 +1855,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   // Where the walk starts, kept in step with RoomWalk's `x: 8, y: 4.4`. Declared
   // above its first reader: a const used by rebuildLife while the closure is
   // still building is a temporal-dead-zone crash, not a missing value.
-  const STANDING_SPAWN = { x: 8, z: 4.4 };
+  const STANDING_SPAWN = { x: 4, z: 4.4 };
 
   /** Rebuild the crowd, traffic and street furniture from the workspace. */
   function rebuildLife() {
