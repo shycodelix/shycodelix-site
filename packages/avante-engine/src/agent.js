@@ -630,6 +630,8 @@ export const TELEGRAM_COMMANDS = [
   { id: "absorb", summary: "Plan an absorption (/absorb <repo|agent|app> <source>)." },
   { id: "sync", summary: "The sync matrix: every wired repo, its role and the push order." },
   { id: "skills", summary: "The skill router: what a prompt auto-loads, by intent." },
+  { id: "plugins", summary: "The seven runtime middleware plugins, with what each one decides." },
+  { id: "awake", summary: "The keep-awake watchdog: /awake on, off or status." },
   { id: "clear", summary: "Reset this chat's session context." },
   { id: "reset", summary: "The same reset, by its plain-English name." },
 ];

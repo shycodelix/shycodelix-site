@@ -464,6 +464,29 @@ async function answer(parsed, prompt, status = null) {
       if (!route) return `"${arg}" matches no skill route — a plain prompt, answered by the lane rotation with nothing auto-loaded.`;
       return `"${arg}" → ${route.id}: loads ${route.skills.join(" + ")}; checks ${route.tools.join(", ")}.`;
     }
+    case "plugins":
+      // The seven runtime plugins, in pipeline order. Each is a pure decision
+      // in the SDK (`packages/avante-engine-sdk/src/plugins.js`); the host runs
+      // the side effect — the wake lock, the abort, the re-prompt.
+      return [
+        "The seven runtime plugins, in pipeline order:",
+        "  reasoning-effort-router — scales the reasoning budget to the task; a manual level wins.",
+        "  rea — bounds the trace: steps, checkpoints and a token budget per effort.",
+        "  context-compressor — at 65% of the window, folds old turns and keeps the memory deltas.",
+        "  system-prompt-rewriter — one prompt per model family and surface, boilerplate stripped.",
+        "  tool-call-leak-guard — strips raw tool-call markup before anything is posted.",
+        "  degeneration-guard — catches loops and cut streams, hands off to the steady lane.",
+        "  dsh-awake — names the platform's keep-awake call and releases it on exit.",
+      ].join("\n");
+    case "awake":
+      // Honest on this transport: a serverless webhook is not a daemon, so
+      // there is no idle sleep to prevent here. The watchdog belongs where the
+      // work runs, and the plan for each platform is what this answers.
+      return [
+        `awake: ${parsed.arg.trim() || "status"} — this transport is a serverless webhook: no daemon runs here, so there is no idle sleep to hold off.`,
+        "where the work runs: caffeinate -i -w <pid> (macOS) · systemd-inhibit --what=idle:sleep … (Linux) · powercfg /requestsoverride … (Windows) · navigator.wakeLock(\"screen\") (a Desktop OS tab).",
+        "the plan is a pure decision in the SDK (awakePlan / awakeState); the host holds the lock and releases it on completion, error or exit.",
+      ].join("\n");
     default:
       return `/${parsed.command} is not one of the bot's commands: ${TELEGRAM_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.`;
   }
