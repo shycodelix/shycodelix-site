@@ -31,6 +31,10 @@ on:
         description: "1 = press the desktop icon first"
         default: "1"
         type: string
+      tip:
+        description: "data-tip id to focus before the shot (blank = none)"
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -70,6 +74,7 @@ jobs:
           CAPTURE_DPR: "2"
           CAPTURE_ROUTE: ${{ inputs.route }}
           CAPTURE_APP: ${{ inputs.app }}
+          CAPTURE_TIP: ${{ inputs.tip }}
         run: xvfb-run -a node scripts/capture-world.mjs
 
       - name: Upload the picture
