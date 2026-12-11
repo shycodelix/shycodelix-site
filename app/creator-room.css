@@ -1774,7 +1774,7 @@
   pointer-events: none;
 }
 .rw-tip {
-  position: fixed;
+  position: absolute;
   z-index: 9999;
   margin: 0;
   max-width: min(18rem, 70vw);

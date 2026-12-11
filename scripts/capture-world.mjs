@@ -125,6 +125,9 @@ try {
         text: el.textContent, x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height),
         style: { zIndex: css.zIndex, visibility: css.visibility, opacity: css.opacity, position: css.position, display: css.display, color: css.color, background: css.backgroundColor },
         parent: el.parentElement?.tagName + "." + (el.parentElement?.className || ""),
+        // The frame the tip is placed in, so a missing tip can be read as a
+        // coordinate question instead of a paint question.
+        win: (() => { const b = document.querySelector(".desk-win")?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null; })(),
       };
     });
   }

@@ -73,23 +73,22 @@ export default function TipLayer() {
           role="tooltip"
           ref={tipRef}
           style={(() => {
-            // The world is a window, not the page. Run 20 put the tip at
-            // 317,547 in a 390x844 page while the capture clips the app window,
-            // so a tip placed against the page landed outside the frame. Place
-            // it against the window it is drawn over, when there is one.
-            const win = typeof document !== "undefined" ? document.querySelector(".desk-win")?.getBoundingClientRect() : null;
-            const frame = win && win.width > 0 && win.height > 0
-              ? { x: win.x, y: win.y, width: win.width, height: win.height }
-              : { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+            // The tip lives inside the app window, in the same coordinate space
+            // as the desk's transform. Runs 14, 15, 20 and 21 had a tip that was
+            // visible, sized and inside the page — and absent from the picture,
+            // because a fixed box inside a transformed ancestor reports a rect
+            // that is not where it paints. Absolute, in the window, no guess.
+            const win = document.querySelector(".desk-win");
+            const frame = win ? win.getBoundingClientRect() : { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
             const safe = readInsets(probeRef.current ? getComputedStyle(probeRef.current) : null);
             const anchor = { x: tip.rect.x - frame.x, y: tip.rect.y - frame.y, width: tip.rect.width, height: tip.rect.height };
             const at = placeTip(anchor, size, { width: frame.width, height: frame.height }, safe);
-            return { left: at.x + frame.x, top: at.y + frame.y };
+            return { left: at.x, top: at.y };
           })()}
         >
           {tip.label}
         </p>,
-        document.body,
+        (typeof document !== "undefined" && document.querySelector(".desk-win")) || document.body,
       )}
     </>
   );
