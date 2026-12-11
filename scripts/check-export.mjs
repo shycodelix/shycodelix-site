@@ -465,7 +465,7 @@ for (const chunk of heaviest.chunks) {
 // nothing on the first screen links. Those are counted and named separately, so
 // "271 KiB" is read as the desk's first paint and not as the whole desk.
 const chunkDir = join(ROOT, "_next/static/chunks");
-let deferred = { count: 0, bytes: 0 };
+const deferred = { count: 0, bytes: 0 };
 if (existsSync(chunkDir)) {
   const files = (await readdir(chunkDir, { recursive: true })).filter((file) => file.endsWith(".js"));
   for (const file of files) {

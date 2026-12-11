@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — TEXT.TXT

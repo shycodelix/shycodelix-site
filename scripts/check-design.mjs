@@ -69,7 +69,6 @@ function stripNoise(file, text) {
   return out;
 }
 
-let literals = 0;
 for (const file of TOUCHED) {
   if (!existsSync(resolve(ROOT, file))) {
     fail("missing-file", `${file} is listed as touched but does not exist`);
@@ -81,7 +80,6 @@ for (const file of TOUCHED) {
     const hits = text.match(pattern) || [];
     // `#fff` inside a comment already went away above; a bare 0 is not a colour.
     if (hits.length) {
-      literals += hits.length;
       fail("colour-literal", `${file} has ${hits.length} ${kind} value(s): ${hits.slice(0, 3).join(", ")}`);
     }
   }

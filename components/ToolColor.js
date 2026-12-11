@@ -32,7 +32,7 @@ function ratioOf(fg, bg) {
   return (high + 0.05) / (low + 0.05);
 }
 
-export default function ToolColor({ say }) {
+export default function ToolColor() {
   const [fg, setFg] = useState("#16161a");
   const [bg, setBg] = useState("#f7f7f4");
   const [angle, setAngle] = useState("135");

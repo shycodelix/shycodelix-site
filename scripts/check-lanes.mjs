@@ -113,9 +113,9 @@ const alive = rows
   .filter((row) => row.status === 200 || row.status === 429)
   .map((row) => row.model);
 console.log(`\nids that are alive (${alive.length}):`);
-for (const row of rows.filter((row) => alive.includes(row.model))) {
-  const note = row.status === 429 ? "  (rate-limited, not dead)" : row.reply ? "" : "  (no text this run)";
-  console.log(`  ${row.model}${note}`);
+for (const lane of rows.filter((row) => alive.includes(row.model))) {
+  const note = lane.status === 429 ? "  (rate-limited, not dead)" : lane.reply ? "" : "  (no text this run)";
+  console.log(`  ${lane.model}${note}`);
 }
 
 const strict = process.argv.includes("--strict");

@@ -13,8 +13,6 @@
 import { OPS, isOp, resultTransfers } from "./protocol.js";
 import { pipelineProgress, rowsFromText, runLocal } from "./engines.js";
 
-let wasm = null;
-
 async function load() {
   try {
     const module = await import("../wasm/shy_wasm_tools.js");
@@ -29,7 +27,6 @@ async function load() {
 // The page is told as soon as the answer is known, so the badge in the tool
 // window is right before the first file is dropped rather than after it.
 const ready = load().then((module) => {
-  wasm = module;
   self.postMessage({ type: "ready", engine: module ? "wasm" : "worker" });
   return module;
 });

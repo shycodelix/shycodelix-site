@@ -274,8 +274,8 @@ test("a chat request hands its circuit write to the runtime once, and only with 
     assert.equal(waits.length, 1, "one waitUntil covers both writes");
     await Promise.all(waits);
     assert.equal(saved.length, 2, "the circuit and the hop trace are both kept");
-    assert.ok(saved.some((body) => body.includes('"lastOk"')), "one is the rotation");
-    assert.ok(saved.some((body) => body.includes('"hops"')), "one is the trace");
+    assert.ok(saved.some((entry) => entry.includes('"lastOk"')), "one is the rotation");
+    assert.ok(saved.some((entry) => entry.includes('"hops"')), "one is the trace");
 
     // No cache on the host: the request still answers, and nothing is scheduled.
     delete globalThis.caches;

@@ -78,26 +78,6 @@ function skyMaterial(THREE, uniforms) {
   });
 }
 
-function labelTexture(THREE, { text = "AVANTE", bg = "#0a1220", ink = "#7cf0c0", w = 256, h = 128 } = {}) {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = ink;
-  ctx.font = `700 ${Math.round(h * 0.32)}px monospace`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, w / 2, h / 2);
-  ctx.strokeStyle = ink;
-  ctx.globalAlpha = 0.35;
-  ctx.strokeRect(6, 6, w - 12, h - 12);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 function facadeTexture(THREE, { base = "#0d1522", lit = "#f2c777", cool = "#7fd8ff", cols = 8, rows = 10, seed = 1 } = {}) {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
@@ -587,7 +567,6 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
      Both maps are CC0 from Poly Haven; the manifest carries their hashes. */
   const envMaps = { day: null, night: null };
   let envWanted = "day";
-  let envApplied = "synthetic";
   {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const load = async (slot, url) => {
@@ -598,7 +577,6 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       hdr.dispose();
       if (slot === envWanted) {
         scene.environment = envMaps[slot];
-        envApplied = `hdr:${slot}`;
       }
     };
     load("day", "/assets/open-world/env/city-day-1k.hdr").catch(() => {});
@@ -610,7 +588,6 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     envWanted = slot;
     if (envMaps[slot]) {
       scene.environment = envMaps[slot];
-      envApplied = `hdr:${slot}`;
     }
   }
 
@@ -726,10 +703,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   /* Sign glow: the halo the fog and the exposure cannot fake on their own. */
   const glows = new THREE.Group();
   const glowMap = glowTexture(THREE);
-  for (const [x, z, color, size] of [[3.5, 9.2, 0xff7a1a, 3.6], [12.2, 9.2, 0x38e1ff, 3.4], [8, 12.4, 0xffd7a0, 2.4]]) {
+  for (const [x, z, color, lightSize] of [[3.5, 9.2, 0xff7a1a, 3.6], [12.2, 9.2, 0x38e1ff, 3.4], [8, 12.4, 0xffd7a0, 2.4]]) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     sprite.position.set(x, 2.1, z);
-    sprite.scale.setScalar(size);
+    sprite.scale.setScalar(lightSize);
     glows.add(sprite);
   }
   scene.add(glows);
@@ -994,10 +971,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   // Coffers and light panels. A ceiling with structure reads as the top of a
   // room; the panels are what the two warm lights below are pretending to come
   // from, which is what stops the penthouse being a dark box with a lamp.
-  for (let beam = 0; beam < 3; beam += 1) {
+  for (let bay = 0; bay < 3; bay += 1) {
     const coffer = new THREE.Mesh(baseGeo, ceilingMat);
     coffer.scale.set(width - 1.4, 0.18, 0.16);
-    coffer.position.set(width / 2, WALL_HEIGHT - 0.09, 1.5 + beam * 2.1);
+    coffer.position.set(width / 2, WALL_HEIGHT - 0.09, 1.5 + bay * 2.1);
     coffer.castShadow = true;
     scene.add(coffer);
   }
@@ -1155,8 +1132,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         add(box, frameMat, [0, 0.014, 0], [0.62, 0.028, 0.24]);
         add(box, dark, [0, 0.03, 0], [0.58, 0.008, 0.2]);
         for (let row = 0; row < 4; row += 1) {
-          for (let key = 0; key < 13; key += 1) {
-            add(box, bone, [-0.25 + key * 0.0415, 0.038, -0.07 + row * 0.045], [0.034, 0.008, 0.034]);
+          for (let cap = 0; cap < 13; cap += 1) {
+            add(box, bone, [-0.25 + cap * 0.0415, 0.038, -0.07 + row * 0.045], [0.034, 0.008, 0.034]);
           }
         }
         add(box, neonMat(0x7cf0c0), [0.26, 0.04, 0.09], [0.03, 0.004, 0.06]);
@@ -1409,7 +1386,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   /** The rigged characters the crowd clones, and SkeletonUtils' clone itself.
    *  Both arrive with the manifest, so the crowd is rebuilt once they do: a
    *  street of people is a street of skeletons, not a street of limb parts. */
-  let characterRigs = [];
+  const characterRigs = [];
   let cloneSkeletonFn = null;
   /** Why the manifest chain stopped, if it did. A silent catch is how a whole
    *  quality upgrade disappears and looks like a working scene. */
@@ -1554,9 +1531,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     // Where it actually stands and how big it actually is: a prop you cannot see
     // in a number is a prop nobody can check.
     const box = new THREE.Box3().setFromObject(fitted);
-    const size = new THREE.Vector3();
+    const dims = new THREE.Vector3();
     const centre = new THREE.Vector3();
-    box.getSize(size);
+    box.getSize(dims);
     box.getCenter(centre);
     furniture.push({
       id: entry.row.id,
@@ -1564,7 +1541,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       mounted: true,
       meshes,
       at: [Number(centre.x.toFixed(2)), Number(centre.y.toFixed(2)), Number(centre.z.toFixed(2))],
-      size: [Number(size.x.toFixed(2)), Number(size.y.toFixed(2)), Number(size.z.toFixed(2))],
+      size: [Number(dims.x.toFixed(2)), Number(dims.y.toFixed(2)), Number(dims.z.toFixed(2))],
     });
     drawnModels += 1;
   }
@@ -1644,7 +1621,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         car.traverse((object) => {
           const current = object.material;
           if (current === material) object.material = target;
-          else if (Array.isArray(current)) object.material = current.map((entry) => (entry === material ? target : entry));
+          else if (Array.isArray(current)) object.material = current.map((slot) => (slot === material ? target : slot));
         });
       }
       target.clearcoat = 1;
@@ -1706,9 +1683,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     let radius = WHEEL_RADIUS * 2;
     if (wheels.length) {
       const box = new THREE.Box3().setFromObject(wheels[0]);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      if (size.y > 0) radius = size.y / 2;
+      const tyre = new THREE.Vector3();
+      box.getSize(tyre);
+      if (tyre.y > 0) radius = tyre.y / 2;
     }
 
     fleet.push({
@@ -1751,10 +1728,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       for (const material of materials) {
         if (!material) continue;
         material.envMapIntensity = row.role === "vehicle" ? 1.35 : 1.1;
-        for (const key of ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) {
-          const texture = material[key];
+        for (const slot of ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) {
+          const texture = material[slot];
           if (!texture) continue;
-          if (key === "map" || key === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
+          if (slot === "map" || slot === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
           texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
           texture.needsUpdate = true;
         }
@@ -1832,9 +1809,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
 
   let seedValue = worldSeed(seed);
   let chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
-  let ambientTraffic = kit.traffic(chunkCenter);
+  const ambientTraffic = kit.traffic(chunkCenter);
   scene.add(ambientTraffic);
-  let ambientPeds = kit.pedestrians(chunkCenter);
+  const ambientPeds = kit.pedestrians(chunkCenter);
   scene.add(ambientTraffic, ambientPeds);
 
   /* ---------- the living district ----------
@@ -1875,15 +1852,15 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     }
     const npcs = [];
     const cars = [];
-    const props = [];
+    const worldProps = [];
     for (const entity of world.workspace.children()) {
       if (entity.npc) npcs.push(entity.npc);
       else if (entity.vehicle) cars.push(entity.vehicle);
-      else if (entity.prop) props.push(entity.prop);
+      else if (entity.prop) worldProps.push(entity.prop);
     }
     const life = new THREE.Group();
     life.add(
-      kit.streetProps(props),
+      kit.streetProps(worldProps),
       kit.trafficField(cars, { model: trafficModel }),
       kit.crowd(npcs, { rigs: characterRigs, cloneSkeleton: cloneSkeletonFn }),
     );
@@ -1896,7 +1873,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
      are gone: `skyline()` now draws only palms and planters, and this draws the
      architecture. Buildings arrive after the avatar, so the town group is rebuilt
      whenever a model lands and whenever the ring streams. */
-  let townModels = [];
+  const townModels = [];
   let townGroup = null;
 
   function rebuildTown(chunks) {
@@ -1986,9 +1963,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     const list = Array.isArray(cleared) ? cleared : [];
     // The sim calls this once per cleared gate; a repeated call with the same
     // list must not rewrite three matrices and three colours.
-    const key = [...list].sort().join(",");
-    if (key === gateKey) return;
-    gateKey = key;
+    const signature = [...list].sort().join(",");
+    if (signature === gateKey) return;
+    gateKey = signature;
     const done = new Set(list);
     // Only a hoop that just turned is worth a puff: a reload restoring three
     // cleared hoops should not kick up dust in an empty street.
@@ -2107,8 +2084,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     renderer.toneMappingExposure = palette.exposure ?? (nextPhase === "NIGHT" ? 1.25 : 1.05);
     // The room has its own light. By day the window is the source and the
     // fixtures step back; at night they carry the room and the window is a view.
-    const indoor = nextPhase === "DAY" ? 0.5 : nextPhase === "DAWN" ? 0.72 : 1;
-    for (const lamp of interiorLights) lamp.intensity = lamp.userData.base * indoor;
+    const roomLight = nextPhase === "DAY" ? 0.5 : nextPhase === "DAWN" ? 0.72 : 1;
+    for (const lamp of interiorLights) lamp.intensity = lamp.userData.base * roomLight;
     sunPatch.material.opacity = nextPhase === "DAY" ? 0.28 : nextPhase === "DUSK" ? 0.34 : nextPhase === "DAWN" ? 0.16 : 0.02;
     shaft.material.opacity = nextPhase === "DAY" ? 0.13 : nextPhase === "DUSK" ? 0.2 : nextPhase === "DAWN" ? 0.1 : 0.012;
     applyEnvironment(nextPhase);
@@ -2256,9 +2233,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     }
     if (rainOn) {
       const positions = rainGeometry.getAttribute("position");
-      const step = Math.min(dt, 0.1) * 9;
+      const fall = Math.min(dt, 0.1) * 9;
       for (let index = 0; index < rainCount; index += 1) {
-        let y = positions.array[index * 3 + 1] - step;
+        let y = positions.array[index * 3 + 1] - fall;
         if (y < 0) y += 9;
         positions.array[index * 3 + 1] = y;
       }
@@ -2287,9 +2264,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     // ends, so its wheels and brake lamps are visibly wired to its own motion.
     if (fleet.length) {
       const now = performance.now();
-      const step = Math.min(dt, 0.05);
+      const tick = Math.min(dt, 0.05);
       for (const car of fleet) {
-        car.wrapper.position.x += car.dir * FLEET_SPEED * step;
+        car.wrapper.position.x += car.dir * FLEET_SPEED * tick;
         if (car.wrapper.position.x > FLEET_TO) {
           car.wrapper.position.x = FLEET_TO;
           car.dir = -1;

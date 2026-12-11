@@ -97,7 +97,7 @@ export function profileFor({
   cores = 4,
   memory = 4,
   refresh = 60,
-  dpr = 1,
+  dpr: _dpr = 1,
   reduced = false,
   gpuTier = 1,
   mobile = false,

@@ -175,7 +175,6 @@ export function stepVehicle(vehicle, input = {}, spec = vehicle.spec, dt = 1 / 6
     }
   }
 
-  const ceiling = gearTopSpeed(car.gear, settings.top);
   car.rpm = rpmFor(car.speed, car.gear, settings.top);
   // The limiter is a hard cut, not a suggestion: the last 1.5% of the needle
   // takes 85% of the torque away, which is what makes the needle bounce

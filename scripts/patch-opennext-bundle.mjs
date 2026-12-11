@@ -36,7 +36,6 @@
    --------------------------------------------------------------------------- */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import { manifestSource, pageFromTrace } from "./lib/route-manifest.mjs";
 
 const MARK = "opennext-no-middleware-manifest";

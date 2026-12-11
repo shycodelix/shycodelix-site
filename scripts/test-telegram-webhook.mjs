@@ -33,7 +33,6 @@ const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939
 let sends = [];
 let chatRequests = [];
 let shellRequests = [];
-let statusRequests = 0;
 let nextChat = () => new Response("{}", { status: 500 });
 let nextShell = () => new Response("{}", { status: 500 });
 
@@ -60,11 +59,9 @@ function installFetch() {
   sends = [];
   chatRequests = [];
   shellRequests = [];
-  statusRequests = 0;
   globalThis.fetch = async (url, init = {}) => {
     const href = typeof url === "string" ? url : url?.href || String(url);
     if (href.startsWith("https://raw.githubusercontent.com/")) {
-      statusRequests += 1;
       return json(STATUS);
     }
     if (href.startsWith("https://api.telegram.org/")) {

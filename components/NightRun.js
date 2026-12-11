@@ -37,7 +37,7 @@ function fresh() {
   };
 }
 
-export default function NightRun({ sound, beep, say, celebrate }) {
+export default function NightRun({ sound, say, celebrate }) {
   const canvasRef = useRef(null);
   const game = useRef(fresh());
   const audio = useRef(null);
