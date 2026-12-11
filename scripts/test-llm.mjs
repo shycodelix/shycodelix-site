@@ -27,6 +27,11 @@ import {
   healthSnapshot,
   waitForStatus,
   DEAD_MS,
+  LANE_DEADLINE_MS,
+  HEDGE_MS,
+  ERROR_COOL_MS,
+  ERROR_COOL_REPEAT_MS,
+  REMOVED_MS,
 } from "../lib/llm/router.js";
 import { bannedRules, scrubReply } from "../lib/llm/policy.js";
 import { BOTS, localReply, pickSponsor } from "../lib/llm/bots.js";
@@ -67,9 +72,10 @@ test("every configured provider contributes its free models, and the keyless lan
   const ids = pool.map((lane) => lane.id);
   // OpenRouter's table carries only what the live catalogue named — nine
   // lanes as of the last verification pass.
-  // Eight, not nine: `~recursive/flint-latest` answered a 404 on the live
-  // site, so the dead alias is gone from the table rather than retried.
-  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 8);
+  // Three, not nine. Every id here answered 200 on the live site; four `:free`
+  // slugs answered 404 and one alias never answered at all, so they are gone
+  // from the source instead of sitting in the pool to be cooled on every cycle.
+  assert.equal(ids.filter((id) => id.startsWith("openrouter:")).length, 3);
   assert.equal(ids.filter((id) => id.startsWith("groq:")).length, 2);
   assert.equal(ids[ids.length - 1], "pollinations");
   assert.equal(pool.every((lane) => lane.endpoint.startsWith("https://")), true);
@@ -241,7 +247,7 @@ test("health says which lane is cooling and for how long", () => {
   assert.equal(health.mode, "single");
   assert.equal(health.keyless, 1);
   assert.deepEqual(health.cooling, ["pollinations"]);
-  assert.equal(health.providers[0].state, "cooling");
+  assert.equal(health.providers[0].state, "error");
   assert.ok(health.providers[0].retryInMs > 0);
   assert.equal(typeof health.sponsor.label, "string");
 });
@@ -566,7 +572,12 @@ test("a reply is read from every shape a provider sends", () => {
   assert.equal(replyFrom(message({ content: "   " })), "", "whitespace is not an answer");
   // The house cleanup still applies to the shape that won.
   assert.equal(replyFrom(message({ reasoning_content: "```js\nconst a = 1;\n```" })), "const a = 1;");
-  assert.equal(replyFrom(message({ content: "x".repeat(2000) })).length, 1400, "the cap is the cap");
+  // The cap is 1400 characters, and what comes back inside it is whole
+  // sentences: a slice that ends mid-word is the truncated reply Andy saw.
+  const long = ("word. ").repeat(400);
+  const capped = replyFrom(message({ content: long }));
+  assert.ok(capped.length <= 1400, `the cap is the cap: ${capped.length}`);
+  assert.ok(capped.endsWith("."), `a capped reply ends on a sentence: ${JSON.stringify(capped.slice(-20))}`);
 });
 
 /* -------------------------------------------------------------------------
@@ -615,7 +626,7 @@ test("a 404 marks a lane dead for a day, and a dead alias is not in the pool at 
   await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
   assert.equal(waitForStatus(404), DEAD_MS);
   const dead = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:recursive/flint-v1.1:free");
-  assert.equal(dead.state, "dead");
+  assert.equal(dead.state, "missing-model");
   const after = calls.length;
   await runChat({ env, circuit, messages, fetchImpl, fallback: () => "facts" });
   assert.ok(!calls.slice(after).includes("recursive/flint-v1.1:free"), "a 404 lane was asked again");
@@ -722,4 +733,110 @@ test("a lane that cannot answer is never the first attempt", () => {
   }
   const pool = buildPool(env);
   assert.equal(pool.find((lane) => lane.id === "openai:gpt-4o-mini").demoted, true);
+});
+
+/* -------------------------------------------------------------------------
+   Andy's throttle: a lane that hangs, errors or answers late costs one cycle at
+   most, and never the next cycle.
+   ------------------------------------------------------------------------- */
+
+test("a hung transport ends at the deadline, and the next request skips the lane", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const model = JSON.parse(init.body).model;
+    calls.push(model);
+    // This lane never answers and ignores its abort signal.
+    if (model === "z-ai/glm-5.4") return new Promise(() => {});
+    return reply("answered by " + model);
+  };
+  const started = Date.now();
+  // Pinned, so the hung lane is the one asked: that is the cycle Andy pays for.
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts", pinned: "openrouter:z-ai/glm-5.4" });
+  const took = Date.now() - started;
+  assert.equal(out.fallback, true, "a pinned hung lane has no answer, and the fallback does");
+  assert.ok(took < LANE_DEADLINE_MS + HEDGE_MS + 1500, `the answer took ${took} ms`);
+  const hung = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
+  assert.equal(hung.state, "timeout");
+  assert.ok(hung.retryInMs > 0);
+  calls.length = 0;
+  await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  assert.ok(!calls.includes("z-ai/glm-5.4"), `the hung lane was asked again: ${calls.join(", ")}`);
+});
+
+test("two 500s in a row put a lane out for an hour, three in a day remove it", () => {
+  const circuit = createCircuit();
+  const now = Date.now();
+  assert.equal(markFailure(circuit, "a", now, { status: 500 }), ERROR_COOL_MS);
+  assert.equal(markFailure(circuit, "a", now + 1, { status: 500 }), ERROR_COOL_REPEAT_MS);
+  markFailure(circuit, "b", now, { status: 500 });
+  markFailure(circuit, "b", now + 1, { status: 500 });
+  const wait = markFailure(circuit, "b", now + 2, { status: 502 });
+  assert.equal(wait, REMOVED_MS);
+  assert.equal(circuit.stats.get("b").reason, "removed", "three in a day is a removal");
+  assert.ok(coolingFor(circuit, "b", now + 3) > REMOVED_MS - 100);
+});
+
+test("a removed lane comes back after its window and goes out again if the probe fails", () => {
+  const circuit = createCircuit();
+  const start = Date.now();
+  for (let i = 0; i < 3; i += 1) markFailure(circuit, "lane", start + i, { status: 500 });
+  assert.ok(coolingFor(circuit, "lane", start + 10) > REMOVED_MS - 100);
+  // The window passes: it is a candidate again.
+  assert.equal(coolingFor(circuit, "lane", start + REMOVED_MS + 10), 0);
+  // The one probe fails, so it is out for another day.
+  const wait = markFailure(circuit, "lane", start + REMOVED_MS + 2, { status: 503 });
+  assert.ok(wait >= REMOVED_MS);
+});
+
+test("a lane at more than twice the median is dropped from the race, not ranked last", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const now = Date.now();
+  markSuccess(circuit, "openrouter:z-ai/glm-5.4", now, 900);
+  markSuccess(circuit, "openrouter:recursive/flint-v1.1:free", now, 950);
+  markSuccess(circuit, "openrouter:amazon/ergo-1.0", now, 6000);
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push(JSON.parse(init.body).model);
+    return reply("ok.");
+  };
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  assert.ok(!calls.includes("amazon/ergo-1.0"), `the slow lane was asked: ${calls.join(", ")}`);
+  assert.ok(out.attempts.some((attempt) => attempt.lane === "openrouter:amazon/ergo-1.0" && attempt.status === "slow"));
+  const health = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:amazon/ergo-1.0");
+  assert.equal(health.state, "slow");
+});
+
+test("a reply that stopped at its token cap comes back whole", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  const fetchImpl = async () =>
+    new Response(
+      JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "pong. FREEMILK_AI.EXE, running on Ergo by" } }] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "say pong" }], fetchImpl, fallback: () => "facts" });
+  assert.equal(out.reply, "pong.", "the cut half-sentence is not returned");
+  assert.equal(out.cut, true);
+});
+
+test("a reply cut before any sentence ended is not an answer", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const circuit = createCircuit();
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(
+        JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "running on Ergo by" } }] }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    return reply("A whole answer.");
+  };
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  assert.equal(out.reply, "A whole answer.");
+  assert.equal(out.cut, false);
 });
