@@ -18,6 +18,7 @@ import {
   restoreCircuit,
   runChat,
 } from "../lib/llm/router.js";
+import { warmIfCold } from "../lib/llm/warm.js";
 import { localReply, pickSponsor } from "../lib/llm/bots.js";
 import { moneyLabel, paidBlocked, paidMode, readBalance } from "../lib/llm/balance.js";
 import { adsLive } from "../packages/avante-engine/src/agent.js";
@@ -643,6 +644,9 @@ async function health(env, request) {
   // read, not asked — a health check that spends a lane's quota is a health
   // check that causes the outage it reports.
   await ready();
+  // A cold isolate knows nothing about any lane, and reporting that as `ready 0`
+  // is a lie a monitor cannot tell apart from an outage. Ask one lane, once.
+  await warmIfCold({ env, circuit: circuitFor(), runChat });
   const llm = healthSnapshot(env, circuitFor());
   // The home document has two names, and which one answers depends on the host:
   // a static export is a directory of files, so its front door is
