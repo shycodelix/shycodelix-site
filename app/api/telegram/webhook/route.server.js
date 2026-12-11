@@ -50,7 +50,18 @@ import {
   jobCommand,
   quipFor,
   statusBrief,
+  modelReport,
 } from "../../../../packages/avante-engine/src/agent.js";
+import { moneyLabel, paidMode, readBalance } from "../../../../lib/llm/balance.js";
+
+/**
+ * The money state and the paid gate for the bot's own answers. One cached read a
+ * minute; a failed read is the free tier, never a funded one.
+ */
+async function lastMoney(env = process.env) {
+  const balance = env.OPENROUTER_API_KEY ? await readBalance(env) : null;
+  return { label: moneyLabel(balance), paid: paidMode(env, balance), balance };
+}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -359,7 +370,7 @@ async function dispatchBuffy(instruction, target) {
   return { wired: true, repo, actions: `https://github.com/${repo}/actions/workflows/buffy.yml` };
 }
 
-function answer(parsed, prompt, status = null) {
+async function answer(parsed, prompt, status = null) {
   switch (parsed.command) {
     case "start":
       return `Avante Engine — the desk's agent, on the phone. Commands: ${TELEGRAM_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}. A sentence is a prompt.`;
@@ -367,9 +378,16 @@ function answer(parsed, prompt, status = null) {
       return buffyPlan(parsed.arg);
     case "model": {
       const answered = lastLane(prompt.chat.id);
-      const header = answered?.model
-        ? `The lane that answered this chat last: ${answered.model} (${answered.lane}) — ${new Date(answered.at).toISOString()}.\n`
-        : "No lane has answered this chat yet (or none is configured).\n";
+      // The header is the engine's own report: model id, lane, last ms, money.
+      // A lane that never answered prints no model name at all.
+      const money = await lastMoney();
+      const header = `${modelReport({
+        answered: answered
+          ? { model: answered.model, lane: answered.lane, ms: answered.ms }
+          : null,
+        money: money.balance,
+        paidMode: money.paid,
+      }).join("\n")}\n`;
       if (!parsed.arg) {
         return `${header}${MODEL_LANES.map((lane) => `${lane.id} — ${lane.detail}`).join("\n")}`;
       }
@@ -381,7 +399,14 @@ function answer(parsed, prompt, status = null) {
     case "status": {
       const { session } = chat(prompt.chat.id);
       const answered = lastLane(prompt.chat.id);
-      const laneLine = answered?.model ? `last answering lane: ${answered.model} (${answered.lane})` : "last answering lane: none — no model is configured or reachable on this host";
+      const money = await lastMoney();
+      const laneLine = modelReport({
+        answered: answered
+          ? { model: answered.model, lane: answered.lane, ms: answered.ms }
+          : null,
+        money: money.balance,
+        paidMode: money.paid,
+      }).join("\n");
       // Section 12.4: /status carries the facts, so it answers the same
       // question the free text does and not only the session's counters.
       const facts = status ? `\n\n${statusBrief(contextFromStatus(status))}` : "";
@@ -484,7 +509,7 @@ export async function POST(request) {
 
   if (parsed && parsed.command !== "improve") {
     const status = parsed.command === "status" ? await avanteStatus() : null;
-    const reply = answer(parsed, { chat: message.chat, from: message.from }, status);
+    const reply = await answer(parsed, { chat: message.chat, from: message.from }, status);
     await say(token, chatId, reply);
     return new Response(null, { status: 204 });
   }

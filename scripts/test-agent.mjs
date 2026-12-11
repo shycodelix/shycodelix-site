@@ -24,6 +24,7 @@ import {
   SPONSORS,
   sponsorFor,
   adsEnabled,
+  sponsorCard,
   createAgentSession,
   parseSlash,
   SLASH_COMMANDS,
@@ -97,10 +98,14 @@ test("the sponsored card is deterministic, disclosed, and can be off", () => {
   // One card per turn, and the next turn is somebody else's: a slot that showed
   // the same sponsor forever would be a banner, not a rotation.
   if (SPONSORS.length > 1) assert.notEqual(sponsorFor(0).id, sponsorFor(1).id);
-  assert.equal(createAgentSession().ads, true, "the slot is on by default");
-  assert.equal(adsEnabled({ ads: true }), true);
-  assert.equal(adsEnabled({ ads: false }), false, "off means no card is rendered at all");
-  assert.equal(adsEnabled(), true, "an unset setting is the shipping default");
+  assert.equal(createAgentSession().ads, true, "the setting starts on");
+  // The setting is not enough any more: the network has to be real. No flag, no
+  // card, whatever the visitor's setting says.
+  assert.equal(adsEnabled({ ads: true }), false, "an unwired slot is off");
+  assert.equal(adsEnabled({ ads: true }, { AVANTE_ADS_LIVE: "true" }), true);
+  assert.equal(adsEnabled({ ads: false }, { AVANTE_ADS_LIVE: "true" }), false, "off means no card is rendered at all");
+  assert.equal(adsEnabled(), false, "an unset setting with no network renders nothing");
+  assert.equal(sponsorCard({ env: { AVANTE_ADS_LIVE: "true" }, surface: "hud" }), null, "never in a HUD");
 });
 
 test("the session persists a mode and survives a corrupt row", () => {
@@ -230,11 +235,18 @@ test("the copy carries every export upstream's agent half has, and only those", 
   // site has no surface for them and never imports them. Everything else must be
   // present: a re-vendor that forgets a table fails here rather than at the
   // first turn that reads it.
+  //
+  // Added with the greeting fix: upstream `ai-cli.js` exports both, and the
+  // vendored copy carries them, so the parity list names them. The ads gate
+  // (`ADS_LIVE_ENV`, `NO_AD_SURFACES`, `adsLive`, `sponsorAllowed`,
+  // `sponsorCard`) and the money report (`MONEY_FREE`, `moneyLine`,
+  // `modelReport`) came with section 17 and are held the same way.
   assert.deepEqual(
     Object.keys(agentModule).sort(),
     [
       "ABSORB_STAGES",
       "ABSORB_TARGETS",
+      "ADS_LIVE_ENV",
       "BITS",
       "BOT_PERSONA",
       "DATA_HANDLING",
@@ -246,6 +258,8 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "MODEL_LANES",
       "MODEL_POOL",
       "MODEL_TIERS",
+      "MONEY_FREE",
+      "NO_AD_SURFACES",
       "PERMISSION_MODES",
       "PERMISSIVE_LICENSES",
       "PERSONALITY",
@@ -267,6 +281,7 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "absorbRecord",
       "ackFor",
       "adsEnabled",
+      "adsLive",
       "allowlistFromEnv",
       "applyJobCommand",
       "botSystemPrompt",
@@ -287,8 +302,6 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "dueJobs",
       "finishJob",
       "formatElapsed",
-      // Added with the greeting fix: upstream `ai-cli.js` exports both, and the
-      // vendored copy carries them, so the parity list must name them.
       "greetingFor",
       "handlingOf",
       "isStateQuestion",
@@ -300,7 +313,9 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "laneOf",
       "licenseAccepted",
       "memoryFrom",
+      "modelReport",
       "modelsForLane",
+      "moneyLine",
       "nextRun",
       "noticeEntry",
       "parseSlash",
@@ -316,6 +331,8 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "relativeAge",
       "renderPlan",
       "sameSecret",
+      "sponsorAllowed",
+      "sponsorCard",
       "sponsorFor",
       "startJob",
       "statusBrief",

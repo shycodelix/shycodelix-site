@@ -338,7 +338,15 @@ test("a throttled chat still answers with the chip row's fields", async () => {
   assert.equal(last.status, 429);
   const body = await last.json();
   assert.ok(body.error);
-  assert.ok(body.sponsor?.label, "the chip row still has a sponsor to show");
+  // No network, no chip: the row is empty until AVANTE_ADS_LIVE is true.
+  assert.equal(body.sponsor, null, "a chip with no network behind it");
+  const live = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.98" },
+    body: JSON.stringify({ bot: "freemilk", prompt: "hi", pinned: "no-such-lane" }),
+  }), { ...env, AVANTE_ADS_LIVE: "true" });
+  const liveBody = await live.json();
+  assert.ok(liveBody.sponsor?.label, "a wired network shows a chip");
   assert.ok(body.checkedAt, "and a timestamp for the badge");
 });
 

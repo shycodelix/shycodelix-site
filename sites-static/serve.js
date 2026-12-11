@@ -20,6 +20,7 @@ import {
 } from "../lib/llm/router.js";
 import { localReply, pickSponsor } from "../lib/llm/bots.js";
 import { moneyLabel, paidBlocked, paidMode, readBalance } from "../lib/llm/balance.js";
+import { adsLive } from "../packages/avante-engine/src/agent.js";
 // The prompts are the worker's half of the personas; the browser gets the rest.
 import { systemFor } from "../lib/llm/prompts.js";
 
@@ -495,7 +496,9 @@ async function chat(request, env, ctx) {
     return json(
       {
         error: "Too many messages. Try again in a few minutes.",
-        sponsor: pickSponsor(""),
+        // No network, no chip. `AVANTE_ADS_LIVE` is the only switch, and the
+        // footer stays hidden until a real ad network is wired.
+        sponsor: adsLive(env) ? pickSponsor("") : null,
         checkedAt: new Date().toISOString(),
       },
       429
@@ -563,7 +566,7 @@ async function chat(request, env, ctx) {
     money: moneyLabel(balance),
     paidMode: { on: gate.on && !blocked, reason: blocked ? `blocked-${blocked.reason}` : gate.reason },
     attempts: out.attempts.map(({ lane, status, ms }) => ({ lane, status, ms })),
-    sponsor: pickSponsor(question),
+    sponsor: adsLive(env) ? pickSponsor(question) : null,
     checkedAt: new Date().toISOString(),
   });
 }

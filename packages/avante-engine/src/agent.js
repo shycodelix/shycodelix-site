@@ -151,9 +151,92 @@ export function sponsorFor(turn = 0) {
   return { ...SPONSORS[index], disclosure: SPONSOR_DISCLOSURE, sponsored: true };
 }
 
-export function adsEnabled(settings = {}) {
+/** The environment name that says a real ad network is wired. Never a constant. */
+export const ADS_LIVE_ENV = "AVANTE_ADS_LIVE";
+
+/** Is a real ad network wired? Default no: an unwired slot earns nothing. */
+export function adsLive(env = {}) {
+  return String(env[ADS_LIVE_ENV] || "").toLowerCase() === "true";
+}
+
+/** Surfaces that never carry an ad, whatever the flag says. */
+export const NO_AD_SURFACES = ["tools", "hud", "gameplay"];
+
+/** May this surface carry a sponsor line at all? */
+export function sponsorAllowed(surface = "") {
+  return !NO_AD_SURFACES.includes(String(surface).toLowerCase());
+}
+
+/**
+ * Whether an ad slot is on. Two things must both hold: a real network is wired
+ * (`AVANTE_ADS_LIVE=true`) and the visitor has not turned the slot off. A
+ * sponsor line that pays nobody is a lie, so the default is off and the footer
+ * stays hidden until the network exists.
+ */
+export function adsEnabled(settings = {}, env = {}) {
+  if (!adsLive(env)) return false;
   return settings.ads !== false;
 }
+
+/**
+ * The card a surface may draw, or `null`. `null` is the honest answer when no
+ * network is wired, when the surface is a tool or a HUD, and when the slot is
+ * switched off — the caller then renders nothing at all.
+ */
+export function sponsorCard({ turn = 0, settings = {}, env = {}, surface = "terminal" } = {}) {
+  if (!sponsorAllowed(surface)) return null;
+  if (!adsEnabled(settings, env)) return null;
+  return sponsorFor(turn);
+}
+
+/* ---------- the honest model report ---------- */
+
+/** The one line the money state gets. Never a third form. */
+export const MONEY_FREE = "Free $0 tier";
+
+/**
+ * `$X.XX left` or `Free $0 tier`. A number, a `limitRemaining` object, or a
+ * string is accepted; anything unknown is the free tier, because claiming money
+ * that may not exist is the worse error.
+ */
+export function moneyLine(money) {
+  let value = NaN;
+  if (typeof money === "number") value = money;
+  else if (money && typeof money === "object" && money.limitRemaining !== null) {
+    value = Number(money.limitRemaining);
+  }
+  if (!Number.isFinite(value)) return MONEY_FREE;
+  return `$${value.toFixed(2)} left`;
+}
+
+/**
+ * What answered, in the words worth trusting: the resolved model id, the lane,
+ * the last measured time, and the money state.
+ *
+ * `answered` is what a lane actually reported (`{ model, lane, ms, at }`). With
+ * no answer, this says so: it never guesses a model name, never returns a bio,
+ * and never claims a paid lane while Paid Mode is off.
+ */
+export function modelReport({ answered = null, money = null, paidMode = null } = {}) {
+  const lines = [];
+  if (answered && answered.model) {
+    const where = answered.lane ? ` on ${answered.lane}` : "";
+    const howLong = Number.isFinite(Number(answered.ms)) ? `, ${Number(answered.ms)} ms` : "";
+    lines.push(`Answered by ${answered.model}${where}${howLong}.`);
+  } else {
+    lines.push("No lane has answered in this chat yet, so there is no model id to name.");
+  }
+  lines.push(`Money: ${moneyLine(money)}.`);
+  if (paidMode && paidMode.on === true) {
+    lines.push(`Paid lanes: on (${paidMode.reason || "funded"}).`);
+  } else {
+    const why = paidMode?.reason ? ` (${paidMode.reason})` : "";
+    lines.push(`Paid lanes: off${why}. Free lanes only.`);
+  }
+  return lines;
+}
+
+
 
 export function createAgentSession({ store = null, key = "avante.agent.v1", limit = 200 } = {}) {
   let rows = [];

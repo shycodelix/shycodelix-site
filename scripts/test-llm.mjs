@@ -255,7 +255,11 @@ test("health says which lane is cooling and for how long", () => {
   assert.deepEqual(health.cooling, ["pollinations"]);
   assert.equal(health.providers[0].state, "error");
   assert.ok(health.providers[0].retryInMs > 0);
-  assert.equal(typeof health.sponsor.label, "string");
+  assert.equal(health.sponsor, null, "no network, no chip");
+  assert.equal(health.adsLive, false);
+  const live = healthSnapshot({ ...POLLINATIONS_ONLY, AVANTE_ADS_LIVE: "true" }, circuit, 1_000);
+  assert.equal(typeof live.sponsor.label, "string", "a wired network shows a chip");
+  assert.equal(live.adsLive, true);
 });
 
 test("a persona still answers when no lane does, and stays in its lane", () => {
@@ -409,7 +413,8 @@ test("chat answers from the built-in responder when no lane can be reached", asy
     assert.match(body.reply, /ffmpeg/);
     assert.equal(typeof body.tokensSaved, "number");
     assert.equal(typeof body.hops, "number");
-    assert.equal(body.sponsor.label, "OBS + FFmpeg");
+    // No ad network, no chip: the footer stays hidden until AVANTE_ADS_LIVE.
+    assert.equal(body.sponsor, null, "a sponsor line with no network behind it");
     assert.equal(Array.isArray(body.attempts), true);
   } finally {
     globalThis.fetch = real;
