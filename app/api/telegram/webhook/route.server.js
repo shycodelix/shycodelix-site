@@ -29,7 +29,6 @@ import {
   createAgentSession,
   EDGE_MODEL,
   MODEL_LANES,
-  modelsForLane,
   planJobs,
   renderPlan,
   verifyBeforeClose,
@@ -596,13 +595,6 @@ async function answer(parsed, prompt, status = null) {
     default:
       return `/${parsed.command} is not one of the bot's commands: ${TELEGRAM_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.`;
   }
-}
-
-// `describeLane` lives beside the router; the import list above keeps the
-// surface narrow, so the one line it answers is spelled here rather than
-// pulling the whole lane table's helper set.
-function describeLaneSafe(model) {
-  return `${model.tier || "edge"} · ${model.context?.toLocaleString?.() ?? model.context ?? "?"} ctx`;
 }
 
 export async function POST(request) {

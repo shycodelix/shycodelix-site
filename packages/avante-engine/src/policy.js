@@ -163,7 +163,7 @@ export function laneAllows(lane, task, { prompt = "", pinned = false } = {}) {
 }
 
 /** The effort a task implies when the mode says `Auto`. Section 23.1. */
-export function effortFor(task, { code = false, failed = false } = {}) {
+export function effortFor(task, { code: _code = false, failed = false } = {}) {
   if (task === "code" && !failed) return "Low";
   if (task === "code") return "High";
   if (task === "deep") return "Balanced";

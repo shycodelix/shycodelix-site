@@ -10,7 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  GAMES, REFERENCE_CM360, PRESET_DPI, cm360, edpi, convertSens, gameById,
+  REFERENCE_CM360, PRESET_DPI, cm360, edpi, convertSens, gameById,
 } from "../packages/avante-engine/src/sensitivity.js";
 
 const NAMED = [
