@@ -56,6 +56,7 @@ import {
   modelReport,
 } from "../../../../packages/avante-engine/src/agent.js";
 import { moneyLabel, paidMode, readBalance } from "../../../../lib/llm/balance.js";
+import { defectPrompt, dispatchLine, runVerdict, singleLane } from "../../../../lib/llm/improve.js";
 import {
   MODES,
   formatPick,
@@ -199,10 +200,6 @@ function rememberPin(key, value) {
 function pinnedLane(chatId) {
   return pins.get(telegramSessionKey(chatId))?.model || "";
 }
-// The seven runtime plugins (section 23), one host per process. A switch lasts
-// for the life of this instance, and the reply says so.
-const pluginHost = createPluginHost();
-
 function rememberLane(chatId, lane, model) {
   if (!lane && !model) return;
   if (lanes.size >= LANE_LIMIT) lanes.delete(lanes.keys().next().value);
@@ -350,6 +347,41 @@ const BUFFY_REPOS = new Map([
 // partial failure — one repo wired, one not — says exactly which is which.
 const BUFFY_ALL = new Set(["all", "repos", "both", "everything"]);
 
+/**
+ * The named tree's own defects, as it publishes them: the ledger's first open
+ * row, and the repository's last failing run. A read that fails is a fact the
+ * prompt says out loud, never a blank.
+ */
+async function scanTarget(target) {
+  const repo = BUFFY_REPOS.get(String(target || "").trim().toLowerCase()) || "shycodelix/avante";
+  const scan = { repo, openRow: null, failingRun: null };
+  try {
+    const res = await fetch("https://raw.githubusercontent.com/shycodelix/avante/master/ROADMAP_LEDGER.md", {
+      headers: { accept: "text/plain" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.ok) {
+      const rows = (await res.text()).split("\n").filter((line) => line.startsWith("| R-") && line.includes("`[ ]`"));
+      if (rows.length) scan.openRow = rows[0].slice(0, 300);
+    }
+  } catch {
+    scan.openRow = null;
+  }
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=5&status=failure`, {
+      headers: { accept: "application/vnd.github+json", "user-agent": "avanteenginebot" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.ok) {
+      const run = (await res.json()).workflow_runs?.[0];
+      if (run) scan.failingRun = { name: run.name, url: run.html_url, at: run.created_at };
+    }
+  } catch {
+    scan.failingRun = null;
+  }
+  return scan;
+}
+
 function wiredTargets(requested) {
   const want = String(requested || "").trim().toLowerCase();
   return BUFFY_ALL.has(want) ? ["site", "avante"] : [want];
@@ -376,6 +408,38 @@ async function dispatchEngine(eventType, payload) {
   }
 }
 
+/** The run this repository's last repository_dispatch made, or null in 10 s. */
+async function latestDispatchRun(repo, token) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 2500));
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?event=repository_dispatch&per_page=1`, {
+        headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "avanteenginebot" },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) continue;
+      const run = (await res.json()).workflow_runs?.[0];
+      if (run) return run;
+    } catch {
+      /* a read that fails is a retry, not a claim */
+    }
+  }
+  return null;
+}
+
+async function runJobs(repo, id, token) {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${id}/jobs`, {
+      headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "avanteenginebot" },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return [];
+    return (await res.json()).jobs || [];
+  } catch {
+    return [];
+  }
+}
+
 async function dispatchBuffy(instruction, target) {
   const token = process.env.GH_DISPATCH_TOKEN || "";
   const repo = BUFFY_REPOS.get(String(target || "").trim().toLowerCase());
@@ -395,7 +459,12 @@ async function dispatchBuffy(instruction, target) {
     }),
   });
   if (!res.ok) return { wired: false, why: `GitHub refused the dispatch (HTTP ${res.status})` };
-  return { wired: true, repo, actions: `https://github.com/${repo}/actions/workflows/buffy.yml` };
+  // A dispatch answers 204 and names no run, so the run is read back. A link is
+  // a claim: it is printed only when a job actually ran.
+  const run = await latestDispatchRun(repo, token);
+  const jobs = run ? await runJobs(repo, run.id, token) : [];
+  const verdict = runVerdict(run, jobs);
+  return { wired: true, repo, ...verdict };
 }
 
 // One host per process: the seven plugins, each one switchable from /plugins.
@@ -609,7 +678,8 @@ export async function POST(request) {
   let askText = "";
   let buffyNote = "";
   if (improve) {
-    askText = `Improve ${improve} — answer with the smallest change that closes the task, then the VerifyBeforeClose gate it must pass: goldens, cargo, tsc, zero primitive-block fallbacks, zero downscaled assets.`;
+    const scan = await scanTarget(improve.trim().split(/\s+/)[0]);
+    askText = defectPrompt(improve, scan);
     // The plan is dispatched before the answer is asked for, so the note rides
     // with the reply: what was dispatched, where its report will appear, or —
     // in the bridge's own words — why nothing was.
@@ -618,9 +688,7 @@ export async function POST(request) {
     );
     buffyNote = dispatches
       .map((dispatched) =>
-        dispatched.wired
-          ? `Buffy session dispatched to ${dispatched.repo} — the Actions run verifies the tree with its own checks and its summary is the report: ${dispatched.actions}`
-          : `No Buffy session was dispatched: ${dispatched.why}.`
+        dispatched.wired ? dispatchLine(dispatched.repo, dispatched) : `No Buffy session was dispatched: ${dispatched.why}.`
       )
       .join("\n");
   } else {
@@ -677,6 +745,8 @@ export async function POST(request) {
     reply = composeReply({ ack: ackFor(askText, { seed }), body: modelAnswer(out, text), quip: quipFor(kind, { seed }), prompt: askText || text });
   }
   if (buffyNote) reply = `${reply}\n${buffyNote}`;
+  // The resolved model is reported once, and it is the one that answered.
+  reply = singleLane(reply, routed?.model || lastLane(chatId)?.model || "");
   const answered = lastLane(chatId);
   session.append([
     { kind: "cmd", text: text },

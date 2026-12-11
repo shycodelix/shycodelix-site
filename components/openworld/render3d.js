@@ -2589,6 +2589,30 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         reflections: pools.visible,
         glow: glows.visible,
         scale: renderScale,
+        // What the light settled on, so a capture can be tied to a number: the
+        // phase, the exposure the palette chose, the fog the same palette set, the
+        // one sun, and whether the HDRI or the synthetic room is standing in as
+        // the environment. "synthetic" is honest, not a failure: it is the first
+        // second of every load, and the fallback if the HDR never arrives.
+        lighting: {
+          phase,
+          exposure: renderer.toneMappingExposure,
+          toneMapping: renderer.toneMapping === THREE.ACESFilmicToneMapping ? "aces" : String(renderer.toneMapping),
+          fogColor: "#" + scene.fog.color.getHexString(),
+          fogDensity: Number(scene.fog.density.toFixed(5)),
+          environment: envMaps[envWanted] ? "hdri" : "synthetic",
+          environmentSlot: envWanted,
+          environmentIntensity: scene.environmentIntensity,
+          sun: {
+            intensity: key.intensity,
+            color: "#" + key.color.getHexString(),
+            y: Number(key.position.y.toFixed(2)),
+            shadowMap: key.shadow.mapSize.x,
+            shadowRadius: key.shadow.radius,
+            castShadow: key.castShadow,
+          },
+          hemisphere: { intensity: hemi.intensity, sky: "#" + hemi.color.getHexString() },
+        },
         // How many manifest models actually took a slot, so a review can tell
         // "the binary loaded and stood in" from "the capsule fell back".
         models: drawnModels,
