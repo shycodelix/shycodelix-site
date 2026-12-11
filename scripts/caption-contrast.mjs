@@ -50,7 +50,7 @@ const L = ([r, g, b]) => 0.2126 * srgbLin(r) + 0.7152 * srgbLin(g) + 0.0722 * sr
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: WIDTH, height: WIDTH < 600 ? 844 : 900 } });
 if (REDUCED) await page.emulateMedia({ reducedMotion: "reduce" });
-await page.goto("http://127.0.0.1:3001/", { waitUntil: "load", timeout: 45000 });
+await page.goto("http://127.0.0.1:3001/reader-mode/", { waitUntil: "load", timeout: 45000 });
 // Transitions lie to a two-shot measurement: a 180 ms fade on opacity or colour
 // means the marker is half-mixed when it is shot, and the strike test below
 // finds no glyph at all. They are off for the sweep and back for nobody.

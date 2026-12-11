@@ -24,7 +24,7 @@ const arg = (name, dflt) => {
   const hit = argv.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.split("=").slice(1).join("=") : dflt;
 };
-const URL = argv.find((a) => a.startsWith("http")) || "http://127.0.0.1:3001/";
+const URL = argv.find((a) => a.startsWith("http")) || "http://127.0.0.1:3001/reader-mode/";
 const WIDTH = Number(arg("width", 1440));
 const HEIGHT = WIDTH < 600 ? 844 : 900;
 const REDUCED = argv.includes("--reduced");

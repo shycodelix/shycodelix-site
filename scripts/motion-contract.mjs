@@ -24,7 +24,8 @@ const browser = await chromium.launch();
 const api = await request.newContext({ baseURL: base });
 try {
   const reader = await browser.newPage({ reducedMotion: "reduce" });
-  await reader.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+  // The reader keeps its own address now that the creator home leads the site.
+  await reader.goto(`${base}/reader-mode/`, { waitUntil: "domcontentloaded" });
   await reader.waitForTimeout(900);
 
   const motion = await reader.evaluate(() => document.documentElement.getAttribute("data-rd-motion"));
