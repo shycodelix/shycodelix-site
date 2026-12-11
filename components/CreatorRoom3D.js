@@ -16,6 +16,7 @@ import { DESTINATIONS, CREDITS, ROOM } from "./creator-room/layout";
 import { destinationList } from "./creator-room/destinations";
 import { createRoomAudio } from "./creator-room/audio";
 import LicencesPanel from "./LicencesPanel";
+import PcSpecs from "./PcSpecs";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -38,6 +39,9 @@ export default function CreatorRoom3D() {
   const [paused, setPaused] = useState(false);
   const [credits, setCredits] = useState(false);
   const [licences, setLicences] = useState(false);
+  // The rig drawer: the desk's hardware and the creator setup, opened from the
+  // room without a route change.
+  const [rig, setRig] = useState(false);
   const [muted, setMuted] = useState(true);
   const [psx, setPsx] = useState(false);
   const [stats, setStats] = useState(null);
@@ -191,6 +195,9 @@ export default function CreatorRoom3D() {
             ))}
           </div>
           <p className="croom-hint">Or press 1 to 5 anywhere in the room</p>
+          <button type="button" className="croom-close" onClick={() => setRig(true)}>
+            Hardware &amp; Creator Rig Specs
+          </button>
           <button type="button" className="croom-close" onClick={() => setLicences(true)}>
             Licences
           </button>
@@ -203,6 +210,19 @@ export default function CreatorRoom3D() {
       {licences && (
         <div className="croom-window" role="dialog" aria-modal="true" aria-label="Licences">
           <LicencesPanel onClose={() => setLicences(false)} onBack={() => setLicences(false)} autoFocus />
+        </div>
+      )}
+
+      {rig && (
+        <div className="croom-window" role="dialog" aria-modal="true" aria-label="Hardware and creator rig specs">
+          <button type="button" className="croom-x" onClick={() => setRig(false)} aria-label="Close the rig specs">
+            ×
+          </button>
+          <h2>Hardware &amp; Creator Rig Specs</h2>
+          <PcSpecs />
+          <button type="button" className="croom-close" onClick={() => setRig(false)}>
+            Back to the room
+          </button>
         </div>
       )}
 

@@ -10,6 +10,10 @@ import "./ui-motion.css";
 // Loaded once here so every page reads the same component sheet.
 import "./shy-ui.css";
 import Cursor from "../components/Cursor";
+import CornerBars from "../components/CornerBars";
+// The site shell: the two corner bars, the kinetic rows and the editorial heads
+// every route reads.
+import "./editorial.css";
 import Curtain from "../components/Curtain";
 import AchievementToast from "../components/AchievementToast";
 import ReaderPalette from "../components/ReaderPalette";
@@ -106,6 +110,9 @@ export default function RootLayout({ children }) {
             Enter on the revealed skip link moves focus there. */}
         <a className="skip-link" href="#content">Skip to content</a>
         {children}
+        {/* The four-corner quick nav: the same four items at both edges, and
+            `lab` pulls the Desktop OS up without leaving the page. */}
+        <CornerBars />
         <Curtain />
         {/* One toast for the whole site: a secret found in the desktop or in
             the reader is announced in the same place, and it is the live region

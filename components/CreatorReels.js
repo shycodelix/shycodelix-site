@@ -85,7 +85,7 @@ function ReelModal({ entry, onClose }) {
   );
 }
 
-export default function CreatorReels({ featured, rail }) {
+export default function CreatorReels({ featured, rail, hasToken = false }) {
   const [open, setOpen] = useState(null);
   const pinned = featured.filter((entry) => entry.platform === "instagram");
   return (
@@ -101,7 +101,12 @@ export default function CreatorReels({ featured, rail }) {
       <p className="cr-reel-note">
         Tap a card to play it right here. The full feed lives at{" "}
         <a href="https://www.instagram.com/shycodelix/" target="_blank" rel="noreferrer">@shycodelix</a>
-        {pinned.length ? "." : " — the flagship Instagram slots pin by hand or by the reel sync until then."}
+        {pinned.length
+          ? "."
+          : hasToken
+            ? " — no Instagram slot is pinned yet; the next sync fills them."
+            : " — INSTAGRAM_ACCESS_TOKEN is not set, so the stored list is what ships. No count is guessed."}
+        {" "}The Shorts counts are the numbers as last read, not a stored total.
       </p>
       {open ? <ReelModal entry={open} onClose={() => setOpen(null)} /> : null}
     </>

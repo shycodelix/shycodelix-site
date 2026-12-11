@@ -1,6 +1,19 @@
 import { clips } from "../videos";
 
-export const caseStudyOrder = ["red-bull-wings-cup", "pubg-mobile", "lilith", "ti11", "shycodelix-site", "vcl-ph", "avante"];
+import { moreStudies, moreStudyOrder } from "./more-studies";
+
+// The reading order: the rows the work index leads with (see ./rows.js), then
+// the studies the record already held, so no page is left without a way in.
+export const caseStudyOrder = [
+  "pubg-mobile",
+  ...moreStudyOrder,
+  "ti11",
+  "avante",
+  "shycodelix-site",
+  "vcl-ph",
+  "lilith",
+  "red-bull-wings-cup",
+];
 
 // Clips are looked up from the edits archive so the case studies never carry a
 // second copy of a Drive id. A missing id drops out rather than breaking a page.
@@ -519,4 +532,6 @@ export const caseStudies = {
       href: "mailto:avanteesports@gmail.com?cc=shycodelix@gmail.com&subject=Avante%20Esports%20%E2%80%94%20project%20enquiry",
     },
   },
+  // The nine studies the work index needs so every row has a page behind it.
+  ...moreStudies,
 };
