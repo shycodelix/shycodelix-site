@@ -3,8 +3,12 @@ name: Apply a published patch set
 # The engine publishes a patch set under `patches/<name>/000N/` in
 # shycodelix/avante; this repo lands the one a dispatch names, after its own
 # checks pass. The set is fetched from the engine repo, so a second tree is
-# never written to, and nothing is committed unless `npm ci` and `npm test`
-# pass on the applied tree.
+# never written to, and nothing is committed unless the tree builds and its
+# tests pass.
+#
+# The build is part of the gate on purpose: Vercel runs `npm run build` on the
+# same tree, so a landing that passes tests but cannot build is a deploy that
+# breaks the site ten seconds later. `npm test` never replaced the build.
 #
 # A set may not touch `.github/workflows/`: GITHUB_TOKEN cannot push a workflow
 # file, and the run would fail at the push anyway. Workflow files land by hand.
@@ -27,6 +31,11 @@ concurrency:
 jobs:
   apply:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # The build reads these; a missing key must not fail a landing that has
+      # nothing to do with the network, so they are placeholders for the gate.
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,9 +85,11 @@ jobs:
             echo "applied $(basename "$f")"
             applied=$((applied+1))
           done
-          echo "applied=$applied sets/files' worth of diff" >> "$GITHUB_STEP_SUMMARY"
+          echo "applied=$applied set file(s)" >> "$GITHUB_STEP_SUMMARY"
           npm ci
           npm test
+          npm run build
+          echo "build: green (the same command Vercel runs)" >> "$GITHUB_STEP_SUMMARY"
           git add -A
           git commit -m "chore(site): apply the engine patch set ${SET}"
           git push
