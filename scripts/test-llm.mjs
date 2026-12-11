@@ -564,25 +564,29 @@ test("a lane's failure record decays when it answers", () => {
 test("a reply is read from every shape a provider sends", () => {
   // The engine's `replyText` is the canonical list; this is the worker's copy
   // of it, and the shapes it misses are lanes marked "empty reply" and
-  // dropped. A model that answered in `reasoning_content` did answer.
+  // dropped. A provider's reasoning field is NOT one of the shapes: reading it
+  // as an answer printed a model's private planning as the reply, which is the
+  // bug Andy saw on 2026-12-11 ("I should consider the hierarchy…").
   const message = (value) => ({ choices: [{ message: value }] });
   assert.equal(replyFrom(message({ content: "the answer" })), "the answer");
   assert.equal(replyFrom(message({ content: [{ text: "two " }, { text: "parts" }] })), "two parts");
   assert.equal(replyFrom({ output_text: "the responses api" }), "the responses api");
   assert.equal(replyFrom({ output: [{ content: [{ text: "from output" }] }] }), "from output");
-  assert.equal(replyFrom(message({ content: "", reasoning_content: "the thinking lane" })), "the thinking lane");
-  assert.equal(replyFrom(message({ reasoning: "the reasoning field" })), "the reasoning field");
-  assert.equal(replyFrom({ reasoning: "at the top level" }), "at the top level");
+  // A lane that sends only reasoning did not answer, so it is dropped and the
+  // next lane gets the request.
+  assert.equal(replyFrom(message({ content: "", reasoning_content: "the thinking lane" })), "", "reasoning is not an answer");
+  assert.equal(replyFrom(message({ reasoning: "the reasoning field" })), "", "reasoning is not an answer");
+  assert.equal(replyFrom({ reasoning: "at the top level" }), "", "reasoning is not an answer");
   assert.equal(
     replyFrom(message({ content: "the answer", reasoning_content: "the trace" })),
     "the answer",
-    "content wins; reasoning is a fallback"
+    "the answer is the answer, and the trace is never shown"
   );
   assert.equal(replyFrom({ candidates: [{ content: { parts: [{ text: "gemini shape" }] } }] }), "gemini shape");
   assert.equal(replyFrom({}), "", "an empty body is not an answer");
   assert.equal(replyFrom(message({ content: "   " })), "", "whitespace is not an answer");
   // The house cleanup still applies to the shape that won.
-  assert.equal(replyFrom(message({ reasoning_content: "```js\nconst a = 1;\n```" })), "const a = 1;");
+  assert.equal(replyFrom(message({ content: "```js\nconst a = 1;\n```" })), "const a = 1;");
   // The cap is 1400 characters, and what comes back inside it is whole
   // sentences: a slice that ends mid-word is the truncated reply Andy saw.
   const long = ("word. ").repeat(400);
@@ -880,4 +884,26 @@ test("a reply cut before any sentence ended is not an answer", async () => {
   const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
   assert.equal(out.reply, "A whole answer.");
   assert.equal(out.cut, false);
+});
+
+test("a reasoning field is never printed as the answer", async () => {
+  const { replyFrom, stripThinking } = await import("../lib/llm/router.js");
+  // The provider's own reasoning field, with no answer at all: the lane did not
+  // answer, so nothing comes out of it.
+  assert.equal(replyFrom({ choices: [{ message: { role: "assistant", content: "", reasoning: "I should consider the hierarchy of the page first." } }] }), "");
+  assert.equal(replyFrom({ choices: [{ message: { content: null, reasoning_content: "we ball." } }] }), "");
+  // A real answer that also carries reasoning keeps only the answer.
+  const both = replyFrom({
+    choices: [{ message: { content: "the board is live at 14 fixtures.", reasoning: "I need to check the board first." } }],
+  });
+  assert.match(both, /14 fixtures/);
+  assert.doesNotMatch(both, /I need to check/);
+
+  // Planning lines inside the content are dropped; the reply is what is left.
+  const thinking = "I should consider the hierarchy…\nThen the table.\nThe board is live at 14 fixtures. Nothing else is up.";
+  const stripped = stripThinking(thinking);
+  assert.doesNotMatch(stripped, /I should consider/);
+  assert.match(stripped, /14 fixtures/);
+  // A reply that is only planning leaves nothing, so the lane is dropped.
+  assert.equal(stripThinking("I should consider the hierarchy…"), "");
 });
