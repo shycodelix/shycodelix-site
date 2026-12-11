@@ -32,7 +32,11 @@ jobs:
         run: |
           set -eu
           applied=0
-          for f in $(find /tmp/avante/patches/telegram-bridge -name '*.patch' | sort); do
+          # Every patch set the engine publishes, not one folder: the lane-order
+          # set shipped under patches/lane-order and this workflow never saw it.
+          # A patch that is already in the tree fails `git apply --check` and is
+          # skipped, so widening the search cannot apply anything twice.
+          for f in $(find /tmp/avante/patches -name '*.patch' | sort); do
             if git apply --check "$f" >/dev/null 2>&1; then
               git apply "$f"
               echo "applied $(basename "$f")"
