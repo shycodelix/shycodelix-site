@@ -1,0 +1,80 @@
+name: Capture a page
+
+# The pass sandbox cannot screenshot a WebGL canvas, so a picture of the world is
+# taken here, where Chromium can fall back to SwiftShader and draw it without a
+# GPU. One dispatch takes one picture at one size, at devicePixelRatio 2, and
+# uploads it as `capture-<name>`. Free runners only.
+#
+#The export runs as two steps for the same reason the Windows job does: the
+# `build:export` script sets `NEXT_BUILD_MODE` inline, which is POSIX-only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "File name without .png"
+        default: world-1440
+        type: string
+      width:
+        description: "Viewport width in CSS pixels"
+        default: "1440"
+        type: string
+      height:
+        description: "Viewport height in CSS pixels"
+        default: "900"
+        type: string
+      route:
+        description: "Route to open"
+        default: /os/desktop/
+        type: string
+      app:
+        description: "1 = press the desktop icon first"
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the site
+        run: npm ci --no-audit --no-fund
+
+      - name: Export the site
+        env:
+          NEXT_BUILD_MODE: export
+        run: |
+          npm run prebuild
+          npx next build --webpack
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Take the picture
+        env:
+          CAPTURE_NAME: ${{ inputs.name }}
+          CAPTURE_W: ${{ inputs.width }}
+          CAPTURE_H: ${{ inputs.height }}
+          CAPTURE_DPR: "2"
+          CAPTURE_ROUTE: ${{ inputs.route }}
+          CAPTURE_APP: ${{ inputs.app }}
+        run: xvfb-run -a node scripts/capture-world.mjs
+
+      - name: Upload the picture
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-${{ inputs.name }}
+          path: captures/*.png
+          if-no-files-found: error
