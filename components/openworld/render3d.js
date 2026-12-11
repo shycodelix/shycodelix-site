@@ -777,6 +777,14 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   const deskMat = new THREE.MeshPhysicalMaterial({ map: quartzMap, color: 0xffffff, roughness: 0.3, metalness: 0.06, clearcoat: 0.6, clearcoatRoughness: 0.18 });
   const rugMat = new THREE.MeshStandardMaterial({ map: rugMap, roughness: 0.97, metalness: 0 });
   const screenMat = new THREE.MeshStandardMaterial({ map: dashMap, emissiveMap: dashMap, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.22, metalness: 0 });
+  // R-013 #8: the one reflective surface in the room. A screen reads as glass
+  // because the sky is on it, and one plane of it is a bounded cost — a mirrored
+  // floor would be a second render of the district. The environment map is the
+  // scene's own, so the reflection is free of a second load.
+  const screenGlass = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, metalness: 1, roughness: 0.045, envMapIntensity: 1.6,
+    transparent: true, opacity: 0.34, depthWrite: false,
+  });
   const cityMat = new THREE.MeshBasicMaterial({ map: cityMap, toneMapped: false });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x14171e, roughness: 0.35, metalness: 0.7 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.28, metalness: 1 });
@@ -1055,6 +1063,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         // Centre display (ultrawide) and two angled sides.
         add(box, frameMat, [0, 1.3, -0.38], [1.66, 0.96, 0.06]);
         add(new THREE.PlaneGeometry(1.56, 0.86), screenMat, [0, 1.3, -0.345]);
+        add(new THREE.PlaneGeometry(1.56, 0.86), screenGlass, [0, 1.3, -0.34]);
         for (const side of [-1, 1]) {
           const shell = add(box, frameMat, [side * 1.08, 1.24, -0.34], [1.0, 0.64, 0.05]);
           shell.rotation.y = side * 0.34;
