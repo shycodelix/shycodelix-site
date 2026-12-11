@@ -101,6 +101,17 @@ try {
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "context without a renderer name";
   });
+  if (TIP) {
+    const button = page.locator(`.rw-actions button[data-tip="${TIP}"]`).first();
+    await button.focus({ timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+    facts.tip = await page.evaluate(() => {
+      const el = document.querySelector(".rw-tip");
+      if (!el) return null;
+      const box = el.getBoundingClientRect();
+      return { text: el.textContent, x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) };
+    });
+  }
   await page.waitForTimeout(SETTLE);
   await mkdir(DIR, { recursive: true });
   // The shutter is 300 s because a software-rasterised 2880x1800 frame took
