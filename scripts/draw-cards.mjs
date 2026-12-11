@@ -80,7 +80,7 @@ try {
     meta: ["Verified profiles", "Avante Esports"], eyebrow: "Links / shycodelix",
     foot: "Open the page",
   });
-} catch (e) {
+} catch {
   // fall back to hardcoded 12 above
 }
 

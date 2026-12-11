@@ -83,7 +83,6 @@ const SystemSettings = dynamic(() => import("./SystemSettings"), { loading: Wind
 const CapsuleRef = dynamic(() => import("./AvanteCapsules"), { loading: WindowLoading });
 
 const ext = { target: "_blank", rel: "noreferrer" };
-const mail = `mailto:${profile.email}`;
 const MAIL_WORK = `mailto:${profile.email}?subject=Let%27s%20work%20together`;
 
 const DEFS = {
@@ -881,11 +880,11 @@ export default function Desktop() {
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) {
         const list = winsRef.current.filter((w) => !w.hid && !w.out);
-        const target = list[Number(e.key) - 1];
-        if (!target) return;
+        const chosen = list[Number(e.key) - 1];
+        if (!chosen) return;
         e.preventDefault();
         beep(600);
-        activate(target.id);
+        activate(chosen.id);
       }
       // Cmd/Ctrl+M minimises the focused window, the chord the modern shell's
       // visitors already have in their fingers. It deliberately stops there:

@@ -135,7 +135,6 @@ try {
         label: element.getAttribute("aria-label") || element.textContent.trim().slice(0, 24),
         ...rect(element),
       }));
-      const plates = [...hudRoot.querySelectorAll("p")].length ? [] : [];
       const stick = hudRoot.querySelector('[data-stick="move"]');
       const actions = hudRoot.querySelector('[data-actions]') || hudRoot.querySelector("div[class*='actions']");
       const map = hudRoot.querySelector("canvas");

@@ -107,7 +107,7 @@ for (const line of lines) {
   const fg = (line.color.match(/[\d.]+/g) || []).map(Number).slice(0, 3);
   const fgL = L(fg);
   const stats = await page.evaluate(
-    async ({ bg, glyph, fgL }) => {
+    async ({ bg, glyph, fgL: glyphL }) => {
       const lin = (k) => {
         k /= 255;
         return k <= 0.03928 ? k / 12.92 : Math.pow((k + 0.055) / 1.055, 2.4);
@@ -135,8 +135,8 @@ for (const line of lines) {
         const ratios = [];
         for (let p = 0; p < bgData.length; p += 4) {
           const bgL = lum(bgData, p);
-          const hi = Math.max(fgL, bgL);
-          const lo = Math.min(fgL, bgL);
+          const hi = Math.max(glyphL, bgL);
+          const lo = Math.min(glyphL, bgL);
           ratios.push((hi + 0.05) / (lo + 0.05));
         }
         return verdict(ratios);
@@ -150,8 +150,8 @@ for (const line of lines) {
         // plate, and it is not a pixel the letter sits on.
         if (glyphData[p] > 220 && glyphData[p + 1] < 60 && glyphData[p + 2] > 220) {
           const bgL = lum(bgData, p);
-          const hi = Math.max(fgL, bgL);
-          const lo = Math.min(fgL, bgL);
+          const hi = Math.max(glyphL, bgL);
+          const lo = Math.min(glyphL, bgL);
           ratios.push((hi + 0.05) / (lo + 0.05));
         }
       }

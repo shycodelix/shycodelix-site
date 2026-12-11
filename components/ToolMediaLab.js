@@ -259,7 +259,7 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
       made.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
         const blob = new Blob(chunks, { type: made.mimeType || "audio/webm" });
-        setRecording((old) => ({ blob, url: remember(URL.createObjectURL(blob)), bytes: blob.size, kind: source, type: made.mimeType }));
+        setRecording(() => ({ blob, url: remember(URL.createObjectURL(blob)), bytes: blob.size, kind: source, type: made.mimeType }));
         setNote(`${source === "mic" ? "Microphone" : "Screen"} capture, ${humanBytes(blob.size)}. It was written in this tab.`);
       };
       made.start();

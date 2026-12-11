@@ -1025,7 +1025,7 @@ export function thanksFor(text) {
  * thank-you get no ack at all: they are not tasks, and "on it" in front of a
  * hello was the 07:22 bug.
  */
-export function ackFor(text, { seed = 0 } = {}) {
+export function ackFor(text) {
   const question = String(text || "").trim();
   if (!question) return "on it";
   if (greetingFor(question) || thanksFor(question)) return "";

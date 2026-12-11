@@ -151,9 +151,9 @@ await scrollToAudit(0);
 await page.waitForTimeout(1200);
 
 /** Collect every text element with its composited colour, background, opacity and size. */
-const collect = (selector, walkAll = false) =>
+const collect = (selector) =>
   page.evaluate(
-    (sel, walkAll) => {
+    (sel) => {
     const root = document.querySelector(sel);
     if (!root) return { error: `no ${sel}` };
     // The parser is installed by `addInitScript` (scripts/lib/page-colour.mjs)

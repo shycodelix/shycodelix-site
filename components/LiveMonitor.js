@@ -53,11 +53,11 @@ export default function LiveMonitor({ say, onBoot, night = false }) {
 
   // One reaction at a time: hold the mood for its beat, then fall back to idle.
   // A single timer means a scene cut mid-laugh does not leave the laugh running.
-  const react = useCallback((next, ms) => {
+  const react = useCallback((kind, ms) => {
     // A laugh holds the frame: the chat rail must not cut it in half.
-    if (next === "talk" && Date.now() < holdUntil.current) return;
-    if (next === "laugh") holdUntil.current = Date.now() + ms;
-    setMood(next);
+    if (kind === "talk" && Date.now() < holdUntil.current) return;
+    if (kind === "laugh") holdUntil.current = Date.now() + ms;
+    setMood(kind);
     clearTimeout(moodTimer.current);
     moodTimer.current = setTimeout(() => setMood("idle"), ms);
   }, []);

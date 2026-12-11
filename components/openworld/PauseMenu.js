@@ -398,8 +398,8 @@ export default function PauseMenu({
                         onSave?.({ seed: event.target.value });
                       }}
                     >
-                      {Object.values(WORLD_PRESETS).map((preset) => (
-                        <option key={preset.id} value={preset.id}>{preset.label}</option>
+                      {Object.values(WORLD_PRESETS).map((worldPreset) => (
+                        <option key={worldPreset.id} value={worldPreset.id}>{worldPreset.label}</option>
                       ))}
                       <option value="custom">Custom seed…</option>
                     </select>
@@ -537,8 +537,8 @@ export default function PauseMenu({
                   </p>
                   {trialRun?.times?.length ? (
                     <ol className="ow-trials" aria-label="Recent times on this seed">
-                      {trialRun.times.map((time, index) => (
-                        <li key={`${time}-${index}`}>{trialClock(time)}</li>
+                      {trialRun.times.map((split, index) => (
+                        <li key={`${split}-${index}`}>{trialClock(split)}</li>
                       ))}
                     </ol>
                   ) : null}

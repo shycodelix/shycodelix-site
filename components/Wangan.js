@@ -179,7 +179,7 @@ function readCard() {
   }
 }
 
-export default function Wangan({ sound, say, celebrate }) {
+export default function Wangan({ sound, say }) {
   const canvasRef = useRef(null);
   const audio = useRef(null);
   const music = useRef({ at: 0, step: 0 });
@@ -345,7 +345,6 @@ export default function Wangan({ sound, say, celebrate }) {
 
       if (now - hudAt > 90) {
         hudAt = now;
-        const pct = clamp(state.speed / (car.top * PER_KMH), 0, 1);
         const rival = state.traffic.find((item) => item.rival);
         setHud({
           kmh: Math.round(state.speed / PER_KMH),

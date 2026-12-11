@@ -890,13 +890,13 @@ test("a reply cut before any sentence ended is not an answer", async () => {
 });
 
 test("a reasoning field is never printed as the answer", async () => {
-  const { replyFrom, stripThinking } = await import("../lib/llm/router.js");
+  const { replyFrom: readReply, stripThinking } = await import("../lib/llm/router.js");
   // The provider's own reasoning field, with no answer at all: the lane did not
   // answer, so nothing comes out of it.
-  assert.equal(replyFrom({ choices: [{ message: { role: "assistant", content: "", reasoning: "I should consider the hierarchy of the page first." } }] }), "");
-  assert.equal(replyFrom({ choices: [{ message: { content: null, reasoning_content: "we are so back" } }] }), "");
+  assert.equal(readReply({ choices: [{ message: { role: "assistant", content: "", reasoning: "I should consider the hierarchy of the page first." } }] }), "");
+  assert.equal(readReply({ choices: [{ message: { content: null, reasoning_content: "we are so back" } }] }), "");
   // A real answer that also carries reasoning keeps only the answer.
-  const both = replyFrom({
+  const both = readReply({
     choices: [{ message: { content: "the board is live at 14 fixtures.", reasoning: "I need to check the board first." } }],
   });
   assert.match(both, /14 fixtures/);
@@ -912,7 +912,13 @@ test("a reasoning field is never printed as the answer", async () => {
 });
 
 test("a lane that answered is ready until it cools", async () => {
-  const { readyLanes, healthSnapshot, createCircuit, markSuccess, markFailure } = await import("../lib/llm/router.js");
+  const {
+    readyLanes,
+    healthSnapshot: snapshot,
+    createCircuit: newCircuit,
+    markSuccess: recordOk,
+    markFailure: recordFail,
+  } = await import("../lib/llm/router.js");
   // The word "ready" is a count derived from the hops, never a lane state: the
   // old health check counted `state === "ready"` and no lane is ever that word,
   // so it read 0 while every lane had answered.
@@ -923,19 +929,19 @@ test("a lane that answered is ready until it cools", async () => {
   ];
   assert.deepEqual(readyLanes(providers), ["a"], "a cooling lane is not ready, and an untried lane is not ready");
 
-  const circuit = createCircuit();
-  markSuccess(circuit, "openrouter:z-ai/glm-5.4", 900);
+  const circuit = newCircuit();
+  recordOk(circuit, "openrouter:z-ai/glm-5.4", 900);
   // A key builds the pool; with no key there are no lanes to count.
   const env = { OPENROUTER_API_KEY: "test-key" };
-  const health = healthSnapshot(env, circuit);
+  const health = snapshot(env, circuit);
   assert.ok(health.ready.includes("openrouter:z-ai/glm-5.4"), "a lane that just answered is ready");
   assert.equal(health.ready.length, 1);
 
   // A 429 cools the lane; it may be asked again when the cooldown ends.
-  markFailure(circuit, "openrouter:z-ai/glm-5.4", Date.now(), { status: 429 });
-  const after = healthSnapshot(env, circuit, Date.now() + 1000);
+  recordFail(circuit, "openrouter:z-ai/glm-5.4", Date.now(), { status: 429 });
+  const after = snapshot(env, circuit, Date.now() + 1000);
   assert.ok(!after.ready.includes("openrouter:z-ai/glm-5.4"), "a 429 lane is out while it cools");
-  const later = healthSnapshot(env, circuit, Date.now() + 24 * 60 * 60 * 1000);
+  const later = snapshot(env, circuit, Date.now() + 24 * 60 * 60 * 1000);
   const lane = later.providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
   assert.equal(lane.retryInMs, 0, "the cooldown ends, so the lane may be asked again");
 });

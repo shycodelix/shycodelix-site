@@ -5,7 +5,7 @@
    Achievements and Minesweeper are the old room desktop's own components, mounted
    here unchanged, so those two are carried forward rather than re-drawn. */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import ShyIcon from "../ShyIcon";
 import Achievements from "../Achievements";
 import AimTrainer from "../AimTrainer";

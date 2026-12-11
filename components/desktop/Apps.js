@@ -6,7 +6,7 @@
    copy of the files. The Terminal is lib/desktop/shell.js; the Code app is a
    Worker from lib/desktop/runner.js. */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
 import { HOME, basename, list, readFile, resolvePath, trash, usage, writeFile, mkdir, move } from "../../lib/desktop/vfs.js";
 import { complete, run as shellRun } from "../../lib/desktop/shell.js";
@@ -391,7 +391,7 @@ export function Terminal({ ctx }) {
   const [profile, setProfile] = useState(() => PROMPT_PROFILES[0].id);
   const [picker, setPicker] = useState(false);
   const input = useRef(null);
-  const list = useRef(null);
+  const terminalList = useRef(null);
   const asking = useRef(false);
 
   // One pick per model, not one per render: the pill, the turn, the allowance and
@@ -400,12 +400,12 @@ export function Terminal({ ctx }) {
   const activePick = useMemo(() => pickModel({ task: "chat", keyed: false, prefer: model }), [model]);
 
   const nextProfile = () => {
-    const at = PROMPT_PROFILES.findIndex((entry) => entry.id === profile);
-    setProfile(PROMPT_PROFILES[(at + 1) % PROMPT_PROFILES.length].id);
+    const cursor = PROMPT_PROFILES.findIndex((entry) => entry.id === profile);
+    setProfile(PROMPT_PROFILES[(cursor + 1) % PROMPT_PROFILES.length].id);
   };
 
   useEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+    if (terminalList.current) terminalList.current.scrollTop = terminalList.current.scrollHeight;
   }, [lines]);
 
   const emit = (entry) => {
@@ -628,7 +628,7 @@ export function Terminal({ ctx }) {
 
   return (
     <div className="app-shell desk-term-shell">
-      <div className="desk-term" ref={list} onClick={() => input.current?.focus()}>
+      <div className="desk-term" ref={terminalList} onClick={() => input.current?.focus()}>
         {lines.map((line, index) =>
           line.card ? (
             <div key={index} className="term-sponsor">

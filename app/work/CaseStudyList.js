@@ -45,11 +45,11 @@ export default function CaseStudyList({ className = "cs-index" }) {
   const writeClock = useRef(null);
 
   useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => { follow.current.still = query.matches; if (query.matches) setPreview(null); };
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => { follow.current.still = motion.matches; if (motion.matches) setPreview(null); };
     sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
+    motion.addEventListener("change", sync);
+    return () => motion.removeEventListener("change", sync);
   }, []);
 
   // One rAF loop for the card, not one per pointer event: the card chases the

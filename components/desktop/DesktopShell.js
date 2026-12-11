@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
 import { APPS, DOCK_APPS, MENU_BAR, appById } from "../../lib/desktop/apps.js";
-import { SHORTCUTS, createState, reclampWindows, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
+import { SHORTCUTS, createState, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
 import { searchApps } from "../../lib/desktop/search.js";
 import { seedTree, search } from "../../lib/desktop/vfs.js";
 import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js";

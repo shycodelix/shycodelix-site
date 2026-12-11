@@ -1442,9 +1442,9 @@ export default function RoomWalk() {
         lastPrompt.current = best;
         promptAt.current = performance.now();
       } else if (lastPrompt.current) {
-        const last = lastPrompt.current;
-        const away = Math.hypot(last.x - state.x, last.y - state.y);
-        if (away <= 2.4 && performance.now() - promptAt.current < PROMPT_HOLD) best = last;
+        const held = lastPrompt.current;
+        const away = Math.hypot(held.x - state.x, held.y - state.y);
+        if (away <= 2.4 && performance.now() - promptAt.current < PROMPT_HOLD) best = held;
         else lastPrompt.current = null;
       }
       if ((best?.id || null) !== (promptRef.current?.id || null)) {
@@ -1685,8 +1685,8 @@ export default function RoomWalk() {
     const camera = state.car.camera || 0;
     // The crew unit is taller than the lead, and its camera says so.
     const eye = PERSONAS[state.persona]?.eye || 0;
-    const crouch = state.car.active ? [10, 16, 22][camera] : (state.crouch ? 14 : eye);
-    const horizon = Math.floor(H / 2 + (state.bobOn ? state.bob : 0) - state.up * 7 + crouch);
+    const eyeHeight = state.car.active ? [10, 16, 22][camera] : (state.eyeHeight ? 14 : eye);
+    const horizon = Math.floor(H / 2 + (state.bobOn ? state.bob : 0) - state.up * 7 + eyeHeight);
     const tier = TIERS[state.quality] || TIERS.high;
 
     // The room is lit now: a cool ceiling wash, a warm bounce off the floor,
@@ -1729,10 +1729,10 @@ export default function RoomWalk() {
       context.strokeStyle = "rgba(186, 214, 255, 0.3)";
       context.lineWidth = 1;
       context.beginPath();
-      const drift = Math.floor(state.time * 420);
+      const sway = Math.floor(state.time * 420);
       for (let drop = 0; drop < 60; drop += 1) {
-        const x = (drop * 53 + drift) % W;
-        const y = (drop * 97 + drift * 2) % H;
+        const x = (drop * 53 + sway) % W;
+        const y = (drop * 97 + sway * 2) % H;
         context.moveTo(x, y);
         context.lineTo(x - 1, y + 6);
       }
@@ -1956,7 +1956,7 @@ export default function RoomWalk() {
     if (!element || !context) return;
     const size = element.width;
     const radius = size / 2;
-    const scale = (size - 14) / Math.max(MAP[0].length, MAP.length);
+    const cell = (size - 14) / Math.max(MAP[0].length, MAP.length);
 
     context.clearRect(0, 0, size, size);
     context.save();
@@ -1968,16 +1968,16 @@ export default function RoomWalk() {
 
     context.translate(radius, radius);
     context.rotate(-state.dir - Math.PI / 2);
-    context.translate(-state.x * scale, -state.y * scale);
+    context.translate(-state.x * cell, -state.y * cell);
 
     MAP.forEach((row, y) => {
-      [...row].forEach((cell, x) => {
-        if (cell === "0") return;
-        context.fillStyle = cell === "2" ? "rgba(56,120,190,0.5)" : "rgba(120,132,160,0.32)";
-        context.fillRect(x * scale, y * scale, scale, scale);
+      [...row].forEach((tile, x) => {
+        if (tile === "0") return;
+        context.fillStyle = tile === "2" ? "rgba(56,120,190,0.5)" : "rgba(120,132,160,0.32)";
+        context.fillRect(x * cell, y * cell, cell, cell);
         context.strokeStyle = "rgba(150,170,200,0.22)";
         context.lineWidth = 0.6;
-        context.strokeRect(x * scale, y * scale, scale, scale);
+        context.strokeRect(x * cell, y * cell, cell, cell);
       });
     });
 
@@ -1987,7 +1987,7 @@ export default function RoomWalk() {
       if (!colour) continue;
       context.fillStyle = colour;
       context.beginPath();
-      context.arc(prop.x * scale, prop.y * scale, prop.id === "coupe" ? 2.6 : 1.7, 0, Math.PI * 2);
+      context.arc(prop.x * cell, prop.y * cell, prop.id === "coupe" ? 2.6 : 1.7, 0, Math.PI * 2);
       context.fill();
     }
     // The trial hoops, so a lap can be planned without remembering where they
@@ -1996,13 +1996,13 @@ export default function RoomWalk() {
     for (const gate of GATES) {
       context.fillStyle = clearedGates.has(gate.id) ? "#7cf0c0" : "#ffb347";
       context.beginPath();
-      context.arc(gate.x * scale, gate.z * scale, 1.9, 0, Math.PI * 2);
+      context.arc(gate.x * cell, gate.z * cell, 1.9, 0, Math.PI * 2);
       context.fill();
     }
     const botProp = PROPS.find((prop) => prop.id === "bot");
     context.fillStyle = "#39d353";
     context.beginPath();
-    context.arc(botProp.x * scale, botProp.y * scale, 1.8, 0, Math.PI * 2);
+    context.arc(botProp.x * cell, botProp.y * cell, 1.8, 0, Math.PI * 2);
     context.fill();
 
     context.restore();
@@ -2309,7 +2309,6 @@ export default function RoomWalk() {
   // picture (heat, activity, radio, protagonist) are one setting away rather
   // than permanent. What stays is what a driver reads at speed: where, when, and
   // the one key the thing in front of you answers to.
-  const detailed = settings.hudDetail === "full";
   // Where the HUD's objective arrow points: the next hoop a trial has not cleared,
   // the coupe for a drift run, and nothing when the contract has no place of its
   // own — an arrow to nowhere is worse than no arrow.
