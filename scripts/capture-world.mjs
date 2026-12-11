@@ -31,6 +31,9 @@ const DPR = Number(process.env.CAPTURE_DPR || 2);
 const NAME = process.env.CAPTURE_NAME || `world-${W}`;
 const ROUTE = process.env.CAPTURE_ROUTE || "/os/desktop/";
 const OPEN_APP = process.env.CAPTURE_APP !== "0";
+// A tip cannot be hovered by a script that never moves a pointer, but it can be
+// focused: the HUD opens a tip on focus, so naming one here puts it in the frame.
+const TIP = process.env.CAPTURE_TIP || "";
 const SETTLE = Number(process.env.CAPTURE_SETTLE || 12000);
 const OUT = "out";
 const DIR = "captures";
