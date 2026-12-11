@@ -113,7 +113,14 @@ try {
       const el = document.querySelector(".rw-tip");
       if (!el) return null;
       const box = el.getBoundingClientRect();
-      return { text: el.textContent, x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) };
+      const css = getComputedStyle(el);
+      // The style dump: a tip that exists and does not paint is a stack question,
+      // and these six values answer it without another guess.
+      return {
+        text: el.textContent, x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height),
+        style: { zIndex: css.zIndex, visibility: css.visibility, opacity: css.opacity, position: css.position, display: css.display, color: css.color, background: css.backgroundColor },
+        parent: el.parentElement?.tagName + "." + (el.parentElement?.className || ""),
+      };
     });
   }
   await mkdir(DIR, { recursive: true });
