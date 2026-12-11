@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { nextTip, placeTip, readInsets } from "./openworld/tooltips";
 import { icons, skull, bot } from "../app/sprites";
 import { createEngine } from "./Chiptune";
@@ -2607,7 +2608,7 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
           device's own. Reading it means the tip follows the notch instead of
           assuming there is none. */}
       <i className="rw-safe-probe" aria-hidden="true" ref={safeRef} />
-      {tip && (
+      {tip && createPortal(
         <p
           className="rw-tip"
           role="tooltip"
@@ -2621,6 +2622,8 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
         >
           {tip.label}
         </p>
+        ,
+        document.body,
       )}
 
       {prompt && (
