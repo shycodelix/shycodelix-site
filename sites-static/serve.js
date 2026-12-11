@@ -675,7 +675,11 @@ async function health(env, request) {
       snapshot: snapshot.ok ? "present" : "missing",
       llm: {
         lanes: llm.providers.length,
-        ready: llm.providers.filter((lane) => lane.state === "ready").length,
+        // Counted from the hops: a lane that answered 200 is ready until it
+        // cools. The old test asked for a state no lane has, so this read 0
+        // while every lane had answered.
+        ready: llm.ready.length,
+        readyLanes: llm.ready,
         cooling: llm.cooling,
         hops: [...recent].reverse().slice(0, 5),
       },

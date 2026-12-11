@@ -907,3 +907,32 @@ test("a reasoning field is never printed as the answer", async () => {
   // A reply that is only planning leaves nothing, so the lane is dropped.
   assert.equal(stripThinking("I should consider the hierarchy…"), "");
 });
+
+test("a lane that answered is ready until it cools", async () => {
+  const { readyLanes, healthSnapshot, createCircuit, markSuccess, markFailure } = await import("../lib/llm/router.js");
+  // The word "ready" is a count derived from the hops, never a lane state: the
+  // old health check counted `state === "ready"` and no lane is ever that word,
+  // so it read 0 while every lane had answered.
+  const providers = [
+    { id: "a", ok: 1, retryInMs: 0, state: "ok" },
+    { id: "b", ok: 0, retryInMs: 0, state: "unknown" },
+    { id: "c", ok: 2, retryInMs: 30000, state: "rate-limit" },
+  ];
+  assert.deepEqual(readyLanes(providers), ["a"], "a cooling lane is not ready, and an untried lane is not ready");
+
+  const circuit = createCircuit();
+  markSuccess(circuit, "openrouter:z-ai/glm-5.4", 900);
+  // A key builds the pool; with no key there are no lanes to count.
+  const env = { OPENROUTER_API_KEY: "test-key" };
+  const health = healthSnapshot(env, circuit);
+  assert.ok(health.ready.includes("openrouter:z-ai/glm-5.4"), "a lane that just answered is ready");
+  assert.equal(health.ready.length, 1);
+
+  // A 429 cools the lane; it may be asked again when the cooldown ends.
+  markFailure(circuit, "openrouter:z-ai/glm-5.4", Date.now(), { status: 429 });
+  const after = healthSnapshot(env, circuit, Date.now() + 1000);
+  assert.ok(!after.ready.includes("openrouter:z-ai/glm-5.4"), "a 429 lane is out while it cools");
+  const later = healthSnapshot(env, circuit, Date.now() + 24 * 60 * 60 * 1000);
+  const lane = later.providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
+  assert.equal(lane.retryInMs, 0, "the cooldown ends, so the lane may be asked again");
+});
