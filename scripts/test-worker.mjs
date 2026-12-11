@@ -46,8 +46,8 @@ const env = {
   },
 };
 
-const call = (path, init = {}) =>
-  handler.fetch(new Request(`https://shy-jble.freemilk.app${path}`, init), env);
+const call = (path, init = {}, envOverride = env) =>
+  handler.fetch(new Request(`https://shy-jble.freemilk.app${path}`, init), envOverride);
 
 test("a URL becomes the file the export wrote", () => {
   assert.equal(assetPathFor("/"), "/index.html");
@@ -174,11 +174,14 @@ test("upstream answers are shape-checked and returned with source timestamps", a
     });
   };
   try {
+    // There is no keyless lane to answer any more, so this test carries the key
+    // its own keyed lane needs. The shape check is what is under test here.
+    const keyed = { ...env, OPENAI_API_KEY: "test-key" };
     const res = await call("/api/shell", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.41" },
       body: JSON.stringify({ question: "a fresh question" }),
-    });
+    }, keyed);
     const answer = await res.json();
     assert.equal(res.status, 200);
     assert.equal(answer.reply, "model reply");
@@ -189,7 +192,7 @@ test("upstream answers are shape-checked and returned with source timestamps", a
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.42" },
       body: JSON.stringify({ question: "  A   fresh QUESTION " }),
-    });
+    }, keyed);
     const cachedAnswerBody = await cached.json();
     assert.equal(cachedAnswerBody.source, "cache");
     assert.equal(cachedAnswerBody.cachedAt, answer.cachedAt);
@@ -245,7 +248,9 @@ test("health answers for the model pool as well as the files", async () => {
   const res = await call("/api/health");
   const body = await res.json();
   assert.ok(body.llm, "the health check carries the pool's own state");
-  assert.ok(body.llm.lanes >= 1, "the keyless lane always exists");
+  // No key in this environment and no keyless lane any more: the pool is empty,
+  // and the health check says so rather than inventing a provider.
+  assert.equal(body.llm.lanes, 0, "no key, no lane");
   assert.ok(Array.isArray(body.llm.cooling) && Array.isArray(body.llm.hops));
 });
 
@@ -363,24 +368,27 @@ test("the hop trace survives an isolate that was recycled", async () => {
   try {
     // A second import is a second module instance: a new isolate with the same
     // cache, which is the only way to test what a recycle actually keeps.
+    // No keyless lane any more, so this test gives the pool one keyed lane. The
+    // hop it records is the point: a recycled isolate must still report it.
+    const keyedEnv = { ...env, OPENAI_API_KEY: "test-key", OPENAI_LANE_VERIFIED: "1" };
     const first = await import("../sites-static/serve.js?isolate=1");
     const waits = [];
     await first.default.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.90" },
-      body: JSON.stringify({ bot: "freemilk", prompt: "hello", pinned: "pollinations" }),
-    }), env, { waitUntil: (promise) => waits.push(promise) });
+      body: JSON.stringify({ bot: "freemilk", prompt: "hello", pinned: "openai:gpt-4o-mini" }),
+    }), keyedEnv, { waitUntil: (promise) => waits.push(promise) });
     await Promise.all(waits);
     assert.ok(store.size >= 2, "the circuit and the trace are both written");
 
     const second = await import("../sites-static/serve.js?isolate=2");
     const res = await second.default.fetch(
       new Request("https://shy-jble.freemilk.app/api/llm/health"),
-      env
+      keyedEnv
     );
     const body = await res.json();
     assert.ok(body.recent.length >= 1, "a recycled isolate still reports what happened");
-    assert.equal(body.recent[0].lane, "pollinations");
+    assert.equal(body.recent[0].lane, "openai:gpt-4o-mini");
     assert.equal(body.recent[0].status, 503);
   } finally {
     globalThis.caches = originalCaches;
@@ -395,7 +403,7 @@ test("a degraded deployment still reports the model pool", async () => {
   const body = await res.json();
   assert.equal(body.status, "degraded");
   assert.equal(body.snapshot, "missing");
-  assert.ok(body.llm && body.llm.lanes >= 1, "a broken mirror still says whether a lane could answer");
+  assert.ok(body.llm && body.llm.lanes === 0, "a broken mirror still says whether a lane could answer");
 });
 
 

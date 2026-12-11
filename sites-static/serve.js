@@ -28,14 +28,11 @@ import { systemFor } from "../lib/llm/prompts.js";
 const HTML_CACHE = "public, max-age=0, must-revalidate";
 const ASSET_CACHE = "public, max-age=86400, immutable";
 
-// apiaifree refuses every request from Cloudflare's shared egress with a 403, so
-// it is gone. A keyed lane answers when a key is configured; otherwise the
-// keyless Pollinations lane tries, and it throttles to one reply every 45s per
-// shared address, so the facts answer is the real safety net.
+// A keyed lane answers when a key is configured. There is no hardcoded endpoint
+// after it: a fallback that bypasses the router is how a dead lane answers, and
+// the router's own rotation already covers every configured lane.
 const KEY_ENDPOINT = "https://api.openai.com/v1/chat/completions";
 const KEY_MODEL = "gpt-4o-mini";
-const FALLBACK = "https://text.pollinations.ai/openai";
-const FALLBACK_MODEL = "openai-fast";
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_CALLS = 8;
 const MAX_BODY_BYTES = 8 * 1024;
@@ -262,9 +259,8 @@ export function clearAnswerCache() {
   answers.clear();
 }
 
-// The keyed lane is first when a key exists; the keyless lane is always last.
-// Only the keyless lane counts as "cooling down" — its 402/429 is a throttle,
-// not a reason to stop asking.
+// The keyed lane answers when a key exists. There is no keyless lane under it
+// any more: the one that used to sit here was slow and filled the silence.
 function lanesFor(env, messages) {
   const lanes = [];
   const key = env?.OPENAI_API_KEY;
@@ -297,14 +293,6 @@ function lanesFor(env, messages) {
       },
     });
   }
-  lanes.push({
-    endpoint: FALLBACK,
-    keyed: false,
-    label: `${FALLBACK_MODEL} (keyless, throttle-prone)`,
-    model: FALLBACK_MODEL,
-    headers: { "content-type": "application/json" },
-    body: { model: FALLBACK_MODEL, temperature: 0.6, max_tokens: 180, messages },
-  });
   return lanes;
 }
 
@@ -469,8 +457,8 @@ async function shell(request, env) {
     reply: offlineAnswer(question),
     source: "facts",
     lane: keyed
-      ? "no lane answered (the keyed lane failed or was unreachable — check OPENAI_API_KEY / OPENAI_BASE_URL on this host — and the keyless lane is throttled or unreachable)"
-      : "no lane answered (the keyless lane is throttled or unreachable, and no keyed lane is configured)",
+      ? "no lane answered (the keyed lane failed or was unreachable — check OPENAI_API_KEY / OPENAI_BASE_URL on this host)"
+      : "no lane answered (no keyed lane is configured)",
     ...(debug ? { trace } : {}),
   });
 }

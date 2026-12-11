@@ -44,14 +44,11 @@ test("a warm circuit is not asked again", async () => {
   assert.equal(calls, 0, "a lane that answered is not asked again by a health check");
 });
 
-test("with no key the only lane is the built-in, and it is the one measured", async () => {
+test("no key means no lane, so there is nothing to warm and no request", async () => {
   resetWarm();
-  const circuit = createCircuit();
-  const bare = healthSnapshot({}, circuit);
-  assert.equal(bare.providers.length, 1, "a keyless deployment is one built-in lane, not zero");
-  const runChat = async ({ circuit: live }) => markSuccess(live, bare.providers[0].id, 5);
-  const result = await warmIfCold({ env: {}, circuit, runChat });
-  assert.equal(result.warmed, true);
-  assert.equal(healthSnapshot({}, circuit).ready.length, 1);
+  let calls = 0;
+  const result = await warmIfCold({ env: {}, circuit: createCircuit(), runChat: async () => { calls += 1; } });
+  assert.equal(result.reason, "no-lanes");
+  assert.equal(calls, 0, "a health check does not invent a lane to ask");
 });
 

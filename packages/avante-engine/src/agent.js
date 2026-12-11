@@ -980,16 +980,19 @@ export const PERSONALITY = [
 export const BITS = {
   green: ["we are so back"],
   red: ["we are so not back", "this is fine"],
-  weak: ["the pollinations lane woke up and chose violence"],
   self: ["i broke the build. classic me. fixed now, checks green."],
   hello: ["no thoughts, head empty. what do you need?"],
   // "it's giving 'on it'." is banned (Andy, 07:22): it restates the ack.
-  none: ["we ball."],
+  // "we ball." lived here as the nothing-to-say filler, and Andy asked for it
+  // gone: a reply with nothing to say says nothing.
+  none: [],
 };
 
 /** Deterministic pick from the bits of one kind; `seed` is the update id. */
 export function quipFor(kind = "none", { seed = 0 } = {}) {
   const list = BITS[kind] || BITS.none;
+  // An empty list is not an error: it is the reply that has nothing to add.
+  if (!list.length) return "";
   const index = Math.abs(Math.trunc(Number(seed) || 0)) % list.length;
   return list[index];
 }

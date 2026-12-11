@@ -47,14 +47,14 @@ function reply(text) {
 }
 
 const OPEN_LANES = { OPENROUTER_API_KEY: "test-openrouter", GROQ_API_KEY: "test-groq" };
-const POLLINATIONS_ONLY = {};
+// One keyed lane, so a single-lane behaviour has a real lane to test with. The
+// keyless lane that used to serve this purpose is gone (Andy, "remove
+// pollinations from model list"): it was slow and it answered with filler.
+const SINGLE_LANE = { CEREBRAS_API_KEY: "test-cerebras" };
+const SINGLE_ID = "cerebras:llama3.3-70b";
 
-test("no key means one keyless lane and nothing to fail", () => {
-  const pool = buildPool(POLLINATIONS_ONLY);
-  assert.equal(pool.length, 1);
-  assert.equal(pool[0].id, "pollinations");
-  assert.equal(pool[0].tier, 1);
-  assert.equal(pool[0].keyed, false);
+test("no key means no lane at all: nothing is asked, so nothing can fail", () => {
+  assert.equal(buildPool({}).length, 0, "a lane that exists only to fail is not a lane");
 });
 
 test("the local 9Router daemon is tier zero and only exists when it is given", () => {
@@ -83,7 +83,7 @@ test("every configured provider contributes its free models, and the keyless lan
   assert.equal(orLanes.filter((lane) => lane.paid).length, 3);
   assert.ok(!buildPool({ GROQ_API_KEY: "k" }).some((lane) => lane.paid), "a paid lane without its key");
   assert.equal(ids.filter((id) => id.startsWith("groq:")).length, 2);
-  assert.equal(ids[ids.length - 1], "pollinations");
+  assert.equal(pool.some((lane) => lane.keyed === false), false, "the pool carries no keyless lane");
   assert.equal(pool.every((lane) => lane.endpoint.startsWith("https://")), true);
 });
 
@@ -151,14 +151,14 @@ test("a cooling lane is skipped without a request", async () => {
     return new Response("quota", { status: 429 });
   };
 
-  const first = await runChat({ env: POLLINATIONS_ONLY, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  const first = await runChat({ env: SINGLE_LANE, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
   assert.equal(first.fallback, true);
   assert.equal(first.mode, "local");
   assert.equal(first.route.tier, 2);
   assert.equal(calls, 1);
 
-  markFailure(circuit, "pollinations");
-  const second = await runChat({ env: POLLINATIONS_ONLY, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
+  markFailure(circuit, SINGLE_ID);
+  const second = await runChat({ env: SINGLE_LANE, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
   assert.equal(second.fallback, true);
   assert.equal(calls, 1, "a cooling lane is not asked again");
   assert.equal(second.attempts[0].status, "cooling");
@@ -167,7 +167,7 @@ test("a cooling lane is skipped without a request", async () => {
 test("a lane that never answers is abandoned at its clock", async () => {
   const circuit = createCircuit();
   const out = await runChat({
-    env: POLLINATIONS_ONLY,
+    env: SINGLE_LANE,
     circuit,
     messages: [{ role: "user", content: "hi" }],
     timeoutMs: 15,
@@ -247,17 +247,17 @@ test("the body is validated before anything is sent", () => {
 
 test("health says which lane is cooling and for how long", () => {
   const circuit = createCircuit();
-  markFailure(circuit, "pollinations", 1_000);
-  const health = healthSnapshot(POLLINATIONS_ONLY, circuit, 1_000);
+  markFailure(circuit, SINGLE_ID, 1_000);
+  const health = healthSnapshot(SINGLE_LANE, circuit, 1_000);
 
   assert.equal(health.mode, "single");
-  assert.equal(health.keyless, 1);
-  assert.deepEqual(health.cooling, ["pollinations"]);
+  assert.equal(health.keyless, 0, "there is no keyless lane to count");
+  assert.deepEqual(health.cooling, [SINGLE_ID]);
   assert.equal(health.providers[0].state, "error");
   assert.ok(health.providers[0].retryInMs > 0);
   assert.equal(health.sponsor, null, "no network, no chip");
   assert.equal(health.adsLive, false);
-  const live = healthSnapshot({ ...POLLINATIONS_ONLY, AVANTE_ADS_LIVE: "true" }, circuit, 1_000);
+  const live = healthSnapshot({ ...SINGLE_LANE, AVANTE_ADS_LIVE: "true" }, circuit, 1_000);
   assert.equal(typeof live.sponsor.label, "string", "a wired network shows a chip");
   assert.equal(live.adsLive, true);
 });
@@ -437,7 +437,10 @@ test("llm health reports the pool and refuses the methods it does not have", asy
   const body = await res.json();
   assert.equal(body.status, "ok");
   assert.equal(Array.isArray(body.providers), true);
-  assert.ok(body.providers.length >= 1);
+  // No key in this environment and no keyless lane any more: the honest pool is
+  // empty, and the endpoint still answers rather than inventing a provider.
+  assert.equal(body.providers.length, 0);
+  assert.equal(body.ready.length, 0);
   assert.equal(typeof body.checkedAt, "string");
 
   const post = await handler.fetch(
@@ -891,7 +894,7 @@ test("a reasoning field is never printed as the answer", async () => {
   // The provider's own reasoning field, with no answer at all: the lane did not
   // answer, so nothing comes out of it.
   assert.equal(replyFrom({ choices: [{ message: { role: "assistant", content: "", reasoning: "I should consider the hierarchy of the page first." } }] }), "");
-  assert.equal(replyFrom({ choices: [{ message: { content: null, reasoning_content: "we ball." } }] }), "");
+  assert.equal(replyFrom({ choices: [{ message: { content: null, reasoning_content: "we are so back" } }] }), "");
   // A real answer that also carries reasoning keeps only the answer.
   const both = replyFrom({
     choices: [{ message: { content: "the board is live at 14 fixtures.", reasoning: "I need to check the board first." } }],

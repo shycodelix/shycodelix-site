@@ -288,7 +288,7 @@ test("a model answer opens with an ack, holds one bit and ends with the lane", a
   const lines = text.split("\n");
   assert.equal(lines[0], "on it", "the first line is the ack");
   assert.equal(lines[lines.length - 1], "lane: OpenRouter (recursive/flint-v1.1:free)", "the lane is the last line");
-  const bits = ["we are so back", "we are so not back", "this is fine", "we ball.", "it's giving 'on it'.", "no thoughts, head empty. what do you need?", "the pollinations lane woke up and chose violence"];
+  const bits = ["we are so back", "we are so not back", "this is fine", "it's giving 'on it'.", "no thoughts, head empty. what do you need?"];
   const found = bits.filter((bit) => text.includes(bit));
   assert.ok(found.length <= 1, `one bit per reply, found ${found.join(" | ")}`);
 });
