@@ -1,5 +1,10 @@
 name: Telegram bridge
 
+# A push that touches this file applies every patch set under
+# shycodelix/avante/patches and commits what lands. The lane-order pass uses it
+# as its landing door: a set that is already in the tree fails git apply --check
+# and is skipped, so a re-run is always safe.
+
 on:
   push:
     paths:
@@ -54,6 +59,10 @@ jobs:
       - name: check
         if: env.applied != '0'
         run: npm run check:llm
+
+      - name: full test suite
+        if: env.applied != '0'
+        run: npm test
 
       - name: commit and push
         if: env.applied != '0'
