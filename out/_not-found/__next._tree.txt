@@ -2,4 +2,4 @@
 :HL["/_next/static/chunks/41tty-v41crei.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"UP9r5V_iMxN2LQjJUYXVk","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"FMPscdXO4gpXtB1y3RsHM","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

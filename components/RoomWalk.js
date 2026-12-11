@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { nextTip, placeTip, readInsets } from "./openworld/tooltips";
 import { icons, skull, bot } from "../app/sprites";
 import { createEngine } from "./Chiptune";
 import { createAvante } from "../lib/avante/facade";
@@ -391,6 +392,12 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
   const vehicleRef = useRef(null);
   const [prompt, setPrompt] = useState(null);
   const [note, setNote] = useState("");
+  // One tip at a time, placed inside the safe area. The rect is the button the
+  // pointer or focus is on; the size is measured once the tip has a box.
+  const [tip, setTip] = useState(null);
+  const [tipSize, setTipSize] = useState({ width: 200, height: 30 });
+  const tipRef = useRef(null);
+  const safeRef = useRef(null);
   const [dialogue, setDialogue] = useState(null);
   const [sound, setSound] = useState(false);
   const [touchUi, setTouchUi] = useState(false);
@@ -2120,6 +2127,27 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
 
   /* ---------- the pause menu's world actions ---------- */
 
+  // The row is one listener, not eleven: whatever button under the pointer or
+  // focus carries a data-tip opens, and opening one closes the last.
+  const tipFrom = useCallback((event) => {
+    const button = event.target?.closest?.("button[data-tip]");
+    if (!button) { setTip(null); return; }
+    const id = button.dataset.tip;
+    const rect = button.getBoundingClientRect();
+    setTip((open) => {
+      const next = nextTip(open?.id || null, id);
+      return next ? { id: next, label: button.dataset.tipLabel || next, rect } : null;
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!tip || !tipRef.current) return;
+    const box = tipRef.current.getBoundingClientRect();
+    if (Math.abs(box.width - tipSize.width) > 1 || Math.abs(box.height - tipSize.height) > 1) {
+      setTipSize({ width: box.width, height: box.height });
+    }
+  }, [tip, tipSize.width, tipSize.height]);
+
   const setPause = useCallback((value) => {
     const state = world.current;
     state.paused = value;
@@ -2510,7 +2538,7 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
               </div>
             )}
             <div className="rw-card rw-radio">
-              <button type="button" onClick={cycleRadio}>RADIO · {STATIONS[radio].name}</button>
+              <button type="button" onClick={cycleRadio} data-tip="tools" data-tip-label="Quick actions: five tools, keys 1 to 5">RADIO · {STATIONS[radio].name}</button>
               <p className="rw-card-sub">
                 {driving
                   ? `GEAR ${vitals.gear} · ${vitals.speed} KM/H${vitals.speed < 0 ? " · REVERSE" : ""} · TOP ${world.current.topSpeed}`
@@ -2530,36 +2558,64 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
                 ))}
               </select>
             </label>
-            <div className="rw-actions">
-              <button type="button" className="rw-btn rw-btn-key" onClick={() => setPause(true)}>Pause <kbd>P</kbd></button>
-              <button type="button" className="rw-btn" onClick={toggleWheel} aria-pressed={wheel}>Tools <kbd>Q</kbd></button>
+            <div
+              className="rw-actions"
+              onPointerOver={tipFrom}
+              onPointerLeave={() => setTip(null)}
+              onFocus={tipFrom}
+              onBlur={() => setTip(null)}
+            >
+              <button type="button" className="rw-btn rw-btn-key" onClick={() => setPause(true)} data-tip="pause" data-tip-label="Stop the world, keep the frame">Pause <kbd>P</kbd></button>
+              <button type="button" className="rw-btn" onClick={toggleWheel} aria-pressed={wheel} data-tip="tools" data-tip-label="Quick actions: five tools, keys 1 to 5">Tools <kbd>Q</kbd></button>
               {/* The visible "Phone M" is the name: an `aria-label` of "Phone"
                   alone leaves the shortcut out of the name, and axe reads that
                   as a label that does not contain the text on the button. */}
-              <button type="button" className="rw-btn" onClick={() => setPhone((open) => !open)} aria-pressed={phone}>Phone <kbd>M</kbd></button>
-              <button type="button" className="rw-btn" onClick={() => setPhotoMode(true)}>Photo <kbd>G</kbd></button>
+              <button type="button" className="rw-btn" onClick={() => setPhone((open) => !open)} aria-pressed={phone} data-tip="phone" data-tip-label="The in-game phone">Phone <kbd>M</kbd></button>
+              <button type="button" className="rw-btn" onClick={() => setPhotoMode(true)} data-tip="photo" data-tip-label="Freeze a frame and frame it">Photo <kbd>G</kbd></button>
               {driving ? (
-                <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
+                <button type="button" className="rw-btn" onClick={toggleVehicle} data-tip="car" data-tip-label="Get out of the coupe">Exit coupe</button>
               ) : (
-                <button type="button" className="rw-btn" onClick={leave}>Step back</button>
+                <button type="button" className="rw-btn" onClick={leave} data-tip="back" data-tip-label="Back to the desk">Step back</button>
               )}
-              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?from=room")}>Boot OS</button>
-              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?win=studio")}>Avante Studio</button>
-              <button type="button" className="rw-btn" onClick={() => go("/")}>Reader mode</button>
-              <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
+              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?from=room")} data-tip="os" data-tip-label="Back to the desktop">Boot OS</button>
+              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?win=studio")} data-tip="studio" data-tip-label="The studio window">Avante Studio</button>
+              <button type="button" className="rw-btn" onClick={() => go("/")} data-tip="reader" data-tip-label="The reading version of this page">Reader mode</button>
+              <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound} data-tip="sound" data-tip-label="Sound effects and the street">Sound {sound ? "on" : "off"}</button>
               <button
                 type="button"
                 className="rw-btn"
                 aria-pressed={psx}
                 onClick={togglePsx}
+                data-tip="psx"
+                data-tip-label="Optional: PS1 texture slide and vertex snapping"
                 title="Optional: PS1 texture slide and vertex snapping"
               >
                 Low-poly {psx ? "on" : "off"}
               </button>
-              <button type="button" className="rw-btn" aria-pressed={bobOn} onClick={toggleBob}>Bob {bobOn ? "on" : "off"}</button>
+              <button type="button" className="rw-btn" aria-pressed={bobOn} onClick={toggleBob} data-tip="bob" data-tip-label="Head bob while walking">Bob {bobOn ? "on" : "off"}</button>
             </div>
           </div>
         </div>
+      )}
+
+      {/* The safe area, as four numbers: a hidden box whose padding is the
+          device's own. Reading it means the tip follows the notch instead of
+          assuming there is none. */}
+      <i className="rw-safe-probe" aria-hidden="true" ref={safeRef} />
+      {tip && (
+        <p
+          className="rw-tip"
+          role="tooltip"
+          ref={tipRef}
+          style={(() => {
+            const viewport = { width: window.innerWidth, height: window.innerHeight };
+            const safe = readInsets(safeRef.current ? getComputedStyle(safeRef.current) : null);
+            const at = placeTip(tip.rect, tipSize, viewport, safe);
+            return { left: at.x, top: at.y, ["--tip-below"]: at.placement === "below" ? 1 : 0 };
+          })()}
+        >
+          {tip.label}
+        </p>
       )}
 
       {prompt && (

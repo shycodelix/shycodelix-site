@@ -705,7 +705,7 @@
   left: 50%;
   bottom: 1.2rem;
   transform: translateX(-50%);
-  z-index: 60;
+  z-index: 9999;
   max-width: min(28rem, 90vw);
   padding: 0.55rem 0.85rem;
   background: var(--paper-raised);
@@ -1762,4 +1762,29 @@
 @media (prefers-reduced-motion: reduce) {
   .ow-phone-map { animation: none; }
   .ow-travel button:active { transform: none; }
+}
+
+/* One tip at a time, over the room and never under the notch. The probe carries
+   the device's safe-area insets as padding so the script can read them. */
+.rw-safe-probe {
+  position: fixed;
+  inset: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}
+.rw-tip {
+  position: fixed;
+  z-index: 9999;
+  margin: 0;
+  max-width: min(18rem, 70vw);
+  padding: 0.3rem 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0.35rem;
+  background: rgba(10, 12, 14, 0.94);
+  color: #f2efe6;
+  font: 500 0.72rem/1.35 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }

@@ -6,10 +6,10 @@
 :HL["/_next/static/media/press_start_2p-s.p.2z7v_ykrtpt8o.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
 :HL["/_next/static/media/silkscreen-s.p.02ey6hpcaxq4u.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
 :HL["/_next/static/chunks/1_m_35f-tvqo1.css","style"]
-:HL["/_next/static/chunks/3d7hl15f7u907.css","style"]
+:HL["/_next/static/chunks/3-by3rp4ezu6e.css","style"]
 :HL["/_next/static/chunks/3zgvstritghfi.css","style"]
 :HL["/_next/static/chunks/34riwu9zx_n77.css","style"]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":"desktop","h":96,"c":"$Q3"}]]
 1:[["children",{"s":"os","h":96,"c":"$Q2"}]]
-0:{"b":"UP9r5V_iMxN2LQjJUYXVk","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"FMPscdXO4gpXtB1y3RsHM","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
