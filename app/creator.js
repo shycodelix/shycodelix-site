@@ -196,7 +196,9 @@ export default function Creator() {
               <span className="cr-lane-chip">video editing</span>
               <span className="cr-lane-chip">talent management</span>
               <span className="cr-lane-chip">creator presence</span>
-              <Button as="a" href="#contact" tone="primary">Work with me <ShyIcon name="arrow-ne" size="0.9em" /></Button>
+              <span className="cr-hero-cta">
+                <Button as="a" href="#contact" tone="primary">Work with me <ShyIcon name="arrow-ne" size="0.9em" /></Button>
+              </span>
             </div>
           </div>
           <figure className="cr-hero-portrait">
