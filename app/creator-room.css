@@ -1794,3 +1794,37 @@
   pointer-events: none;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
+
+/* Three sections, one at a time. The row is a thumb's width of buttons and it
+   respects the safe area, so a tab is not under the notch or the home bar. */
+.ow-phone-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0 0 0.7rem;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+.ow-phone-tabs button {
+  flex: 1 1 0;
+  min-height: 44px;
+  font: inherit;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(226, 236, 250, 0.78);
+  background: rgba(10, 14, 20, 0.7);
+  border: 1px solid rgba(186, 206, 236, 0.22);
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+.ow-phone-tabs button[aria-selected="true"] {
+  color: #10141a;
+  background: #ffd76a;
+  border-color: #ffd76a;
+}
+.ow-phone-tabs button:focus-visible { outline: 2px solid #ffd76a; outline-offset: 2px; }
+.ow-phone-empty {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: rgba(226, 236, 250, 0.72);
+}

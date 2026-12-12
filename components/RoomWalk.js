@@ -445,6 +445,9 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (new URLSearchParams(window.location.search).get("panel") === "licences") setPaused(true);
+    // A review hook, like `?facing=desk`: the phone is opened for a capture,
+    // because a screenshot cannot press M.
+    if (new URLSearchParams(window.location.search).get("phone") === "1") setPhone(true);
   }, []);
   const [persona, setPersona] = useState(0);
   const [mission, setMission] = useState(() => createMissions());

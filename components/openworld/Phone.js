@@ -12,7 +12,7 @@
    takes the wheel.
    --------------------------------------------------------------------------- */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pushEscape } from "../escStack";
 import {
   CHUNK_SIZE,
@@ -145,6 +145,18 @@ export default function Phone({ seed, x, z, dir = 0, onTravel, onClose }) {
   }, [seed, x, z, dir]);
 
   const current = ZONE_LABELS[here.zone] || "The city";
+  // Three tabs, one panel at a time. A tab with nothing behind it says so
+  // instead of inventing content.
+  const TABS = [
+    { id: "map", label: "Map" },
+    { id: "missions", label: "Missions" },
+    { id: "music", label: "Music" },
+  ];
+  const [tab, setTab] = useState(() => {
+    if (typeof window === "undefined") return "map";
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    return TABS.some((entry) => entry.id === wanted) ? wanted : "map";
+  });
 
   return (
     <div className="ow-phone" role="presentation">
@@ -156,22 +168,54 @@ export default function Phone({ seed, x, z, dir = 0, onTravel, onClose }) {
             chunk {here.cx},{here.cz} · {Math.round(x)}, {Math.round(z)} · {pins.length} districts
           </p>
         </header>
-        <div className="ow-phone-glass">
-          <canvas ref={canvas} className="ow-phone-map" aria-label={`Map of ${current} and the districts around it`} role="img" />
+        <div className="ow-phone-tabs" role="tablist" aria-label="Phone sections">
+          {TABS.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              role="tab"
+              id={`ow-tab-${entry.id}`}
+              aria-selected={tab === entry.id}
+              aria-controls={`ow-panel-${entry.id}`}
+              tabIndex={tab === entry.id ? 0 : -1}
+              onClick={() => setTab(entry.id)}
+            >
+              {entry.label}
+            </button>
+          ))}
         </div>
-        <section className="ow-phone-panel" aria-labelledby="ow-phone-drive">
-          <h3 id="ow-phone-drive">Drive here</h3>
-          <ul className="ow-travel">
-            {pins.map((pin) => (
-              <li key={pin.id}>
-                <button type="button" onClick={() => { onTravel(`district:${pin.id}`); onClose(); }}>
-                  <b style={{ color: pin.accent }}>{pin.label}</b>
-                  <em>{Math.round(pin.x)}, {Math.round(pin.z)}</em>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {tab === "map" && (
+          <div className="ow-phone-glass" role="tabpanel" id="ow-panel-map" aria-labelledby="ow-tab-map">
+            <canvas ref={canvas} className="ow-phone-map" aria-label={`Map of ${current} and the districts around it`} role="img" />
+          </div>
+        )}
+        {tab === "map" && (
+          <section className="ow-phone-panel" role="tabpanel" aria-labelledby="ow-phone-drive" id="ow-panel-map-travel">
+            <h3 id="ow-phone-drive">Drive here</h3>
+            <ul className="ow-travel">
+              {pins.map((pin) => (
+                <li key={pin.id}>
+                  <button type="button" onClick={() => { onTravel(`district:${pin.id}`); onClose(); }}>
+                    <b style={{ color: pin.accent }}>{pin.label}</b>
+                    <em>{Math.round(pin.x)}, {Math.round(pin.z)}</em>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {tab === "missions" && (
+          <section className="ow-phone-panel" role="tabpanel" id="ow-panel-missions" aria-labelledby="ow-tab-missions">
+            <h3>Missions</h3>
+            <p className="ow-phone-empty">No contract is running. The board fills when a district offers one — nothing here is invented to fill the space.</p>
+          </section>
+        )}
+        {tab === "music" && (
+          <section className="ow-phone-panel" role="tabpanel" id="ow-panel-music" aria-labelledby="ow-tab-music">
+            <h3>Music</h3>
+            <p className="ow-phone-empty">The radio belongs to the desk for now. This tab has no station list to show yet, and an empty list would be a lie.</p>
+          </section>
+        )}
         <p className="ow-phone-foot">
           <kbd>M</kbd> closes the phone · <kbd>Esc</kbd> too · the map is the city the streamer built
         </p>
