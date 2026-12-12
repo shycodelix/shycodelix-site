@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { icons, skull, bot } from "../app/sprites";
 import { createEngine } from "./Chiptune";
 import { createAvante } from "../lib/avante/facade";
