@@ -96,6 +96,7 @@ async function walkToPrompt(label) {
   const seen = async (ms) => {
     const start = Date.now();
     let polls = 0;
+    let found = false;
     while (Date.now() - start < ms) {
       polls += 1;
       const info = await page.evaluate(() => {
@@ -104,13 +105,11 @@ async function walkToPrompt(label) {
         return { player: p, prompts };
       });
       const visible = info.prompts.some((t) => t.includes(label));
-      if (polls <= 5 || visible) {
-        console.log(`seen poll ${polls}: player=${JSON.stringify(info.player)} prompts=${JSON.stringify(info.prompts)}`);
-      }
-      if (visible) return true;
+      console.log(`seen poll ${polls}: player=${JSON.stringify(info.player)} prompts=${JSON.stringify(info.prompts)}`);
+      if (visible) { found = true; break; }
       await page.waitForTimeout(200);
     }
-    return false;
+    return found;
   };
   // Walking is held, not timed: the prompt is the room saying the prop is in
   // reach, and the walk stops when it says so. A pass that sees nothing turns a
