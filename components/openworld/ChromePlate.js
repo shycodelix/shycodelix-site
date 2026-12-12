@@ -15,8 +15,7 @@ import { useEffect, useRef } from "react";
    The chrome is three passes on one canvas: a vertical light / dark / light
    ramp for the metal, one narrow white band swept across the letterforms for
    the glint, and a hairline stroke where the reflection's edge sits. The sweep
-   is the only per-frame work, and `prefers-reduced-motion` keeps the metal
-   without it.
+   is the only per-frame work, and it always plays.
 
    The font is the parent's, read back with `getComputedStyle`, so the readable
    name and the metal are one declaration and cannot drift.
