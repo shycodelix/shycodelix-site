@@ -1,5 +1,5 @@
 /* Editorial parity block (measured tokens) — kept alongside the remote's
-   fuller editorial sheet below; both read the same REFERENCE-TOKENS.md. */
+   fuller editorial sheet below; both read the same REFERENCE-TOKENS.md.
    All animation is transform/opacity; every primitive passes through the
    reduced-motion guard. Route transition: opacity 400ms ease-out (measured). */
 
@@ -71,7 +71,7 @@ a:focus-visible .alt-cut { display: inline; }
   .word, .word-mark { opacity: 1 !important; transform: none !important; transition: none !important; }
   .cs-row-name, .rd-ach a, a.rd-link, .paren-mark { transition: none !important; }
 }
-   editorial.css — the site shell, on the reference measured 2026-12-11.
+/* editorial.css — the site shell, on the reference measured 2026-12-11.
 
    One display face, one text face, black on white, tight leading, asterisks on
    the section heads, parenthetical numbering, and motion that is `transform`

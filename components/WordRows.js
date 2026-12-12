@@ -5,8 +5,8 @@
    only, through the one reduced-motion guard in packages/motion. */
 
 import { useEffect, useRef } from "react";
-import { guarded, prefersReducedMotion } from "../../packages/motion/index.js";
-import { heroRow } from "../../packages/editorial/index.js";
+import { guarded, prefersReducedMotion } from "../packages/motion/index.js";
+import { heroRow } from "../packages/editorial/index.js";
 
 export default function WordRows({ rows, className = "word-rows" }) {
   const ref = useRef(null);
