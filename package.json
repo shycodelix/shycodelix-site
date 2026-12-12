@@ -22,7 +22,7 @@
     "check:seo:live": "node scripts/check-seo-live.mjs",
     "check:content": "node scripts/check-content.mjs",
     "check:api": "node scripts/api-docs.mjs",
-    "check:llm": "node --test scripts/test-llm.mjs",
+    "check:llm": "node --test scripts/test-llm.mjs scripts/test-balance.mjs scripts/test-telegram-webhook.mjs",
     "check:wasm": "node scripts/check-wasm.mjs",
     "check:avante": "node scripts/check-avante.mjs && node scripts/smoke-avante.mjs",
     "check:avante:drift": "node scripts/check-avante-drift.mjs",
@@ -57,7 +57,10 @@
     "check:props": "node scripts/check-props.mjs",
     "shoot:world": "node scripts/shoot-world.mjs",
     "check:licences": "node scripts/check-licences.mjs --root . && node --test scripts/test-licences.mjs",
-    "design:lint": "node scripts/design-lint.mjs app components"
+    "design:lint": "node scripts/design-lint.mjs app components",
+    "check:motion": "node scripts/check-motion.mjs app components lib --changed",
+    "build:world": "node scripts/build-surface.mjs world",
+    "build:pages": "node scripts/build-surface.mjs pages"
   },
   "dependencies": {
     "gsap": "^3.15.1",

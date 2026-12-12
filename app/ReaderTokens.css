@@ -172,7 +172,8 @@
   --rd-tab-x: 0px;
   --rd-tab-w: 0px;
   transform: translate3d(var(--rd-rail-pull-x, 0px), var(--rd-rail-pull-y, 0px), 0);
-  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  /* 0.32s, read from the sheet's own settle token rather than typed. */
+  transition: transform calc(var(--rd-motion-settle) * 0.76) var(--rd-motion-ease);
 }
 .page.rd .rd-rail-tabs a {
   display: inline-flex;
@@ -480,5 +481,14 @@
     --rd-line: var(--rd-ink);
     --rd-ink-soft: var(--rd-ink);
     --rd-edge: var(--rd-ink);
+  }
+}
+
+/* The rail's two pieces of motion are a pull and a hairline; both stop for a
+   reader who asks for less. This is the one block the whole sheet reads. */
+@media (prefers-reduced-motion: reduce) {
+  .page.rd .rd-rail-tabs,
+  .page.rd .rd-progress i {
+    transition: none;
   }
 }

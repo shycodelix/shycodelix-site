@@ -20,6 +20,8 @@ import "./import-shim.mjs";
 const { profile, achievements, photos, experience, avante } = await import("../app/data.js");
 const { clips } = await import("../app/videos.js");
 const { caseStudies, caseStudyOrder } = await import("../app/work/case-studies.js");
+const { instagramFeatured, youTubeRail } = await import("../data/reels.js");
+const reels = [...instagramFeatured, ...youTubeRail];
 const { READER_SECTIONS } = await import("../components/readerTabs.js");
 
 const root = process.cwd();
@@ -88,6 +90,18 @@ clips.forEach((clip, i) => {
   ids.add(clip.id);
 });
 
+/* ---- The reels: platform, id shape, and a title the card can set. ---- */
+reels.forEach((reel, i) => {
+  const at = `reels[${i}]`;
+  if (!["instagram", "youtube"].includes(reel.platform)) fail(at, `platform "${reel.platform}" is not instagram or youtube`);
+  if (!isText(reel.title)) fail(at, "has no title");
+  const okId = reel.platform === "youtube"
+    ? /^[A-Za-z0-9_-]{11}$/.test(reel.id || "")
+    : /^[A-Za-z0-9._-]{3,}$/.test(reel.id || "");
+  if (!okId) fail(at, `id "${reel.id}" does not match a ${reel.platform} id`);
+});
+
+
 /* ---- The case studies: order, slug and a share card for every one. ---- */
 const keys = Object.keys(caseStudies);
 if (caseStudyOrder.length !== keys.length) {
@@ -117,6 +131,7 @@ let assets = 0;
 for (const [label, value] of [
   ["data", { profile, achievements, photos, experience, avante }],
   ["videos", { clips }],
+  ["reels", { reels }],
   ["case-studies", { caseStudies }],
 ]) {
   walk(value, label, (leaf, at) => {
@@ -164,6 +179,6 @@ if (problems.length) {
 }
 
 console.log(
-  `content ok: ${keys.length} case studies, ${clips.length} clips, ${photos.length} photos, ` +
+  `content ok: ${keys.length} case studies, ${clips.length} clips, ${reels.length} reels, ${photos.length} photos, ` +
   `${achievements.length} results, ${assets} asset paths and ${Object.keys(READER_SECTIONS).length} sections checked`
 );

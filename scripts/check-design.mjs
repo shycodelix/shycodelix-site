@@ -69,7 +69,6 @@ function stripNoise(file, text) {
   return out;
 }
 
-let literals = 0;
 for (const file of TOUCHED) {
   if (!existsSync(resolve(ROOT, file))) {
     fail("missing-file", `${file} is listed as touched but does not exist`);
@@ -81,7 +80,6 @@ for (const file of TOUCHED) {
     const hits = text.match(pattern) || [];
     // `#fff` inside a comment already went away above; a bare 0 is not a colour.
     if (hits.length) {
-      literals += hits.length;
       fail("colour-literal", `${file} has ${hits.length} ${kind} value(s): ${hits.slice(0, 3).join(", ")}`);
     }
   }
@@ -178,6 +176,13 @@ for (const file of ANIMATED) {
 }
 for (const name of shy.matchAll(/@keyframes\s+([a-z0-9-]+)/gi)) {
   notes.push(`keyframes ${name[1]} is declared in app/shy.css (no rule uses it yet)`);
+}
+/* The shared reveal is used by more than one page, so its guard lives in the
+   sheet that defines it, not in each page that mounts it. Without the block the
+   content starts at `opacity: 0` for a reader who asked for less motion, and
+   only the observer's callback ever brings it back. */
+if (!/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.reveal\b/.test(read("app/globals.css"))) {
+  fail("motion-guard", "app/globals.css defines .reveal without a prefers-reduced-motion block for it");
 }
 /* New motion must also be pausable: the proof strip is the one animated piece. */
 const proof = read("components/ShyProof.js");

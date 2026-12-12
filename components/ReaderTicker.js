@@ -10,7 +10,7 @@ const ITEMS = [
   { label: "Red Bull", note: "League operations, logistics & events producer · Red Bull Wings Cup 2026", logo: "/brands/red-bull.svg", width: 225, height: 36 },
   { label: "Mineski Philippines", note: "League operations, logistics & events producer · Red Bull Wings Cup 2026", logo: "/brands/mineski-philippines.png", width: 1707, height: 1707 },
   { label: "Webmasters Esports", note: "League operations, logistics & events producer · Red Bull Wings Cup 2026", logo: "/brands/webmasters-esports.png", width: 470, height: 646 },
-  { label: "Avante Esports", note: "Founder & CEO", logo: "/avante/logo-white.svg", width: 1920, height: 1080 },
+  { label: "Avante Esports", note: "Founder & CEO", logo: "/brands/avante-esports.png", width: 210, height: 263, ink: "dark" },
   { label: "Ascendant Group", note: "Co-founder · sports, esports & events production" },
   { label: "PUBG Mobile Esports", note: "Short-form video editor · global social campaign", logo: "/brands/pubg-mobile.png", width: 455, height: 268 },
   { label: "Tencent Games", note: "Campaign partner", logo: "/brands/tencent-games.png", width: 174, height: 82 },
@@ -21,6 +21,28 @@ const ITEMS = [
   { label: "BOOM Esports", note: "Assistant team manager, Dota 2 · The International 2022", logo: "/brands/boom-esports.png", width: 600, height: 802 },
   { label: "AcadArena", note: "Senior event marshal · CONQuest / Campus ACES", logo: "/brands/acadarena.png", width: 183, height: 66 },
 ];
+
+// The wall's marks and names that the strip did not carry yet. The strip is the
+// same record as the wall, so a brand cannot be on one and missing from the
+// other. A name with no file is set as text, exactly as the wall sets it.
+const WALL_EXTRA = [
+  { label: "Amazon", note: "Client roster", logo: "/brands/amazon.svg", width: 24, height: 24, ink: "dark" },
+  { label: "DoorDash", note: "Client roster", logo: "/brands/doordash.svg", width: 24, height: 24, ink: "dark" },
+  { label: "McDonald's", note: "Client roster", logo: "/brands/mcdonalds.svg", width: 24, height: 24, ink: "dark" },
+  { label: "Glitch Agency", note: "Client roster" },
+  { label: "AXA Philippines", note: "Client roster" },
+  { label: "Whatnot", note: "Client roster" },
+  { label: "Abaddon Esports", note: "Client roster" },
+  { label: "Lionne Esports", note: "Client roster" },
+  { label: "Polaris Esports", note: "Client roster" },
+  { label: "UNITY Productions", note: "Client roster" },
+  { label: "Alorica", note: "Client roster" },
+  { label: "IntouchCX", note: "Client roster" },
+  { label: "Nooga Taxi", note: "Client roster" },
+  { label: "Gazoop", note: "Client roster" },
+];
+
+const ALL = [...ITEMS, ...WALL_EXTRA];
 
 // The marquee and credits list carry the same record: the strip is the motion,
 // the list is the readable reference. The strip leans with the hand and with the
@@ -80,6 +102,7 @@ export default function ReaderTicker() {
 
   return (
     <section
+      id="brands"
       className="rd-brands"
       aria-labelledby="rd-brands-title"
       data-paused={paused ? "true" : "false"}
@@ -105,11 +128,11 @@ export default function ReaderTicker() {
           <div className="rd-track">
             {[0, 1].map((k) => (
               <span key={k}>
-                {ITEMS.map((item) => (
+                {ALL.map((item) => (
                   <b key={`${item.label}-${k}`}>
                     {item.logo ? (
                       <img
-                        className="rd-brand-logo"
+                        className={item.ink === "light" ? "rd-brand-logo ink-light" : "rd-brand-logo ink-dark"}
                         src={item.logo}
                         alt=""
                         width={item.width}
@@ -126,7 +149,7 @@ export default function ReaderTicker() {
         </div>
       </div>
       <ul className="rd-credits" aria-label="Credits">
-        {ITEMS.map((item) => (
+        {ALL.map((item) => (
           <li
             key={item.label}
             onPointerEnter={(event) => showBrand(event, item)}

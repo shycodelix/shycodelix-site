@@ -18,9 +18,16 @@ function resolveEnv() {
     if (ctx && ctx.env) return ctx.env;
   } catch {}
   // No Cloudflare context means this is a Node server host (Vercel, `next
-  // start`), where the site is served by the same deployment: proxying to our
-  // own origin is what makes the health check test something real.
-  return { ASSETS: originAssets };
+  // start`). The deployment's own process.env is then the environment the
+  // worker's lanes read their keys from — without it, /api/chat and
+  // /api/shell ran keyless on this host no matter what was configured, and
+  // every answer fell back to the facts page. A Proxy so a lane's `keyEnv`
+  // resolves at read time; the worker reads named variables only, and the
+  // Telegram route reads its own secrets directly from process.env.
+  return new Proxy({ ASSETS: originAssets }, {
+    get: (target, name) => (name in target ? target[name] : process.env[String(name)]),
+    has: (target, name) => name in target || typeof process.env[String(name)] === "string",
+  });
 }
 const pass = (request) => worker.fetch(request, resolveEnv(), CONTEXT);
 export const GET = pass;

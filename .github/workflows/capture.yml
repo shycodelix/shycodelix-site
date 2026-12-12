@@ -1,0 +1,142 @@
+name: Capture a page
+
+# The pass sandbox cannot screenshot a WebGL canvas, so a picture of the world is
+# taken here, where Chromium can fall back to SwiftShader and draw it without a
+# GPU. One dispatch takes one picture at one size, at devicePixelRatio 2, and
+# uploads it as `capture-<name>`. Free runners only.
+#
+#The export runs as two steps for the same reason the Windows job does: the
+# `build:export` script sets `NEXT_BUILD_MODE` inline, which is POSIX-only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "File name without .png"
+        default: world-1440
+        type: string
+      width:
+        description: "Viewport width in CSS pixels"
+        default: "1440"
+        type: string
+      height:
+        description: "Viewport height in CSS pixels"
+        default: "900"
+        type: string
+      route:
+        description: "Route to open"
+        default: /os/desktop/
+        type: string
+      app:
+        description: "1 = press the desktop icon first"
+        default: "1"
+        type: string
+      tip:
+        description: "data-tip id to focus before the shot (blank = none)"
+        default: ""
+        type: string
+      scroll:
+        description: "Page mode (app=0): selector to scroll to before the shot (blank = top)"
+        default: ""
+        type: string
+      reduced:
+        description: "Page mode (app=0): 1 emulates reduced motion"
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the site
+        run: npm ci --no-audit --no-fund
+
+      - name: Export the site
+        env:
+          NEXT_BUILD_MODE: export
+        run: |
+          npm run prebuild
+          npx next build --webpack
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Take the picture
+        env:
+          CAPTURE_NAME: ${{ inputs.name }}
+          CAPTURE_W: ${{ inputs.width }}
+          CAPTURE_H: ${{ inputs.height }}
+          CAPTURE_DPR: "2"
+          CAPTURE_ROUTE: ${{ inputs.route }}
+          CAPTURE_APP: ${{ inputs.app }}
+          CAPTURE_TIP: ${{ inputs.tip }}
+          CAPTURE_SCROLL: ${{ inputs.scroll }}
+          CAPTURE_REDUCED: ${{ inputs.reduced }}
+        run: xvfb-run -a node scripts/capture-world.mjs
+
+      - name: Upload the picture
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-${{ inputs.name }}
+          path: captures/*.png
+          if-no-files-found: error
+
+  editorial:
+    # The editorial parity set: home, /work, one case page, /about and the
+    # desktop's lab folder, each at 390 and 1440, DPR 2 — ten pictures, one
+    # artifact name. Page mode (app=0); the lab shot names the desktop route
+    # with app=1 so the desk is open in the frame. Dispatch-only, like the
+    # world shot above.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the site
+        run: npm ci --no-audit --no-fund
+      - name: Export the site
+        env:
+          NEXT_BUILD_MODE: export
+        run: |
+          npm run prebuild
+          npx next build --webpack
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Take the editorial set
+        run: |
+          shot() { CAPTURE_NAME="$1" CAPTURE_W="$2" CAPTURE_H="$3" CAPTURE_DPR=2 CAPTURE_ROUTE="$4" CAPTURE_APP="$5" CAPTURE_SETTLE=4000 xvfb-run -a node scripts/capture-world.mjs; }
+          shot home-390 390 844 / 0
+          shot home-1440 1440 900 / 0
+          shot work-390 390 844 /work/ 0
+          shot work-1440 1440 900 /work/ 0
+          shot case-390 390 844 /work/avante/ 0
+          shot case-1440 1440 900 /work/avante/ 0
+          shot about-390 390 844 /about/ 0
+          shot about-1440 1440 900 /about/ 0
+          shot lab-390 390 844 /os/desktop/ 1
+          shot lab-1440 1440 900 /os/desktop/ 1
+      - name: Upload the set
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-editorial
+          path: captures/*.png
+          if-no-files-found: error

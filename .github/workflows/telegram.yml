@@ -1,0 +1,40 @@
+name: Telegram setup
+
+# Registering @avanteenginebot's webhook is a one-command act that needs the
+# bot's token and the route's secret, and neither belongs in this repository
+# or in a chat. They live as Actions secrets (TELEGRAM_BOT_TOKEN,
+# TELEGRAM_WEBHOOK_SECRET); a manual dispatch reads them, calls setWebhook and
+# proves the route answers. Nothing runs on push or a schedule: a webhook that
+# re-registered itself every night would be a side effect, not a setup.
+
+on:
+  workflow_dispatch:
+    inputs:
+      webhook_url:
+        description: "The public webhook URL (https://<host>/api/telegram/webhook)"
+        required: true
+      drop_pending:
+        description: "Drop the pending-update backlog (clears a stuck delivery loop)"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  register:
+    name: Register @avanteenginebot's webhook
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Register the webhook and probe the route
+        env:
+          # The three names the route itself reads at request time; the two
+          # secrets come from the repository's Actions vault, never from here.
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          TELEGRAM_WEBHOOK_URL: ${{ inputs.webhook_url }}
+        run: node scripts/telegram-setup.mjs "${{ inputs.webhook_url }}" ${{ inputs.drop_pending && '--drop-pending' || '' }}

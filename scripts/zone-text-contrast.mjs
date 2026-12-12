@@ -61,7 +61,7 @@ const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } 
 // The one colour readback, installed before the document's own scripts: the band
 // composite below is the third caller of it, not a third copy.
 await page.addInitScript({ content: COLOUR_INIT });
-await page.goto("http://127.0.0.1:3001/", { waitUntil: "load", timeout: 45000 });
+await page.goto("http://127.0.0.1:3001/reader-mode/", { waitUntil: "load", timeout: 45000 });
 await page.waitForTimeout(1800);
 // Below 48rem the chip row folds behind the HUD's "Aa" toggle, so the chip has
 // no box for the pointer: the click is dispatched inside the page, where a

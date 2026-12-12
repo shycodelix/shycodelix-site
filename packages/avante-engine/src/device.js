@@ -8,10 +8,12 @@
       tab is throttled, so the measurement — not the marketing — decides), read
       the hardware signals that exist, and land on an initial profile.
 
-   2. Governing. Watch P95 frame time in two-second windows and move the render
-      scale one rung at a time, down when the budget is missed, up when there is
-      real headroom. A 60 FPS floor is the promise; 120/144/240 is what a device
-      with the headroom is allowed to take.
+   2. Governing. Watch P95 frame time in two-second windows and shed cost one
+      rung at a time, down when the budget is missed, up when there is real
+      headroom. The cost it sheds is **effects, never pixels**: the render scale
+      is the display's own resolution and stays at 1. Shadow resolution goes
+      first, then post effects, then draw distance. A 60 FPS floor is the
+      promise; 120/144/240 is what a device with the headroom is allowed to take.
 
    Both are pure enough to test in Node: no module-level `window`, and every
    browser read sits behind a guard with a documented fallback.
@@ -26,18 +28,36 @@ export const TARGET_FPS = ["auto", "60", "120", "144", "240", "uncapped"];
 /** Display rates worth naming. A 165 Hz panel buckets to 165, a 59.9 to 60. */
 export const REFRESH_STEPS = [30, 60, 75, 90, 120, 144, 165, 240, 360];
 
-/** The render-scale ladder. One rung per change, never a jump of three. */
-export const SCALE_LADDER = [0.6, 0.75, 0.85, 1, 1.15, 1.35];
+/**
+ * The detail ladder: what a missed frame budget takes away, in the order it
+ * goes. One rung per change, never a jump of three.
+ *
+ * The render scale is deliberately absent. A downscaled backing store is the
+ * cheapest rung on paper and the worst in the picture: text and thin geometry
+ * soften at every resolution below the display's, and an exception in a checker
+ * is how "zero downscale" becomes 0.5 without anyone deciding it. Cost comes
+ * off the effects instead — half-resolution shadows, then no post effects, then
+ * a shorter draw distance — and the frame is still drawn at native resolution.
+ */
+export const DETAIL_STEPS = Object.freeze([
+  { id: "full", label: "full detail", shadowMap: 1024, effects: true, draw: 1 },
+  { id: "shadows", label: "half-resolution shadows", shadowMap: 512, effects: true, draw: 1 },
+  { id: "effects", label: "no post effects", shadowMap: 512, effects: false, draw: 1 },
+  { id: "draw", label: "shorter draw distance", shadowMap: 512, effects: false, draw: 0.62 },
+]);
 
 /** @typedef {{ id: string, label: string, targetFps: number, scale: number, shadows: boolean, bloom: boolean, draw: number }} DeviceProfile */
 
 /** @type {Record<string, DeviceProfile>} */
 export const PROFILES = Object.freeze({
-  potato: { id: "potato", label: "Potato · 60 FPS", targetFps: 60, scale: 0.75, shadows: false, bloom: false, draw: 0.5 },
-  performance: { id: "performance", label: "Performance · 60 FPS", targetFps: 60, scale: 0.85, shadows: false, bloom: false, draw: 0.7 },
+  // `scale` is 1 on every profile: a tier buys effects, not pixels. The tiers
+  // still differ, in `shadows`, `bloom` and `draw` — and `draw` only shortens
+  // the fog, never the resolution.
+  potato: { id: "potato", label: "Potato · 60 FPS", targetFps: 60, scale: 1, shadows: false, bloom: false, draw: 0.5 },
+  performance: { id: "performance", label: "Performance · 60 FPS", targetFps: 60, scale: 1, shadows: false, bloom: false, draw: 0.7 },
   balanced: { id: "balanced", label: "Balanced · 120 FPS", targetFps: 120, scale: 1, shadows: true, bloom: false, draw: 0.85 },
-  high: { id: "high", label: "High · 144 FPS", targetFps: 144, scale: 1.15, shadows: true, bloom: true, draw: 1 },
-  ultra: { id: "ultra", label: "Ultra · 240 FPS+", targetFps: 240, scale: 1.35, shadows: true, bloom: true, draw: 1 },
+  high: { id: "high", label: "High · 144 FPS", targetFps: 144, scale: 1, shadows: true, bloom: true, draw: 1 },
+  ultra: { id: "ultra", label: "Ultra · 240 FPS+", targetFps: 240, scale: 1, shadows: true, bloom: true, draw: 1 },
 });
 
 export const PROFILE_IDS = Object.keys(PROFILES);
@@ -97,7 +117,7 @@ export function profileFor({
   cores = 4,
   memory = 4,
   refresh = 60,
-  dpr = 1,
+  dpr: _dpr = 1,
   reduced = false,
   gpuTier = 1,
   mobile = false,
@@ -131,22 +151,24 @@ export function percentile(samples, p = 95) {
 }
 
 /**
- * The rolling governor. Feed it real frame times; it answers with the render
- * scale to use and says whether it moved.
+ * The rolling governor. Feed it real frame times; it answers with the detail
+ * step to use and says whether it moved. `scale` is always 1, because the
+ * picture is never drawn below the display — callers read `detail` and shed.
  *
  * Two strikes to step down, three clean windows to step up: a single hitch is
  * a hitch, not a verdict, and a single good window is not headroom.
  *
- * @param {{ targetFps?: number, scale?: number, windowMs?: number, ladder?: number[] }} [options]
+ * @param {{ targetFps?: number, step?: number, windowMs?: number, ladder?: ReadonlyArray<object> }} [options]
  */
 export function createAdaptiveGovernor({
   targetFps = 60,
-  scale = 1,
+  step = 0,
   windowMs = 2000,
-  ladder = SCALE_LADDER,
+  ladder = DETAIL_STEPS,
 } = {}) {
   let target = targetFps;
-  let index = nearestRung(scale, ladder);
+  const start = Math.min(Math.max(Math.round(step) || 0, 0), ladder.length - 1);
+  let index = start;
   let samples = [];
   let elapsed = 0;
   let strikes = 0;
@@ -154,8 +176,16 @@ export function createAdaptiveGovernor({
   let lastP95 = 0;
 
   return {
+    /** The render scale. Fixed: native resolution is the promise, not a rung. */
     get scale() {
+      return 1;
+    },
+    /** The effects the frame may spend right now. */
+    get detail() {
       return ladder[index];
+    },
+    get step() {
+      return index;
     },
     get targetFps() {
       return target;
@@ -173,7 +203,7 @@ export function createAdaptiveGovernor({
     },
     /**
      * @param {number} frameMs
-     * @returns {null | { scale: number, p95: number, direction: "down" | "up" | "hold" }}
+     * @returns {null | { scale: 1, detail: object, step: number, p95: number, direction: "down" | "up" | "hold" }}
      */
     push(frameMs) {
       if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 1000) return null;
@@ -185,32 +215,33 @@ export function createAdaptiveGovernor({
       elapsed = 0;
       lastP95 = p95;
       const budget = 1000 / target;
+      const answer = (direction) => ({ scale: 1, detail: ladder[index], step: index, p95, direction });
 
       if (p95 > budget * 1.12) {
         strikes += 1;
         lifts = 0;
-        if (strikes >= 2 && index > 0) {
-          index -= 1;
+        if (strikes >= 2 && index < ladder.length - 1) {
+          index += 1;
           strikes = 0;
-          return { scale: ladder[index], p95, direction: "down" };
+          return answer("down");
         }
-        return { scale: ladder[index], p95, direction: "hold" };
+        return answer("hold");
       }
 
-      if (p95 < budget * 0.62 && index < ladder.length - 1) {
+      if (p95 < budget * 0.62 && index > 0) {
         lifts += 1;
         strikes = 0;
         if (lifts >= 3) {
-          index += 1;
+          index -= 1;
           lifts = 0;
-          return { scale: ladder[index], p95, direction: "up" };
+          return answer("up");
         }
-        return { scale: ladder[index], p95, direction: "hold" };
+        return answer("hold");
       }
 
       strikes = 0;
       lifts = 0;
-      return { scale: ladder[index], p95, direction: "hold" };
+      return answer("hold");
     },
     reset() {
       samples = [];
@@ -218,16 +249,7 @@ export function createAdaptiveGovernor({
       strikes = 0;
       lifts = 0;
       lastP95 = 0;
-      index = nearestRung(scale, ladder);
+      index = start;
     },
   };
-}
-
-/** The ladder rung closest to a scale, so a stored scale survives a ladder edit. */
-export function nearestRung(scale, ladder = SCALE_LADDER) {
-  let best = 0;
-  for (let index = 0; index < ladder.length; index += 1) {
-    if (Math.abs(ladder[index] - scale) < Math.abs(ladder[best] - scale)) best = index;
-  }
-  return best;
 }

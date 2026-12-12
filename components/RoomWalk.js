@@ -6,6 +6,7 @@ import { createAvante } from "../lib/avante/facade";
 import { TIERS } from "../lib/avante/engine";
 import { unlock } from "./achievementStore";
 import PauseMenu from "./openworld/PauseMenu";
+import TipLayer from "./openworld/TipLayer";
 import MobileHud from "./openworld/MobileHud";
 import ChromePlate from "./openworld/ChromePlate";
 import Phone from "./openworld/Phone";
@@ -319,7 +320,11 @@ const insideMap = (x, y) => {
 };
 const wall = (seed, x, y) => (insideMap(x, y) ? solid(x, y) : blockedAt(seed, x, y));
 
-export default function RoomWalk() {
+/* `embedded` and `onExit` are the desk's two hooks. Embedded, the world sits in
+   a desktop window instead of owning the viewport: it keeps its own id off the
+   document (the desk already has `#content`) and every "leave" closes the
+   window instead of navigating to the world route, which no longer exists. */
+export default function RoomWalk({ embedded = false, onExit = null }) {
 
   // Leaving the room is leaving the scene: the district holds a WebGL context,
   // a simulation loop and an audio graph, and a client-side transition started
@@ -344,12 +349,21 @@ export default function RoomWalk() {
   // put a wall (and, while the kit desk was mounted, a desk back) across the whole
   // frame: a spawn view is a view of the world, not of the nearest surface.
   // `?facing=desk` keeps the old orientation for a desk screenshot.
+  // The spawn faces the open room and the skyline. Turning it away from the east
+  // wall (x 14.19–16, which the probe measured as the centre of the frame at
+  // 6–7 m) put the street in view, and a software-rendered 2880x1800 frame of
+  // the street did not encode inside the 300 s shutter: capture run 9 timed out.
+  // So the default stays as it was until the wall is dealt with in geometry.
   const startDir = (() => {
     if (typeof window === "undefined") return 0;
     return new URLSearchParams(window.location.search).get("facing") === "desk" ? -Math.PI / 2 : 0;
   })();
   const world = useRef({
-    x: 8, y: 4.4, dir: startDir, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
+    // The walk starts four metres back from where it used to. The probe put the
+    // room's east wall (x 14.19–16) in the centre of the spawn frame at 6–7 m, so
+    // the first view was one lit surface. From x 4 the same wall is 10–12 m out
+    // and the room is in front of it.
+    x: 4, y: 4.4, dir: startDir, keys: {}, bob: 0, walk: 0, nextStep: 0.65, time: 0,
     touch: null, move: { x: 0, y: 0 }, look: { x: 0, y: 0, lastX: null }, sticks: { move: null, look: null },
     reduce: false, sound: false, psx: false, bobOn: true,
     up: 0, crouch: false, botT: 0, stream: false,
@@ -431,6 +445,9 @@ export default function RoomWalk() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (new URLSearchParams(window.location.search).get("panel") === "licences") setPaused(true);
+    // A review hook, like `?facing=desk`: the phone is opened for a capture,
+    // because a screenshot cannot press M.
+    if (new URLSearchParams(window.location.search).get("phone") === "1") setPhone(true);
   }, []);
   const [persona, setPersona] = useState(0);
   const [mission, setMission] = useState(() => createMissions());
@@ -461,7 +478,12 @@ export default function RoomWalk() {
   // The one thing the HUD reports that the room does not need React for.
   const frames = useRef({ count: 0, since: 0 });
 
-  backRef.current = () => go("/os");
+  const leave = useCallback(() => {
+    if (onExit) return onExit();
+    return go("/os/desktop/");
+  }, [go, onExit]);
+
+  backRef.current = leave;
 
   const primeSound = useCallback(() => {
     if (!world.current.sound) return;
@@ -618,6 +640,13 @@ export default function RoomWalk() {
       travelRef.current?.(id);
       return true;
     };
+    // A review hook, like __avantePose: turn the walk camera without a pointer
+    // lock, so a spawn direction can be measured from every angle before one is
+    // chosen. Debug only, and it ships nowhere.
+    window.__avanteLook = (dir) => {
+      world.current.dir = Number(dir) || 0;
+      return world.current.dir;
+    };
     window.__avante = () => {
       const state = world.current;
       return {
@@ -637,6 +666,10 @@ export default function RoomWalk() {
           done: [...(state.contract?.done || [])],
         },
         paused: Boolean(state.paused),
+        // The world's own answer, as a boolean. The rail's `aria-pressed` is an
+        // attribute, so reading it back gave the string "true" — true-looking
+        // and useless to a check that wants to know whether the phone is open.
+        phone: Boolean(phone),
         // The ring cache's counters: a review of the streamed district can see
         // whether the LRU is doing its job instead of guessing.
         stream: ringStats(),
@@ -653,6 +686,7 @@ export default function RoomWalk() {
     return () => {
       delete window.__avante;
       delete window.__avantePose;
+      delete window.__avanteLook;
     };
   }, []);
 
@@ -1397,15 +1431,18 @@ export default function RoomWalk() {
       if (renderer3d.current) renderer3d.current.render(state, dt);
       else draw();
       drawMap(state);
-      // Adaptive scaling: P95 over two-second windows, one rung at a time.
-      // Only WebGL has a scale to move; the raycaster is already 320 pixels wide.
+      // Adaptive detail: P95 over two-second windows, one rung at a time. The
+      // rung sheds effects, never pixels — shadow resolution, then post effects,
+      // then draw distance — so the picture stays at the display's own
+      // resolution and the scale above is always 1. Only WebGL has effects to
+      // shed; the raycaster is already 320 pixels wide.
       if (renderer3d.current && settingsRef.current.autoScale) {
         const decision = governor.current?.push(performance.now() - drawStart);
         if (decision) {
           setFrameMs(Math.round(decision.p95 * 10) / 10);
           if (decision.direction !== "hold") {
-            renderer3d.current.setScale(decision.scale);
-            setScale(decision.scale);
+            renderer3d.current.setDetail(decision.detail);
+            setScale(renderer3d.current.stats?.().scale ?? 1);
           }
         }
       }
@@ -1438,9 +1475,9 @@ export default function RoomWalk() {
         lastPrompt.current = best;
         promptAt.current = performance.now();
       } else if (lastPrompt.current) {
-        const last = lastPrompt.current;
-        const away = Math.hypot(last.x - state.x, last.y - state.y);
-        if (away <= 2.4 && performance.now() - promptAt.current < PROMPT_HOLD) best = last;
+        const held = lastPrompt.current;
+        const away = Math.hypot(held.x - state.x, held.y - state.y);
+        if (away <= 2.4 && performance.now() - promptAt.current < PROMPT_HOLD) best = held;
         else lastPrompt.current = null;
       }
       if ((best?.id || null) !== (promptRef.current?.id || null)) {
@@ -1681,8 +1718,8 @@ export default function RoomWalk() {
     const camera = state.car.camera || 0;
     // The crew unit is taller than the lead, and its camera says so.
     const eye = PERSONAS[state.persona]?.eye || 0;
-    const crouch = state.car.active ? [10, 16, 22][camera] : (state.crouch ? 14 : eye);
-    const horizon = Math.floor(H / 2 + (state.bobOn ? state.bob : 0) - state.up * 7 + crouch);
+    const eyeHeight = state.car.active ? [10, 16, 22][camera] : (state.eyeHeight ? 14 : eye);
+    const horizon = Math.floor(H / 2 + (state.bobOn ? state.bob : 0) - state.up * 7 + eyeHeight);
     const tier = TIERS[state.quality] || TIERS.high;
 
     // The room is lit now: a cool ceiling wash, a warm bounce off the floor,
@@ -1725,10 +1762,10 @@ export default function RoomWalk() {
       context.strokeStyle = "rgba(186, 214, 255, 0.3)";
       context.lineWidth = 1;
       context.beginPath();
-      const drift = Math.floor(state.time * 420);
+      const sway = Math.floor(state.time * 420);
       for (let drop = 0; drop < 60; drop += 1) {
-        const x = (drop * 53 + drift) % W;
-        const y = (drop * 97 + drift * 2) % H;
+        const x = (drop * 53 + sway) % W;
+        const y = (drop * 97 + sway * 2) % H;
         context.moveTo(x, y);
         context.lineTo(x - 1, y + 6);
       }
@@ -1952,7 +1989,7 @@ export default function RoomWalk() {
     if (!element || !context) return;
     const size = element.width;
     const radius = size / 2;
-    const scale = (size - 14) / Math.max(MAP[0].length, MAP.length);
+    const cell = (size - 14) / Math.max(MAP[0].length, MAP.length);
 
     context.clearRect(0, 0, size, size);
     context.save();
@@ -1964,16 +2001,16 @@ export default function RoomWalk() {
 
     context.translate(radius, radius);
     context.rotate(-state.dir - Math.PI / 2);
-    context.translate(-state.x * scale, -state.y * scale);
+    context.translate(-state.x * cell, -state.y * cell);
 
     MAP.forEach((row, y) => {
-      [...row].forEach((cell, x) => {
-        if (cell === "0") return;
-        context.fillStyle = cell === "2" ? "rgba(56,120,190,0.5)" : "rgba(120,132,160,0.32)";
-        context.fillRect(x * scale, y * scale, scale, scale);
+      [...row].forEach((tile, x) => {
+        if (tile === "0") return;
+        context.fillStyle = tile === "2" ? "rgba(56,120,190,0.5)" : "rgba(120,132,160,0.32)";
+        context.fillRect(x * cell, y * cell, cell, cell);
         context.strokeStyle = "rgba(150,170,200,0.22)";
         context.lineWidth = 0.6;
-        context.strokeRect(x * scale, y * scale, scale, scale);
+        context.strokeRect(x * cell, y * cell, cell, cell);
       });
     });
 
@@ -1983,7 +2020,7 @@ export default function RoomWalk() {
       if (!colour) continue;
       context.fillStyle = colour;
       context.beginPath();
-      context.arc(prop.x * scale, prop.y * scale, prop.id === "coupe" ? 2.6 : 1.7, 0, Math.PI * 2);
+      context.arc(prop.x * cell, prop.y * cell, prop.id === "coupe" ? 2.6 : 1.7, 0, Math.PI * 2);
       context.fill();
     }
     // The trial hoops, so a lap can be planned without remembering where they
@@ -1992,13 +2029,13 @@ export default function RoomWalk() {
     for (const gate of GATES) {
       context.fillStyle = clearedGates.has(gate.id) ? "#7cf0c0" : "#ffb347";
       context.beginPath();
-      context.arc(gate.x * scale, gate.z * scale, 1.9, 0, Math.PI * 2);
+      context.arc(gate.x * cell, gate.z * cell, 1.9, 0, Math.PI * 2);
       context.fill();
     }
     const botProp = PROPS.find((prop) => prop.id === "bot");
     context.fillStyle = "#39d353";
     context.beginPath();
-    context.arc(botProp.x * scale, botProp.y * scale, 1.8, 0, Math.PI * 2);
+    context.arc(botProp.x * cell, botProp.y * cell, 1.8, 0, Math.PI * 2);
     context.fill();
 
     context.restore();
@@ -2305,7 +2342,6 @@ export default function RoomWalk() {
   // picture (heat, activity, radio, protagonist) are one setting away rather
   // than permanent. What stays is what a driver reads at speed: where, when, and
   // the one key the thing in front of you answers to.
-  const detailed = settings.hudDetail === "full";
   // Where the HUD's objective arrow points: the next hoop a trial has not cleared,
   // the coupe for a drift run, and nothing when the contract has no place of its
   // own — an arrow to nowhere is worse than no arrow.
@@ -2322,7 +2358,7 @@ export default function RoomWalk() {
 
   return (
     <main
-      id="content"
+      id={embedded ? undefined : "content"}
       data-skip-target
       tabIndex={-1}
       className="rw"
@@ -2487,7 +2523,7 @@ export default function RoomWalk() {
               </div>
             )}
             <div className="rw-card rw-radio">
-              <button type="button" onClick={cycleRadio}>RADIO · {STATIONS[radio].name}</button>
+              <button type="button" onClick={cycleRadio} data-tip="tools" data-tip-label="Quick actions: five tools, keys 1 to 5">RADIO · {STATIONS[radio].name}</button>
               <p className="rw-card-sub">
                 {driving
                   ? `GEAR ${vitals.gear} · ${vitals.speed} KM/H${vitals.speed < 0 ? " · REVERSE" : ""} · TOP ${world.current.topSpeed}`
@@ -2508,36 +2544,40 @@ export default function RoomWalk() {
               </select>
             </label>
             <div className="rw-actions">
-              <button type="button" className="rw-btn rw-btn-key" onClick={() => setPause(true)}>Pause <kbd>P</kbd></button>
-              <button type="button" className="rw-btn" onClick={toggleWheel} aria-pressed={wheel}>Tools <kbd>Q</kbd></button>
+              <button type="button" className="rw-btn rw-btn-key" onClick={() => setPause(true)} data-tip="pause" data-tip-label="Stop the world, keep the frame">Pause <kbd>P</kbd></button>
+              <button type="button" className="rw-btn" onClick={toggleWheel} aria-pressed={wheel} data-tip="tools" data-tip-label="Quick actions: five tools, keys 1 to 5">Tools <kbd>Q</kbd></button>
               {/* The visible "Phone M" is the name: an `aria-label` of "Phone"
                   alone leaves the shortcut out of the name, and axe reads that
                   as a label that does not contain the text on the button. */}
-              <button type="button" className="rw-btn" onClick={() => setPhone((open) => !open)} aria-pressed={phone}>Phone <kbd>M</kbd></button>
-              <button type="button" className="rw-btn" onClick={() => setPhotoMode(true)}>Photo <kbd>G</kbd></button>
+              <button type="button" className="rw-btn" onClick={() => setPhone((open) => !open)} aria-pressed={phone} data-tip="phone" data-tip-label="The in-game phone">Phone <kbd>M</kbd></button>
+              <button type="button" className="rw-btn" onClick={() => setPhotoMode(true)} data-tip="photo" data-tip-label="Freeze a frame and frame it">Photo <kbd>G</kbd></button>
               {driving ? (
-                <button type="button" className="rw-btn" onClick={toggleVehicle}>Exit coupe</button>
+                <button type="button" className="rw-btn" onClick={toggleVehicle} data-tip="car" data-tip-label="Get out of the coupe">Exit coupe</button>
               ) : (
-                <button type="button" className="rw-btn" onClick={() => go("/os")}>Step back</button>
+                <button type="button" className="rw-btn" onClick={leave} data-tip="back" data-tip-label="Back to the desk">Step back</button>
               )}
-              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?from=room")}>Boot OS</button>
-              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?win=studio")}>Avante Studio</button>
-              <button type="button" className="rw-btn" onClick={() => go("/")}>Reader mode</button>
-              <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
+              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?from=room")} data-tip="os" data-tip-label="Back to the desktop">Boot OS</button>
+              <button type="button" className="rw-btn" onClick={() => go("/os/desktop/?win=studio")} data-tip="studio" data-tip-label="The studio window">Avante Studio</button>
+              <button type="button" className="rw-btn" onClick={() => go("/")} data-tip="reader" data-tip-label="The reading version of this page">Reader mode</button>
+              <button type="button" className="rw-btn" aria-pressed={sound} onClick={toggleSound} data-tip="sound" data-tip-label="Sound effects and the street">Sound {sound ? "on" : "off"}</button>
               <button
                 type="button"
                 className="rw-btn"
                 aria-pressed={psx}
                 onClick={togglePsx}
+                data-tip="psx"
+                data-tip-label="Optional: PS1 texture slide and vertex snapping"
                 title="Optional: PS1 texture slide and vertex snapping"
               >
                 Low-poly {psx ? "on" : "off"}
               </button>
-              <button type="button" className="rw-btn" aria-pressed={bobOn} onClick={toggleBob}>Bob {bobOn ? "on" : "off"}</button>
+              <button type="button" className="rw-btn" aria-pressed={bobOn} onClick={toggleBob} data-tip="bob" data-tip-label="Head bob while walking">Bob {bobOn ? "on" : "off"}</button>
             </div>
           </div>
         </div>
       )}
+
+      <TipLayer />
 
       {prompt && (
         <button type="button" className="rw-prompt" onClick={useInFront}>
@@ -2645,7 +2685,7 @@ export default function RoomWalk() {
           yaw: driving ? world.current.car.yaw : world.current.dir || 0,
         })}
         prefabs={renderer3d.current?.prefabs?.() || []}
-        onLeave={() => go("/os")}
+        onLeave={leave}
         onPhoto={() => { setPause(false); setPhotoMode(true); world.current.frames = (world.current.frames || 0) + 1; }}
       />
 

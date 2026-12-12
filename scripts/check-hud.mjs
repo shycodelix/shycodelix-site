@@ -115,7 +115,8 @@ try {
         "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
     });
     const page = await context.newPage();
-    await page.goto(`${origin}/os/?mode=world&debug=1`, { waitUntil: "domcontentloaded", timeout: TIMEOUT }).catch(() => {});
+    const { openWorld } = await import("./lib/open-world.mjs");
+    await openWorld(page, { origin, search: "debug=1", timeout: TIMEOUT }).catch(() => {});
     const hud = await page
       .waitForSelector('[data-ohud="true"]', { timeout: TIMEOUT })
       .catch(() => null);
@@ -135,7 +136,6 @@ try {
         label: element.getAttribute("aria-label") || element.textContent.trim().slice(0, 24),
         ...rect(element),
       }));
-      const plates = [...hudRoot.querySelectorAll("p")].length ? [] : [];
       const stick = hudRoot.querySelector('[data-stick="move"]');
       const actions = hudRoot.querySelector('[data-actions]') || hudRoot.querySelector("div[class*='actions']");
       const map = hudRoot.querySelector("canvas");

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* ---------------------------------------------------------------------------
-   check:world — the guard that would have caught a dead `/os/?mode=world`.
+   check:world — the guard that opens the desk, presses AVANTE_OPEN_WORLD.EXE and
+   checks the world inside that window.
 
    A green build that serves a route the browser cannot boot is worse than a red
    one, so this drives the *production export* in real Chromium and fails on:
@@ -110,14 +111,15 @@ page.on("console", (message) => {
   if (message.type() === "error") consoleErrors.push(message.text());
 });
 
-const target = `${origin}/os/?mode=world&debug=1`;
+const target = `${origin}/os/desktop/?debug=1`;
 let canvasUp = false;
 try {
-  await page.goto(target, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
-  await page.waitForSelector("canvas", { timeout: TIMEOUT });
+  // The desk, then the one door: AVANTE_OPEN_WORLD.EXE.
+  const { openWorld } = await import("./lib/open-world.mjs");
+  await openWorld(page, { origin, search: "debug=1", timeout: TIMEOUT });
   canvasUp = true;
 } catch {
-  report(`no <canvas> on ${target} within ${TIMEOUT} ms`);
+  report(`no world canvas behind ${target} within ${TIMEOUT} ms`);
 }
 
 const body = await page.evaluate(() => document.body?.innerText?.slice(0, 2000) || "").catch(() => "");
@@ -163,6 +165,14 @@ if (!spawn) {
   if (typeof spawn.centreSpread === "number" && spawn.centreSpread < 0.5) {
     report(
       `spawn centre grid is a flat surface: all hits within ${spawn.centreSpread} m of each other, need >= 0.5 m of depth variety`,
+    );
+  }
+  // A walker on the spawn is the same fault as a wall: a body 0.5 m from an eye
+  // -height camera is a skin-coloured sheet across the frame. Measured, not
+  // assumed, because the crowd is rebuilt from the workspace roster.
+  if (typeof spawn.nearestWalker === "number" && spawn.nearestWalker < 1.5) {
+    report(
+      `a walker stands on the spawn: nearest drawn walker ${spawn.nearestWalker} m (need >= 1.5 m)`,
     );
   }
   if (spawn.lowLeftCoverage > 0.15) {

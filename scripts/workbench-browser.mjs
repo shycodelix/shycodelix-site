@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+// The world has one door now: the desk, then AVANTE_OPEN_WORLD.EXE.
+import { openWorld } from "./lib/open-world.mjs";
 
 const base = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
 const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
@@ -30,11 +32,32 @@ page.on("console", (message) => {
    --------------------------------------------------------------------------- */
 
 function deskStateSummary() {
-  return page.evaluate(() => ({
-    shell: Boolean(document.querySelector('.desk[data-shell="glass"]')),
-    windows: [...document.querySelectorAll(".desk-win")].map((el) => el.getAttribute("data-window")),
-    dock: document.querySelectorAll(".desk-dock-item").length,
-  }));
+  return page.evaluate(() => {
+    // The rail's Phone button carries the phone's own state in aria-pressed, and
+    // `__avante` is the debug view the room publishes under `?debug=1`: between
+    // them a failure says whether the key opened the overlay, opened the state
+    // without painting it, or never reached the world at all — three failures
+    // that look identical from the outside.
+    const rail = () => [...document.querySelectorAll(".rw-actions .rw-btn")];
+    const phoneButton = () => rail().find((b) => /^phone\b/i.test(b.textContent.trim()));
+    const state = window.__avante?.();
+    return {
+      shell: Boolean(document.querySelector('.desk[data-shell="glass"]')),
+      windows: [...document.querySelectorAll(".desk-win")].map((el) => el.getAttribute("data-window")),
+      dock: document.querySelectorAll(".desk-dock-item").length,
+      room: document.querySelector(".rw")
+        ? {
+            phonePressed: phoneButton()?.getAttribute("aria-pressed") === "true",
+            phoneOpen: typeof state?.phone === "boolean" ? state.phone : null,
+            phoneOverlays: document.querySelectorAll(".ow-phone").length,
+            paused: typeof state?.paused === "boolean" ? state.paused : null,
+            driving: typeof state?.car?.active === "boolean" ? state.car.active : null,
+            focus: [document.activeElement?.tagName?.toLowerCase(), document.activeElement?.className || ""].join("."),
+            hudButtons: rail().map((b) => b.textContent.trim().replace(/\s+/g, " ")).slice(0, 12),
+          }
+        : null,
+    };
+  });
 }
 
 async function holdKey(key, duration) {
@@ -79,7 +102,7 @@ async function walkToPrompt(label) {
   }
 }
 
-async function usePrompt() {
+async function usePrompt(label) {
   // The prompt is a button, and [E] and a click run the same action. A synthetic
   // key is not reliably delivered to a page that is driving a canvas in
   // headless Chromium, so the control is clicked — it is the affordance a mouse
@@ -88,11 +111,15 @@ async function usePrompt() {
   // can be mid-fade — Playwright's `visible` waited on the transition and timed
   // out over a prompt that was already there and clickable. The poll below is
   // the real assertion (it clicks only a prompt that exists).
-  await page.locator(".rw-prompt").waitFor({ state: "attached", timeout: 20000 });
-  const used = await page.evaluate(async () => {
+  // The prompt is named: the room keeps one row for the prop in reach, but the
+  // DOM can hold more than one row during a transition, and clicking "the
+  // first .rw-prompt" used to take the door to the street and navigate to /os.
+  const target = page.locator(".rw-prompt").filter({ hasText: label });
+  await target.first().waitFor({ state: "attached", timeout: 20000 });
+  const used = await page.evaluate(async (wanted) => {
     const deadline = performance.now() + 8000;
     while (performance.now() < deadline) {
-      const prompt = document.querySelector(".rw-prompt");
+      const prompt = [...document.querySelectorAll(".rw-prompt")].find((el) => el.textContent.includes(wanted));
       if (prompt) {
         prompt.click();
         return true;
@@ -100,8 +127,8 @@ async function usePrompt() {
       await new Promise((resolve) => setTimeout(resolve, 30));
     }
     return false;
-  });
-  assert.ok(used, "the prompt is on screen when it is used");
+  }, label);
+  assert.ok(used, `the [${label}] prompt is on screen when it is used`);
 }
 
 try {
@@ -164,7 +191,7 @@ try {
   // rather than a spiral whose heading depends on how many sim-seconds a cold
   // runner granted each held key. The spiral in walkToPrompt stays as the
   // fallback for any heading the flag does not cover.
-  await page.goto(`${base}/os/?mode=room&facing=desk`, { waitUntil: "domcontentloaded" });
+  await openWorld(page, { origin: base, search: "facing=desk" });
   // The HUD is the room's own nameplate: the district card says where the
   // player is standing, and the radar draws the map beside it.
   const district = page.locator(".rw-district .rw-card-label");
@@ -172,19 +199,23 @@ try {
   assert.equal(await district.innerText(), "PENTHOUSE STUDIO", "the room names the place the player is standing in");
   await page.locator(".rw-map").waitFor();
   await walkToPrompt("BOOT SHYCODELIX OS");
-  await usePrompt();
-  await page.waitForURL((url) => url.pathname.endsWith("/os/desktop/") && url.searchParams.get("from") === "room", { timeout: 15000 });
+  await usePrompt("BOOT SHYCODELIX OS");
+  // `/os/desktop` and `/os/desktop/` are the same address to a person and to
+  // Next, which may or may not add the trailing slash on a client push; the
+  // flow used to insist on the slash and time out over a desk that had opened.
+  const deskUrl = (url) => url.pathname.replace(/\/+$/, "").endsWith("/os/desktop") && url.searchParams.get("from") === "room";
+  await page.waitForURL(deskUrl, { timeout: 15000 });
   await page.locator(".room-back").waitFor({ timeout: 15000 });
 
   // The door back is a real address, not a one-way trip: the desk it opened from
   // is one press away, and pressing it returns to the room on the site.
   await page.locator(".room-back").click();
-  await page.waitForURL((url) => url.pathname.endsWith("/os/"), { timeout: 15000 });
+  await page.waitForURL((url) => url.pathname.replace(/\/+$/, "").endsWith("/os"), { timeout: 15000 });
   await page.locator(".room").waitFor({ timeout: 20000 });
   assert.equal(await page.locator(".rw").count(), 0, "the door back leaves the walk");
 
   /* ---------- the streamed city ---------- */
-  await page.goto(`${base}/os/?mode=room&debug=1`, { waitUntil: "domcontentloaded" });
+  await openWorld(page, { origin: base, search: "debug=1" });
   const placeLabel = page.locator(".rw-district .rw-card-label");
   await placeLabel.waitFor({ timeout: 25000 });
   await page.locator(".rw-actions .rw-btn").first().waitFor({ timeout: 20000 });
@@ -213,6 +244,12 @@ try {
   // The phone is where the map lives, and the map is drawn from the generator
   // rather than shipped as a picture: a canvas with nothing on it is a phone
   // showing a blank sheet, which is what this checks against.
+  // A real click leaves the keyboard on the control that was pressed, and the
+  // HUD claims the keys of a focused control on purpose (a tab stop must not
+  // open the tool wheel). Playwright's press goes to the focused element, so the
+  // flow hands the keyboard back to the page first — the same thing a visitor
+  // does by clicking the world before pressing M.
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   await page.keyboard.press("m");
   await page.locator(".ow-phone").waitFor({ timeout: 15000 });
   const lit = await page.evaluate(() => {
@@ -260,7 +297,7 @@ try {
   // The HUD's switches are controls, not decor: each flips its own state. The
   // stream line is the room's scene state, and the low-poly switch is the PS1
   // look the district grew up with, kept as a toggle.
-  await page.goto(`${base}/os/?mode=room`, { waitUntil: "domcontentloaded" });
+  await openWorld(page, { origin: base });
   await page.locator(".rw").waitFor({ timeout: 20000 });
   // The clean HUD does not print the stream card, so the scene's state lives on
   // the shell where a visitor's assistive tech and this check both read it.
@@ -288,6 +325,7 @@ try {
     /* the page may be gone; the error stands on its own */
   }
   console.error(`Workbench browser flows failed: ${error.message}`);
+  console.error(`URL: ${page.url()}`);
   console.error(`Desk state: ${JSON.stringify(state)}`);
   if (pageErrors.length) console.error(`Page errors: ${pageErrors.join(" | ")}`);
   if (pageConsole.length) console.error(`Console errors: ${pageConsole.join(" | ")}`);

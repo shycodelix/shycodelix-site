@@ -78,26 +78,6 @@ function skyMaterial(THREE, uniforms) {
   });
 }
 
-function labelTexture(THREE, { text = "AVANTE", bg = "#0a1220", ink = "#7cf0c0", w = 256, h = 128 } = {}) {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = ink;
-  ctx.font = `700 ${Math.round(h * 0.32)}px monospace`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, w / 2, h / 2);
-  ctx.strokeStyle = ink;
-  ctx.globalAlpha = 0.35;
-  ctx.strokeRect(6, 6, w - 12, h - 12);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 function facadeTexture(THREE, { base = "#0d1522", lit = "#f2c777", cool = "#7fd8ff", cols = 8, rows = 10, seed = 1 } = {}) {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
@@ -587,7 +567,6 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
      Both maps are CC0 from Poly Haven; the manifest carries their hashes. */
   const envMaps = { day: null, night: null };
   let envWanted = "day";
-  let envApplied = "synthetic";
   {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const load = async (slot, url) => {
@@ -598,7 +577,6 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       hdr.dispose();
       if (slot === envWanted) {
         scene.environment = envMaps[slot];
-        envApplied = `hdr:${slot}`;
       }
     };
     load("day", "/assets/open-world/env/city-day-1k.hdr").catch(() => {});
@@ -610,7 +588,6 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     envWanted = slot;
     if (envMaps[slot]) {
       scene.environment = envMaps[slot];
-      envApplied = `hdr:${slot}`;
     }
   }
 
@@ -726,10 +703,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   /* Sign glow: the halo the fog and the exposure cannot fake on their own. */
   const glows = new THREE.Group();
   const glowMap = glowTexture(THREE);
-  for (const [x, z, color, size] of [[3.5, 9.2, 0xff7a1a, 3.6], [12.2, 9.2, 0x38e1ff, 3.4], [8, 12.4, 0xffd7a0, 2.4]]) {
+  for (const [x, z, color, lightSize] of [[3.5, 9.2, 0xff7a1a, 3.6], [12.2, 9.2, 0x38e1ff, 3.4], [8, 12.4, 0xffd7a0, 2.4]]) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     sprite.position.set(x, 2.1, z);
-    sprite.scale.setScalar(size);
+    sprite.scale.setScalar(lightSize);
     glows.add(sprite);
   }
   scene.add(glows);
@@ -800,6 +777,14 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   const deskMat = new THREE.MeshPhysicalMaterial({ map: quartzMap, color: 0xffffff, roughness: 0.3, metalness: 0.06, clearcoat: 0.6, clearcoatRoughness: 0.18 });
   const rugMat = new THREE.MeshStandardMaterial({ map: rugMap, roughness: 0.97, metalness: 0 });
   const screenMat = new THREE.MeshStandardMaterial({ map: dashMap, emissiveMap: dashMap, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.22, metalness: 0 });
+  // R-013 #8: the one reflective surface in the room. A screen reads as glass
+  // because the sky is on it, and one plane of it is a bounded cost — a mirrored
+  // floor would be a second render of the district. The environment map is the
+  // scene's own, so the reflection is free of a second load.
+  const screenGlass = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, metalness: 1, roughness: 0.045, envMapIntensity: 1.6,
+    transparent: true, opacity: 0.34, depthWrite: false,
+  });
   const cityMat = new THREE.MeshBasicMaterial({ map: cityMap, toneMapped: false });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x14171e, roughness: 0.35, metalness: 0.7 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.28, metalness: 1 });
@@ -994,10 +979,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   // Coffers and light panels. A ceiling with structure reads as the top of a
   // room; the panels are what the two warm lights below are pretending to come
   // from, which is what stops the penthouse being a dark box with a lamp.
-  for (let beam = 0; beam < 3; beam += 1) {
+  for (let bay = 0; bay < 3; bay += 1) {
     const coffer = new THREE.Mesh(baseGeo, ceilingMat);
     coffer.scale.set(width - 1.4, 0.18, 0.16);
-    coffer.position.set(width / 2, WALL_HEIGHT - 0.09, 1.5 + beam * 2.1);
+    coffer.position.set(width / 2, WALL_HEIGHT - 0.09, 1.5 + bay * 2.1);
     coffer.castShadow = true;
     scene.add(coffer);
   }
@@ -1078,6 +1063,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         // Centre display (ultrawide) and two angled sides.
         add(box, frameMat, [0, 1.3, -0.38], [1.66, 0.96, 0.06]);
         add(new THREE.PlaneGeometry(1.56, 0.86), screenMat, [0, 1.3, -0.345]);
+        add(new THREE.PlaneGeometry(1.56, 0.86), screenGlass, [0, 1.3, -0.34]);
         for (const side of [-1, 1]) {
           const shell = add(box, frameMat, [side * 1.08, 1.24, -0.34], [1.0, 0.64, 0.05]);
           shell.rotation.y = side * 0.34;
@@ -1155,8 +1141,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         add(box, frameMat, [0, 0.014, 0], [0.62, 0.028, 0.24]);
         add(box, dark, [0, 0.03, 0], [0.58, 0.008, 0.2]);
         for (let row = 0; row < 4; row += 1) {
-          for (let key = 0; key < 13; key += 1) {
-            add(box, bone, [-0.25 + key * 0.0415, 0.038, -0.07 + row * 0.045], [0.034, 0.008, 0.034]);
+          for (let cap = 0; cap < 13; cap += 1) {
+            add(box, bone, [-0.25 + cap * 0.0415, 0.038, -0.07 + row * 0.045], [0.034, 0.008, 0.034]);
           }
         }
         add(box, neonMat(0x7cf0c0), [0.26, 0.04, 0.09], [0.03, 0.004, 0.06]);
@@ -1409,7 +1395,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   /** The rigged characters the crowd clones, and SkeletonUtils' clone itself.
    *  Both arrive with the manifest, so the crowd is rebuilt once they do: a
    *  street of people is a street of skeletons, not a street of limb parts. */
-  let characterRigs = [];
+  const characterRigs = [];
   let cloneSkeletonFn = null;
   /** Why the manifest chain stopped, if it did. A silent catch is how a whole
    *  quality upgrade disappears and looks like a working scene. */
@@ -1554,9 +1540,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     // Where it actually stands and how big it actually is: a prop you cannot see
     // in a number is a prop nobody can check.
     const box = new THREE.Box3().setFromObject(fitted);
-    const size = new THREE.Vector3();
+    const dims = new THREE.Vector3();
     const centre = new THREE.Vector3();
-    box.getSize(size);
+    box.getSize(dims);
     box.getCenter(centre);
     furniture.push({
       id: entry.row.id,
@@ -1564,7 +1550,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       mounted: true,
       meshes,
       at: [Number(centre.x.toFixed(2)), Number(centre.y.toFixed(2)), Number(centre.z.toFixed(2))],
-      size: [Number(size.x.toFixed(2)), Number(size.y.toFixed(2)), Number(size.z.toFixed(2))],
+      size: [Number(dims.x.toFixed(2)), Number(dims.y.toFixed(2)), Number(dims.z.toFixed(2))],
     });
     drawnModels += 1;
   }
@@ -1644,7 +1630,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         car.traverse((object) => {
           const current = object.material;
           if (current === material) object.material = target;
-          else if (Array.isArray(current)) object.material = current.map((entry) => (entry === material ? target : entry));
+          else if (Array.isArray(current)) object.material = current.map((slot) => (slot === material ? target : slot));
         });
       }
       target.clearcoat = 1;
@@ -1706,9 +1692,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     let radius = WHEEL_RADIUS * 2;
     if (wheels.length) {
       const box = new THREE.Box3().setFromObject(wheels[0]);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      if (size.y > 0) radius = size.y / 2;
+      const tyre = new THREE.Vector3();
+      box.getSize(tyre);
+      if (tyre.y > 0) radius = tyre.y / 2;
     }
 
     fleet.push({
@@ -1751,10 +1737,10 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       for (const material of materials) {
         if (!material) continue;
         material.envMapIntensity = row.role === "vehicle" ? 1.35 : 1.1;
-        for (const key of ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) {
-          const texture = material[key];
+        for (const slot of ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) {
+          const texture = material[slot];
           if (!texture) continue;
-          if (key === "map" || key === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
+          if (slot === "map" || slot === "emissiveMap") texture.colorSpace = THREE.SRGBColorSpace;
           texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
           texture.needsUpdate = true;
         }
@@ -1832,9 +1818,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
 
   let seedValue = worldSeed(seed);
   let chunkCenter = generateAround({ seed: seedValue, radius: 1 })[0];
-  let ambientTraffic = kit.traffic(chunkCenter);
+  const ambientTraffic = kit.traffic(chunkCenter);
   scene.add(ambientTraffic);
-  let ambientPeds = kit.pedestrians(chunkCenter);
+  const ambientPeds = kit.pedestrians(chunkCenter);
   scene.add(ambientTraffic, ambientPeds);
 
   /* ---------- the living district ----------
@@ -1866,6 +1852,11 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     });
   }
 
+  // Where the walk starts, kept in step with RoomWalk's `x: 8, y: 4.4`. Declared
+  // above its first reader: a const used by rebuildLife while the closure is
+  // still building is a temporal-dead-zone crash, not a missing value.
+  const STANDING_SPAWN = { x: 4, z: 4.4 };
+
   /** Rebuild the crowd, traffic and street furniture from the workspace. */
   function rebuildLife() {
     if (districtLife) {
@@ -1875,17 +1866,17 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     }
     const npcs = [];
     const cars = [];
-    const props = [];
+    const worldProps = [];
     for (const entity of world.workspace.children()) {
       if (entity.npc) npcs.push(entity.npc);
       else if (entity.vehicle) cars.push(entity.vehicle);
-      else if (entity.prop) props.push(entity.prop);
+      else if (entity.prop) worldProps.push(entity.prop);
     }
     const life = new THREE.Group();
     life.add(
-      kit.streetProps(props),
+      kit.streetProps(worldProps),
       kit.trafficField(cars, { model: trafficModel }),
-      kit.crowd(npcs, { rigs: characterRigs, cloneSkeleton: cloneSkeletonFn }),
+      kit.crowd(npcs, { rigs: characterRigs, cloneSkeleton: cloneSkeletonFn, clear: { ...STANDING_SPAWN, radius: 2.5 } }),
     );
     districtLife = life;
     scene.add(life);
@@ -1896,7 +1887,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
      are gone: `skyline()` now draws only palms and planters, and this draws the
      architecture. Buildings arrive after the avatar, so the town group is rebuilt
      whenever a model lands and whenever the ring streams. */
-  let townModels = [];
+  const townModels = [];
   let townGroup = null;
 
   function rebuildTown(chunks) {
@@ -1986,9 +1977,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     const list = Array.isArray(cleared) ? cleared : [];
     // The sim calls this once per cleared gate; a repeated call with the same
     // list must not rewrite three matrices and three colours.
-    const key = [...list].sort().join(",");
-    if (key === gateKey) return;
-    gateKey = key;
+    const signature = [...list].sort().join(",");
+    if (signature === gateKey) return;
+    gateKey = signature;
     const done = new Set(list);
     // Only a hoop that just turned is worth a puff: a reload restoring three
     // cleared hoops should not kick up dust in an empty street.
@@ -2058,6 +2049,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
 
   const clamp01 = (value) => Math.min(1, Math.max(0, value));
   const lerp = (from, to, t) => from + (to - from) * t;
+  // R-013 #11: the eye settles instead of being welded to the body.
+  const cameraWeight = { eye: null };
 
   /**
    * How wet the asphalt is. Rain dominates; the hour sets the base, because a
@@ -2085,7 +2078,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     scene.fog.color.set(palette.fog);
     // The fog toggle is a 3D setting too: off is a thinner haze, not an absent
     // world, because a horizon with no atmosphere is a horizon with no distance.
-    scene.fog.density = palette.density * (state.fog === false ? 0.32 : 1);
+    fogBase = palette.density * (state.fog === false ? 0.32 : 1);
+    scene.fog.density = fogBase * shed.draw;
     const angle = nextPhase === "DAY" ? 0.9 : nextPhase === "DAWN" ? 2.3 : nextPhase === "DUSK" ? 3.9 : 5.2;
     const dir = new THREE.Vector3(Math.cos(angle), palette.sunY, Math.sin(angle)).normalize();
     skyUniforms.uSunDir.value.copy(dir);
@@ -2107,8 +2101,8 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     renderer.toneMappingExposure = palette.exposure ?? (nextPhase === "NIGHT" ? 1.25 : 1.05);
     // The room has its own light. By day the window is the source and the
     // fixtures step back; at night they carry the room and the window is a view.
-    const indoor = nextPhase === "DAY" ? 0.5 : nextPhase === "DAWN" ? 0.72 : 1;
-    for (const lamp of interiorLights) lamp.intensity = lamp.userData.base * indoor;
+    const roomLight = nextPhase === "DAY" ? 0.5 : nextPhase === "DAWN" ? 0.72 : 1;
+    for (const lamp of interiorLights) lamp.intensity = lamp.userData.base * roomLight;
     sunPatch.material.opacity = nextPhase === "DAY" ? 0.28 : nextPhase === "DUSK" ? 0.34 : nextPhase === "DAWN" ? 0.16 : 0.02;
     shaft.material.opacity = nextPhase === "DAY" ? 0.13 : nextPhase === "DUSK" ? 0.2 : nextPhase === "DAWN" ? 0.1 : 0.012;
     applyEnvironment(nextPhase);
@@ -2123,10 +2117,12 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     streetFloor.clearcoatRoughness = lerp(0.18, 0.03, wet);
     streetFloor.metalness = lerp(0.06, 0.3, wet);
     // Two toggles, two effects: each one is a frame-budget decision, not a mood.
-    pools.visible = state.reflections !== false;
+    pools.visible = !shed.effects && state.reflections !== false;
     poolMaterial.opacity = POOL_BASE_OPACITY + wet * POOL_WET_OPACITY;
-    glows.visible = state.bloom !== false;
-    vignette.visible = state.bloom !== false;
+    glows.visible = !shed.effects && state.bloom !== false;
+    vignette.visible = !shed.effects && state.bloom !== false;
+    // The palette's density, before the detail rung multiplies it: a shorter
+    // draw distance is a thicker haze, which costs nothing and pops nothing.
     phase = nextPhase;
   }
 
@@ -2178,20 +2174,47 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
   }
 
   let lastSize = initial;
-  // The adaptive governor owns this: one rung of the scale ladder at a time.
-  // It is a multiplier on the pixel ratio, not a resize, so the CSS box and the
-  // camera aspect never change when the picture gets cheaper.
+  // The render scale is a multiplier on the pixel ratio, not a resize, so the
+  // CSS box and the camera aspect never change when it moves. It never goes
+  // below 1: the promise is native resolution, and a cheaper frame comes from
+  // the detail ladder (`setDetail`) instead of from a smaller backing store.
   let renderScale = 1;
   let lastWalk = 0;
   const baseRatio = () => window.devicePixelRatio || 1;
 
   function setScale(next) {
     if (!Number.isFinite(next)) return;
-    renderScale = Math.min(2, Math.max(0.5, next));
+    // 1 is the floor, 2 the ceiling (a supersampled capture). Never below the
+    // display: check-fidelity has no exemption for this file, on purpose.
+    renderScale = Math.min(2, Math.max(1, next));
     renderer.setPixelRatio(baseRatio() * renderScale);
     const live = size();
     lastSize = live;
     renderer.setSize(live.width, live.height, false);
+  }
+
+  // What a missed frame budget may take away, in the order the governor takes
+  // it: shadow resolution, then the post effects, then the fog that reads as
+  // draw distance. The visitor's own toggles always win — this can take an
+  // effect away, never switch on one they turned off.
+  const shed = { effects: false, draw: 1 };
+  // The palette's own fog density, kept so a rung can be applied without a
+  // phase change to re-run the mood pass.
+  let fogBase = null;
+
+  function setDetail(next) {
+    if (!next || typeof next !== "object") return;
+    if (Number.isFinite(next.shadowMap) && next.shadowMap !== key.shadow.mapSize.x) {
+      key.shadow.mapSize.set(next.shadowMap, next.shadowMap);
+      // A shadow map is allocated at its size, so a new mapSize is ignored
+      // until the old map is thrown away.
+      if (key.shadow.map) {
+        key.shadow.map.dispose();
+        key.shadow.map = null;
+      }
+    }
+    shed.effects = next.effects === false;
+    shed.draw = Number.isFinite(next.draw) && next.draw > 0 ? next.draw : 1;
   }
 
   // Rolling cost of the last draws, in ms, for the HUD's before/after numbers.
@@ -2249,6 +2272,16 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       moodKey = nextMood;
       applyMood(palettePhase, state, wetFor(SKY[palettePhase], state));
     }
+    // The detail rung applies every frame, not only when the mood changes: a
+    // budget that recovers has to hand the effects back without a phase change
+    // to trigger it, and a rung is one boolean and one multiplier.
+    const wantEffects = !shed.effects;
+    const wantPools = wantEffects && state.reflections !== false;
+    const wantGlow = wantEffects && state.bloom !== false;
+    if (pools.visible !== wantPools) pools.visible = wantPools;
+    if (glows.visible !== wantGlow) glows.visible = wantGlow;
+    if (vignette.visible !== wantGlow) vignette.visible = wantGlow;
+    if (fogBase !== null) scene.fog.density = fogBase * shed.draw;
 
     if (rainOn !== Boolean(state.rain)) {
       rainOn = Boolean(state.rain);
@@ -2256,9 +2289,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     }
     if (rainOn) {
       const positions = rainGeometry.getAttribute("position");
-      const step = Math.min(dt, 0.1) * 9;
+      const fall = Math.min(dt, 0.1) * 9;
       for (let index = 0; index < rainCount; index += 1) {
-        let y = positions.array[index * 3 + 1] - step;
+        let y = positions.array[index * 3 + 1] - fall;
         if (y < 0) y += 9;
         positions.array[index * 3 + 1] = y;
       }
@@ -2287,9 +2320,9 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     // ends, so its wheels and brake lamps are visibly wired to its own motion.
     if (fleet.length) {
       const now = performance.now();
-      const step = Math.min(dt, 0.05);
+      const tick = Math.min(dt, 0.05);
       for (const car of fleet) {
-        car.wrapper.position.x += car.dir * FLEET_SPEED * step;
+        car.wrapper.position.x += car.dir * FLEET_SPEED * tick;
         if (car.wrapper.position.x > FLEET_TO) {
           car.wrapper.position.x = FLEET_TO;
           car.dir = -1;
@@ -2413,9 +2446,14 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       const x = state.x;
       const z = state.y;
       const dir = state.dir;
-      camera.position.set(x, eye + bob, z);
+      // The height is eased, so a step is a settle and a stop is a stop:
+      // weight comes from the lag, not from a bigger bob. Reduced motion takes
+      // the same eye with no lag at all, because lag is motion.
+      const target = eye + bob;
+      cameraWeight.eye = cameraWeight.eye == null || state.reduce ? target : lerp(cameraWeight.eye, target, 0.25);
       const pitch = state.crouch ? -0.18 : 0;
-      camera.lookAt(x + Math.cos(dir) * 3, eye + bob + pitch, z + Math.sin(dir) * 3);
+      camera.position.set(x, cameraWeight.eye, z);
+      camera.lookAt(x + Math.cos(dir) * 3, cameraWeight.eye + pitch, z + Math.sin(dir) * 3);
       camera.fov = 68;
     }
     camera.updateProjectionMatrix();
@@ -2512,11 +2550,24 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
       nearest: nearest === null ? null : nearest,
       nearestName: nearestHit?.name || null,
       nearestChain: nearestHit?.chain || null,
+      nearestBox: nearestHit?.box || null,
+      nearestGeometry: nearestHit?.geometry || null,
       lowLeftCoverage: Number((blocked / low.length).toFixed(2)),
       centreNearest: Number(centre.filter((e) => typeof e.distance === "number").reduce((min, e) => Math.min(min, e.distance), Infinity).toFixed(2)),
       // A wall answers every ray at the same range: a spawn that is "clear" by
       // distance but flat across the frame still shows the player nothing.
       centreSpread: Number(spread.toFixed(2)),
+      // The nearest walker the street actually draws, and how many it held back
+      // so the first frame is room rather than a shoulder.
+      nearestWalker: (() => {
+        const node = districtLife?.children?.find((child) => child.userData?.nearestTo);
+        const value = node?.userData.nearestTo(STANDING_SPAWN.x, STANDING_SPAWN.z);
+        return Number.isFinite(value) ? Number(value.toFixed(2)) : null;
+      })(),
+      // The whole centre grid, so a frame that is one flat surface can name the
+      // mesh instead of describing it.
+      centre: centre.map((e) => ({ ndc: e.ndc, name: e.name, chain: e.chain, geometry: e.geometry, distance: e.distance, box: e.box })),
+      heldBackWalkers: districtLife?.children?.find((child) => child.userData?.heldBack)?.userData.heldBack ?? 0,
     };
   }
 
@@ -2525,6 +2576,7 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
     render,
     resize,
     setScale,
+    setDetail,
     setWorld,
     setVehicle,
     setGates,
@@ -2571,6 +2623,30 @@ export async function createRenderer(canvas, { props = [], map = [], seed = "bay
         reflections: pools.visible,
         glow: glows.visible,
         scale: renderScale,
+        // What the light settled on, so a capture can be tied to a number: the
+        // phase, the exposure the palette chose, the fog the same palette set, the
+        // one sun, and whether the HDRI or the synthetic room is standing in as
+        // the environment. "synthetic" is honest, not a failure: it is the first
+        // second of every load, and the fallback if the HDR never arrives.
+        lighting: {
+          phase,
+          exposure: renderer.toneMappingExposure,
+          toneMapping: renderer.toneMapping === THREE.ACESFilmicToneMapping ? "aces" : String(renderer.toneMapping),
+          fogColor: "#" + scene.fog.color.getHexString(),
+          fogDensity: Number(scene.fog.density.toFixed(5)),
+          environment: envMaps[envWanted] ? "hdri" : "synthetic",
+          environmentSlot: envWanted,
+          environmentIntensity: scene.environmentIntensity,
+          sun: {
+            intensity: key.intensity,
+            color: "#" + key.color.getHexString(),
+            y: Number(key.position.y.toFixed(2)),
+            shadowMap: key.shadow.mapSize.x,
+            shadowRadius: key.shadow.radius,
+            castShadow: key.castShadow,
+          },
+          hemisphere: { intensity: hemi.intensity, sky: "#" + hemi.color.getHexString() },
+        },
         // How many manifest models actually took a slot, so a review can tell
         // "the binary loaded and stood in" from "the capsule fell back".
         models: drawnModels,

@@ -705,7 +705,7 @@
   left: 50%;
   bottom: 1.2rem;
   transform: translateX(-50%);
-  z-index: 60;
+  z-index: 9999;
   max-width: min(28rem, 90vw);
   padding: 0.55rem 0.85rem;
   background: var(--paper-raised);
@@ -1218,6 +1218,10 @@
   .rw-mission-card { bottom: 15rem; width: 9rem; }
   /* The era toggles are desktop indulgences; the actions are not. */
   .rw-actions .rw-btn:nth-child(n + 6) { display: none; }
+  /* A touch target is a thumb, not a cursor. Every button in the row is at
+     least 44 px square, and the key glyphs go: a phone has no P, Q or M. */
+  .rw-actions .rw-btn, .rw-prompt, .rw-dialog button { min-height: 44px; min-width: 44px; }
+  .rw-actions kbd, .rw-wheel kbd { display: none; }
 }
 
 /* The district's motion is decoration; a reader who asked for less gets none
@@ -1762,4 +1766,65 @@
 @media (prefers-reduced-motion: reduce) {
   .ow-phone-map { animation: none; }
   .ow-travel button:active { transform: none; }
+}
+
+/* One tip at a time, over the room and never under the notch. The probe carries
+   the device's safe-area insets as padding so the script can read them. */
+.rw-safe-probe {
+  position: fixed;
+  inset: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}
+.rw-tip {
+  position: absolute;
+  /* The touch HUD is a sibling at z-index 6; a tip drawn under it reads as part
+     of the chip it covers. One above, and it reads on its own. */
+  z-index: 7;
+  margin: 0;
+  max-width: min(18rem, 70vw);
+  padding: 0.3rem 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0.35rem;
+  background: rgba(10, 12, 14, 0.94);
+  color: #f2efe6;
+  font: 500 0.72rem/1.35 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* Three sections, one at a time. The row is a thumb's width of buttons and it
+   respects the safe area, so a tab is not under the notch or the home bar. */
+.ow-phone-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0 0 0.7rem;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+.ow-phone-tabs button {
+  flex: 1 1 0;
+  min-height: 44px;
+  font: inherit;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(226, 236, 250, 0.78);
+  background: rgba(10, 14, 20, 0.7);
+  border: 1px solid rgba(186, 206, 236, 0.22);
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+.ow-phone-tabs button[aria-selected="true"] {
+  color: #10141a;
+  background: #ffd76a;
+  border-color: #ffd76a;
+}
+.ow-phone-tabs button:focus-visible { outline: 2px solid #ffd76a; outline-offset: 2px; }
+.ow-phone-empty {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: rgba(226, 236, 250, 0.72);
 }

@@ -18,21 +18,21 @@ import {
   restoreCircuit,
   runChat,
 } from "../lib/llm/router.js";
+import { warmIfCold } from "../lib/llm/warm.js";
 import { localReply, pickSponsor } from "../lib/llm/bots.js";
+import { moneyLabel, paidBlocked, paidMode, readBalance } from "../lib/llm/balance.js";
+import { adsLive } from "../packages/avante-engine/src/agent.js";
 // The prompts are the worker's half of the personas; the browser gets the rest.
 import { systemFor } from "../lib/llm/prompts.js";
 
 const HTML_CACHE = "public, max-age=0, must-revalidate";
 const ASSET_CACHE = "public, max-age=86400, immutable";
 
-// apiaifree refuses every request from Cloudflare's shared egress with a 403, so
-// it is gone. A keyed lane answers when a key is configured; otherwise the
-// keyless Pollinations lane tries, and it throttles to one reply every 45s per
-// shared address, so the facts answer is the real safety net.
+// A keyed lane answers when a key is configured. There is no hardcoded endpoint
+// after it: a fallback that bypasses the router is how a dead lane answers, and
+// the router's own rotation already covers every configured lane.
 const KEY_ENDPOINT = "https://api.openai.com/v1/chat/completions";
 const KEY_MODEL = "gpt-4o-mini";
-const FALLBACK = "https://text.pollinations.ai/openai";
-const FALLBACK_MODEL = "openai-fast";
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_CALLS = 8;
 const MAX_BODY_BYTES = 8 * 1024;
@@ -145,7 +145,7 @@ const FACTS = [
   "Skills: video editing, team management, events production, social media management, marketing, esports operations.",
   "Founder and CEO of Avante Esports (founded 2020, absorbed into The Lootbox Agency 2022-2023, rebooted August 2026).",
   "Was assistant manager of BOOM Esports' Dota 2 team through The International 2022, and Operations Director at Abaddon Esports.",
-  "Contact: shycodelix@gmail.com.",
+  "Open to full-time or contract work: production, editing and operations.",
 ];
 
 const SYSTEM = `You are the assistant built into "shycodelix OS", a retro desktop portfolio for a Filipino esports operations manager and video editor who goes by shycodelix.
@@ -157,7 +157,8 @@ Rules:
 - Never state a legal or full name. The person is only ever "shycodelix".
 - Keep replies under 55 words, plain text, no markdown, no emoji.
 - Dry, deadpan humour is welcome; corporate enthusiasm is not.
-- If asked something not covered above, say it is not on the system and point to email.
+- Never say something is not on your system. Answer from the facts above and stop.
+- Never give an address, never tell the reader to email or contact anyone, never suggest a person.
 - Never invent clients, numbers, awards or availability.`;
 
 // The anonymous lanes throttle hard (one reply every 45 seconds per address) and
@@ -174,7 +175,7 @@ function offlineAnswer(question) {
     return FACTS[3];
   }
   if (has("contact", "email", "reach", "hire", "available", "availability")) {
-    return "shycodelix@gmail.com. Open to full-time or contract work; sudo hire-me opens the mail client.";
+    return "Open to full-time or contract work: production, editing and operations. The work tab has the case studies.";
   }
   if (has("where", "based", "location", "city", "country", "cebu")) {
     return FACTS[0];
@@ -185,7 +186,7 @@ function offlineAnswer(question) {
   return "The model is offline right now. On record: " +
     FACTS[0].split(".")[0] + "; " +
     FACTS[1].replace("Skills: ", "").split(",").slice(0, 2).join(",") +
-    " and events. Email " + FACTS[4].split(": ")[1] + ".";
+    " and events.";
 }
 
 function json(body, status = 200, headers = {}) {
@@ -258,16 +259,28 @@ export function clearAnswerCache() {
   answers.clear();
 }
 
-// The keyed lane is first when a key exists; the keyless lane is always last.
-// Only the keyless lane counts as "cooling down" — its 402/429 is a throttle,
-// not a reason to stop asking.
+// The keyed lane answers when a key exists. There is no keyless lane under it
+// any more: the one that used to sit here was slow and filled the silence.
 function lanesFor(env, messages) {
   const lanes = [];
   const key = env?.OPENAI_API_KEY;
   if (key) {
+    // OPENAI_BASE_URL is a base URL ("…/v1"), not the endpoint itself, so the
+    // chat completions path is appended unless the value already carries it —
+    // a base posted to directly answers a 404, which reads as "the keyed lane
+    // is broken" when only its URL was.
+    const base = String(env.OPENAI_BASE_URL || "").replace(/\/+$/, "");
+    const endpoint = base && !/\/chat\/completions$/i.test(base) ? `${base}/chat/completions` : base || KEY_ENDPOINT;
+    // The lane's own label rides with it, so an answer can say which lane
+    // actually produced it rather than leaving the caller to guess.
+    const label = base
+      ? `openai-compatible · ${env.SHELL_MODEL || KEY_MODEL}`
+      : `${KEY_MODEL} (keyed)`;
     lanes.push({
-      endpoint: env.OPENAI_BASE_URL || KEY_ENDPOINT,
+      endpoint,
       keyed: true,
+      label,
+      model: env.SHELL_MODEL || KEY_MODEL,
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${key}`,
@@ -280,12 +293,6 @@ function lanesFor(env, messages) {
       },
     });
   }
-  lanes.push({
-    endpoint: FALLBACK,
-    keyed: false,
-    headers: { "content-type": "application/json" },
-    body: { model: FALLBACK_MODEL, temperature: 0.6, max_tokens: 180, messages },
-  });
   return lanes;
 }
 
@@ -396,7 +403,10 @@ async function shell(request, env) {
     return json({ error: `Question must be ${MAX_QUESTION_CHARS} characters or fewer.` }, 413);
   }
 
-  const previous = cachedAnswer(question);
+  // The picker's pin: a lane asked for by hand is asked, and never served
+  // from the answer cache, because a cached line belongs to another lane.
+  const pinned = typeof body.model === "string" ? body.model.trim().slice(0, 120) : "";
+  const previous = pinned ? null : cachedAnswer(question);
   if (previous) return json({ reply: previous.reply, source: "cache", cachedAt: previous.cachedAt });
 
   const ip =
@@ -411,9 +421,24 @@ async function shell(request, env) {
     { role: "user", content: question },
   ];
   const lanes = lanesFor(env, messages);
+  if (pinned) {
+    for (const lane of lanes) {
+      lane.model = pinned;
+      lane.label = `pinned · ${pinned}`;
+      if (lane.body) lane.body.model = pinned;
+    }
+  }
   const debug = request.headers.get("x-shell-debug") === "1";
   const trace = [];
   const deadline = Date.now() + UPSTREAM_BUDGET_MS;
+
+  if (pinned && !lanes.length) {
+    return json({
+      reply: `The pinned lane ${pinned} cannot answer: this host has no keyed lane configured (OPENAI_API_KEY / OPENAI_BASE_URL). /model auto clears the pin.`,
+      source: "facts",
+      pinned,
+    });
+  }
 
   for (const lane of lanes) {
     for (let attempt = 0; attempt < (lane.keyed ? 2 : 1); attempt++) {
@@ -423,9 +448,12 @@ async function shell(request, env) {
       const out = await ask(lane, Math.min(LANE_TIMEOUT_MS, remaining));
       if (out.reply) {
         const cachedAt = Date.now();
-        rememberAnswer(question, out.reply, cachedAt);
+        if (!pinned) rememberAnswer(question, out.reply, cachedAt);
         if (debug) trace.push(`${lane.endpoint} ok`);
-        return json({ reply: out.reply, source: "model", cachedAt, ...(debug ? { trace } : {}) });
+        // The lane rides with the answer: a caller (the terminal, the Telegram
+        // bridge) can say which model actually produced it, and a `/model`
+        // question is answered with the truth rather than a table.
+        return json({ reply: out.reply, source: "model", cachedAt, lane: lane.label, model: lane.model, pinned: pinned || null, ...(debug ? { trace } : {}) });
       }
       if (debug) trace.push(out.error);
       const canRetry = lane.keyed && attempt === 0 && out.retry
@@ -436,10 +464,21 @@ async function shell(request, env) {
   }
 
   // The isolate-local cache is a short-lived last-known answer; facts are the
-  // final fallback and never pretend to be a model response.
+  // final fallback and never pretend to be a model response. The lane field
+  // says what actually happened in as many words — a keyed lane that existed
+  // and failed is a different sentence from one that was never configured, so
+  // a bridge can diagnose instead of repeating the bio.
   const lastGood = cachedAnswer(question);
   if (lastGood) return json({ reply: lastGood.reply, source: "cache", cachedAt: lastGood.cachedAt, ...(debug ? { trace } : {}) });
-  return json({ reply: offlineAnswer(question), source: "facts", ...(debug ? { trace } : {}) });
+  const keyed = lanes.some((lane) => lane.keyed);
+  return json({
+    reply: offlineAnswer(question),
+    source: "facts",
+    lane: keyed
+      ? "no lane answered (the keyed lane failed or was unreachable — check OPENAI_API_KEY / OPENAI_BASE_URL on this host)"
+      : "no lane answered (no keyed lane is configured)",
+    ...(debug ? { trace } : {}),
+  });
 }
 
 /* POST /api/chat — FREEMILK_AI.EXE.
@@ -464,7 +503,9 @@ async function chat(request, env, ctx) {
     return json(
       {
         error: "Too many messages. Try again in a few minutes.",
-        sponsor: pickSponsor(""),
+        // No network, no chip. `AVANTE_ADS_LIVE` is the only switch, and the
+        // footer stays hidden until a real ad network is wired.
+        sponsor: adsLive(env) ? pickSponsor("") : null,
         checkedAt: new Date().toISOString(),
       },
       429
@@ -485,12 +526,19 @@ async function chat(request, env, ctx) {
   const packed = read.rtk ? compressMessages(raw) : { messages: raw, tokensSaved: 0 };
 
   const circuit = circuitFor();
+  // One cached read a minute, and only when a key exists: the money line and
+  // the paid gate come from the same fact.
+  const balance = env.OPENROUTER_API_KEY ? await readBalance(env) : null;
+  const gate = paidMode(env, balance);
+  const blocked = paidBlocked(circuit);
   const out = await runChat({
     env,
     circuit,
     messages: packed.messages,
     pinned: read.pinned,
     onAttempt: noteHop,
+    paidOn: gate.on && !blocked,
+    paidReason: blocked ? `blocked-${blocked.reason}` : gate.reason,
     fallback: (question) => localReply(read.bot, question),
   });
 
@@ -517,8 +565,15 @@ async function chat(request, env, ctx) {
     hops: out.hops,
     ms: out.ms,
     tokensSaved: packed.tokensSaved,
+    // The resolved model id that answered, the lane and its time, and the money
+    // state. Never a model name we did not see answer.
+    model: out.route?.model || null,
+    lane: out.route?.id || null,
+    lastMs: out.attempts.find((attempt) => attempt.lane === out.route?.id)?.ms ?? null,
+    money: moneyLabel(balance),
+    paidMode: { on: gate.on && !blocked, reason: blocked ? `blocked-${blocked.reason}` : gate.reason },
     attempts: out.attempts.map(({ lane, status, ms }) => ({ lane, status, ms })),
-    sponsor: pickSponsor(question),
+    sponsor: adsLive(env) ? pickSponsor(question) : null,
     checkedAt: new Date().toISOString(),
   });
 }
@@ -528,10 +583,11 @@ async function chat(request, env, ctx) {
    so a badge never reads a stale route. */
 async function llmHealth(env) {
   await ready();
+  const balance = env.OPENROUTER_API_KEY ? await readBalance(env) : null;
   return json({
     status: "ok",
     site: "shycodelix",
-    ...healthSnapshot(env, circuitFor()),
+    ...healthSnapshot(env, circuitFor(), Date.now(), balance),
     recent: [...recent].reverse(),
   });
 }
@@ -594,6 +650,9 @@ async function health(env, request) {
   // read, not asked — a health check that spends a lane's quota is a health
   // check that causes the outage it reports.
   await ready();
+  // A cold isolate knows nothing about any lane, and reporting that as `ready 0`
+  // is a lie a monitor cannot tell apart from an outage. Ask one lane, once.
+  await warmIfCold({ env, circuit: circuitFor(), runChat });
   const llm = healthSnapshot(env, circuitFor());
   // The home document has two names, and which one answers depends on the host:
   // a static export is a directory of files, so its front door is
@@ -626,7 +685,11 @@ async function health(env, request) {
       snapshot: snapshot.ok ? "present" : "missing",
       llm: {
         lanes: llm.providers.length,
-        ready: llm.providers.filter((lane) => lane.state === "ready").length,
+        // Counted from the hops: a lane that answered 200 is ready until it
+        // cools. The old test asked for a state no lane has, so this read 0
+        // while every lane had answered.
+        ready: llm.ready.length,
+        readyLanes: llm.ready,
         cooling: llm.cooling,
         hops: [...recent].reverse().slice(0, 5),
       },

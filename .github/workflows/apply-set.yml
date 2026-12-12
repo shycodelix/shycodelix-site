@@ -1,0 +1,102 @@
+name: Apply a published patch set
+
+# The engine publishes a patch set under `patches/<name>/000N/` in
+# shycodelix/avante; this repo lands the one a dispatch names, after its own
+# checks pass. The set is fetched from the engine repo, so a second tree is
+# never written to, and nothing is committed unless the tree builds and its
+# tests pass.
+#
+# The build is part of the gate on purpose: Vercel runs `npm run build` on the
+# same tree, so a landing that passes tests but cannot build is a deploy that
+# breaks the site ten seconds later. `npm test` never replaced the build.
+#
+# A set may not touch `.github/workflows/`: GITHUB_TOKEN cannot push a workflow
+# file, and the run would fail at the push anyway. Workflow files land by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "Patch set in shycodelix/avante, e.g. graphics-native-scale/0001"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: buffy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # The build reads these; a missing key must not fail a landing that has
+      # nothing to do with the network, so they are placeholders for the gate.
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The set's own file list comes from the API, never from a guess at a
+      # name: a renamed patch is still fetched, and a missing set fails here.
+      - name: Fetch the patch set
+        env:
+          SET: ${{ inputs.set }}
+        run: |
+          set -eu
+          mkdir -p /tmp/set
+          curl -fsSL "https://api.github.com/repos/shycodelix/avante/contents/patches/${SET}?ref=master" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);for(const f of j){if(f.name.endsWith(".patch"))console.log(f.download_url)}})' \
+            > /tmp/set/urls.txt
+          test -s /tmp/set/urls.txt
+          n=0
+          while read -r url; do
+            n=$((n+1))
+            curl -fsSL "$url" -o "/tmp/set/$(printf '%03d' "$n").patch"
+          done < /tmp/set/urls.txt
+          ls -l /tmp/set
+
+      - name: Apply, verify, land
+        env:
+          SET: ${{ inputs.set }}
+        run: |
+          set -eu
+          git config user.name "buffy worker"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch --all --prune --tags
+          git pull --rebase --autostash origin "$GITHUB_REF_NAME"
+          echo "session on $GITHUB_REPOSITORY @ $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          applied=0
+          for f in $(ls /tmp/set/*.patch | sort); do
+            if grep -qE '^diff --git a/\.github/workflows/' "$f"; then
+              echo "::error::refuse $f: a patch set may not change a workflow file"
+              exit 1
+            fi
+            git apply --check "$f"
+            git apply "$f"
+            echo "applied $(basename "$f")"
+            applied=$((applied+1))
+          done
+          echo "applied=$applied set file(s)" >> "$GITHUB_STEP_SUMMARY"
+          npm ci
+          # out/ is committed, and the room's gate reads it: `npm test` asserts
+          # that every destination points at a page the export actually built.
+          # A route the set adds (app/about) has no page in a stale out/, so the
+          # export runs before the tests. A plain `next build` never writes out/,
+          # which is why the gate could not simply test first.
+          npm run build:export
+          npm test
+          npm run build
+          echo "build: green (the same command Vercel runs)" >> "$GITHUB_STEP_SUMMARY"
+          git add -A
+          git commit -m "chore(site): apply the engine patch set ${SET}"
+          git push
+          echo "landed: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

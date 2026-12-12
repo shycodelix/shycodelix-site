@@ -16,9 +16,12 @@ const RoomWalk = dynamic(() => import("../RoomWalk"), { ssr: false });
 
 const MODES = ["windowed", "borderless", "fullscreen"];
 
-export default function OpenWorldExe({ ctx }) {
+export default function OpenWorldExe({ ctx, win }) {
   const [mode, setMode] = useState(ctx?.settings?.worldMode || "windowed");
   const hostRef = useRef(null);
+  const close = useCallback(() => {
+    if (win?.id != null && ctx?.closeWindow) ctx.closeWindow(win.id);
+  }, [ctx, win]);
 
   const applyMode = useCallback(
     async (next) => {
@@ -85,7 +88,7 @@ export default function OpenWorldExe({ ctx }) {
         </span>
       </div>
       <div className="ow-exe-stage">
-        <RoomWalk />
+        <RoomWalk embedded onExit={close} />
       </div>
     </div>
   );

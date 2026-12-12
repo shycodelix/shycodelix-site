@@ -3930,7 +3930,12 @@ html.has-cursor .px-cursor { display: none !important; }
 .settings-label { display: grid; gap: 0.1rem; }
 .settings-label b { font-size: 0.92rem; }
 .settings-label span { font-size: 0.78rem; opacity: 0.72; }
-.settings-choices { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.settings-choices { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.settings-note { font-size: 0.78rem; opacity: 0.72; }
+.settings-list { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.settings-list li { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: baseline; font-size: 0.82rem; }
+.settings-list li b { font-weight: 600; }
+.settings-list li span { opacity: 0.72; font-size: 0.78rem; }
 .settings-choice {
   display: inline-flex;
   align-items: center;

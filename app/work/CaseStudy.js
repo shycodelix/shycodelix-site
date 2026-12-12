@@ -1,120 +1,127 @@
 import Link from "next/link";
+import CaseVideo from "../../components/CaseVideo";
 import { caseStudies, caseStudyOrder } from "./case-studies";
+import { rowOf } from "./rows";
 import "./case-study.css";
 
+/* ---------------------------------------------------------------------------
+   CaseStudy — the `/work/<slug>` layout, absorbed from the reference: the
+   project title in display type and repeated as a ghost behind it, the small
+   code chip `(PM01)`, a `Client` line, one paragraph in plain voice, the tag
+   chips, the media, a `next` link to the next project, and the `SHY* /26`
+   stamp. A study with no photograph draws a typographic plate rather than
+   borrowing another organisation's frame.
+   --------------------------------------------------------------------------- */
 export default function CaseStudy({ slug }) {
   const cs = caseStudies[slug];
   if (!cs) return null;
-  const leadWidth = cs.lead.width || 1600;
-  const leadHeight = cs.lead.height || Math.round(leadWidth / cs.lead.ar);
-  // The next story in reading order, wrapping: the foot of a case study is
-  // where a reader who finished one decides whether to read another.
+  const row = rowOf(slug);
+  const code = row?.code || slug.slice(0, 2).toUpperCase() + "01";
+  const client = row?.client || (cs.meta.find(([label]) => label === "Client") || [])[1] || "";
+  const leadWidth = cs.lead?.width || 1600;
+  const leadHeight = cs.lead?.height || Math.round(leadWidth / (cs.lead?.ar || 1.6));
+
+  // The next project in reading order, wrapping: the foot of a case is where a
+  // reader who finished one decides whether to read another.
   const at = caseStudyOrder.indexOf(slug);
   const nextSlug = at >= 0 ? caseStudyOrder[(at + 1) % caseStudyOrder.length] : null;
   const next = nextSlug ? caseStudies[nextSlug] : null;
-  // One Article per case study, from the record the page already carries: a
-  // share card describes the page, and this is the one description a crawler
-  // reads without rendering it.
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: cs.title,
     description: cs.standfirst,
     url: `https://shy-jble.freemilk.app/work/${cs.slug}`,
-    image: `https://shy-jble.freemilk.app${cs.lead.src}`,
     author: { "@type": "Person", name: "shycodelix", url: "https://shy-jble.freemilk.app/" },
     about: cs.tags || [],
     datePublished: (cs.meta.find(([label]) => label === "Year") || [])[1] || "2026",
-    // When the copy last changed, not when this page was built: the stamp is
-    // read from the content files by `next.config.mjs` at build time.
     dateModified: process.env.CONTENT_STAMP || new Date().toISOString(),
     publisher: { "@type": "Organization", name: "shycodelix", url: "https://shy-jble.freemilk.app/" },
-    sameAs: ["https://github.com/shycodelix/shycodelix-site"],
   };
-  // The trail the page draws, said to a crawler too: reader → work → story.
-  // A study opened from a shared link is two clicks from the reader, and this
-  // is the shape that says so rather than leaving a crawler with one page.
+
+  // The trail the page draws, said to a crawler too: home → work → story.
   const breadcrumb = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://shy-jble.freemilk.app/" },
       { "@type": "ListItem", position: 2, name: "Work", item: "https://shy-jble.freemilk.app/work" },
       { "@type": "ListItem", position: 3, name: cs.title, item: `https://shy-jble.freemilk.app/work/${cs.slug}` },
     ],
   };
 
   return (
-    <div id="content" data-skip-target tabIndex={-1} className="cs">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
-      <div className="cs-wrap">
-        <nav className="cs-top" aria-label="Breadcrumb">
-          <div className="cs-trail">
-            <Link className="cs-back" href="/">
-              <span aria-hidden="true">←</span> Reader mode
-            </Link>
-            {/* The index was the one surface a story could not reach: opened
-                from a shared link, it had no way back to the other six. */}
-            <Link className="cs-back" href="/work">Work</Link>
-          </div>
-          <span className="cs-mono">Case study · {cs.slug.toUpperCase()}</span>
-        </nav>
+    <div id="content" data-skip-target tabIndex={-1} className="ab-wrap st">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumb]) }} />
+      <div className="ab-in">
+        <p className="st-code">
+          <span className="st-code-chip" aria-hidden="true">({code})</span>
+          <span className="st-client">Client / {client}</span>
+        </p>
 
-        <header className="cs-head">
-          <h1 className="cs-title">{cs.title}</h1>
-          <p className="cs-stand">{cs.standfirst}</p>
-          {cs.tags?.length > 0 && (
-            <ul className="cs-tag-list" aria-label="Project disciplines">
-              {cs.tags.map((tag) => <li key={tag}>{tag}</li>)}
-            </ul>
-          )}
-          <dl className="cs-meta">
-            {cs.meta.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
+        <header className="st-head">
+          <span className="st-ghost" aria-hidden="true">{cs.title}</span>
+          <h1 className="st-title" style={{ viewTransitionName: `case-${cs.slug}` }}>{cs.title}</h1>
+          <p className="st-lead">{cs.standfirst}</p>
+          <ul className="st-tags" aria-label="Disciplines">
+            {(cs.tags || cs.disciplines || []).map((tag) => <li key={tag}>{tag}</li>)}
+          </ul>
+          <p className="st-pill-row">
+            <a className="st-pill" href="#st-body">
+              <span className="st-pill-in">
+                <span className="st-pill-main">read case study</span>
+                <span className="st-pill-alt" aria-hidden="true">yes, there&rsquo;s more</span>
+              </span>
+            </a>
+          </p>
         </header>
 
-        <figure className={`cs-lead${cs.lead.ar < 1 ? " cs-lead-portrait" : ""}`} style={{ "--ar": cs.lead.ar }}>
-          <img
-            src={cs.lead.src}
-            srcSet={cs.lead.srcSet}
-            sizes="(max-width: 48rem) 100vw, 88vw"
+        {cs.lead?.video ? (
+          <CaseVideo
+            src={cs.lead.video}
+            poster={cs.lead.src}
+            posterWidth={leadWidth}
+            posterHeight={leadHeight}
             alt={cs.lead.alt}
-            width={leadWidth}
-            height={leadHeight}
-            decoding="async"
           />
-        </figure>
+        ) : cs.lead ? (
+          <figure className={`st-media${cs.lead.ar < 1 ? " st-media-portrait" : ""}`} style={{ "--ar": cs.lead.ar }}>
+            <img
+              src={cs.lead.src}
+              srcSet={cs.lead.srcSet}
+              sizes="(max-width: 48rem) 100vw, 88vw"
+              alt={cs.lead.alt}
+              width={leadWidth}
+              height={leadHeight}
+              style={cs.lead.objectPosition ? { objectPosition: cs.lead.objectPosition } : undefined}
+              decoding="async"
+            />
+          </figure>
+        ) : (
+          <figure className="st-plate" aria-label={`${cs.title} — no archive frame on record`}>
+            <span className="st-plate-code" aria-hidden="true">{code}</span>
+            <figcaption>No archive frame for this project is on record. The page does not borrow one.</figcaption>
+          </figure>
+        )}
 
-        <div className="cs-body">
-          {cs.sections.map((s) => (
-            <section key={s.n} className="cs-sec">
-              <p className="cs-num cs-mono">{s.n}</p>
-              <div className="cs-sec-in">
-                <h2>{s.h}</h2>
-                {s.p.map((p, i) => (
-                  <p key={i}>{p}</p>
-                ))}
+        <div className="st-body" id="st-body">
+          {cs.sections.map((section) => (
+            <section key={section.n} className="st-sec">
+              <p className="st-num" aria-hidden="true">({section.n})</p>
+              <div className="st-sec-in">
+                <h2>{section.h}</h2>
+                {section.p.map((p, i) => <p key={i}>{p}</p>)}
               </div>
             </section>
           ))}
         </div>
 
         {cs.gallery?.length > 0 && (
-          <section className="cs-gallery" aria-labelledby="cs-gallery-title">
-            <div className="cs-gallery-head">
-              <div>
-                <p className="cs-mono">Selected frames</p>
-                <h2 id="cs-gallery-title">Inside the project archive.</h2>
-              </div>
-              <p className="cs-gallery-note">Selected visuals from the project archive. Brand marks identify the work and do not imply endorsement.</p>
-            </div>
-            <div className="cs-photo-grid">
+          <section className="st-gallery" aria-labelledby="st-gallery-title">
+            <h2 id="st-gallery-title" className="ed-head">frames<span className="ed-star" aria-hidden="true">*</span></h2>
+            <p className="ed-note">* From the project archive. Brand marks identify the work and do not imply endorsement.</p>
+            <div className="st-grid">
               {cs.gallery.map((photo) => (
                 <figure key={photo.src}>
                   <img
@@ -135,24 +142,9 @@ export default function CaseStudy({ slug }) {
           </section>
         )}
 
-        {cs.assets?.length > 0 && (
-          <section className="cs-assets" aria-label="Source material">
-            <p className="cs-mono">Source material</p>
-            <ul>
-              {cs.assets.map((asset) => (
-                <li key={asset.href}>
-                  <a href={asset.href} target="_blank" rel="noreferrer">{asset.label} <span aria-hidden="true">↗</span></a>
-                  {asset.note && <p>{asset.note}</p>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
         {next && next.slug !== slug && (
-          <Link className="cs-next" href={`/work/${next.slug}`}>
-            <span className="cs-mono">Next story</span>
-            <b>{next.title}</b>
+          <Link className="st-next" href={`/work/${next.slug}/`}>
+            <span className="st-next-key">next / <b>{next.title}</b></span>
             <em>{next.kicker}</em>
           </Link>
         )}

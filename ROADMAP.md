@@ -6,29 +6,28 @@ that proves it. Nothing here adds a runtime npm dependency.
 
 ## Still open
 
-- **Two of the four browser jobs are green; Workbench and Contrast are down to
-  diagnosed causes with fixes committed, awaiting a re-run.** Observed:
-  Motion contract PASS on `6ae7073` and `7fe33d5`; Accessibility PASS on
-  `7fe33d5` (the move stick's name now opens with its visible "MOVE" glyph);
-  Build the export PASS on `7fe33d5`. Workbench then got past Spotlight (the
-  flow opens it via the menu-bar button; `SHORTCUTS.spotlight` accepts the
-  delivered Ctrl chord) and failed at the room walk — "no [BOOT SHYCODELIX OS]
-  prompt" — because the spawn faces the skyline and a heading spiral does not
-  reliably cross the monitor's reach on a cold runner; the flow now enters
-  with the room's own `?facing=desk` flag. Contrast on `7fe33d5` was 14
-  failures in 743 elements: proof tile notes at 2.43:1 on the dark tile
-  (now scoped soft ink), status/proof greys at 3.00:1 on light (peer's
-  `84ff8e4` reader-token pass), hero hovers caught at 0.12 opacity (the probe
-  now settles and skips mid-transition, same commit). Browser jobs skip merge
-  commits, so the verdict lands on the first plain commit after them.
-- **The re-shelled desk's top bar paints its labels — verified.** Read in a
-  browser at 393×852 on the current preview: `.mb` ink resolves `#f7f5ef` on
-  `color-mix(in oklab, #111110 78%, transparent)` glass (≈17:1; ≈9:1 over the
-  mint bloom), clock and five triggers legible in two captures, no console
-  errors. The earlier near-black band was the desk's first frame (entrance
-  animation at opacity 0), not a token failure: `.desk` carries
-  `data-theme="paper"` with no `data-tone`, so the light-ink-on-dark-glass
-  pairing holds.
+- **Workbench and Contrast: fixes committed, first re-run pending.** Contrast's
+  byline ink and plate are fixed, the launch-go hint sits at full ink, and the
+  sweep now judges the hero's resting entry instead of its scrubbed exit (the
+  same deliberate-state precedent as the `.words` exclusion) and keeps the
+  most-revealed sighting per text — the runs on `6751e82` proved the two real
+  pairs and left only timeline positions, which `33e21f5` stops judging. The
+  Accessibility job was first infra (the newest runner image ships without the
+  font packages `install-deps` asks for; the browser is mandatory, the extras
+  advisory) and is now a real page check: its one violation, the terminal's
+  lane and profile pills naming themselves differently to axe than to a
+  reader, is fixed in `33e21f5`. A run of `4882822` or later is the verdict;
+  Workbench failed once after a travel click and its failure now prints the
+  room's own state (`aria-pressed` of the Phone rail button, the overlay
+  count, paused/driving, focus, the HUD's rows).
+- **The touch HUD has no way to open the phone.** `touchUi` matches on
+  `(pointer: coarse), (max-width: 64rem)`, and that surface's HUD is MobileHud's
+  stick and its four-button cluster — crouch, camera, crew, pause — with no
+  phone, map or travel control, while the quick wheel's PHONE row only prints a
+  crew line. On a phone or a narrow laptop the GPS overlay (`M`) and the pause
+  menu's travel list are the only ways out of the room, and one of them needs a
+  keyboard. `components/openworld/MobileHud.js` owns the cluster; the pause
+  menu's travel panel is the pattern to copy.
 
 1. **Consumer pins off `fb41fc8`.** The site's own lock has already moved: the
    peer pass rebuilt the fork in-tree (`device.rs`, `sens.rs`) and re-stamped
@@ -59,14 +58,21 @@ that proves it. Nothing here adds a runtime npm dependency.
    but the reader's photography, the OG cards and the favicons are what they
    were. That is an artwork pass with a licence and provenance record per file,
    not a build fix, and it was not started here.
-5. **Vercel's deploys were rate-limited, then failed three commits running.**
-   The identical tree builds clean in CI every time, so this reads as the
-   Vercel-side build, not the repository: `npx vercel inspect <deployment>
-   --logs` from a machine signed in to the Vercel CLI is the step that names
-   it. The canonical host (`shy-jble.freemilk.app`) is unaffected.
+5. **Vercel's deploy failures were the server build's import depth.** The
+   webhook route lives four directories deep and its two relative imports were
+   written three deep; the fixed imports turned the deploy green and it has
+   stayed green through every push since.
 
 ## Done in the passes this file records
 
+- **The re-shelled desk's top bar paints its labels — verified.** Read in a
+  browser at 393×852 on the current preview: `.mb` ink resolves `#f7f5ef` on
+  `color-mix(in oklab, #111110 78%, transparent)` glass (≈17:1; ≈9:1 over the
+  mint bloom), clock and five triggers legible in two captures, no console
+  errors. The earlier near-black band was the desk's first frame (entrance
+  animation at opacity 0), not a token failure: `.desk` carries
+  `data-theme="paper"` with no `data-tone`, so the light-ink-on-dark-glass
+  pairing holds.
 - **The street's traffic is the kit's car, instanced per part.** `trafficField`
   in `components/openworld/district3d.js` clones the manifest's fitted CC0 city
   car, measures each part's transform inside it, and draws the whole street as
@@ -750,3 +756,56 @@ that proves it. Nothing here adds a runtime npm dependency.
   `v2-reader.css` painted the pill ink — mint on the light pill measured
   1.24:1 at 320px dark. The mint now only colours the border; the text follows
   the inversion (paper on ink) it was always meant to.
+
+- **The door back exists again, and the link hover inverts properly.** The
+  re-shelled desk kept `.room-back` styles but dropped the element, so the
+  room → desk flow had no way back; `DesktopShell` renders it again under
+  `?from=room`. And `.rd-link:hover` in `shy.css` painted the text mint while
+  `v2-reader.css` painted the pill ink — mint on the light pill measured
+  1.24:1 at 320px dark. The mint now only colours the border; the text follows
+  the inversion (paper on ink) it was always meant to.
+
+- **The bot's answers come from the site's own lanes, and the host's env
+  reaches them.** The worker adapter handed `/api/chat` and `/api/shell` an
+  environment with no variables on a Node host, so no key ever reached a lane
+  and the bot answered from the on-record facts no matter what was
+  configured; `resolveEnv` now falls back to `process.env` there, and the
+  chat pool's OpenAI lane honours `OPENAI_BASE_URL`. The webhook asks the
+  multi-lane router first and renders the lane that answered; a persona
+  fallback or zero hops is never presented as a model answer. Pasted text
+  that Telegram split across updates coalesces inside the engine's 750 ms
+  window before it is answered. What is still true: the desk's TELEGRAM rail
+  row stays declared until the bridge's sessions persist server-side — the
+  per-instance in-memory state a read endpoint would expose does not survive
+  a cold start, and an endpoint that lies about sessions is worse than a row
+  that says it is the desk's own.
+
+- **The terminal contract is one surface.** `components/Terminal.js` rides the
+  legacy pixel-OS shell (`Desktop.js`), which nothing imports since the desk
+  re-shell; the live terminal is `components/desktop/Apps.js`, which already
+  carries the picker, the profile pill, the structured-answer rendering and
+  the axe-clean pill names. Parity with a dead shell is not a job; if the
+  pixel OS ever returns, it returns through the desk's terminal.
+- **The bot answers `/ava`, `/sync` and `/skills`, and the lane table's gate
+  was already honest.** Every model id the master-control brief names was
+  checked against OpenRouter's live catalogue (474 lanes), and the ones that
+  survived contact with production are the ones already in the pool: four of
+  the brief's `:free` slugs answer 404 on the live site, two nemotron lanes
+  answer 429 with the daily cap spent, and `~moonshotai/kimi-pro-latest`
+  answered nothing in 6001 ms — a dead id is deleted from the source, not
+  cooled, and `scripts/check-lanes.mjs --strict` is the gate that keeps the
+  list honest. The balance gate itself (`AVANTE_PAID_LANES_ENABLED` +
+  `limit_remaining` above `AVANTE_MIN_CREDIT_RESERVE_USD`, 60 s read, null =
+  unknown = no spend) lives in `lib/llm/balance.js` and was landed by the
+  worker pass (R-002); `/api/llm/health` reports `money` and `paidMode`
+  without spending a check. What this pass adds is the read-only command
+  surface: `/sync` answers the sync matrix (every wired repo, the
+  upstream-first push order, never a force) and `/skills` answers the skill
+  router by intent, both from the vendored `packages/avante-engine/src/
+  agent.js` mirror; `/ava` resolves to `/buffy` through the one alias table.
+  The vendored copy, both pinned suites and the webhook moved together.
+  Follow-up, not done here: the site's vendored mirror predates upstream's
+  registry-based router (`skills.js` + `registry/skills.json`) — its static
+  `SKILL_ROUTES` answers today's `/skills`, and a re-vendor lands the real
+  one; the same re-vendor aligns the alias direction (the site names `/buffy`
+  primary with `/ava` its alias, upstream names Ava primary).

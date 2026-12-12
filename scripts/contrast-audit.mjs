@@ -24,7 +24,7 @@ const arg = (name, dflt) => {
   const hit = argv.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.split("=").slice(1).join("=") : dflt;
 };
-const URL = argv.find((a) => a.startsWith("http")) || "http://127.0.0.1:3001/";
+const URL = argv.find((a) => a.startsWith("http")) || "http://127.0.0.1:3001/reader-mode/";
 const WIDTH = Number(arg("width", 1440));
 const HEIGHT = WIDTH < 600 ? 844 : 900;
 const REDUCED = argv.includes("--reduced");
@@ -36,6 +36,10 @@ const MORE = argv.includes("--contrast-more");
 // held to AA in the three CRT settings, reached the way a link reaches the
 // folder.
 const DESK = argv.includes("--desk");
+// One window of the desk, rather than the whole shell: the terminal's pill bar
+// and picker are text on the same glass as the desk's own, and a sweep of the
+// shell alone measures none of it.
+const DESK_APP = arg("desk-app", "");
 // The rail's cluster is the tightest text in the reader (a 0.6rem key chip, a
 // clock, a door), and at 320px it is the only navigation left. Narrowing the
 // sweep to it proves the small type holds AA at the width where it is smallest.
@@ -58,9 +62,9 @@ const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[d
 // The desk walk opens the re-shelled desk plain: the desk's own text is on one
 // glass surface, so one pass is the whole of it. The room walk opens the
 // first-person surface the way `?mode=room` does.
-const START = ROOM
-  ? `${URL.replace(/\/$/, "")}/os/?mode=room`
-  : DESK ? `${URL.replace(/\/$/, "")}/os/desktop/` : URL;
+// The room walk opens the one door: the desk, then AVANTE_OPEN_WORLD.EXE.
+const START = DESK ? `${URL.replace(/\/$/, "")}/os/desktop/${DESK_APP ? `?app=${DESK_APP}` : ""}` : URL;
+const OPEN_WORLD = ROOM;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
 // installed — the hard-coded path only ever worked on one Windows machine.
@@ -86,7 +90,12 @@ page.on("console", (m) => {
 
 // RASTER is the panel whose chrome the sweep is for, so the desk walk opens
 // the folder on it and everything .wb-* is mounted.
-await page.goto(START, { waitUntil: "load", timeout: 45000 });
+if (OPEN_WORLD) {
+  const { openWorld } = await import("./lib/open-world.mjs");
+  await openWorld(page, { origin: URL.replace(/\/$/, ""), timeout: 45000 });
+} else {
+  await page.goto(START, { waitUntil: "load", timeout: 45000 });
+}
 await page.waitForTimeout(1600);
 
 if (ZOOM !== 100) {
@@ -147,9 +156,9 @@ await scrollToAudit(0);
 await page.waitForTimeout(1200);
 
 /** Collect every text element with its composited colour, background, opacity and size. */
-const collect = (selector, walkAll = false) =>
+const collect = (selector) =>
   page.evaluate(
-    (sel, walkAll) => {
+    (sel) => {
     const root = document.querySelector(sel);
     if (!root) return { error: `no ${sel}` };
     // The parser is installed by `addInitScript` (scripts/lib/page-colour.mjs)
@@ -182,6 +191,25 @@ const collect = (selector, walkAll = false) =>
       }
       return parts.join(" < ");
     };
+
+    // Every element an animation is still painting an opacity on, itself or
+    // through a parent: the hero's reveal fades the whole copy in, and a line
+    // inside it reads 0.92 a frame and 1.0 the next. What an animation is moving
+    // is a position on a timeline, not a design value, so it is counted rather
+    // than judged — and judged text is already composited with its opacity, so a
+    // line softly coloured on purpose keeps its own ratio.
+    const fading = new Set();
+    for (const animation of document.getAnimations()) {
+      if (animation.playState !== "running") continue;
+      const target = animation.effect?.target;
+      if (!(target instanceof Element)) continue;
+      try {
+        const frames = animation.effect.getKeyframes?.() || [];
+        if (frames.some((frame) => frame.opacity !== undefined)) fading.add(target);
+      } catch {
+        fading.add(target);
+      }
+    }
 
     for (const el of root.querySelectorAll("*")) {
       const own = Array.from(el.childNodes)
@@ -218,6 +246,16 @@ const collect = (selector, walkAll = false) =>
       let eff = 1;
       for (let n = el; n; n = n.parentElement) eff *= +getComputedStyle(n).opacity;
       if (eff < 0.05) continue;
+      // The hero sequence's exit is a scrubbed fade the reader is leaving
+      // through: the bar drops to its timeline's end value (0.2) and the copy
+      // to its own (0.12) while the sticky screen still shows them — the same
+      // deliberate animated state as ScrollWords' un-revealed words. A
+      // position on the exit is counted, not judged; the resting entry
+      // (opacity 1) is still judged wherever the sweep sees it.
+      if (eff < 0.95 && el.closest(".rd-hero-sequence")) {
+        animated++;
+        continue;
+      }
 
       // Text painted by something else (a masked word, a ghosted line lower
       // down) reports a transparent or infinitely repeated colour: the ratio
@@ -247,12 +285,26 @@ const collect = (selector, walkAll = false) =>
       let op = 1;
       for (let n = el; n; n = n.parentElement) op *= +getComputedStyle(n).opacity;
 
-      // Below this the element is mid-transition — a scroll-linked fade, a
-      // statement running its line in — and it is not resting text. Judging it
-      // measures an animation, not the design; the count is printed instead.
-      if (op < 0.9) {
-        animated++;
-        continue;
+      // Below 1 the element is either mid-animation or soft on purpose: a
+      // scroll-linked fade, a statement running its line in. Judging a position
+      // on a timeline measures an animation, not the design — the hero byline
+      // reads 2.4:1 at 0.92 and 5.4:1 a frame later, so a sweep that judged the
+      // intermediate frames passed or failed on where the scroll happened to
+      // sit. An animation that is still running is counted and skipped; a
+      // stillness the design asked for has no running animation and is judged,
+      // with its opacity composited.
+      if (op < 0.999) {
+        let moving = false;
+        for (let n = el; n; n = n.parentElement) {
+          if (fading.has(n)) {
+            moving = true;
+            break;
+          }
+        }
+        if (moving) {
+          animated++;
+          continue;
+        }
       }
 
       rows.push({
@@ -382,7 +434,14 @@ for (const theme of SURFACES) {
     animated += pass.animated || 0;
     for (const row of pass.rows) {
       const key = `${row.sel}|${row.text}`;
-      if (!merged.has(key)) merged.set(key, row);
+      // The same text is sighted at several scroll positions, and a scrubbed
+      // reveal (the hero's exit, the statement's lines) is a position on a
+      // timeline, not the design: its resting state is the most-revealed one.
+      // Keep that sighting rather than the first, which is where the sweep
+      // happened to catch it — the bar reads 1.8:1 mid-exit and 15:1 at rest,
+      // and judging the exit judged the animation, not the page.
+      const seen = merged.get(key);
+      if (!seen || row.opacity > seen.opacity) merged.set(key, row);
     }
   }
   await scrollToAudit(0);

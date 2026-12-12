@@ -20,53 +20,6 @@ import { ROOM, PROPS, INTERACTIVES, DESTINATIONS, colliders, bodies, door, drawe
 import { destinationForKey } from "./destinations.js";
 import { surfaceMaterial, disposeSurfaces } from "./textures.js";
 
-/* ---------- the window's view ----------
-   The room and the street are the same world, so the window looks onto the
-   district rather than a picture of a sky: a lit backdrop, layered, with the
-   city's own sodium and neon in it. It is a texture, not geometry — the view is
-   four metres away and never gets closer. */
-function cityBackdrop(THREE) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 640;
-  const ctx = canvas.getContext("2d");
-  const sky = ctx.createLinearGradient(0, 0, 0, 640);
-  sky.addColorStop(0, "#0b1730");
-  sky.addColorStop(0.55, "#24405f");
-  sky.addColorStop(1, "#b98a63");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, 1024, 640);
-
-  // Three ranks of buildings, the far ones hazier, so the view has depth.
-  const ranks = [
-    { y: 300, h: 210, colour: "#16233a", alpha: 0.55, step: 46, seed: 3 },
-    { y: 350, h: 250, colour: "#101a2c", alpha: 0.8, step: 66, seed: 11 },
-    { y: 410, h: 300, colour: "#080c16", alpha: 1, step: 92, seed: 23 },
-  ];
-  let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (const rank of ranks) {
-    ctx.globalAlpha = rank.alpha;
-    ctx.fillStyle = rank.colour;
-    for (let x = -20; x < 1044; x += rank.step) {
-      const height = rank.h * (0.55 + rand() * 0.7);
-      ctx.fillRect(x, rank.y + (300 - height) * 0.4, rank.step - 6, height);
-    }
-    // Windows, one dot per floor: the street is awake.
-    ctx.globalAlpha = rank.alpha * 0.9;
-    for (let i = 0; i < 260; i += 1) {
-      const x = rand() * 1024;
-      const y = rank.y + rand() * 120;
-      ctx.fillStyle = rand() > 0.75 ? "#ffcf8a" : rand() > 0.5 ? "#8fd9ff" : "#ffe9be";
-      ctx.fillRect(x, y, 3, 4);
-    }
-  }
-  ctx.globalAlpha = 1;
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 /**
  * Build the room into `container` and return a handle. The caller owns the
  * lifecycle: `dispose()` tears down every GPU object this makes.
@@ -75,9 +28,11 @@ export function mountCreatorRoom(container, options = {}) {
   globalThis.__THREE_ROOM__ = THREE;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  // Native pixels: the brief forbids a DPR clamp, so the only cap is the
-  // device's own report. A phone that says 3 gets 3.
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, options.maxPixelRatio ?? 2));
+  // Native pixels: the brief forbids a DPR clamp, so the ratio is the device's
+  // own report and nothing else. A phone that says 3 gets 3 — the old `?? 2`
+  // ceiling said the opposite of this comment, and check:fidelity reads the
+  // code, not the comment.
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.85;
@@ -533,7 +488,7 @@ export function mountCreatorRoom(container, options = {}) {
   phoneGlow.position.set(-0.78, ROOM.desk.height + 0.015, 1.36);
   shell.add(phoneGlow);
 
-  const poster = plane(0.5, 0.66, new THREE.MeshStandardMaterial({ map: posterTexture(THREE), roughness: 0.85, metalness: 0 }));
+  const poster = plane(0.5, 0.66, new THREE.MeshStandardMaterial({ map: posterTexture(), roughness: 0.85, metalness: 0 }));
   // East of the window, not in front of it: a poster on a pane of glass is a
   // poster nobody hung.
   poster.position.set(1.5, 1.58, halfZ - 0.045);
@@ -583,7 +538,7 @@ export function mountCreatorRoom(container, options = {}) {
           for (const material of materials) {
             if (!material) continue;
             material.envMapIntensity = 0.9;
-            for (const key of ["map", "emissiveMap"]) if (material[key]) material[key].colorSpace = THREE.SRGBColorSpace;
+            for (const slot of ["map", "emissiveMap"]) if (material[slot]) material[slot].colorSpace = THREE.SRGBColorSpace;
             if (prop.screen && material.emissive !== undefined) {
               material.emissive = new THREE.Color(0x3d7fa8);
               material.emissiveIntensity = 1.1;
@@ -733,7 +688,7 @@ export function mountCreatorRoom(container, options = {}) {
   const onResize = () => {
     const width = container.clientWidth;
     const height = container.clientHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, options.maxPixelRatio ?? 2));
+    renderer.setPixelRatio(window.devicePixelRatio || 1);
     renderer.setSize(width, height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -768,7 +723,7 @@ export function mountCreatorRoom(container, options = {}) {
       // default, and it does not touch the textures.
       state.lowFi = value;
       renderer.shadowMap.enabled = !value;
-      renderer.setPixelRatio(value ? 1 : Math.min(window.devicePixelRatio || 1, options.maxPixelRatio ?? 2));
+      renderer.setPixelRatio(value ? 1 : (window.devicePixelRatio || 1));
       renderer.setSize(container.clientWidth, container.clientHeight);
     },
     openDrawer() {
@@ -796,7 +751,7 @@ export function mountCreatorRoom(container, options = {}) {
 }
 
 /** The poster on the wall: this site's own art, drawn at native size. */
-function posterTexture(THREE) {
+function posterTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 640;
   canvas.height = 850;

@@ -31,6 +31,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Two commits of history so check:motion's `--changed` has a parent to
+          # diff against; a one-commit checkout makes the gate walk the whole
+          # tree and fail on history it never wrote.
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -81,6 +86,10 @@ jobs:
       # stay in their own browser jobs, because their wrappers skip (exit 2)
       # where no Chromium can launch.
       - run: npm run check:design
+      # The motion gate is incremental by design: --changed holds only what this
+      # commit touched, so adopting it does not turn the tree's history red. It
+      # needs the checkout above to carry a parent for the diff.
+      - run: npm run check:motion
       - run: npm run check:components
       - run: npm run check:desktop
       - run: npm run check:motion
@@ -135,7 +144,15 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+      - name: Browser and its system libraries
+        run: |
+          npx playwright install chromium
+          # The system extras are advisory: the newest runner images ship without
+          # the font packages install-deps asks for (fonts-unifont and friends are
+          # gone from their apt sources), and the audits read Latin text — the
+          # browser itself launches on the image's own libraries. A failure is a
+          # warning, not a red job.
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
       - name: Serve the export
         run: |
           node scripts/serve-static.mjs out &
@@ -152,6 +169,9 @@ jobs:
       # The desk's own text on the glass shell: the same collector, one surface
       # — the re-shelled desk has no scanline settings to walk.
       - run: node scripts/contrast-audit.mjs --desk
+      # And the agent terminal inside that shell: its pill bar, the picker it
+      # opens and the trace line are text the shell's own sweep never reaches.
+      - run: node scripts/contrast-audit.mjs --desk --desk-app=terminal
       # 320px is where the rail drops the place name and keeps the clock, so it
       # is the tightest the cluster ever gets.
       - run: node scripts/contrast-audit.mjs --width=320
@@ -212,7 +232,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+      - name: Browser and its system libraries
+        run: |
+          npx playwright install chromium
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
       - name: Serve the export
         run: |
           node scripts/serve-static.mjs out &
@@ -256,7 +279,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+      - name: Browser and its system libraries
+        run: |
+          npx playwright install chromium
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
       # axe-core is a check, not something the site ships, so it is installed
       # here rather than added to package.json: a dependency that only CI needs
       # is one more line to keep in step in the lockfile by hand.
@@ -339,7 +365,10 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Browsers and their system libraries
+        run: |
+          npx playwright install chromium firefox webkit
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
       - name: Serve the export
         run: |
           node scripts/serve-static.mjs out &

@@ -404,7 +404,7 @@ export default function Tetris({ sound, beep, say, celebrate }) {
 
     const onKey = (event) => {
       if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select")) return;
-      if (!isTopWindow(canvas)) return;
+      if (!isTopWindow(canvasRef.current)) return;
       const key = event.key;
       if (key === "ArrowLeft" || key.toLowerCase() === "a") { event.preventDefault(); move(-1); return; }
       if (key === "ArrowRight" || key.toLowerCase() === "d") { event.preventDefault(); move(1); return; }

@@ -455,6 +455,8 @@ export default function DesktopShell() {
     notify,
     resetFiles,
     area,
+    // An app can close its own window: AVANTE_OPEN_WORLD.EXE does, on Esc.
+    closeWindow: (id) => dispatch({ type: "close", id }),
   };
 
   const unread = notifications.length;
@@ -482,8 +484,17 @@ export default function DesktopShell() {
       <div className="desk-scrim" aria-hidden="true" />
 
       {fromRoom && (
-        <a className="room-back" href="/os">← Back to the room</a>
+        <a className="room-back" href="/os/desktop/">← Back to the desk</a>
       )}
+
+      {/* The desktop's own icon, beside the wallpaper. The world is reachable
+          from here, from the Dock and from Launchpad, and from nowhere else. */}
+      <div className="desk-icons">
+        <button type="button" className="desk-icon" onClick={() => openApp("openworld")}>
+          <ShyIcon name="play" size="1.7em" />
+          <span>AVANTE_OPEN_WORLD.EXE</span>
+        </button>
+      </div>
 
       {/* menu bar */}
       {/* No `role="menubar"`: a menubar requires `menu`/`menuitem` children and

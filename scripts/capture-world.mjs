@@ -1,0 +1,209 @@
+/* One picture of the world, taken where WebGL can actually draw.
+
+   The sandbox a pass runs in has no GPU and its Chromium refuses to make a
+   WebGL context that survives a screenshot, so every visual claim has been
+   "Andy's capture, not this pass's". This script runs on a GitHub runner
+   instead, where Chromium can fall back to SwiftShader — a software
+   rasteriser — and the picture is real.
+
+     xvfb-run -a node scripts/capture-world.mjs
+
+   Inputs, all from the environment so a workflow input can drive them:
+
+     CAPTURE_W / CAPTURE_H   viewport in CSS pixels        (default 1440 x 900)
+     CAPTURE_DPR             device pixel ratio            (default 2)
+     CAPTURE_NAME            file name without extension   (default world-1440)
+     CAPTURE_ROUTE           route to open                 (default /os/desktop/)
+     CAPTURE_APP             press the desktop icon first  (default 1)
+     CAPTURE_SETTLE          ms to wait before the shutter (default 12000)
+     CAPTURE_SCROLL          page mode only: scroll to a selector mid-wait (default "")
+     CAPTURE_REDUCED         page mode only: 1 emulates reduced motion (default 0)
+
+   Page mode is the editorial twin of the world shot: `CAPTURE_APP=0` on a route
+   that is not the desk. It scrolls to the named selector while the settle
+   runs, so a scroll reveal has fired by the shutter, and records the reveal
+   counts in the log line — the picture alone cannot say whether the observer
+   fired, or whether the sheet settled it under reduced motion.
+
+   It serves `out/` itself, so no dev server is started and the tree under test
+   is the export that ships.
+*/
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { mkdir, readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+
+const W = Number(process.env.CAPTURE_W || 1440);
+const H = Number(process.env.CAPTURE_H || 900);
+const DPR = Number(process.env.CAPTURE_DPR || 2);
+const NAME = process.env.CAPTURE_NAME || `world-${W}`;
+const ROUTE = process.env.CAPTURE_ROUTE || "/os/desktop/";
+const OPEN_APP = process.env.CAPTURE_APP !== "0";
+// A tip cannot be hovered by a script that never moves a pointer, but it can be
+// focused: the HUD opens a tip on focus, so naming one here puts it in the frame.
+const TIP = process.env.CAPTURE_TIP || "";
+const SETTLE = Number(process.env.CAPTURE_SETTLE || 12000);
+const SCROLL_TO = process.env.CAPTURE_SCROLL || "";
+const REDUCED = process.env.CAPTURE_REDUCED === "1";
+const OUT = "out";
+const DIR = "captures";
+const PORT = Number(process.env.CAPTURE_PORT || 3400);
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
+  ".mjs": "text/javascript", ".json": "application/json", ".png": "image/png",
+  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+  ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf",
+  ".wasm": "application/wasm", ".glb": "model/gltf-binary", ".hdr": "image/vnd.radiance",
+  ".mp4": "video/mp4", ".txt": "text/plain", ".xml": "application/xml", ".pdf": "application/pdf",
+};
+
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(String(req.url || "/").split("?")[0]));
+  for (const candidate of [join(OUT, path), join(OUT, path, "index.html")]) {
+    try {
+      const body = await readFile(candidate);
+      res.writeHead(200, { "content-type": TYPES[extname(candidate)] || "application/octet-stream" });
+      res.end(body);
+      return;
+    } catch {}
+  }
+  res.writeHead(404, { "content-type": "text/plain" });
+  res.end("not in the export");
+});
+await new Promise((resolve) => server.listen(PORT, "127.0.0.1", resolve));
+
+// SwiftShader is the point of this job: a runner has no GPU, so the software
+// rasteriser is the only thing that can draw the scene at all.
+const browser = await chromium.launch({
+  headless: true,
+  args: [
+    "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+    "--ignore-gpu-blocklist", "--enable-webgl", "--disable-dev-shm-usage", "--no-sandbox",
+  ],
+});
+const context = await browser.newContext({
+  viewport: { width: W, height: H },
+  deviceScaleFactor: DPR,
+  reducedMotion: REDUCED ? "reduce" : "no-preference",
+});
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (error) => errors.push(String(error).slice(0, 240)));
+page.on("console", (message) => { if (message.type() === "error") errors.push(message.text().slice(0, 240)); });
+
+const facts = { viewport: `${W}x${H}`, dpr: DPR, route: ROUTE, name: NAME };
+try {
+  await page.goto(`http://127.0.0.1:${PORT}${ROUTE}`, { waitUntil: "domcontentloaded", timeout: 120000 });
+  if (OPEN_APP) {
+    // The wallpaper icon is hidden below 640 px on purpose — the Dock carries
+    // the app there — so the door is whichever of the two is actually visible.
+    const icon = page.locator(".desk-icon");
+    if (await icon.isVisible().catch(() => false)) {
+      await icon.click();
+    } else {
+      const dock = page.locator('.desk-dock-item[aria-label="Open AVANTE_OPEN_WORLD.EXE"]');
+      await dock.waitFor({ state: "visible", timeout: 60000 });
+      await dock.click();
+    }
+  }
+  // A page without a canvas is a page with nothing to draw, not a failure: the
+  // roster wall has no canvas and the wait used to burn two minutes on it.
+  const canvas = await page.waitForSelector("canvas", { timeout: 120000 }).catch(() => null);
+  facts.canvas = canvas ? await canvas.boundingBox() : null;
+  // A WebGL context is proof the rasteriser is drawing, not a blank sheet: the
+  // screenshot of a dead context is a white page that looks like a bug.
+  facts.webgl = await page.evaluate(() => {
+    const c = document.querySelector("canvas");
+    const gl = c && (c.getContext("webgl2") || c.getContext("webgl"));
+    if (!gl) return "no context";
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "context without a renderer name";
+  });
+  await page.waitForTimeout(SETTLE);
+  if (SCROLL_TO) {
+    // A scroll reveal reads its stagger from `--d`; hold the frame long enough
+    // for it to land, then say how many reveals fired and how many settled.
+    await page.locator(SCROLL_TO).first().scrollIntoViewIfNeeded({ timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+    facts.reveals = await page.evaluate(() => ({
+      total: document.querySelectorAll(".reveal").length,
+      in: document.querySelectorAll(".reveal.in").length,
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    }));
+  }
+  // A route may name a section (`/#clients`). The hash is applied after the page
+  // has drawn, because a client-rendered section can arrive after the load event.
+  const hash = ROUTE.includes("#") ? ROUTE.slice(ROUTE.indexOf("#")) : "";
+  if (hash.length > 1) {
+    // `scrollIntoViewIfNeeded` ignores `scroll-margin-top`, so the picture would
+    // not show what a real deep link shows. A deep link lands the target at the
+    // top of the viewport, minus the section's own scroll offset: scroll that
+    // way, then report where the heading actually sat.
+    await page.evaluate((sel) => {
+      document.querySelector(sel)?.scrollIntoView({ block: "start", behavior: "instant" });
+    }, hash).catch(() => {});
+    await page.waitForTimeout(400);
+    facts.scrolledTo = hash;
+    facts.hashTop = await page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const head = el.querySelector("h2, h1, .ed-head") || el;
+      const bar = document.querySelector(".rd-rail, .cb-top");
+      return {
+        section: Math.round(el.getBoundingClientRect().top),
+        heading: Math.round(head.getBoundingClientRect().top),
+        barBottom: bar ? Math.round(bar.getBoundingClientRect().bottom) : 0,
+      };
+    }, hash).catch(() => null);
+  }
+  if (TIP) {
+    // The desk row names its buttons with data-tip; the phone layout has no row
+    // and names its chips with aria-label. Whichever is on screen opens the tip.
+    const desktop = page.locator(`.rw-actions button[data-tip="${TIP}"]`).first();
+    const button = (await desktop.isVisible().catch(() => false))
+      ? desktop
+      : page.locator(`button[aria-label="${TIP}"]`).first();
+    await button.focus({ timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+    facts.tip = await page.evaluate(() => {
+      const el = document.querySelector(".rw-tip");
+      if (!el) return null;
+      const box = el.getBoundingClientRect();
+      const css = getComputedStyle(el);
+      // The style dump: a tip that exists and does not paint is a stack question,
+      // and these six values answer it without another guess.
+      return {
+        text: el.textContent, x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height),
+        style: { zIndex: css.zIndex, visibility: css.visibility, opacity: css.opacity, position: css.position, display: css.display, color: css.color, background: css.backgroundColor },
+        parent: el.parentElement?.tagName + "." + (el.parentElement?.className || ""),
+        // The frame the tip is placed in, so a missing tip can be read as a
+        // coordinate question instead of a paint question.
+        win: (() => { const b = document.querySelector(".desk-win")?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null; })(),
+      };
+    });
+  }
+  await mkdir(DIR, { recursive: true });
+  // The shutter is 300 s because a software-rasterised 2880x1800 frame took
+  // longer than two minutes to encode once. The clip is the app window when the
+  // desk has one: the rest of the desk is the same in every capture, and a
+  // smaller rectangle is a cheaper one to encode.
+  const win = await page.locator(".desk-win").first().boundingBox().catch(() => null);
+  const shot = win && win.width > 0
+    ? { clip: { x: Math.round(win.x), y: Math.round(win.y), width: Math.round(win.width), height: Math.round(win.height) } }
+    : {};
+  facts.clip = shot.clip || "whole page";
+  await page.screenshot({ path: join(DIR, `${NAME}.png`), timeout: 300000, ...shot });
+  const { statSync } = await import("node:fs");
+  facts.file = join(DIR, `${NAME}.png`);
+  facts.bytes = statSync(join(DIR, `${NAME}.png`)).size;
+  facts.ok = facts.bytes > 20000;
+} catch (error) {
+  facts.ok = false;
+  facts.failure = String(error).slice(0, 400);
+}
+facts.errors = errors.slice(0, 8);
+console.log(`capture ${facts.ok ? "ok" : "FAILED"}: ${JSON.stringify(facts, null, 1)}`);
+await browser.close();
+server.close();
+process.exit(facts.ok ? 0 : 1);

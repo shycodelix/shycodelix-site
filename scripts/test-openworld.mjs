@@ -89,7 +89,6 @@ import {
 import { STREAM_STEP, shouldStream, streamRing } from "../components/openworld/stream.js";
 import {
   GATES,
-  GATE_IDS,
   TRIAL_SEEDS,
   clearTrialGate,
   createTrial,
@@ -118,7 +117,7 @@ import {
 } from "../packages/avante-engine/src/sensitivity.js";
 import {
   PROFILES,
-  SCALE_LADDER,
+  DETAIL_STEPS,
   bucketRefresh,
   createAdaptiveGovernor,
   percentile,
@@ -352,9 +351,10 @@ test("a target follows the display unless it is explicit", () => {
   assert.equal(targetFpsFor("nonsense", 60), 60);
 });
 
-test("the governor steps down after two bad windows and up after three good ones", () => {
-  const govern = createAdaptiveGovernor({ targetFps: 60, scale: 1, windowMs: 500 });
-  assert.ok(SCALE_LADDER.includes(govern.scale));
+test("the governor sheds effects after two bad windows and never the scale", () => {
+  const govern = createAdaptiveGovernor({ targetFps: 60, windowMs: 500 });
+  assert.equal(govern.scale, 1, "the picture is drawn at the display's resolution");
+  assert.equal(govern.detail.id, "full");
   const decisions = [];
   // Two seconds of 30 ms frames: way past a 16.6 ms budget.
   for (let index = 0; index < 80; index += 1) {
@@ -362,15 +362,27 @@ test("the governor steps down after two bad windows and up after three good ones
     if (decision) decisions.push(decision);
   }
   const first = decisions.find((decision) => decision.direction === "down");
-  assert.ok(first, "the governor demoted");
-  assert.ok(first.scale < 1, `scale fell to ${first.scale}`);
-  const demoted = govern.scale;
+  assert.ok(first, "the governor shed a rung");
+  // Shadow resolution first, and the render scale untouched: a budget is paid
+  // in effects here, never in pixels.
+  assert.equal(first.detail.id, "shadows");
+  assert.equal(first.detail.shadowMap, 512);
+  assert.equal(first.scale, 1, `scale stayed 1, was ${first.scale}`);
+  assert.equal(govern.scale, 1);
 
-  // Now plenty of headroom for three windows: it climbs back.
-  // Three clean windows after the polluted one: 500 ms each, 4 ms frames.
-  for (let index = 0; index < 620; index += 1) govern.push(4);
-  assert.ok(govern.scale > demoted, "the governor climbed after sustained headroom");
-  assert.ok(govern.scale <= SCALE_LADDER[SCALE_LADDER.length - 1]);
+  // A budget that never recovers walks to the end of the ladder and stops.
+  for (let index = 0; index < 600; index += 1) govern.push(30);
+  assert.equal(govern.detail.id, "draw");
+  assert.equal(govern.detail.effects, false);
+  assert.equal(govern.scale, 1);
+  const demoted = govern.step;
+
+  // Now plenty of headroom for three windows: it climbs back the same way.
+  for (let index = 0; index < 900; index += 1) govern.push(4);
+  assert.ok(govern.step < demoted, "the governor climbed after sustained headroom");
+  assert.equal(govern.scale, 1);
+  // One order, on the way down and on the way up.
+  assert.deepEqual(DETAIL_STEPS.map((step) => step.id), ["full", "shadows", "effects", "draw"]);
 });
 
 test("the governor ignores nonsense samples and resets cleanly", () => {
@@ -589,7 +601,7 @@ test("the street's traffic is the vendored car, instanced per part", () => {
   for (const mesh of bodies) assert.ok(geometries.has(mesh.geometry), "a pass draws the model's own geometry");
   assert.equal(model.parent, null, "the source scene is never re-parented into the street");
 
-  const matrix = new THREE.Matrix4();
+  const placement = new THREE.Matrix4();
   // The fitted car's nose is +X and the lane's forward is (sin yaw, cos yaw):
   // at yaw 0 the nose must run along +Z, and at yaw π along −Z. The fitted body
   // carries the model's own scale — 0.95 here, because a 2 m box is fitted to a
@@ -597,8 +609,8 @@ test("the street's traffic is the vendored car, instanced per part", () => {
   // not a unit vector once the model has been fitted, and asserting on its raw
   // length tested the fit, not the heading.
   const noseAt = (index) => {
-    bodies[0].getMatrixAt(index, matrix);
-    return new THREE.Vector3(matrix.elements[0], matrix.elements[1], matrix.elements[2]).normalize();
+    bodies[0].getMatrixAt(index, placement);
+    return new THREE.Vector3(placement.elements[0], placement.elements[1], placement.elements[2]).normalize();
   };
   const nose = noseAt(0);
   assert.ok(
@@ -608,8 +620,8 @@ test("the street's traffic is the vendored car, instanced per part", () => {
   const backwards = noseAt(1);
   assert.ok(Math.abs(backwards.z + 1) < 1e-6, `a car at yaw π faces −Z (got ${backwards.z.toFixed(4)})`);
   // The parked car sits where the workspace put it, give or take its own extent.
-  bodies[0].getMatrixAt(1, matrix);
-  const parked = new THREE.Vector3(matrix.elements[12], matrix.elements[13], matrix.elements[14]);
+  bodies[0].getMatrixAt(1, placement);
+  const parked = new THREE.Vector3(placement.elements[12], placement.elements[13], placement.elements[14]);
   assert.ok(Math.hypot(parked.x - 14, parked.z + 3) < 2.5, `the parked car is off its anchor at ${parked.x},${parked.z}`);
 
   const read = () => passes.map((mesh) => Array.from(mesh.instanceMatrix.array));
@@ -758,7 +770,7 @@ test("a hand-edited mod falls back per field", () => {
 /* ---------- contracts, heat and the save ---------- */
 
 test("a contract advances and pays exactly once", () => {
-  let state = createContracts();
+  const state = createContracts();
   assert.equal(activeContract(state).id, "trial");
   const one = advanceContract(state, { gates: 1 });
   assert.equal(one.progress, 1);
@@ -902,9 +914,8 @@ test("a save from before versions existed is migrated, not reset", () => {
 });
 
 test("the skyline is instanced: one facade pass and one per zone tint", async () => {
-  const THREE = await import("three");
-  const { createDistrictKit } = await import("../components/openworld/district3d.js");
-  const kit = createDistrictKit(THREE);
+  const { createDistrictKit: makeDistrictKit } = await import("../components/openworld/district3d.js");
+  const kit = makeDistrictKit(THREE);
   const chunks = generateNear({ seed: "bayshore", x: 0, z: 0, radius: 40 });
   const node = kit.skyline(chunks, { center: { x: 0, z: 0 } });
   const meshes = node.children;
@@ -925,13 +936,13 @@ test("the skyline is instanced: one facade pass and one per zone tint", async ()
   assert.ok(node.userData.draws <= 4, `skyline spent ${node.userData.draws} passes`);
 
   // The room is never grown through: every tower sits outside the hole.
-  const matrix = new THREE.Matrix4();
+  const placement = new THREE.Matrix4();
   const position = new THREE.Vector3();
   const rotation = new THREE.Quaternion();
   const scale = new THREE.Vector3();
   for (let index = 0; index < meshes[0].count; index += 1) {
-    meshes[0].getMatrixAt(index, matrix);
-    matrix.decompose(position, rotation, scale);
+    meshes[0].getMatrixAt(index, placement);
+    placement.decompose(position, rotation, scale);
     assert.ok(Math.hypot(position.x, position.z) >= 30, `tower at ${position.x},${position.z} is inside the room`);
   }
 });
@@ -947,10 +958,9 @@ test("a re-centred ring keeps the towers it shares with the old one", () => {
 });
 
 test("200 seeds of streaming stay in the radius and out of the room", async () => {
-  const THREE = await import("three");
-  const { createDistrictKit } = await import("../components/openworld/district3d.js");
-  const kit = createDistrictKit(THREE);
-  const matrix = new THREE.Matrix4();
+  const { createDistrictKit: makeDistrictKit } = await import("../components/openworld/district3d.js");
+  const kit = makeDistrictKit(THREE);
+  const placement = new THREE.Matrix4();
   const position = new THREE.Vector3();
   const rotation = new THREE.Quaternion();
   const scale = new THREE.Vector3();
@@ -970,8 +980,8 @@ test("200 seeds of streaming stay in the radius and out of the room", async () =
     const node = kit.skyline(chunks, { center: { x, z } });
     assert.ok(node.userData.draws <= 8);
     for (let tower = 0; tower < node.children[0].count; tower += 1) {
-      node.children[0].getMatrixAt(tower, matrix);
-      matrix.decompose(position, rotation, scale);
+      node.children[0].getMatrixAt(tower, placement);
+      placement.decompose(position, rotation, scale);
       assert.ok(Math.hypot(position.x - x, position.z - z) >= 30);
     }
   }
@@ -1073,8 +1083,8 @@ test("a time-trial run is a per-seed stopwatch the save can hold", () => {
     if (elapsed > 0) propertyBest = propertyBest === null ? elapsed : Math.min(propertyBest, elapsed);
     assert.equal(propertyRun.best, propertyBest, `best moved the wrong way at run ${index}`);
     assert.ok(propertyRun.times.length <= 5, "the board never grows past its cap");
-    for (let index = 1; index < propertyRun.times.length; index += 1) {
-      assert.ok(propertyRun.times[index] >= propertyRun.times[index - 1], "the board stays fastest first");
+    for (let slot = 1; slot < propertyRun.times.length; slot += 1) {
+      assert.ok(propertyRun.times[slot] >= propertyRun.times[slot - 1], "the board stays fastest first");
     }
     for (const time of propertyRun.times) assert.ok(time > 0, "a board time is positive");
   }

@@ -446,3 +446,101 @@ exists here. To propagate: clone `avante`, copy
 `npm test` plus `node scripts/verify-3d-assets.mjs` before pushing. Internal
 handover notes belong in `avante/.internal/HANDOVER_SUMMARY.md`, untracked, per
 the brief.
+
+
+### The room route's metadata and skip contract
+
+`/room` is a route like any other to the crawler and to `check-export.mjs`, and its
+contract is written down here because it was learned three red runs in a row:
+
+- **One share card.** `app/room/page.js` points `openGraph.images` and
+  `twitter.images` at `/og/os.png` — the penthouse is the district's card, and a
+  route may reuse a card that exists rather than ship a second PNG nobody drew.
+- **The trail.** Two stops: Reader mode at `/`, The creator room at `/room`, in
+  the same `BreadcrumbList` shape `/os` uses, plus a `Place` node describing the
+  room itself. `check-export` requires `BreadcrumbList` on every deep route and
+  `check-seo-live.mjs` names `/room` in its route table, so the audit fails if
+  the page falls out of the index.
+- **The skip target is three things at once.** The element the skip link lands in
+  must carry `id="content"` (the link's own href), `data-skip-target` (the marker
+  `check-export` reads), and `tabIndex={-1}` so focus can actually land; the room
+  root in `components/CreatorRoom3D.js` carries all three, and
+  `app/room/room.css` paints its `:focus-visible` ring.
+- **Touch targets.** The room's two corner buttons and its action pill are 44 px
+  squares, the same floor the walked room's sticks and Use button are held to.
+  The pause and licences windows both live inside `.croom-window`, which caps at
+  `min(76vh, 620px)` and scrolls — a long credit list scrolls inside the window
+  rather than pushing its close button off a phone.
+
+- **Touch targets.** The room's two corner buttons and its action pill are 44 px
+  squares, the same floor the walked room's sticks and Use button are held to.
+  The pause and licences windows both live inside `.croom-window`, which caps at
+  `min(76vh, 620px)` and scrolls — a long credit list scrolls inside the window
+  rather than pushing its close button off a phone.
+
+### The desk terminal's agent contract
+
+`components/desktop/Apps.js`'s `Terminal` is the desk's shell with the vendored
+agent layer behind it. What a reader of the code needs to know, learned across
+this pass:
+
+- **One model pick per render.** `activePick` is a `useMemo` over the session's
+  pinned model, and the pill, the turn, the allowance check and the picker all
+  read it — a pill and the turn it labels can never disagree about which lane
+  was spent.
+- **The lane pill is a control.** It opens `term-picker`, the pool plus the edge
+  profile as rows inside the window (not a floating menu), with the pinned one
+  named by `aria-pressed`. The profile pill cycles `PROMPT_PROFILES`; `/prompt`
+  names and sets the same four, and prints `SAFETY` with them.
+- **An answer is three parts.** `parseStructured` splits it, the scrollback
+  prints the prose, then a `reasoning ·` line and a `patch · <lang> · n lines`
+  heading with the patch under it — a cached or on-record fallback keeps its
+  label on the prose exactly as before.
+- **The rail is aged, not captioned.** `/sessions` groups `rail` — the desk's
+  own rows, whose `updatedAt` is the moment they were last touched; the turn
+  that just ran updates the live row. The ages are `relativeAge`'s, so they tick
+  like the app shell's.
+- **The sponsor slot is one card a turn.** `sponsorFor(session.turn)` is called
+  once in `prompt()` and only when `adsEnabled({ ads })`; `/ads` off renders no
+  card at all. `scripts/test-agent.mjs` holds the whole layer to that contract,
+  and its export-set test is the parity gate against upstream's `ai-cli.js` —
+  copy the agent half there first, then let this suite name what is missing
+  (`packages/avante-engine/VENDOR.md` records the rule).
+- **The sponsor slot is one card a turn.** `sponsorFor(session.turn)` is called
+  once in `prompt()` and only when `adsEnabled({ ads })`; `/ads` off renders no
+  card at all. `scripts/test-agent.mjs` holds the whole layer to that contract,
+  and its export-set test is the parity gate against upstream's `ai-cli.js` —
+  copy the agent half there first, then let this suite name what is missing
+  (`packages/avante-engine/VENDOR.md` records the rule).
+
+### The Telegram bridge, and how it stays one bot
+
+`@avanteenginebot` has two transports and one pure half, and the split is the
+whole point:
+
+- **The pure half is vendored.** `packages/avante-engine/src/agent.js` carries
+  the five commands (`/start`, `/buffy <task>`, `/model <lane>`, `/status`,
+  `/clear`), `chunkReply` (4,000 chars, split on a blank line, then a line,
+  then hard, never dropping a tail), `sameSecret`, the fail-closed allowlist
+  (`TELEGRAM_ALLOWED_CHAT_IDS`; an unset env allows nobody), `tg:<chatId>` and
+  `/status`. `crates/avante-engine/src/telegram.rs` mirrors it in std Rust.
+- **The webhook is a transport, not a brain.**
+  `app/api/telegram/webhook/route.server.js` — the `.server.js` suffix keeps it
+  out of the static export, so it exists only on the server build the webhook
+  URL points at, and `api-docs.mjs` stays the four routes the worker serves.
+  It verifies `X-Telegram-Bot-Api-Secret-Token` with `timingSafeEqual`
+  (`TELEGRAM_WEBHOOK_SECRET`), dedupes `update_id` in a bounded set, answers
+  through `askShell` with this deployment's own origin, and heartbeats
+  `sendChatAction: typing`. `TELEGRAM_BOT_TOKEN` and the two other secrets come
+  from the environment only; none is logged.
+- **The rail is where a chat lands.** `kind: "telegram"` is the first group a
+  session qualifies for, so the desk's `/sessions` shows `TELEGRAM` rows of the
+  same sessions the phone started. The absorption gate
+  (`inspect → license → distill → verify`) rides in the same layer, and Buffy's
+  `/buffy` answer carries the `VerifyBeforeClose` checklist with it.
+- **Not wired yet, honestly:** the `teloxide` long-polling binary (a token and
+  a network are runtime things no CI can verify), and the Rust half of the
+  absorb pipeline. The webhook needs `TELEGRAM_BOT_TOKEN`,
+  `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_ALLOWED_CHAT_IDS` set on the host
+  that serves `/api/*`, plus `setWebhook` pointed at that URL with the same
+  secret.

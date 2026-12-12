@@ -1362,6 +1362,12 @@
 }
 .page.rd[data-rd-theme="light"] .rd-hero-copy .rh-by {
   background: color-mix(in oklab, var(--rd-reader-bg, #fff) 94%, transparent);
+  /* The plate is the light sheet, so the byline needs the light theme's own
+     dusk ink — the hero copy on this surface carries the dark band's
+     #a9a49a (the rule above this one), which sat on the light plate at
+     2.1:1. A darker step of the same grey clears the plate's composite at
+     5.4:1, and still clears it at the copy's scrubbed 0.9 opacity. */
+  color: #55524a;
 }
 
 /* The contact band is dark on every reading surface, so its ink keeps a dark

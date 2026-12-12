@@ -1,4 +1,5 @@
-/* Editorial parity — numbers from packages/editorial/REFERENCE-TOKENS.md.
+/* Editorial parity block (measured tokens) — kept alongside the remote's
+   fuller editorial sheet below; both read the same REFERENCE-TOKENS.md. */
    All animation is transform/opacity; every primitive passes through the
    reduced-motion guard. Route transition: opacity 400ms ease-out (measured). */
 
@@ -69,4 +70,1450 @@ a:focus-visible .alt-cut { display: inline; }
   main, .cs, .desk { animation: none; }
   .word, .word-mark { opacity: 1 !important; transform: none !important; transition: none !important; }
   .cs-row-name, .rd-ach a, a.rd-link, .paren-mark { transition: none !important; }
+}
+   editorial.css — the site shell, on the reference measured 2026-12-11.
+
+   One display face, one text face, black on white, tight leading, asterisks on
+   the section heads, parenthetical numbering, and motion that is `transform`
+   and `opacity` only. It carries the four-corner quick nav, the kinetic word
+   rows, the `/about` page and the `/work` index rows, so every route reads the
+   same way instead of two designs standing side by side.
+   --------------------------------------------------------------------------- */
+
+:root {
+  --ed-display: var(--font-display);
+  --ed-text: var(--font-body);
+  --ed-alt: var(--font-alt);
+  --ed-ink: #0b0b0b;
+  --ed-paper: #ffffff;
+  --ed-line: rgba(11, 11, 11, 0.14);
+  --ed-faint: rgba(11, 11, 11, 0.56);
+  --ed-tag: #ababab;
+  /* The two accents the reference carries, measured 2026-12-12
+     (avante/packages/avante-editorial/REFERENCE-TOKENS.md). */
+  --ed-accent: rgb(254, 60, 1);
+  --ed-accent-ink: #ffffff;
+  --ed-blue: rgb(11, 29, 255);
+  --ed-bar: 64px;
+  --ed-gutter: clamp(16px, 3.91vw, 50px);
+  --ed-wide: 1500px;
+  /* The reference's own curves, verbatim — read from its bundles, not chosen.
+     Its CSS carries no cubic-bezier at all; these three arrays are in its JS. */
+  --ed-ease: cubic-bezier(0.25, 0.1, 0.35, 1);
+  --ed-ease-in-out: cubic-bezier(0.44, 0, 0.56, 1);
+  --ed-ease-snap: cubic-bezier(0.4, 0, 0.1, 1);
+  --dur-fast: 200ms;
+  --dur-base: 400ms;
+  --dur-slow: 500ms;
+  --dur-long: 800ms;
+}
+
+/* The bars are 50px on a phone: measured, not a guess. */
+@media (max-width: 640px) {
+  :root { --ed-bar: 50px; }
+}
+
+/* The motion scale (settings: Low / Balanced / High / Ultra / Auto). It
+   multiplies every editorial duration through one factor, so "no motion" is
+   scale `none` and never a second switch. `data-motion-scale` is also the
+   guard the motion gate reads. */
+[data-motion-scale="low"] { --motion-factor: 0.7; }
+[data-motion-scale="balanced"] { --motion-factor: 1; }
+[data-motion-scale="high"] { --motion-factor: 1.15; }
+[data-motion-scale="ultra"] { --motion-factor: 1.3; }
+[data-motion-scale="none"] { --motion-factor: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-factor: 0; }
+  .cb-item,
+  .cb-item::after,
+  .stmt-word,
+  .stmt-mark,
+  .wx-name,
+  .wx-row .wx-paren,
+  .st-pill-in,
+  .route-enter {
+    transition-duration: 0ms !important;
+    transition-delay: 0ms !important;
+    animation: none !important;
+  }
+  /* Settled, not hidden: a word at rest is the final state. */
+  .stmt-word,
+  .stmt-mark {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
+/* ---------- the four-corner quick nav ---------- */
+
+.cb {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--ed-bar);
+  padding: 0 var(--ed-gutter);
+  margin: 0;
+  color: #ffffff;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+
+.cb-top { top: 0; }
+.cb-bottom { bottom: 0; }
+
+.cb-mark,
+.cb-item {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  font-family: var(--ed-text);
+  /* Measured (REFERENCE-TOKENS.md, re-read 2026-12-12): the wordmark is
+     30px/60px at 800 with 0.7px tracking, the centred `work` 30px/60px at 700,
+     the bottom `about`/`lab` 29px/58px at 700 — 25/50, 25/50 and 24/48 at 393.
+     The previous 18–22px sizes were approximations; these are the two measured
+     ends, interpolated. On the current page the reference colours its own name
+     magenta (`rgb(255,117,246)`); the site keeps the difference blend, so the
+     name is told by `aria-current` instead of a colour the blend would invert. */
+  font-size: clamp(24px, 2.27vw, 29px);
+  line-height: 2;
+  letter-spacing: 0;
+  font-weight: 700;
+  text-transform: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.cb-mark {
+  font-weight: 800;
+  font-size: clamp(25px, 2.34vw, 30px);
+  letter-spacing: 0.7px;
+}
+
+.cb-items {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.6vw, 34px);
+}
+
+.cb-item {
+  position: relative;
+  transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+}
+
+.cb-item::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.cb-item:hover::after,
+.cb-item:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* A bar item is a tap target: its box grows to 44 px in each direction under the
+   hand, and the layout does not move, because the box is a pseudo-element. */
+.cb-mark,
+.cb-item {
+  position: relative;
+}
+
+.cb-mark::before,
+.cb-item::before {
+  content: "";
+  position: absolute;
+  inset: -10px -12px;
+}
+
+.cb-item:focus-visible,
+.cb-mark:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+/* ---------- the desk, pulled up by `lab` ---------- */
+
+.cb-desk {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: var(--ed-paper);
+}
+
+.cb-desk[hidden] { display: none; }
+
+.cb-desk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px var(--ed-gutter);
+  border-bottom: 1px solid var(--ed-line);
+  background: var(--ed-paper);
+  color: var(--ed-ink);
+}
+
+.cb-desk-note {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ed-faint);
+}
+
+.cb-desk-close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--ed-ink);
+  background: transparent;
+  color: var(--ed-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cb-desk-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  display: block;
+}
+
+/* ---------- the kinetic word rows ---------- */
+
+.stmt {
+  font-family: var(--ed-display);
+  color: var(--ed-ink);
+  /* The statement is its own container, so `cqw` below is the width of the
+     column it sits in — 912 px inside the home's hero grid at 1440, 357 px at
+     390 — not the width of the window. */
+  container-type: inline-size;
+}
+
+.stmt-rows {
+  margin: 0;
+  /* One row is one line. The longest row, `shycodelix is a video editor`, is
+     10.6 times the font size wide in the display face, so 10.7 fits it with a
+     hair to spare: the words fill the column and no row can wrap. The old fixed
+     clamp put `editor` on a line of its own at 1440. If the face or the words
+     change, measure the ratio again — it is the one number this rule trusts.
+     The reference's word rows are 36px/36px at 1280 and 18px at 393, weight
+     400 — the size cap below is the measured end of the clamp. */
+  font-size: clamp(18px, 2.81vw, 36px);
+  line-height: 1;
+  letter-spacing: 0;
+  font-weight: 400;
+  text-transform: none;
+}
+
+.stmt-row {
+  display: block;
+  overflow: hidden;
+  /* A row that ran out of room would wrap and break the sentence across a line
+     the design did not choose. The size above guarantees the fit, and this
+     keeps a row to its one line even if that size is ever wrong. */
+  white-space: nowrap;
+}
+
+.stmt-word {
+  display: inline-block;
+  transform: translate3d(0, 0.42em, 0);
+  opacity: 0;
+  transition:
+    transform calc(var(--dur-slow) * var(--motion-factor, 1)) var(--ed-ease),
+    opacity calc(var(--dur-slow) * var(--motion-factor, 1)) var(--ed-ease);
+  transition-delay: calc(var(--word-delay, calc(var(--i) * 55ms)));
+  will-change: transform, opacity;
+}
+
+/* An inline mark — a colon, a parenthesis, an asterisk — travels a half-step
+   behind its word, on a shorter distance: it floats beside the word, as the
+   reference floats its `(` and `)`. */
+.stmt-mark {
+  display: inline-block;
+  transform: translate3d(0, 0.18em, 0);
+  opacity: 0;
+  transition:
+    transform calc(var(--dur-base) * var(--motion-factor, 1)) var(--ed-ease),
+    opacity calc(var(--dur-base) * var(--motion-factor, 1)) var(--ed-ease);
+  transition-delay: calc(var(--mark-delay, 0ms));
+  will-change: transform, opacity;
+}
+
+/* The alternate cut: one italic word inside a sentence of the display face. */
+.stmt-alt {
+  font-family: var(--ed-alt);
+  font-style: italic;
+  font-weight: 700;
+}
+
+.stmt[data-shown="yes"] .stmt-word,
+.stmt[data-shown="yes"] .stmt-mark {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+.stmt-label,
+.stmt-note {
+  margin: 24px 0 0;
+  max-width: 62ch;
+  font-family: var(--ed-text);
+  font-size: clamp(14px, 1.1vw, 17px);
+  line-height: 1.5;
+  color: var(--ed-ink);
+}
+
+.stmt-note { color: var(--ed-faint); }
+
+/* ---------- shared editorial heads ---------- */
+
+.ed-sec {
+  padding: clamp(56px, 9vw, 128px) var(--ed-gutter);
+  border-top: 1px solid var(--ed-line);
+  /* A deep link (`/#clients`) landed the heading under the fixed corner bar.
+     The section takes the bar's height back, plus one 16px step, so the head
+     opens clear of it at 1440 and at 390 (where the bar is 50px). */
+  scroll-margin-top: calc(var(--ed-bar) + 16px);
+}
+
+.ed-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 8px;
+  font-family: var(--ed-display);
+  /* Measured: 166px at 1280, 60px at 393, tracking −0.04em, weight 600,
+     lowercase. The clamp interpolates between the two measured ends. */
+  font-size: clamp(60px, 12.97vw, 166px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  /* The global sheet uppercases every heading; the editorial heads are
+     measured lowercase, so the case is stated here rather than inherited. */
+  text-transform: none;
+}
+
+.ed-star { color: var(--ed-accent); font-weight: 900; }
+
+.ed-note {
+  margin: 0 0 clamp(28px, 4vw, 48px);
+  max-width: 58ch;
+  font-family: var(--ed-text);
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ed-faint);
+}
+
+/* The descriptor's leading asterisk: 13px, weight 900, the accent. */
+.ed-note .ed-star {
+  font-size: 13px;
+  font-weight: 900;
+}
+
+/* ---------- the /work index rows ---------- */
+
+.wx-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 clamp(24px, 4vw, 44px);
+}
+
+.wx-filter button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ed-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ed-ink);
+  font-family: var(--ed-text);
+  font-size: 14px;
+  cursor: pointer;
+  transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+
+.wx-filter button[aria-pressed="true"] {
+  border-color: var(--ed-ink);
+}
+
+.wx-filter button:hover { transform: translate3d(0, -2px, 0); }
+
+.wx-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ed-line);
+}
+
+.wx-row {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px 24px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--ed-line);
+  color: var(--ed-ink);
+  text-decoration: none;
+}
+
+.wx-row-n {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ed-faint);
+  padding-top: 6px;
+}
+
+.wx-name {
+  display: block;
+  font-family: var(--ed-display);
+  /* Measured: 26px/26px weight 600 at 1280, 20px at 393. */
+  font-size: clamp(20px, 2.03vw, 26px);
+  line-height: 1;
+  letter-spacing: 0;
+  font-weight: 600;
+  text-transform: none;
+  transition: transform var(--dur-fast) var(--ed-ease);
+}
+
+/* The parenthesis that slides out on hover or focus: a floating mark beside
+   the name, transform only. Focus gets the same state, so the effect never
+   depends on a pointer. */
+.wx-paren {
+  display: inline-block;
+  font-weight: 600;
+  transition: transform var(--dur-fast) var(--ed-ease);
+}
+.wx-paren[data-side="l"] { margin-right: 0.12em; }
+.wx-paren[data-side="r"] { margin-left: 0.12em; }
+
+.wx-row:hover .wx-paren[data-side="l"],
+.wx-row:focus-visible .wx-paren[data-side="l"] { transform: translate3d(-0.22em, 0, 0); }
+.wx-row:hover .wx-paren[data-side="r"],
+.wx-row:focus-visible .wx-paren[data-side="r"] { transform: translate3d(0.22em, 0, 0); }
+
+/* The underline draws in from the left: a scaled rule, never a width. */
+.wx-underline {
+  display: block;
+  height: 1px;
+  margin-top: 0.18em;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-slow) var(--ed-ease);
+}
+.wx-row:hover .wx-underline,
+.wx-row:focus-visible .wx-underline { transform: scaleX(1); }
+
+/* The hover media layer: the reference's left-anchored squash-and-stretch,
+   2.35× wide × 1.125× tall, −16px y, opacity in. A still, not a second layout:
+   the layer is absolutely positioned inside the row's media cell and never
+   moves the row's box. */
+.wx-media {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: #f2f2f2;
+}
+.wx-media-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: matrix(1, 0, 0, 1, -8, -8);
+  transform-origin: left center;
+  transition:
+    transform var(--dur) var(--ed-ease),
+    opacity var(--dur-fast) var(--ed-ease);
+  pointer-events: none;
+}
+.wx-media-layer img,
+.wx-media-layer video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wx-row:hover .wx-media-layer,
+.wx-row:focus-visible .wx-media-layer,
+.wx-row:focus-within .wx-media-layer {
+  opacity: 1;
+  transform: matrix(2.35, 0, 0, 1.125, -8, -24);
+}
+
+/* The "enter" word that appears on hover: 12px/32px, weight 700, white. */
+.wx-enter {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-family: var(--ed-display);
+  font-size: 12px;
+  line-height: 32px;
+  font-weight: 700;
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ed-ease);
+  pointer-events: none;
+}
+.wx-row:hover .wx-enter,
+.wx-row:focus-visible .wx-enter { opacity: 1; }
+
+.wx-client {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--ed-text);
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ed-faint);
+}
+
+.wx-tags {
+  font-family: var(--ed-text);
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ed-tag);
+}
+
+/* The orange case chip: white on the accent, 12px × 10px padding, and it
+   deepens on hover. Focus gets the same state. */
+.wx-go {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 12px 10px;
+  background: var(--ed-accent);
+  color: var(--ed-accent-ink);
+  font-family: var(--ed-display);
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ed-ease), transform var(--dur-fast) var(--ed-ease);
+}
+.wx-row:hover .wx-go,
+.wx-row:focus-visible .wx-go {
+  background: color-mix(in oklab, var(--ed-accent) 82%, #000);
+}
+
+.wx-row:hover .wx-name,
+.wx-row:focus-visible .wx-name {
+  transform: translate3d(6px, 0, 0);
+}
+
+.wx-row:focus-visible {
+  outline: 2px solid var(--ed-ink);
+  outline-offset: 4px;
+}
+
+.wx-empty {
+  padding: 32px 0;
+  font-family: var(--ed-text);
+  color: var(--ed-faint);
+}
+
+/* ---------- the /about page ---------- */
+
+.ab-wrap {
+  background: var(--ed-paper);
+  color: var(--ed-ink);
+  padding: calc(var(--ed-bar) + clamp(40px, 8vw, 96px)) 0 calc(var(--ed-bar) + 40px);
+  font-family: var(--ed-text);
+}
+
+.ab-in {
+  padding: 0 var(--ed-gutter);
+  max-width: 1560px;
+  margin: 0 auto;
+}
+
+.ab-profile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: clamp(28px, 4vw, 44px) 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ed-faint);
+}
+
+.ab-profile a { color: inherit; }
+
+.ab-pillars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 32px clamp(24px, 4vw, 56px);
+  margin: clamp(40px, 6vw, 72px) 0 0;
+}
+
+.ab-pillar-n {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ed-faint);
+}
+
+.ab-pillar h3 {
+  margin: 0 0 10px;
+  font-family: var(--ed-display);
+  /* Measured: 50px/50px, tracking −0.02em, weight 700. */
+  font-size: clamp(27px, 3.91vw, 50px);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-weight: 700;
+  text-transform: none;
+}
+
+.ab-pillar p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ed-faint);
+}
+
+/* The pillar numbers: weight 900 in the blue. */
+.ab-pillar-n {
+  color: var(--ed-blue);
+  font-weight: 900;
+}
+
+.ab-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--ed-display);
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 900;
+  color: var(--ed-blue);
+}
+
+.ab-dates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ed-line);
+}
+
+.ab-date {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--ed-line);
+}
+
+.ab-when {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ed-faint);
+  padding-top: 4px;
+}
+
+.ab-what b {
+  display: block;
+  font-family: var(--ed-display);
+  font-size: clamp(1rem, 1.5vw, 1.22rem);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ab-what span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ed-faint);
+}
+
+.ab-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: clamp(28px, 4vw, 44px) 0 0;
+}
+
+.ab-shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ab-close {
+  margin: clamp(48px, 8vw, 96px) 0 0;
+}
+
+.ab-close p {
+  margin: 0;
+  font-family: var(--ed-display);
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-weight: 800;
+}
+
+.ab-close a {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--ed-ink);
+  font-family: var(--ed-text);
+  font-size: clamp(15px, 1.4vw, 18px);
+}
+
+@media (max-width: 720px) {
+  .wx-row {
+    grid-template-columns: 2.4rem minmax(0, 1fr);
+  }
+  .wx-tags,
+  .wx-go {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .ab-date {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- the home, rebuilt ---------- */
+
+/* The home's ground. Andy's brand is black on white, and the editorial layer
+   draws its ink in `--ed-ink` while the shared sheet paints the page with
+   `--paper`. On every other route `.ab-wrap` pairs the two; on `/` the page was
+   still the dark token surface, so the statement was #0b0b0b on #111110 — read
+   by nobody. The pairing is fixed here once, at the page box: the semantic
+   surface tokens are swapped inside `.page.cr`, so the portrait frame, the
+   hairlines, the faint labels and every hover follow the same paper instead of
+   keeping the reader's dark defaults. */
+.page.cr {
+  --paper: var(--ed-paper);
+  /* Raised is a hair off the paper, so a row's hover still reads on white. */
+  --paper-raised: color-mix(in oklab, var(--ed-ink) 3%, var(--ed-paper));
+  --paper-sunk: color-mix(in oklab, var(--ed-ink) 6%, var(--ed-paper));
+  --ink: var(--ed-ink);
+  --ink-dim: color-mix(in oklab, var(--ed-ink) 78%, var(--ed-paper));
+  --ink-faint: var(--ed-faint);
+  --line: var(--ed-line);
+  --line-strong: color-mix(in oklab, var(--ed-ink) 30%, var(--ed-paper));
+  /* The mint at the reader's 400 step is a 1.4:1 label on white. The 700 step is
+     the same hue and reads 4.74:1, so the accent stays an accent on paper, and
+     its ink is the paper: 4.74:1 the other way. The primary button's hover
+     lightens to the 200 step, which is 1.2:1 under paper-white ink, so on this
+     page the hover deepens instead of lightening — the same accent, one step
+     darker. */
+  --signal: var(--mint-700);
+  --signal-ink: var(--ed-paper);
+  --mint-200: color-mix(in oklab, var(--mint-700) 70%, var(--ed-ink));
+  background: var(--ed-paper);
+  color: var(--ed-ink);
+}
+
+/* The reader's foot bar is a black band with lavender type (globals.css
+   `.page footer`). On the dark home that read as a band; on paper it read as a
+   stranger. The editorial foot is a hairline and ink, like every other page. */
+.page.cr .cr-foot {
+  background: var(--ed-paper);
+  color: var(--ed-ink);
+}
+
+/* The bottom bar is fixed, so the page leaves a lane of its own under the last
+   block: the stamp is not covered by the bar at the end of a scroll. */
+.page.cr {
+  padding-bottom: var(--ed-bar);
+}
+
+/* Foot and record links are single taps, not running text: 44 px tall, and the
+   dense row keeps its rhythm with a box that reaches past its own line. */
+.page.cr .cr-foot-links a,
+.page.cr .cr-socials a,
+.st-foot-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* `view all work` sits alone at the end of the featured block, so it is a target
+   of its own: 22 px of type in a 22 px box was a line, not a button. The rule
+   names the wrapper rather than the shared button class, which only shy-ui.css
+   may declare. */
+.page.cr .cr-viewall a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.ab-profile a {
+  position: relative;
+}
+
+.ab-profile a::before {
+  content: "";
+  position: absolute;
+  inset: -13px -8px;
+}
+
+.page.cr .cr-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(220px, 360px);
+  align-items: start;
+  gap: clamp(24px, 4vw, 56px);
+  padding: calc(var(--ed-bar) + clamp(32px, 7vw, 88px)) var(--ed-gutter) clamp(32px, 5vw, 64px);
+}
+
+.page.cr .cr-hero > .stmt { grid-column: 1; grid-row: 1; }
+.page.cr .cr-hero > .cr-hero-sub { grid-column: 1; grid-row: 2; margin-top: clamp(18px, 3vw, 28px); }
+.page.cr .cr-hero > .cr-hero-portrait { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+
+.page.cr .cr-viewall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: clamp(20px, 3vw, 32px);
+}
+
+.page.cr .cr-viewall-go {
+  color: var(--ed-ink);
+  font-family: var(--ed-text);
+  font-size: 15px;
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 2px;
+  margin-right: 8px;
+}
+
+.page.cr .cr-lane-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ed-line);
+  border-radius: 999px;
+  color: var(--ed-ink);
+  font-family: var(--ed-text);
+  font-size: 13px;
+  text-decoration: none;
+  transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+
+.page.cr .cr-lane-chip:hover,
+.page.cr .cr-lane-chip:focus-visible {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--ed-ink);
+}
+
+.page.cr .cr-marks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  align-items: center;
+  gap: 20px 28px;
+  margin: 0 0 clamp(24px, 4vw, 40px);
+  padding: 0;
+  list-style: none;
+}
+
+/* One box for every mark. The heights used to depend on each file's own
+   aspect ratio, so the wall moved as the images arrived; a fixed 56 px box that
+   the artwork is contained inside cannot move. */
+.page.cr .cr-marks li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+}
+.page.cr .cr-marks img {
+  display: block;
+  width: 100%;
+  height: 56px;
+  object-fit: contain;
+  filter: grayscale(1);
+  opacity: 0.72;
+}
+/* White ink on a white page is not a mark you can see. Inversion is the only
+   change made to these files, and it keeps them monochrome. */
+.page.cr .cr-marks img.ink-light {
+  filter: grayscale(1) invert(1);
+}
+
+/* A name with no file of its own. The chip is type, not a logo: black on white,
+   inside the same 56 px box, so the wall stays even and the reader is not told
+   a mark exists when it does not. A white plate keeps it legible if the wall
+   ever sits on a dark surface. */
+.page.cr .cr-marks .cr-wordmark {
+  padding: 0 0.45rem;
+}
+.page.cr .cr-marks .cr-wordmark span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  width: 100%;
+  padding: 0.3rem 0.35rem;
+  background: #fff;
+  color: #111;
+  font-family: var(--ed-mono, ui-monospace, monospace);
+  font-size: 0.56rem;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+.page.cr .cr-wordmarks {
+  margin-top: -0.6rem;
+}
+.page.cr .cr-marks-note {
+  margin: -0.4rem 0 1.2rem;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--ed-muted, rgba(20, 20, 20, 0.55));
+}
+.page.cr .cr-credit {
+  margin: 0 0 0.6rem;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--ed-muted, rgba(20, 20, 20, 0.6));
+}
+
+.page.cr .cr-clients {
+  border-top: 1px solid var(--ed-line);
+}
+
+.page.cr .cr-clients li {
+  border-bottom: 1px solid var(--ed-line);
+}
+
+.page.cr .cr-close-lead {
+  margin: 0 0 8px;
+  font-family: var(--ed-display);
+  /* Measured closing line: 50px/50px at 1280, 26.65px at 393, tracking
+     −0.02em, weight 700. */
+  font-size: clamp(26.65px, 3.91vw, 50px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.page.cr .cr-close-line {
+  margin: 0 0 clamp(20px, 3vw, 32px);
+  font-family: var(--ed-display);
+  font-size: clamp(26.65px, 3.91vw, 50px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: var(--ed-accent);
+}
+
+.page.cr .cr-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.page.cr .cr-foot-mark {
+  font-family: var(--ed-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.page.cr .cr-reel-views {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 820px) {
+  .page.cr .cr-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page.cr .cr-hero > .cr-hero-portrait {
+    grid-column: 1;
+    grid-row: auto;
+    max-width: 320px;
+  }
+}
+
+/* ---------- the /work case page ---------- */
+
+.st-code {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 clamp(16px, 3vw, 28px);
+  font-family: var(--ed-display);
+  /* Measured case meta: 13px/14.3px at 1280 (10px at 393), tracking 0.1px.
+     The code chip is bare text in the accent at weight 700, no box. */
+  font-size: clamp(10px, 1.02vw, 13px);
+  line-height: 1.1;
+  letter-spacing: 0.1px;
+  font-weight: 500;
+  color: var(--ed-faint);
+}
+
+.st-code .st-code-chip {
+  color: var(--ed-accent);
+  font-weight: 700;
+}
+
+.st-client { color: var(--ed-ink); }
+
+.st-head {
+  position: relative;
+  padding-bottom: clamp(20px, 3vw, 36px);
+}
+
+/* The pale repeat of the title, on a line of its own above it. It used to be
+   absolute at the head's top edge, which put its letters under the *second*
+   line of any title long enough to wrap: a ghost crossed by live type reads as
+   a mistake, not a shadow. In the flow it can never touch the title, and the
+   crop at the right edge is the same crop it always had. */
+.st-ghost {
+  position: relative;
+  display: block;
+  margin: 0 0 clamp(2px, 0.6vw, 8px);
+  overflow: hidden;
+  font-family: var(--ed-display);
+  font-size: clamp(2.6rem, 11vw, 9rem);
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+  font-weight: 800;
+  color: var(--ed-line);
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+
+.st-title {
+  position: relative;
+  margin: 0;
+  max-width: 24ch;
+  font-family: var(--ed-display);
+  /* Measured: 100px/94px at 1280, 60px/56.4px at 393, tracking −0.05em,
+     weight 400. */
+  font-size: clamp(60px, 7.81vw, 100px);
+  line-height: 0.94;
+  letter-spacing: -0.05em;
+  font-weight: 400;
+  text-transform: none;
+}
+
+.st-lead {
+  margin: clamp(16px, 3vw, 26px) 0 0;
+  max-width: 62ch;
+  font-size: clamp(10px, 1.02vw, 13px);
+  line-height: 1.1;
+  letter-spacing: 0.1px;
+  font-weight: 500;
+  color: var(--ed-ink);
+}
+
+.st-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.st-tags li {
+  padding: 6px 12px;
+  border: 1px solid var(--ed-line);
+  border-radius: 999px;
+  font-family: var(--ed-display);
+  font-size: clamp(10px, 1.02vw, 13px);
+  line-height: 1.1;
+  letter-spacing: 0.1px;
+  font-weight: 500;
+  color: var(--ed-tag);
+}
+
+/* The case pill, rebuilt exactly as measured: 25px type, 3px border, radius
+   12.556% / 51.85%, padding 0 25px 4px, 50px tall. On hover or focus it
+   squeezes to scaleX 0.940928 — and the inner label counter-scales so the
+   words do not squeeze — while the words swap to "yes, there's more". */
+.st-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 25px 4px;
+  border: 3px solid var(--ed-ink);
+  border-radius: 12.556% / 51.85%;
+  color: var(--ed-ink);
+  background: transparent;
+  font-family: var(--ed-display);
+  font-size: 25px;
+  line-height: 2;
+  font-weight: 500;
+  text-decoration: none;
+  transition: transform var(--dur-fast) var(--ed-ease);
+}
+.st-pill-in {
+  display: inline-block;
+  transition: transform var(--dur-fast) var(--ed-ease);
+}
+.st-pill:hover,
+.st-pill:focus-visible {
+  transform: translate3d(-7px, 0, 0) scale(0.940928, 1);
+}
+.st-pill:hover .st-pill-in,
+.st-pill:focus-visible .st-pill-in {
+  transform: scale(1.06278, 1);
+}
+.st-pill .st-pill-alt { display: none; }
+.st-pill:hover .st-pill-alt,
+.st-pill:focus-visible .st-pill-alt { display: inline; }
+.st-pill:hover .st-pill-main,
+.st-pill:focus-visible .st-pill-main { display: none; }
+
+/* Click-to-play case media, muted and looping, with the 50px "play" word
+   overlaid at rest. The poster is the still the file holds — never a smaller
+   derivative. */
+.st-play {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+.st-play video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.st-play-word {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--ed-display);
+  font-size: clamp(26.65px, 3.91vw, 50px);
+  line-height: 1;
+  font-weight: 600;
+  color: #fff;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ed-ease);
+}
+.st-play[data-playing="yes"] .st-play-word { opacity: 0; }
+
+.st-media {
+  margin: clamp(28px, 4vw, 48px) 0 0;
+  aspect-ratio: var(--ar, 1.6);
+  overflow: hidden;
+  background: #f2f2f2;
+}
+
+.st-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.st-media-portrait img { object-fit: contain; }
+
+.st-plate {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: clamp(28px, 4vw, 48px) 0 0;
+  padding: 24px;
+  min-height: 260px;
+  border: 1px solid var(--ed-line);
+  background: repeating-linear-gradient(135deg, #fafafa 0 12px, #f3f3f3 12px 24px);
+}
+
+.st-plate-code {
+  font-family: var(--font-mono);
+  font-size: clamp(2rem, 6vw, 4rem);
+  letter-spacing: -0.03em;
+  color: var(--ed-line);
+}
+
+.st-plate figcaption {
+  font-size: 12px;
+  color: var(--ed-faint);
+}
+
+.st-body {
+  margin: clamp(32px, 5vw, 64px) 0 0;
+  border-top: 1px solid var(--ed-line);
+}
+
+.st-sec {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 8px 24px;
+  padding: clamp(20px, 3vw, 32px) 0;
+  border-bottom: 1px solid var(--ed-line);
+}
+
+.st-num {
+  margin: 0;
+  font-family: var(--ed-display);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 900;
+  color: var(--ed-blue);
+  padding-top: 6px;
+}
+
+.st-sec-in h2 {
+  margin: 0 0 10px;
+  font-family: var(--ed-display);
+  font-size: clamp(1.1rem, 2vw, 1.6rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+
+.st-sec-in p {
+  margin: 0 0 10px;
+  max-width: 66ch;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ed-faint);
+}
+
+.st-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.st-grid img { display: block; width: 100%; height: auto; }
+
+.st-grid figcaption {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ed-faint);
+}
+
+.st-next {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: clamp(40px, 6vw, 72px) 0 0;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--ed-line);
+  color: var(--ed-ink);
+  text-decoration: none;
+}
+
+.st-next-key {
+  font-family: var(--ed-display);
+  font-size: clamp(26.65px, 3.91vw, 50px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-weight: 300;
+  color: var(--ed-tag);
+}
+
+.st-next b {
+  font-family: var(--ed-display);
+  /* Measured: "next / <title>" is one 50px/50px line at weight 500, white on
+     dark sections and ink on paper here; the words "next /" are part of it. */
+  font-size: clamp(26.65px, 3.91vw, 50px);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-weight: 500;
+  transition: transform var(--dur-fast) var(--ed-ease);
+}
+
+.st-next:hover b,
+.st-next:focus-visible b { transform: translate3d(6px, 0, 0); }
+
+.st-next em {
+  font-style: normal;
+  font-size: 13px;
+  color: var(--ed-faint);
+}
+
+.st-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: clamp(48px, 7vw, 88px) 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--ed-line);
+}
+
+.st-stamp {
+  font-family: var(--ed-display);
+  /* Measured footer stamp: 200px/180px at 1280, 90px/80px at 393, weight 900,
+     both lines the same width. On a case page the stamp is ink on paper; the
+     asterisk carries the accent as it does everywhere else. */
+  font-weight: 900;
+  font-size: clamp(90px, 15.63vw, 200px);
+  line-height: 0.9;
+  letter-spacing: 0;
+  color: var(--ed-ink);
+  text-decoration: none;
+  display: block;
+}
+.st-stamp .st-stamp-star { color: var(--ed-accent); }
+.st-stamp-line { display: block; }
+
+.st-foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.st-foot-links a { color: var(--ed-faint); }
+
+@media (max-width: 720px) {
+  .st-sec { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* At 320px the measured 200px stamp's word at 15.63vw × 200% root text ran
+   16px past the viewport. The clamp floor is the fix: the stamp measures
+   90px at 393, and 46% of 320 is inside it. */
+@media (max-width: 400px) {
+  .st-stamp { font-size: clamp(46px, 15.63vw, 90px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-next b,
+  .page.cr .cr-lane-chip {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stmt-word,
+  .cb-item,
+  .cb-item::after,
+  .wx-name,
+  .wx-filter button {
+    transition: none;
+  }
+  .stmt-word {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+
+/* ---------- the route transition ---------- */
+
+/* A short fade and rise on navigation, at the reference's own 400 ms intro
+   duration. The reference has no route transition (full page loads); this is
+   ours, timed to its number so the two feel like one system. Reduced motion
+   and scale `none` cut instead of rising. */
+.route-enter {
+  animation: ed-route-in calc(var(--dur-base) * var(--motion-factor, 1)) var(--ed-ease) both;
+}
+@keyframes ed-route-in {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+[data-motion-scale="none"] .route-enter { animation: none; }
+
+/* The shared element: a work row's name and its case title carry the same
+   `view-transition-name` (`case-<slug>`), so the title travels rather than
+   dissolving. Transform/opacity only, at the route's own 400 ms. Browsers
+   without View Transitions never see these rules do anything. */
+::view-transition-group(*.case-title) {
+  animation-duration: calc(var(--dur-base) * var(--motion-factor, 1));
+  animation-timing-function: var(--ed-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) { animation-duration: 0s; }
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none; }
+}
+
+/* ---------- the cursor follower ---------- */
+
+.follow-box {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 320px;
+  aspect-ratio: 16 / 10;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ed-ease);
+  will-change: transform, opacity;
+}
+.follow-box[data-shown="yes"] { opacity: 1; }
+.follow-cell {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  overflow: hidden;
+  background: #f2f2f2;
+  transition: opacity var(--dur-fast) var(--ed-ease);
+}
+.follow-cell[data-active="yes"] { opacity: 1; }
+.follow-cell img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.follow-cell-code {
+  font-family: var(--ed-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ed-faint);
+}
+@media (hover: none), (pointer: coarse) {
+  .follow-box { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .follow-box { display: none; }
+  .route-enter { animation: none; }
+}
+
+/* ---------- the lab folder labels, absorbed ---------- */
+
+/* The reference's lab file names break mid-word on a fixed rhythm, with the
+   timestamp treatment beside them: 14px/12.6px labels under 60px icons. */
+.lab-file {
+  font-family: var(--ed-display);
+  font-size: 14px;
+  line-height: 12.6px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.lab-file-time {
+  font-family: var(--ed-display);
+  font-size: 13px;
+  line-height: 11.7px;
+  font-weight: 500;
+  color: var(--ed-faint);
 }

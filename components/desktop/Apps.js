@@ -6,10 +6,41 @@
    copy of the files. The Terminal is lib/desktop/shell.js; the Code app is a
    Worker from lib/desktop/runner.js. */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
 import { HOME, basename, list, readFile, resolvePath, trash, usage, writeFile, mkdir, move } from "../../lib/desktop/vfs.js";
 import { complete, run as shellRun } from "../../lib/desktop/shell.js";
+import { askShell } from "../../lib/ask";
+
+// The agent layer, vendored from `@avante/ai-cli` (packages/avante-engine/src/agent.js).
+import {
+  MODEL_POOL,
+  EDGE_MODEL,
+  pickModel,
+  describeModel,
+  cyclePermission,
+  permissionMode,
+  traceStep,
+  formatElapsed,
+  consolidate,
+  renderPlan,
+  sponsorFor,
+  adsEnabled,
+  createAgentSession,
+  parseSlash,
+  SLASH_COMMANDS,
+  laneOf,
+  describeLane,
+  createAllowance,
+  planJobs,
+  jobNote,
+  railGroups,
+  SESSION_VIEWS,
+  PROMPT_PROFILES,
+  profileById,
+  parseStructured,
+  SAFETY,
+} from "../../packages/avante-engine/src/agent";
 import { browserRunner, runInWorker, RUN_TIMEOUT } from "../../lib/desktop/runner.js";
 import { REFERENCE_FILES, labStamp } from "../../packages/desktop/index.js";
 
@@ -220,12 +251,12 @@ export function Finder({ ctx }) {
               onClick={() => setPick(row.path)}
               onDoubleClick={() => open(row)}
             >
-              <span className="finder-name">
+              <span className="finder-name lab-file">
                 <ShyIcon name={row.kind === "dir" ? "folder" : isImage(row.name) ? "image" : "file"} size="0.95em" />
                 {row.name}
               </span>
               <span>{row.kind === "dir" ? "—" : size(row.bytes)}</span>
-              <span>{row.updated ? new Date(row.updated).toLocaleString() : "—"}</span>
+              <span className="lab-file-time">{row.updated ? new Date(row.updated).toLocaleString() : "—"}</span>
             </button>
           ))}
           </>
@@ -304,21 +335,244 @@ export function TextEdit({ ctx, win }) {
 }
 
 /* ---------- Terminal ---------- */
+// The desk's shell, with an agent behind it. A line that starts with `/` is a
+// slash command, a line whose first word is a shell verb runs in the VFS, and
+// anything else is a prompt: the agent prints what it read, answers from the
+// site's own model service, and — when the sponsored slot is on — shows one
+// card below the turn. The shell itself is untouched; `shellRun` still decides
+// what `ls` and `cat` mean.
+const SHELL_WORDS = new Set([
+  "ls", "dir", "cd", "pwd", "cat", "echo", "touch", "mkdir", "rm", "mv", "cp", "open", "edit",
+  "help", "clear", "cls", "whoami", "tree", "date", "find", "grep", "wc", "head", "tail",
+  "stat", "du", "write", "append", "run", "true", "false",
+]);
+
+// The open work the desk consolidates. Declared, not fetched: a browser tab
+// cannot read another repository, so the plan is honest about being the desk's
+// own list — and the dedupe and ordering that make it a plan are real.
+const OPEN_WORK = [
+  { id: "bench", repo: "avante", title: "Re-record queries.baseline.tsv with a real bench run", kind: "performance" },
+  { id: "model-golden", repo: "avante", title: "Share a golden fixture between model.rs and the SDK's model.js", kind: "dx", blockedBy: ["bench"] },
+  { id: "dispatch-log", repo: "avante", title: "Log the revision each consumer acknowledged", kind: "automation" },
+  { id: "caption", repo: "shycodelix-site", title: "First completed caption-contrast run on the square plates", kind: "accessibility" },
+  { id: "seo-sitemap", repo: "shycodelix-site", title: "Assert the sitemap lists every route in the live audit", kind: "seo", blockedBy: ["caption"] },
+  { id: "clones", repo: "clipfarm", title: "Confirm the dispatched engine pin on a machine with the clone", kind: "sync" },
+  { id: "esports-pin", repo: "avanteesports", title: "Confirm the dispatched engine pin on a machine with the clone", kind: "sync" },
+];
+
+// The desk's own sessions, as the rail groups them. Declared like OPEN_WORK: a
+// browser tab cannot read another repository's history, so the rail is this
+// desk's, and the grouping it shows is the real thing.
+const DESK_SESSIONS = [
+  { id: "desk", title: "This desk", pinned: true, updatedAt: 0 },
+  { id: "site", title: "shycodelix-site", project: "shycodelix-site", updatedAt: 0 },
+  { id: "live", title: "Agent session", active: true, updatedAt: 0 },
+  { id: "reader", title: "Reader contrast audit", updatedAt: 0 },
+  // The bot's chats: the session a turn started on the phone is the same session
+  // the rail shows, in its own group, wherever it is later answered from.
+  { id: "tg", title: "@avanteenginebot", kind: "telegram", updatedAt: 0 },
+];
+
+function deskStore() {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export function Terminal({ ctx }) {
   const { tree, apply, openApp, notify } = ctx;
   const [cwd, setCwd] = useState(HOME);
-  const [lines, setLines] = useState([{ kind: "muted", text: "shycodelix desk — a real shell over this desk's files. Type `help`." }]);
+  const [lines, setLines] = useState([{ kind: "muted", text: "shycodelix desk — a real shell over this desk's files, with an agent attached. `help` for the shell, `/buffy` for the plan." }]);
   const [cmd, setCmd] = useState("");
   const [history, setHistory] = useState([]);
   const [at, setAt] = useState(-1);
+  const [busy, setBusy] = useState(false);
+  const session = useRef(null);
+  if (!session.current) session.current = createAgentSession({ store: deskStore(), key: "shy.agent.v1", limit: 200 });
+  const allowance = useRef(null);
+  if (!allowance.current) allowance.current = createAllowance({ store: deskStore(), key: "shy.allowance.v1", today: todayKey() });
+  const [permission, setPermission] = useState(() => session.current.permission);
+  const [model, setModel] = useState(() => session.current.model);
+  const [ads, setAds] = useState(() => session.current.ads);
+  // The rail's rows are the desk's own sessions, and the one the agent is holding
+  // is aged by the turn that just ran: `updatedAt` is a moment, not a distance, so
+  // the group a row lands in and the age it prints are the real ones.
+  const [rail, setRail] = useState(() => DESK_SESSIONS.map((row) => ({ ...row, updatedAt: Date.now() })));
+  // The prompt profile is the composer's own, not the session's: it changes what
+  // the answer is asked to be, and the safety boundary above it never moves.
+  const [profile, setProfile] = useState(() => PROMPT_PROFILES[0].id);
+  const [picker, setPicker] = useState(false);
   const input = useRef(null);
-  const list = useRef(null);
+  const terminalList = useRef(null);
+  const asking = useRef(false);
+
+  // One pick per model, not one per render: the pill, the turn, the allowance and
+  // the picker all read the same answer, so a pill and the turn it labels can
+  // never disagree about which lane was spent.
+  const activePick = useMemo(() => pickModel({ task: "chat", keyed: false, prefer: model }), [model]);
+
+  const nextProfile = () => {
+    const cursor = PROMPT_PROFILES.findIndex((entry) => entry.id === profile);
+    setProfile(PROMPT_PROFILES[(cursor + 1) % PROMPT_PROFILES.length].id);
+  };
 
   useEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+    if (terminalList.current) terminalList.current.scrollTop = terminalList.current.scrollHeight;
   }, [lines]);
 
-  const emit = (entry) => setLines((prev) => [...prev, entry]);
+  const emit = (entry) => {
+    const row = typeof entry === "string" ? { kind: "out", text: entry } : entry;
+    session.current.append(row);
+    setLines((prev) => [...prev, row]);
+  };
+
+  const setMode = (next) => {
+    session.current.setPermission(next).save();
+    setPermission(next);
+  };
+
+  // One turn: the trace, the answer, the cost line, and the one card.
+  async function prompt(question) {
+    if (asking.current) {
+      emit({ kind: "muted", text: "still thinking about the last one." });
+      return;
+    }
+    asking.current = true;
+    setBusy(true);
+    const started = Date.now();
+    const pick = activePick;
+    const shape = profileById(profile);
+    emit({ kind: "muted", text: traceStep("Read", "this desk's files").text });
+    emit({ kind: "muted", text: traceStep("Search", question.split(/\s+/).slice(0, 4).join(" ")).text });
+    try {
+      const out = await askShell(question);
+      // One answer, three parts: the reasoning the model printed above its fence,
+      // the patch it wants applied, and the prose left over. A coding terminal
+      // renders the patch as a patch; pasting it into a wall of markdown is what
+      // makes people stop reading the answer.
+      const parts = parseStructured(out.reply || "");
+      const stamp = out.cachedAt ? new Date(out.cachedAt).toLocaleString() : "";
+      const label = out.status === "facts"
+        ? "On-record fallback (model offline): "
+        : out.status === "lastKnownGood"
+          ? `Last known answer${stamp ? ` from ${stamp}` : ""} (model offline): `
+          : out.status === "cached"
+            ? `Cached answer${stamp ? ` from ${stamp}` : ""}: `
+            : "";
+      emit({
+        kind: out.reply && !["facts", "lastKnownGood"].includes(out.status) ? "out" : "err",
+        text: out.reply ? label + (parts.prose || parts.patch) : out.message,
+      });
+      if (parts.reasoning) emit({ kind: "muted", text: `reasoning · ${parts.reasoning.split(/\r?\n/)[0]}` });
+      if (parts.patch) {
+        const rows = parts.patch.split("\n").length;
+        emit({ kind: "muted", text: `patch · ${parts.language || "text"} · ${rows} line${rows === 1 ? "" : "s"}` });
+        emit({ kind: "out", text: parts.patch });
+      }
+      emit({ kind: "muted", text: `${formatElapsed(Date.now() - started)} · ${describeModel(pick.model)} · ${permissionMode(permission).label} · prompt: ${shape.label}` });
+      if (adsEnabled({ ads })) {
+        emit({ kind: "sponsor", card: sponsorFor(session.current.turn) });
+      }
+      session.current.endTurn();
+      setRail((rows) => rows.map((row) => (row.id === "live" ? { ...row, updatedAt: Date.now(), active: true } : row)));
+      allowance.current.spend(laneOf(pick.model).id, todayKey());
+    } finally {
+      asking.current = false;
+      setBusy(false);
+    }
+  }
+
+  const slash = (parsed) => {
+    switch (parsed.command) {
+      case "model": {
+        if (!parsed.arg) {
+          emit({ kind: "out", text: `active: ${describeModel(pickModel({ task: "chat", keyed: false, prefer: model }).model)}` });
+          for (const entry of MODEL_POOL) emit({ kind: "muted", text: `  ${entry.id.padEnd(24)} ${entry.tier.padEnd(9)} ${entry.context.toLocaleString()} ctx` });
+          emit({ kind: "muted", text: `  ${EDGE_MODEL.id.padEnd(24)} no key needed` });
+          return;
+        }
+        const known = MODEL_POOL.find((entry) => entry.id === parsed.arg) || (parsed.arg === EDGE_MODEL.id ? EDGE_MODEL : null);
+        if (!known) {
+          emit({ kind: "err", text: `unknown model '${parsed.arg}'. /model lists them.` });
+          return;
+        }
+        session.current.setModel(known.id).save();
+        setModel(known.id);
+        emit({ kind: "out", text: `pinned ${known.id} · ${known.name}` });
+        return;
+      }
+      case "buffy":
+      case "plan": {
+        const plan = consolidate(OPEN_WORK);
+        emit({ kind: "out", text: `Buffy consolidated ${plan.tasks.length} open rows across ${plan.groups.length} repos.` });
+        for (const line of renderPlan(plan).split("\n")) emit({ kind: line.startsWith("###") ? "out" : "muted", text: line });
+        emit({ kind: "muted", text: "The desk is a page: the plan is the deliverable, and the runs happen in CI." });
+        return;
+      }
+      case "permissions": {
+        const next = cyclePermission(permission);
+        setMode(next);
+        const mode = permissionMode(next);
+        emit({ kind: "out", text: `${mode.label} — ${mode.detail}` });
+        return;
+      }
+      case "ads": {
+        const next = !ads;
+        session.current.setAds(next).save();
+        setAds(next);
+        emit({ kind: "out", text: next ? "Sponsored card slot on: one card below a finished turn, disclosed." : "Sponsored card slot off: no card is rendered at all." });
+        return;
+      }
+      case "allowance": {
+        const lane = laneOf(activePick.model).id;
+        const check = allowance.current.canAfford(lane);
+        emit({ kind: "out", text: `${allowance.current.remaining()} of ${allowance.current.plan.turnsPerDay} free turns left today · ${allowance.current.spent} spent` });
+        for (const entry of Object.entries(allowance.current.plan.cost)) emit({ kind: "muted", text: `  ${entry[0].padEnd(16)} ${entry[1]} turn${entry[1] === 1 ? "" : "s"}` });
+        emit({ kind: check.ok ? "muted" : "err", text: check.ok ? `This turn (${lane}) costs ${check.cost}.` : `This turn (${lane}) costs ${check.cost} and does not fit; /model can pick a cheaper lane.` });
+        return;
+      }
+      case "sessions": {
+        // The rail is the desk's own rows, aged from the moments they were last
+        // touched — this turn updates the live one — so the grouping is the same
+        // grouping the app shell would draw, not a caption about it.
+        const groups = railGroups(rail, Date.now());
+        emit({ kind: "out", text: `SESSIONS · ${SESSION_VIEWS.map((view) => view.label).join(" · ")}` });
+        for (const [key, label] of [["pinned", "PINNED"], ["projects", "PROJECTS"], ["active", "ACTIVE"], ["sessions", "SESSIONS"], ["telegram", "TELEGRAM"]]) {
+          if (!groups[key].length) continue;
+          emit({ kind: "out", text: label });
+          for (const row of groups[key]) emit({ kind: "muted", text: `  ${row.title}${row.project ? ` · ${row.project}` : ""}  ${row.age}` });
+        }
+        emit({ kind: "muted", text: `Jobs: ${jobNote(planJobs(OPEN_WORK))}` });
+        return;
+      }
+      case "prompt": {
+        // The profile is a composer setting with a name, so it is readable from
+        // the command line the way the permission mode is.
+        const shape = profileById(parsed.arg || profile);
+        if (parsed.arg && shape.id !== parsed.arg) {
+          emit({ kind: "err", text: `unknown profile '${parsed.arg}'. /prompt lists them.` });
+          return;
+        }
+        if (parsed.arg) setProfile(shape.id);
+        emit({ kind: "out", text: `prompt: ${shape.label}` });
+        emit({ kind: "muted", text: `  ${shape.system}` });
+        emit({ kind: "muted", text: "  safety · " + SAFETY });
+        return;
+      }
+      case "clear":
+        setLines([]);
+        session.current.clear();
+        return;
+      default:
+        emit({ kind: "err", text: `/${parsed.command} is not a slash command. Try: ${SLASH_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}.` });
+    }
+  };
 
   const submit = (raw) => {
     const line = raw.trim();
@@ -335,6 +589,25 @@ export function Terminal({ ctx }) {
     }
     setHistory((prev) => [...prev.filter((item) => item !== line), line]);
     setAt(-1);
+
+    const parsed = parseSlash(line);
+    if (parsed) {
+      slash(parsed);
+      return;
+    }
+
+    const [head] = line.toLowerCase().split(/\s+/);
+    const looksLikeShell = SHELL_WORDS.has(head) || line.startsWith("? ") || line.startsWith("./");
+    if (!looksLikeShell) {
+      // A sentence is a prompt. That is the point of a coding terminal.
+      prompt(line);
+      return;
+    }
+    if (line.startsWith("?")) {
+      prompt(line.slice(1));
+      return;
+    }
+
     const result = apply(() => shellRun(tree, line, { cwd, user: "shy", now: Date.now() }));
     if (result.cwd) setCwd(result.cwd);
     const effect = result.effect;
@@ -381,12 +654,79 @@ export function Terminal({ ctx }) {
 
   return (
     <div className="app-shell desk-term-shell">
-      <div className="desk-term" ref={list} onClick={() => input.current?.focus()}>
-        {lines.map((line, index) => (
-          <div key={index} className={`desk-term-line term-${line.kind}`}>
-            {line.text}
-          </div>
-        ))}
+      <div className="desk-term" ref={terminalList} onClick={() => input.current?.focus()}>
+        {lines.map((line, index) =>
+          line.card ? (
+            <div key={index} className="term-sponsor">
+              <p className="term-sponsor-head">
+                <span className="term-sponsor-tag">SPONSORED</span>
+                <a href={line.card.url} target="_blank" rel="noopener noreferrer">{line.card.label}</a>
+              </p>
+              <p className="term-sponsor-line">{line.card.line}</p>
+              <p className="term-sponsor-foot">
+                <span>{line.card.disclosure}</span>
+                <button type="button" aria-label={`Useful sponsor: ${line.card.label}`}>▲</button>
+                <button type="button" aria-label={`Not useful sponsor: ${line.card.label}`}>▼</button>
+              </p>
+            </div>
+          ) : (
+            <div key={index} className={`desk-term-line term-${line.kind}`}>{line.text}</div>
+          )
+        )}
+        {busy && <div className="desk-term-line term-muted">working…</div>}
+        <div className="term-bar">
+          <button type="button" className="term-pill" onClick={() => setMode(cyclePermission(permission))} title={permissionMode(permission).detail}>
+            {permissionMode(permission).label}
+          </button>
+          {/* The lane pill is the picker's door: it already names the model the
+              next turn will use, so the list of the others belongs under the name
+              a person is reading rather than behind a slash command alone. */}
+          <button
+            type="button"
+            className="term-pill term-pill-soft"
+            onClick={() => setPicker((open) => !open)}
+            aria-expanded={picker}
+            aria-label={`${describeModel(activePick.model)} · ${describeLane(activePick.model)} — choose another model`}
+            title={activePick.reason === "offline" ? "No key in this page: the on-device profile answers." : "Pick an open-weight model"}
+          >
+            {describeModel(activePick.model)} · {describeLane(activePick.model)}
+          </button>
+          {/* The profile is a composer setting, so it sits in the composer's own
+              row and cycles in place; /prompt names the same four. */}
+          <button
+            type="button"
+            className="term-pill term-pill-soft"
+            onClick={nextProfile}
+            aria-label={`prompt: ${profileById(profile).label} — switch to the next profile`}
+            title={profileById(profile).system}
+          >
+            prompt: {profileById(profile).label}
+          </button>
+          {ads && <span className="term-pill term-pill-soft">sponsored slot on</span>}
+        </div>
+        {picker && (
+          <ul className="term-picker" aria-label="Choose a model">
+            {[...MODEL_POOL, EDGE_MODEL].map((entry) => (
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  aria-pressed={entry.id === model}
+                  onClick={() => {
+                    session.current.setModel(entry.id).save();
+                    setModel(entry.id);
+                    setPicker(false);
+                    emit({ kind: "muted", text: `pinned ${entry.id} · ${entry.name}` });
+                  }}
+                >
+                  <b>{entry.name}</b>
+                  <span>
+                    {entry.tier} · {entry.context.toLocaleString()} ctx
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <form
           className="desk-term-form"
           onSubmit={(event) => {
@@ -401,7 +741,7 @@ export function Terminal({ ctx }) {
             value={cmd}
             autoFocus
             spellCheck="false"
-            aria-label="Terminal command"
+            aria-label="Terminal command or prompt"
             onChange={(event) => setCmd(event.target.value)}
             onKeyDown={onKey}
           />

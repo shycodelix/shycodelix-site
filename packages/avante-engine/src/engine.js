@@ -430,7 +430,6 @@ class WasmBackend {
    a native module at runtime rather than bundled — a bundler that rewrote these
    paths would break the pair. If anything about that fails, the raw ABI below
    answers with the identical world. */
-const GLUE_URL = "/avante/pkg/avante_engine.js";
 const GLUE_WASM = "/avante/pkg/avante_engine_bg.wasm";
 
 class BindingsBackend {

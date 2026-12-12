@@ -6,8 +6,12 @@
  * artwork. Most of that is a habit, and a habit needs a gate — this fails the
  * build when a canvas is sized with `Math.min(…devicePixelRatio…, N)` again.
  *
- * Two surfaces are exempt, and they say why in the allowlist below: both lower
- * detail for a measured reason (a tier, a frame budget), not to save bytes.
+ * One surface is exempt, and it says why in the allowlist below: a device tier
+ * on a decorative canvas, not a frame budget. The 3D renderer used to be the
+ * other one, with a 0.5 render scale the frame governor could reach; that
+ * exemption is gone. The governor sheds shadow resolution, post effects and
+ * draw distance now and the picture stays at the display's resolution, so the
+ * file that carried the exception no longer needs one.
  *
  * Usage:  node scripts/check-fidelity.mjs   (or `npm run check:fidelity`)
  */
@@ -17,10 +21,6 @@ import { join } from "node:path";
 const ROOTS = ["components", "lib", "app", "packages/avante-engine/src"];
 
 const ALLOW = new Map([
-  [
-    "components/openworld/render3d.js",
-    "3D renderer: the frame governor lowers render scale to hold the target FPS; it is a measured frame budget, not asset compression.",
-  ],
   [
     "components/ReaderField.js",
     "the reader's ambient field: its cap is a device tier (fewer streaks on a phone), and the canvas is decoration behind text.",

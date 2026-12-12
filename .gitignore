@@ -152,3 +152,6 @@ crates/**/pkg/
 /.open-next/
 /.wrangler/
 .cache/world-assets
+
+# Tauri build output (CI only)
+/src-tauri/target/

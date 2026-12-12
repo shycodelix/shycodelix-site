@@ -20,6 +20,7 @@ const routes = [
   ["/work", ["ItemList", "BreadcrumbList"]],
   ["/os", ["BreadcrumbList"]],
   ["/os/desktop", ["WebApplication", "BreadcrumbList"]],
+  ["/room", ["BreadcrumbList"]],
   ...caseStudyOrder.map((slug) => [`/work/${slug}`, ["Article", "BreadcrumbList"]]),
 ];
 const failures = [];

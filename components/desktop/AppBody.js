@@ -35,7 +35,6 @@ const BODIES = {
 export default function AppBody({ appId, ctx, win }) {
   const Body = BODIES[appId];
   if (!Body) return <p className="app-error">No app called “{appId}” is installed on this desk.</p>;
-  if (appId === "openworld") return <Body ctx={ctx} />;
   return <Body ctx={ctx} win={win} />;
 }
 

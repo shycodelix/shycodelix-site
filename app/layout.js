@@ -10,16 +10,28 @@ import "./ui-motion.css";
 // Loaded once here so every page reads the same component sheet.
 import "./shy-ui.css";
 import Cursor from "../components/Cursor";
+import CornerBars from "../components/CornerBars";
+// The site shell: the two corner bars, the kinetic rows and the editorial heads
+// every route reads.
+import "./editorial.css";
 import Curtain from "../components/Curtain";
 import AchievementToast from "../components/AchievementToast";
 import ReaderPalette from "../components/ReaderPalette";
 import "./ReaderPalette.css";
 
 // Self-host every typeface so production builds never fetch Google Fonts.
-const display = localFont({ src: "./fonts/archivo-variable.ttf", weight: "100 900", variable: "--font-display", display: "swap" });
+// The editorial faces are the measured pair (avante/packages/avante-editorial/
+// REFERENCE-TOKENS.md, 2026-12-12): Outfit for display and text, EB Garamond
+// italic for the alternate cut. Archivo and DM Sans stay loaded for the reader
+// and desk surfaces that already read them; nothing is fetched at runtime.
+const display = localFont({ src: "./fonts/outfit-latin.woff2", weight: "100 900", variable: "--font-display", display: "swap" });
 const pixel = localFont({ src: "./fonts/press-start-2p.ttf", weight: "400", variable: "--font-pixel", display: "swap" });
 const micro = localFont({ src: "./fonts/silkscreen.ttf", weight: "400", variable: "--font-micro", display: "swap" });
-const body = localFont({ src: "./fonts/dm-sans-variable.ttf", weight: "100 1000", variable: "--font-body", display: "swap" });
+const body = localFont({ src: "./fonts/outfit-latin.woff2", weight: "100 900", variable: "--font-body", display: "swap" });
+// EB Garamond: the variable upright file is self-hosted at native resolution;
+// the italic cut is synthesized by the browser from it (font-style: italic on
+// a variable font without an ital axis falls back to oblique synthesis).
+const alt = localFont({ src: "./fonts/eb-garamond-variable.ttf", weight: "400 800", variable: "--font-alt", display: "swap" });
 // Outfit's wght axis is 100-900, preserving the reader's 800/900 display weights.
 const grotesk = localFont({ src: "./fonts/outfit-latin.woff2", weight: "100 900", variable: "--font-grotesk", display: "swap" });
 
@@ -97,7 +109,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${grotesk.variable} ${pixel.variable} ${micro.variable}`}>
+    <html lang="en" className={`${display.variable} ${body.variable} ${grotesk.variable} ${pixel.variable} ${micro.variable} ${alt.variable}`}>
       <body>
         <Cursor />
         {/* Every surface opens with a bar of controls — the reader dock, the room
@@ -106,6 +118,9 @@ export default function RootLayout({ children }) {
             Enter on the revealed skip link moves focus there. */}
         <a className="skip-link" href="#content">Skip to content</a>
         {children}
+        {/* The four-corner quick nav: the same four items at both edges, and
+            `lab` pulls the Desktop OS up without leaving the page. */}
+        <CornerBars />
         <Curtain />
         {/* One toast for the whole site: a secret found in the desktop or in
             the reader is announced in the same place, and it is the live region

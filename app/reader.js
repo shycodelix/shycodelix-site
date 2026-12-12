@@ -447,7 +447,7 @@ export default function Profile() {
               Open the desktop <span>[⌘Space]</span>
             </Link>
             <span className="rd-launch-note">
-              A penthouse studio that opens onto a coastal boulevard and a neon block. The monitor boots the desktop; Esc pauses.
+              The game boots from the desktop as <b>AVANTE_OPEN_WORLD.EXE</b>: one icon, one window, and Esc returns to the desk.
             </span>
           </div>
           <div className="rd-lab-links">
@@ -460,7 +460,7 @@ export default function Profile() {
               <span>Open the nested desktop directly.</span>
             </Link>
           </div>
-          <a className="rd-kit" href="/os">
+          <a className="rd-kit" href="/os/desktop/">
             <img src="/kit/scene-starting.webp" alt="Starting scene from the Pixels-3 stream overlay pack" width={1200} height={675} loading="lazy" />
             <span className="rd-kit-body">
               <em className="rd-mono">Stream kit</em>

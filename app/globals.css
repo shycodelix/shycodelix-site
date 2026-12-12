@@ -139,7 +139,7 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .shot { flex: none; height: 58vh; aspect-ratio: var(--ar); position: relative; overflow: hidden; scroll-snap-align: center; background: var(--lav); border: 2px solid var(--ink); box-shadow: 6px 6px 0 rgba(30, 22, 51, 0.25); }
 .shot img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s; }
 .shot:hover img { transform: scale(1.04); }
-.shot figcaption { position: absolute; inset: auto 0 0 0; display: grid; padding: 1.5rem 1.1rem 0.9rem; color: #fff; background: linear-gradient(transparent, rgba(30, 22, 51, 0.85)); }
+.shot figcaption { position: absolute; inset: auto 0 0 0; display: grid; padding: 1.5rem 1.1rem 0.9rem; color: #fff; background: linear-gradient(rgba(30, 22, 51, 0.88), rgba(30, 22, 51, 0.96)); }
 .shot figcaption b { font-size: 1.05rem; }
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
   .hs-stick { position: sticky; top: 0; height: 100vh; overflow: hidden; display: flex; align-items: center; padding: 0; }
@@ -185,6 +185,15 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .reveal.in { opacity: 1; transform: none; }
 @media (scripting: none) { .reveal { opacity: 1 !important; transform: none !important; } }
 @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1 !important; transform: none !important; transition: none !important; } }
+
+/* The reveal is mounted by more than one page (the creator home, the about page,
+   the reader's achievements), so its escape lives in the sheet that defines it
+   rather than in each page's sheet. A reader who asked for less motion gets the
+   content at rest: visible, no entrance, no wait. The reader's scroll scrub and
+   its field are not this class and are not touched by this block. */
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+}
 
 /* Avante block in reader mode */
 .avante-sec { padding: clamp(3.5rem, 8vw, 7rem) 1.25rem; text-align: center; color: #E8E8E8; background: #101010 url(/avante/kv.jpg) center / cover; border-block: 2px solid var(--ink); }
@@ -526,8 +535,12 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .bubble .btn { font-size: 0.82rem; padding: 0.35rem 0.5rem; }
 
 /* 404 */
-.lost { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; background: #6FA9E0; }
-.lost-win { width: min(30rem, 100%); background: var(--xp-face); border: 2px solid var(--xp-blue); border-radius: 7px 7px 0 0; box-shadow: 6px 6px 0 rgba(10, 36, 106, 0.3); }
+/* The dialog is pale XP chrome on the blue ground. Its ink is pinned here and
+   not taken from `--ink`: that token is the reader's near-white on dark paper,
+   which on this surface reads as invisible (measured at 393px, December). The
+   blue title bar keeps its white text in `.lost-bar`. */
+.lost { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; background: #6FA9E0; color: #1E1633; }
+.lost-win { width: min(30rem, 100%); background: var(--xp-face); border: 2px solid var(--xp-blue); border-radius: 7px 7px 0 0; box-shadow: 6px 6px 0 rgba(10, 36, 106, 0.3); color: #1E1633; }
 .lost-bar { display: flex; align-items: center; gap: 0.45rem; margin: 2px; padding: 0.32rem 0.5rem; border-radius: 5px 5px 0 0; color: #fff; background: linear-gradient(var(--xp-blue-1), var(--xp-blue-3)); font-family: var(--font-micro), monospace; font-size: 0.8rem; }
 .lost-body { display: grid; gap: 0.7rem; padding: 1rem; background: var(--xp-face-2); }
 .lost-title { font-family: var(--font-pixel), monospace; font-size: 0.85rem; line-height: 1.6; }
@@ -542,7 +555,7 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--line);
   background: #fff;
-  color: var(--ink);
+  color: #1E1633;
   font-size: 0.78rem;
   text-decoration: none;
 }

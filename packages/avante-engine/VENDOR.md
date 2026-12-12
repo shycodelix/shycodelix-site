@@ -32,3 +32,30 @@ player's timeline.
 The site builds on Workers and the desktop app builds native; both consume the
 same table (`avante/docs/MEDIA.md`). A copy with a pinned digest is the same
 guarantee a lockfile gives, without pretending this repository owns the source.
+
+# Vendored agent layer
+
+`src/agent.js` in this folder is a copy of the agent half of the Avante SDK's
+`src/ai-cli.js` — the model router, the permission modes, the trace, Buffy's
+consolidator, the sponsored slot, the session, the lanes and their disclosures,
+the daily allowance, the jobs, the rail (now five groups, the bot's chats
+included), the prompt profiles and the ensemble judge, the `@avanteenginebot`
+bridge and the absorption gate. The other half of `ai-cli.js` (the `engine.*`
+command registry the Rust CLI owns: `COMMANDS`, `cliName`, `commandById`,
+`validateArgs`, `renderHelp`) is not vendored and has no surface here.
+
+| | |
+| --- | --- |
+| Source | `github.com/shycodelix/avante` — `packages/avante-engine-sdk/src/ai-cli.js` |
+| Copied by hand | so the terminal, the ask route and Buffy read one table |
+| Parity gate | `scripts/test-agent.mjs`: the copy's export set is fixed, and every
+table it carries is pinned by value — a re-vendor that drops or renames an export,
+or drifts a table the site asserts, fails there |
+| Upstream gate | `avante/scripts/test-ai-cli.mjs` asserts the same values, so a change
+landing on one side and not the other fails one of the two suites |
+
+## Updating it
+
+Copy the agent half of `ai-cli.js` into `src/agent.js` (upstream wins on
+disagreement), then run `node scripts/test-agent.mjs` in this repository: the
+parity test names the first thing that is missing or changed.

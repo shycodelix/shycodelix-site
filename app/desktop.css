@@ -367,10 +367,14 @@
   position: absolute;
   inset: var(--menubar-h) 0 calc(var(--dock-h) + 10px);
   z-index: 10;
+  /* The layer spans the desk, but only its windows are a surface. Without this
+     the empty part of the layer ate every press meant for a desktop icon. */
+  pointer-events: none;
 }
 
 .desk-win {
   position: absolute;
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   min-width: 320px;
@@ -1629,4 +1633,262 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+
+/* ---------------------------------------------------------------------------
+   The agent terminal's chrome: the permission pill, the trace line, the
+   sponsored card. Everything here sits inside the terminal's own window; none
+   of it is a floating overlay, and the sponsored card never covers the input
+   or the scrollback above it.
+   --------------------------------------------------------------------------- */
+
+.term-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 0 2px;
+}
+
+.term-pill {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.term-pill:hover {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Two of the soft pills are controls now — the lane pill opens the picker and
+   the profile pill cycles — so they answer the pointer. */
+.term-pill-soft {
+  cursor: pointer;
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+/* The model picker hangs under the lane pill inside the window: the same glass
+   as the pills, one row per model, the pinned one named. It is part of the
+   window rather than a floating menu, so it never covers the input. */
+.term-picker {
+  margin: 0;
+  padding: 6px 0 4px;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.term-picker button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  padding: 5px 9px;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.term-picker button:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.term-picker button[aria-pressed="true"] {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.term-picker button:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 1px;
+}
+
+.term-picker b {
+  font-weight: 700;
+}
+
+.term-picker span {
+  margin-left: auto;
+  opacity: 0.66;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.term-meta {
+  opacity: 0.66;
+  font-size: 11.5px;
+}
+
+.term-sponsor {
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.term-sponsor-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+
+.term-sponsor-tag {
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.62;
+}
+
+.term-sponsor-head a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.term-sponsor-line {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+
+.term-sponsor-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 10.5px;
+  opacity: 0.7;
+}
+
+.term-sponsor-foot span {
+  flex: 1;
+}
+
+.term-sponsor-foot button {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  min-width: 26px;
+  min-height: 26px;
+  cursor: pointer;
+}
+
+/* The card's controls are keyboard-reachable, so the ring has to be visible on
+   a dark desk as well as the default. */
+.term-pill:focus-visible,
+.term-sponsor-head a:focus-visible,
+.term-sponsor-foot button:focus-visible {
+  outline: 2px solid #ffcf6e;
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   AVANTE_OPEN_WORLD.EXE
+
+   One icon on the desktop, one item in the Dock, one entry in Launchpad, and
+   one window where the world runs. The scene is `.rw`, which owns the viewport
+   on its own route with `position: fixed; z-index: 60`; embedded here it takes
+   the window's box instead, so it paints inside the frame and never over the
+   desk's own chrome.
+   --------------------------------------------------------------------------- */
+
+.desk-icons {
+  position: absolute;
+  top: calc(var(--menubar-h) + 14px);
+  right: 18px;
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+}
+
+.desk-icon {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 108px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--glass-ink, #f2f4f8);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  cursor: pointer;
+}
+
+.desk-icon:hover,
+.desk-icon:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.ow-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #05060a;
+}
+
+.ow-app-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ow-app .rw {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.ow-app-line {
+  margin: 0;
+  padding: 7px 11px;
+  border-top: 1px solid rgba(186, 206, 236, 0.18);
+  background: #0a0c12;
+  color: #c8d2e0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.ow-app-line code {
+  font-family: inherit;
+  color: #f2f4f8;
+}
+
+.ow-app-line a {
+  color: #7cf0c0;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .desk-icons { display: none; }
 }
