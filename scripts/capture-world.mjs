@@ -16,6 +16,14 @@
      CAPTURE_ROUTE           route to open                 (default /os/desktop/)
      CAPTURE_APP             press the desktop icon first  (default 1)
      CAPTURE_SETTLE          ms to wait before the shutter (default 12000)
+     CAPTURE_SCROLL          page mode only: scroll to a selector mid-wait (default "")
+     CAPTURE_REDUCED         page mode only: 1 emulates reduced motion (default 0)
+
+   Page mode is the editorial twin of the world shot: `CAPTURE_APP=0` on a route
+   that is not the desk. It scrolls to the named selector while the settle
+   runs, so a scroll reveal has fired by the shutter, and records the reveal
+   counts in the log line — the picture alone cannot say whether the observer
+   fired, or whether the sheet settled it under reduced motion.
 
    It serves `out/` itself, so no dev server is started and the tree under test
    is the export that ships.
@@ -35,6 +43,8 @@ const OPEN_APP = process.env.CAPTURE_APP !== "0";
 // focused: the HUD opens a tip on focus, so naming one here puts it in the frame.
 const TIP = process.env.CAPTURE_TIP || "";
 const SETTLE = Number(process.env.CAPTURE_SETTLE || 12000);
+const SCROLL_TO = process.env.CAPTURE_SCROLL || "";
+const REDUCED = process.env.CAPTURE_REDUCED === "1";
 const OUT = "out";
 const DIR = "captures";
 const PORT = Number(process.env.CAPTURE_PORT || 3400);
@@ -72,7 +82,11 @@ const browser = await chromium.launch({
     "--ignore-gpu-blocklist", "--enable-webgl", "--disable-dev-shm-usage", "--no-sandbox",
   ],
 });
-const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
+const context = await browser.newContext({
+  viewport: { width: W, height: H },
+  deviceScaleFactor: DPR,
+  reducedMotion: REDUCED ? "reduce" : "no-preference",
+});
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(String(error).slice(0, 240)));
@@ -107,6 +121,17 @@ try {
     return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "context without a renderer name";
   });
   await page.waitForTimeout(SETTLE);
+  if (SCROLL_TO) {
+    // A scroll reveal reads its stagger from `--d`; hold the frame long enough
+    // for it to land, then say how many reveals fired and how many settled.
+    await page.locator(SCROLL_TO).first().scrollIntoViewIfNeeded({ timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+    facts.reveals = await page.evaluate(() => ({
+      total: document.querySelectorAll(".reveal").length,
+      in: document.querySelectorAll(".reveal.in").length,
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    }));
+  }
   // A route may name a section (`/#clients`). The hash is applied after the page
   // has drawn, because a client-rendered section can arrive after the load event.
   const hash = ROUTE.includes("#") ? ROUTE.slice(ROUTE.indexOf("#")) : "";

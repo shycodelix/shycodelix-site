@@ -35,6 +35,14 @@ on:
         description: "data-tip id to focus before the shot (blank = none)"
         default: ""
         type: string
+      scroll:
+        description: "Page mode (app=0): selector to scroll to before the shot (blank = top)"
+        default: ""
+        type: string
+      reduced:
+        description: "Page mode (app=0): 1 emulates reduced motion"
+        default: "0"
+        type: string
 
 permissions:
   contents: read
@@ -75,6 +83,8 @@ jobs:
           CAPTURE_ROUTE: ${{ inputs.route }}
           CAPTURE_APP: ${{ inputs.app }}
           CAPTURE_TIP: ${{ inputs.tip }}
+          CAPTURE_SCROLL: ${{ inputs.scroll }}
+          CAPTURE_REDUCED: ${{ inputs.reduced }}
         run: xvfb-run -a node scripts/capture-world.mjs
 
       - name: Upload the picture
