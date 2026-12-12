@@ -1,5 +1,5 @@
 {
-  "$comment": "The only licence source for the Avante Engine and everything built on it. scripts/notices.mjs writes THIRD_PARTY_NOTICES.md from this file; scripts/check-licences.mjs fails a build when a shipped asset has no entry here. Add an entry before you add a file. `paths` are prefixes under the consumer's public/ folder that this entry covers; `modified` means we changed the file and the notice says so.",
+  "$comment": "The only licence source for the Avante Engine and everything built on it. scripts/notices.mjs writes THIRD_PARTY_NOTICES.md from this file; scripts/check-licences.mjs fails a build when a shipped asset has no entry here. Add an entry before you add a file. \"Client-supplied\" means the file is the client's own artwork, used with their permission: no public licence is claimed for it. `paths` are prefixes under the consumer's public/ folder that this entry covers; `modified` means we changed the file and the notice says so.",
   "allowed": [
     "MIT",
     "Apache-2.0",
@@ -10,7 +10,8 @@
     "CC0-1.0",
     "CC-BY-3.0",
     "CC-BY-4.0",
-    "OFL-1.1"
+    "OFL-1.1",
+    "Client-supplied"
   ],
   "entries": [
     {
@@ -226,6 +227,21 @@
         "brands/mcdonalds.svg"
       ],
       "note": "Monochrome guest mark for the roster wall. The trademark belongs to the brand; simple-icons releases the artwork under CC0."
+    },
+    {
+      "id": "brand-avante",
+      "name": "Avante Esports mark",
+      "kind": "icons",
+      "licence": "Client-supplied",
+      "licenceUrl": "https://drive.google.com/file/d/1uzmQm-zf3M92ZkdiAMmCLPzfMIyH07r2/view",
+      "source": "Supplied by the client: AVANTE ESPORTS - NEWSROOM GRAPHICS (4).png, cropped to the glyph",
+      "copyright": "Avante Esports",
+      "modified": true,
+      "added": "2026-12-12",
+      "paths": [
+        "brands/avante-esports.png"
+      ],
+      "note": "Cropped from the client's newsroom graphic and keyed to transparent black ink. No licence is claimed; the client supplied the file."
     }
   ]
 }

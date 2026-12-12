@@ -47,6 +47,16 @@ This file is generated from `licenses.json` by `scripts/notices.mjs`. Edit the J
 - Added: 2026-12-12
 - Note: Monochrome guest mark for the roster wall. The trademark belongs to the brand; simple-icons releases the artwork under CC0.
 
+### Avante Esports mark
+
+- Licence: Client-supplied
+- Licence text: https://drive.google.com/file/d/1uzmQm-zf3M92ZkdiAMmCLPzfMIyH07r2/view
+- Source: Supplied by the client: AVANTE ESPORTS - NEWSROOM GRAPHICS (4).png, cropped to the glyph
+- Copyright: Avante Esports
+- Modified: yes
+- Added: 2026-12-12
+- Note: Cropped from the client's newsroom graphic and keyed to transparent black ink. No licence is claimed; the client supplied the file.
+
 ### DoorDash mark
 
 - Licence: CC0-1.0

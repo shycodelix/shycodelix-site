@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Button } from "../components/ShyUI";
 import CreatorStatement from "../components/CreatorStatement";
 import CreatorReels from "../components/CreatorReels";
+import { MARKS, WORDMARKS } from "./brandWall";
 import CreatorBooking from "../components/CreatorBooking";
 import { archive, profile } from "./data";
 import { WORK_ROWS, FILTERS, rowOf } from "./work/rows";
@@ -112,22 +113,8 @@ const CLIENTS = [
   "IntouchCX", "McDonald's", "Nooga Taxi", "Gazoop",
 ];
 
-// The marks the repo actually holds, at the size the wall draws them. Only six
-// of the twenty-one have a file; the names carry the rest, and no img points at
-// a file that is not there.
-const MARKS = [
-  ["AcadArena", "/brands/acadarena.png"],
-  ["Amazon", "/brands/amazon.svg"],
-  ["BOOM Esports", "/brands/boom-esports.png"],
-  ["DoorDash", "/brands/doordash.svg"],
-  ["McDonald's", "/brands/mcdonalds.svg"],
-  ["Drippy Lab", "/brands/drippy-lab.png"],
-  ["PUBG Mobile Esports", "/brands/pubg-mobile.png"],
-  // Two files are white ink on transparent, which is the same colour as the
-  // page. They are inverted on the wall so the shape shows; nothing is redrawn.
-  ["Tencent Games", "/brands/tencent-games.png", true],
-  ["VNG Corporation", "/brands/vng-corporation.png", true],
-];
+// The marks and the names come from app/brandWall.js, which the brand strip
+// reads too: one list, so the wall and the strip cannot disagree.
 
 const SOCIALS = [
   ["Instagram", "https://www.instagram.com/shycodelix/"],
@@ -266,12 +253,27 @@ export default function Creator() {
           <h2 className="ed-head">clients<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* Teams, brands and people who trusted the process.</p>
           <ul className="cr-marks">
-            {MARKS.map(([name, src, invert]) => (
-              <li key={name} className={invert ? "is-light" : undefined}>
-                <img src={src} alt={name} width="120" height="56" loading="lazy" />
+            {MARKS.map((mark) => (
+              <li key={mark.name}>
+                <img
+                  src={mark.src}
+                  alt={mark.name}
+                  width={mark.width}
+                  height={mark.height}
+                  loading="lazy"
+                  className={mark.ink === "light" ? "ink-light" : "ink-dark"}
+                />
+              </li>
+            ))}
+            {WORDMARKS.map((name) => (
+              <li key={name} className="cr-wordmark">
+                <span>{name}</span>
               </li>
             ))}
           </ul>
+          <p className="cr-marks-note">
+            Names set in type are places where no mark is available. They are not logos.
+          </p>
           <ul className="cr-clients">
             {CLIENTS.map((name) => <li key={name}>{name}</li>)}
           </ul>
@@ -315,7 +317,8 @@ export default function Creator() {
       <footer className="cr-foot">
         <p className="cr-credit">
           Brand marks are drawn by their owners. Amazon, DoorDash and McDonald&rsquo;s come from
-          simple-icons, released under CC0; each file&rsquo;s source and licence is in the credits.
+          simple-icons, released under CC0. The Avante Esports mark was supplied by the client.
+          Each file&rsquo;s source and licence is in the credits.
         </p>
         <p className="cr-foot-mark">shy<span aria-hidden="true">*</span> <span className="cr-sig" aria-hidden="true">/26</span></p>
         <p className="cr-foot-links">

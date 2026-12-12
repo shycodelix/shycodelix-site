@@ -676,8 +676,39 @@
 }
 /* White ink on a white page is not a mark you can see. Inversion is the only
    change made to these files, and it keeps them monochrome. */
-.page.cr .cr-marks li.is-light img {
+.page.cr .cr-marks img.ink-light {
   filter: grayscale(1) invert(1);
+}
+
+/* A name with no file of its own. The chip is type, not a logo: black on white,
+   inside the same 56 px box, so the wall stays even and the reader is not told
+   a mark exists when it does not. A white plate keeps it legible if the wall
+   ever sits on a dark surface. */
+.page.cr .cr-marks .cr-wordmark {
+  padding: 0 0.45rem;
+}
+.page.cr .cr-marks .cr-wordmark span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  width: 100%;
+  padding: 0.3rem 0.35rem;
+  background: #fff;
+  color: #111;
+  font-family: var(--ed-mono, ui-monospace, monospace);
+  font-size: 0.56rem;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+.page.cr .cr-marks-note {
+  margin: -0.4rem 0 1.2rem;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--ed-muted, rgba(20, 20, 20, 0.55));
 }
 .page.cr .cr-credit {
   margin: 0 0 0.6rem;
