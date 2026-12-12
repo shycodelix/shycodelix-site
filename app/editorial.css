@@ -103,8 +103,18 @@
   color: inherit;
   text-decoration: none;
   font-family: var(--ed-text);
-  font-size: clamp(15px, 1.4vw, 18px);
-  letter-spacing: -0.01em;
+  /* Measured (REFERENCE-TOKENS.md, re-read 2026-12-12): the wordmark is
+     30px/60px at 800 with 0.7px tracking, the centred `work` 30px/60px at 700,
+     the bottom `about`/`lab` 29px/58px at 700 — 25/50, 25/50 and 24/48 at 393.
+     The previous 18–22px sizes were approximations; these are the two measured
+     ends, interpolated. On the current page the reference colours its own name
+     magenta (`rgb(255,117,246)`); the site keeps the difference blend, so the
+     name is told by `aria-current` instead of a colour the blend would invert. */
+  font-size: clamp(24px, 2.27vw, 29px);
+  line-height: 2;
+  letter-spacing: 0;
+  font-weight: 700;
+  text-transform: none;
   background: none;
   border: 0;
   padding: 0;
@@ -112,10 +122,9 @@
 }
 
 .cb-mark {
-  font-family: var(--ed-display);
   font-weight: 800;
-  font-size: clamp(18px, 2vw, 22px);
-  letter-spacing: -0.03em;
+  font-size: clamp(25px, 2.34vw, 30px);
+  letter-spacing: 0.7px;
 }
 
 .cb-items {
@@ -1352,6 +1361,20 @@
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 [data-motion-scale="none"] .route-enter { animation: none; }
+
+/* The shared element: a work row's name and its case title carry the same
+   `view-transition-name` (`case-<slug>`), so the title travels rather than
+   dissolving. Transform/opacity only, at the route's own 400 ms. Browsers
+   without View Transitions never see these rules do anything. */
+::view-transition-group(*.case-title) {
+  animation-duration: calc(var(--dur-base) * var(--motion-factor, 1));
+  animation-timing-function: var(--ed-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) { animation-duration: 0s; }
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none; }
+}
 
 /* ---------- the cursor follower ---------- */
 

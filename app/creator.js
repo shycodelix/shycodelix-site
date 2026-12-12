@@ -199,7 +199,7 @@ export default function Creator() {
                 <a className="wx-row" href={`/work/${row.slug}/`}>
                   <span className="wx-row-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                   <span>
-                    <span className="wx-name">{row.name}</span>
+                    <span className="wx-name" style={{ viewTransitionName: `case-${row.slug}` }}>{row.name}</span>
                     <span className="wx-client">{row.client}</span>
                   </span>
                   <span className="wx-tags">{row.tags.join(" · ")}</span>

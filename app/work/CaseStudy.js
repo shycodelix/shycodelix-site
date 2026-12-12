@@ -62,7 +62,7 @@ export default function CaseStudy({ slug }) {
 
         <header className="st-head">
           <span className="st-ghost" aria-hidden="true">{cs.title}</span>
-          <h1 className="st-title">{cs.title}</h1>
+          <h1 className="st-title" style={{ viewTransitionName: `case-${cs.slug}` }}>{cs.title}</h1>
           <p className="st-lead">{cs.standfirst}</p>
           <ul className="st-tags" aria-label="Disciplines">
             {(cs.tags || cs.disciplines || []).map((tag) => <li key={tag}>{tag}</li>)}

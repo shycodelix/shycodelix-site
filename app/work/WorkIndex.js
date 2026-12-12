@@ -122,7 +122,7 @@ export default function WorkIndex() {
               >
                 <span className="wx-row-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                 <span>
-                  <span className="wx-name">
+                  <span className="wx-name" style={{ viewTransitionName: `case-${row.slug}` }}>
                     <span className="wx-paren" data-side="l" aria-hidden="true">(</span>
                     {row.name}
                     <span className="wx-paren" data-side="r" aria-hidden="true">)</span>

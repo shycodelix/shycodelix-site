@@ -235,12 +235,12 @@ export function Finder({ ctx }) {
               onClick={() => setPick(row.path)}
               onDoubleClick={() => open(row)}
             >
-              <span className="finder-name">
+              <span className="finder-name lab-file">
                 <ShyIcon name={row.kind === "dir" ? "folder" : isImage(row.name) ? "image" : "file"} size="0.95em" />
                 {row.name}
               </span>
               <span>{row.kind === "dir" ? "—" : size(row.bytes)}</span>
-              <span>{row.updated ? new Date(row.updated).toLocaleString() : "—"}</span>
+              <span className="lab-file-time">{row.updated ? new Date(row.updated).toLocaleString() : "—"}</span>
             </button>
           ))}
         </div>

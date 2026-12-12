@@ -23,15 +23,27 @@ const ITEMS = [
   { id: "about", label: "about", href: "/about" },
 ];
 
-function Bar({ where, onLab }) {
+function Bar({ where, onLab, pathname }) {
   return (
     <nav className={`cb cb-${where}`} aria-label={where === "top" ? "Quick nav" : "Quick nav, foot"}>
-      <a className="cb-mark" href="/" aria-label="shy* — home">
+      <a
+        className="cb-mark"
+        href="/"
+        aria-label="shy* — home"
+        aria-current={pathname === "/" ? "page" : undefined}
+      >
         shy<span aria-hidden="true">*</span>
       </a>
       <span className="cb-items">
         {ITEMS.map((item) => (
-          <a key={item.id} className="cb-item" href={item.href}>{item.label}</a>
+          <a
+            key={item.id}
+            className="cb-item"
+            href={item.href}
+            aria-current={pathname === item.href || pathname.startsWith(`${item.href}/`) ? "page" : undefined}
+          >
+            {item.label}
+          </a>
         ))}
         <button type="button" className="cb-item cb-lab" onClick={onLab}>lab</button>
       </span>
@@ -71,8 +83,8 @@ export default function CornerBars() {
 
   return (
     <>
-      <Bar where="top" onLab={pullUp} />
-      <Bar where="bottom" onLab={pullUp} />
+      <Bar where="top" onLab={pullUp} pathname={pathname} />
+      <Bar where="bottom" onLab={pullUp} pathname={pathname} />
       {mounted ? (
         <div className="cb-desk" role="dialog" aria-modal="true" aria-label="Desktop OS" hidden={!open}>
           <div className="cb-desk-bar">
