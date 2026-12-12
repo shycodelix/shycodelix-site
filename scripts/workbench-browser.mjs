@@ -109,9 +109,12 @@ async function walkToPrompt(label) {
   }
 
   // Click the prompt immediately while it is visible.
-  const target = page.locator(".rw-prompt").filter({ hasText: label });
-  await target.first().click({ force: true });
-  console.log("clicked prompt");
+  const clicked = await page.evaluate((wanted) => {
+    const prompt = [...document.querySelectorAll(".rw-prompt")].find((el) => el.textContent.includes(wanted));
+    if (prompt) { prompt.click(); return true; }
+    return false;
+  }, label);
+  console.log("clicked prompt:", clicked);
 }
 
 async function usePrompt(_label) {
