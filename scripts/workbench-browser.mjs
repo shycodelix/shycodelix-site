@@ -101,13 +101,24 @@ async function walkToPrompt(label) {
   await page.keyboard.down("w");
   try {
     for (let pass = 0; pass < 14; pass += 1) {
-      if (await seen(5000)) return;
+      // Stop and wait when close to the monitor so the prompt can appear.
+      const info0 = await page.evaluate(() => {
+        const p = window.__avante ? window.__avante().player : null;
+        return { player: p };
+      });
+      const d0 = info0.player ? Math.hypot(info0.player.x - 7.5, info0.player.z - 1.7) : 99;
+      if (d0 < 1.2) {
+        await page.keyboard.up("w");
+        await page.waitForTimeout(500);
+        if (await seen(3000)) return;
+        await page.keyboard.down("w");
+      }
+      if (await seen(1000)) return;
       // Log position, heading, closest prompt text and distance.
       const info = await page.evaluate(() => {
         const p = window.__avante ? window.__avante().player : null;
         const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => ({
           text: el.textContent.trim(),
-          // approximate distance from player to monitor prop (7.5, 1.7)
         }));
         return { player: p, prompts };
       });
