@@ -72,7 +72,7 @@ export default function CreatorStatement({ rows, label, note, className = "" }) 
       <h1 className="stmt-rows" aria-label={rows.map((row) => row.map((w) => wordOf(w).text).join(" ")).join(" ")}>
         {rows.map((row, r) => (
           <span className="stmt-row" key={r}>
-            {row.map((word, w) => {
+            {row.map((word) => {
               const at = index;
               index += 1;
               const { text, mark, alt } = wordOf(word);
