@@ -122,7 +122,7 @@ async function walkToPrompt(label) {
   if (!url.includes("from=room")) {
     try {
       await page.evaluate(() => { window.location.assign("/os/desktop/?from=room"); });
-    } catch (e) {
+    } catch (_e) {
       console.log("navigation triggered (context destroyed, expected)");
     }
   }
