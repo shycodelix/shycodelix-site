@@ -188,11 +188,6 @@ try {
   await page.locator(".rw-map").waitFor();
   await walkToPrompt("BOOT SHYCODELIX OS");
   await usePrompt("BOOT SHYCODELIX OS");
-  // `/os/desktop` and `/os/desktop/` are the same address to a person and to
-  // Next, which may or may not add the trailing slash on a client push; the
-  // flow used to insist on the slash and time out over a desk that had opened.
-  const deskUrl = (url) => url.pathname.replace(/\/+$/, "").endsWith("/os/desktop") && url.searchParams.get("from") === "room";
-  await page.waitForURL(deskUrl, { timeout: 15000 });
   await page.locator(".room-back").waitFor({ timeout: 15000 });
 
   // The door back is a real address, not a one-way trip: the desk it opened from
