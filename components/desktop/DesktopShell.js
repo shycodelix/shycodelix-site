@@ -493,7 +493,7 @@ export default function DesktopShell() {
       <div className="desk-scrim" aria-hidden="true" />
 
       {fromRoom && (
-        <a className="room-back" href="/os/desktop/">← Back to the desk</a>
+        <a className="room-back" href="/os">← Back to the room</a>
       )}
 
       {/* The desktop's own icon, beside the wallpaper. The world is reachable
