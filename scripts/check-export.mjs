@@ -174,8 +174,8 @@ for (const page of pages) {
   // `_not-found` is the name Next 16 exports the same page under; it is the
   // framework's copy of `404.html`, not a second page with its own metadata.
   const isNotFound = /^\/_?(?:404|not-found)\/?$/i.test(route)
-  const isRedirect = route === "/lab";
     || /(?:^|\/)_?(?:404|not-found)(?:\/index)?\.html$/i.test(at);
+  const isRedirect = route === "/lab";
   if (!isNotFound && !isRedirect) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));
