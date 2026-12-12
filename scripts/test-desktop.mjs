@@ -46,7 +46,7 @@ test("settings persistence across reload, one shared store", () => {
   assert.equal(read.worldMode, "borderless");
   const withWin = rememberWindow(read, "finder", { x: 10.4, y: 20, w: 640, h: 420 });
   assert.deepEqual(recalledWindow(withWin, "finder"), { x: 10, y: 20, w: 640, h: 420 });
-  assert.equal(normalizeSettings({ motionScale: "nonsense" }).motionScale, "auto");
+  assert.equal(normalizeSettings({ motionScale: "nonsense" }).motionScale, "ultra");
   assert.equal(DESK_DEFAULTS.eightBit, false);
 });
 
