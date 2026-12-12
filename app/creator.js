@@ -6,6 +6,7 @@ import CreatorStatement from "../components/CreatorStatement";
 import CreatorReels from "../components/CreatorReels";
 import { MARKS, WORDMARKS } from "./brandWall";
 import CreatorBooking from "../components/CreatorBooking";
+import Reveal from "../components/Reveal";
 import { archive, profile } from "./data";
 import { WORK_ROWS, FILTERS, rowOf } from "./work/rows";
 import { instagramFeatured, youTubeRail } from "../data/reels";
@@ -190,9 +191,11 @@ export default function Creator() {
             * The receipts: cuts that travelled, rosters that qualified, drops that performed. Numbers come from the
             record; the full index filters by lane.
           </p>
+          {/* The index arrives row by row: the work is what a visitor scrolls
+              for, and one row at a time is how it is read. */}
           <ol className="wx-rows">
             {FEATURED.map((row, index) => (
-              <li key={row.slug}>
+              <Reveal as="li" key={row.slug} delay={index * 45}>
                 <a className="wx-row" href={`/work/${row.slug}/`}>
                   <span className="wx-row-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                   <span>
@@ -202,7 +205,7 @@ export default function Creator() {
                   <span className="wx-tags">{row.tags.join(" · ")}</span>
                   <span className="wx-go">Case Study</span>
                 </a>
-              </li>
+              </Reveal>
             ))}
           </ol>
           <nav className="cr-viewall" aria-label="View all work">
@@ -223,8 +226,8 @@ export default function Creator() {
             ship the work, measure the work.
           </p>
           <div className="cr-matrix">
-            {CAPABILITIES.map((group) => (
-              <div key={group.n} className="cr-cap">
+            {CAPABILITIES.map((group, groupIndex) => (
+              <Reveal key={group.n} className="cr-cap" delay={groupIndex * 70}>
                 <p className="cr-cap-n" aria-hidden="true">({group.n})</p>
                 <h3 className="cr-cap-name">{group.name}</h3>
                 <p className="cr-cap-lead">{group.lead}</p>
@@ -233,7 +236,7 @@ export default function Creator() {
                     <li key={index}><span className="cr-cap-i">({index})</span> {label}</li>
                   ))}
                 </ul>
-              </div>
+              </Reveal>
             ))}
           </div>
         </section>
@@ -253,8 +256,8 @@ export default function Creator() {
           <h2 className="ed-head">clients<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* Teams, brands and people who trusted the process.</p>
           <ul className="cr-marks">
-            {MARKS.map((mark) => (
-              <li key={mark.name}>
+            {MARKS.map((mark, index) => (
+              <Reveal as="li" key={mark.name} delay={Math.min(index, 8) * 30}>
                 <img
                   src={mark.src}
                   alt={mark.name}
@@ -263,28 +266,30 @@ export default function Creator() {
                   loading="lazy"
                   className={mark.ink === "light" ? "ink-light" : "ink-dark"}
                 />
-              </li>
+              </Reveal>
             ))}
           </ul>
           {/* The names sit in their own row: a mark and a name are different
               things, and mixing them put a mark at the end of a row of chips. */}
           <ul className="cr-marks cr-wordmarks" aria-label="Names with no mark supplied">
-            {WORDMARKS.map((name) => (
-              <li key={name} className="cr-wordmark">
+            {WORDMARKS.map((name, index) => (
+              <Reveal as="li" key={name} className="cr-wordmark" delay={Math.min(index, 8) * 30}>
                 <span>{name}</span>
-              </li>
+              </Reveal>
             ))}
           </ul>
           <p className="cr-marks-note">
             Names set in type are places where no mark is available. They are not logos.
           </p>
           <ul className="cr-clients">
-            {CLIENTS.map((name) => <li key={name}>{name}</li>)}
+            {CLIENTS.map((name, index) => (
+              <Reveal as="li" key={name} delay={Math.min(index, 8) * 30}>{name}</Reveal>
+            ))}
           </ul>
         </section>
 
         {/* ---- got a project in mind? ---- */}
-        <section id="contact" className="ed-sec cr-close">
+        <Reveal as="section" id="contact" className="ed-sec cr-close">
           <p className="cr-close-lead">got a project in mind?</p>
           <p className="cr-close-line">
             <a className="cr-big-mail" href={`mailto:${profile.email}`}>let&rsquo;s talk</a>
@@ -315,7 +320,7 @@ export default function Creator() {
               <a key={label} href={href} target="_blank" rel="noreferrer">{label}</a>
             ))}
           </div>
-        </section>
+        </Reveal>
       </main>
 
       <footer className="cr-foot">

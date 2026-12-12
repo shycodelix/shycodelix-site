@@ -1,4 +1,5 @@
 import CreatorStatement from "../../components/CreatorStatement";
+import Reveal from "../../components/Reveal";
 import { archive } from "../data";
 import { emptySlots, pillars, profileLine, socialLinks, timeline } from "../../data/resume";
 import { FEED_TYPES } from "../../lib/feed";
@@ -72,12 +73,12 @@ export default function AboutPage() {
           <h2 className="ed-head">three lanes<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* One person, three lanes, one standard: the work ships and it holds.</p>
           <div className="ab-pillars">
-            {pillars.map((pillar) => (
-              <div className="ab-pillar" key={pillar.n}>
+            {pillars.map((pillar, index) => (
+              <Reveal className="ab-pillar" key={pillar.n} delay={index * 70}>
                 <p className="ab-pillar-n" aria-hidden="true">({pillar.n})</p>
                 <h3>{pillar.label}</h3>
                 <p>{pillar.body}</p>
-              </div>
+              </Reveal>
             ))}
           </div>
           <ul className="ab-slots" aria-hidden="true">
@@ -89,14 +90,14 @@ export default function AboutPage() {
           <h2 className="ed-head">the record<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* Titles and dates as they were given. Two roles carry no date because the record holds none.</p>
           <ol className="ab-dates">
-            {timeline.map(([org, role, period]) => (
-              <li className="ab-date" key={`${org}-${role}`}>
+            {timeline.map(([org, role, period], index) => (
+              <Reveal as="li" className="ab-date" key={`${org}-${role}`} delay={Math.min(index, 6) * 40}>
                 <span className="ab-when">{period || "—"}</span>
                 <span className="ab-what">
                   <b>{role}</b>
                   <span>{org}</span>
                 </span>
-              </li>
+              </Reveal>
             ))}
           </ol>
         </section>
@@ -105,11 +106,11 @@ export default function AboutPage() {
           <h2 className="ed-head">portraits<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* Served at the resolution the archive holds — nothing upscaled, nothing stretched.</p>
           <div className="ab-shots">
-            {PORTRAITS.map((photo) => (
-              <figure key={photo.src} style={{ margin: 0 }}>
+            {PORTRAITS.map((photo, index) => (
+              <Reveal as="figure" key={photo.src} delay={index * 60} style={{ margin: 0 }}>
                 <img src={photo.src} alt={photo.alt} loading="lazy" />
                 <figcaption className="ab-when">{photo.label} · {photo.note}</figcaption>
-              </figure>
+              </Reveal>
             ))}
           </div>
         </section>
