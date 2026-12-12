@@ -97,7 +97,7 @@ export const DESTINATIONS = Object.freeze([
   // The desk monitor and the desktop are one place: the nested Desktop OS, the
   // same view the corner bars' `lab` pulls up. Work and about stay one click
   // away in the bars, so the room's screen is the desk.
-  { id: "desktop", label: "Desktop", prompt: "Open the desktop", href: "/os/desktop/", prop: "monitor" },
+  { id: "desktop", label: "Desktop", prompt: "Open the desktop", href: "/os/desktop", prop: "monitor" },
   { id: "about", label: "About", prompt: "Read about", href: "/about/", prop: "poster" },
   { id: "lab", label: "Lab", prompt: "Warm the lab", href: "/os/desktop/?app=terminal", prop: "lavalamp" },
   { id: "links", label: "Links", prompt: "Open links", href: "/links", prop: "phone" },

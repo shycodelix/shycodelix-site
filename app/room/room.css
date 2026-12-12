@@ -1,7 +1,13 @@
 /* The creator room's own chrome. Four pieces, as the reference does it, and a
    pause window. Everything here sits over the canvas and never in it. */
 
+/* The corner bars (components/CornerBars.js) are fixed over every route, and
+   the room is a full-bleed canvas under them. The room's own chrome takes the
+   bar height back on both edges, so the date and the year clear the top bar and
+   the card, the pill and the two corner buttons clear the bottom one. The bar is
+   50px on a phone and 64px above it, which is --ed-bar's own two values. */
 .croom {
+  --croom-bar: var(--ed-bar, 64px);
   position: fixed;
   inset: 0;
   background: #05070c;
@@ -48,7 +54,7 @@
 
 .croom-context {
   position: absolute;
-  top: clamp(12px, 3vh, 34px);
+  top: calc(var(--croom-bar, 64px) + clamp(8px, 3vh, 26px));
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
@@ -85,7 +91,7 @@
 .croom-card {
   position: absolute;
   left: 50%;
-  bottom: clamp(86px, 14vh, 132px);
+  bottom: calc(var(--croom-bar, 64px) + 96px);
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -154,7 +160,7 @@
 .croom-pill {
   position: absolute;
   left: 50%;
-  bottom: clamp(18px, 4vh, 34px);
+  bottom: calc(var(--croom-bar, 64px) + 12px);
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -188,7 +194,8 @@
   color: #1b1206;
   font-size: 18px;
   cursor: pointer;
-  transition: transform 140ms ease, opacity 140ms ease;
+  /* 140ms, read from the site's fast token rather than typed. */
+  transition: transform calc(var(--dur-fast, 200ms) * 0.7) var(--ed-ease, ease), opacity calc(var(--dur-fast, 200ms) * 0.7) var(--ed-ease, ease);
 }
 
 .croom-pill-action:disabled {
@@ -203,7 +210,7 @@
 .croom-info,
 .croom-pause {
   position: absolute;
-  bottom: clamp(20px, 4vh, 34px);
+  bottom: calc(var(--croom-bar, 64px) + 12px);
   /* 44 px: the same touch target the walked room's sticks and Use button are
      held to. 40 was a mouse-sized button on a surface a thumb has to reach. */
   width: 44px;
@@ -227,7 +234,7 @@
 .croom-load {
   position: absolute;
   left: 50%;
-  bottom: 6px;
+  bottom: calc(var(--croom-bar, 64px) + 76px);
   transform: translateX(-50%);
   margin: 0;
   font-size: 11px;
@@ -344,9 +351,6 @@
 }
 
 @media (max-width: 560px) {
-  .croom-card {
-    bottom: 96px;
-  }
   .croom-touch {
     display: block;
     position: absolute;
@@ -358,9 +362,6 @@
     text-transform: uppercase;
     opacity: 0.45;
     pointer-events: none;
-  }
-  .croom-pill {
-    bottom: 16px;
   }
   /* A thumb needs 44 pixels, so the touch controls grow and the glyphs go. */
   .croom-pill-action {

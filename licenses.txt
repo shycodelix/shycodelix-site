@@ -1,0 +1,11 @@
+GSAP core + ScrollTrigger — MIT — GreenSock, Inc. — https://github.com/greensock/GSAP — https://github.com/greensock/GSAP/blob/main/LICENSE.md
+Lenis — MIT — darkroom.engineering — https://github.com/darkroomengineering/lenis — https://github.com/darkroomengineering/lenis/blob/main/LICENSE
+three.js — MIT — three.js authors — https://github.com/mrdoob/three.js — https://github.com/mrdoob/three.js/blob/dev/LICENSE
+React — MIT — Meta Platforms, Inc. — https://github.com/facebook/react — https://github.com/facebook/react/blob/main/LICENSE
+Next.js — MIT — Vercel, Inc. — https://github.com/vercel/next.js — https://github.com/vercel/next.js/blob/canary/license.md
+Outfit — OFL-1.1 — Smartsheet Inc. — https://fonts.google.com/specimen/Outfit — https://github.com/Outfitio/Outfit-Fonts/blob/main/OFL.txt
+Archivo — OFL-1.1 — Omnibus-Type — https://fonts.google.com/specimen/Archivo — https://github.com/Omnibus-Type/Archivo/blob/master/OFL.txt
+DM Sans — OFL-1.1 — Colophon Foundry for Google — https://fonts.google.com/specimen/DM+Sans — https://github.com/googlefonts/dm-fonts/blob/main/Sans/OFL.txt
+Poly Haven HDRIs — CC0-1.0 — Jarod Guest / Poly Haven — https://polyhaven.com/a/potsdamer_platz — https://polyhaven.com/license
+Grab3D scanned props — CC0-1.0 — Grab3D contributors — https://grab3d.com/ — https://grab3d.com/license/
+Rune (adapted, pinned) — MIT — the Rune contributors — https://github.com/anomalyco/rune — https://github.com/anomalyco/rune/blob/main/LICENSE

@@ -5,11 +5,7 @@
 import { Browser, Code, Finder, Terminal, TextEdit } from "./Apps";
 import { Activity, Aim, Calculator, Launchpad, OldAchievements, OldMines, Preview, Scenes, Settings, TrashApp } from "./Apps2";
 import AvanteCapsules from "../AvanteCapsules";
-import dynamic from "next/dynamic";
-
-/* The world is a canvas, a renderer and a simulation loop: it must never be in
-   the desk's first bundle, and it must never run on the server. */
-const OpenWorld = dynamic(() => import("../OpenWorldApp"), { ssr: false });
+import OpenWorldExe from "./OpenWorldExe";
 
 /* The capsule panel is a static reference sheet, not a desk app with store
    state: it mounts framed, because the window shell already draws the frame
@@ -32,8 +28,8 @@ const BODIES = {
   scenes: Scenes,
   achievements: OldAchievements,
   capsules: Capsules,
-  openworld: OpenWorld,
   trash: TrashApp,
+  openworld: OpenWorldExe,
 };
 
 export default function AppBody({ appId, ctx, win }) {

@@ -136,10 +136,62 @@ try {
   // has drawn, because a client-rendered section can arrive after the load event.
   const hash = ROUTE.includes("#") ? ROUTE.slice(ROUTE.indexOf("#")) : "";
   if (hash.length > 1) {
-    await page.locator(hash).first().scrollIntoViewIfNeeded({ timeout: 15000 }).catch(() => {});
+    // `scrollIntoViewIfNeeded` ignores `scroll-margin-top`, so the picture would
+    // not show what a real deep link shows. A deep link lands the target at the
+    // top of the viewport, minus the section's own scroll offset: scroll that
+    // way, then report where the heading actually sat.
+    await page.evaluate((sel) => {
+      document.querySelector(sel)?.scrollIntoView({ block: "start", behavior: "instant" });
+    }, hash).catch(() => {});
     await page.waitForTimeout(400);
     facts.scrolledTo = hash;
+    facts.hashTop = await page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const head = el.querySelector("h2, h1, .ed-head") || el;
+      const bar = document.querySelector(".rd-rail, .cb-top");
+      return {
+        section: Math.round(el.getBoundingClientRect().top),
+        heading: Math.round(head.getBoundingClientRect().top),
+        barBottom: bar ? Math.round(bar.getBoundingClientRect().bottom) : 0,
+      };
+    }, hash).catch(() => null);
   }
+  // One pass over the frame a reader gets: the page's own width, every target
+  // smaller than a thumb, and every element a fixed bar sits on. The bars are
+  // skipped as subjects, because a bar is always over itself.
+  facts.layout = await page.evaluate(() => {
+    const bars = [...document.querySelectorAll(".cb-top, .cb-bottom, .rd-rail")].map((el) => ({
+      which: el.className.split(" ").find((c) => /^cb-/.test(c)) || el.className.split(" ")[0],
+      box: el.getBoundingClientRect().toJSON(),
+    }));
+    const small = [];
+    const under = [];
+    const seen = new Set();
+    for (const el of document.querySelectorAll("a[href], button, [role=button], input, select, textarea, summary")) {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (!r.width || !r.height || cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.05) continue;
+      if (el.closest(".cb")) continue;
+      const label = (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 30);
+      const key = label + "|" + Math.round(r.x) + "|" + Math.round(r.y);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (r.width < 44 || r.height < 44) small.push(Math.round(r.width) + "x" + Math.round(r.height) + ' "' + label + '"');
+      for (const bar of bars) {
+        if (r.top < bar.box.bottom && r.bottom > bar.box.top && r.left < bar.box.right && r.right > bar.box.left) {
+          under.push('"' + label + '" under ' + bar.which);
+        }
+      }
+    }
+    return {
+      overflowX: document.documentElement.scrollWidth - innerWidth,
+      bars: bars.map((b) => b.which + " " + Math.round(b.box.height) + "px"),
+      smallCount: small.length,
+      small: small.slice(0, 8),
+      under: under.slice(0, 8),
+    };
+  }).catch((e) => String(e).slice(0, 200));
   if (TIP) {
     // The desk row names its buttons with data-tip; the phone layout has no row
     // and names its chips with aria-label. Whichever is on screen opens the tip.

@@ -215,7 +215,7 @@ export default function Nav() {
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
       if (event.key === "r" || event.key === "R") {
         event.preventDefault();
-        router.push("/os/desktop/");
+        router.push("/os/desktop");
         return;
       }
       const step = event.key === "]" ? 1 : event.key === "[" ? -1 : 0;
@@ -293,11 +293,11 @@ export default function Nav() {
               that dropped a reader into the scene was a second door. */}
           <Link
             className="rd-rail-room"
-            href="/os/desktop/"
+            href="/os/desktop"
             prefetch={false}
             title="Open the desktop — press R"
           >
-            <span className="rd-rail-room-long">Open the desk</span>{" "}
+            <span className="rd-rail-room-long">Open the desktop</span>{" "}
             <span className="rd-rail-room-short">Desk</span>{" "}
             <kbd className="rd-rail-room-key">R</kbd>
           </Link>

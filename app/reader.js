@@ -6,6 +6,7 @@ import FramesStrip from "../components/FramesStrip";
 import Reveal from "../components/Reveal";
 import PixelImg from "../components/PixelImg";
 import ReaderHero from "../components/ReaderHero";
+import WordRows from "../components/WordRows";
 import ShyProof from "../components/ShyProof";
 import ShyIcon from "../components/ShyIcon";
 import { Button } from "../components/ShyUI";
@@ -55,6 +56,7 @@ import "./ReaderSprites.css";
 import "./LabMonitor.css";
 // The design pass reads last: it replaces the template direction on this page.
 import "./shy.css";
+import "./editorial.css";
 import { profile, lookingFor, capabilities, roles, achievements, experience, photos, avante, avanteMail, sensitivity, sensitivityNote, gear, valorant } from "./data";
 
 const jsonLd = {
@@ -171,6 +173,7 @@ export default function Profile() {
                        Avante Esports."
               byline="Usually replies within a day · Philippine time"
             />
+            <WordRows rows={["operations,", "production,", "content*"]} />
 
             <div className="rd-hero-ident">
               <div className="rd-hero-actions">
@@ -183,7 +186,7 @@ export default function Profile() {
                   <a className="rd-link" href="/resume.pdf" target="_blank" rel="noreferrer"><ShyIcon name="file" size="0.95em" /> Résumé (PDF)</a>
                 </ReaderMagnetic>
                 <ReaderMagnetic pull={10}>
-                  <Link className="rd-link" href="/os/desktop/"><ShyIcon name="globe" size="0.95em" /> Desktop OS</Link>
+                  <Link className="rd-link" href="/os/desktop"><ShyIcon name="globe" size="0.95em" /> Desktop</Link>
                 </ReaderMagnetic>
               </div>
             </div>
@@ -440,11 +443,18 @@ export default function Profile() {
           <LabMonitor />
           <div className="rd-launch">
             <span className="rd-mono">First-person · 320×200 · keyboard or two thumbs</span>
+            <Link className="rd-launch-go" href="/os/desktop" prefetch={false}>
+              Open the desktop <span>[⌘Space]</span>
+            </Link>
             <span className="rd-launch-note">
               The game boots from the desktop as <b>AVANTE_OPEN_WORLD.EXE</b>: one icon, one window, and Esc returns to the desk.
             </span>
           </div>
           <div className="rd-lab-links">
+            <Link href="/os/desktop" prefetch={false}>
+              <b>AVANTE_OPEN_WORLD.EXE</b>
+              <span>On the desktop: run the EXE to walk the district — WASD to move, the mouse to look, E to use what is in front of you, P to pause.</span>
+            </Link>
             <Link href="/os/desktop" prefetch={false}>
               <b>Windows XP desktop</b>
               <span>Open the nested desktop directly.</span>
@@ -475,7 +485,7 @@ export default function Profile() {
 
       <footer className="rd-foot">
         <p>Gamer tag: {profile.tag} · reader mode of shycodelix OS</p>
-        <p><Link href="/links">Links</Link> · <Link href="/os/desktop/">Desktop</Link> · <a href={profile.source} target="_blank" rel="noreferrer">Konect</a></p>
+        <p><Link href="/links">Links</Link> · <Link href="/os/desktop">Desktop</Link> · <a href={profile.source} target="_blank" rel="noreferrer">Konect</a></p>
         {/* Provenance, not decoration: the stamp is the newest content file's
             mtime, so this says when the record last changed rather than when
             the page was built. */}

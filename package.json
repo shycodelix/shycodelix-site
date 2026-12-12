@@ -51,6 +51,7 @@
     "check:hud:gate": "node scripts/check-hud-gate.mjs",
     "check:design": "node scripts/check-design.mjs",
     "check:desktop": "node scripts/check-desktop.mjs",
+    "check:motion": "node scripts/check-motion.mjs",
     "check:components": "node scripts/check-components.mjs",
     "measure:glass": "node scripts/measure-glass.mjs",
     "check:props": "node scripts/check-props.mjs",

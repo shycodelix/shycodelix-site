@@ -149,16 +149,17 @@ export default function CaseStudy({ slug }) {
           </Link>
         )}
 
-        <footer className="st-foot">
-          <Link className="st-stamp" href="/" aria-label="SHY* /26 — home">
-            <span className="st-stamp-line">SHY<span className="st-stamp-star" aria-hidden="true">*</span></span>
-            <span className="st-stamp-line" aria-hidden="true">/26</span>
-          </Link>
-          <p className="st-foot-links">
-            <Link href="/work/">all work</Link>
-            <Link href="/about/">about</Link>
-            <Link href="/">home</Link>
-          </p>
+        <footer className="cs-foot">
+          {cs.verify && (
+            <a className="cs-verify" href={cs.verify.href} target="_blank" rel="noreferrer">
+              {cs.verify.label} <span aria-hidden="true">↗</span>
+            </a>
+          )}
+          <div className="cs-foot-links">
+            <Link href="/">Reader mode</Link>
+            <Link href="/os/desktop">Desktop</Link>
+            <Link href="/links">Links</Link>
+          </div>
         </footer>
       </div>
     </div>

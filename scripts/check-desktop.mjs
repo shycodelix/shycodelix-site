@@ -114,19 +114,20 @@ for (const item of SEARCHABLE.filter((entry) => entry.kind === "setting")) {
 }
 if (searchApps("zzzzqqq").length) fail("spotlight", "a nonsense query returned results");
 
-/* The spotlight chord, as a behaviour: ⌘K passes through on macOS, plain
-   Ctrl+K is Chromium's own on Windows/Linux and never reaches the page, so
-   the delivered Ctrl chord (with or without Shift) must open it too — and
-   Cmd+Shift+K / Alt chords must not, because those belong to the browser. */
-const key = (over) => ({ metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, key: "k", ...over });
+/* The launcher chord: Cmd/Ctrl+Space (and the legacy Cmd/Ctrl+K, which never
+   reaches the page on Windows/Linux Chromium because the browser owns plain
+   Ctrl+K). A launcher that cannot be summoned is a decoration. */
+const key = (over) => ({ metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, key: "k", code: "KeyK", ...over });
 const chordCases = [
-  [key({ metaKey: true }), true, "Cmd+K"],
-  [key({ ctrlKey: true }), true, "Ctrl+K"],
-  [key({ ctrlKey: true, shiftKey: true }), true, "Ctrl+Shift+K"],
+  [key({ metaKey: true, key: " ", code: "Space" }), true, "Cmd+Space"],
+  [key({ ctrlKey: true, key: " ", code: "Space" }), true, "Ctrl+Space"],
+  [key({ metaKey: true }), true, "Cmd+K (legacy)"],
+  [key({ ctrlKey: true }), true, "Ctrl+K (legacy)"],
+  [key({ ctrlKey: true, shiftKey: true }), true, "Ctrl+Shift+K (legacy)"],
   [key({ metaKey: true, shiftKey: true }), false, "Cmd+Shift+K"],
   [key({ ctrlKey: true, altKey: true }), false, "Alt+Ctrl+K"],
   [key({}), false, "plain K"],
-  [key({ metaKey: true, key: "w" }), false, "Cmd+W"],
+  [key({ metaKey: true, key: "w", code: "KeyW" }), false, "Cmd+W"],
 ];
 for (const [event, expected, label] of chordCases) {
   if (SHORTCUTS.spotlight(event) !== expected) {

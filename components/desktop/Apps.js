@@ -42,6 +42,7 @@ import {
   SAFETY,
 } from "../../packages/avante-engine/src/agent";
 import { browserRunner, runInWorker, RUN_TIMEOUT } from "../../lib/desktop/runner.js";
+import { REFERENCE_FILES, labStamp } from "../../packages/desktop/index.js";
 
 const bytes = (text) => new TextEncoder().encode(text || "").length;
 const size = (n) => (n > 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : n > 1024 ? `${(n / 1024).toFixed(1)} kB` : `${n} B`);
@@ -140,6 +141,7 @@ export function Finder({ ctx }) {
     ["Documents", `${HOME}/Documents`],
     ["Desktop", `${HOME}/Desktop`],
     ["Downloads", `${HOME}/Downloads`],
+    ["lab", "lab"],
     ["Trash", `${HOME}/.Trash`],
     ["Root", "/"],
   ];
@@ -218,6 +220,20 @@ export function Finder({ ctx }) {
           ))}
         </ul>
         <div className="finder-list" role="listbox" aria-label={`Files in ${at}`}>
+          {at === "lab" ? (
+            <div className="lab-grid" aria-label="lab folder">
+              <p className="lab-stamp" aria-hidden="true">{labStamp()}</p>
+              {REFERENCE_FILES.map((f) => (
+                <span key={f.name} className="lab-file" data-kind="reference" title={`${f.name} — reference entry; bytes to be supplied`}>
+                  <span className="lab-thumb" aria-hidden="true"><ShyIcon name={/\.(mp4|gif)$/i.test(f.name) ? "play" : "image"} size="1.4em" /></span>
+                  <span className="lab-name">{f.name}</span>
+                  <span className="lab-note">reference — bytes awaited</span>
+                </span>
+              ))}
+              <p className="app-muted">Real media in public/media/ opens in Preview at native resolution. These eight are Andrew's lab grid, absorbed as labelled reference entries until he supplies the files — no broken images.</p>
+            </div>
+          ) : (
+          <>
           <div className="finder-head">
             <span>Name</span>
             <span>Size</span>
@@ -243,6 +259,8 @@ export function Finder({ ctx }) {
               <span className="lab-file-time">{row.updated ? new Date(row.updated).toLocaleString() : "—"}</span>
             </button>
           ))}
+          </>
+          )}
         </div>
       </div>
 
@@ -561,6 +579,14 @@ export function Terminal({ ctx }) {
     emit({ kind: "cmd", text: `${cwd.replace(HOME, "~")} $ ${raw}` });
     setCmd("");
     if (!line) return;
+    if (line === "ava") {
+      emit({ kind: "out", text: "Ava — model: (fill: model) · effort: (fill: effort). Set SHELL_MODEL / OPENAI_API_KEY to route live; offline answers come from lib/llm/bots.js." });
+      return;
+    }
+    if (line === "model") {
+      emit({ kind: "out", text: "model: (fill: model) · effort: (fill: effort)" });
+      return;
+    }
     setHistory((prev) => [...prev.filter((item) => item !== line), line]);
     setAt(-1);
 

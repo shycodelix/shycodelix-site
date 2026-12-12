@@ -285,10 +285,27 @@ export function Settings({ ctx }) {
           </select>
         </div>
         <div className="app-field">
-          <label htmlFor="set-motion">Motion</label>
-          <select id="set-motion" value={settings.motion} onChange={(event) => set("motion", event.target.value)}>
-            <option value="full">Full</option>
-            <option value="calm">Calm (no animation)</option>
+          <label htmlFor="set-motion">Motion scale</label>
+          <select id="set-motion" value={settings.motionScale || "auto"} onChange={(event) => set("motionScale", event.target.value)}>
+            <option value="low">Low</option>
+            <option value="balanced">Balanced</option>
+            <option value="high">High</option>
+            <option value="ultra">Ultra</option>
+            <option value="auto">Auto (device capability)</option>
+          </select>
+        </div>
+        <div className="app-field">
+          <label htmlFor="set-reduced">Reduced motion</label>
+          <select id="set-reduced" value={settings.reducedMotion ? "on" : "off"} onChange={(event) => set("reducedMotion", event.target.value === "on")}>
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>
+        </div>
+        <div className="app-field">
+          <label htmlFor="set-eightbit">8-bit mode</label>
+          <select id="set-eightbit" value={settings.eightBit ? "on" : "off"} onChange={(event) => set("eightBit", event.target.value === "on")}>
+            <option value="off">Off (Liquid Glass)</option>
+            <option value="on">On</option>
           </select>
         </div>
         <div className="app-field">
@@ -444,7 +461,7 @@ export function Scenes() {
       <figure className="app-pane" style={{ margin: 0 }}>
         <img src={still.path} alt={still.note} style={{ width: "100%", height: "auto", borderRadius: 6 }} />
         <figcaption className="app-muted">
-          {still.note}. <a className="desk-term-link" href="/os/desktop/">Open the desk →</a>
+          {still.note}. Open AVANTE_OPEN_WORLD.EXE on this desk to walk it.
         </figcaption>
       </figure>
     </div>

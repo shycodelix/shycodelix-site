@@ -4,6 +4,7 @@ import DesktopShell from "../../../components/desktop/DesktopShell";
 import "../../creator-room.css";
 import "../../pixel-os.css";
 import "../../desktop.css";
+import "../../editorial.css";
 
 const description =
   "shycodelix OS: a macOS-shaped desktop on the site's own tokens — draggable windows, a dock, spotlight, a terminal, and a tool set that runs locally.";

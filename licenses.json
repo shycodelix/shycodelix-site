@@ -157,6 +157,30 @@
       ]
     },
     {
+      "id": "gsap",
+      "name": "GSAP core + ScrollTrigger",
+      "kind": "libraries",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/greensock/GSAP/blob/main/LICENSE.md",
+      "source": "https://github.com/greensock/GSAP",
+      "copyright": "GreenSock, Inc.",
+      "modified": false,
+      "added": "2026-12-12",
+      "note": "Free core (3.15.x) and ScrollTrigger plugin; no paid Club plugin is used."
+    },
+    {
+      "id": "lenis",
+      "name": "Lenis",
+      "kind": "libraries",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/darkroomengineering/lenis/blob/main/LICENSE",
+      "source": "https://github.com/darkroomengineering/lenis",
+      "copyright": "darkroom.engineering",
+      "modified": false,
+      "added": "2026-12-12",
+      "note": "Smooth scroll for the reader."
+    },
+    {
       "id": "eb-garamond",
       "name": "EB Garamond",
       "kind": "fonts",
