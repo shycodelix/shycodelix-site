@@ -7,6 +7,7 @@
    record in public/media/manifest.json. Motion always plays; there is no
    reduced-motion variant to exempt. */
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { execSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,12 +63,46 @@ function walk(dir, exts, out = []) {
   return out;
 }
 
-for (const dir of ["packages/motion", "components", "app"]) {
-  for (const file of walk(join(ROOT, dir), [".js", ".css"])) {
-    if (file.includes("RoomWalk") || file.includes("render3d") || file.includes("pixel-os")) continue;
-    scan(file);
+const argv = process.argv.slice(2);
+const changed = argv.includes("--changed");
+const dirs = argv.filter((a) => !a.startsWith("--"));
+const scanDirs = dirs.length ? dirs : ["packages/motion", "components", "app"];
+
+const filesToScan = [];
+if (changed) {
+  let names = [];
+  try {
+    names = execSync("git diff --name-only HEAD~1", { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
+  } catch {
+    // No parent (initial commit) or git unavailable: fall back to a full scan.
+    names = null;
+  }
+  if (names) {
+    const exts = [".js", ".css"];
+    for (const name of names) {
+      if (!exts.some((e) => name.endsWith(e))) continue;
+      if (!scanDirs.some((d) => name === d || name.startsWith(d + "/"))) continue;
+      if (name.includes("RoomWalk") || name.includes("render3d") || name.includes("pixel-os")) continue;
+      const full = join(ROOT, name);
+      if (existsSync(full)) filesToScan.push(full);
+    }
+  } else {
+    for (const dir of scanDirs) {
+      for (const file of walk(join(ROOT, dir), [".js", ".css"])) {
+        if (file.includes("RoomWalk") || file.includes("render3d") || file.includes("pixel-os")) continue;
+        filesToScan.push(file);
+      }
+    }
+  }
+} else {
+  for (const dir of scanDirs) {
+    for (const file of walk(join(ROOT, dir), [".js", ".css"])) {
+      if (file.includes("RoomWalk") || file.includes("render3d") || file.includes("pixel-os")) continue;
+      filesToScan.push(file);
+    }
   }
 }
+for (const file of filesToScan) scan(file);
 
 /* Motion always plays: no primitive collapses, no scale lowers. */
 const motionSrc = readFileSync(join(ROOT, "packages/motion/index.js"), "utf8");

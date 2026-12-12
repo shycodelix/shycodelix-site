@@ -32,8 +32,8 @@ test("window manager: drag, resize clamp, z-order, focus and keyboard", () => {
   const moved = moveFocusedWindow(s, 16, 0);
   assert.equal(moved.windows.find((w) => w.id === a.id).x, 136);
   assert.equal(SHORTCUTS.quit({ metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, key: "q" }), true);
-  assert.equal(SHORTCUTS.launcher({ metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, key: " ", code: "Space" }), true);
-  assert.equal(SHORTCUTS.launcher({ metaKey: false, ctrlKey: true, shiftKey: false, altKey: false, key: " ", code: "Space" }), true);
+  assert.equal(SHORTCUTS.spotlight({ metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, key: " ", code: "Space" }), true);
+  assert.equal(SHORTCUTS.spotlight({ metaKey: false, ctrlKey: true, shiftKey: false, altKey: false, key: " ", code: "Space" }), true);
 });
 
 test("settings persistence across reload, one shared store", () => {
