@@ -93,7 +93,6 @@ async function walkToPrompt(label) {
     throw new Error(`holding w did not move the player (pos0=${JSON.stringify(pos0)}, pos1=${JSON.stringify(pos1)})`);
   }
 
-  const target = page.locator(".rw-prompt").filter({ hasText: label });
   const seen = async (ms) => {
     const start = Date.now();
     while (Date.now() - start < ms) {
