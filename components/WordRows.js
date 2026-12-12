@@ -5,8 +5,8 @@
    Transform/opacity only, through the one motion system in packages/motion. */
 
 import { useEffect, useRef } from "react";
-import { guarded } from "../../packages/motion/index.js";
-import { heroRow } from "../../packages/editorial/index.js";
+import { guarded } from "../packages/motion/index.js";
+import { heroRow } from "../packages/editorial/index.js";
 
 export default function WordRows({ rows, className = "word-rows" }) {
   const ref = useRef(null);
