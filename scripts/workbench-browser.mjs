@@ -111,11 +111,19 @@ async function walkToPrompt(label) {
   // step and walks again, which is how a person finds the desk in a dark room.
   // Use the room's debug API to place the player near the monitor and face
   // it, instead of walking a spiral that never faces the prop.
-  await page.evaluate(() => {
-    if (window.__avanteMove) window.__avanteMove(6.99, 2.09, -0.657);
+  const moveResult = await page.evaluate(() => {
+    if (window.__avanteMove) return window.__avanteMove(7.5, 1.7, -0.657);
+    return "NO_MOVE_API";
   });
-  await page.waitForTimeout(1000);
-  if (await seen(10000)) return;
+  console.log("teleport result:", JSON.stringify(moveResult));
+  await page.waitForTimeout(2000);
+  const afterTeleport = await page.evaluate(() => {
+    const p = window.__avante ? window.__avante().player : null;
+    const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => el.textContent.trim());
+    return { player: p, prompts };
+  });
+  console.log("after teleport:", JSON.stringify(afterTeleport));
+  if (await seen(5000)) return;
 
   const spots = [
     [7.5, 1.7, -0.657],
