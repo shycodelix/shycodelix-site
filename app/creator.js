@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import Link from "next/link";
 import { Button } from "../components/ShyUI";
 import CreatorStatement from "../components/CreatorStatement";
+import YxzStatement from "../components/YxzStatement";
 import CreatorReels from "../components/CreatorReels";
 import { MARKS, WORDMARKS } from "./brandWall";
 import CreatorBooking from "../components/CreatorBooking";
@@ -177,6 +178,17 @@ export default function Creator() {
             I cut short and long form that keeps people watching, run creator rosters end to end, and host and
             multistream my own feed. One person, three lanes, one standard: the work ships and it holds.
           </p>
+          <YxzStatement
+            words={[
+              "i", "cut", "short", "and", "long", "form", "that", "keeps", "people", "watching,",
+              "run", "creator", "rosters", "end", "to", "end,",
+              "and", "host", "and", "multistream", "my", "own", "feed.",
+            ]}
+          />
+          <div className="play-row">
+            <button type="button" className="play-pill">play the reel</button>
+            <button type="button" className="play-circle" aria-label="play">play</button>
+          </div>
           <figure className="cr-hero-portrait">
             {/* Served as the archive holds it: one img, no declared dimensions,
                 so no pixel is upscaled beyond its file. */}
@@ -208,6 +220,20 @@ export default function Creator() {
               </Reveal>
             ))}
           </ol>
+          <div className="card-grid" aria-label="featured cards">
+            <article className="card card--featured">
+              <div className="card-media"><img src="/photos/main.jpg" alt="" loading="lazy" /></div>
+              <span className="card-label">featured work</span>
+            </article>
+            <article className="card card--portrait">
+              <div className="card-media"><img src="/photos/main.jpg" alt="" loading="lazy" /></div>
+              <span className="card-label">portrait</span>
+            </article>
+            <article className="card card--square">
+              <div className="card-media"><img src="/photos/main.jpg" alt="" loading="lazy" /></div>
+              <span className="card-label">square</span>
+            </article>
+          </div>
           <nav className="cr-viewall" aria-label="View all work">
             <Button as="a" href="/work/" tone="quiet">view all work</Button>
             {FILTERS.map((filter) => (
@@ -252,7 +278,7 @@ export default function Creator() {
         </section>
 
         {/* ---- clients* ---- */}
-        <section id="clients" className="ed-sec">
+        <section id="clients" className="ed-sec ed-sec--dark">
           <h2 className="ed-head">clients<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* Teams, brands and people who trusted the process.</p>
           <ul className="cr-marks">
