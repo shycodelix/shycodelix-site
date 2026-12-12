@@ -95,14 +95,20 @@ async function walkToPrompt(label) {
 
   const seen = async (ms) => {
     const start = Date.now();
+    let polls = 0;
     while (Date.now() - start < ms) {
-      const visible = await page.evaluate((lbl) => {
-        return [...document.querySelectorAll(".rw-prompt")].some((el) =>
-          el.textContent.includes(lbl)
-        );
-      }, label);
+      polls += 1;
+      const info = await page.evaluate(() => {
+        const p = window.__avante ? window.__avante().player : null;
+        const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => el.textContent.trim());
+        return { player: p, prompts };
+      });
+      const visible = info.prompts.some((t) => t.includes(label));
+      if (polls <= 5 || visible) {
+        console.log(`seen poll ${polls}: player=${JSON.stringify(info.player)} prompts=${JSON.stringify(info.prompts)}`);
+      }
       if (visible) return true;
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(200);
     }
     return false;
   };
