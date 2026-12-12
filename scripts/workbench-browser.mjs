@@ -94,7 +94,19 @@ async function walkToPrompt(label) {
   }
 
   const target = page.locator(".rw-prompt").filter({ hasText: label });
-  const seen = (ms) => target.waitFor({ timeout: ms }).then(() => true).catch(() => false);
+  const seen = async (ms) => {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      const visible = await page.evaluate((lbl) => {
+        return [...document.querySelectorAll(".rw-prompt")].some((el) =>
+          el.textContent.includes(lbl)
+        );
+      }, label);
+      if (visible) return true;
+      await page.waitForTimeout(100);
+    }
+    return false;
+  };
   // Walking is held, not timed: the prompt is the room saying the prop is in
   // reach, and the walk stops when it says so. A pass that sees nothing turns a
   // step and walks again, which is how a person finds the desk in a dark room.
