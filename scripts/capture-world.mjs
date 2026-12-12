@@ -157,6 +157,41 @@ try {
       };
     }, hash).catch(() => null);
   }
+  // One pass over the frame a reader gets: the page's own width, every target
+  // smaller than a thumb, and every element a fixed bar sits on. The bars are
+  // skipped as subjects, because a bar is always over itself.
+  facts.layout = await page.evaluate(() => {
+    const bars = [...document.querySelectorAll(".cb-top, .cb-bottom, .rd-rail")].map((el) => ({
+      which: el.className.split(" ").find((c) => /^cb-/.test(c)) || el.className.split(" ")[0],
+      box: el.getBoundingClientRect().toJSON(),
+    }));
+    const small = [];
+    const under = [];
+    const seen = new Set();
+    for (const el of document.querySelectorAll("a[href], button, [role=button], input, select, textarea, summary")) {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (!r.width || !r.height || cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.05) continue;
+      if (el.closest(".cb")) continue;
+      const label = (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 30);
+      const key = label + "|" + Math.round(r.x) + "|" + Math.round(r.y);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (r.width < 44 || r.height < 44) small.push(Math.round(r.width) + "x" + Math.round(r.height) + ' "' + label + '"');
+      for (const bar of bars) {
+        if (r.top < bar.box.bottom && r.bottom > bar.box.top && r.left < bar.box.right && r.right > bar.box.left) {
+          under.push('"' + label + '" under ' + bar.which);
+        }
+      }
+    }
+    return {
+      overflowX: document.documentElement.scrollWidth - innerWidth,
+      bars: bars.map((b) => b.which + " " + Math.round(b.box.height) + "px"),
+      smallCount: small.length,
+      small: small.slice(0, 8),
+      under: under.slice(0, 8),
+    };
+  }).catch((e) => String(e).slice(0, 200));
   if (TIP) {
     // The desk row names its buttons with data-tip; the phone layout has no row
     // and names its chips with aria-label. Whichever is on screen opens the tip.
