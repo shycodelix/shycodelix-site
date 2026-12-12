@@ -60,14 +60,6 @@ function deskStateSummary() {
   });
 }
 
-async function holdKey(key, duration) {
-  await page.keyboard.down(key);
-  try {
-    await page.waitForTimeout(duration);
-  } finally {
-    await page.keyboard.up(key);
-  }
-}
 
 const __debugLines = [];
 async function walkToPrompt(label) {
@@ -93,24 +85,6 @@ async function walkToPrompt(label) {
     throw new Error(`holding w did not move the player (pos0=${JSON.stringify(pos0)}, pos1=${JSON.stringify(pos1)})`);
   }
 
-  const seen = async (ms) => {
-    const start = Date.now();
-    let polls = 0;
-    let found = false;
-    while (Date.now() - start < ms) {
-      polls += 1;
-      const info = await page.evaluate(() => {
-        const p = window.__avante ? window.__avante().player : null;
-        const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => el.textContent.trim());
-        return { player: p, prompts };
-      });
-      const visible = info.prompts.some((t) => t.includes(label));
-      console.log(`seen poll ${polls}: player=${JSON.stringify(info.player)} prompts=${JSON.stringify(info.prompts)}`);
-      if (visible) { found = true; break; }
-      await page.waitForTimeout(200);
-    }
-    return found;
-  };
   // Use the room's debug API to teleport the player to the monitor and click
   // the prompt while it is visible.
   const moveResult = await page.evaluate(() => {
@@ -140,7 +114,7 @@ async function walkToPrompt(label) {
   console.log("clicked prompt");
 }
 
-async function usePrompt(label) {
+async function usePrompt(_label) {
   // The prompt was already clicked in walkToPrompt. Nothing to do.
   console.log("usePrompt: skipped (already clicked)");
 }
