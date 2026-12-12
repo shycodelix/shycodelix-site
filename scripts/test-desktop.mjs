@@ -22,7 +22,7 @@ test("window manager: drag, resize clamp, z-order, focus and keyboard", () => {
     s = windowsReducer(s, { type: "open", app: appById(id) });
   }
   assert.equal(s.windows.length, 3);
-  const [a, b] = s.windows;
+  const [a] = s.windows;
   s = windowsReducer(s, { type: "move", id: a.id, x: 120, y: 140 });
   assert.equal(s.windows.find((w) => w.id === a.id).x, 120);
   s = windowsReducer(s, { type: "resize", id: a.id, w: 10, h: 10 });
