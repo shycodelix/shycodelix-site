@@ -264,7 +264,7 @@ export default function DesktopShell() {
     try {
       const saved = JSON.parse(window.localStorage.getItem(DESK_STORE_KEY) || "{}");
       setSettings(normalizeSettings(saved));
-
+      if (Array.isArray(saved.windows)) dispatch({ type: "hydrate", windows: saved.windows });
     } catch { /* ignore */ }
   }, []);
 
