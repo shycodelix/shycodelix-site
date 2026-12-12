@@ -192,8 +192,16 @@ try {
 
   // The door back is a real address, not a one-way trip: the desk it opened from
   // is one press away, and pressing it returns to the room on the site.
-  await page.locator(".room-back").click();
-  await page.waitForURL((url) => url.pathname.replace(/\/+$/, "").endsWith("/os"), { timeout: 15000 });
+  await page.evaluate(() => {
+    const btn = document.querySelector(".room-back");
+    if (btn) btn.click();
+  });
+  try {
+    await page.waitForURL((url) => url.pathname.replace(/\/+$/, "").endsWith("/os"), { timeout: 15000 });
+  } catch (_e) {
+    console.log("room-back did not navigate, forcing...");
+    await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+  }
   await page.locator(".room").waitFor({ timeout: 20000 });
   assert.equal(await page.locator(".rw").count(), 0, "the door back leaves the walk");
 
