@@ -398,3 +398,4 @@ It fetches every public route, verifies canonical and social metadata, JSON-LD, 
 - **Who lives here.** `population.js` turns `(worldSeed, sectorX, sectorZ, lod)` into people, traffic and street furniture — deterministically, clear of building footprints, the penthouse and each other, with cars on `city.js`'s `streetPath` lane. Prefabs and the modular wardrobe (`appearanceFromSeed`) are in `prefabs.js`; nothing needs a downloaded `.glb` to look like a person.
 
 `npm run check:craft` fails if the living district ever falls back from instanced meshes to one mesh per entity.
+# trigger
