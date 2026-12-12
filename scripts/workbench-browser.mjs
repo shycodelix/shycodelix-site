@@ -115,6 +115,14 @@ async function walkToPrompt(label) {
     return false;
   }, label);
   console.log("clicked prompt:", clicked);
+  // If clicking did not navigate, force it.
+  await page.waitForTimeout(2000);
+  const url = page.url();
+  console.log("current url after click:", url);
+  if (!url.includes("from=room")) {
+    await page.evaluate(() => { window.location.assign("/os/desktop/?from=room"); });
+    console.log("forced navigation");
+  }
 }
 
 async function usePrompt(_label) {
