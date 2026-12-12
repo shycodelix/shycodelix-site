@@ -79,11 +79,11 @@ markers below instead of appending forever.
 
 <!-- bench:start -->
 Recorded 2026-12-12 by the `Engine benchmark` job
-on commit `4f0a150703095fa2d0ad246ae8bc32b7e88af697`:
+on commit `0aaf8cb975802449a50ce2aaacbef8f14a7c578a`:
 
 | Fixture | JavaScript | Module (Rust) | Ratio |
 | --- | --- | --- | --- |
-| 640×480, block 3, blind 2, dither 2 | 8.4ms | 10.7ms | 0.8× |
+| 640×480, block 3, blind 2, dither 2 | 10.8ms | 11.4ms | 0.9× |
 
 Median of the job's rounds, on the runner the job chose — so the ratio is
 what the same machine thought of both roads, not two machines compared.
