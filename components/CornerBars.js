@@ -59,6 +59,10 @@ export default function CornerBars() {
   // The desk is the `lab` page. A bar drawn around the desk would be a bar
   // inside the bar, so this route carries none.
   const onDesk = pathname.startsWith("/os/desktop");
+  // The reader carries its own rail, which already names work, about, lab and
+  // the mark. A second pair of bars over it duplicates them and sits on top of
+  // the rail at 390, so the reader gets none.
+  const onReader = pathname.startsWith("/reader-mode");
 
   const pullUp = () => {
     setMounted(true);
@@ -79,7 +83,7 @@ export default function CornerBars() {
     };
   }, [open]);
 
-  if (onDesk) return null;
+  if (onDesk || onReader) return null;
 
   return (
     <>
