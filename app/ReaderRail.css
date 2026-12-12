@@ -253,3 +253,13 @@
 @media print {
   .page.rd .rd-keys { display: none; }
 }
+
+/* ---------- A hash target clears the fixed rail ---------- */
+
+/* `/reader-mode/#brands` opened with its heading under the rail. The strip takes
+   the same offset as the numbered sections, so a deep link lands it clear. This
+   lives here, beside the rail it clears, and not with the section's measure in
+   ReaderTokens.css. */
+.page.rd .rd-brands {
+  scroll-margin-top: calc(var(--rd-nav-height) + 0.75rem);
+}

@@ -254,13 +254,6 @@
   border-top: 1px solid var(--rd-line);
   scroll-margin-top: calc(var(--rd-nav-height) + 0.75rem);
 }
-
-/* The brand strip is a hash target too (`/reader-mode/#brands`), and it opens
-   by the same rule as the numbered sections: the fixed rail does not sit on
-   the heading. The strip takes the offset only, not their measure. */
-.page.rd .rd-brands {
-  scroll-margin-top: calc(var(--rd-nav-height) + 0.75rem);
-}
 .page.rd #work > .rd-motion-title,
 .page.rd #lab > .rd-motion-title {
   margin-top: 0;
