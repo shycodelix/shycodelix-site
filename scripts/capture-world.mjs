@@ -129,7 +129,6 @@ try {
     facts.reveals = await page.evaluate(() => ({
       total: document.querySelectorAll(".reveal").length,
       in: document.querySelectorAll(".reveal.in").length,
-      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
     }));
   }
   // A route may name a section (`/#clients`). The hash is applied after the page

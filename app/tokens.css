@@ -121,14 +121,25 @@
   --elev-2: 0 10px 30px -18px color-mix(in oklab, var(--n-950) 90%, transparent);
   --elev-3: 0 24px 60px -32px color-mix(in oklab, var(--n-950) 95%, transparent);
 
-  /* ---------- motion ---------- */
-  --dur-instant: 60ms;
-  --dur-fast: 110ms;
-  --dur-base: 160ms;
-  --dur-slow: 240ms;
+  /* ---------- motion: the one system, as tokens ----------
+     Values are packages/editorial/REFERENCE-TOKENS.md rows, enforced by
+     scripts/check-motion.mjs. Detail scales may trim offsets/stagger via
+     --motion-factor, but no value here is ever zeroed: motion always plays. */
+  --dur-instant: 200ms;
+  --dur-fast: 200ms;
+  --dur-base: 250ms;
+  --dur-slow: 350ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-reveal: 600ms;
+  --motion-word: 700ms;
+  --motion-media: 500ms;
+  --motion-route: 400ms;
+  --motion-window: 380ms;
+  --motion-count: 450ms;
+  --motion-pull: 420ms;
+  --motion-stagger: 55ms;
 
   /* ---------- focus ---------- */
   --focus-ring: 2px solid var(--signal);

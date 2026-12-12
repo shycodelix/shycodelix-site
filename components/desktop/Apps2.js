@@ -286,19 +286,11 @@ export function Settings({ ctx }) {
         </div>
         <div className="app-field">
           <label htmlFor="set-motion">Motion scale</label>
-          <select id="set-motion" value={settings.motionScale || "auto"} onChange={(event) => set("motionScale", event.target.value)}>
+          <select id="set-motion" value={settings.motionScale || "ultra"} onChange={(event) => set("motionScale", event.target.value)}>
             <option value="low">Low</option>
             <option value="balanced">Balanced</option>
             <option value="high">High</option>
-            <option value="ultra">Ultra</option>
-            <option value="auto">Auto (device capability)</option>
-          </select>
-        </div>
-        <div className="app-field">
-          <label htmlFor="set-reduced">Reduced motion</label>
-          <select id="set-reduced" value={settings.reducedMotion ? "on" : "off"} onChange={(event) => set("reducedMotion", event.target.value === "on")}>
-            <option value="off">Off</option>
-            <option value="on">On</option>
+            <option value="ultra">Ultra (Full)</option>
           </select>
         </div>
         <div className="app-field">

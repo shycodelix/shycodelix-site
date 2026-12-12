@@ -34,13 +34,12 @@ export default function WorkIndex() {
   }, []);
 
   // The cursor-following preview: a transform-only lerp on one rAF, off on
-  // touch and under reduced motion. The reference has no cursor preview — its
-  // hover is the squash-and-stretch media layer inside the row — so this is
-  // ours, timed to the reference's 200 ms spring.
+  // touch only — motion always plays for a fine pointer. The reference has
+  // no cursor preview — its hover is the squash-and-stretch media layer
+  // inside the row — so this is ours, timed to its 200 ms spring.
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     if (!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
     const s = followState.current;
     const step = () => {
       s.x += (s.tx - s.x) * 0.18;

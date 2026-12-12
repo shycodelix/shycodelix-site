@@ -1,5 +1,6 @@
 import Link from "next/link";
 import CaseVideo from "../../components/CaseVideo";
+import GhostParallax from "../../components/GhostParallax";
 import { caseStudies, caseStudyOrder } from "./case-studies";
 import { rowOf } from "./rows";
 import "./case-study.css";
@@ -61,7 +62,7 @@ export default function CaseStudy({ slug }) {
         </p>
 
         <header className="st-head">
-          <span className="st-ghost" aria-hidden="true">{cs.title}</span>
+          <GhostParallax className="st-ghost">{cs.title}</GhostParallax>
           <h1 className="st-title" style={{ viewTransitionName: `case-${cs.slug}` }}>{cs.title}</h1>
           <p className="st-lead">{cs.standfirst}</p>
           <ul className="st-tags" aria-label="Disciplines">

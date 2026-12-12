@@ -30,17 +30,17 @@ export const INTERACTIONS = Object.freeze({
 });
 
 /**
- * One interaction, resolved. `reduced` answers without a browser (a test, or a
- * renderer with no media query), which is the same answer the stylesheet gives.
+ * One interaction, resolved. `reduced` is retained for callers that pass it;
+ * motion always plays, so it never changes the result.
  *
  * @param {keyof typeof INTERACTIONS} name
  * @param {{ reduced?: boolean }} [options]
  */
-export function interaction(name, { reduced = false } = {}) {
+export function interaction(name) {
   const preset = INTERACTIONS[name];
   if (!preset) throw new Error(`unknown interaction: ${name}`);
-  const duration = reduced ? "1ms" : `var(--rune-duration-${preset.token})`;
-  const easing = reduced ? "linear" : `var(--rune-spring-${preset.token})`;
+  const duration = `var(--rune-duration-${preset.token})`;
+  const easing = `var(--rune-spring-${preset.token})`;
   return {
     duration,
     easing,
@@ -52,8 +52,8 @@ export function interaction(name, { reduced = false } = {}) {
 }
 
 /** Every preset, resolved, for the generator and a test. */
-export function interactionTable({ reduced = false } = {}) {
-  return Object.fromEntries(Object.keys(INTERACTIONS).map((name) => [name, interaction(name, { reduced })]));
+export function interactionTable() {
+  return Object.fromEntries(Object.keys(INTERACTIONS).map((name) => [name, interaction(name)]));
 }
 
 /** The whole stylesheet as text: pure, so a test can compare it to the file. */
@@ -81,16 +81,5 @@ export function interactionsCss() {
     }
   }
 
-  out.push("/* A visitor who asked for less motion gets the state, not the journey. */");
-  out.push("@media (prefers-reduced-motion: reduce) {");
-  const transitions = Object.keys(INTERACTIONS).filter((name) => INTERACTIONS[name].trigger);
-  if (transitions.length) {
-    out.push(`  ${transitions.map((name) => `.ui-${name}`).join(", ")} { transition-duration: 1ms; }`);
-    out.push(`  ${transitions.map((name) => `.ui-${name}:${INTERACTIONS[name].trigger}`).join(", ")} { transform: none; }`);
-  }
-  const enters = Object.keys(INTERACTIONS).filter((name) => INTERACTIONS[name].enter);
-  for (const name of enters) out.push(`  .ui-${name} { animation-duration: 1ms; }`);
-  out.push("}");
-  out.push("");
   return out.join("\n");
 }

@@ -309,6 +309,14 @@
 .actionRun[data-pressed="true"] { background: rgba(255, 199, 92, 0.22); border-color: rgba(255, 199, 92, 0.6); }
 .actionCar { grid-column: 3; grid-row: 1; }
 .actionCar .actionSub { font-size: 6px; letter-spacing: 0.14em; margin-top: 1px; }
+
+/* The phone button in the wheel carries the phone's open state the way the
+   rail's own Phone button does: the same accent fill, so the two surfaces
+   cannot disagree about whether the phone is up. */
+.actionSmall[aria-pressed="true"] {
+  background: rgba(124, 240, 192, 0.22);
+  border-color: rgba(124, 240, 192, 0.6);
+}
 .actionWheel { grid-column: 1; grid-row: 1; }
 
 .wheel {
@@ -365,15 +373,5 @@
   .objectiveLabel {
     white-space: normal;
     line-height: 1.18;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stickKnob,
-  .wheel,
-  .action,
-  .lookHint {
-    transition: none;
-    animation: none;
   }
 }

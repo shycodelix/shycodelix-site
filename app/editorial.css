@@ -1,7 +1,8 @@
 /* Editorial parity block (measured tokens) — kept alongside the remote's
-   fuller editorial sheet below; both read the same REFERENCE-TOKENS.md. */
-   All animation is transform/opacity; every primitive passes through the
-   reduced-motion guard. Route transition: opacity 400ms ease-out (measured). */
+   fuller editorial sheet below; both read the same REFERENCE-TOKENS.md.
+   All animation is transform/opacity through the named primitives. Route
+   transition: opacity 400ms ease-out (measured); the rest of the system is
+   long-form only, widened globally in editorial.css below. */
 
 main, .cs, .desk { animation: routeIn 400ms ease-out both; }
 @keyframes routeIn {
@@ -65,12 +66,6 @@ a:focus-visible .alt-cut { display: inline; }
 .lab-thumb { display: grid; place-items: center; width: 60px; height: 60px; border: 1px dashed var(--line-strong); border-radius: 6px; }
 .lab-name { font-family: var(--font-ui); font-size: 13px; word-break: break-word; }
 .lab-note { font-size: 11px; opacity: 0.7; }
-
-@media (prefers-reduced-motion: reduce) {
-  main, .cs, .desk { animation: none; }
-  .word, .word-mark { opacity: 1 !important; transform: none !important; transition: none !important; }
-  .cs-row-name, .rd-ach a, a.rd-link, .paren-mark { transition: none !important; }
-}
    editorial.css — the site shell, on the reference measured 2026-12-11.
 
    One display face, one text face, black on white, tight leading, asterisks on
@@ -99,13 +94,13 @@ a:focus-visible .alt-cut { display: inline; }
   --ed-wide: 1500px;
   /* The reference's own curves, verbatim — read from its bundles, not chosen.
      Its CSS carries no cubic-bezier at all; these three arrays are in its JS. */
-  --ed-ease: cubic-bezier(0.25, 0.1, 0.35, 1);
-  --ed-ease-in-out: cubic-bezier(0.44, 0, 0.56, 1);
-  --ed-ease-snap: cubic-bezier(0.4, 0, 0.1, 1);
+  --ed-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ed-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ed-ease-snap: cubic-bezier(0.4, 0, 0.2, 1);
   --dur-fast: 200ms;
   --dur-base: 400ms;
   --dur-slow: 500ms;
-  --dur-long: 800ms;
+  --dur-long: 600ms;
 }
 
 /* The bars are 50px on a phone: measured, not a guess. */
@@ -113,37 +108,13 @@ a:focus-visible .alt-cut { display: inline; }
   :root { --ed-bar: 50px; }
 }
 
-/* The motion scale (settings: Low / Balanced / High / Ultra / Auto). It
-   multiplies every editorial duration through one factor, so "no motion" is
-   scale `none` and never a second switch. `data-motion-scale` is also the
-   guard the motion gate reads. */
-[data-motion-scale="low"] { --motion-factor: 0.7; }
-[data-motion-scale="balanced"] { --motion-factor: 1; }
-[data-motion-scale="high"] { --motion-factor: 1.15; }
-[data-motion-scale="ultra"] { --motion-factor: 1.3; }
-[data-motion-scale="none"] { --motion-factor: 0; }
-
-@media (prefers-reduced-motion: reduce) {
-  :root { --motion-factor: 0; }
-  .cb-item,
-  .cb-item::after,
-  .stmt-word,
-  .stmt-mark,
-  .wx-name,
-  .wx-row .wx-paren,
-  .st-pill-in,
-  .route-enter {
-    transition-duration: 0ms !important;
-    transition-delay: 0ms !important;
-    animation: none !important;
-  }
-  /* Settled, not hidden: a word at rest is the final state. */
-  .stmt-word,
-  .stmt-mark {
-    transform: none !important;
-    opacity: 1 !important;
-  }
-}
+/* The motion scale is detail intensity only: Low / Balanced / High / Ultra
+   trim offsets and staggers through --motion-factor, never whether motion
+   plays. Full (ultra) is the default and the floor is never zero. */
+[data-motion-scale="low"] { --motion-factor: 0.5; }
+[data-motion-scale="balanced"] { --motion-factor: 0.75; }
+[data-motion-scale="high"] { --motion-factor: 0.9; }
+[data-motion-scale="ultra"] { --motion-factor: 1; }
 
 /* ---------- the four-corner quick nav ---------- */
 
@@ -1401,34 +1372,78 @@ a:focus-visible .alt-cut { display: inline; }
   .st-stamp { font-size: clamp(46px, 15.63vw, 90px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .st-next b,
-  .page.cr .cr-lane-chip {
-    transition: none;
-  }
+/* ---------- the motion system, widened ----------
+   One named primitive per behaviour (packages/motion). Transform and
+   opacity only; a section plays on entry and again on re-entry — the
+   `.in` class is removed when it fully leaves, never on scroll jitter. */
+
+/* Hero: media scales in behind the type; the final mark lands last. */
+.cr-hero-portrait { animation: ed-media-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes ed-media-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.cr-hero .stmt-word .stmt-mark { transition-delay: calc(var(--mark-delay, 0ms) + 55ms); }
+
+/* Statement: lines reveal as they enter; inline images slide from their side. */
+.rd-statement-chip { transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1), opacity 600ms cubic-bezier(0.16, 1, 0.3, 1); }
+.rd-statement-chip:nth-of-type(odd) { transform: translateX(-18px); }
+.rd-statement-chip:nth-of-type(even) { transform: translateX(18px); }
+.rd-statement.in .rd-statement-chip { transform: none; }
+
+/* Work rows: the parenthetical slides in after the row rises. */
+.wx-row .wx-paren { transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 300ms cubic-bezier(0.4, 0, 0.2, 1); }
+.wx-row.in .wx-paren { transform: none; }
+
+/* Case pages: ghost parallax at 0.4x, kicker/chips stagger, media from 0.98. */
+.st-ghost { will-change: transform; }
+.st-code, .st-tags li, .st-sec { animation: ed-media-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.st-tags li:nth-child(2) { animation-delay: 55ms; }
+.st-tags li:nth-child(3) { animation-delay: 110ms; }
+.st-media, .st-grid figure { animation: ed-media-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.st-next b { transition: transform 350ms cubic-bezier(0.65, 0, 0.35, 1); }
+.st-next:hover b, .st-next:focus-visible b { transform: translateX(4px); }
+
+/* Numbered pillars: the number counts up as its row enters. */
+.cr-cap-i { font-variant-numeric: tabular-nums; }
+.cr-cap.in .cr-cap-i { animation: ed-count-in 450ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes ed-count-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .stmt-word,
-  .cb-item,
-  .cb-item::after,
-  .wx-name,
-  .wx-filter button {
-    transition: none;
-  }
-  .stmt-word {
-    transform: none;
-    opacity: 1;
-  }
+/* Clients wall: cells fade and rise in a wave, marks settle to full ink. */
+.cr-marks li, .cr-wordmarks li, .cr-clients li { transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1), filter 600ms cubic-bezier(0.16, 1, 0.3, 1); }
+.cr-marks li img { filter: grayscale(0.35); transition: filter 600ms cubic-bezier(0.16, 1, 0.3, 1); }
+.cr-marks li.in img, .cr-marks li:hover img, .cr-marks li:focus-within img { filter: none; }
+
+/* Closing block and footer: line rise, stamp press, year tick. */
+.cr-close.in .cr-close-line { animation: ed-media-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cr-foot-mark { transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+.cr-foot-mark:active { transform: scale(0.97); }
+.cr-sig { font-variant-numeric: tabular-nums; animation: ed-count-in 450ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Reader strip: pull-up, then the brand rail drifts on its own. */
+.page.rd .rd-strip { animation: ed-pull-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes ed-pull-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
 }
+
+/* Desktop OS window open lives in desktop.css/pixel-os.css (winIn/glWinIn,
+   the windowOpen primitive at 380ms). */
+
+/* Hover and focus are the same states, keyboard included; touch gets the
+   pressed state, so no effect is hover-only. */
+.cs-row-name:active, a.rd-link:active { transform: translateY(1px); }
+.wx-row:active .wx-name { transform: translateY(1px); }
 
 
 /* ---------- the route transition ---------- */
 
 /* A short fade and rise on navigation, at the reference's own 400 ms intro
    duration. The reference has no route transition (full page loads); this is
-   ours, timed to its number so the two feel like one system. Reduced motion
-   and scale `none` cut instead of rising. */
+   ours, timed to its number so the two feel like one system. */
 .route-enter {
   animation: ed-route-in calc(var(--dur-base) * var(--motion-factor, 1)) var(--ed-ease) both;
 }
@@ -1436,7 +1451,6 @@ a:focus-visible .alt-cut { display: inline; }
   from { opacity: 0; transform: translate3d(0, 12px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-[data-motion-scale="none"] .route-enter { animation: none; }
 
 /* The shared element: a work row's name and its case title carry the same
    `view-transition-name` (`case-<slug>`), so the title travels rather than
@@ -1445,11 +1459,6 @@ a:focus-visible .alt-cut { display: inline; }
 ::view-transition-group(*.case-title) {
   animation-duration: calc(var(--dur-base) * var(--motion-factor, 1));
   animation-timing-function: var(--ed-ease);
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*) { animation-duration: 0s; }
-  ::view-transition-old(*),
-  ::view-transition-new(*) { animation: none; }
 }
 
 /* ---------- the cursor follower ---------- */
@@ -1493,10 +1502,6 @@ a:focus-visible .alt-cut { display: inline; }
 }
 @media (hover: none), (pointer: coarse) {
   .follow-box { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .follow-box { display: none; }
-  .route-enter { animation: none; }
 }
 
 /* ---------- the lab folder labels, absorbed ---------- */

@@ -370,12 +370,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .croom-pill-action {
-    transition: none;
-  }
-}
-
 /* Five ways out of the room, in the pause menu: a list for a pointer that
    cannot aim at a prop, so every destination is reachable without the crosshair. */
 .croom-go {

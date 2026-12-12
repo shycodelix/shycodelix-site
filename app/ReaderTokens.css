@@ -483,12 +483,3 @@
     --rd-edge: var(--rd-ink);
   }
 }
-
-/* The rail's two pieces of motion are a pull and a hairline; both stop for a
-   reader who asks for less. This is the one block the whole sheet reads. */
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-rail-tabs,
-  .page.rd .rd-progress i {
-    transition: none;
-  }
-}

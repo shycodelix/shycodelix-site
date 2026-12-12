@@ -4,8 +4,9 @@ import { chromium, request } from "playwright";
    The motion contract, checked.
 
    Two decisions have no test and both are load-bearing: the reader never reduces
-   its motion, and the desktop always skips the boot under reduced motion. This
-   visits both with `reducedMotion: "reduce"` and fails when either flips.
+   its motion, and the desktop always plays its boot. This visits both with
+   `reducedMotion: "reduce"` emulated and fails when either flips — under the
+   always-plays policy the emulation must change nothing.
    --------------------------------------------------------------------------- */
 
 const base = process.env.BASE || "http://127.0.0.1:3001";

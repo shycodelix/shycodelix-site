@@ -128,7 +128,7 @@ export default function SystemSettings({
   setSway,
   typeSize = "md",
   setTypeSize,
-  motionScale = "auto",
+  motionScale = "ultra",
   setMotionScale,
   sound = false,
   setSound,
@@ -184,7 +184,7 @@ export default function SystemSettings({
           {MOTION_SCALES.map((id) => (
             <Choice key={id} active={motionScale === id} onClick={pick(setMotionScale, id, `Motion scale: ${MOTION_SCALE_NAME[id].toLowerCase()}.`)}>
               {MOTION_SCALE_NAME[id]}
-              {id === "auto" && <em className="settings-tag">default</em>}
+              {id === "ultra" && <em className="settings-tag">default · Full</em>}
             </Choice>
           ))}
         </Row>

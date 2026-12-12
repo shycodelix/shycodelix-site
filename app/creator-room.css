@@ -836,15 +836,6 @@
   border-top: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .room-brand i,
-  .lm-air,
-  .rig-fan,
-  .lm-chat li { animation: none; }
-  .room-toast { animation: none; }
-  .lm-scene { transition: none; }
-}
-
 
 
 /* Phase 3: turn the monitor into a small broadcast motion-graphics surface and
@@ -924,22 +915,6 @@
 @keyframes aimLock {
   0%, 100% { opacity: 0.72; transform: scale(0.82); }
   50% { opacity: 1; transform: scale(1.12); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .room-atmos,
-  .lm-scene[data-on="true"],
-  .lm-vector-frame,
-  .lm-vector-route,
-  .lm-vector-orbit,
-  .lm-vector-node,
-  .lm-vector-scan,
-  .lm-cam,
-  .room-panel-in,
-  .room-flat-panel,
-  .aim-cell.on i { animation: none; }
-  .lm-vector { transition: none; transform: none; will-change: auto; }
-  .lm-boot-hint { transition: none; }
 }
 
 
@@ -1110,11 +1085,6 @@
    not: the words stay level while the room tilts under them. */
 .rw-view { transition: transform 260ms ease-out; }
 .rw[data-dutch] .rw-view { transform: rotate(-2.2deg) scale(1.05); }
-@media (prefers-reduced-motion: reduce) {
-  .rw-caret { animation: none; }
-  .rw-reticle, .rw-view { transition: none; }
-  .rw[data-dutch] .rw-view { transform: none; }
-}
 
 
 /* ---------- the district HUD ---------- */
@@ -1192,9 +1162,6 @@
   from { opacity: 0; transform: translate(-50%, -8px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .rw-banner { animation: none; }
-}
 @media (max-width: 48rem) {
   .rw-banner { top: 0.9rem; }
 }
@@ -1222,14 +1189,6 @@
      least 44 px square, and the key glyphs go: a phone has no P, Q or M. */
   .rw-actions .rw-btn, .rw-prompt, .rw-dialog button { min-height: 44px; min-width: 44px; }
   .rw-actions kbd, .rw-wheel kbd { display: none; }
-}
-
-/* The district's motion is decoration; a reader who asked for less gets none
-   of it. The clock and the radar still update — those are information. */
-@media (prefers-reduced-motion: reduce) {
-  .rw-hype-bar i { transition: none; }
-  .rw-card, .rw-btn, .rw-prompt, .rw-dialog { transition: none; animation: none; }
-  .rw-hud .rw-map { transition: none; }
 }
 
 /* ==========================================================================
@@ -1478,10 +1437,7 @@
   .rw-wheel { bottom: 9.5rem; }
   .rw-photo { padding-bottom: 12rem; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ow-pause, .ow-pause-box, .ow-window { transition: none; animation: none; }
-  .rw[data-look="psx"]::after { opacity: 0.35; }
-}
+.rw[data-look="psx"]::after { opacity: 0.35; }
 
 /* ---------- side activities, the reel frame ---------- */
 .rw-mission-card { position: absolute; left: 0.85rem; bottom: 12.3rem; width: 11rem; display: grid; gap: 0.18rem; }
@@ -1501,10 +1457,6 @@
   color: #14120f; background: #ffd76a; border: 2px solid #14120f; border-radius: 0.3rem;
 }
 .rw-photo-reel[aria-pressed="true"] { background: #38e1ff; }
-@media (prefers-reduced-motion: reduce) {
-  .rw-mission-bar i { transition: none; }
-  .rw-trial-pace i { transition: none; }
-}
 
 .ow-contracts .ow-contract-state {
   margin-left: 0.4rem;
@@ -1728,16 +1680,6 @@
   from { opacity: 0; transform: translateY(12px) scale(0.985); }
   to { opacity: 1; transform: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ow-pause,
-  .ow-pause-box,
-  .ow-phone,
-  .ow-phone-shell { animation: none; }
-  .ow-travel button,
-  .ow-btn,
-  .ow-primary,
-  .ow-phone-close { transition: none; }
-}
 
 /* ---------- the phone, on the token layer ----------
    The slab and its type come from Rune's theme now instead of from hexes copied
@@ -1762,10 +1704,6 @@
 @keyframes runeGlide {
   from { opacity: 0; transform: scale(0.985); }
   to { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ow-phone-map { animation: none; }
-  .ow-travel button:active { transform: none; }
 }
 
 /* One tip at a time, over the room and never under the notch. The probe carries

@@ -42,14 +42,9 @@ export default function LiveMonitor({ say, onBoot, night = false }) {
   const [chat, setChat] = useState(CHAT.slice(0, 4));
   const [next, setNext] = useState(4);
   const [game, setGame] = useState(false);
-  const [reduce, setReduce] = useState(false);
   const moodTimer = useRef(0);
   const holdUntil = useRef(0);
   const pendingLaugh = useRef(false);
-
-  useEffect(() => {
-    setReduce(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }, []);
 
   // One reaction at a time: hold the mood for its beat, then fall back to idle.
   // A single timer means a scene cut mid-laugh does not leave the laugh running.

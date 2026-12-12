@@ -115,19 +115,3 @@
     --rune-muted: GrayText;
   }
 }
-
-/* Rune has no spring for a reader who asked for less motion: everything settles at once. */
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --rune-duration-instant: 1ms;
-    --rune-duration-snap: 1ms;
-    --rune-duration-settle: 1ms;
-    --rune-duration-glide: 1ms;
-    --rune-duration-reflow: 1ms;
-    --rune-duration-morph: 1ms;
-    --rune-duration-pop: 1ms;
-    --rune-duration-drift: 1ms;
-    --rune-duration-camera: 1ms;
-    --rune-duration-lead: 1ms;
-  }
-}

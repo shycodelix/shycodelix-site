@@ -12,10 +12,3 @@
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
-
-/* A visitor who asked for less motion gets the state, not the journey. */
-@media (prefers-reduced-motion: reduce) {
-  .ui-press, .ui-lift { transition-duration: 1ms; }
-  .ui-press:active, .ui-lift:hover { transform: none; }
-  .ui-sheet { animation-duration: 1ms; }
-}

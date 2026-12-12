@@ -12,13 +12,6 @@ export default function ReaderFooterMark() {
     gsap.registerPlugin(ScrollTrigger);
     const oldMark = mark.querySelector(".rd-foot-mark-old");
     const newMark = mark.querySelector(".rd-foot-mark-next");
-    // A scroll-scrubbed fade is motion. With it reduced, the sign-off simply is
-    // the current mark: no timeline, no transition, same end state.
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      gsap.set(oldMark, { opacity: 0 });
-      gsap.set(newMark, { opacity: 1 });
-      return;
-    }
     // The footer is the last thing on the page, so its bottom is the furthest
     // the document scrolls. Ending on the mark's own "bottom 48%" asked for
     // scroll the page does not have, and the swap froze part-way: the name sat

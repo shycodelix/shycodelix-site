@@ -29,11 +29,11 @@ export default function CaseStudyList({ className = "cs-index" }) {
   const [active, setActive] = useState(ALL);
   const [query, setQuery] = useState("");
   // The floating preview: the row's own picture, following the hand on a
-  // desktop. It is the one motion on this list that a reduced-motion visitor
-  // never sees — the row already carries the picture, so nothing is lost.
+  // desktop. It is pointer-only by nature (a touch hand has no hover), not
+  // motion-gated: for every fine pointer it always follows.
   const [preview, setPreview] = useState(null);
   const previewCard = useRef(null);
-  const follow = useRef({ x: 0, y: 0, tx: 0, ty: 0, on: false, still: false });
+  const follow = useRef({ x: 0, y: 0, tx: 0, ty: 0, on: false });
   // The disciplines, the search and the studies one shows are decided outside
   // this component (`lib/work.js`), so the index holds two states of its own —
   // the chosen filter and the search — and the rest has a test.
@@ -43,14 +43,6 @@ export default function CaseStudyList({ className = "cs-index" }) {
   const field = useRef(null);
   const filterGroup = useRef(null);
   const writeClock = useRef(null);
-
-  useEffect(() => {
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => { follow.current.still = motion.matches; if (motion.matches) setPreview(null); };
-    sync();
-    motion.addEventListener("change", sync);
-    return () => motion.removeEventListener("change", sync);
-  }, []);
 
   // One rAF loop for the card, not one per pointer event: the card chases the
   // pointer with a spring-ish ease and the pointer only writes a target.
@@ -75,7 +67,6 @@ export default function CaseStudyList({ className = "cs-index" }) {
     // A study with no archive frame has no picture to follow the hand with.
     if (!cs.lead) return;
     const point = follow.current;
-    if (point.still) return;
     point.tx = event.clientX;
     point.ty = event.clientY;
     if (!point.on) {

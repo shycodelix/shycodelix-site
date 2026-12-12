@@ -141,7 +141,7 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .shot:hover img { transform: scale(1.04); }
 .shot figcaption { position: absolute; inset: auto 0 0 0; display: grid; padding: 1.5rem 1.1rem 0.9rem; color: #fff; background: linear-gradient(rgba(30, 22, 51, 0.88), rgba(30, 22, 51, 0.96)); }
 .shot figcaption b { font-size: 1.05rem; }
-@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 768px) {
   .hs-stick { position: sticky; top: 0; height: 100vh; overflow: hidden; display: flex; align-items: center; padding: 0; }
   .hs-track { overflow: visible; padding: 0 6vw; gap: 1.5rem; will-change: transform; scroll-snap-type: none; }
   .hs-intro { width: min(42vw, 30rem); }
@@ -184,16 +184,6 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .reveal { opacity: 0; transform: translateY(14px); transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1) var(--d), transform 600ms cubic-bezier(0.16, 1, 0.3, 1) var(--d); }
 .reveal.in { opacity: 1; transform: none; }
 @media (scripting: none) { .reveal { opacity: 1 !important; transform: none !important; } }
-@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1 !important; transform: none !important; transition: none !important; } }
-
-/* The reveal is mounted by more than one page (the creator home, the about page,
-   the reader's achievements), so its escape lives in the sheet that defines it
-   rather than in each page's sheet. A reader who asked for less motion gets the
-   content at rest: visible, no entrance, no wait. The reader's scroll scrub and
-   its field are not this class and are not touched by this block. */
-@media (prefers-reduced-motion: reduce) {
-  .reveal { opacity: 1; transform: none; transition: none; }
-}
 
 /* Avante block in reader mode */
 .avante-sec { padding: clamp(3.5rem, 8vw, 7rem) 1.25rem; text-align: center; color: #E8E8E8; background: #101010 url(/avante/kv.jpg) center / cover; border-block: 2px solid var(--ink); }
@@ -285,12 +275,6 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 @keyframes curtainWipe {
   from { transform: scaleY(1); }
   to { transform: scaleY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  /* The wipe still plays when the move arrives at the reader: Reader Mode does
-     not switch motion off (see ReaderMotionConfig), so the fallback stays for
-     the room and every other route. */
-  .curtain:not([data-surface="/"]) { display: none; }
 }
 .topbar a {
   font-family: var(--font-micro), monospace;
@@ -560,11 +544,6 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
   text-decoration: none;
 }
 .lost-list a:hover, .lost-list a:focus-visible { border-color: var(--tang); }
-
-@media (prefers-reduced-motion: reduce) {
-  .ch, .track, .cloud, .conf, .eq i, .win { animation: none; }
-  .wall { transition: none; }
-}
 
 /* Task Manager: one live row per open desktop window. */
 .taskmgr { display: grid; gap: 0.45rem; }
@@ -1060,9 +1039,6 @@ body { -webkit-tap-highlight-color: rgba(255, 122, 26, 0.22); }
   padding: 0.5rem 0.75rem;
 }
 .boot .boot-skip:focus-visible { outline: 2px solid #e8f4ff; outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) {
-  .boot .bar i { transition: none; }
-}
 
 
 
@@ -1111,9 +1087,6 @@ body { -webkit-tap-highlight-color: rgba(255, 122, 26, 0.22); }
 .bsod-restart:hover,
 .bsod-restart:focus-visible { background: #fff; color: #0000aa; outline: none; }
 .bsod-skip { opacity: 0.72; font-size: 0.92em; }
-@media (prefers-reduced-motion: reduce) {
-  .bsod { animation: none; }
-}
 
 
 /* ---------------------------------------------------------------------------

@@ -217,7 +217,7 @@ export default function Phone({ seed, x, z, dir = 0, onTravel, onClose }) {
           </section>
         )}
         <p className="ow-phone-foot">
-          <kbd>M</kbd> closes the phone · <kbd>Esc</kbd> too · the map is the city the streamer built
+          The map is the city the streamer built
         </p>
         <button type="button" className="ow-phone-close" onClick={onClose} aria-label="Close the phone">✕</button>
       </div>

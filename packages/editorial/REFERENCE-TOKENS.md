@@ -97,11 +97,19 @@ now on — `check-motion` rejects any timing not in this table.
 | `underline` | `cubic-bezier(0.65, 0, 0.35, 1)` | 350ms | ours |
 | `route` | `ease-out` (opacity only) | 400ms | **measured**: `transition: opacity 0.4s ease-out`, `/`, 2026-12-12 |
 | `cursor` | `cubic-bezier(0.16, 1, 0.3, 1)` | 250ms | ours, transform only |
+| `stagger` | `cubic-bezier(0.22, 1, 0.36, 1)` | 55ms stagger | ours, against the row stagger (40–70ms band) |
+| `media` | `cubic-bezier(0.16, 1, 0.3, 1)` | 500ms | ours, measured against the media scale-in |
+| `count` | `cubic-bezier(0.16, 1, 0.3, 1)` | 450ms | ours, measured against the counter rise |
+| `marquee` | `linear` | 34000ms loop | ours, token only — a loop duration, not an entrance; the >700ms entrance rule does not apply |
+| `pull` | `cubic-bezier(0.22, 1, 0.36, 1)` | 420ms | ours, measured against the reader pull-up beat |
+| `window` | `cubic-bezier(0.22, 1, 0.36, 1)` | 380ms | ours, measured against the window open |
+| `hover` | `cubic-bezier(0.4, 0, 0.2, 1)` | 200ms | ours, measured against the hover/focus underline and chip states |
 
-All animated properties are `transform` and `opacity` only. Reduced motion:
-every primitive passes through one guard (`packages/motion/index.js`) that
-collapses duration to 1ms and drops the offset, honouring both the OS
-preference and the desk's motion setting.
+All animated properties are `transform` and `opacity` only. There is no
+reduced-motion variant and no auto-lowered scale: every primitive plays for
+every visitor, and Low / Balanced / High / Ultra choose only how much detail
+rides along (the factor in `packages/motion/index.js`), defaulting to Full
+(`ultra`).
 
 ## Lab files absorbed as reference entries
 

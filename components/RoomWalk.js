@@ -854,9 +854,8 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
     const nav = typeof navigator === "undefined" ? null : navigator;
     const cores = Number(nav?.hardwareConcurrency) || 4;
     const memory = Number(nav?.deviceMemory) || 4;
-    const reduced = typeof window !== "undefined" && window.matchMedia
-      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      : false;
+    // Motion always plays: no reduced-motion signal is ever fed to the profiler.
+    const reduced = false;
     const mobile = /Mobi|Android|iPhone|iPad/i.test(nav?.userAgent || "");
     const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
     measureRefresh().then((hz) => {
@@ -1123,7 +1122,7 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
     const element = canvas.current;
     if (!element) return undefined;
     const state = world.current;
-    state.reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    state.reduce = false;
 
     const onKey = (down) => (event) => {
       const key = event.key.toLowerCase();
@@ -2718,6 +2717,8 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
           onCrouch={toggleCrouch}
           onCam={() => setPhotoMode(!photo)}
           onCrew={swapPersona}
+          onPhone={() => setPhone((open) => !open)}
+          phoneOpen={phone}
         />
       ) : (
       <div className="rw-touch" data-dialogue={Boolean(dialogue)} role="group" aria-label="Touch controls">

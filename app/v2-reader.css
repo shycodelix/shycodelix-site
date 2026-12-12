@@ -1541,11 +1541,6 @@ body,
   to { opacity: 0; transform: scale(0.955) translateY(6px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .desk .wall { transition: none; }
-  .desk .win { animation: none; }
-}
-
 /* ---------- Interludes: one image, one line, between sections ---------- */
 .rd-inter {
   --rd-inter-h: clamp(13rem, 32vw, 21rem);

@@ -16,10 +16,9 @@
         pages is checked against the real pixel size read out of the PNG, JPEG or
         WebP header. A declared width above the intrinsic width is an upscale.
 
-     3. Does every new animation carry a reduced-motion escape?
-        Any `animation:`/`transition:` in the design pass must sit in a file that
-        also declares a `prefers-reduced-motion` block, and every @keyframes name
-        must appear in that block.
+     3. No animation carries a reduced-motion escape.
+        Motion always plays for every visitor: any `prefers-reduced-motion`
+        block or JS check in the design pass is a failure, not a courtesy.
 
    What it cannot verify, honestly: it does not render anything. It cannot see
    whether a colour token looks right, whether a hover state is legible, whether
@@ -163,34 +162,33 @@ for (const file of TOUCHED.filter((f) => f.endsWith(".js") || f.endsWith(".jsx")
   }
 }
 
-/* ---------- 3. motion guards ---------- */
+/* ---------- 3. no downgrade ---------- */
 const ANIMATED = ["app/shy.css", "components/ShyProof.js"];
 for (const file of ANIMATED) {
   if (!existsSync(resolve(ROOT, file))) continue;
   const text = read(file);
-  const animates = /\b(?:animation|transition)\s*:/.test(text) || /@keyframes/.test(text);
-  if (!animates) continue;
-  if (!/prefers-reduced-motion/.test(text)) {
-    fail("motion-guard", `${file} animates but declares no prefers-reduced-motion block`);
+  if (/prefers-reduced-motion|prefersReducedMotion/.test(text)) {
+    fail("downgrade", `${file} carries a reduced-motion downgrade — motion always plays`);
   }
 }
 for (const name of shy.matchAll(/@keyframes\s+([a-z0-9-]+)/gi)) {
   notes.push(`keyframes ${name[1]} is declared in app/shy.css (no rule uses it yet)`);
 }
-/* The shared reveal is used by more than one page, so its guard lives in the
-   sheet that defines it, not in each page that mounts it. Without the block the
-   content starts at `opacity: 0` for a reader who asked for less motion, and
-   only the observer's callback ever brings it back. */
-if (!/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.reveal\b/.test(read("app/globals.css"))) {
-  fail("motion-guard", "app/globals.css defines .reveal without a prefers-reduced-motion block for it");
+/* The shared reveal is used by more than one page, so its motion lives in the
+   sheet that defines it. There is no reduced-motion escape: the observer in
+   Reveal.js marks (and unmarks) on entry/exit, and content without JS is
+   settled visible by the scripting:none rule beside it. */
+if (/prefers-reduced-motion/.test(read("app/globals.css"))) {
+  fail("downgrade", "app/globals.css carries a reduced-motion block");
 }
-/* New motion must also be pausable: the proof strip is the one animated piece. */
+/* The proof strip's pause is a visitor control over its own count-up, kept;
+   it is not a downgrade path — the strip still plays on entry. */
 const proof = read("components/ShyProof.js");
 if (!/aria-pressed/.test(proof) || !/setPaused/.test(proof)) {
   fail("motion-pausable", "components/ShyProof.js animates without a pause control");
 }
-if (!/prefers-reduced-motion: reduce/.test(proof)) {
-  fail("motion-guard", "components/ShyProof.js does not check prefers-reduced-motion before animating");
+if (/prefers-reduced-motion: reduce/.test(proof)) {
+  fail("downgrade", "components/ShyProof.js checks prefers-reduced-motion before animating");
 }
 
 /* ---------- report ---------- */
@@ -205,7 +203,7 @@ console.log("check:design — clean");
 console.log(`  colour literals outside ${TOKENS}: 0`);
 console.log(`  tokens read in app/shy.css: ${new Set([...shy.matchAll(/var\((--[a-z0-9-]+)/gi)].map((m) => m[1])).size}, all defined`);
 console.log(`  images compared against intrinsic size: ${checkedImages}`);
-console.log("  motion: reduced-motion guard and pause control present");
+console.log("  motion: no downgrade anywhere, pause control present");
 if (notes.length) {
   console.log("  cannot verify here (no renderer in this container):");
   for (const line of notes) console.log(`  · ${line}`);

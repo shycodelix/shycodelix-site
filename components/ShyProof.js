@@ -7,8 +7,7 @@
    view, and a real screenshot of the thing they describe. The motion is the
    content: it draws attention to the numbers, then gets out of the way.
 
-   Pausable on demand, and it never animates when the visitor asks for less
-   motion: with `prefers-reduced-motion` the numbers are simply there.
+   Pausable on demand; the numbers count up when the strip comes into view.
    --------------------------------------------------------------------------- */
 
 import { useEffect, useRef, useState } from "react";
@@ -30,11 +29,6 @@ export default function ShyProof() {
   useEffect(() => {
     const element = host.current;
     if (!element) return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(STATS.length);
-      setStarted(true);
-      return undefined;
-    }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {

@@ -575,27 +575,6 @@ body {
   }
 }
 
-/* ---------- motion: the guard is the default, not an afterthought ---------- */
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-cta,
-  .page.rd .rd-link,
-  .rd-proof-stat,
-  .rd-proof-note,
-  .lb-cta,
-  .lb-btn,
-  .lb-foot a,
-  .room-cta {
-    transition: none;
-  }
-
-  .page.rd .rd-cta:active,
-  .lb-btn:active,
-  .lb-foot a:active,
-  .room-cta:active {
-    transform: none;
-  }
-}
-
 /* ---------- hero: the details the first pass missed ---------- */
 
 /* The reader's own direction tracked its micro-labels wide; inside the claim
@@ -831,12 +810,6 @@ body {
 
 .room-live-time {
   font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .room-cta:hover {
-    transform: none;
-  }
 }
 
 /* ---------- second pass: what the first screenshots showed ---------- */

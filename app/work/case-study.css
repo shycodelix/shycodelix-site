@@ -415,24 +415,8 @@
   .cs-foot { flex-direction: column; align-items: flex-start; }
 }
 
-/* This sheet is shared by the reader's case-study index and the standalone work
-   index. Reader Mode does not switch motion off (see ReaderMotionConfig, which
-   stamps the document root), so the fallback is scoped to everywhere else. */
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-rd-motion="full"]) .cs-clip-shot,
-  html:not([data-rd-motion="full"]) .cs-index-image img,
-  html:not([data-rd-motion="full"]) .cs-index-arrow { transition: none; }
-  html:not([data-rd-motion="full"]) .cs-index-item:hover .cs-index-image img,
-  html:not([data-rd-motion="full"]) .cs-index-item:focus-visible .cs-index-image img,
-  html:not([data-rd-motion="full"]) .cs-index-item:hover .cs-index-arrow,
-  html:not([data-rd-motion="full"]) .cs-index-item:focus-visible .cs-index-arrow { transform: none; }
-  /* The pull is a pointer gesture, and it is motion: a reader who asks for less
-     gets the row still and the spotlight alone. */
-  html:not([data-rd-motion="full"]) .cs-index-item {
-    transform: none;
-    transition: none;
-  }
-}
+/* This sheet is shared by the reader's case-study index and the standalone
+   work index. Motion always plays on both. */
 
 
 
@@ -474,10 +458,6 @@
 }
 @media (max-width: 48rem) {
   .cs .rd-work-filter-count { flex-basis: 100%; margin: 0.2rem 0 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-rd-motion="full"]) .cs .rd-work-filter button { transition: none; }
-  html:not([data-rd-motion="full"]) .cs .rd-work-filter button:hover { transform: none; }
 }
 
 
@@ -628,12 +608,6 @@
   .cs-photo-grid img { aspect-ratio: 1.38; }
   .cs-index-hover { opacity: 1; transform: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-rd-motion="full"]) .cs-photo-grid img,
-  html:not([data-rd-motion="full"]) .cs-index-hover,
-  html:not([data-rd-motion="full"]) .cs-index-image::after { transition: none; }
-  html:not([data-rd-motion="full"]) .cs-photo-grid figure:hover img { transform: none; }
-}
 
 
 /* ---------- The next story ----------
@@ -666,11 +640,6 @@
   font-size: 0.86rem;
   line-height: 1.5;
   color: var(--rd-dusk, #666259);
-}
-@media (prefers-reduced-motion: reduce) {
-  .cs-next { transition: none; }
-  .cs-next:hover,
-  .cs-next:focus-visible { transform: none; }
 }
 
 
@@ -863,8 +832,5 @@
   to { opacity: 1; }
 }
 @media (pointer: coarse), (max-width: 48rem) {
-  .cs-hover-card { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
   .cs-hover-card { display: none; }
 }

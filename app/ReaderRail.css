@@ -160,11 +160,6 @@
   .page.rd .rd-status-zone { display: none; }
 }
 
-/* A reader who asked for less motion gets a still dot. */
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-status-dot { animation: none; }
-}
-
 @media print {
   .page.rd .rd-rail-actions { display: none; }
 }
@@ -247,9 +242,6 @@
 }
 .page.rd .rd-keys-card > button:hover { background: var(--rd-ink); color: var(--rd-paper, #fff); }
 .page.rd .rd-keys-card > button:focus-visible { outline: 2px solid var(--rd-tab-ink); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) {
-  .page.rd .rd-keys-card { animation: none; }
-}
 @media print {
   .page.rd .rd-keys { display: none; }
 }

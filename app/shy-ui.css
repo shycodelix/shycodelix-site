@@ -215,9 +215,3 @@ a.shy-card:hover {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .shy-btn {
-    transition-duration: 1ms;
-  }
-}

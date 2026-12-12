@@ -326,6 +326,8 @@ export default function MobileHud({
   onCrouch,
   onCam,
   onCrew,
+  onPhone,
+  phoneOpen,
 }) {
   const readout = useRef(null);
   const [open, setOpen] = useState(false);
@@ -402,7 +404,7 @@ export default function MobileHud({
           type="button"
           className={`${styles.action} ${styles.actionWheel}`}
           aria-expanded={open}
-          aria-label={open ? "Close the action wheel" : "Open the action wheel: crouch, camera, crew, pause"}
+          aria-label={open ? "Close the action wheel" : "Open the action wheel: crouch, camera, crew, pause, phone"}
           onClick={() => setOpen((value) => !value)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
@@ -455,6 +457,21 @@ export default function MobileHud({
           </button>
           <button type="button" className={`${styles.action} ${styles.actionSmall}`} tabIndex={open ? 0 : -1} aria-label="Pause the open world" onClick={() => onPause?.()}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg>
+          </button>
+          {/* The phone is the way out on a touch UI: the pause menu's travel list
+              sits behind it, and `M` needs a keyboard a phone has not got. Same
+              `phoneOpen` the rail's Phone button publishes, so the two surfaces
+              cannot disagree about whether the phone is up. */}
+          <button
+            type="button"
+            className={`${styles.action} ${styles.actionSmall}`}
+            tabIndex={open ? 0 : -1}
+            aria-pressed={Boolean(phoneOpen)}
+            aria-label={phoneOpen ? "Close the phone" : "Open the phone: map and fast travel"}
+            onClick={() => { onPhone?.(); setOpen(false); }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" /></svg>
+            <span className={styles.actionSub}>PHONE</span>
           </button>
         </div>
       </div>

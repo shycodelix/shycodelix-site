@@ -58,16 +58,15 @@ test("every interaction preset names a spring the site actually has", () => {
   }
 });
 
-test("interactions resolve to Rune's variables, and collapse under reduced motion", () => {
+test("interactions resolve to Rune's variables, and never collapse", () => {
   const press = interaction("press");
   assert.equal(press.duration, "var(--rune-duration-instant)");
   assert.equal(press.easing, "var(--rune-spring-instant)");
   assert.equal(press.to, "scale(0.97)");
   assert.equal(press.transition, "transform var(--rune-duration-instant) var(--rune-spring-instant)");
 
-  const reduced = interaction("press", { reduced: true });
-  assert.equal(reduced.duration, "1ms");
-  assert.equal(reduced.easing, "linear");
+  // A retired `reduced` option must not change the answer: motion always plays.
+  assert.deepEqual(interaction("press", { reduced: true }), press);
 
   // An entrance has no transition; it has keyframes.
   assert.equal(interaction("sheet").transition, null);

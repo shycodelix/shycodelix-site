@@ -40,7 +40,11 @@ on:
         default: ""
         type: string
       reduced:
-        description: "Page mode (app=0): 1 emulates reduced motion"
+        description: "Page mode (app=0): 1 emulates reduced motion (always-plays policy: proves nothing changes)"
+        default: "0"
+        type: string
+      filmstrips:
+        description: "1 = run the motion filmstrips + fps + home scroll recording instead of one picture"
         default: "0"
         type: string
 
@@ -75,6 +79,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Take the picture
+        if: inputs.filmstrips != '1'
         env:
           CAPTURE_NAME: ${{ inputs.name }}
           CAPTURE_W: ${{ inputs.width }}
@@ -87,11 +92,24 @@ jobs:
           CAPTURE_REDUCED: ${{ inputs.reduced }}
         run: xvfb-run -a node scripts/capture-world.mjs
 
+      - name: Shoot the filmstrips, measure fps, record the scroll
+        if: inputs.filmstrips == '1'
+        run: xvfb-run -a node scripts/capture-filmstrips.mjs
+
       - name: Upload the picture
+        if: inputs.filmstrips != '1'
         uses: actions/upload-artifact@v4
         with:
           name: capture-${{ inputs.name }}
           path: captures/*.png
+          if-no-files-found: error
+
+      - name: Upload the filmstrips
+        if: inputs.filmstrips == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-filmstrips
+          path: captures/filmstrips/**
           if-no-files-found: error
 
   editorial:

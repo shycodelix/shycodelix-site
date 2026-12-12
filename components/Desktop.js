@@ -29,7 +29,6 @@ import {
   WALLPAPER_LABEL,
   MOTION_SCALES,
   MOTION_SCALE_KEY,
-  autoMotionScale,
 } from "../lib/deskSettings";
 import { panelFrom } from "../lib/tools";
 import { engineState } from "../lib/wasm/client";
@@ -352,7 +351,7 @@ export default function Desktop() {
   const [crt, setCrt] = useState("soft");
   const [shell, setShell] = useState("glass");
   const [typeSize, setTypeSize] = useState("md");
-  const [motionScale, setMotionScale] = useState("auto");
+  const [motionScale, setMotionScale] = useState("ultra");
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
   // The wallpaper's drift with the pointer: full is what the desk has always
@@ -484,23 +483,11 @@ export default function Desktop() {
   }, [wallpaper, crt, typeSize, sway, sound, shell, motionScale]);
 
   // The motion scale stamps the document root, so the editorial sheet's
-  // `--motion-factor` follows the desk's choice on every route. Auto resolves
-  // from what this device reports; a reduced-motion answer still wins in CSS.
+  // `--motion-factor` follows the desk's choice on every route. The default
+  // is Full (ultra); nothing lowers itself from the device.
   useEffect(() => {
     const root = document.documentElement;
-    if (motionScale === "auto") {
-      const nav = typeof navigator !== "undefined" ? navigator : {};
-      const mobile = /Mobi|Android|iPhone|iPad/i.test(nav.userAgent || "");
-      const scale = autoMotionScale({
-        cores: Number(nav.hardwareConcurrency) || 4,
-        memoryGb: Number(nav.deviceMemory) || 4,
-        mobile,
-        refresh: 60,
-      });
-      root.setAttribute("data-motion-scale", scale);
-    } else {
-      root.setAttribute("data-motion-scale", motionScale);
-    }
+    root.setAttribute("data-motion-scale", MOTION_SCALES.includes(motionScale) ? motionScale : "ultra");
     return () => root.removeAttribute("data-motion-scale");
   }, [motionScale]);
 
@@ -772,10 +759,9 @@ export default function Desktop() {
   }, []);
 
   useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let skip = false;
     try { skip = sessionStorage.getItem("shycodelix.skipboot") === "1"; } catch {}
-    setPhase(reduce || skip ? "ready" : "boot");
+    setPhase(skip ? "ready" : "boot");
   }, []);
 
   const finishBoot = useCallback(() => {
@@ -836,10 +822,9 @@ export default function Desktop() {
   const restart = useCallback(() => {
     setBsod(false);
     setStartOpen(false);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let skip = false;
     try { skip = sessionStorage.getItem("shycodelix.skipboot") === "1"; } catch {}
-    setPhase(reduce || skip ? "ready" : "boot");
+    setPhase(skip ? "ready" : "boot");
   }, []);
 
   useEffect(() => {

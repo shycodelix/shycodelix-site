@@ -738,9 +738,6 @@
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .shybot-bubble { animation: none; }
-}
 /* The companion floats over the wallpaper, not inside a window, so it is the
    one piece of chrome a shell has to repaint on its own. */
 .desk[data-shell="glass"] .shybot-bubble {
@@ -1040,14 +1037,6 @@ html.has-cursor .px-cursor { display: none !important; }
   .ms-board { gap: 2px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .shybot-body,
-  .virus-led,
-  .specs-led,
-  .desk[data-pixel="8bit"] .crt { animation: none; }
-  .desk[data-pixel="8bit"][data-god="on"] .win { animation: none; }
-}
-
 
 /* ==========================================================================
    READABILITY — an OS you can actually read
@@ -1182,11 +1171,8 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .sm-angle { transform: rotate(-4deg) perspective(28rem) rotateX(6deg); }
 /* The PS1 camera breathes: a stepped two-pixel bob on the stage while the
-   dialogue types, never on the text itself, and gone when the visitor asked
-   for less motion. */
-@media (prefers-reduced-motion: no-preference) {
-  .sm-angle { animation: sm-bob 2.4s steps(4, end) infinite; }
-}
+   dialogue types, never on the text itself. */
+.sm-angle { animation: sm-bob 2.4s steps(4, end) infinite; }
 @keyframes sm-bob {
   0%, 50%, 100% { transform: rotate(-4deg) perspective(28rem) rotateX(6deg); }
   25% { transform: rotate(-4deg) perspective(28rem) rotateX(7deg) translateY(-2px); }
@@ -1274,9 +1260,6 @@ html.has-cursor .px-cursor { display: none !important; }
   font-size: 0.7rem;
 }
 .sm-sticker[data-found="false"] { color: #7a7263; border-style: dashed; }
-@media (prefers-reduced-motion: reduce) {
-  .sm-angle { transform: none; }
-}
 .desk[data-pixel="8bit"] .tabs button { font-size: calc(0.8rem * var(--px-type)); }
 .desk[data-pixel="8bit"] .tray a,
 .desk[data-pixel="8bit"] .tray button,
@@ -1498,12 +1481,6 @@ html.has-cursor .px-cursor { display: none !important; }
   text-wrap: balance;
 }
 
-/* The shell keeps its steps under reduced motion; this one is a menu, not an
-   ambience, so it simply appears. */
-@media (prefers-reduced-motion: reduce) {
-  .desk[data-pixel="8bit"] .start { animation: none; }
-}
-
 
 /* ---------- ACHIEVEMENTS.EXE: the list of secrets ----------
    A secret not yet found is listed as `???` rather than left out, so the count
@@ -1579,11 +1556,6 @@ html.has-cursor .px-cursor { display: none !important; }
   font-size: 0.8rem;
   line-height: 1.55;
   color: #454034;
-}
-
-/* The toast steps in, which is motion; under reduced motion it just appears. */
-@media (prefers-reduced-motion: reduce) {
-  .px-achievement { transition: none; transform: translate(-50%, 0); }
 }
 
 
@@ -2293,17 +2265,6 @@ html.has-cursor .px-cursor { display: none !important; }
 .win-grow:hover::after,
 .win-grow:active::after { opacity: 0.75; }
 
-/* ---------- Reduced motion, in the ambience, not the joke ----------
-   The boot already skips; the clouds, the cursor and the confetti park too. The
-   deliberate motion — a window's steps, the savers — stays, because a reduced
-   setting is a request about comfort, not a switch that turns the site off. */
-@media (prefers-reduced-motion: reduce) {
-  .desk .cloud { animation: none; opacity: 0.6; }
-  .desk[data-pixel="8bit"] .conf { display: none; }
-  .desk[data-pixel="8bit"] .shybot-body { animation: none; }
-  .desk[data-pixel="8bit"] .px-cursor svg { transition: none; }
-}
-
 
 
 /* ---------- The workbench's smart surface ----------
@@ -2424,9 +2385,6 @@ html.has-cursor .px-cursor { display: none !important; }
 .desk[data-pixel="8bit"] .wb-diff-cols { display: grid; }
 .desk[data-pixel="8bit"] .wb-diff-pair { display: grid; grid-template-columns: 1fr 1fr; }
 .desk[data-pixel="8bit"] .wb-diff-line.wb-gap { color: transparent; }
-@media (prefers-reduced-motion: reduce) {
-  .wb-progress i:not([style])::before { width: 100%; animation: none; }
-}
 /* STUDIO.TXT's side-by-side diff pairs the before and after lines. On a
    thumb-width window two columns are one word wide each, so the pair stacks:
    the after line under the before line is still a comparison, and two broken
@@ -2697,9 +2655,6 @@ html.has-cursor .px-cursor { display: none !important; }
   from { background-position-x: -2.2rem; }
   to { background-position-x: 2.2rem; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .wb-progress i { animation: none; background: var(--px-ink, #1e1633); inline-size: 100%; }
-}
 .tools-engine[data-engine="wasm"] {
   border-color: #2f7d32;
   color: #245c26;
@@ -2933,7 +2888,7 @@ html.has-cursor .px-cursor { display: none !important; }
   font-size: 0.76rem;
   letter-spacing: -0.01em;
   text-decoration: none;
-  animation: glWinIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: glWinIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .desk[data-shell="glass"] .room-back:hover,
 .desk[data-shell="glass"] .room-back:focus-visible {
@@ -3267,7 +3222,7 @@ html.has-cursor .px-cursor { display: none !important; }
     0 30px 70px -24px rgba(0, 0, 0, 0.66),
     0 2px 8px -2px rgba(0, 0, 0, 0.34),
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  animation: glWinIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: glWinIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
   overflow: hidden;
 }
 .desk[data-shell="glass"] .win:focus-visible {
@@ -3278,8 +3233,8 @@ html.has-cursor .px-cursor { display: none !important; }
     0 2px 8px -2px rgba(0, 0, 0, 0.34);
 }
 @keyframes glWinIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.985); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translateY(10px) scale(0.96); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
 }
 .desk[data-shell="glass"] .win.out,
 .desk[data-shell="glass"] .win.min {
@@ -3757,10 +3712,6 @@ html.has-cursor .px-cursor { display: none !important; }
   background: rgba(15, 18, 26, 0.42) padding-box;
 }
 .desk[data-shell="glass"] .win .wbody::-webkit-scrollbar-track { background: transparent; }
-@media (prefers-reduced-motion: reduce) {
-  .desk[data-shell="glass"] .win,
-  .desk[data-shell="glass"] .ico { animation: none; transition: none; }
-}
 
 /* ==========================================================================
    GLASS, SECOND PASS: the details a shell is judged on
@@ -3891,9 +3842,6 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .desk[data-shell="glass"] .tabs button {
   animation: glTabIn 0.28s cubic-bezier(0.2, 0.9, 0.2, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .desk[data-shell="glass"] .tabs button { animation: none; }
 }
 
 /* ---------- The title at 320px ----------

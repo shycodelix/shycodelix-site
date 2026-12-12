@@ -5,7 +5,7 @@
    only, through the one reduced-motion guard in packages/motion. */
 
 import { useEffect, useRef } from "react";
-import { guarded, prefersReducedMotion } from "../../packages/motion/index.js";
+import { guarded } from "../../packages/motion/index.js";
 import { heroRow } from "../../packages/editorial/index.js";
 
 export default function WordRows({ rows, className = "word-rows" }) {
@@ -15,7 +15,7 @@ export default function WordRows({ rows, className = "word-rows" }) {
     const root = ref.current;
     if (!root) return;
     const words = root.querySelectorAll("[data-word]");
-    const spec = guarded("high", prefersReducedMotion(), "word");
+    const spec = guarded("ultra", "word");
     if (!words.length || spec.duration <= 1) {
       words.forEach((w) => w.classList.add("in"));
       return;

@@ -35,8 +35,7 @@ export default function ChromePlate({ text, className = "" }) {
     // size times the device ratio, with no cap — a 3× plate on a 3× screen is
     // the promise, so the last step is the display's own density.
     const ratio = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
-    const reduce = typeof window !== "undefined"
-      && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+    const reduce = false;
 
     let width = 0;
     let height = 0;

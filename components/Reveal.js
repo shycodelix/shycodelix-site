@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef } from "react";
 
-/* The one reveal on the site: an element at rest, marked `in` the first time it
-   is on screen, then it stays. Nothing here reads the motion setting — the sheet
-   does, in `app/globals.css`, so a reader who asked for stillness gets the
-   content at rest and a reader with no JavaScript at all still gets it.
+/* The one reveal on the site: an element at rest, marked `in` when it is on
+   screen, unmarked when it has fully left, and marked again if it returns —
+   each section plays once on entry and again on re-entry, never on scroll
+   jitter (the rootMargin keeps a dead band around the viewport). The final
+   state is the layout; motion only gets there, so text is never blocked.
 
    `...rest` is what lets a page reveal the element it already had: a `<section
    id>` keeps its id and its skip target instead of gaining a wrapper div. */
@@ -19,8 +20,8 @@ export default function Reveal({ as: Tag = "div", delay = 0, className = "", sty
       return;
     }
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) { el.classList.add("in"); io.disconnect(); }
-    }, { threshold: 0.15 });
+      el.classList.toggle("in", e.isIntersecting);
+    }, { threshold: 0.15, rootMargin: "-12% 0px -12% 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, []);

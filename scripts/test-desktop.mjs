@@ -22,7 +22,7 @@ test("window manager: drag, resize clamp, z-order, focus and keyboard", () => {
     s = windowsReducer(s, { type: "open", app: appById(id) });
   }
   assert.equal(s.windows.length, 3);
-  const [a, b] = s.windows;
+  const [a] = s.windows;
   s = windowsReducer(s, { type: "move", id: a.id, x: 120, y: 140 });
   assert.equal(s.windows.find((w) => w.id === a.id).x, 120);
   s = windowsReducer(s, { type: "resize", id: a.id, w: 10, h: 10 });
@@ -65,11 +65,13 @@ test("snap to edges and halves", () => {
   assert.equal(right.x, 720);
 });
 
-test("motion guard collapses under reduced motion and Low", () => {
-  assert.deepEqual(guarded("ultra", true, "word"), { duration: 1, easing: "cubic-bezier(0.22, 1, 0.36, 1)", offsetY: 0, stagger: 0 });
-  assert.ok(guarded("ultra", false, "word").duration > 1);
-  assert.equal(resolveScale("auto", { devicePixelRatio: 2, cores: 8 }), "ultra");
-  assert.equal(resolveScale("auto", { devicePixelRatio: 1, cores: 2 }), "balanced");
+test("motion always plays: no scale collapses, Full is the default", () => {
+  assert.deepEqual(guarded("ultra", "word"), { duration: 700, easing: "cubic-bezier(0.22, 1, 0.36, 1)", offsetY: 18, stagger: 45 });
+  assert.ok(guarded("low", "word").duration > 1, "Low is detail intensity, never a switch");
+  assert.equal(resolveScale("auto"), "ultra");
+  assert.equal(resolveScale("nonsense"), "ultra");
+  assert.equal(resolveScale(undefined), "ultra");
+  assert.equal(normalizeSettings({ motionScale: "nonsense" }).motionScale, "ultra");
 });
 
 test("editorial punctuation builders", () => {

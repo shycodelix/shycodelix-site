@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /* check-motion — the hard gate for measured motion.
    Fails on: animating a layout property (height/width/margin/top/left),
-   a primitive that ignores reduced motion, a timing not in
-   REFERENCE-TOKENS.md, and a shipped media file smaller than its source
-   record in public/media/manifest.json. */
+   a timing not in REFERENCE-TOKENS.md, any reduced-motion downgrade (a
+   `prefers-reduced-motion` block, a JS matchMedia check, or a scale that
+   lowers motion), and a shipped media file smaller than its source
+   record in public/media/manifest.json. Motion always plays; there is no
+   reduced-motion variant to exempt. */
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,8 +27,11 @@ for (const [name, ms] of Object.entries(DURATIONS)) {
 }
 
 const LAYOUT = ["height", "width", "margin", "top", "left", "padding", "bottom", "right"];
+const DOWNGRADE = /(?:prefers-reduced-motion|prefersReducedMotion|reducedMotion\s*[:=]|autoMotionScale|capabilityScale)/;
 function scan(file) {
   const text = readFileSync(file, "utf8");
+  const downgrade = text.match(DOWNGRADE);
+  if (downgrade) fail("downgrade", `${file}: motion downgrade trace (${downgrade[0]}) — motion always plays`);
   for (const prop of LAYOUT) {
     const re = new RegExp(`transition[^;{}]*\\b${prop}\\b|animate\\([^)]*${prop}|${prop}\\s*:`);
     if (prop !== "top" && re.test(text) && /transition|animation|@keyframes|animate/.test(text)) {
@@ -64,16 +69,28 @@ for (const dir of ["packages/motion", "components", "app"]) {
   }
 }
 
-/* Every primitive passes through the one reduced-motion guard. */
+/* Motion always plays: no primitive collapses, no scale lowers. */
 const motionSrc = readFileSync(join(ROOT, "packages/motion/index.js"), "utf8");
-if (!motionSrc.includes("prefersReducedMotion") || !motionSrc.includes("motionAllowed")) {
-  fail("reduced-motion", "packages/motion has no single reduced-motion guard");
+if (/prefers-reduced|matchMedia/.test(motionSrc)) {
+  fail("downgrade", "packages/motion reads a reduced-motion preference");
 }
-const { guarded } = await import(join(ROOT, "packages/motion/index.js"));
-const off = guarded("high", true, "reveal");
-if (off.duration !== 1 || off.offsetY !== 0) fail("reduced-motion", "guarded() does not collapse to the end state when motion is off");
-const low = guarded("low", false, "reveal");
-if (low.duration !== 1) fail("reduced-motion", "Low scale must still respect the guard's instant end state via motionAllowed");
+const motion = await import(join(ROOT, "packages/motion/index.js"));
+const { guarded, resolveScale, motionAllowed, PRIMITIVES, DEFAULT_MOTION_SCALE } = motion;
+if (DEFAULT_MOTION_SCALE !== "ultra") fail("downgrade", `default motion scale must be Full (ultra), got ${DEFAULT_MOTION_SCALE}`);
+if (resolveScale("auto") !== "ultra") fail("downgrade", "a retired/unknown scale must resolve to Full, never down");
+if (resolveScale(undefined) !== "ultra") fail("downgrade", "an unset scale must resolve to Full");
+if (!motionAllowed("low")) fail("downgrade", "the Low detail scale must still play motion");
+for (const scale of ["low", "balanced", "high", "ultra"]) {
+  for (const name of Object.keys(PRIMITIVES)) {
+    const spec = guarded(scale, name);
+    if (spec.duration <= 1) fail("downgrade", `guarded(${scale}, ${name}) collapses duration to ${spec.duration}ms`);
+    if (spec.duration > 700 && name !== "marquee") fail("downgrade", `guarded(${scale}, ${name}) runs ${spec.duration}ms — entrances cap at 700ms`);
+  }
+}
+const required = ["rowIn", "stagger", "wordIn", "mediaIn", "underline", "parenthetical", "previewFollow", "routeTransition", "countUp", "marquee", "pullUp", "windowOpen"];
+for (const name of required) {
+  if (!PRIMITIVES[name]) fail("primitives", `packages/motion is missing the ${name} primitive`);
+}
 
 /* Native resolution: a shipped file may not be smaller than its source. */
 const manifestPath = join(ROOT, "public/media/manifest.json");
@@ -97,4 +114,4 @@ if (failures.length) {
   for (const f of failures) console.error(`  ✗ ${f}`);
   process.exit(1);
 }
-console.log("check-motion — clean (layout props untouched, easings/durations in REFERENCE-TOKENS.md, reduced-motion guard on every primitive, media native)");
+console.log("check-motion — clean (layout props untouched, easings/durations in REFERENCE-TOKENS.md, no downgrade anywhere, media native)");

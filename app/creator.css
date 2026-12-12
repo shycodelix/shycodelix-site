@@ -842,18 +842,3 @@
     text-align: left;
   }
 }
-
-/* ---------- motion guard ---------- */
-
-@media (prefers-reduced-motion: reduce) {
-  .cr *,
-  .cr-modal *,
-  .cr-drawer * {
-    transition: none;
-  }
-
-  .cr-frame:hover img,
-  .cr-row:hover .cr-row-go {
-    transform: none;
-  }
-}

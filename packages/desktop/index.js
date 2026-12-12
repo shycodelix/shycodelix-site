@@ -1,6 +1,6 @@
 /* packages/desktop — the store every Avante surface mounts a desktop on.
    One localStorage key, shared with the phone build: settings (motion scale,
-   theme, 8-bit mode off by default, reduced motion, wallpaper), window
+   theme, 8-bit mode off by default, wallpaper), window
    geometry per app, and the open-world mode. Pure functions over plain data
    so the gate can drive them in Node. */
 
@@ -11,8 +11,7 @@ export const DESK_DEFAULTS = Object.freeze({
   accent: "mint",
   glass: "liquid",
   wall: "field",
-  motionScale: "auto",
-  reducedMotion: false,
+  motionScale: "ultra",
   eightBit: false,
   worldMode: "windowed",
   windows: {},
@@ -24,9 +23,8 @@ export function normalizeSettings(raw = {}) {
   if (!["mint", "amber", "red"].includes(next.accent)) next.accent = "mint";
   if (!["liquid", "opaque"].includes(next.glass)) next.glass = "liquid";
   if (!["field", "dune", "grid"].includes(next.wall)) next.wall = "field";
-  if (!["low", "balanced", "high", "ultra", "auto"].includes(next.motionScale)) next.motionScale = "auto";
+  if (!["low", "balanced", "high", "ultra"].includes(next.motionScale)) next.motionScale = "ultra";
   if (!["windowed", "borderless", "fullscreen"].includes(next.worldMode)) next.worldMode = "windowed";
-  next.reducedMotion = Boolean(next.reducedMotion);
   next.eightBit = Boolean(next.eightBit);
   if (!next.windows || typeof next.windows !== "object") next.windows = {};
   return next;
@@ -72,7 +70,9 @@ export function recalledWindow(settings, appId) {
 export function snapRect(rect, area, threshold = 16) {
   if (!area) return rect;
   const near = (v, target) => Math.abs(v - target) <= threshold;
-  let { x, y, w: width, h: height } = rect;
+  const { x: rectX, y: rectY, w: width, h: height } = rect;
+  let x = rectX;
+  let y = rectY;
   if (near(x, area.x)) x = area.x;
   if (near(y, area.y)) y = area.y;
   if (near(x + width, area.x + area.w)) x = area.x + area.w - width;

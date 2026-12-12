@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
 import { APPS, DOCK_APPS, MENU_BAR, appById } from "../../lib/desktop/apps.js";
-import { SHORTCUTS, createState, moveFocusedWindow, reclampWindows, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
+import { SHORTCUTS, createState, moveFocusedWindow, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
 import { searchApps } from "../../lib/desktop/search.js";
 import { seedTree, search } from "../../lib/desktop/vfs.js";
 import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js";
@@ -469,7 +469,7 @@ export default function DesktopShell() {
       className="desk"
       data-theme={settings.theme}
       data-accent={settings.accent}
-      data-motion={settings.reducedMotion ? "calm" : resolveScale(settings.motionScale)}
+      data-motion={resolveScale(settings.motionScale)}
       data-motion-scale={resolveScale(settings.motionScale)}
       data-eightbit={settings.eightBit ? "on" : "off"}
       data-glass={settings.glass}

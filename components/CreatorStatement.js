@@ -12,9 +12,7 @@
    alternate cut.
 
    The rows play in on load and again when they scroll back into view: a
-   statement the reader left and returned to is read again. Under reduced
-   motion every word is at its final state on the first paint, and the
-   observer is never mounted.
+   statement the reader left and returned to is read again.
 
    The words are real text in one heading, so a reader, a crawler and a screen
    reader get the sentence in order; the spans are for motion only.
@@ -36,8 +34,7 @@ export default function CreatorStatement({ rows, label, note, className = "" }) 
   useEffect(() => {
     const node = host.current;
     if (!node) return undefined;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still || !("IntersectionObserver" in window)) {
+    if (!("IntersectionObserver" in window)) {
       setShown(true);
       return undefined;
     }
