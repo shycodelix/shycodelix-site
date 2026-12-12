@@ -63,12 +63,12 @@ const changed = argv.includes("--changed");
 const dirs = argv.filter((a) => !a.startsWith("--"));
 const scanDirs = dirs.length ? dirs : ["packages/motion", "components", "app"];
 
-let filesToScan = [];
+const filesToScan = [];
 if (changed) {
   let names = [];
   try {
     names = execSync("git diff --name-only HEAD~1", { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
-  } catch (e) {
+  } catch {
     // No parent (initial commit) or git unavailable: fall back to a full scan.
     names = null;
   }
