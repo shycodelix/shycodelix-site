@@ -265,6 +265,10 @@ export default function Creator() {
                 />
               </li>
             ))}
+          </ul>
+          {/* The names sit in their own row: a mark and a name are different
+              things, and mixing them put a mark at the end of a row of chips. */}
+          <ul className="cr-marks cr-wordmarks" aria-label="Names with no mark supplied">
             {WORDMARKS.map((name) => (
               <li key={name} className="cr-wordmark">
                 <span>{name}</span>

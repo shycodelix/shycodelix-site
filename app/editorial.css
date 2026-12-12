@@ -649,7 +649,7 @@
 
 .page.cr .cr-marks {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
   align-items: center;
   gap: 20px 28px;
   margin: 0 0 clamp(24px, 4vw, 40px);
@@ -703,6 +703,9 @@
   text-align: center;
   text-transform: uppercase;
   border-radius: 2px;
+}
+.page.cr .cr-wordmarks {
+  margin-top: -0.6rem;
 }
 .page.cr .cr-marks-note {
   margin: -0.4rem 0 1.2rem;
