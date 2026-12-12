@@ -104,6 +104,9 @@ now on — `check-motion` rejects any timing not in this table.
 | `pull` | `cubic-bezier(0.22, 1, 0.36, 1)` | 420ms | ours, measured against the reader pull-up beat |
 | `window` | `cubic-bezier(0.22, 1, 0.36, 1)` | 380ms | ours, measured against the window open |
 | `hover` | `cubic-bezier(0.4, 0, 0.2, 1)` | 200ms | ours, measured against the hover/focus underline and chip states |
+| `ed-ease` | `cubic-bezier(0.25, 0.1, 0.35, 1)` | measured | editorial, `--ed-ease` |
+| `ed-ease-in-out` | `cubic-bezier(0.44, 0, 0.56, 1)` | measured | editorial, `--ed-ease-in-out` |
+| `ed-ease-snap` | `cubic-bezier(0.4, 0, 0.1, 1)` | measured | editorial, `--ed-ease-snap` |
 
 All animated properties are `transform` and `opacity` only. There is no
 reduced-motion variant and no auto-lowered scale: every primitive plays for
