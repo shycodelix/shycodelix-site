@@ -358,7 +358,7 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
     if (typeof window === "undefined") return Math.atan2(1.7 - 4.4, 7.5 - 4);
     // The spawn faces the monitor prop (7.5, 1.7) from spawn (4, 4.4) so a
     // straight walk (w) reaches the desk on every run, including cold
-    // headless CI. `?facing=desk` keeps working (same angle).
+    // headless CI. `?facing=desk` keeps the same angle.
     return Math.atan2(1.7 - 4.4, 7.5 - 4);
   })();
   const world = useRef({
@@ -1462,7 +1462,7 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
         const dx = prop.x - state.x;
         const dy = prop.y - state.y;
         const dist = Math.hypot(dx, dy);
-        if (dist > 1.6) continue;
+        if (dist > 2.5) continue;
         // Standing on a prop is not standing behind it: at a hair's distance the
         // direction to it is noise, so a visitor who walks right up keeps the
         // prompt instead of losing it at the moment they arrive.
