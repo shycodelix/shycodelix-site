@@ -97,6 +97,9 @@ now on — `check-motion` rejects any timing not in this table.
 | `underline` | `cubic-bezier(0.65, 0, 0.35, 1)` | 350ms | ours |
 | `route` | `ease-out` (opacity only) | 400ms | **measured**: `transition: opacity 0.4s ease-out`, `/`, 2026-12-12 |
 | `cursor` | `cubic-bezier(0.16, 1, 0.3, 1)` | 250ms | ours, transform only |
+| `ed-ease` | `cubic-bezier(0.25, 0.1, 0.35, 1)` | measured | editorial, `--ed-ease` |
+| `ed-ease-in-out` | `cubic-bezier(0.44, 0, 0.56, 1)` | measured | editorial, `--ed-ease-in-out` |
+| `ed-ease-snap` | `cubic-bezier(0.4, 0, 0.1, 1)` | measured | editorial, `--ed-ease-snap` |
 
 All animated properties are `transform` and `opacity` only. Reduced motion:
 every primitive passes through one guard (`packages/motion/index.js`) that
