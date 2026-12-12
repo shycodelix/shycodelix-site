@@ -56,7 +56,7 @@ export default function ReaderDisciplines({ items }) {
           onPointerMove={track}
         >
           <header className="rd-cap-head">
-            <span className="rd-cap-num">({String(index + 1).padStart(2, "0")})</span>
+            <span className="rd-cap-num">({String(index + 1).padStart(2, "0")} )</span>
             <h3>{capability.k}</h3>
           </header>
           <div className="rd-cap-details">
@@ -65,7 +65,7 @@ export default function ReaderDisciplines({ items }) {
               {capability.services.map((service, serviceIndex) => (
                 <li key={service}>
                   <span>
-                    ({String(index + 1).padStart(2, "0")}.{String(serviceIndex + 1).padStart(2, "0")})
+                    ({String(index + 1).padStart(2, "0")}.{String(serviceIndex + 1).padStart(2, "0")} )
                   </span>{" "}
                   {service}
                 </li>

@@ -96,7 +96,7 @@ export const PROPS = Object.freeze([
 export const DESTINATIONS = Object.freeze([
   { id: "work", label: "Work", prompt: "Open work", href: "/work", prop: "monitor" },
   { id: "about", label: "About", prompt: "Read about", href: "/", prop: "poster" },
-  { id: "lab", label: "Lab", prompt: "Warm the lab", href: "/os?mode=world", prop: "lavalamp" },
+  { id: "lab", label: "Lab", prompt: "Warm the lab", href: "/os/desktop", prop: "lavalamp" },
   { id: "links", label: "Links", prompt: "Open links", href: "/links", prop: "phone" },
   { id: "games", label: "Games", prompt: "Pick up a game", href: "/os/desktop/?win=games", prop: "gamebox" },
 ]);

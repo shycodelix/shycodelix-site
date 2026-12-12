@@ -33,7 +33,7 @@ export default function DesktopError({ error, reset }) {
           <div className="lost-actions">
             <button type="button" className="btn primary" onClick={() => reset()}>Try again</button>
             <button type="button" className="btn" onClick={restart}>Reset desktop session</button>
-            <a className="btn" href="/os/">Open world</a>
+            <a className="btn" href="/os/desktop">Desktop</a>
             <a className="btn" href="/">Back to the reader</a>
           </div>
         </div>

@@ -14,6 +14,12 @@ rather than a hole in the world.
 | Poly Haven | CC0 | Poly Haven contributors | https://polyhaven.com |
 | Kenney City Kit | CC0 | Kenney Vleugels | https://kenney.nl/assets/city-kit-commercial |
 | Quaternius Modular City | CC0 | Quaternius | https://quaternius.com/packs/ultimatemodularcity.html |
+| GSAP core + ScrollTrigger | MIT | GreenSock, Inc. | https://github.com/greensock/GSAP |
+| Lenis | MIT | darkroom.engineering | https://github.com/darkroomengineering/lenis |
+| three.js | MIT | three.js authors | https://github.com/mrdoob/three.js |
+| React | MIT | Meta Platforms, Inc. | https://github.com/facebook/react |
+| Next.js | MIT | Vercel, Inc. | https://github.com/vercel/next.js |
+| Outfit / Archivo / DM Sans | OFL-1.1 | Smartsheet Inc. / Omnibus-Type / Colophon Foundry | https://fonts.google.com/specimen/Outfit |
 
 ## Dropped assets
 

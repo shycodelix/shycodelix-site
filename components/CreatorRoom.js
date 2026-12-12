@@ -52,7 +52,7 @@ function Panel({ id, close, eggs }) {
         </p>
         <p className="room-note">
           Monitor boots the old OS. The tower shows what is inside the case. Everything is a
-          button; nothing here is a render. <Link href="/os?mode=room">Walk Avante Open World instead →</Link>{" "}
+          button; nothing here is a render. <Link href="/os/desktop">Open AVANTE_OPEN_WORLD.EXE on the desktop →</Link>{" "}
           <Link href="/os/desktop/?win=studio">Open Avante Studio →</Link>
         </p>
       </div>

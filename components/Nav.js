@@ -215,7 +215,7 @@ export default function Nav() {
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
       if (event.key === "r" || event.key === "R") {
         event.preventDefault();
-        router.push("/os/?mode=room");
+        router.push("/os/desktop");
         return;
       }
       const step = event.key === "]" ? 1 : event.key === "[" ? -1 : 0;
@@ -293,12 +293,12 @@ export default function Nav() {
               the long label is what there is no space for, not the door. */}
           <Link
             className="rd-rail-room"
-            href="/os/?mode=room"
+            href="/os/desktop"
             prefetch={false}
-            title="Enter Avante Open World — press R"
+            title="Open the desktop — press R"
           >
-            <span className="rd-rail-room-long">Enter open world</span>{" "}
-            <span className="rd-rail-room-short">Room</span>{" "}
+            <span className="rd-rail-room-long">Open the desktop</span>{" "}
+            <span className="rd-rail-room-short">Desk</span>{" "}
             <kbd className="rd-rail-room-key">R</kbd>
           </Link>
         </div>

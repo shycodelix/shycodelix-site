@@ -226,7 +226,7 @@ export default function CreatorRoom3D() {
             track from it is used here.
           </p>
           <p className="croom-hint">
-            <Link href="/os?mode=world">Walk the street outside this window →</Link>
+            <Link href="/os/desktop">Open AVANTE_OPEN_WORLD.EXE on the desktop →</Link>
           </p>
         </div>
       )}

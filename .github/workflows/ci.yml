@@ -83,6 +83,8 @@ jobs:
       - run: npm run check:design
       - run: npm run check:components
       - run: npm run check:desktop
+      - run: npm run check:motion
+      - run: npm run check:licences
       - run: npm run check:craft
       - run: npm run check:glb
       - run: npm run check:images

@@ -5,6 +5,7 @@
 import { Browser, Code, Finder, Terminal, TextEdit } from "./Apps";
 import { Activity, Aim, Calculator, Launchpad, OldAchievements, OldMines, Preview, Scenes, Settings, TrashApp } from "./Apps2";
 import AvanteCapsules from "../AvanteCapsules";
+import OpenWorldExe from "./OpenWorldExe";
 
 /* The capsule panel is a static reference sheet, not a desk app with store
    state: it mounts framed, because the window shell already draws the frame
@@ -28,11 +29,13 @@ const BODIES = {
   achievements: OldAchievements,
   capsules: Capsules,
   trash: TrashApp,
+  openworld: OpenWorldExe,
 };
 
 export default function AppBody({ appId, ctx, win }) {
   const Body = BODIES[appId];
   if (!Body) return <p className="app-error">No app called “{appId}” is installed on this desk.</p>;
+  if (appId === "openworld") return <Body ctx={ctx} />;
   return <Body ctx={ctx} win={win} />;
 }
 

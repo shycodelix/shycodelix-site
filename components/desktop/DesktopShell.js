@@ -9,15 +9,17 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
 import { APPS, DOCK_APPS, MENU_BAR, appById } from "../../lib/desktop/apps.js";
-import { SHORTCUTS, createState, reclampWindows, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
+import { SHORTCUTS, createState, moveFocusedWindow, reclampWindows, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
 import { searchApps } from "../../lib/desktop/search.js";
 import { seedTree, search } from "../../lib/desktop/vfs.js";
 import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js";
 import { CHROME, clampWindow, spotFor, workArea } from "../../lib/desktop/layout.js";
+import { DESK_STORE_KEY, normalizeSettings, readDeskSettings, recalledWindow, rememberWindow, snapRect, writeDeskSettings } from "../../packages/desktop/index.js";
+import { resolveScale } from "../../packages/motion/index.js";
 import AppBody from "./AppBody";
 
-const SETTINGS_KEY = "shy.desk.settings.v2";
-const DEFAULT_SETTINGS = { theme: "paper", accent: "mint", motion: "full", glass: "liquid", wall: "field" };
+const SETTINGS_KEY = DESK_STORE_KEY;
+const DEFAULT_SETTINGS = normalizeSettings();
 
 function useClock() {
   const [now, setNow] = useState(null);
@@ -52,7 +54,7 @@ function useInsets() {
 }
 
 /* ---------- one window ---------- */
-function WindowFrame({ win, area, focused, dispatch, children }) {
+function WindowFrame({ win, area, focused, dispatch, onGeometry, children }) {
   const drag = useRef(null);
 
   const startDrag = (event) => {
@@ -81,7 +83,9 @@ function WindowFrame({ win, area, focused, dispatch, children }) {
     const dx = event.clientX - state.startX;
     const dy = event.clientY - state.startY;
     if (state.mode === "move") {
-      const next = clampWindow({ ...state.rect, x: state.rect.x + dx, y: state.rect.y + dy }, area);
+      const raw = { ...state.rect, x: state.rect.x + dx, y: state.rect.y + dy };
+      const snapped = snapRect(raw, area);
+      const next = clampWindow({ ...raw, x: snapped.x, y: snapped.y, w: snapped.w, h: snapped.h }, area);
       dispatch({ type: "move", id: win.id, x: next.x, y: next.y });
       return;
     }
@@ -102,7 +106,9 @@ function WindowFrame({ win, area, focused, dispatch, children }) {
   };
 
   const endDrag = () => {
+    const state = drag.current;
     drag.current = null;
+    if (state) onGeometry?.(win.appId, { x: win.x, y: win.y, w: win.w, h: win.h });
   };
 
   const app = appById(win.appId);
@@ -243,25 +249,16 @@ export default function DesktopShell() {
     dispatch({ type: "reclamp", area });
   }, [area]);
 
-  /* ---------- settings ---------- */
+  /* ---------- settings: one store, shared with the phone ---------- */
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(SETTINGS_KEY) || localStorage.getItem("shy.desk.settings.v1");
-      if (raw) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) });
-    } catch {
-      /* the defaults stand */
-    }
+    setSettings(readDeskSettings(window.localStorage));
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch {
-      /* session-only then */
-    }
+    writeDeskSettings(window.localStorage, settings);
   }, [settings]);
 
-  const set = useCallback((key, value) => setSettings((prev) => ({ ...prev, [key]: value })), []);
+  const set = useCallback((key, value) => setSettings((prev) => normalizeSettings({ ...prev, [key]: value })), []);
 
   const notify = useCallback((title, body) => {
     setNotifications((prev) => [{ id: `${Date.now()}-${prev.length}`, title, body, at: Date.now() }, ...prev].slice(0, 20));
@@ -283,9 +280,12 @@ export default function DesktopShell() {
         safeBottom: insets.bottom,
       });
       const spot = spotFor(here, state.seq);
+      const remembered = recalledWindow(settings, id);
       // The app's own size replaces the spot's, so clamp again: an app wider
       // than the work area must still start inside it, not off the right edge.
-      const box = clampWindow({ ...spot, w: Math.min(app.w, here.w), h: Math.min(app.h, here.h) }, here);
+      // A remembered rect (same store) wins over the spot, size included.
+      const base = remembered ? { x: remembered.x, y: remembered.y, w: remembered.w, h: remembered.h } : { ...spot, w: Math.min(app.w, here.w), h: Math.min(app.h, here.h) };
+      const box = clampWindow(base, here);
       dispatch({
         type: "open",
         options: { ...box, path: options.path, title: options.title || app.title },
@@ -297,7 +297,7 @@ export default function DesktopShell() {
       setQuery("");
     },
     // The spot uses the current sequence number; state.seq changes on every open.
-    [insets, state.seq],
+    [insets, state.seq, settings],
   );
 
   /* first paint: one window, and ?app= can name another */
@@ -345,9 +345,19 @@ export default function DesktopShell() {
       } else if (SHORTCUTS.minimise(event) && top) {
         event.preventDefault();
         dispatch({ type: "minimise", id: top.id });
+      } else if (SHORTCUTS.quit(event) && top) {
+        event.preventDefault();
+        dispatch({ type: "close", id: top.id });
       } else if (SHORTCUTS.cycle(event)) {
         event.preventDefault();
         dispatch({ type: "cycle", direction: event.shiftKey ? -1 : 1 });
+      } else if (top && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+        event.preventDefault();
+        const step = event.shiftKey ? 24 : 8;
+        const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+        const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+        const next = moveFocusedWindow(state, dx, dy);
+        dispatch({ type: "move", id: top.id, x: next.windows.find((w) => w.id === top.id)?.x ?? top.x, y: next.windows.find((w) => w.id === top.id)?.y ?? top.y });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -457,10 +467,12 @@ export default function DesktopShell() {
       className="desk"
       data-theme={settings.theme}
       data-accent={settings.accent}
-      data-motion={settings.motion}
+      data-motion={settings.reducedMotion ? "calm" : resolveScale(settings.motionScale)}
+      data-motion-scale={resolveScale(settings.motionScale)}
+      data-eightbit={settings.eightBit ? "on" : "off"}
       data-glass={settings.glass}
       data-wall={settings.wall}
-      data-shell="glass"
+      data-shell={settings.eightBit ? "classic" : "glass"}
     >
       <div
         className="desk-wall"
@@ -595,7 +607,7 @@ export default function DesktopShell() {
         {state.windows
           .filter((win) => !win.min)
           .map((win) => (
-            <WindowFrame key={win.id} win={win} area={area} focused={focused?.id === win.id} dispatch={dispatch}>
+            <WindowFrame key={win.id} win={win} area={area} focused={focused?.id === win.id} dispatch={dispatch} onGeometry={(appId, rect) => setSettings((prev) => rememberWindow(prev, appId, rect))}>
               <AppBody appId={win.appId} ctx={ctx} win={win} />
             </WindowFrame>
           ))}
