@@ -188,8 +188,8 @@ try {
       overflowX: document.documentElement.scrollWidth - innerWidth,
       bars: bars.map((b) => b.which + " " + Math.round(b.box.height) + "px"),
       smallCount: small.length,
-      small: small.slice(0, 8),
-      under: under.slice(0, 8),
+      small: small.slice(0, 40),
+      under: under.slice(0, 20),
     };
   }).catch((e) => String(e).slice(0, 200));
   if (TIP) {
