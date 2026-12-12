@@ -674,6 +674,11 @@
   filter: grayscale(1);
   opacity: 0.72;
 }
+/* White ink on a white page is not a mark you can see. Inversion is the only
+   change made to these files, and it keeps them monochrome. */
+.page.cr .cr-marks li.is-light img {
+  filter: grayscale(1) invert(1);
+}
 .page.cr .cr-credit {
   margin: 0 0 0.6rem;
   font-size: 0.72rem;

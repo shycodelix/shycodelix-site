@@ -123,8 +123,10 @@ const MARKS = [
   ["McDonald's", "/brands/mcdonalds.svg"],
   ["Drippy Lab", "/brands/drippy-lab.png"],
   ["PUBG Mobile Esports", "/brands/pubg-mobile.png"],
-  ["Tencent Games", "/brands/tencent-games.png"],
-  ["VNG Corporation", "/brands/vng-corporation.png"],
+  // Two files are white ink on transparent, which is the same colour as the
+  // page. They are inverted on the wall so the shape shows; nothing is redrawn.
+  ["Tencent Games", "/brands/tencent-games.png", true],
+  ["VNG Corporation", "/brands/vng-corporation.png", true],
 ];
 
 const SOCIALS = [
@@ -264,9 +266,9 @@ export default function Creator() {
           <h2 className="ed-head">clients<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* Teams, brands and people who trusted the process.</p>
           <ul className="cr-marks">
-            {MARKS.map(([name, src]) => (
-              <li key={name}>
-                <img src={src} alt={name} loading="lazy" />
+            {MARKS.map(([name, src, invert]) => (
+              <li key={name} className={invert ? "is-light" : undefined}>
+                <img src={src} alt={name} width="120" height="56" loading="lazy" />
               </li>
             ))}
           </ul>
