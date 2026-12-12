@@ -142,15 +142,17 @@ try {
   check("a saved setting that is not an object does not take the desk down", deskAgainstArray);
   await desktop.evaluate(() => localStorage.removeItem("shy.desk.settings.v2"));
 
-  // The work filter is a place: a shared `?discipline=` link must actually
-  // filter the list, not just arrive at it.
+  // The work filter is a place: a shared `?lane=` link must actually filter
+  // the list, not just arrive at it. It probes `.wx-row`, the row the index
+  // renders now — the old `.cs-index-item` markup is gone, and a probe that
+  // counts 0 on both pages passes a filter that does nothing.
   const work = await browser.newPage();
   await work.goto(`${base}/work/`, { waitUntil: "domcontentloaded" });
   await work.waitForTimeout(500);
-  const all = await work.evaluate(() => document.querySelectorAll(".cs-index-item").length);
-  await work.goto(`${base}/work/?discipline=Production`, { waitUntil: "domcontentloaded" });
+  const all = await work.evaluate(() => document.querySelectorAll(".wx-row").length);
+  await work.goto(`${base}/work/?lane=${encodeURIComponent("video edits")}`, { waitUntil: "domcontentloaded" });
   await work.waitForTimeout(500);
-  const filtered = await work.evaluate(() => document.querySelectorAll(".cs-index-item").length);
+  const filtered = await work.evaluate(() => document.querySelectorAll(".wx-row").length);
   check("the work filter reads the address", filtered > 0 && filtered < all, `${filtered} of ${all} shown`);
 
   // A control with no accessible name is a control a screen reader calls
