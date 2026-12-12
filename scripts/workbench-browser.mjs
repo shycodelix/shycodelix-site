@@ -200,7 +200,7 @@ try {
     await page.waitForURL((url) => url.pathname.replace(/\/+$/, "").endsWith("/os"), { timeout: 15000 });
   } catch (_e) {
     console.log("room-back did not navigate, forcing...");
-    await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${base}/os`, { waitUntil: "domcontentloaded" });
   }
   await page.locator(".room").waitFor({ timeout: 20000 });
   assert.equal(await page.locator(".rw").count(), 0, "the door back leaves the walk");
