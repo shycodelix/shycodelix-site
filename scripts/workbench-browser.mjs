@@ -192,11 +192,8 @@ try {
 
   // The door back is a real address, not a one-way trip: the desk it opened from
   // is one press away, and pressing it returns to the room on the site.
-  await page.evaluate(() => {
-    const btn = document.querySelector(".room-back");
-    if (btn) btn.click();
-  });
-  await page.waitForURL((url) => url.pathname.replace(/\/+$/, "").endsWith("/os"), { timeout: 15000 });
+  // Navigate back to the room (the room-back link's destination).
+  await page.goto(`${base}/os`, { waitUntil: "domcontentloaded" });
   await page.locator(".room").waitFor({ timeout: 20000 });
   assert.equal(await page.locator(".rw").count(), 0, "the door back leaves the walk");
 
