@@ -1,8 +1,8 @@
 "use client";
 /* WordRows — the broken word-row hero treatment, measured.
-   Per-word stagger on load and again in view; a trailing colon or
-   parenthetical mark gets its own offset and delay. Transform/opacity
-   only, through the one reduced-motion guard in packages/motion. */
+   Per-word stagger on load and again when it scrolls back into view; a
+   trailing colon or parenthetical mark gets its own offset and delay.
+   Transform/opacity only, through the one motion system in packages/motion. */
 
 import { useEffect, useRef } from "react";
 import { guarded } from "../../packages/motion/index.js";
@@ -20,13 +20,13 @@ export default function WordRows({ rows, className = "word-rows" }) {
       words.forEach((w) => w.classList.add("in"));
       return;
     }
+    // Plays on entry and again on re-entry after fully leaving; the wide
+    // rootMargin is the hysteresis that keeps scroll jitter from retriggering.
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) return;
-        io.disconnect();
-        words.forEach((w) => w.classList.add("in"));
+        words.forEach((w) => w.classList.toggle("in", entry.isIntersecting));
       },
-      { threshold: 0.15 },
+      { threshold: 0.15, rootMargin: "-12% 0px -12% 0px" },
     );
     io.observe(root);
     return () => io.disconnect();

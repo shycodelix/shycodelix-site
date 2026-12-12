@@ -66,7 +66,7 @@ a:focus-visible .alt-cut { display: inline; }
 .lab-thumb { display: grid; place-items: center; width: 60px; height: 60px; border: 1px dashed var(--line-strong); border-radius: 6px; }
 .lab-name { font-family: var(--font-ui); font-size: 13px; word-break: break-word; }
 .lab-note { font-size: 11px; opacity: 0.7; }
-   editorial.css — the site shell, on the reference measured 2026-12-11.
+/* editorial.css — the site shell, on the reference measured 2026-12-11.
 
    One display face, one text face, black on white, tight leading, asterisks on
    the section heads, parenthetical numbering, and motion that is `transform`

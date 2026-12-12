@@ -284,8 +284,9 @@ export default function DesktopShell() {
       // The app's own size replaces the spot's, so clamp again: an app wider
       // than the work area must still start inside it, not off the right edge.
       // A remembered rect (same store) wins over the spot, size included.
-      const base = remembered ? { x: remembered.x, y: remembered.y, w: remembered.w, h: remembered.h } : { ...spot, w: Math.min(app.w, here.w), h: Math.min(app.h, here.h) };
-      const box = clampWindow(base, here);
+      const box = remembered
+        ? clampWindow({ x: remembered.x, y: remembered.y, w: remembered.w, h: remembered.h }, here)
+        : clampWindow({ ...spot, w: Math.min(app.w, here.w), h: Math.min(app.h, here.h) }, here);
       dispatch({
         type: "open",
         options: { ...box, path: options.path, title: options.title || app.title },
