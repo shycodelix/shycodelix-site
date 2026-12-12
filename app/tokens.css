@@ -60,7 +60,12 @@
 
   /* ---------- semantic: type ---------- */
   --font-ui: var(--font-grotesk), var(--font-body), system-ui, sans-serif;
-  --font-display: var(--font-display), "Archivo", Impact, sans-serif;
+  /* The editorial pair, measured (REFERENCE-TOKENS.md): Outfit for both faces,
+     EB Garamond for the alternate cut. Archivo/DM Sans remain the reader's and
+     the desk's own faces where they already read them. */
+  --font-display: var(--font-display), "Outfit", Impact, sans-serif;
+  --font-body: var(--font-body), "Outfit", system-ui, sans-serif;
+  --font-alt: var(--font-alt), "EB Garamond", Georgia, serif;
   --font-mono: var(--font-micro), ui-monospace, "SF Mono", Menlo, monospace;
 
   --text-2xs: 10px;

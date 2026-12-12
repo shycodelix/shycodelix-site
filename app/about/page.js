@@ -1,5 +1,6 @@
 import CreatorStatement from "../../components/CreatorStatement";
 import Reveal from "../../components/Reveal";
+import RouteEnter from "../../components/RouteEnter";
 import { archive } from "../data";
 import { emptySlots, pillars, profileLine, socialLinks, timeline } from "../../data/resume";
 import { FEED_TYPES } from "../../lib/feed";
@@ -52,6 +53,7 @@ export default function AboutPage() {
   };
 
   return (
+    <RouteEnter>
     <div id="content" data-skip-target tabIndex={-1} className="ab-wrap">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumb]) }} />
       <div className="ab-in">
@@ -121,5 +123,6 @@ export default function AboutPage() {
         </section>
       </div>
     </div>
+    </RouteEnter>
   );
 }

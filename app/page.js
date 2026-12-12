@@ -1,4 +1,5 @@
 import Creator from "./creator";
+import RouteEnter from "../components/RouteEnter";
 import { FEED_TYPES } from "../lib/feed";
 
 export const metadata = {
@@ -9,5 +10,9 @@ export const metadata = {
 };
 
 export default function Home() {
-  return <Creator />;
+  return (
+    <RouteEnter>
+      <Creator />
+    </RouteEnter>
+  );
 }

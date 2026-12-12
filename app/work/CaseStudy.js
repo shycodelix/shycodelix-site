@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CaseVideo from "../../components/CaseVideo";
 import { caseStudies, caseStudyOrder } from "./case-studies";
 import { rowOf } from "./rows";
 import "./case-study.css";
@@ -55,8 +56,8 @@ export default function CaseStudy({ slug }) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumb]) }} />
       <div className="ab-in">
         <p className="st-code">
-          <span aria-hidden="true">({code})</span>
-          <span className="st-client">Client — {client}</span>
+          <span className="st-code-chip" aria-hidden="true">({code})</span>
+          <span className="st-client">Client / {client}</span>
         </p>
 
         <header className="st-head">
@@ -66,9 +67,25 @@ export default function CaseStudy({ slug }) {
           <ul className="st-tags" aria-label="Disciplines">
             {(cs.tags || cs.disciplines || []).map((tag) => <li key={tag}>{tag}</li>)}
           </ul>
+          <p className="st-pill-row">
+            <a className="st-pill" href="#st-body">
+              <span className="st-pill-in">
+                <span className="st-pill-main">read case study</span>
+                <span className="st-pill-alt" aria-hidden="true">yes, there&rsquo;s more</span>
+              </span>
+            </a>
+          </p>
         </header>
 
-        {cs.lead ? (
+        {cs.lead?.video ? (
+          <CaseVideo
+            src={cs.lead.video}
+            poster={cs.lead.src}
+            posterWidth={leadWidth}
+            posterHeight={leadHeight}
+            alt={cs.lead.alt}
+          />
+        ) : cs.lead ? (
           <figure className={`st-media${cs.lead.ar < 1 ? " st-media-portrait" : ""}`} style={{ "--ar": cs.lead.ar }}>
             <img
               src={cs.lead.src}
@@ -88,7 +105,7 @@ export default function CaseStudy({ slug }) {
           </figure>
         )}
 
-        <div className="st-body">
+        <div className="st-body" id="st-body">
           {cs.sections.map((section) => (
             <section key={section.n} className="st-sec">
               <p className="st-num" aria-hidden="true">({section.n})</p>
@@ -127,15 +144,15 @@ export default function CaseStudy({ slug }) {
 
         {next && next.slug !== slug && (
           <Link className="st-next" href={`/work/${next.slug}/`}>
-            <span className="st-next-key">next</span>
-            <b>{next.title}</b>
+            <span className="st-next-key">next / <b>{next.title}</b></span>
             <em>{next.kicker}</em>
           </Link>
         )}
 
         <footer className="st-foot">
           <Link className="st-stamp" href="/" aria-label="shy* — home">
-            shy<span aria-hidden="true">*</span> <span aria-hidden="true">/26</span>
+            <span className="st-stamp-line">SHY<span className="st-stamp-star" aria-hidden="true">*</span></span>
+            <span className="st-stamp-line" aria-hidden="true">/26</span>
           </Link>
           <p className="st-foot-links">
             <Link href="/work/">all work</Link>

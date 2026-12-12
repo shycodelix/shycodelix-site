@@ -151,9 +151,25 @@
       "copyright": "Smartsheet Inc.",
       "modified": false,
       "added": "2026-12-09",
-      "note": "Wordmark and UI face, latin subset.",
+      "note": "Wordmark and UI face, latin subset. Also the editorial display and text faces since the yanxinzhang absorption (measured 2026-12-12).",
       "paths": [
         "fonts/outfit-latin.woff2"
+      ]
+    },
+    {
+      "id": "eb-garamond",
+      "name": "EB Garamond",
+      "kind": "fonts",
+      "licence": "OFL-1.1",
+      "licenceUrl": "https://github.com/google/fonts/blob/main/ofl/ebgaramond/OFL.txt",
+      "source": "https://fonts.google.com/specimen/EB+Garamond",
+      "copyright": "Georg Duffner et al.",
+      "modified": false,
+      "added": "2026-12-12",
+      "note": "The alternate cut: one italic word inside a sentence of the display face, as measured on yanxinzhang.com.",
+      "paths": [
+        "fonts/eb-garamond-variable.ttf",
+        "fonts/eb-garamond-OFL.txt"
       ]
     },
     {

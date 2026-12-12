@@ -27,6 +27,9 @@ import {
   TYPE_SIZES,
   WALLPAPERS,
   WALLPAPER_LABEL,
+  MOTION_SCALES,
+  MOTION_SCALE_KEY,
+  autoMotionScale,
 } from "../lib/deskSettings";
 import { panelFrom } from "../lib/tools";
 import { engineState } from "../lib/wasm/client";
@@ -349,6 +352,7 @@ export default function Desktop() {
   const [crt, setCrt] = useState("soft");
   const [shell, setShell] = useState("glass");
   const [typeSize, setTypeSize] = useState("md");
+  const [motionScale, setMotionScale] = useState("auto");
   const [god, setGod] = useState(false);
   const [wallpaper, setWallpaper] = useState("bliss");
   // The wallpaper's drift with the pointer: full is what the desk has always
@@ -462,6 +466,8 @@ export default function Desktop() {
       if (localStorage.getItem("shycodelix.sound") === "on") setSound(true);
       const shellStored = localStorage.getItem(SHELL_KEY);
       if (SHELLS.includes(shellStored)) setShell(shellStored);
+      const motionStored = localStorage.getItem(MOTION_SCALE_KEY);
+      if (MOTION_SCALES.includes(motionStored)) setMotionScale(motionStored);
     } catch {}
   }, []);
 
@@ -473,8 +479,30 @@ export default function Desktop() {
       localStorage.setItem("shycodelix.sway", sway);
       localStorage.setItem("shycodelix.sound", sound ? "on" : "off");
       localStorage.setItem(SHELL_KEY, shell);
+      localStorage.setItem(MOTION_SCALE_KEY, motionScale);
     } catch {}
-  }, [wallpaper, crt, typeSize, sway, sound, shell]);
+  }, [wallpaper, crt, typeSize, sway, sound, shell, motionScale]);
+
+  // The motion scale stamps the document root, so the editorial sheet's
+  // `--motion-factor` follows the desk's choice on every route. Auto resolves
+  // from what this device reports; a reduced-motion answer still wins in CSS.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (motionScale === "auto") {
+      const nav = typeof navigator !== "undefined" ? navigator : {};
+      const mobile = /Mobi|Android|iPhone|iPad/i.test(nav.userAgent || "");
+      const scale = autoMotionScale({
+        cores: Number(nav.hardwareConcurrency) || 4,
+        memoryGb: Number(nav.deviceMemory) || 4,
+        mobile,
+        refresh: 60,
+      });
+      root.setAttribute("data-motion-scale", scale);
+    } else {
+      root.setAttribute("data-motion-scale", motionScale);
+    }
+    return () => root.removeAttribute("data-motion-scale");
+  }, [motionScale]);
 
   const beep = useCallback((f = 520) => {
     if (!sound) return;
@@ -1100,7 +1128,7 @@ export default function Desktop() {
     boss: startBoss, saver: startSaver, bins: bin, restore, emptyBin, titles: TITLES,
     // System Settings reads and writes the same state the tray does.
     shell, setShell, wallpaper, setWallpaper, crt, setCrt, sway, setSway,
-    typeSize, setTypeSize, setSound, resetSession,
+    typeSize, setTypeSize, motionScale, setMotionScale, setSound, resetSession,
   };
 
   // Esc from anywhere inside a window closes it; this keeps that true while focus is in the frame.

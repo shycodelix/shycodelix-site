@@ -12,6 +12,8 @@ import {
   TYPE_SIZES,
   WALLPAPERS,
   WALLPAPER_NAME,
+  MOTION_SCALES,
+  MOTION_SCALE_NAME,
 } from "../lib/deskSettings";
 import { PLUGINS } from "../packages/avante-engine/src/plugins/index.js";
 import LicencesPanel from "./LicencesPanel";
@@ -126,6 +128,8 @@ export default function SystemSettings({
   setSway,
   typeSize = "md",
   setTypeSize,
+  motionScale = "auto",
+  setMotionScale,
   sound = false,
   setSound,
   resetSession,
@@ -173,6 +177,14 @@ export default function SystemSettings({
           {SWAYS.map((id) => (
             <Choice key={id} active={sway === id} onClick={pick(setSway, id, `Sway: ${SWAY_NAME[id].toLowerCase()}.`)}>
               {SWAY_NAME[id]}
+            </Choice>
+          ))}
+        </Row>
+        <Row label="Motion scale" hint="How far the editorial motion travels. Auto reads this device; Ultra holds full devicePixelRatio with no frame cap.">
+          {MOTION_SCALES.map((id) => (
+            <Choice key={id} active={motionScale === id} onClick={pick(setMotionScale, id, `Motion scale: ${MOTION_SCALE_NAME[id].toLowerCase()}.`)}>
+              {MOTION_SCALE_NAME[id]}
+              {id === "auto" && <em className="settings-tag">default</em>}
             </Choice>
           ))}
         </Row>

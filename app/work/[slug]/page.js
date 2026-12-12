@@ -1,4 +1,5 @@
 import CaseStudy from "../CaseStudy";
+import RouteEnter from "../../../components/RouteEnter";
 import { caseStudies, caseStudyOrder } from "../case-studies";
 import { rowOf } from "../rows";
 import { FEED_TYPES } from "../../../lib/feed";
@@ -48,5 +49,9 @@ export async function generateMetadata({ params }) {
 
 export default async function Page({ params }) {
   const { slug } = await params;
-  return <CaseStudy slug={slug} />;
+  return (
+    <RouteEnter>
+      <CaseStudy slug={slug} />
+    </RouteEnter>
+  );
 }
