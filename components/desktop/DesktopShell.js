@@ -145,18 +145,8 @@ function WindowFrame({ win, area, focused, dispatch, onGeometry, children }) {
 
 /* ---------- the desk ---------- */
 export default function DesktopShell() {
-  const [state, dispatch] = useReducer(windowsReducer, undefined, () => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(DESK_STORE_KEY) || "{}");
-      return createState(Array.isArray(saved.windows) ? saved.windows : []);
-    } catch {
-      return createState();
-    }
-  });
-  const [settings, setSettings] = useState(() => {
-    try { return normalizeSettings(JSON.parse(window.localStorage.getItem(DESK_STORE_KEY) || "{}")); }
-    catch { return DEFAULT_SETTINGS; }
-  });
+  const [state, dispatch] = useReducer(windowsReducer, undefined, () => createState());
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [openMenu, setOpenMenu] = useState(null);
   const [controlCentre, setControlCentre] = useState(false);
   const [noticeCentre, setNoticeCentre] = useState(false);
