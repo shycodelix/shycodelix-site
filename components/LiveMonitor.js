@@ -71,11 +71,13 @@ export default function LiveMonitor({ say, onBoot, night = false }) {
   }, [react]);
 
   // Idle life: a blink between events. Everything else is a reaction.
+  // Motion always plays: no reduced-motion state gates the blink, the scene
+  // rotation, or the chat rail.
   useEffect(() => {
-    if (reduce || blink) return;
+    if (blink) return;
     const t = setTimeout(() => setBlink(true), 3800);
     return () => clearTimeout(t);
-  }, [blink, reduce]);
+  }, [blink]);
   useEffect(() => {
     if (!blink) return;
     const t = setTimeout(() => setBlink(false), 180);
@@ -84,20 +86,17 @@ export default function LiveMonitor({ say, onBoot, night = false }) {
 
   // Scene drive: rotates on its own, but a manual pick holds for a beat.
   useEffect(() => {
-    if (reduce) return;
     const t = setTimeout(() => setScene((s) => (s + 1) % SCENES.length), 11000);
     return () => clearTimeout(t);
-  }, [scene, reduce]);
+  }, [scene]);
 
   // Every cut gets a line of commentary out of the rig.
   useEffect(() => {
-    if (reduce) return;
     react("talk", 1600);
-  }, [scene, reduce, react]);
+  }, [scene, react]);
 
   // Canned chat rail.
   useEffect(() => {
-    if (reduce) return;
     const t = setTimeout(() => {
       setChat((c) => [...c.slice(-5), CHAT[next % CHAT.length]]);
       setNext((n) => n + 1);
@@ -105,7 +104,7 @@ export default function LiveMonitor({ say, onBoot, night = false }) {
       react("talk", 1200);
     }, 3600);
     return () => clearTimeout(t);
-  }, [next, reduce, react]);
+  }, [next, react]);
 
   const moveGraphics = (event) => {
     if (event.pointerType !== "mouse") return;
@@ -168,7 +167,7 @@ export default function LiveMonitor({ say, onBoot, night = false }) {
         )}
         <img
           className="lm-cam"
-          src={FRAMES[reduce ? "idle" : blink ? "blink" : mood]}
+          src={FRAMES[blink ? "blink" : mood]}
           alt="The PNGTuber model, live on the stream"
           width={640}
           height={732}
