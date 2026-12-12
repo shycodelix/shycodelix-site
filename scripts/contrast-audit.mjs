@@ -634,6 +634,10 @@ if (total < 2) {
   }, ROOT);
   console.log(`\nNothing was measured: ${total} text element(s) found in ${ROOT} at ${WIDTH}px.`);
   console.log(`Measurement diagnostics: ${JSON.stringify(state)}`);
+  if (consoleErrors.length) {
+    console.log("Console errors, newest last:");
+    for (const line of consoleErrors.slice(-6)) console.log(`  ${line.slice(0, 300)}`);
+  }
   await browser.close();
   process.exit(1);
 }
