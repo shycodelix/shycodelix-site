@@ -72,7 +72,7 @@ export function recalledWindow(settings, appId) {
 export function snapRect(rect, area, threshold = 16) {
   if (!area) return rect;
   const near = (v, target) => Math.abs(v - target) <= threshold;
-  let { x, y, w: width, h: height } = rect;
+  const { x, y, w: width, h: height } = rect;
   if (near(x, area.x)) x = area.x;
   if (near(y, area.y)) y = area.y;
   if (near(x + width, area.x + area.w)) x = area.x + area.w - width;
