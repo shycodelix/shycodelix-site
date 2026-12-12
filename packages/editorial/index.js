@@ -41,7 +41,7 @@ export const punct = Object.freeze({
    mark that gets its own offset and delay (see packages/motion `word`). */
 export function heroRow(words) {
   return words.map((word, index) => {
-    const mark = /[:()]$/.test(word) ? word.slice(-1) : null;
+    const mark = /[*:()]$/.test(word) ? word.slice(-1) : null;
     return {
       text: mark ? word.slice(0, -1) : word,
       mark,
