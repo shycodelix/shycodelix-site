@@ -120,8 +120,11 @@ async function walkToPrompt(label) {
   const url = page.url();
   console.log("current url after click:", url);
   if (!url.includes("from=room")) {
-    await page.evaluate(() => { window.location.assign("/os/desktop/?from=room"); });
-    console.log("forced navigation");
+    try {
+      await page.evaluate(() => { window.location.assign("/os/desktop/?from=room"); });
+    } catch (e) {
+      console.log("navigation triggered (context destroyed, expected)");
+    }
   }
 }
 
