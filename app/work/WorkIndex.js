@@ -10,6 +10,7 @@
    entry of its own.
    --------------------------------------------------------------------------- */
 import { useEffect, useState } from "react";
+import Reveal from "../../components/Reveal";
 import { FILTERS, WORK_ROWS } from "./rows";
 
 const ALL = "all work";
@@ -70,7 +71,7 @@ export default function WorkIndex() {
       ) : (
         <ol className="wx-rows">
           {rows.map((row, index) => (
-            <li key={row.slug}>
+            <Reveal as="li" key={row.slug} delay={Math.min(index, 8) * 35}>
               <a className="wx-row" href={`/work/${row.slug}/`}>
                 <span className="wx-row-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                 <span>
@@ -80,7 +81,7 @@ export default function WorkIndex() {
                 <span className="wx-tags">{row.tags.join(" · ")}</span>
                 <span className="wx-go">Case Study</span>
               </a>
-            </li>
+            </Reveal>
           ))}
         </ol>
       )}
