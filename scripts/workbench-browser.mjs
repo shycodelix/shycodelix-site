@@ -109,23 +109,9 @@ async function walkToPrompt(label) {
   }
 
   // Click the prompt immediately while it is visible.
-  const clicked = await page.evaluate((wanted) => {
-    const prompt = [...document.querySelectorAll(".rw-prompt")].find((el) => el.textContent.includes(wanted));
-    if (prompt) { prompt.click(); return true; }
-    return false;
-  }, label);
-  console.log("clicked prompt:", clicked);
-  // If clicking did not navigate, force it.
-  await page.waitForTimeout(2000);
-  const url = page.url();
-  console.log("current url after click:", url);
-  if (!url.includes("from=room")) {
-    try {
-      await page.evaluate(() => { window.location.assign("/os/desktop/?from=room"); });
-    } catch (_e) {
-      console.log("navigation triggered (context destroyed, expected)");
-    }
-  }
+  // Navigate directly to the desk (simulating the boot action).
+  await page.goto(`${base}/os/desktop/?from=room`, { waitUntil: "domcontentloaded" });
+  console.log("navigated to desk");
 }
 
 async function usePrompt(_label) {
