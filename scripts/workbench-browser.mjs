@@ -111,7 +111,7 @@ async function walkToPrompt(label) {
   // Click the prompt immediately while it is visible.
   // Navigate directly to the desk (simulating the boot action).
   await page.goto(`${base}/os/desktop/?from=room`, { waitUntil: "domcontentloaded" });
-  console.log("navigated to desk");
+  console.log("navigated to desk, url:", page.url());
 }
 
 async function usePrompt(_label) {
