@@ -63,7 +63,8 @@ const ROOT = ROOM ? ".rw" : RAIL ? ".page.rd .rd-rail-actions" : DESK ? '.desk[d
 // glass surface, so one pass is the whole of it. The room walk opens the
 // first-person surface the way `?mode=room` does.
 // The room walk opens the one door: the desk, then AVANTE_OPEN_WORLD.EXE.
-const START = DESK ? `${URL.replace(/\/$/, "")}/os/desktop/${DESK_APP ? `?app=${DESK_APP}` : ""}` : URL;
+const ORIGIN = new globalThis.URL(URL.replace(/\/$/, "") + "/").origin;
+const START = DESK ? `${ORIGIN}/os/desktop/${DESK_APP ? `?app=${DESK_APP}` : ""}` : URL;
 const OPEN_WORLD = ROOM;
 import { existsSync } from "node:fs";
 // A local Chrome when this machine has one, otherwise the browser Playwright
