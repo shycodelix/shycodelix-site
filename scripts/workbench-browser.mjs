@@ -196,7 +196,7 @@ try {
   await placeLabel.waitFor({ timeout: 25000 });
   await page.locator(".rw-actions .rw-btn").first().waitFor({ timeout: 20000 });
   assert.equal(await placeLabel.innerText(), "PENTHOUSE STUDIO", "the room is where the walk starts");
-  await page.keyboard.press("Escape");
+  await page.locator(".croom-pause").click();
   await page.locator(".ow-pause").waitFor({ timeout: 15000 });
   await page.locator('.ow-travel button', { hasText: "Hillside Switchbacks" }).click();
   await page.waitForTimeout(1200);
