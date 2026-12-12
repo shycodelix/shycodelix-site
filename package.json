@@ -57,6 +57,7 @@
     "shoot:world": "node scripts/shoot-world.mjs",
     "check:licences": "node scripts/check-licences.mjs --root . && node --test scripts/test-licences.mjs",
     "design:lint": "node scripts/design-lint.mjs app components",
+    "check:motion": "node scripts/check-motion.mjs app components lib --changed",
     "build:world": "node scripts/build-surface.mjs world",
     "build:pages": "node scripts/build-surface.mjs pages"
   },

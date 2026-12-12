@@ -534,8 +534,12 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .bubble .btn { font-size: 0.82rem; padding: 0.35rem 0.5rem; }
 
 /* 404 */
-.lost { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; background: #6FA9E0; }
-.lost-win { width: min(30rem, 100%); background: var(--xp-face); border: 2px solid var(--xp-blue); border-radius: 7px 7px 0 0; box-shadow: 6px 6px 0 rgba(10, 36, 106, 0.3); }
+/* The dialog is pale XP chrome on the blue ground. Its ink is pinned here and
+   not taken from `--ink`: that token is the reader's near-white on dark paper,
+   which on this surface reads as invisible (measured at 393px, December). The
+   blue title bar keeps its white text in `.lost-bar`. */
+.lost { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; background: #6FA9E0; color: #1E1633; }
+.lost-win { width: min(30rem, 100%); background: var(--xp-face); border: 2px solid var(--xp-blue); border-radius: 7px 7px 0 0; box-shadow: 6px 6px 0 rgba(10, 36, 106, 0.3); color: #1E1633; }
 .lost-bar { display: flex; align-items: center; gap: 0.45rem; margin: 2px; padding: 0.32rem 0.5rem; border-radius: 5px 5px 0 0; color: #fff; background: linear-gradient(var(--xp-blue-1), var(--xp-blue-3)); font-family: var(--font-micro), monospace; font-size: 0.8rem; }
 .lost-body { display: grid; gap: 0.7rem; padding: 1rem; background: var(--xp-face-2); }
 .lost-title { font-family: var(--font-pixel), monospace; font-size: 0.85rem; line-height: 1.6; }
@@ -550,7 +554,7 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--line);
   background: #fff;
-  color: var(--ink);
+  color: #1E1633;
   font-size: 0.78rem;
   text-decoration: none;
 }
