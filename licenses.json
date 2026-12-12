@@ -181,6 +181,51 @@
       "modified": true,
       "added": "2026-12-09",
       "note": "Procedural textures, the room geometry and the HUD are ours; listed so the panel can say what is original rather than leave a gap."
+    },
+    {
+      "id": "brand-amazon",
+      "name": "Amazon mark",
+      "kind": "brands",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md",
+      "source": "https://cdn.jsdelivr.net/npm/simple-icons@13/icons/amazon.svg",
+      "copyright": "Amazon (trademark of its owner; the file is CC0 from simple-icons)",
+      "modified": true,
+      "added": "2026-12-12",
+      "paths": [
+        "brands/amazon.svg"
+      ],
+      "note": "Monochrome guest mark for the roster wall. The trademark belongs to the brand; simple-icons releases the artwork under CC0."
+    },
+    {
+      "id": "brand-doordash",
+      "name": "DoorDash mark",
+      "kind": "brands",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md",
+      "source": "https://cdn.jsdelivr.net/npm/simple-icons@13/icons/doordash.svg",
+      "copyright": "DoorDash, Inc. (trademark of its owner; the file is CC0 from simple-icons)",
+      "modified": true,
+      "added": "2026-12-12",
+      "paths": [
+        "brands/doordash.svg"
+      ],
+      "note": "Monochrome guest mark for the roster wall. The trademark belongs to the brand; simple-icons releases the artwork under CC0."
+    },
+    {
+      "id": "brand-mcdonalds",
+      "name": "McDonald's mark",
+      "kind": "brands",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md",
+      "source": "https://cdn.jsdelivr.net/npm/simple-icons@13/icons/mcdonalds.svg",
+      "copyright": "McDonald's Corporation (trademark of its owner; the file is CC0 from simple-icons)",
+      "modified": true,
+      "added": "2026-12-12",
+      "paths": [
+        "brands/mcdonalds.svg"
+      ],
+      "note": "Monochrome guest mark for the roster wall. The trademark belongs to the brand; simple-icons releases the artwork under CC0."
     }
   ]
 }

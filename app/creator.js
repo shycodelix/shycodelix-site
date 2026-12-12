@@ -117,7 +117,10 @@ const CLIENTS = [
 // a file that is not there.
 const MARKS = [
   ["AcadArena", "/brands/acadarena.png"],
+  ["Amazon", "/brands/amazon.svg"],
   ["BOOM Esports", "/brands/boom-esports.png"],
+  ["DoorDash", "/brands/doordash.svg"],
+  ["McDonald's", "/brands/mcdonalds.svg"],
   ["Drippy Lab", "/brands/drippy-lab.png"],
   ["PUBG Mobile Esports", "/brands/pubg-mobile.png"],
   ["Tencent Games", "/brands/tencent-games.png"],
@@ -308,6 +311,10 @@ export default function Creator() {
       </main>
 
       <footer className="cr-foot">
+        <p className="cr-credit">
+          Brand marks are drawn by their owners. Amazon, DoorDash and McDonald&rsquo;s come from
+          simple-icons, released under CC0; each file&rsquo;s source and licence is in the credits.
+        </p>
         <p className="cr-foot-mark">shy<span aria-hidden="true">*</span> <span className="cr-sig" aria-hidden="true">/26</span></p>
         <p className="cr-foot-links">
           <Link href="/work/">work</Link>
