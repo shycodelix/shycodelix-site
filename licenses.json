@@ -185,7 +185,7 @@
     {
       "id": "brand-amazon",
       "name": "Amazon mark",
-      "kind": "brands",
+      "kind": "icons",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md",
       "source": "https://cdn.jsdelivr.net/npm/simple-icons@13/icons/amazon.svg",
@@ -200,7 +200,7 @@
     {
       "id": "brand-doordash",
       "name": "DoorDash mark",
-      "kind": "brands",
+      "kind": "icons",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md",
       "source": "https://cdn.jsdelivr.net/npm/simple-icons@13/icons/doordash.svg",
@@ -215,7 +215,7 @@
     {
       "id": "brand-mcdonalds",
       "name": "McDonald's mark",
-      "kind": "brands",
+      "kind": "icons",
       "licence": "CC0-1.0",
       "licenceUrl": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md",
       "source": "https://cdn.jsdelivr.net/npm/simple-icons@13/icons/mcdonalds.svg",

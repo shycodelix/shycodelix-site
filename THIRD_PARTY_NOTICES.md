@@ -35,6 +35,38 @@ This file is generated from `licenses.json` by `scripts/notices.mjs`. Edit the J
 - Added: 2026-12-09
 - Note: Wordmark and UI face, latin subset.
 
+## Icons
+
+### Amazon mark
+
+- Licence: CC0-1.0
+- Licence text: https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md
+- Source: https://cdn.jsdelivr.net/npm/simple-icons@13/icons/amazon.svg
+- Copyright: Amazon (trademark of its owner; the file is CC0 from simple-icons)
+- Modified: yes
+- Added: 2026-12-12
+- Note: Monochrome guest mark for the roster wall. The trademark belongs to the brand; simple-icons releases the artwork under CC0.
+
+### DoorDash mark
+
+- Licence: CC0-1.0
+- Licence text: https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md
+- Source: https://cdn.jsdelivr.net/npm/simple-icons@13/icons/doordash.svg
+- Copyright: DoorDash, Inc. (trademark of its owner; the file is CC0 from simple-icons)
+- Modified: yes
+- Added: 2026-12-12
+- Note: Monochrome guest mark for the roster wall. The trademark belongs to the brand; simple-icons releases the artwork under CC0.
+
+### McDonald's mark
+
+- Licence: CC0-1.0
+- Licence text: https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md
+- Source: https://cdn.jsdelivr.net/npm/simple-icons@13/icons/mcdonalds.svg
+- Copyright: McDonald's Corporation (trademark of its owner; the file is CC0 from simple-icons)
+- Modified: yes
+- Added: 2026-12-12
+- Note: Monochrome guest mark for the roster wall. The trademark belongs to the brand; simple-icons releases the artwork under CC0.
+
 ## 3D models
 
 ### Grab3D scanned props
