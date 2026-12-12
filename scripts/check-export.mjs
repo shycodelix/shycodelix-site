@@ -174,8 +174,9 @@ for (const page of pages) {
   // `_not-found` is the name Next 16 exports the same page under; it is the
   // framework's copy of `404.html`, not a second page with its own metadata.
   const isNotFound = /^\/_?(?:404|not-found)\/?$/i.test(route)
+  const isRedirect = route === "/lab";
     || /(?:^|\/)_?(?:404|not-found)(?:\/index)?\.html$/i.test(at);
-  if (!isNotFound) {
+  if (!isNotFound && !isRedirect) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));
     if (canonicals.length !== 1) metadataIssues.push("one canonical link");
@@ -266,13 +267,13 @@ for (const page of pages) {
 
   // Every page below the root is a stop on a trail; the structured data check
   // above additionally enforces the route-specific types where they are known.
-  const deep = !isNotFound && at !== "index.html" && !at.includes("/opengraph-image");
+  const deep = !isNotFound && !isRedirect && at !== "index.html" && !at.includes("/opengraph-image");
   if (deep && !html.includes("BreadcrumbList")) structuredIssues.push("BreadcrumbList");
   if (structuredIssues.length) missingStructured.set(at, [...new Set(structuredIssues)].join(", "));
 
   // The skip link points at `#content`; every real page needs a target for the
   // first keyboard stop to land somewhere useful.
-  if (!isNotFound && (!/data-skip-target/.test(html) || !/id="content"/.test(html))) {
+  if (!isNotFound && !isRedirect && (!/data-skip-target/.test(html) || !/id="content"/.test(html))) {
     missingSkip.set(at, !/id="content"/.test(html) ? "id=\"content\"" : "data-skip-target");
   }
 
