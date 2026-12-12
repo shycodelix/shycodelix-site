@@ -93,8 +93,10 @@ try {
       await dock.click();
     }
   }
-  const canvas = await page.waitForSelector("canvas", { timeout: 120000 });
-  facts.canvas = await canvas.boundingBox();
+  // A page without a canvas is a page with nothing to draw, not a failure: the
+  // roster wall has no canvas and the wait used to burn two minutes on it.
+  const canvas = await page.waitForSelector("canvas", { timeout: 120000 }).catch(() => null);
+  facts.canvas = canvas ? await canvas.boundingBox() : null;
   // A WebGL context is proof the rasteriser is drawing, not a blank sheet: the
   // screenshot of a dead context is a white page that looks like a bug.
   facts.webgl = await page.evaluate(() => {
@@ -105,6 +107,14 @@ try {
     return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "context without a renderer name";
   });
   await page.waitForTimeout(SETTLE);
+  // A route may name a section (`/#clients`). The hash is applied after the page
+  // has drawn, because a client-rendered section can arrive after the load event.
+  const hash = ROUTE.includes("#") ? ROUTE.slice(ROUTE.indexOf("#")) : "";
+  if (hash.length > 1) {
+    await page.locator(hash).first().scrollIntoViewIfNeeded({ timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    facts.scrolledTo = hash;
+  }
   if (TIP) {
     // The desk row names its buttons with data-tip; the phone layout has no row
     // and names its chips with aria-label. Whichever is on screen opens the tip.
