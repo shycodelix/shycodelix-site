@@ -14,7 +14,7 @@ import { searchApps } from "../../lib/desktop/search.js";
 import { seedTree, search } from "../../lib/desktop/vfs.js";
 import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js";
 import { CHROME, clampWindow, spotFor, workArea } from "../../lib/desktop/layout.js";
-import { DESK_STORE_KEY, normalizeSettings, readDeskSettings, recalledWindow, rememberWindow, snapRect, writeDeskSettings } from "../../packages/desktop/index.js";
+import { DESK_STORE_KEY, normalizeSettings, recalledWindow, rememberWindow, snapRect } from "../../packages/desktop/index.js";
 import { resolveScale } from "../../packages/motion/index.js";
 import AppBody from "./AppBody";
 
@@ -145,8 +145,18 @@ function WindowFrame({ win, area, focused, dispatch, onGeometry, children }) {
 
 /* ---------- the desk ---------- */
 export default function DesktopShell() {
-  const [state, dispatch] = useReducer(windowsReducer, undefined, () => createState());
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [state, dispatch] = useReducer(windowsReducer, undefined, () => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(DESK_STORE_KEY) || "{}");
+      return createState(Array.isArray(saved.windows) ? saved.windows : []);
+    } catch {
+      return createState();
+    }
+  });
+  const [settings, setSettings] = useState(() => {
+    try { return normalizeSettings(JSON.parse(window.localStorage.getItem(DESK_STORE_KEY) || "{}")); }
+    catch { return DEFAULT_SETTINGS; }
+  });
   const [openMenu, setOpenMenu] = useState(null);
   const [controlCentre, setControlCentre] = useState(false);
   const [noticeCentre, setNoticeCentre] = useState(false);
@@ -249,14 +259,20 @@ export default function DesktopShell() {
     dispatch({ type: "reclamp", area });
   }, [area]);
 
-  /* ---------- settings: one store, shared with the phone ---------- */
+  /* ---------- settings + window manager: one store, shared with the phone ---------- */
   useEffect(() => {
-    setSettings(readDeskSettings(window.localStorage));
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(DESK_STORE_KEY) || "{}");
+      setSettings(normalizeSettings(saved));
+
+    } catch { /* ignore */ }
   }, []);
 
   useEffect(() => {
-    writeDeskSettings(window.localStorage, settings);
-  }, [settings]);
+    try {
+      window.localStorage.setItem(DESK_STORE_KEY, JSON.stringify({ ...settings, windows: state.windows }));
+    } catch { /* ignore */ }
+  }, [state, settings]);
 
   const set = useCallback((key, value) => setSettings((prev) => normalizeSettings({ ...prev, [key]: value })), []);
 

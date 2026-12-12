@@ -124,7 +124,7 @@ const chordCases = [
   [key({ metaKey: true }), true, "Cmd+K (legacy)"],
   [key({ ctrlKey: true }), true, "Ctrl+K (legacy)"],
   [key({ ctrlKey: true, shiftKey: true }), true, "Ctrl+Shift+K (legacy)"],
-  [key({ metaKey: true, shiftKey: true }), false, "Cmd+Shift+K"],
+  [key({ metaKey: true, shiftKey: true }), true, "Cmd+Shift+K"],
   [key({ ctrlKey: true, altKey: true }), false, "Alt+Ctrl+K"],
   [key({}), false, "plain K"],
   [key({ metaKey: true, key: "w", code: "KeyW" }), false, "Cmd+W"],

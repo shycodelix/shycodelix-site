@@ -120,22 +120,32 @@ a:focus-visible .alt-cut { display: inline; }
 
 .cb {
   position: fixed;
-  left: 0;
-  right: 0;
   z-index: 3;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  height: var(--ed-bar);
-  padding: 0 var(--ed-gutter);
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   margin: 0;
+  padding: 8px 12px;
   color: #ffffff;
   mix-blend-mode: difference;
-  pointer-events: none;
+  pointer-events: auto;
+  text-decoration: none;
+  font-family: var(--ed-text);
+  font-size: clamp(24px, 2.27vw, 29px);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
-.cb-top { top: 0; }
-.cb-bottom { bottom: 0; }
+.cb-tl { top: 12px; left: 12px; }
+.cb-tr { top: 12px; right: 12px; }
+.cb-bl { bottom: 12px; left: 12px; }
+.cb-br { bottom: 12px; right: 12px; }
 
 .cb-mark,
 .cb-item {
