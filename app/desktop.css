@@ -1110,6 +1110,13 @@
   text-overflow: ellipsis;
 }
 
+/* .lab-file-time uses editorial tokens that are too faint on the glass
+   shell; re-colour it against the desk's own ink. */
+.lab-file-time {
+  color: color-mix(in oklab, var(--n-0) 62%, transparent);
+  opacity: 1;
+}
+
 .finder-name {
   display: inline-flex;
   align-items: center;

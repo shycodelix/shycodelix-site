@@ -356,7 +356,13 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
   // So the default stays as it was until the wall is dealt with in geometry.
   const startDir = (() => {
     if (typeof window === "undefined") return 0;
-    return new URLSearchParams(window.location.search).get("facing") === "desk" ? -Math.PI / 2 : 0;
+    // `?facing=desk` exists so the walk is a straight line to the monitor
+    // rather than a spiral. Face the monitor prop (7.5, 1.7) from spawn
+    // (4, 4.4) so walking forward (w) reaches it directly.
+    if (new URLSearchParams(window.location.search).get("facing") === "desk") {
+      return Math.atan2(1.7 - 4.4, 7.5 - 4);
+    }
+    return 0;
   })();
   const world = useRef({
     // The walk starts four metres back from where it used to. The probe put the
