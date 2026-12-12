@@ -138,7 +138,7 @@ async function walkToPrompt(label) {
     });
     console.log(`pos-poll ${i}: player=${JSON.stringify(info.player)} prompts=${JSON.stringify(info.prompts)}`);
   }
-  return; // exit walkToPrompt after logging
+
 
   const spots = [
     [7.5, 1.7, -0.657],
