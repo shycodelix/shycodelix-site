@@ -128,7 +128,17 @@ async function walkToPrompt(label) {
     return { player: p, prompts };
   });
   console.log("after teleport:", JSON.stringify(afterTeleport));
-  if (await seen(5000)) return;
+  // Poll position every 100ms for 3 seconds to see if it changes
+  for (let i = 0; i < 15; i += 1) {
+    await page.waitForTimeout(200);
+    const info = await page.evaluate(() => {
+      const p = window.__avante ? window.__avante().player : null;
+      const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => el.textContent.trim());
+      return { player: p, prompts };
+    });
+    console.log(`pos-poll ${i}: player=${JSON.stringify(info.player)} prompts=${JSON.stringify(info.prompts)}`);
+  }
+  return; // exit walkToPrompt after logging
 
   const spots = [
     [7.5, 1.7, -0.657],
