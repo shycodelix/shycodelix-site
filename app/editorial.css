@@ -239,7 +239,7 @@
      change, measure the ratio again — it is the one number this rule trusts.
      The reference's word rows are 36px/36px at 1280 and 18px at 393, weight
      400 — the size cap below is the measured end of the clamp. */
-  font-size: min(clamp(18px, 4.69vw, 36px), calc(100cqw / 10.7));
+  font-size: clamp(18px, 2.81vw, 36px);
   line-height: 1;
   letter-spacing: 0;
   font-weight: 400;
@@ -325,6 +325,9 @@
   line-height: 1;
   letter-spacing: -0.04em;
   font-weight: 600;
+  /* The global sheet uppercases every heading; the editorial heads are
+     measured lowercase, so the case is stated here rather than inherited. */
+  text-transform: none;
 }
 
 .ed-star { color: var(--ed-accent); font-weight: 900; }
@@ -406,6 +409,7 @@
   line-height: 1;
   letter-spacing: 0;
   font-weight: 600;
+  text-transform: none;
   transition: transform var(--dur-fast) var(--ed-ease);
 }
 
@@ -595,6 +599,7 @@
   letter-spacing: -0.02em;
   line-height: 1;
   font-weight: 700;
+  text-transform: none;
 }
 
 .ab-pillar p {
@@ -1028,6 +1033,7 @@
   line-height: 0.94;
   letter-spacing: -0.05em;
   font-weight: 400;
+  text-transform: none;
 }
 
 .st-lead {

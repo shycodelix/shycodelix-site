@@ -62,10 +62,16 @@
   --font-ui: var(--font-grotesk), var(--font-body), system-ui, sans-serif;
   /* The editorial pair, measured (REFERENCE-TOKENS.md): Outfit for both faces,
      EB Garamond for the alternate cut. Archivo/DM Sans remain the reader's and
-     the desk's own faces where they already read them. */
-  --font-display: var(--font-display), "Outfit", Impact, sans-serif;
-  --font-body: var(--font-body), "Outfit", system-ui, sans-serif;
-  --font-alt: var(--font-alt), "EB Garamond", Georgia, serif;
+     the desk's own faces where they already read them.
+     NOTE: these must never self-reference (`--font-display: var(--font-display),
+     …`): a custom property that references itself is invalid at
+     computed-value time, and every element reading it falls back to the
+     generic stack after it — measured as a serif poster on /work. The
+     `next/font` variables are the `__variable_*` classes on <html>; the
+     semantic tokens below name the families directly. */
+  --font-display: "Outfit", Impact, sans-serif;
+  --font-body: "Outfit", system-ui, sans-serif;
+  --font-alt: "EB Garamond", Georgia, serif;
   --font-mono: var(--font-micro), ui-monospace, "SF Mono", Menlo, monospace;
 
   --text-2xs: 10px;
