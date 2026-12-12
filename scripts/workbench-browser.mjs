@@ -69,6 +69,7 @@ async function holdKey(key, duration) {
   }
 }
 
+const __debugLines = [];
 async function walkToPrompt(label) {
   // The room draws itself twice — a WebGL canvas and the 2D fallback, one of
   // them hidden — so the walk waits on the room itself. Movement is handled on
@@ -78,6 +79,20 @@ async function walkToPrompt(label) {
   // that answers the keys a walk uses. A walk that starts before it is up is a
   // walk into a room that is not listening yet.
   await page.locator(".rw-actions .rw-btn").first().waitFor({ timeout: 20000 });
+
+  // Early check: does holding w move the player at all in headless Chromium?
+  const pos0 = await page.evaluate(() => window.__avante ? window.__avante().player : null);
+  await page.keyboard.down("w");
+  await page.waitForTimeout(1500);
+  const pos1 = await page.evaluate(() => window.__avante ? window.__avante().player : null);
+  await page.keyboard.up("w");
+  const moved = pos0 && pos1 && (Math.hypot(pos1.x - pos0.x, pos1.z - pos0.z) > 0.1);
+  __debugLines.push(`early-move: pos0=${JSON.stringify(pos0)} pos1=${JSON.stringify(pos1)} moved=${moved}`);
+  console.log(__debugLines[__debugLines.length - 1]);
+  if (!moved) {
+    throw new Error(`holding w did not move the player (pos0=${JSON.stringify(pos0)}, pos1=${JSON.stringify(pos1)})`);
+  }
+
   const target = page.locator(".rw-prompt").filter({ hasText: label });
   const seen = (ms) => target.waitFor({ timeout: ms }).then(() => true).catch(() => false);
   // Walking is held, not timed: the prompt is the room saying the prop is in
@@ -85,18 +100,32 @@ async function walkToPrompt(label) {
   // step and walks again, which is how a person finds the desk in a dark room.
   await page.keyboard.down("w");
   try {
-    // Cold CI runs kept losing the desk: the walk is heading-based, so a spawn
-    // that starts facing away needs more left turns than four passes gave it,
-    // and two degrees of start heading decide whether the spiral crosses the
-    // monitor's reach. Fourteen passes now, swinging both ways the way a person
-    // looks around, with the wider per-pass wait a loaded runner needs.
     for (let pass = 0; pass < 14; pass += 1) {
       if (await seen(5000)) return;
+      // Log position, heading, closest prompt text and distance.
+      const info = await page.evaluate(() => {
+        const p = window.__avante ? window.__avante().player : null;
+        const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => ({
+          text: el.textContent.trim(),
+          // approximate distance from player to monitor prop (7.5, 1.7)
+        }));
+        return { player: p, prompts };
+      });
+      const monitorDist = info.player ? Math.hypot(info.player.x - 7.5, info.player.z - 1.7) : -1;
+      const line = `pass ${pass}: player=${JSON.stringify(info.player)} monitorDist=${monitorDist.toFixed(2)} prompts=${JSON.stringify(info.prompts)}`;
+      __debugLines.push(line);
+      console.log(line);
       await page.keyboard.up("w");
       await holdKey(pass % 2 ? "ArrowRight" : "ArrowLeft", 300);
       await page.keyboard.down("w");
     }
-    throw new Error(`no [${label}] prompt after walking the room`);
+    // Write screenshot and debug lines before throwing.
+    try {
+      await page.screenshot({ path: "workbench-debug.png", fullPage: true });
+    } catch {}
+    const fs = await import("node:fs");
+    fs.writeFileSync("workbench-debug.txt", __debugLines.join("\n") + "\n");
+    throw new Error(`no [${label}] prompt after walking the room. Debug: ${__debugLines.join(" | ")}`);
   } finally {
     await page.keyboard.up("w");
   }
@@ -191,7 +220,7 @@ try {
   // rather than a spiral whose heading depends on how many sim-seconds a cold
   // runner granted each held key. The spiral in walkToPrompt stays as the
   // fallback for any heading the flag does not cover.
-  await openWorld(page, { origin: base, search: "facing=desk" });
+  await openWorld(page, { origin: base, search: "facing=desk&debug=1" });
   // The HUD is the room's own nameplate: the district card says where the
   // player is standing, and the radar draws the map beside it.
   const district = page.locator(".rw-district .rw-card-label");

@@ -95,6 +95,7 @@
   background: transparent;
 }
 
+
 /* ---------- The statement opens with its own index, as the reference does ---------- */
 .page.rd .rd-statement .rd-statement-index {
   max-width: 42ch;
@@ -197,7 +198,7 @@
   animation: rdMorphDraw 9s linear infinite;
 }
 .page.rd[data-rd-motion="full"] .reveal {
-  transition: opacity 0.6s var(--d), transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d);
+  transition: opacity 0.6s var(--d), transform 0.6s var(--ease-out) var(--d);
 }
 
 @media (max-width: 48rem) {

@@ -17,6 +17,7 @@ main, .cs, .desk { animation: routeIn 400ms ease-out both; }
   display: inline-block;
   opacity: 0;
   transform: translateY(18px);
+  color: #f2f2f2;
   transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--wd, 0ms), transform 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--wd, 0ms);
 }
 .word.in { opacity: 1; transform: none; }
@@ -24,6 +25,7 @@ main, .cs, .desk { animation: routeIn 400ms ease-out both; }
   display: inline-block;
   opacity: 0;
   transform: translateY(8px);
+  color: #f2f2f2;
   transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) var(--md, 90ms), transform 300ms cubic-bezier(0.4, 0, 0.2, 1) var(--md, 90ms);
 }
 .word.in .word-mark { opacity: 1; transform: none; }
