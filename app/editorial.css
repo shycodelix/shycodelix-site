@@ -1309,6 +1309,13 @@
   .st-sec { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* At 320px the measured 200px stamp's word at 15.63vw × 200% root text ran
+   16px past the viewport. The clamp floor is the fix: the stamp measures
+   90px at 393, and 46% of 320 is inside it. */
+@media (max-width: 400px) {
+  .st-stamp { font-size: clamp(46px, 15.63vw, 90px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .st-next b,
   .page.cr .cr-lane-chip {

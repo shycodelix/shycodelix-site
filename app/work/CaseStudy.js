@@ -150,7 +150,7 @@ export default function CaseStudy({ slug }) {
         )}
 
         <footer className="st-foot">
-          <Link className="st-stamp" href="/" aria-label="shy* — home">
+          <Link className="st-stamp" href="/" aria-label="SHY* /26 — home">
             <span className="st-stamp-line">SHY<span className="st-stamp-star" aria-hidden="true">*</span></span>
             <span className="st-stamp-line" aria-hidden="true">/26</span>
           </Link>
