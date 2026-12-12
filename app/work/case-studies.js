@@ -105,7 +105,7 @@ export const caseStudies = {
     ],
     lead: {
       src: "/work/red-bull-wings-cup/IMG_2541.webp",
-      srcSet: "/work/red-bull-wings-cup/IMG_2541-640.webp 640w, /work/red-bull-wings-cup/IMG_2541.webp 1600w",
+      srcSet: "/work/red-bull-wings-cup/IMG_2541.webp 1600w",
       alt: "University of Cebu students and event staff gathered at the Red Bull Wings Cup qualifier",
       ar: 1.7778,
       width: 1600,
@@ -137,7 +137,7 @@ export const caseStudies = {
     gallery: [
       {
         src: "/work/red-bull-wings-cup/IMG_2542.webp",
-        srcSet: "/work/red-bull-wings-cup/IMG_2542-640.webp 640w, /work/red-bull-wings-cup/IMG_2542.webp 1600w",
+        srcSet: "/work/red-bull-wings-cup/IMG_2542.webp 1600w",
         alt: "University students and event staff posing together beside the Red Bull Wings Cup setup",
         caption: "The university community around the qualifier.",
         ar: 1.7778,
@@ -146,7 +146,7 @@ export const caseStudies = {
       },
       {
         src: "/work/red-bull-wings-cup/IMG_2602.webp",
-        srcSet: "/work/red-bull-wings-cup/IMG_2602-640.webp 640w, /work/red-bull-wings-cup/IMG_2602.webp 1600w",
+        srcSet: "/work/red-bull-wings-cup/IMG_2602.webp 1600w",
         alt: "Players and staff gathered at the Wings Cup venue with the FC 27 competition setup",
         caption: "The floor and match area between rounds.",
         ar: 1.7778,
@@ -155,7 +155,7 @@ export const caseStudies = {
       },
       {
         src: "/work/red-bull-wings-cup/IMG_2604.webp",
-        srcSet: "/work/red-bull-wings-cup/IMG_2604-640.webp 640w, /work/red-bull-wings-cup/IMG_2604.webp 1600w",
+        srcSet: "/work/red-bull-wings-cup/IMG_2604.webp 1600w",
         alt: "Three participants beside the Wings Cup match-status screen",
         caption: "Participants at the match-status display.",
         ar: 1.7778,
@@ -164,7 +164,7 @@ export const caseStudies = {
       },
       {
         src: "/work/red-bull-wings-cup/E012313E-4BA8-4A4F-B9BB-376DCF4B6E55.webp",
-        srcSet: "/work/red-bull-wings-cup/E012313E-4BA8-4A4F-B9BB-376DCF4B6E55-640.webp 640w, /work/red-bull-wings-cup/E012313E-4BA8-4A4F-B9BB-376DCF4B6E55.webp 1080w",
+        srcSet: "/work/red-bull-wings-cup/E012313E-4BA8-4A4F-B9BB-376DCF4B6E55.webp 1080w",
         alt: "Two event attendees sharing a candid moment at the venue",
         caption: "A candid moment from the event archive.",
         ar: 1.5,
