@@ -136,9 +136,26 @@ try {
   // has drawn, because a client-rendered section can arrive after the load event.
   const hash = ROUTE.includes("#") ? ROUTE.slice(ROUTE.indexOf("#")) : "";
   if (hash.length > 1) {
-    await page.locator(hash).first().scrollIntoViewIfNeeded({ timeout: 15000 }).catch(() => {});
+    // `scrollIntoViewIfNeeded` ignores `scroll-margin-top`, so the picture would
+    // not show what a real deep link shows. A deep link lands the target at the
+    // top of the viewport, minus the section's own scroll offset: scroll that
+    // way, then report where the heading actually sat.
+    await page.evaluate((sel) => {
+      document.querySelector(sel)?.scrollIntoView({ block: "start", behavior: "instant" });
+    }, hash).catch(() => {});
     await page.waitForTimeout(400);
     facts.scrolledTo = hash;
+    facts.hashTop = await page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const head = el.querySelector("h2, h1, .ed-head") || el;
+      const bar = document.querySelector(".rd-rail, .cb-top");
+      return {
+        section: Math.round(el.getBoundingClientRect().top),
+        heading: Math.round(head.getBoundingClientRect().top),
+        barBottom: bar ? Math.round(bar.getBoundingClientRect().bottom) : 0,
+      };
+    }, hash).catch(() => null);
   }
   if (TIP) {
     // The desk row names its buttons with data-tip; the phone layout has no row

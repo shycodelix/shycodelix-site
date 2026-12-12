@@ -319,6 +319,10 @@
 .ed-sec {
   padding: clamp(56px, 9vw, 128px) var(--ed-gutter);
   border-top: 1px solid var(--ed-line);
+  /* A deep link (`/#clients`) landed the heading under the fixed corner bar.
+     The section takes the bar's height back, plus one 16px step, so the head
+     opens clear of it at 1440 and at 390 (where the bar is 50px). */
+  scroll-margin-top: calc(var(--ed-bar) + 16px);
 }
 
 .ed-head {
