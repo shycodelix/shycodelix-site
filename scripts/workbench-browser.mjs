@@ -98,16 +98,46 @@ async function walkToPrompt(label) {
   // Walking is held, not timed: the prompt is the room saying the prop is in
   // reach, and the walk stops when it says so. A pass that sees nothing turns a
   // step and walks again, which is how a person finds the desk in a dark room.
+  // Use the room's debug API to place the player near the monitor and face
+  // it, instead of walking a spiral that never faces the prop.
+  await page.evaluate(() => {
+    if (window.__avanteMove) window.__avanteMove(6.99, 2.09, -0.657);
+  });
+  await page.waitForTimeout(1000);
+  if (await seen(5000)) return;
+
+  const spots = [
+    [7.5, 1.7, -0.657],
+    [7.0, 1.5, -0.657],
+    [6.5, 2.0, -0.657],
+  ];
+  for (let i = 0; i < spots.length; i += 1) {
+    await page.evaluate((sp) => {
+      if (window.__avanteMove) window.__avanteMove(sp[0], sp[1], sp[2]);
+    }, spots[i]);
+    await page.waitForTimeout(1000);
+    if (await seen(3000)) return;
+    const info = await page.evaluate(() => {
+      const p = window.__avante ? window.__avante().player : null;
+      const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => ({
+        text: el.textContent.trim(),
+      }));
+      return { player: p, prompts };
+    });
+    const monitorDist = info.player ? Math.hypot(info.player.x - 7.5, info.player.z - 1.7) : -1;
+    const line = `spot ${i}: player=${JSON.stringify(info.player)} monitorDist=${monitorDist.toFixed(2)} prompts=${JSON.stringify(info.prompts)}`;
+    __debugLines.push(line);
+    console.log(line);
+  }
+
+  // Fall back to the original walk if teleport did not trigger the prompt.
   await page.keyboard.down("w");
   try {
     for (let pass = 0; pass < 14; pass += 1) {
-      // Walk and check for the prompt simultaneously so a prompt that appears
-      // mid-stride is caught instead of missed between passes.
       for (let step = 0; step < 4; step += 1) {
         await page.waitForTimeout(500);
         if (await seen(200)) return;
       }
-      // Log position, heading, closest prompt text and distance.
       const info = await page.evaluate(() => {
         const p = window.__avante ? window.__avante().player : null;
         const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => ({
@@ -123,16 +153,16 @@ async function walkToPrompt(label) {
       await holdKey(pass % 2 ? "ArrowRight" : "ArrowLeft", 300);
       await page.keyboard.down("w");
     }
-    // Write screenshot and debug lines before throwing.
-    try {
-      await page.screenshot({ path: "workbench-debug.png", fullPage: true });
-    } catch {}
-    const fs = await import("node:fs");
-    fs.writeFileSync("workbench-debug.txt", __debugLines.join("\n") + "\n");
-    throw new Error(`no [${label}] prompt after walking the room. Debug: ${__debugLines.join(" | ")}`);
   } finally {
     await page.keyboard.up("w");
   }
+  // Write screenshot and debug lines before throwing.
+  try {
+    await page.screenshot({ path: "workbench-debug.png", fullPage: true });
+  } catch {}
+  const fs = await import("node:fs");
+  fs.writeFileSync("workbench-debug.txt", __debugLines.join("\n") + "\n");
+  throw new Error(`no [${label}] prompt after walking the room. Debug: ${__debugLines.join(" | ")}`);
 }
 
 async function usePrompt(label) {

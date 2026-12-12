@@ -650,6 +650,17 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
       world.current.dir = Number(dir) || 0;
       return world.current.dir;
     };
+    // Debug-only: teleport the player to a spot and face a direction, so a
+    // headless check can place them instead of walking. Ships nowhere.
+    window.__avanteMove = (x, z, dir) => {
+      world.current.x = Number(x);
+      world.current.y = Number(z);
+      world.current.dir = Number(dir) || 0;
+      world.current.cam.x = world.current.x;
+      world.current.cam.y = world.current.y;
+      world.current.cam.dir = world.current.dir;
+      return { x: world.current.x, z: world.current.y, dir: world.current.dir };
+    };
     window.__avante = () => {
       const state = world.current;
       return {
@@ -690,6 +701,7 @@ export default function RoomWalk({ embedded = false, onExit = null }) {
       delete window.__avante;
       delete window.__avantePose;
       delete window.__avanteLook;
+      delete window.__avanteMove;
     };
   }, []);
 
