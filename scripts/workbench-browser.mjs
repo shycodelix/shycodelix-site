@@ -199,9 +199,9 @@ try {
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   await page.keyboard.press("p");
   await page.locator(".ow-pause").waitFor({ timeout: 15000 });
-  await page.locator('.ow-travel button', { hasText: "Coastal boulevard" }).click();
+  await page.locator('.ow-travel button', { hasText: "Hillside Switchbacks" }).click({ force: true });
   await page.waitForTimeout(1200);
-  assert.notEqual(await placeLabel.innerText(), "PENTHOUSE STUDIO", "travel changes the district");
+  assert.equal(await placeLabel.innerText(), "HILLSIDE SWITCHBACKS", "the district card names the district travelled to");
   const landed = await page.evaluate(() => window.__avante?.());
   assert.ok(landed?.car?.active, "district travel puts the visitor in the car");
   assert.ok(Math.hypot(landed.car.x, landed.car.z) > 24, `the car left the room (${landed.car.x}, ${landed.car.z})`);
