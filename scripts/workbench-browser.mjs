@@ -115,7 +115,7 @@ async function walkToPrompt(label) {
     if (window.__avanteMove) window.__avanteMove(6.99, 2.09, -0.657);
   });
   await page.waitForTimeout(1000);
-  if (await seen(5000)) return;
+  if (await seen(10000)) return;
 
   const spots = [
     [7.5, 1.7, -0.657],
@@ -127,7 +127,7 @@ async function walkToPrompt(label) {
       if (window.__avanteMove) window.__avanteMove(sp[0], sp[1], sp[2]);
     }, spots[i]);
     await page.waitForTimeout(1000);
-    if (await seen(3000)) return;
+    if (await seen(10000)) return;
     const info = await page.evaluate(() => {
       const p = window.__avante ? window.__avante().player : null;
       const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => ({
