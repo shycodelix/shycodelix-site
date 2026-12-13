@@ -24,19 +24,19 @@
   background-repeat: no-repeat;
   background-size: 0% 1px;
   background-position: 0 100%;
-  transition: background-size 420ms cubic-bezier(.2, .7, .2, 1);
+  transition: background-size 420ms var(--ease-out);
 }
 #live-home .rd-hero-copy a:not(.rd-cta):hover,
 #live-home .rd-sec a:not(.rd-cta):hover { background-size: 100% 1px; }
 
 /* 4b. The magnetic pill and the plates' tilt. */
 #live-home .rd-cta {
-  transition: transform 260ms cubic-bezier(.2, .7, .2, 1), background-color 200ms linear;
+  transition: transform 260ms var(--ease-out), background-color 200ms linear;
 }
 #live-home .rd-hero-plate {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 500ms cubic-bezier(.2, .7, .2, 1);
+  transition: transform 500ms var(--ease-out);
 }
 #live-home .rd-hero-plate img { will-change: transform; }
 
@@ -56,7 +56,7 @@
 #live-home .rd-hero-copy { z-index: 2; }
 
 /* 5. Route cross-fade (app/template.js adds `.rt-in`). */
-.rt { animation: rtIn 380ms cubic-bezier(.2, .7, .2, 1) both; }
+.rt { animation: rtIn 380ms var(--ease-out) both; }
 @keyframes rtIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }

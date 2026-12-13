@@ -17,7 +17,7 @@ export default function Template({ children }) {
     if (!el) return;
     el.animate(
       [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
-      { duration: 380, easing: "cubic-bezier(.2,.7,.2,1)" },
+      { duration: 380, easing: "ease-out" },
     );
   }, [path]);
 

@@ -12,8 +12,8 @@
       underline, labels that track the pointer.
    5. routes: `app/template.js` cross-fades, and links prefetch on hover.
 
-   Motion is never reduced and never auto-lowered: nothing here reads
-   prefers-reduced-motion or the desk's motion scale. */
+   Motion is never reduced and never auto-lowered: nothing here reads a
+   visitor's motion preference or the desk's motion scale. */
 
 import { useEffect } from "react";
 import "./home-motion.css";
@@ -64,7 +64,7 @@ function reveal(words, { immediate = false } = {}) {
     for (const w of line) {
       w.animate(
         [{ transform: "translateY(0.62em)", opacity: 0 }, { transform: "none", opacity: 1 }],
-        { duration: dur, delay: start, easing: "cubic-bezier(.2,.7,.2,1)", fill: "both" },
+        { duration: dur, delay: start, easing: "ease-out", fill: "both" },
       );
     }
   });

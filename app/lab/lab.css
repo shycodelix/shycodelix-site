@@ -17,8 +17,9 @@
 .lab-spot input:focus-visible { outline: 3px solid #FE3C01; outline-offset: 2px; }
 .lab-note { margin: .7rem 0 0; font-size: .8rem; color: #6a6a6a; }
 .lab-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; padding: 0; margin: 0; list-style: none; }
-.lab-tiles li { display: grid; gap: .25rem; padding: 1rem; border: 1px solid rgba(17, 17, 16, .2); border-radius: .5rem; background: #fff; transition: transform .25s cubic-bezier(.2,.7,.3,1); }
+.lab-tiles li { display: grid; gap: .25rem; padding: 1rem; border: 1px solid rgba(17, 17, 16, .2); border-radius: .5rem; background: #fff; }
 .lab-tiles li:hover { transform: translateY(-3px); }
+.lab-tiles li:focus-within { transform: translateY(-3px); }
 .lab-tile-kind { font: 600 10px/1 var(--font-micro, monospace); letter-spacing: .12em; text-transform: uppercase; color: #6a6a6a; }
 .lab-tiles b { font-size: 1rem; }
 .lab-tiles span:last-child { font-size: .85rem; color: #55524b; }
