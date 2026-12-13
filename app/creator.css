@@ -893,6 +893,37 @@ body:has(.page.cr) .cb-br { bottom: 0; right: 0; }
   margin: 0;
 }
 
+/* ---------- what i do: the numbered matrix ---------- */
+/* A pillar's name is a line of the page's own voice, not a shouted micro-label:
+   sentence case, the display face at 22px, weight 600. The shared sheet
+   uppercases headings, and the reference's pillars are lowercase. */
+.page.cr .cr-cap-name {
+  font-family: var(--ed-display);
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  text-transform: none;
+  color: var(--ed-ink);
+  margin: 0 0 10px;
+}
+
+/* The pillar's own number takes the one accent; the sub-index numbers are
+   ink-faint, so the hierarchy is the page's and not a second colour. */
+.page.cr .cr-cap-n {
+  font-family: var(--ed-text);
+  font-size: 13px;
+  color: var(--ed-accent);
+  margin: 0 0 12px;
+}
+
+.page.cr .cr-cap-lead {
+  font-family: var(--ed-text);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ed-faint);
+}
+
 /* ---------- experience* ---------- */
 
 .cr-cv {

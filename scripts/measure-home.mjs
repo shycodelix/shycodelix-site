@@ -116,10 +116,20 @@ async function walk(page) {
 async function settleForShot(page) {
   await page.evaluate(() => {
     document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
-    document.querySelectorAll(".cb").forEach((el) => {
+    /* `position: fixed` draws once at the top of a full-page exposure, and
+       `position: absolute` with `bottom: 0` is no better — its containing block
+       is the viewport-sized initial block, so the label would land at the fold
+       either way. The two bottom corners are therefore pinned to the bottom of
+       the document, which is where they belong in a single tall painting. */
+    const height = document.documentElement.scrollHeight;
+    for (const el of document.querySelectorAll(".cb")) {
       el.dataset.shotPosition = el.style.position;
       el.style.position = "absolute";
-    });
+      if (el.classList.contains("cb-bl") || el.classList.contains("cb-br")) {
+        el.style.top = `${Math.max(0, height - 76)}px`;
+        el.style.bottom = "auto";
+      }
+    }
   });
   await page.waitForTimeout(750);
 }

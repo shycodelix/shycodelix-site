@@ -228,13 +228,13 @@ export default function Creator() {
             label="Cebu, Philippines · open to work"
           />
           <figure className="cr-hero-media">
-            {/* Served at the size the file holds: one img, declared at 1600×1066,
+            {/* Served at the size the file holds: one img, declared at 1600×901,
                 cropped by the band rather than resampled to it. */}
             <img
-              src="/photos/abaddon-team.jpg"
+              src="/photos/boom-team.jpg"
               width={1600}
-              height={1066}
-              alt="Abaddon Esports roster and staff in purple and white jackets, on a green screen before the 2022 season"
+              height={901}
+              alt="BOOM Esports players huddled arm in arm at the studio before The International 2022"
             />
           </figure>
         </section>

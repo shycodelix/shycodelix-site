@@ -803,15 +803,15 @@ a:focus-visible .alt-cut { display: inline; }
   --ink-faint: var(--ed-faint);
   --line: var(--ed-line);
   --line-strong: color-mix(in oklab, var(--ed-ink) 30%, var(--ed-paper));
-  /* The mint at the reader's 400 step is a 1.4:1 label on white. The 700 step is
-     the same hue and reads 4.74:1, so the accent stays an accent on paper, and
-     its ink is the paper: 4.74:1 the other way. The primary button's hover
-     lightens to the 200 step, which is 1.2:1 under paper-white ink, so on this
-     page the hover deepens instead of lightening — the same accent, one step
-     darker. */
-  --signal: var(--mint-700);
-  --signal-ink: var(--ed-paper);
-  --mint-200: color-mix(in oklab, var(--mint-700) 70%, var(--ed-ink));
+  /* One accent on this page: the reference's #FE3C01, not a second hue. The
+     mint that coloured the capability numbers and the primary button was the
+     reader's signal, and a page with a green accent and an orange one has two.
+     The ink on it is the page's ink rather than paper: white on the accent is
+     3.58:1, which only holds at large-text sizes, and a 13px button label is
+     not large text. Ink on the accent measures 5.4:1. */
+  --signal: var(--ed-accent);
+  --signal-ink: var(--ed-ink);
+  --mint-200: color-mix(in oklab, var(--ed-accent) 70%, var(--ed-ink));
   background: var(--ed-paper);
   color: var(--ed-ink);
 }
