@@ -159,15 +159,18 @@ export async function runHomeReaderGate(url = URL_ARG) {
           for (let n = walker.nextNode(); n; n = walker.nextNode()) {
             if (!n.nodeValue.trim()) continue;
             if (n.parentElement.closest(".rd-statement-chip")) continue;
-            const range = document.createRange();
-            range.selectNodeContents(n);
-            for (const r of range.getClientRects()) {
-              if (r.width < 2 || r.height < 2) continue;
-              const y = r.y + scrollY;
-              // A word that ends exactly where the chip starts has made room
-              // for it; only a real overlap is a cover.
-              if (r.x < c.x + c.w - 1 && r.x + r.width > c.x + 1 && y < c.y + c.h - 1 && y + r.height > c.y + 1) {
-                words.push(`${n.nodeValue.trim().slice(0, 24)} @${Math.round(r.x)},${Math.round(y)}`);
+            // Word by word, spaces excluded: a gap between words is not a word
+            // and cannot be covered.
+            for (const match of n.nodeValue.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(n, match.index);
+              range.setEnd(n, match.index + match[0].length);
+              for (const r of range.getClientRects()) {
+                if (r.width < 2 || r.height < 2) continue;
+                const y = r.y + scrollY;
+                if (r.x < c.x + c.w - 0.5 && r.x + r.width > c.x + 0.5 && y < c.y + c.h - 0.5 && y + r.height > c.y + 0.5) {
+                  words.push(`${match[0].slice(0, 24)} @${Math.round(r.x)},${Math.round(y)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+                }
               }
             }
           }

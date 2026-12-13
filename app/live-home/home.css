@@ -8941,7 +8941,9 @@ background:#111}
 display:inline-flex;
 height:1.12em;
 min-width:3.2em;
-margin:0 .12em;
+/* .3em, not .12em: at .12em the word before it ended 2px inside the chip's
+   box, which is a touch a reader cannot see but a gate should not allow. */
+margin:0 .3em;
 vertical-align:-.22em;
 overflow:hidden}
 #live-home .page.rd .rd-statement-chip img{
