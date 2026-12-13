@@ -164,7 +164,9 @@ export async function runHomeReaderGate(url = URL_ARG) {
             for (const r of range.getClientRects()) {
               if (r.width < 2 || r.height < 2) continue;
               const y = r.y + scrollY;
-              if (r.x < c.x + c.w && r.x + r.width > c.x && y < c.y + c.h && y + r.height > c.y) {
+              // A word that ends exactly where the chip starts has made room
+              // for it; only a real overlap is a cover.
+              if (r.x < c.x + c.w - 1 && r.x + r.width > c.x + 1 && y < c.y + c.h - 1 && y + r.height > c.y + 1) {
                 words.push(`${n.nodeValue.trim().slice(0, 24)} @${Math.round(r.x)},${Math.round(y)}`);
               }
             }
