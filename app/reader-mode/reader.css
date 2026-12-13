@@ -125,3 +125,6 @@ html[data-rd-theme="light"] .page.rd.rv .rv-links a.rv-mail { color: #b32a00 !im
 /* The bottom band is chrome now, so the page only has to clear it. */
 .page.rd.rv { --cb-band: 2.75rem; padding-bottom: calc(var(--cb-band) + 2.5rem); }
 .page.rd.rv main { padding-bottom: 2rem; }
+/* The chips keep their own dark ground on the light surface, so the label on
+   them is read against that ground, not against paper. */
+html[data-rd-theme="light"] .page.rd.rv .rd-theme-chip { background: #0b0c0b; color: #f2ead6; border-color: rgba(242, 234, 214, 0.3); }
