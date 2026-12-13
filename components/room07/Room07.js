@@ -1,33 +1,63 @@
 "use client";
-/* Room 07 — the streamer room, on the five MengTo skills in
-   docs/room07-skills/. One three.js scene, one module.
+/* Room 07 — the streamer room, finished on the five MengTo skills in
+   docs/room07-skills/ (MIT). One three.js scene, one module, and the rules
+   themselves in lib/room07/skills.js where they can be tested.
 
-   Speed is the brief: every static surface is merged into ONE mesh with baked
-   vertex colour and a MeshBasicMaterial (no lights, no shadow maps, no post
-   stack). Books and cartridges are two InstancedMeshes. The console screen and
-   the station sign are two 256-px CanvasTextures. Seven draw calls, ~10k
-   triangles, no per-frame allocation. */
+   Speed is still the brief: every static surface is merged into ONE mesh with
+   baked vertex colour and a MeshBasicMaterial (no lights, no shadow maps, no
+   post stack). Books and cartridges are two InstancedMeshes, the door is one
+   more mesh so a click can be stopped by it, and the console screen and the
+   station sign are two CanvasTextures. Six draw calls, no per-frame
+   allocation.
+
+   Everything is usable without a mouse: five buttons (44 px, on the phone too)
+   and one key each, a spread you turn with the arrow keys, and a cartridge you
+   turn with the arrow keys and put back with Back. Motion is never reduced. */
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import styles from "./Room07.module.css";
+import {
+  ACCENT, CARTRIDGES, SLOTS, CONSOLES, CABLES, CONTROLS, TARGET_PX,
+  pick, leafAt, lifted, turned, signAt,
+} from "../../lib/room07/skills.js";
 
-const ACCENT = "#FE3C01";
 const BOOKS = [
-  { title: "NIGHT SHIFT", line: "The desk by the window, a receiver tuned to the 23:40." },
-  { title: "KANDA, 02:14", line: "The last train leaves. The sign above the desk keeps time." },
-  { title: "PLATFORM 3", line: "Five objects, one lamp, and the platform light on the sill." },
-  { title: "ROOM 07", line: "On air: the room where the stream starts." },
-];
-const CARTRIDGES = [
-  { title: "CAVE FLYER", note: "1989 · 8-bit · side-scrolling flight, one button." },
-  { title: "TRACK DAY", note: "1992 · 16-bit · isometric racing, four tracks." },
-  { title: "STAR POST", note: "1995 · 32-bit · a delivery run between stations." },
+  {
+    title: "NIGHT SHIFT",
+    spreads: [
+      { left: { head: "The desk", body: "A receiver tuned to the 23:40. The needle sits where the train is loudest, and the room hums with it." }, right: { head: "The window", body: "Platform light lands on the sill and on the books, in that order." } },
+      { left: { head: "Kanda", body: "The last train leaves at 00:06. The sign above the bed keeps the time, so nobody looks at a phone." }, right: { head: "The receiver", body: "Four presets, one dead. The dead one is where the good station used to be." } },
+    ],
+  },
+  {
+    title: "KANDA, 02:14",
+    spreads: [
+      { left: { head: "Two coats", body: "One on the hook, one over the chair. The room is smaller than it looks when both are in it." }, right: { head: "The shelf", body: "Three cartridges, two consoles, one cable that never gets put away." } },
+      { left: { head: "Signal", body: "The aerial is a coat hanger. It works, and nobody here is surprised." }, right: { head: "After", body: "Off air at 02:40. The sign keeps glowing for the walk back." } },
+    ],
+  },
+  {
+    title: "PLATFORM 3",
+    spreads: [
+      { left: { head: "Five objects", body: "Lamp, sign, monitor, receiver, door. Everything else is the room holding them." }, right: { head: "One light", body: "The service tube is warm on purpose. The platform is cool on purpose." } },
+      { left: { head: "Route", body: "Doorway, aisle, chair, desk. Two metres and a bit, and the chair is off-axis so the sitting lands right." }, right: { head: "Return", body: "The way back is the same way. Nothing blocks it." } },
+    ],
+  },
+  {
+    title: "ROOM 07",
+    spreads: [
+      { left: { head: "On air", body: "The room where the stream starts. A book, a cartridge, a console, a sign." }, right: { head: "Off air", body: "The room where it ends. The lamp stays on for a while." } },
+      { left: { head: "Built from", body: "Five skills: the room, the books, the cartridges, the consoles, the sign." }, right: { head: "Kept", body: "The codes are MIT, the look is ours: black and white, one accent, the room's own light." } },
+    ],
+  },
 ];
 const ROWS = [
   ["KANDA", "23:40 · LAST TRAIN", "14°C · AQI 32"],
   ["KANDA", "00:06 · PLATFORM 3", "13°C · AQI 29"],
 ];
+const TINTS = [0x7a2b1c, 0x233c4a, 0x4a3d20, 0x5a2f3a];
+const ROOM = { w: 4.2, d: 3.6, h: 2.7 };
 
 function buildShell() {
   const pos = [];
@@ -58,7 +88,7 @@ function buildShell() {
       idx.push(v[4], v[5], v[1], v[4], v[1], v[0]);
     }
   }
-  const W = 4.2, D = 3.6, H = 2.7;
+  const W = ROOM.w, D = ROOM.d, H = ROOM.h;
   boxAt(0, -0.05, 0, W, 0.1, D, [0.16, 0.12, 0.09]);
   boxAt(0, H + 0.05, 0, W, 0.1, D, [0.07, 0.07, 0.07]);
   boxAt(-W / 2 - 0.05, H / 2, 0, 0.1, H, D, [0.19, 0.18, 0.16]);
@@ -66,10 +96,12 @@ function buildShell() {
   boxAt(0, H / 2, -D / 2 - 0.05, W, H, 0.1, [0.21, 0.19, 0.16]);
   boxAt(0, 0.045, -D / 2 + 0.03, W - 0.12, 0.09, 0.02, [0.08, 0.08, 0.07]);
   boxAt(0.2, 0.002, -0.4, 2.4, 0.01, 1.7, [0.17, 0.14, 0.13]);
+  // the cool platform window, and its louvers
   boxAt(-W / 2 + 0.03, 1.55, -0.35, 0.06, 1.6, 2.3, [0.09, 0.09, 0.08]);
   boxAt(-W / 2 + 0.05, 1.55, -0.35, 0.04, 1.4, 2.1, [0.62, 0.74, 0.85]);
   boxAt(-W / 2 + 0.14, 0.94, -0.35, 0.24, 0.06, 2.2, [0.11, 0.1, 0.09]);
   boxAt(-W / 2 + 0.07, 1.55, -0.35, 0.03, 1.42, 0.04, [0.08, 0.08, 0.07]);
+  // the desk, its legs and the chair
   boxAt(0.55, 0.76, -1.5, 1.5, 0.05, 0.62, [0.28, 0.19, 0.14]);
   boxAt(-0.16, 0.38, -1.5, 0.05, 0.76, 0.05, [0.09, 0.09, 0.08]);
   boxAt(1.26, 0.38, -1.5, 0.05, 0.76, 0.05, [0.09, 0.09, 0.08]);
@@ -77,11 +109,29 @@ function buildShell() {
   boxAt(0.55, 0.45, -0.72, 0.5, 0.06, 0.5, [0.13, 0.12, 0.11]);
   boxAt(0.55, 0.24, -0.72, 0.06, 0.42, 0.06, [0.1, 0.1, 0.09]);
   boxAt(0.55, 0.72, -0.95, 0.5, 0.5, 0.05, [0.14, 0.13, 0.12]);
+  // the shelf the books stand on
   boxAt(-0.6, 1.28, -1.72, 1.15, 0.032, 0.26, [0.24, 0.17, 0.12]);
+  // the warm service tube, and the desk lamp
   boxAt(1.5, 1.58, -1.3, 0.19, 0.24, 0.19, [0.28, 0.22, 0.16]);
   boxAt(1.5, 1.48, -1.3, 0.07, 0.07, 0.07, [1, 0.85, 0.62]);
+  // the monitor the desk screen sits in
   boxAt(0.86, 0.845, -1.62, 0.36, 0.14, 0.3, [0.78, 0.76, 0.7]);
   boxAt(0.86, 0.9, -1.585, 0.3, 0.05, 0.02, [0.06, 0.06, 0.06]);
+  // two retro consoles and the CRT, with cables hanging from their sockets
+  for (const machine of CONSOLES) {
+    const [x, y, z, sx, sy, sz] = machine.body;
+    boxAt(x, y, z, sx, sy, sz, machine.tone);
+    if (machine.keys) {
+      // a row of keys, so the two machines read differently without a label
+      for (let k = 0; k < machine.keys; k += 1) {
+        boxAt(x - sx / 2 + 0.02 + k * ((sx - 0.04) / machine.keys), y + sy / 2 + 0.006, z + sz / 2 - 0.03, 0.014, 0.012, 0.02, [0.85, 0.84, 0.8]);
+      }
+    }
+  }
+  for (const cable of CABLES) boxAt(...cable, [0.09, 0.09, 0.09]);
+  // the door behind the shelf: it is part of the room, not an action
+  boxAt(-1.95, 1.02, -1.06, 0.06, 2.04, 0.86, [0.13, 0.12, 0.11]);
+  boxAt(-1.93, 1.02, -1.06, 0.04, 1.92, 0.74, [0.09, 0.085, 0.08]);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -91,22 +141,43 @@ function buildShell() {
   return geo;
 }
 
-function paintSign(g, row, w, h) {
+/* The sign: three rows of lamps, wiped between labels. `emission` never
+   reaches zero, so the housing stays lit while the text changes. */
+function paintSign(g, w, h, frame) {
+  const floor = frame.emission;
   g.fillStyle = "#0b0d10"; g.fillRect(0, 0, w, h);
-  g.fillStyle = "#f4ead1"; g.fillRect(8, 8, w - 16, h - 16);
-  g.fillStyle = "#16130f";
-  g.font = `700 ${Math.round(h * 0.42)}px sans-serif`;
-  g.fillText(row[0], w * 0.06, h * 0.56);
-  g.font = `600 ${Math.round(h * 0.2)}px sans-serif`;
-  g.fillText(row[1], w * 0.44, h * 0.42);
-  g.font = `400 ${Math.round(h * 0.16)}px sans-serif`;
-  g.fillText(row[2], w * 0.44, h * 0.68);
-  g.fillStyle = ACCENT; g.fillRect(w * 0.06, h * 0.72, w * 0.16, h * 0.07);
+  g.fillStyle = `rgba(244, 234, 209, ${0.55 + floor * 0.45})`;
+  g.fillRect(8, 8, w - 16, h - 16);
+  const row = frame.row;
+  const lamps = [
+    { text: row[0], font: `700 ${Math.round(h * 0.42)}px sans-serif`, x: w * 0.06, y: h * 0.56 },
+    { text: row[1], font: `600 ${Math.round(h * 0.2)}px sans-serif`, x: w * 0.44, y: h * 0.42 },
+    { text: row[2], font: `400 ${Math.round(h * 0.16)}px sans-serif`, x: w * 0.44, y: h * 0.68 },
+  ];
+  lamps.forEach((lamp, i) => {
+    const offset = frame.offsets[i] ?? 0;
+    const wipe = Math.min(1, Math.max(0, frame.mix * 1.6 - offset));
+    g.save();
+    g.beginPath();
+    g.rect(8 + (w - 16) * wipe, 0, w, h);
+    g.clip();
+    g.fillStyle = "#16130f";
+    g.font = lamp.font;
+    g.fillText(lamp.text, lamp.x, lamp.y);
+    g.restore();
+  });
+  g.fillStyle = `rgba(254, 60, 1, ${0.5 + floor * 0.5})`;
+  g.fillRect(w * 0.06, h * 0.72, w * 0.16, h * 0.07);
 }
 
 export default function Room07() {
   const host = useRef(null);
-  const [ui, setUi] = useState({ ready: false, hover: "", held: "", book: null, cart: null, fps: 0, calls: 0, tris: 0 });
+  const [ui, setUi] = useState({
+    ready: false, hover: "", mode: "room", book: null, spread: 0, cart: null, cartId: null, angle: 0,
+    fps: 0, calls: 0, tris: 0,
+  });
+  const uiRef = useRef(ui);
+  uiRef.current = ui;
 
   useEffect(() => {
     const el = host.current;
@@ -132,10 +203,9 @@ export default function Room07() {
     const bookMat = new THREE.MeshBasicMaterial();
     const books = new THREE.InstancedMesh(bookGeo, bookMat, BOOKS.length);
     books.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const tints = [0x7a2b1c, 0x233c4a, 0x4a3d20, 0x5a2f3a];
     const m4 = new THREE.Matrix4();
     BOOKS.forEach((_, i) => {
-      books.setColorAt(i, new THREE.Color(tints[i]));
+      books.setColorAt(i, new THREE.Color(TINTS[i]));
       m4.makeRotationY(0.06 * (i - 1.5));
       m4.setPosition(-0.72 + i * 0.12, 1.40, -1.66);
       books.setMatrixAt(i, m4);
@@ -147,11 +217,11 @@ export default function Room07() {
     const cartMat = new THREE.MeshBasicMaterial();
     const carts = new THREE.InstancedMesh(cartGeo, cartMat, CARTRIDGES.length);
     carts.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const cartBase = CARTRIDGES.map((_, i) => ({ x: -0.02 + i * 0.05, y: 0.8 + i * 0.055, z: -1.3 + i * 0.02 }));
     CARTRIDGES.forEach((_, i) => {
       carts.setColorAt(i, new THREE.Color([0xb8b1a0, 0x40484f, 0x6e5c4a][i]));
-      m4.makeRotationFromEuler(new THREE.Euler(0.04 * i, 0.06 * i, 0));
-      m4.setPosition(cartBase[i].x, cartBase[i].y, cartBase[i].z);
+      const s = SLOTS[i];
+      m4.makeRotationFromEuler(new THREE.Euler(s.rx, s.ry, s.rz));
+      m4.setPosition(s.x, s.y, s.z);
       carts.setMatrixAt(i, m4);
     });
     carts.instanceColor.needsUpdate = true;
@@ -175,42 +245,42 @@ export default function Room07() {
     sign.position.set(-0.35, 1.98, -1.79);
     group.add(sign);
 
+    // The door: a solid with no action. A click that passes a book and lands
+    // here does nothing, which is the whole point of it being a target.
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 1.92), new THREE.MeshBasicMaterial({ color: 0x15140f }));
+    door.position.set(-1.9, 1.02, -1.06);
+    door.rotation.y = Math.PI / 2;
+    group.add(door);
+
     scene.add(group);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2(0, 0);
-    const targets = [books, carts, sign, screen];
-    let hover = "";
-    let held = -1;
+    const targets = [books, carts, sign, screen, door];
     const drift = { x: 0, y: 0, sx: 0, sy: 0 };
     const lift = { v: 0, target: 0 };
     const euler = new THREE.Euler();
 
-    const pick = (ev) => {
-      const r = renderer.domElement.getBoundingClientRect();
-      pointer.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-      raycaster.setFromCamera(pointer, camera);
-      const hit = raycaster.intersectObjects(targets, false)[0];
-      if (!hit) return null;
-      if (hit.object === books) return { kind: "book", id: hit.instanceId };
-      if (hit.object === carts) return { kind: "cart", id: hit.instanceId };
-      if (hit.object === sign) return { kind: "sign", id: 0 };
-      return { kind: "console", id: 0 };
-    };
-    // For scripts/workbench-browser.mjs: the same ray the pointer uses, with
-    // the object's name, so a sweep can prove every object is reachable.
-    window.__room07Pick = (x, y) => {
+    const hitsAt = (x, y) => {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hit = raycaster.intersectObjects(targets, false)[0];
-      if (!hit) return null;
-      if (hit.object === books) return `book:${BOOKS[hit.instanceId].title}`;
-      if (hit.object === carts) return `cartridge:${CARTRIDGES[hit.instanceId].title}`;
-      if (hit.object === sign) return "station sign";
-      return "console screen";
+      return raycaster.intersectObjects(targets, false).map((hit) => {
+        if (hit.object === books) return { kind: "book", id: hit.instanceId, distance: hit.distance, action: "open-book" };
+        if (hit.object === carts) return { kind: "cart", id: hit.instanceId, distance: hit.distance, action: "inspect-cart" };
+        if (hit.object === sign) return { kind: "sign", id: 0, distance: hit.distance, action: "read-sign" };
+        if (hit.object === screen) return { kind: "console", id: 0, distance: hit.distance, action: "use-console" };
+        return { kind: "door", id: 0, distance: hit.distance, solid: true };
+      });
     };
-    const label = (p) => (p ? (p.kind === "book" ? BOOKS[p.id].title : p.kind === "cart" ? CARTRIDGES[p.id].title : p.kind === "sign" ? "station sign" : "console screen") : "");
+    const label = (a) => (a ? (a.kind === "book" ? BOOKS[a.id].title : a.kind === "cart" ? CARTRIDGES[a.id].title : a.kind === "sign" ? "station sign" : a.kind === "console" ? "console screen" : "") : "");
+
+    const open = (action, id) => {
+      if (action === "open-book") setUi((s) => ({ ...s, mode: "book", book: BOOKS[id], spread: 0, cart: null, cartId: null, hover: BOOKS[id].title }));
+      else if (action === "inspect-cart") setUi((s) => ({ ...s, mode: "cart", cart: CARTRIDGES[id], cartId: id, angle: 0, book: null, hover: CARTRIDGES[id].title }));
+      else if (action === "read-sign") setUi((s) => ({ ...s, mode: "sign", hover: "station sign" }));
+      else if (action === "use-console") setUi((s) => ({ ...s, mode: "console", hover: "console screen" }));
+    };
 
     let lastPick = 0;
     const onMove = (ev) => {
@@ -220,27 +290,31 @@ export default function Room07() {
       const now = performance.now();
       if (now - lastPick < 70) return;
       lastPick = now;
-      const next = label(pick(ev));
-      if (next !== hover) {
-        hover = next;
+      const next = label(pick(hitsAt(ev.clientX, ev.clientY)));
+      if (next !== uiRef.current.hover) {
         setUi((s) => ({ ...s, hover: next }));
         renderer.domElement.style.cursor = next ? "pointer" : "grab";
       }
     };
     const onDown = (ev) => {
-      const p = pick(ev);
-      if (!p) { held = -1; lift.target = 0; setUi((s) => ({ ...s, held: "", book: null, cart: null })); return; }
-      if (p.kind === "book") { held = -1; lift.target = 0; setUi((s) => ({ ...s, book: BOOKS[p.id], cart: null, held: BOOKS[p.id].title })); }
-      else if (p.kind === "cart") { held = p.id; lift.target = 1; setUi((s) => ({ ...s, cart: CARTRIDGES[p.id], book: null, held: CARTRIDGES[p.id].title })); }
-      else setUi((s) => ({ ...s, held: p.kind === "sign" ? "station sign" : "console" }));
+      const action = pick(hitsAt(ev.clientX, ev.clientY));
+      if (!action) { renderer.domElement.style.cursor = "grab"; return; }
+      open(action.action, action.id);
     };
-    const onLeave = () => { drift.x = 0; drift.y = 0; hover = ""; setUi((s) => ({ ...s, hover: "" })); };
-    const onKey = (ev) => { if (ev.key === "Escape") { held = -1; lift.target = 0; setUi((s) => ({ ...s, held: "", book: null, cart: null })); } };
+    const onLeave = () => { drift.x = 0; drift.y = 0; setUi((s) => ({ ...s, hover: "" })); };
+    window.__room07Pick = (x, y) => {
+      const action = pick(hitsAt(x, y));
+      if (!action) return null;
+      return label(action) || "door";
+    };
+    window.__room07State = () => {
+      const s = uiRef.current;
+      return { mode: s.mode, spread: s.spread, angle: s.angle, cartId: s.cartId ?? null, hover: s.hover, controls: CONTROLS.length, target: TARGET_PX };
+    };
 
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointerleave", onLeave);
-    window.addEventListener("keydown", onKey);
 
     const resize = () => {
       const w = el.clientWidth || 1, h = el.clientHeight || 1;
@@ -261,11 +335,13 @@ export default function Room07() {
     let last = performance.now();
     let t = 0;
     let renderMs = 0;
+    let signStamp = "";
     const onVis = () => {
       hidden = document.hidden;
       cancelAnimationFrame(raf);
       if (!hidden) { last = performance.now(); fpsT = last; fpsN = 0; raf = requestAnimationFrame(tick); }
     };
+    document.addEventListener("visibilitychange", onVis);
 
     function tick(now) {
       raf = requestAnimationFrame(tick);
@@ -284,14 +360,26 @@ export default function Room07() {
       );
       camera.lookAt(look);
 
-      // the held cartridge rises on a damped spring
+      const s = uiRef.current;
+      const holding = s.mode === "cart" && s.cartId !== null && s.cartId !== undefined;
+      lift.target = holding ? 1 : 0;
       lift.v += (lift.target - lift.v) * Math.min(1, dt * 6);
-      if (held >= 0) {
-        const b = cartBase[held];
-        euler.set(0.04 * held, 0.06 * held + lift.v * 0.9, 0);
+
+      if (holding) {
+        const pose = turned(SLOTS[s.cartId], s.angle, lift.v);
+        euler.set(pose.rx, pose.ry, pose.rz);
         m4.makeRotationFromEuler(euler);
-        m4.setPosition(b.x, b.y + lift.v * 0.24, b.z);
-        carts.setMatrixAt(held, m4);
+        m4.setPosition(pose.x, pose.y, pose.z);
+        carts.setMatrixAt(s.cartId, m4);
+        carts.instanceMatrix.needsUpdate = true;
+      } else if (lift.v > 0.001) {
+        // settle every case home while nothing is held
+        CARTRIDGES.forEach((_, i) => {
+          const slot = lifted(SLOTS[i], 0);
+          m4.makeRotationFromEuler(new THREE.Euler(slot.rx, slot.ry, slot.rz));
+          m4.setPosition(slot.x, slot.y, slot.z);
+          carts.setMatrixAt(i, m4);
+        });
         carts.instanceMatrix.needsUpdate = true;
       }
 
@@ -301,12 +389,17 @@ export default function Room07() {
         sg.fillStyle = "#2a6a4e"; sg.fillRect(14, 42, 228, 2);
         sg.fillStyle = "#bdf7d6"; sg.font = "400 13px monospace";
         sg.fillText("TRACK 04  " + String(Math.floor(t) % 60).padStart(2, "0"), 14, 66);
-        sg.fillText("CART  " + (held >= 0 ? CARTRIDGES[held].title : "NONE"), 14, 86);
+        sg.fillText("CART  " + (holding ? CARTRIDGES[s.cartId].title : "NONE"), 14, 86);
         sg.fillStyle = ACCENT; sg.fillRect(14, 104, 60 + (Math.round(t * 30) % 120), 4);
         screenTex.needsUpdate = true;
       }
-      if (frame % 30 === 0) {
-        paintSign(signCtx, ROWS[Math.sin(t * 0.35) > 0.6 ? 1 : 0], 768, 192);
+
+      // The sign repaints only when its frame changes, and never below the floor.
+      const signFrame = signAt(t, ROWS);
+      const stamp = `${signFrame.index}:${Math.round(signFrame.mix * 120)}`;
+      if (stamp !== signStamp) {
+        signStamp = stamp;
+        paintSign(signCtx, 768, 192, signFrame);
         signTex.needsUpdate = true;
       }
 
@@ -319,16 +412,15 @@ export default function Room07() {
       fpsN += 1;
       if (now - fpsT >= 800) {
         const span = now - fpsT;
-        const out = { fps: Math.round((fpsN * 1000) / span), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, triangles: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), gpuMs: +(renderMs / fpsN).toFixed(2), ready: true };
+        const out = { fps: Math.round((fpsN * 1000) / span), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), gpuMs: +(renderMs / fpsN).toFixed(2), ready: true };
         renderMs = 0;
-        setUi((s) => ({ ...s, ...out }));
+        setUi((st) => ({ ...st, ...out }));
         window.__room07 = out;
         fpsT = now; fpsN = 0;
       }
-      if (frame === 3) setUi((s) => ({ ...s, ready: true }));
+      if (frame === 3) setUi((st) => ({ ...st, ready: true }));
     }
     raf = requestAnimationFrame(tick);
-    document.addEventListener("visibilitychange", onVis);
 
     return () => {
       cancelAnimationFrame(raf);
@@ -336,43 +428,138 @@ export default function Room07() {
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointerleave", onLeave);
-      window.removeEventListener("keydown", onKey);
       ro.disconnect();
       shell.geometry.dispose(); shell.material.dispose();
       bookGeo.dispose(); bookMat.dispose(); books.dispose();
       cartGeo.dispose(); cartMat.dispose(); carts.dispose();
       screen.geometry.dispose(); screen.material.dispose(); screenTex.dispose();
       sign.geometry.dispose(); sign.material.dispose(); signTex.dispose();
+      door.geometry.dispose(); door.material.dispose();
       renderer.dispose();
       if (renderer.forceContextLoss) renderer.forceContextLoss();
       renderer.domElement.remove();
       delete window.__room07;
       delete window.__room07Pick;
+      delete window.__room07State;
     };
   }, []);
 
-  const { ready, hover, held, book, cart, fps, calls, tris } = ui;
+  /* The same five actions the pointer reaches, for a keyboard and a thumb. */
+  const run = (id) => {
+    setUi((s) => {
+      if (id === "books") return { ...s, mode: "book", book: BOOKS[0], spread: 0, cart: null, cartId: null, hover: BOOKS[0].title };
+      if (id === "cartridges") return { ...s, mode: "cart", cart: CARTRIDGES[0], cartId: 0, angle: 0, book: null, hover: CARTRIDGES[0].title };
+      if (id === "console") return { ...s, mode: "console", hover: "console screen" };
+      if (id === "sign") return { ...s, mode: "sign", hover: "station sign" };
+      return { ...s, mode: "room", book: null, cart: null, cartId: null, angle: 0, spread: 0, hover: "" };
+    });
+  };
+  const close = () => setUi((s) => ({ ...s, mode: "room", book: null, cart: null, cartId: null, angle: 0, spread: 0, hover: "" }));
+
+  const { ready, hover, mode, book, spread, cart, angle, fps, calls, tris } = ui;
+
   return (
-    <div className={styles.room} data-room="room07" data-ready={ready ? "true" : "false"}>
-      <div ref={host} className={styles.canvas} role="img" aria-label="Room 07: the streamer room. A desk, a shelf of books, cartridges, a console and a station sign." />
+    <div
+      className={styles.room}
+      data-room="room07"
+      data-ready={ready ? "true" : "false"}
+      data-mode={mode}
+      onKeyDown={(ev) => {
+        const key = ev.key.toLowerCase();
+        if (key === "escape") { ev.preventDefault(); close(); return; }
+        const control = CONTROLS.find((c) => c.key === key);
+        if (control) { ev.preventDefault(); run(control.id); return; }
+        if (mode === "book" && book) {
+          if (ev.key === "ArrowRight") { ev.preventDefault(); setUi((s) => ({ ...s, spread: Math.min(book.spreads.length - 1, s.spread + 1) })); }
+          if (ev.key === "ArrowLeft") { ev.preventDefault(); setUi((s) => ({ ...s, spread: Math.max(0, s.spread - 1) })); }
+        }
+        if (mode === "cart" && cart) {
+          if (ev.key === "ArrowRight") { ev.preventDefault(); setUi((s) => ({ ...s, angle: s.angle + Math.PI / 2 })); }
+          if (ev.key === "ArrowLeft") { ev.preventDefault(); setUi((s) => ({ ...s, angle: s.angle - Math.PI / 2 })); }
+        }
+      }}
+      tabIndex={-1}
+    >
+      <div ref={host} className={styles.canvas} role="img" aria-label="Room 07: the streamer room. A desk with a working monitor, a shelf of books, cartridges, two retro consoles and a station sign." />
       <div className={styles.frame} aria-hidden="true" />
       <header className={styles.bar}>
         <span>room 07 / streamer room</span>
         <span>{fps} fps · {calls} draws · {tris} tris</span>
       </header>
       <footer className={styles.hud}>
-        <h2 className={styles.name}>{held || hover || "ROOM 07 · streamer room"}</h2>
+        <h2 className={styles.name}>{hover || (book ? book.title : cart ? cart.title : "ROOM 07 · streamer room")}</h2>
         <p className={styles.hint}>
-          {book ? "a book opens in your hand · Esc to close"
-            : cart ? `${cart.note} · Esc to put it back`
-            : "click a book to open it · click a cartridge to pick it up · Esc to put it back"}
+          {book ? "arrow keys turn the page · Esc closes the book"
+            : cart ? "arrow keys turn it · Back puts it in its slot"
+            : "click a book, a cartridge, the console or the sign · or use the buttons below"}
         </p>
       </footer>
-      <div className={styles.card} data-open={book || cart ? "true" : "false"}>
-        <p className={styles.cardKicker}>{book ? "book" : cart ? "cartridge" : ""}</p>
-        <h2>{book ? book.title : cart ? cart.title : ""}</h2>
-        <p>{book ? book.line : cart ? cart.note : ""}</p>
-      </div>
+
+      <nav className={styles.controls} aria-label="Room 07 controls">
+        {CONTROLS.map((control) => (
+          <button
+            key={control.id}
+            type="button"
+            className={styles.control}
+            data-control={control.id}
+            onClick={() => run(control.id)}
+          >
+            {control.label}
+            <kbd aria-hidden="true">{control.key.toUpperCase()}</kbd>
+          </button>
+        ))}
+      </nav>
+
+      {book ? (
+        <div className={styles.spread} data-open="true" role="dialog" aria-label={`${book.title}, spread ${spread + 1} of ${book.spreads.length}`}>
+          <p className={styles.cardKicker}>{book.title} · spread {spread + 1} of {book.spreads.length}</p>
+          <div className={styles.pages}>
+            <article><h3>{book.spreads[spread].left.head}</h3><p>{book.spreads[spread].left.body}</p></article>
+            <div className={styles.gutter} aria-hidden="true" />
+            <article><h3>{book.spreads[spread].right.head}</h3><p>{book.spreads[spread].right.body}</p></article>
+          </div>
+          <div className={styles.controls}>
+            <button type="button" className={styles.control} onClick={() => setUi((s) => ({ ...s, spread: Math.max(0, s.spread - 1) }))} disabled={spread === 0}>Previous page</button>
+            <button type="button" className={styles.control} onClick={() => setUi((s) => ({ ...s, spread: Math.min(book.spreads.length - 1, s.spread + 1) }))} disabled={spread === book.spreads.length - 1}>Next page</button>
+            <button type="button" className={styles.control} onClick={close}>Close the book</button>
+          </div>
+          <p className={styles.leaf} aria-hidden="true" style={{ transform: `rotateY(${leafAt(spread / Math.max(1, book.spreads.length - 1)).rotateY}rad)` }} />
+        </div>
+      ) : null}
+
+      {cart ? (
+        <div className={styles.card} data-open="true" role="dialog" aria-label={`${cart.title}, cartridge in the hand`}>
+          <p className={styles.cardKicker}>cartridge · {cart.title}</p>
+          <h2>{cart.title}</h2>
+          <p>{cart.note}</p>
+          <p className={styles.cardMeta}>turned {((Math.round((angle * 180) / Math.PI) % 360) + 360) % 360}° of 360°</p>
+          <div className={styles.controls}>
+            <button type="button" className={styles.control} onClick={() => setUi((s) => ({ ...s, angle: s.angle - Math.PI / 4 }))}>Turn left</button>
+            <button type="button" className={styles.control} onClick={() => setUi((s) => ({ ...s, angle: s.angle + Math.PI / 4 }))}>Turn right</button>
+            <button type="button" className={styles.control} onClick={close}>Put it back</button>
+          </div>
+        </div>
+      ) : null}
+
+      {mode === "console" ? (
+        <div className={styles.card} data-open="true" role="dialog" aria-label="The console screen">
+          <p className={styles.cardKicker}>console · CRT</p>
+          <h2>SHY-01</h2>
+          <p>Two retro machines on the shelf, cables in their sockets, and this monitor running the room&apos;s own track list.</p>
+          <div className={styles.controls}><button type="button" className={styles.control} onClick={close}>Back to the room</button></div>
+        </div>
+      ) : null}
+
+      {mode === "sign" ? (
+        <div className={styles.card} data-open="true" role="dialog" aria-label="The station sign">
+          <p className={styles.cardKicker}>station sign</p>
+          <h2>{ROWS[0][0]}</h2>
+          <p>{ROWS[0][1]} · {ROWS[0][2]}</p>
+          <p className={styles.cardMeta}>It holds a line, wipes to the next, and never goes dark while it changes.</p>
+          <div className={styles.controls}><button type="button" className={styles.control} onClick={close}>Back to the room</button></div>
+        </div>
+      ) : null}
+
       <div className={styles.loading} data-done={ready ? "true" : "false"} aria-hidden={ready}><span>lighting the room</span></div>
       <ul className={styles.parts}>
         <li>room shell</li>

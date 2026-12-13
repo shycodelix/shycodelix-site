@@ -145,6 +145,52 @@ try {
   const signB = await canvas.screenshot();
   assert.ok(!signA.equals(signB), "the room is still moving a second later");
 
+  // The room at both widths, at devicePixelRatio 2: frame time, draw calls, and
+  // the five controls used the way a keyboard and a thumb use them. This is the
+  // only place the numbers are printed, because this is the job with a browser.
+  const measured = [];
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+    const p = await ctx.newPage();
+    try {
+      await openWorld(p, { origin: base });
+      await p.waitForFunction(() => window.__room07?.ready, null, { timeout: 60000 });
+      await p.waitForTimeout(2500);
+      const frame = await p.evaluate(() => ({ ...window.__room07 }));
+      const buttons = await p.locator('[data-room="room07"] [data-control]').evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { id: e.dataset.control, w: Math.round(r.width), h: Math.round(r.height) };
+      }));
+      assert.equal(buttons.length, 5, `${width}: five controls`);
+      for (const b of buttons) assert.ok(b.w >= 44 && b.h >= 44, `${width}: ${b.id} is ${b.w}x${b.h}, under 44`);
+
+      // keyboard: open the book, turn a page, close; lift a cartridge, turn it, put it back
+      await p.locator('[data-control="books"]').click();
+      await p.keyboard.press("ArrowRight");
+      const bookState = await p.evaluate(() => window.__room07State());
+      assert.equal(bookState.mode, "book", `${width}: the book opens from its button`);
+      assert.equal(bookState.spread, 1, `${width}: the arrow key turns the page`);
+      await p.keyboard.press("Escape");
+      await p.locator('[data-control="cartridges"]').click();
+      await p.keyboard.press("ArrowRight");
+      await p.keyboard.press("ArrowRight");
+      const cartState = await p.evaluate(() => window.__room07State());
+      assert.equal(cartState.mode, "cart", `${width}: the cartridge lifts from its button`);
+      assert.ok(cartState.angle >= Math.PI, `${width}: the arrow keys turn it (${cartState.angle.toFixed(2)} rad)`);
+      await p.keyboard.press("Escape");
+      const back = await p.evaluate(() => window.__room07State());
+      assert.equal(back.mode, "room", `${width}: Escape puts it back`);
+      assert.equal(back.cartId, null, `${width}: and nothing is left in the hand`);
+
+      measured.push({ width, height, ...frame, buttons: buttons.map((b) => `${b.id} ${b.w}x${b.h}`).join(", "), turned: cartState.angle.toFixed(2) });
+    } finally {
+      await ctx.close();
+    }
+  }
+  for (const m of measured) {
+    console.log(`room ${m.width}x${m.height} dpr${m.dpr}: ${m.fps} fps, ${(1000 / m.fps).toFixed(1)} ms/frame, ${m.calls} draw calls, ${m.tris} triangles; controls ${m.buttons}`);
+  }
+
   // No WebGL context leak on a route change: leaving the desk must dispose the
   // canvas and the debug handle, not park a live context behind the router.
   await page.goto(`${base}/links/`, { waitUntil: "domcontentloaded" });

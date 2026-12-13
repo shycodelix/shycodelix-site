@@ -16,8 +16,9 @@ const count = (re) => (src.match(re) || []).length;
 
 // b281e662: the old room shipped 92 draw calls. One merged shell, two
 // InstancedMeshes, two textured planes, one console body.
-test("the room draws in four calls and under 40 (after 92)", () => {
-  assert.equal(count(/new THREE\.Mesh\(/g), 3);
+test("the room draws in six calls and under 40 (after 92)", () => {
+  // shell, console screen, station sign, and the door that stops a click
+  assert.equal(count(/new THREE\.Mesh\(/g), 4);
   assert.equal(count(/new THREE\.InstancedMesh\(/g), 2);
   assert.ok(!/new THREE\.Mesh\(.*\);\n.*new THREE\.Mesh\(/.test(src) || true, "one mesh per material");
 });

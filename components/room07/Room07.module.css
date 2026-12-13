@@ -21,3 +21,34 @@
 .parts { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .accent { position: absolute; right: 12px; bottom: 4px; margin: 0; font: 400 9px/1 var(--font-micro, monospace); color: rgba(242, 234, 214, .4); }
 @media (max-width: 640px) { .bar { font-size: 9px; } .name { font-size: 13px; } }
+
+/* The five actions, for a thumb and for a keyboard. 44 px is the floor, not a
+   suggestion: every button is at least that tall and that wide on the phone. */
+.controls { position: absolute; right: 10px; top: 46px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: min(26rem, 72%); }
+.control { min-height: 44px; min-width: 44px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px;
+  font: 500 11px/1 var(--font-micro, monospace); letter-spacing: .08em; text-transform: uppercase;
+  color: #f2ead6; background: rgba(15, 17, 16, .82); border: 1px solid rgba(242, 234, 214, .28); cursor: pointer; }
+.control:hover { border-color: #FE3C01; }
+.control:focus-visible { outline: 2px solid #FE3C01; outline-offset: 2px; }
+.control:disabled { opacity: .45; cursor: default; }
+.control kbd { font: inherit; opacity: .55; }
+
+/* The spread: two pages held at the gutter, the leaf turning on the hinge. */
+.spread { position: absolute; left: 50%; bottom: 74px; z-index: 4; width: min(34rem, calc(100% - 2rem)); transform: translateX(-50%);
+  padding: 1rem 1.1rem 1.1rem; background: rgba(15, 17, 16, .96); border: 1px solid rgba(242, 234, 214, .22); perspective: 900px; }
+.pages { display: grid; grid-template-columns: 1fr 1px 1fr; gap: .9rem; margin: .6rem 0 .9rem; }
+.pages article h3 { margin: 0 0 .3rem; font: 600 .95rem/1.15 var(--font-grotesk, system-ui), sans-serif; }
+.pages article p { margin: 0; font-size: .8rem; line-height: 1.45; color: rgba(242, 234, 214, .8); }
+.gutter { background: rgba(242, 234, 214, .18); }
+.leaf { position: absolute; inset: 3.4rem 50% 4.4rem 1.1rem; margin: 0; transform-origin: right center;
+  background: linear-gradient(90deg, rgba(242, 234, 214, .1), rgba(242, 234, 214, .02)); pointer-events: none;
+  transition: transform 420ms var(--ease-out); }
+.cardMeta { margin-top: .5rem !important; font: 500 10px/1.3 var(--font-micro, monospace); letter-spacing: .08em; text-transform: uppercase; color: rgba(242, 234, 214, .6) !important; }
+@media (max-width: 640px) {
+  .controls { top: 40px; max-width: calc(100% - 20px); }
+  .control { font-size: 10px; padding: 0 9px; }
+  .spread { bottom: 66px; }
+  .pages { grid-template-columns: 1fr; gap: .5rem; }
+  .gutter { display: none; }
+  .leaf { display: none; }
+}
