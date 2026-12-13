@@ -68,11 +68,14 @@ body:has(.page.cr) .cb-br { bottom: 0; right: 0; }
    rule lays the head out as a flex row with 24px between the two items and
    space-between across the column, which would throw the asterisk to the far
    edge; no gap and no stretch keeps the pair together, in a box only as wide as
-   the words. */
+   the words. It takes the hero's size on this page for one reason: at 60px the
+   head is wider than a phone's column, and a section head that wraps is a head
+   nobody can read as a head. */
 .page.cr .ed-head {
   display: inline-flex;
   gap: 0;
   justify-content: flex-start;
+  font-size: var(--head-size, clamp(30px, 12.97vw, 166px));
 }
 
 .cr-eyebrow {
@@ -83,16 +86,22 @@ body:has(.page.cr) .cb-br { bottom: 0; right: 0; }
 }
 
 /* ---------- the head ----------
-   166 / 166 at −0.04em and weight 600 at 1440 — the reference's own head, and
+   166 / 166 at -0.04em and weight 600 at 1440 — the reference's own head, and
    the reason the hero has weight. The clamp caps at 166, so the cap is the
-   measurement: nothing scales the head down at 1440. */
+   measurement: nothing scales the head down at 1440.
+
+   The floor is 30px, not 60: a head that is 6.84em wide per line has to be at
+   most the container divided by 6.84, and at 390 the container is 359px, so
+   60px would run the third line 50px past the edge. 12.97vw is the ratio the
+   reference's own head follows; the floor only catches a 320px screen. */
 .cr-hero {
   --hero-bleed: min(37.6px, var(--ed-gutter));
+  --head-size: clamp(30px, 12.97vw, 166px);
   padding: 88px var(--ed-gutter) 0;
 }
 
 .cr-hero .stmt-rows {
-  font-size: clamp(60px, 12.97vw, 166px);
+  font-size: var(--head-size);
   line-height: 1;
   letter-spacing: -0.04em;
   font-weight: 600;
@@ -926,6 +935,13 @@ body:has(.page.cr) .cb-br { bottom: 0; right: 0; }
   .cr-hero-media {
     margin-top: 24px;
     aspect-ratio: 4 / 3;
+  }
+
+  /* 36/54 is a desktop measure: on a phone it sets a paragraph at headline
+     size. The statement keeps its face and its pitch, two thirds of its size. */
+  .page.cr .ed-stmt {
+    font-size: 22px;
+    line-height: 33px;
   }
 
   .cr-intro {

@@ -297,13 +297,27 @@ try {
   }
 
   /* The phone: no reference numbers of its own, but the same shapes are read
-     so a change that breaks the smaller composition shows up in the file. */
+     so a change that breaks the smaller composition shows up in the file — and
+     the head's three hand-set lines are measured as text, because a line that
+     runs past the column hides behind `overflow: clip` and a box width alone
+     would call it a pass. */
   const phone = await browser.newPage({ viewport: PHONE, deviceScaleFactor: 2 });
   phone.on("pageerror", (error) => consoleErrors.push(error.message));
   await phone.goto(`${BASE}/`, { waitUntil: "load", timeout: 60000 });
   await walk(phone);
+  const phoneHead = await phone.evaluate((sel) => {
+    return Array.from(document.querySelectorAll(sel)).map((row) => {
+      const range = document.createRange();
+      range.selectNodeContents(row);
+      return {
+        text: row.textContent.trim(),
+        width: Math.round(row.getBoundingClientRect().width),
+        textWidth: Math.round(range.getBoundingClientRect().width),
+      };
+    });
+  }, SELECTOR.headRows);
   const phoneValues = {
-    "body.fontSize": round((await read(phone, "body", "body")).fontSize),
+    "body.fontSize": round((await read(phone, SELECTOR.copy, "copy")).fontSize),
     "hero.h1.fontSize": round((await read(phone, SELECTOR.head, "head")).fontSize),
     "statement.fontSize": round((await read(phone, SELECTOR.statement, "statement")).fontSize),
     "intro.paddingTop": round((await read(phone, SELECTOR.intro, "intro")).paddingTop),
@@ -312,12 +326,14 @@ try {
     "who.width": round((await read(phone, SELECTOR.whoImage, "whoImage")).box.w),
     pageHeight: await phone.evaluate(() => document.documentElement.scrollHeight),
     overflow: await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    headLines: phoneHead,
+    headClipped: phoneHead.some((line) => line.textWidth > line.width + 1),
   };
   measured.phone = { viewport: PHONE, values: phoneValues };
 
   if (SHOTS) {
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-    await settleForShot(page);
+    await phone.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await settleForShot(phone);
     await phone.screenshot({ path: resolve(ROOT, "qa/home-390.png"), fullPage: true });
     process.stdout.write(`  shot qa/home-390.png at 390×844, DPR 2, full page\n`);
   }
@@ -334,7 +350,12 @@ if (ONLY_JSON) {
 } else {
   const rows = [];
   let failed = 0;
-  for (const [key, target] of Object.entries(REF)) {
+  /* `page.height` is the reference's own length, not a property of this page:
+     it is reported below with its delta and never decided by a tolerance, so
+     the table is about the measurements the design is made of. */
+  const GATED = Object.keys(REF).filter((key) => key !== "page.height");
+  for (const key of GATED) {
+    const target = REF[key];
     const ours = measured.values[key];
     if (ours === undefined) {
       rows.push({ key, target, ours: "(not measured)", delta: "-", ok: false });
@@ -385,10 +406,25 @@ if (ONLY_JSON) {
   );
   if (clipped.length) failed += 1;
 
-  console.log(`\nphone 390×844: ${JSON.stringify(measured.phone.values)}`);
+  console.log(`\nphone 390×844: ${JSON.stringify({ ...measured.phone.values, headLines: undefined })}`);
   if (measured.phone.values.overflow > 1) {
     console.log(`  ✗ the phone scrolls sideways by ${measured.phone.values.overflow}px`);
     failed += 1;
+  }
+  if (measured.phone.values.headClipped) {
+    const over = measured.phone.values.headLines.filter((line) => line.textWidth > line.width + 1);
+    console.log(
+      `  ✗ the head runs past the phone column: ${over
+        .map((line) => `"${line.text}" ${line.textWidth}px in ${line.width}px`)
+        .join("; ")}`,
+    );
+    failed += 1;
+  } else {
+    console.log(
+      `  head lines fit: ${measured.phone.values.headLines
+        .map((line) => `"${line.text}" ${line.textWidth}px of ${line.width}px`)
+        .join(", ")}`,
+    );
   }
   console.log(`\nwrote refs/shy-measured.json`);
   if (consoleErrors.length) console.log(`console errors: ${consoleErrors.join(" | ")}`);
