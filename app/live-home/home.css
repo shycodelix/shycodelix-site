@@ -8941,10 +8941,11 @@ background:#111}
 display:inline-flex;
 height:1.12em;
 min-width:3.2em;
-/* .6em, not .12em: measured in the browser, the word before it ended inside
-   the chip's border box at .12em and still touched it at .3em. At .6em the
-   word's own box clears the chip's on both sides at 390 and 1440. */
-margin:0 .6em;
+/* Measured, not guessed: at .12em and .3em the word before the chip ended
+   inside the chip's border box at 390, and at .6em it still overlapped by two
+   pixels. .9em clears it at both widths, and reads as the space the sentence
+   needs anyway. */
+margin:0 .9em;
 vertical-align:-.22em;
 overflow:hidden}
 #live-home .page.rd .rd-statement-chip img{

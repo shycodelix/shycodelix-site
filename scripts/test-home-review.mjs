@@ -82,7 +82,7 @@ test("the statement chip never covers a word", async () => {
   const chip = rule("#live-home .page.rd .rd-statement-chip{") || "";
   assert.ok(chip, "the chip has a rule");
   assert.match(chip, /height:1\.12em/, "it is a little over one em of its own line");
-  assert.match(chip, /margin:0 \.6em/, "and it keeps clear of the word before it");
+  assert.match(chip, /margin:0 \.9em/, "and it keeps clear of the word before it");
   assert.doesNotMatch(chip, /position:absolute/, "it stays in the flow, so it cannot sit over the sentence");
   assert.match(chip, /overflow:hidden/, "its picture is clipped to the chip");
   const label = rule("#live-home .page.rd .rd-statement-chip span{") || "";
