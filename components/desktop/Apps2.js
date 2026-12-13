@@ -328,7 +328,7 @@ export function Settings({ ctx }) {
         <h3 id="settings-licences-title">About · Licences</h3>
         <p>
           Every font, model, texture and library on this site, with its licence and its source. The
-          Open World pause menu draws this same list.
+          room's pause sheet draws this same list.
         </p>
         <LicencesPanel compact autoFocus={false} />
       </section>
@@ -453,7 +453,7 @@ export function Scenes() {
       <figure className="app-pane" style={{ margin: 0 }}>
         <img src={still.path} alt={still.note} style={{ width: "100%", height: "auto", borderRadius: 6 }} />
         <figcaption className="app-muted">
-          {still.note}. Open AVANTE_OPEN_WORLD.EXE on this desk to walk it.
+          {still.note}. Open ROOM_07.EXE on this desk to step inside.
         </figcaption>
       </figure>
     </div>

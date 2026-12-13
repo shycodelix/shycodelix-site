@@ -80,6 +80,9 @@ export default [
       // `shycodelix/avante` writes it byte for byte, and the engine's own lint
       // reads the source. A fix here is overwritten by the next build.
       "packages/avante-embedded/**",
+      // The mengto.com capture in `refs/mengto/` is a saved page, not source:
+      // its minified chunks are evidence, never edited or linted.
+      "refs/**",
     ],
   },
   {

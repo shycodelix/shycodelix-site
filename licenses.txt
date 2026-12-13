@@ -10,3 +10,5 @@ Poly Haven HDRIs — CC0-1.0 — Jarod Guest / Poly Haven — https://polyhaven.
 Grab3D scanned props — CC0-1.0 — Grab3D contributors — https://grab3d.com/ — https://grab3d.com/license/
 Rune (adapted, pinned) — MIT — the Rune contributors — https://github.com/anomalyco/rune — https://github.com/anomalyco/rune/blob/main/LICENSE
 MengTo Agent Skills (image-to-code, build-awwwards-quality-sites, slop audit) — MIT — MengTo and contributors — https://github.com/MengTo/Skills — https://github.com/MengTo/Skills/blob/main/LICENSE
+MengTo Skills — Room 07 five skills (build-a-cyberpunk-room, build-readable-3d-books, inspect-game-cartridges, model-retro-consoles, animate-a-station-sign) — MIT — Meng To and contributors — https://github.com/MengTo/Skills/tree/main/agent-skills — https://github.com/MengTo/Skills/blob/main/LICENSE
+mengto.com (Room 07 page capture in refs/mengto/, layout reference only) — MIT for the page code, OFL-1.1 for its fonts — Meng To — https://mengto.com/ — https://github.com/MengTo/Skills/blob/main/LICENSE

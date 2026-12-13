@@ -289,7 +289,7 @@ export default function Nav() {
             <kbd aria-hidden="true">⌘</kbd>K
           </button>
           {/* The rail's door opens the desktop, not the game. The game has one
-              door and it is AVANTE_OPEN_WORLD.EXE on that desk; a rail link
+              door and it is ROOM_07.EXE on that desk; a rail link
               that dropped a reader into the scene was a second door. */}
           <Link
             className="rd-rail-room"

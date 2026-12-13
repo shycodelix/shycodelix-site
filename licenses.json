@@ -283,6 +283,30 @@
         "brands/avante-esports.png"
       ],
       "note": "Cropped from the client's newsroom graphic and keyed to transparent black ink. No licence is claimed; the client supplied the file."
+    },
+    {
+      "id": "mengto-room07-skills",
+      "name": "MengTo Skills \u2014 Room 07 five three.js skills",
+      "kind": "skills",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/MengTo/Skills/blob/main/LICENSE",
+      "source": "https://github.com/MengTo/Skills",
+      "copyright": "Meng To",
+      "modified": false,
+      "added": "2026-12-13",
+      "note": "docs/room07-skills/ keeps ROOM-07.md and the five SKILL.md folders verbatim as the brief for the room. Also captured as a layout reference at refs/mengto/ (https://mengto.com/)."
+    },
+    {
+      "id": "fast-check",
+      "name": "fast-check",
+      "kind": "libraries",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/dubzzz/fast-check/blob/main/LICENSE",
+      "source": "https://github.com/dubzzz/fast-check",
+      "copyright": "Nicolas Dubien and contributors",
+      "modified": false,
+      "added": "2026-12-13",
+      "note": "Property tests for the room and the desktop (scripts/test-room07.mjs). Not shipped to the browser."
     }
   ]
 }

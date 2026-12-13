@@ -464,7 +464,7 @@ export default function DesktopShell() {
     notify,
     resetFiles,
     area,
-    // An app can close its own window: AVANTE_OPEN_WORLD.EXE does, on Esc.
+    // An app can close its own window: ROOM_07.EXE does, on Esc.
     closeWindow: (id) => dispatch({ type: "close", id }),
   };
 
@@ -501,7 +501,7 @@ export default function DesktopShell() {
       <div className="desk-icons">
         <button type="button" className="desk-icon" onClick={() => openApp("openworld")}>
           <ShyIcon name="play" size="1.7em" />
-          <span>AVANTE_OPEN_WORLD.EXE</span>
+          <span>ROOM_07.EXE</span>
         </button>
       </div>
 

@@ -1,0 +1,98 @@
+/* The frame follows mengto.com's Room 07: the scene fills the frame edge to
+   edge, the interface floats over it at the corners, and one accent marks the
+   live line. Nothing here lowers or disables motion. */
+.room {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  overflow: hidden;
+  background: #0f1110;
+  color: #efe9da;
+  isolation: isolate;
+  border-radius: inherit;
+  touch-action: none;
+}
+.canvas { position: absolute; inset: 0; }
+.canvas canvas { display: block; width: 100%; height: 100%; }
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 42%, transparent 52%, rgba(8, 9, 8, 0.55) 100%);
+  mix-blend-mode: multiply;
+}
+.hudTop {
+  position: absolute;
+  inset: 0 0 auto 0;
+  padding: 18px 22px 0;
+  display: grid;
+  gap: 4px;
+  pointer-events: none;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55);
+}
+.eyebrow {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rd-accent, #fe3c01);
+}
+.title {
+  margin: 0;
+  font-family: var(--font-display, "Outfit", system-ui, sans-serif);
+  font-size: clamp(22px, 3.4vw, 34px);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.skills li {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border: 1px solid rgba(239, 233, 218, 0.28);
+  border-radius: 999px;
+  color: rgba(239, 233, 218, 0.82);
+}
+.hudBottom {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 22px 16px;
+  pointer-events: none;
+  font-size: 11px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
+}
+.hint { margin: 0; color: rgba(239, 233, 218, 0.78); }
+.readout { margin: 0; display: flex; align-items: center; gap: 10px; color: rgba(239, 233, 218, 0.62); font-variant-numeric: tabular-nums; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #fe3c01; box-shadow: 0 0 10px #fe3c01; }
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0f1110;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(239, 233, 218, 0.7);
+  transition: opacity 620ms cubic-bezier(0.16, 1, 0.3, 1), visibility 620ms;
+}
+.loading[data-done="true"] { opacity: 0; visibility: hidden; }
+@media (max-width: 640px) {
+  .hudTop { padding: 12px 14px 0; }
+  .hudBottom { padding: 0 14px 12px; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .skills li { font-size: 9.5px; }
+}
