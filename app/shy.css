@@ -921,3 +921,16 @@ body {
 .room-atmos {
   display: none;
 }
+
+/* The four corners sit over the page, so the page keeps a band clear for them:
+   nothing scrolled under the bottom pair, and the pair fades while the page is
+   still moving. */
+.cb-bl, .cb-br { bottom: 1.1rem; }
+.cb-bl::before, .cb-br::before {
+  content: ""; position: absolute; inset: -0.5rem -0.6rem; border-radius: 0.4rem;
+  background: color-mix(in oklab, #0b0c0b 78%, transparent);
+  z-index: -1;
+}
+@media (min-width: 641px) {
+  .page.rd, .page { scroll-padding-bottom: 4.5rem; }
+}

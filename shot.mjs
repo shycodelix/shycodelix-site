@@ -4,7 +4,13 @@ for (const [name, url, w, h] of [["reader-390", "/reader-mode/", 390, 844], ["re
   const p = await b.newPage({ viewport: { width: w, height: h } });
   try {
     await p.goto("http://127.0.0.1:3010" + url, { waitUntil: "domcontentloaded", timeout: 45000 });
-    await p.waitForTimeout(3000);
+    // Wait for paint, not a clock: the body first, then a frame with a ground
+    // behind the text. A shot taken before the first paint is a white rectangle.
+    await p.waitForSelector("main, .page, .desk, body > *", { timeout: 30000 });
+    await p.evaluate(() => document.fonts && document.fonts.ready);
+    await p.waitForTimeout(1200);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(800);
     await p.screenshot({ path: `qa/after/${name}.png`, timeout: 40000 });
     console.log(name, "ok");
   } catch (e) { console.log(name, "FAILED", String(e).slice(0, 90)); }

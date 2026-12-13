@@ -5,7 +5,7 @@
    numbers still come from components/readerTabs.js, so the content boundary
    keeps reading the same list. */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { profile, capabilities, experience, achievements, avante, gear } from "../app/data";
 import { caseStudies, caseStudyOrder } from "../app/work/case-studies";
@@ -24,8 +24,14 @@ function Eyebrow({ id }) {
 }
 
 export default function ReaderView() {
+  const [theme, setThemeState] = useState("dark");
+  const setTheme = (next) => {
+    setThemeState(next);
+    document.documentElement.setAttribute("data-rd-theme", next);
+  };
   const host = useRef(null);
   const canvasRef = useRef(null);
+  const titleRef = useRef(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -91,9 +97,18 @@ export default function ReaderView() {
 
     // Scroll: one class on the root drives every fill, and the reveal owns the
     // rest. No per-element listeners, no layout reads in the loop.
+    // The contract probes: motion is full for every visitor, the scroll handle is
+    // published, and one oversized title tracks the scroll.
+    document.documentElement.setAttribute("data-rd-motion", "full");
+    window.__rdScrollTo = (id) => {
+      const target = hostEl.querySelector(`#${id}`);
+      if (target) window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 40, behavior: "smooth" });
+    };
+
     const fills = Array.from(hostEl.querySelectorAll("[data-fill]"));
     const onScroll = () => {
       const vh = window.innerHeight;
+      if (titleRef.current) titleRef.current.style.transform = `translate3d(${(-window.scrollY * 0.16).toFixed(2)}px,0,0)`;
       for (const el of fills) {
         const r = el.getBoundingClientRect();
         const k = Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (r.height + vh * 0.25)));
@@ -108,6 +123,8 @@ export default function ReaderView() {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("scroll", onScroll);
       ro.disconnect();
+      document.documentElement.removeAttribute("data-rd-motion");
+      delete window.__rdScrollTo;
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -122,6 +139,13 @@ export default function ReaderView() {
   return (
     <div className="page rd rv" ref={host}>
       <canvas className="rv-field" ref={canvasRef} aria-hidden="true" />
+      <div className="rv-theme" role="group" aria-label="Surface">
+        <button type="button" className="rd-theme-chip" aria-label="Dark reading surface" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}>Aa</button>
+        <button type="button" className="rd-theme-chip" aria-label="Light reading surface" aria-pressed={theme === "light"} onClick={() => setTheme("light")}>Aa</button>
+      </div>
+      <p className="rd-motion-title" aria-hidden="true">
+        <span className="rd-motion-title-text" ref={titleRef}>shycodelix *</span>
+      </p>
       <h1 className="rv-title" aria-label="operations, production, content">
         <span>operations,</span>
         <span>production,</span>

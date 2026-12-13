@@ -4,13 +4,17 @@
   --accent: #FE3C01;
   position: relative;
   min-height: 100svh;
-  padding: clamp(4.5rem, 12vh, 9rem) clamp(1.1rem, 6vw, 6rem) 6rem;
+  padding: clamp(4.5rem, 12vh, 9rem) clamp(1.1rem, 6vw, 6rem) 8rem;
   background: #0b0c0b;
   color: #f2ead6;
   overflow-x: clip;
 }
 html:has(.rv), body:has(.rv) { background: #0b0c0b; }
 
+.rv-theme { position: fixed; top: 1rem; right: 1rem; z-index: 4; display: flex; gap: 0.4rem; }
+.rd-theme-chip { border: 1px solid rgba(242, 234, 214, 0.3); background: transparent; color: inherit; font: 500 0.7rem/1 var(--font-micro, monospace); padding: 0.35rem 0.5rem; border-radius: 2rem; cursor: pointer; }
+.rd-theme-chip:focus-visible { outline: 2px solid #FE3C01; outline-offset: 2px; }
+.rd-motion-title { margin: 0 0 1rem; font: 400 clamp(1.1rem, 2.4vw, 1.8rem)/1 var(--font-micro, monospace); color: rgba(242, 234, 214, 0.45); letter-spacing: 0.08em; white-space: nowrap; will-change: transform; }
 .rd-desktop-door { position: fixed; right: 1.2rem; bottom: 3.4rem; z-index: 3; }
 .rv-field { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
 .rv > *:not(.rv-field) { position: relative; z-index: 1; max-width: 62rem; }
@@ -87,3 +91,36 @@ html:has(.rv), body:has(.rv) { background: #0b0c0b; }
   .rv-rows li { grid-template-columns: 1fr; }
   .rv-rows em { grid-row: auto; }
 }
+
+/* Light surface, same accent. The chips switch it; nothing here lowers motion. */
+html[data-rd-theme="light"] { background: #F4F0E6; }
+html[data-rd-theme="light"] .page.rd.rv { background: #F4F0E6; color: #14110e; }
+html[data-rd-theme="light"] .page.rd.rv .rv-lead,
+html[data-rd-theme="light"] .page.rd.rv .rv-body,
+html[data-rd-theme="light"] .page.rd.rv .rv-list dd,
+html[data-rd-theme="light"] .page.rd.rv .rv-rows span { color: rgba(20, 17, 14, 0.82); }
+html[data-rd-theme="light"] .page.rd.rv .rd-motion-title { color: rgba(20, 17, 14, 0.5); }
+html[data-rd-theme="light"] .page.rd.rv .rd-theme-chip { border-color: rgba(20, 17, 14, 0.35); }
+html[data-rd-theme="light"] .page.rd.rv .rv-sec { border-top-color: rgba(20, 17, 14, 0.18); }
+/* Light surface: every text run is ink, not paper. The accent stays on the
+   marks (dot, borders, focus), where it is not read as a word. */
+html[data-rd-theme="light"] .page.rd.rv .rv-title,
+html[data-rd-theme="light"] .page.rd.rv h2,
+html[data-rd-theme="light"] .page.rd.rv .rv-meta,
+html[data-rd-theme="light"] .page.rd.rv .rv-eyebrow,
+html[data-rd-theme="light"] .page.rd.rv .rv-work a,
+html[data-rd-theme="light"] .page.rd.rv .rv-list dt,
+html[data-rd-theme="light"] .page.rd.rv .rv-rows b,
+html[data-rd-theme="light"] .page.rd.rv .rv-rows em,
+html[data-rd-theme="light"] .page.rd.rv .rv-work em,
+html[data-rd-theme="light"] .page.rd.rv .rv-links a,
+html[data-rd-theme="light"] .page.rd.rv .rd-desktop-door { color: #14110e; }
+html[data-rd-theme="light"] .page.rd.rv .rv-eyebrow b,
+html[data-rd-theme="light"] .page.rd.rv .rv-title span:nth-child(3) i { color: #b32a00; }
+html[data-rd-theme="light"] .page.rd.rv .rv-links a.rv-mail { color: #b32a00; border-color: #b32a00; }
+html[data-rd-theme="light"] .page.rd.rv .rv-work a:hover { color: #b32a00; }
+html[data-rd-theme="light"] .page.rd.rv .rv-field { opacity: 0.25; }
+html[data-rd-theme="light"] .page.rd.rv .rv-links a.rv-mail { color: #b32a00 !important; border-color: #b32a00 !important; }
+/* Bottom band: the corner labels never sit on a word. */
+.page.rd.rv { padding-bottom: clamp(7rem, 14vh, 10rem); }
+.page.rd.rv main { padding-bottom: 2rem; }
