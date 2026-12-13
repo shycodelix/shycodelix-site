@@ -25,7 +25,9 @@ const browser = await chromium.launch();
 const api = await request.newContext({ baseURL: base });
 try {
   const reader = await browser.newPage({ reducedMotion: "reduce" });
-  // The reader keeps its own address now that the creator home leads the site.
+  // The reader is the home now, and `/reader-mode/` is the same page on its own
+  // address; the contract reads the second one so a redirect or a canonical on
+  // `/` can never be mistaken for the reader having stopped moving.
   await reader.goto(`${base}/reader-mode/`, { waitUntil: "domcontentloaded" });
   await reader.waitForTimeout(900);
 

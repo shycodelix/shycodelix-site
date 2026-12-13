@@ -44,7 +44,7 @@ try {
 }
 
 const ROUTES = [
-  ["/", "the creator home"],
+  ["/", "the reader home"],
   ["/reader-mode/", "the reader"],
   ["/work/", "the work index"],
   ["/work/red-bull-wings-cup/", "Red Bull Wings Cup case study"],

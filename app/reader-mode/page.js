@@ -2,48 +2,23 @@ import SmoothScroll from "../../components/SmoothScroll";
 import Reader from "../reader";
 import { FEED_TYPES } from "../../lib/feed";
 
-// The long-form reader keeps its own address now that the creator home leads
-// the site. Every content gate still reads app/reader.js where it lives.
+/* One home, two addresses. `/` mounts this page and is its canonical; this
+   route is kept because it is in the sitemap, in the reader's own footer and in
+   every link anyone saved, and it renders the same page rather than a second
+   one. The export is static, where `redirect()` is not available: a canonical
+   plus `noindex` gives crawlers one place and the reader the URL they have. */
 export const metadata = {
   title: { absolute: "shycodelix — esports operations, production and content" },
   description:
     "Esports operations, production and content: nine years of customer-facing leadership, a Dota 2 squad through The International, and Avante Esports. Verified record, selected work and contact.",
-  alternates: { canonical: "/reader-mode", types: FEED_TYPES },
-  openGraph: {
-    title: "shycodelix — esports operations, production and content",
-    description:
-      "Nine years of customer-facing leadership, a Dota 2 squad through The International, and Avante Esports. Verified record, selected work and contact.",
-    url: "/reader-mode",
-    siteName: "shycodelix",
-    type: "profile",
-    images: [{ url: "/og/shycodelix-site.png", width: 1200, height: 630, alt: "shycodelix — esports operations, production and content" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "shycodelix — esports operations, production and content",
-    description:
-      "Nine years of customer-facing leadership, a Dota 2 squad through The International, and Avante Esports. Verified record, selected work and contact.",
-    images: ["/og/shycodelix-site.png"],
-  },
-};
-
-// One stop from the home, in the same trail shape as every other page.
-const breadcrumb = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", position: 1, name: "shycodelix", item: "https://shy-jble.freemilk.app/" },
-    { "@type": "ListItem", position: 2, name: "The reader", item: "https://shy-jble.freemilk.app/reader-mode" },
-  ],
+  alternates: { canonical: "/", types: FEED_TYPES },
+  robots: { index: false, follow: true },
 };
 
 export default function ReaderMode() {
   return (
-    <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
-      <SmoothScroll>
-        <Reader />
-      </SmoothScroll>
-    </>
+    <SmoothScroll>
+      <Reader />
+    </SmoothScroll>
   );
 }

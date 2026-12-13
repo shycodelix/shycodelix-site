@@ -11,7 +11,10 @@ import Link from "next/link";
 export default function CornerBars() {
   const pathname = usePathname() || "/";
   const onDesk = pathname.startsWith("/os/desktop");
-  const onReader = pathname.startsWith("/reader-mode");
+  // The home is the reader, and the reader carries its own rail — the
+  // wordmark, `01 work / 02 about / 03 lab` and `selected work`. A second set
+  // of corner labels over that rail is two navigations for one page.
+  const onReader = pathname.startsWith("/reader-mode") || pathname === "/";
   if (onDesk || onReader) return null;
   return (
     <>

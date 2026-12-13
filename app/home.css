@@ -1,0 +1,183 @@
+/* ---------------------------------------------------------------------------
+   The home's measured layer.
+
+   The home is the reader (app/reader.js), so this sheet is imported last in
+   that file and reads on top of every reader sheet. It carries nothing but the
+   numbers read off the reference in refs/yxz-measured-1440.json, and every rule
+   is written so that it wins on equal specificity by arriving later.
+
+   What the reference gives us here: the head at 166/166, weight 600, −6.64px;
+   the intro paragraph at 36/54; one accent, #FE3C01, and nothing else coloured;
+   the four plates at the reference's three card sizes; the accent pill at
+   260.4 × 54 with a 26px radius; the work block at 130/0/80.
+
+   What it cannot settle: the field, the grain and the glow are the reader's
+   own (ReaderField, ReaderAmbient) and they stay — this is the build that
+   looked good, measured, not a second design laid over it. The reader's nav is
+   its rail rather than the reference's four corner labels, and its hero has
+   pinned plates rather than a media band, so nav.height, nav.padding*, the
+   media bleed and the intro's 105/40/180 block are reported by
+   scripts/measure-home.mjs as not carried by this home, never as passed.
+   --------------------------------------------------------------------------- */
+
+.page.rd {
+  /* One accent on this page. `--signal` is what the asterisk, the primary
+     button and the selection read, so it is the only place the reference's
+     colour is declared. Ink on the accent is the page's ink: white on #FE3C01
+     is 3.58:1, which only holds at large-text sizes, and the reader sets small
+     labels in this colour too. */
+  --signal: #fe3c01;
+  --signal-ink: var(--rd-ink);
+}
+
+/* ---------- the head ----------
+   The measurable head is `.rh` (components/ReaderHero.js), not the `h1` above
+   it — that one is `.sr-only`. 166 at 1440, and the clamp's cap is the same
+   166, so nothing scales the head at the width the reference was read at.
+   11.53vw is not a taste: at 1440 it is 166.03px, and below that a head 6.84em
+   wide per line has to be at most the column divided by 6.84.
+
+   The face is already the reference's: `.rh` reads `--font-grotesk`, which
+   app/layout.js loads from the same outfit-latin.woff2 that the reference's
+   body face is. (`--font-body` is Outfit too — tokens.css points both at the
+   same file — so naming it here would change nothing and could drift.) */
+.page.rd .rd-hero-copy .rh {
+  /* The reference's own 11ch measure would re-break three hand-set lines. */
+  max-width: none;
+  font-size: clamp(34px, 11.53vw, 166px);
+  line-height: 1;
+  font-weight: 600;
+}
+
+/* `shy.css` normalises tracking on every element inside the hero copy (0,3,1:
+   `.page.rd .rd-hero-copy :is(p, span, a, div, h1)`), which would take the
+   reference's −0.04em off the head and off the asterisk in it. These two
+   selectors carry four classes, so they outrank it without `!important`.
+
+   The leading is repeated on the line rather than left to inherit: the reader
+   sets `line-height: var(--rd-line)` on every element (v2-reader.css, `.page.rd
+   *`), so a line inheriting 1 from `.rh` would still be set at the body's 1.72
+   and the three lines would not be the 166/166 the reference measures. */
+.page.rd .rd-hero-copy .rh-lines .rh-line,
+.page.rd .rd-hero-copy .rh-lines .rh-line * {
+  letter-spacing: -0.04em;
+}
+
+.page.rd .rd-hero-copy .rh-lines .rh-line {
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 166px is a measure, not a decoration: a line of it is about 913px wide, and
+   the reader's hero copy column is 66ch (≈630px), so the head would be clipped
+   by `.rh`'s own `overflow: hidden` and the three hand-set lines would read as
+   three cut ones. Where 166 is in play the column takes the width the type
+   needs; the intro paragraph keeps its 42ch measure, so the copy beside it does
+   not become a wall of text. */
+@media (min-width: 1281px) {
+  .page.rd .rd-hero-copy {
+    max-width: none;
+  }
+}
+
+/* ---------- the intro paragraph ----------
+   36/54 is the reference's statement. It scales below the desktop gutter,
+   where 36/54 would set a paragraph at headline size on a phone. */
+.page.rd .rd-hero-copy .rh-sub {
+  font-size: clamp(20px, 2.5vw, 36px);
+  line-height: 1.5;
+  max-width: 42ch;
+}
+
+@media (min-width: 1281px) {
+  .page.rd .rd-hero-copy .rh-sub {
+    font-size: 36px;
+    line-height: 54px;
+  }
+}
+
+/* ---------- the plates ----------
+   Four photographs pinned around the head plus the small CEBU, PH plate, at
+   the reference's three card sizes with one repeated: 327.7 × 306.6,
+   199.5 × 275.4, 213.7 × 209. Unequal on purpose — the sizes are the
+   composition, and a row of equal thumbnails was the thing this replaces. */
+.page.rd .rd-hero-plate:nth-child(1) {
+  width: 327.7px;
+  height: 306.6px;
+}
+
+.page.rd .rd-hero-plate:nth-child(2) {
+  width: 199.5px;
+  height: 275.4px;
+}
+
+.page.rd .rd-hero-plate:nth-child(3) {
+  width: 213.7px;
+  height: 209px;
+}
+
+.page.rd .rd-hero-plate:nth-child(4) {
+  width: 199.5px;
+  height: 275.4px;
+}
+
+.page.rd .rd-hero-plate:nth-child(5) {
+  width: 213.7px;
+  height: 209px;
+}
+
+/* Below the width they were read at, the same boxes as a share of it, so the
+   plates keep their proportions and their relation to the head. */
+@media (max-width: 1280px) {
+  .page.rd .rd-hero-plate:nth-child(1) { width: 22.76vw; height: 21.29vw; }
+  .page.rd .rd-hero-plate:nth-child(2) { width: 13.85vw; height: 19.13vw; }
+  .page.rd .rd-hero-plate:nth-child(3) { width: 14.84vw; height: 14.51vw; }
+  .page.rd .rd-hero-plate:nth-child(4) { width: 13.85vw; height: 19.13vw; }
+  .page.rd .rd-hero-plate:nth-child(5) { width: 14.84vw; height: 14.51vw; }
+}
+
+.page.rd .rd-hero-plate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------- the accent pill ----------
+   260.4 × 54 with a 26px radius: the reference's button, carrying the hero's
+   one call to action. `border-box` is global, so the box is the figure. */
+.page.rd .rd-hero-actions .shy-btn {
+  width: 260.4px;
+  height: 54px;
+  min-height: 54px;
+  border-radius: 26px;
+  padding-block: 0;
+}
+
+/* The shared button hovers to mint, which would be a second hue on a page with
+   one accent. On this button the hover darkens the accent instead. */
+.page.rd .rd-hero-actions .shy-btn[data-tone="primary"]:hover {
+  background: color-mix(in oklab, var(--signal) 86%, var(--rd-ink));
+  border-color: transparent;
+}
+
+/* ---------- the block rhythm ----------
+   130 / 0 / 80 on the work block, which is the reference's own spacing. The
+   side padding is zero because the reference's featured block runs the full
+   width; the column inside it keeps its own measure. */
+.page.rd #work {
+  padding: 130px 0 80px;
+}
+
+@media (max-width: 48rem) {
+  .page.rd #work {
+    padding-block: 56px;
+  }
+}
+
+/* ---------- motion ----------
+   The head rises on load, the plates lift in a stagger, the labels track the
+   pointer and the route cross-fades: all four already exist in the reader's own
+   sheets (ReaderHeroMotion, ReaderMotion, ReaderKinetic, the route transition).
+   Nothing here lowers them, and there is no reduced-motion branch: motion is
+   the design, and it plays for every visitor. */

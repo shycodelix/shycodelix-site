@@ -10,7 +10,9 @@
  *      the room, the desk and the link card all have to draw from the module;
  *   3. a route still names a local button class (`app-btn`, `lb-btn`, `room-cta`,
  *      `rd-cta`) in its markup, i.e. a page-local copy of the shared button;
- *   4. a route defines inline `<svg>` icon art instead of importing ShyIcon.
+ *   4. a route defines inline `<svg>` icon art instead of importing ShyIcon;
+ *   5. the home paints two headlines — `.rh` and a word-row treatment both
+ *      rendered the same three lines, and the head read twice.
  *
  * What it cannot check: that the shared button looks right on each page, that
  * the four pages now agree visually, or that legacy stylesheets still on disk
@@ -53,7 +55,7 @@ for (const file of styleFiles) {
 
 /* ---------- 2. the four routes reach the module ---------- */
 const ROUTES = [
-  { route: "/", file: "app/creator.js" },
+  { route: "/", file: "app/reader.js" },
   { route: "/reader-mode/", file: "app/reader.js" },
   { route: "/os/", file: "components/CreatorRoom.js" },
   { route: "/os/desktop", file: "components/desktop/Apps.js" },
@@ -94,6 +96,21 @@ for (const { route, file } of ROUTES) {
   if (/<svg[\s>]/.test(read(file))) fail("icon-source", `${route} (${file}) defines its own <svg>; use ShyIcon`);
 }
 
+/* ---------- 5. one headline per page ---------- */
+/* `ReaderHero` and `WordRows` both render the same three lines. The home
+   rendered both for a while — the typed head and the word-row treatment under
+   it — so the head read twice, at two sizes, and the measurement read the one
+   a visitor does not see first (the `.sr-only` h1). A page gets one head, and
+   the check names the file and the two renderers rather than trusting a reader
+   of a screenshot to notice a second headline. */
+const HOME = "app/reader.js";
+if (existsSync(resolve(ROOT, HOME))) {
+  const home = read(HOME);
+  const heads = ["ReaderHero", "WordRows"].filter((name) => new RegExp(`<${name}\\b`).test(home));
+  if (heads.length > 1) fail("one-headline", `${HOME} paints ${heads.join(" and ")} — one page gets one head`);
+  if (!heads.length) fail("one-headline", `${HOME} paints no head at all`);
+}
+
 /* ---------- report ---------- */
 if (failures.length) {
   console.error(`check:components — ${failures.length} failure(s)`);
@@ -105,4 +122,5 @@ console.log("check:components — clean");
 console.log(`  shared furniture: ${SHARED_CLASSES.join(", ")} — declared only in ${SHARED_SHEET}`);
 console.log(`  routes on the module: ${ROUTES.map((r) => r.route).join(", ")}`);
 console.log(`  icons: one inline SVG source (${ICON_SOURCE})`);
+console.log(`  ${HOME}: one headline renderer`);
 console.log("  not checked: legacy sheets still on disk (unused once the classes are gone), and how any of it looks");

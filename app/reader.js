@@ -6,7 +6,6 @@ import FramesStrip from "../components/FramesStrip";
 import Reveal from "../components/Reveal";
 import PixelImg from "../components/PixelImg";
 import ReaderHero from "../components/ReaderHero";
-import WordRows from "../components/WordRows";
 import ShyProof from "../components/ShyProof";
 import ShyIcon from "../components/ShyIcon";
 import { Button } from "../components/ShyUI";
@@ -57,6 +56,9 @@ import "./LabMonitor.css";
 // The design pass reads last: it replaces the template direction on this page.
 import "./shy.css";
 import "./editorial.css";
+// The home's measured layer, last of all: it sets the numbers read off
+// yanxinzhang.com (refs/yxz-measured-1440.json) on this page and nothing else.
+import "./home.css";
 import { profile, lookingFor, capabilities, roles, achievements, experience, photos, avante, avanteMail, sensitivity, sensitivityNote, gear, valorant } from "./data";
 
 const jsonLd = {
@@ -173,7 +175,6 @@ export default function Profile() {
                        Avante Esports."
               byline="Usually replies within a day · Philippine time"
             />
-            <WordRows rows={["operations,", "production,", "content*"]} />
 
             <div className="rd-hero-ident">
               <div className="rd-hero-actions">
