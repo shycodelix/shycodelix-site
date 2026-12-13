@@ -56,7 +56,8 @@ const ROWS = [
   ["KANDA", "23:40 · LAST TRAIN", "14°C · AQI 32"],
   ["KANDA", "00:06 · PLATFORM 3", "13°C · AQI 29"],
 ];
-const TINTS = [0x7a2b1c, 0x233c4a, 0x4a3d20, 0x5a2f3a];
+// Ink, paper, the room's own light, one accent. Four hues would be a different room.
+const TINTS = [0x2b2b28, 0xc9c2b0, 0x6f6a5f, 0xfe3c01];
 const ROOM = { w: 4.2, d: 3.6, h: 2.7 };
 
 function buildShell() {
@@ -320,7 +321,11 @@ export default function Room07() {
       const w = el.clientWidth || 1, h = el.clientHeight || 1;
       renderer.setPixelRatio(window.devicePixelRatio || 1);
       renderer.setSize(w, h, true);
-      camera.aspect = w / h;
+      const aspect = w / h;
+      camera.aspect = aspect;
+      // A phone is narrow: widen the lens instead of cropping the shelf, the
+      // sign and the desk out of the frame. Landscape keeps the 56 degree lens.
+      camera.fov = aspect >= 1 ? 56 : Math.min(74, 56 + (1 - aspect) * 34);
       camera.updateProjectionMatrix();
     };
     const ro = new ResizeObserver(resize);
@@ -384,10 +389,10 @@ export default function Room07() {
       }
 
       if (frame % 15 === 0) {
-        sg.fillStyle = "#08130f"; sg.fillRect(0, 0, 256, 160);
-        sg.fillStyle = "#6fe8a0"; sg.font = "700 20px monospace"; sg.fillText("SHY-01  READY", 14, 26);
-        sg.fillStyle = "#2a6a4e"; sg.fillRect(14, 42, 228, 2);
-        sg.fillStyle = "#bdf7d6"; sg.font = "400 13px monospace";
+        sg.fillStyle = "#0b0d10"; sg.fillRect(0, 0, 256, 160);
+        sg.fillStyle = "#f4ead1"; sg.font = "700 20px monospace"; sg.fillText("SHY-01  READY", 14, 26);
+        sg.fillStyle = "rgba(244, 234, 209, .35)"; sg.fillRect(14, 42, 228, 2);
+        sg.fillStyle = "rgba(244, 234, 209, .78)"; sg.font = "400 13px monospace";
         sg.fillText("TRACK 04  " + String(Math.floor(t) % 60).padStart(2, "0"), 14, 66);
         sg.fillText("CART  " + (holding ? CARTRIDGES[s.cartId].title : "NONE"), 14, 86);
         sg.fillStyle = ACCENT; sg.fillRect(14, 104, 60 + (Math.round(t * 30) % 120), 4);
