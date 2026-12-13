@@ -41,11 +41,12 @@ html:has(.rv), body:has(.rv) { background: #0b0c0b; }
   letter-spacing: 0.12em; text-transform: uppercase;
   color: rgba(242, 234, 214, 0.62);
 }
-.rv-dot { width: 0.5rem; height: 0.5rem; border-radius: 1rem; background: #FE3C01; animation: rvPulse 2.4s var(--ease-in-out) infinite; }
-@keyframes rvPulse { 50% { opacity: 0.35; transform: scale(0.7); } }
+.rv-dot { width: 0.5rem; height: 0.5rem; border-radius: 1rem; background: #FE3C01; }
 
 .rv-links { display: flex; flex-wrap: wrap; gap: 1.1rem; margin: 1.6rem 0 0; font: 500 0.85rem/1 var(--font-micro, monospace); }
-.rv-links a { color: rgba(242, 234, 214, 0.8); text-decoration: none; border-bottom: 1px solid rgba(242, 234, 214, 0.25); padding-bottom: 0.15rem; transition: color var(--dur-fast, 160ms) var(--ease-out), border-color var(--dur-fast, 160ms) var(--ease-out); }
+.rv-links a { color: rgba(242, 234, 214, 0.8); text-decoration: none; border-bottom: 1px solid rgba(242, 234, 214, 0.25); }
+.rv-links a { padding-bottom: 0.15rem; }
+.rv-links a:hover, .rv-links a:focus-visible { border-bottom-color: #FE3C01; }
 .rv-links a:hover, .rv-links a:focus-visible { color: #FE3C01; border-color: #FE3C01; }
 .rv-mail { color: #FE3C01 !important; border-color: #FE3C01 !important; }
 
@@ -90,4 +91,3 @@ html:has(.rv), body:has(.rv) { background: #0b0c0b; }
   .rv-rows li { grid-template-columns: 1fr; }
   .rv-rows em { grid-row: auto; }
 }
-@media (prefers-reduced-motion: no-preference) { .rv-title span { will-change: transform, opacity; } }
