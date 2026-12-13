@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-13T00:31:42.033Z",
+  "measuredAt": "2026-12-13T00:38:07.446Z",
   "base": "http://127.0.0.1:3001",
   "reference": "https://yanxinzhang.com/",
   "viewport": {
@@ -10,7 +10,7 @@
   "values": {
     "body.fontFamily": "Outfit",
     "alt.fontFamily": "EB Garamond",
-    "body.fontSize": 16,
+    "body.fontSize": 13,
     "nav.height": 64,
     "nav.paddingY": 15,
     "nav.paddingX": 50,
@@ -41,7 +41,7 @@
     "pill.height": 54,
     "pill.radius": 26,
     "accent": "#fe3c01",
-    "accentInk": "#0b0b0b",
+    "accentInk": "#ffffff",
     "ink": "#0b0b0b",
     "paper": "#ffffff"
   },
