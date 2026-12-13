@@ -170,7 +170,9 @@ try {
       const bookState = await p.evaluate(() => window.__room07State());
       assert.equal(bookState.mode, "book", `${width}: the book opens from its button`);
       assert.equal(bookState.spread, 1, `${width}: the arrow key turns the page`);
-      await p.keyboard.press("Escape");
+      // close the book from its own button, which is the control a reader sees
+      await p.getByRole("button", { name: "Close the book" }).click();
+      await p.locator('[data-room="room07"][data-mode="room"]').waitFor({ timeout: 10000 });
       await p.locator('[data-control="cartridges"]').click();
       await p.keyboard.press("ArrowRight");
       await p.keyboard.press("ArrowRight");

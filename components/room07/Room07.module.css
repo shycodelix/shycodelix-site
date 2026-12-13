@@ -24,7 +24,8 @@
 
 /* The five actions, for a thumb and for a keyboard. 44 px is the floor, not a
    suggestion: every button is at least that tall and that wide on the phone. */
-.controls { position: absolute; right: 10px; top: 46px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: min(26rem, 72%); }
+/* Above every panel: the controls must stay clickable with a book open. */
+.controls { position: absolute; right: 10px; top: 46px; z-index: 6; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: min(26rem, 72%); }
 .control { min-height: 44px; min-width: 44px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px;
   font: 500 11px/1 var(--font-micro, monospace); letter-spacing: .08em; text-transform: uppercase;
   color: #f2ead6; background: rgba(15, 17, 16, .82); border: 1px solid rgba(242, 234, 214, .28); cursor: pointer; }
