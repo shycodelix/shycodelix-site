@@ -241,10 +241,6 @@ for (const [path, name] of ROUTES) {
 // same dedicated pass the tool windows get: axe, reflow, and the two facts
 // axe cannot see — that the sticks and Use are thumb-sized, and that the
 // canvas carries a name a screen reader can say.
-// Thumb-sized is 44px on a side: the target a finger lands on, measured on
-// the same boxes the audit's evaluate returns.
-const thumb = (box) => !box || (box.w >= 44 && box.h >= 44);
-
 {
   // Room 07 is its own surface with its own controls, so it gets a dedicated
   // pass: axe, reflow at 320, and the two facts axe cannot see — that the
