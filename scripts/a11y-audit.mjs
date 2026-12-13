@@ -56,7 +56,7 @@ const ROUTES = [
   ["/work/avante/", "Avante case study"],
   ["/links/", "the Links page"],
   ["/os/", "the world route, which redirects to the desk"],
-  ["/os/desktop/", "the desktop, with AVANTE_OPEN_WORLD.EXE closed"],
+  ["/os/desktop/", "the desktop, with ROOM_07.EXE closed"],
   // The agent terminal is the desk's window with the most chrome of its own: the
   // permission pill, the lane pill that opens the picker, the profile pill and
   // the picker's rows are labels inside the same surface the desk has always
@@ -246,60 +246,37 @@ for (const [path, name] of ROUTES) {
 const thumb = (box) => !box || (box.w >= 44 && box.h >= 44);
 
 {
-  const where = "the walked room at 320×800";
-  console.log(`\n${where} (AVANTE_OPEN_WORLD.EXE on the desk)`);
+  // Room 07 is its own surface with its own controls, so it gets a dedicated
+  // pass: axe, reflow at 320, and the two facts axe cannot see — that the
+  // canvas carries a name a screen reader can say, and that the five skills it
+  // was built from are readable in the HUD.
+  const where = "Room 07 at 320×800";
+  console.log(`\n${where} (ROOM_07.EXE on the desk)`);
   await page.setViewportSize({ width: 320, height: 800 });
   const { openWorld } = await import("./lib/open-world.mjs");
   await openWorld(page, { origin: BASE, timeout: 45000 });
-  await page.waitForTimeout(2100);
-  if (await page.locator(".rw").count()) {
-    await audit(where);
-    await checkReflow(where);
-    const room = await page.evaluate(() => {
-      const named = (el) => el && (el.getAttribute("aria-label") || "").trim();
-      // The walked room renders either its own touch cluster (`.rw-stick-*`)
-      // or the phone HUD's sticks (`[data-stick]`), depending on the surface —
-      // the check reads both, so a control that exists named is never called
-      // unnamed and a control that exists unnamed is never missed.
-      const stick =
-        document.querySelector(".rw-stick-move") ||
-        document.querySelector('[data-stick="move"]');
-      const use =
-        document.querySelector(".rw-use") ||
-        document.querySelector('[data-enabled][aria-label^="Use"], [data-enabled][aria-label^="Nothing"]');
-      const map =
-        document.querySelector(".rw-map") ||
-        document.querySelector('[role="img"][aria-label^="Minimap"]');
-      const box = (el) => el ? { w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height } : null;
-      return {
-        canvasName: named(document.querySelector(".rw-view")),
-        mapName: named(map),
-        stick: box(stick), use: box(use),
-        sticksNamed: Boolean(named(stick)),
-      };
-    });
-    if (!room.canvasName) {
-      failures.push({ where, id: "room-canvas-unnamed", impact: "serious", help: "The walked room's canvas has no accessible name.", helpUrl: "", nodes: [".rw-view"], count: 1 });
-    }
-    if (!room.mapName) {
-      failures.push({ where, id: "room-map-unnamed", impact: "serious", help: "The walked room's mini-map has no accessible name.", helpUrl: "", nodes: [".rw-map"], count: 1 });
-    }
-    if (!room.sticksNamed) {
-      failures.push({ where, id: "room-stick-unnamed", impact: "serious", help: "The movement stick has no accessible name.", helpUrl: "", nodes: [".rw-stick-move"], count: 1 });
-    }
-    if (!thumb(room.stick) || !thumb(room.use)) {
-      failures.push({ where, id: "room-touch-target", impact: "serious", help: `A touch control is smaller than 44px (stick ${JSON.stringify(room.stick)}, use ${JSON.stringify(room.use)}).`, helpUrl: "", nodes: [".rw-touch"], count: 1 });
-    }
-  } else {
-    failures.push({
-      where,
-      id: "surface-not-audited",
-      impact: "serious",
-      help: "The world did not mount inside AVANTE_OPEN_WORLD.EXE for the accessibility audit.",
-      helpUrl: "",
-      nodes: [],
-      count: 0,
-    });
+  await page.waitForSelector('[data-room="room07"][data-ready="true"]', { timeout: 45000 });
+  await page.waitForTimeout(1200);
+  await audit(where);
+  await checkReflow(where);
+  const room = await page.evaluate(() => {
+    const root = document.querySelector('[data-room="room07"]');
+    const named = (el) => el && (el.getAttribute("aria-label") || "").trim();
+    const skills = [...(root?.querySelectorAll("ul li") || [])].map((li) => li.textContent.trim());
+    return {
+      canvasName: named(root?.querySelector('[role="img"]')),
+      skills,
+      title: root?.querySelector("h2")?.textContent?.trim() || "",
+    };
+  });
+  if (!room.canvasName) {
+    failures.push({ where, id: "room-canvas-unnamed", impact: "serious", help: "The room's canvas has no accessible name.", helpUrl: "", nodes: ['[data-room="room07"] [role="img"]'], count: 1 });
+  }
+  if (room.skills.length !== 5) {
+    failures.push({ where, id: "room-skills-missing", impact: "serious", help: `The room lists ${room.skills.length} skills, not the five it was built from.`, helpUrl: "", nodes: ['[data-room="room07"] ul'], count: 1 });
+  }
+  if (!room.title) {
+    failures.push({ where, id: "room-title-missing", impact: "serious", help: "The room has no readable title.", helpUrl: "", nodes: ['[data-room="room07"] h2'], count: 1 });
   }
 }
 
