@@ -50,6 +50,13 @@ export async function runHomeReaderGate(url = URL_ARG) {
       await page.waitForTimeout(110);
     }
     await page.evaluate(() => scrollTo(0, 0));
+    // Every picture eager and decoded before it is judged, so a plate is only
+    // blamed for drawing nothing when it really has nothing to draw.
+    await page.evaluate(async () => {
+      const images = [...document.images];
+      for (const img of images) img.loading = "eager";
+      await Promise.all(images.map((img) => img.decode().catch(() => {})));
+    });
     await page.waitForTimeout(1800);
 
     const data = await page.evaluate((SECTION_SELECTORS) => {
