@@ -226,7 +226,7 @@ try {
   // open the tool wheel). Playwright's press goes to the focused element, so the
   // flow hands the keyboard back to the page first — the same thing a visitor
   // does by clicking the world before pressing M.
-  await page.locator('.rw-btn', { hasText: "Phone" }).click();
+  await page.locator('.rw-btn[data-tip="phone"]').click({ force: true });
   await page.locator(".ow-phone").waitFor({ timeout: 15000 });
   const lit = await page.evaluate(() => {
     const canvas = document.querySelector(".ow-phone-map");
