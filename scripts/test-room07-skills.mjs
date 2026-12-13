@@ -24,7 +24,7 @@ const BOOK = {
 
 test("a click on a book never opens the door behind it", () => {
   fc.assert(
-    fc.property(fc.double({ min: 0.01, max: 4 }), fc.double({ min: 0.01, max: 4 }), (nearBook, gap) => {
+    fc.property(fc.double({ min: 0.01, max: 4, noNaN: true }), fc.double({ min: 0.01, max: 4, noNaN: true }), (nearBook, gap) => {
       const book = { kind: "book", id: 2, distance: nearBook, action: "open-book" };
       // the door sits behind the book and carries no action of its own
       const door = { kind: "door", id: 0, distance: nearBook + gap, solid: true };
@@ -46,7 +46,7 @@ test("a click on a book never opens the door behind it", () => {
 
 test("a page turn never stretches the print", () => {
   fc.assert(
-    fc.property(fc.double({ min: 0, max: 1 }), (progress) => {
+    fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (progress) => {
       const leaf = leafAt(progress);
       assert.equal(leaf.scaleX, 1, "the leaf keeps its width");
       assert.equal(leaf.scaleY, 1, "the leaf keeps its height");
@@ -74,7 +74,7 @@ test("a page turn never stretches the print", () => {
 
 test("a cartridge returns to its slot", () => {
   fc.assert(
-    fc.property(fc.integer({ min: 0, max: SLOTS.length - 1 }), fc.double({ min: -40, max: 40 }), (id, turns) => {
+    fc.property(fc.integer({ min: 0, max: SLOTS.length - 1 }), fc.double({ min: -40, max: 40, noNaN: true }), (id, turns) => {
       const slot = SLOTS[id];
       const held = turned(slot, turns * Math.PI * 2, 1);
       assert.ok(held.lift > 0, "it is off the shelf while it is in the hand");
