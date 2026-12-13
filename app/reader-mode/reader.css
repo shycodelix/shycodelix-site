@@ -68,8 +68,9 @@ html:has(.rv), body:has(.rv) { background: #0b0c0b; }
 
 .rv-work { list-style: none; margin: 0; padding: 0; }
 .rv-work li { border-bottom: 1px solid rgba(242, 234, 214, 0.12); }
-.rv-work a { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 1rem 0; color: #f2ead6; text-decoration: none; font: 500 clamp(1rem, 2vw, 1.35rem)/1.2 var(--font-grotesk, system-ui), sans-serif; transition: transform var(--dur-base, 240ms) var(--ease-out), color var(--dur-base, 240ms) var(--ease-out); }
+.rv-work a { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; color: #f2ead6; text-decoration: none; font: 500 clamp(1rem, 2vw, 1.35rem)/1.2 var(--font-grotesk, system-ui), sans-serif; transition: transform var(--dur-base, 240ms) var(--ease-out), color var(--dur-base, 240ms) var(--ease-out); }
 .rv-work a:hover, .rv-work a:focus-visible { transform: translateX(0.4rem); color: #FE3C01; }
+.rv-work a { padding: 1rem 0; }
 .rv-work em { font: 400 0.75rem/1 var(--font-micro, monospace); color: rgba(242, 234, 214, 0.5); font-style: normal; }
 
 .rv-list { margin: 0; }
