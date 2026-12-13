@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import fc from "fast-check";
+import test from "node:test";
 import { offsetFor } from "../lib/ambientMath.js";
 
 const root = new URL("../", import.meta.url).pathname;
@@ -85,20 +86,3 @@ test("the corner mark turns on the reading routes and never over the desk (ambie
   assert.match(css, /ambSpin [\d.]+s linear infinite/);
 });
 
-function test(name, fn) {
-  const t = globalThis.__tests || (globalThis.__tests = []);
-  t.push([name, fn]);
-}
-
-const list = globalThis.__tests;
-const fails = [];
-for (const [name, fn] of list) {
-  try {
-    await fn();
-    console.log(`ok   ${name}`);
-  } catch (error) {
-    fails.push(name);
-    console.log(`FAIL ${name}\n     ${error.message.split("\n")[0]}`);
-  }
-}
-export default fails.length;

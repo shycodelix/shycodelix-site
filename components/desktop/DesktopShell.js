@@ -13,7 +13,7 @@ import { SHORTCUTS, createState, moveFocusedWindow, topWindow, windowsReducer } 
 import { searchApps } from "../../lib/desktop/search.js";
 import { seedTree, search } from "../../lib/desktop/vfs.js";
 import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js";
-import { CHROME, clampWindow, spotFor, workArea } from "../../lib/desktop/layout.js";
+import { CHROME, clampWindow, minFor, nextTrapIndex, resizeRect, snapToPeers, spotFor, workArea } from "../../lib/desktop/layout.js";
 import { DESK_STORE_KEY, normalizeSettings, recalledWindow, rememberWindow, snapRect } from "../../packages/desktop/index.js";
 import { resolveScale } from "../../packages/motion/index.js";
 import AppBody from "./AppBody";
@@ -54,7 +54,7 @@ function useInsets() {
 }
 
 /* ---------- one window ---------- */
-function WindowFrame({ win, area, focused, dispatch, onGeometry, children }) {
+function WindowFrame({ win, area, peers, focused, dispatch, onGeometry, onGuide, children }) {
   const drag = useRef(null);
 
   const startDrag = (event) => {
@@ -65,6 +65,8 @@ function WindowFrame({ win, area, focused, dispatch, onGeometry, children }) {
     // browser jobs that click the lights caught exactly that.
     if (event.target.closest("button")) return;
     dispatch({ type: "focus", id: win.id });
+    event.preventDefault();
+    window.getSelection?.()?.removeAllRanges?.();
     drag.current = { mode: "move", startX: event.clientX, startY: event.clientY, rect: { x: win.x, y: win.y, w: win.w, h: win.h } };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
@@ -84,30 +86,30 @@ function WindowFrame({ win, area, focused, dispatch, onGeometry, children }) {
     const dy = event.clientY - state.startY;
     if (state.mode === "move") {
       const raw = { ...state.rect, x: state.rect.x + dx, y: state.rect.y + dy };
-      const snapped = snapRect(raw, area);
-      const next = clampWindow({ ...raw, x: snapped.x, y: snapped.y, w: snapped.w, h: snapped.h }, area);
+      // Out past the edge: half the desk. Inside it: a neighbour's edge, or the
+      // desk's own, with a guide drawn for exactly as long as the snap holds.
+      const spilled = snapRect(raw, area);
+      if (spilled.w !== raw.w) {
+        onGuide?.({ x: raw.x < state.rect.x ? area.x + area.w / 2 : null, y: null });
+        const next = clampWindow(spilled, area);
+        dispatch({ type: "move", id: win.id, x: next.x, y: next.y });
+        return;
+      }
+      const snapped = snapToPeers(raw, peers, area);
+      onGuide?.(snapped.guide);
+      const next = clampWindow({ ...snapped, w: raw.w, h: raw.h }, area);
       dispatch({ type: "move", id: win.id, x: next.x, y: next.y });
       return;
     }
     const { edge, rect } = state;
-    let { x, y, w, h } = rect;
-    if (edge.includes("e")) w = rect.w + dx;
-    if (edge.includes("s")) h = rect.h + dy;
-    if (edge.includes("w")) {
-      w = rect.w - dx;
-      x = rect.x + dx;
-    }
-    if (edge.includes("n")) {
-      h = rect.h - dy;
-      y = rect.y + dy;
-    }
-    const next = clampWindow({ x, y, w, h }, area);
+    const next = clampWindow(resizeRect(rect, edge, dx, dy, minFor(win.appId)), area);
     dispatch({ type: "resize", id: win.id, w: next.w, h: next.h, x: next.x, y: next.y });
   };
 
   const endDrag = () => {
     const state = drag.current;
     drag.current = null;
+    onGuide?.(null);
     if (state) onGeometry?.(win.appId, { x: win.x, y: win.y, w: win.w, h: win.h });
   };
 
@@ -163,6 +165,7 @@ export default function DesktopShell() {
   const [fps, setFps] = useState(0);
   const [bouncing, setBouncing] = useState(null);
   const [notice, setNotice] = useState("");
+  const [guide, setGuide] = useState(null);
   const [tree, setTree] = useState(null);
   const [storeMode, setStoreMode] = useState("idb");
   const [quotaInfo, setQuotaInfo] = useState(null);
@@ -342,12 +345,34 @@ export default function DesktopShell() {
         if (openMenu) return setOpenMenu(null);
         if (controlCentre) return setControlCentre(false);
         if (noticeCentre) return setNoticeCentre(false);
+        // A field keeps Escape for itself: it cancels an edit, and closing the
+        // whole window on the same key threw away work the visitor could not get
+        // back. The window closes from a control or from the focused chrome.
+        const editing = ["INPUT", "TEXTAREA", "SELECT"].includes(event.target?.tagName) || event.target?.isContentEditable;
+        if (editing) return undefined;
         const top = topWindow(state);
         if (top) dispatch({ type: "close", id: top.id });
         return;
       }
       const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(event.target?.tagName);
       if (typing) return;
+      /* Tab stays in the open window: the desk behind it is not a place a
+         keyboard can wander into by accident. */
+      if (event.key === "Tab" && topWindow(state)) {
+        const frame = document.querySelector('.desk-win[data-focused="true"]');
+        if (frame) {
+          const items = [...frame.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(
+            (el) => el.offsetParent !== null,
+          );
+          const index = items.indexOf(document.activeElement);
+          const next = nextTrapIndex(index, items.length, event.shiftKey);
+          if (next >= 0) {
+            event.preventDefault();
+            items[next].focus();
+          }
+          return;
+        }
+      }
       const top = topWindow(state);
       if (SHORTCUTS.close(event) && top) {
         event.preventDefault();
@@ -477,6 +502,7 @@ export default function DesktopShell() {
       data-skip-target
       tabIndex={-1}
       className="desk"
+      data-guide={guide ? "on" : "off"}
       data-theme={settings.theme}
       data-accent={settings.accent}
       data-motion={resolveScale(settings.motionScale)}
@@ -624,10 +650,28 @@ export default function DesktopShell() {
         {state.windows
           .filter((win) => !win.min)
           .map((win) => (
-            <WindowFrame key={win.id} win={win} area={area} focused={focused?.id === win.id} dispatch={dispatch} onGeometry={(appId, rect) => setSettings((prev) => rememberWindow(prev, appId, rect))}>
+            <WindowFrame
+              key={win.id}
+              win={win}
+              area={area}
+              peers={state.windows}
+              focused={focused?.id === win.id}
+              dispatch={dispatch}
+              onGuide={setGuide}
+              onGeometry={(appId, rect) => setSettings((prev) => rememberWindow(prev, appId, rect))}
+            >
               <AppBody appId={win.appId} ctx={ctx} win={win} />
             </WindowFrame>
           ))}
+        {/* The snap guide: one line, only while a drag is stuck to an edge. */}
+        {guide ? (
+          <span
+            className="desk-guide"
+            data-axis={guide.x != null ? "x" : "y"}
+            style={guide.x != null ? { left: guide.x } : { top: guide.y }}
+            aria-hidden="true"
+          />
+        ) : null}
       </div>
 
       {/* dock */}

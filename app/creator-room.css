@@ -958,7 +958,9 @@
   position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
   transform: translate(-50%, -50%); border: 2px solid rgba(255, 253, 247, 0.85);
   border-radius: 50%; pointer-events: none;
-  transition: width 0.12s steps(2, end), height 0.12s steps(2, end), border-color 0.12s steps(2, end);
+  /* steps(2, end) already painted the reticle in two jumps; the transition on
+     width and height asked for a layout pass per jump. Colour only now. */
+  transition: border-color 0.12s steps(2, end);
 }
 /* The reticle answers the aim: over a prop it opens into a diamond mark, the
    way a console HUD tells you the thing in front of you is the thing. */
@@ -1127,7 +1129,10 @@
 .rw-hype-bar i {
   display: block; height: 100%; border-radius: 999px;
   background: linear-gradient(90deg, #7cf0c0, #ffd76a 60%, #ff7a1a);
-  transition: width 0.3s ease;
+  transform-origin: 0 50%;
+  /* scaleX, not width: a bar that is read at a glance does not need a layout
+     pass to grow. */
+  transition: transform 0.3s ease;
 }
 .rw-side { position: absolute; right: 0.85rem; bottom: 6.2rem; display: grid; gap: 0.35rem; justify-items: end; max-width: 17rem; }
 /* The clean HUD is the default: the four cards that narrate the world — heat,
@@ -1445,7 +1450,8 @@
 .rw-mission-bar i {
   display: block; height: 100%; border-radius: 999px;
   background: linear-gradient(90deg, #38e1ff, #7cf0c0);
-  transition: width 0.3s ease;
+  transform-origin: 0 50%;
+  transition: transform 0.3s ease;
 }
 /* The reel frame: the same picture, cropped to the shape a vertical clip wants.
    It is a framing aid, not a second renderer. */

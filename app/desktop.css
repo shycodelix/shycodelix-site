@@ -370,7 +370,10 @@
   background: var(--glass-window);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   border: 1px solid var(--glass-edge);
-  border-radius: 12px;
+  /* One radius and one shadow set for every window. The unfocused state used to
+     spell its own shadow out; it now only loses the specular, so a window that
+     loses focus does not change its shape. */
+  border-radius: var(--radius-lg);
   box-shadow: var(--glass-shadow), var(--glass-specular), var(--glass-inner);
   color: var(--ink);
   overflow: hidden;
@@ -379,8 +382,25 @@
 
 .desk-win[data-focused="false"] {
   opacity: 0.94;
-  box-shadow: 0 20px 50px -30px color-mix(in oklab, var(--n-950) 90%, transparent), var(--glass-specular);
+  filter: saturate(0.92);
 }
+.desk-win:focus-visible,
+.desk-win:focus-within {
+  outline: none;
+}
+.desk-win-bar { cursor: grab; }
+.desk-win-bar:active { cursor: grabbing; }
+/* The snap guide: one hairline in the signal colour, only while a drag is
+   stuck to an edge (the element is mounted by the shell, not by CSS). */
+.desk-guide {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  background: var(--signal);
+  opacity: 0.9;
+}
+.desk-guide[data-axis="x"] { top: 0; bottom: 0; width: 1px; }
+.desk-guide[data-axis="y"] { left: 0; right: 0; height: 1px; }
 
 @keyframes winIn {
   from { opacity: 0; transform: scale(0.96) translateY(6px); filter: blur(4px); }
@@ -1896,3 +1916,10 @@
    /os/desktop at 1440: 57 fps with this, 11 fps with an animation on a corner
    label over the same shell, and 7 fps with the wallpaper drifting. */
 .desk-dock-item:first-child { will-change: transform; animation: ambFloat 9s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }
+
+/* Every control on a window answers the keyboard: one ring, one offset. */
+.desk-win :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}

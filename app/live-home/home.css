@@ -1301,14 +1301,15 @@ gap:2px;
 height:1.6rem}
 #live-home .eq i{
 flex:1 1;
-height:30%;
+height:100%;
+transform-origin:50% 100%;
 background:var(--tang);
 animation:eq .9s ease-in-out infinite alternate}
 @keyframes eq{
 0%{
-height:20%}
+transform:scaleY(.2)}
 to{
-height:100%}
+transform:scaleY(1)}
 }
 #live-home .drive{
 display:grid;
@@ -3167,7 +3168,7 @@ color:#e8f4ff}
 #live-home .boot .bar{
 overflow:hidden}
 #live-home .boot .bar i{
-transition:width 50ms linear}
+/* set once; the transition bought a layout pass for no move */}
 #live-home .boot .boot-skip{
 min-width:44px;
 min-height:44px;
@@ -8314,7 +8315,7 @@ width:var(--rd-tab-w);
 height:2px;
 transform:translateX(var(--rd-tab-x));
 background:var(--rd-tab-ink);
-transition:transform var(--rd-motion-settle) var(--rd-motion-ease),width var(--rd-motion-settle) var(--rd-motion-ease),background-color var(--rd-motion-settle) var(--rd-motion-ease)}
+transition:transform var(--rd-motion-settle) var(--rd-motion-ease),background-color var(--rd-motion-settle) var(--rd-motion-ease)}
 #live-home .page.rd .rd-rail-hint{
 margin:0 0 0 auto;
 color:var(--rd-ink-soft);
