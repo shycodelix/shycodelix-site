@@ -6,7 +6,7 @@
   padding: 8px 12px; font: 500 10px/1 var(--font-micro, monospace); letter-spacing: .1em; text-transform: uppercase;
   color: rgba(242, 234, 214, .72); border-bottom: 1px solid rgba(242, 234, 214, .12); pointer-events: none; }
 .hud { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 10px 12px; pointer-events: none; }
-.name { margin: 0; font: 600 15px/1.1 var(--font-grotesk, system-ui), sans-serif; letter-spacing: -.01em; }
+.name { margin: 0; font: 600 15px/1.1; font-weight: 600 var(--font-grotesk, system-ui), sans-serif; letter-spacing: -.01em; }
 .hint { margin: .25rem 0 0; font: 400 11px/1.35 var(--font-micro, monospace); color: rgba(242, 234, 214, .68); }
 .card { position: absolute; top: 50%; left: 50%; width: min(22rem, calc(100% - 2.5rem)); transform: translate(-50%, -46%);
   padding: 1.1rem 1.2rem; background: rgba(15, 17, 16, .94); border: 1px solid rgba(242, 234, 214, .2);

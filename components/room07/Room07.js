@@ -361,7 +361,7 @@ export default function Room07() {
         <span>{fps} fps · {calls} draws · {tris} tris</span>
       </header>
       <footer className={styles.hud}>
-        <p className={styles.name}>{held || hover || "shy* on air"}</p>
+        <h2 className={styles.name}>{held || hover || "ROOM 07 · streamer room"}</h2>
         <p className={styles.hint}>
           {book ? "a book opens in your hand · Esc to close"
             : cart ? `${cart.note} · Esc to put it back`
