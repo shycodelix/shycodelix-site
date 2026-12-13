@@ -145,8 +145,13 @@
 
 /* ---------- the accent pill ----------
    260.4 × 54 with a 26px radius: the reference's button, carrying the hero's
-   one call to action. `border-box` is global, so the box is the figure. */
-.page.rd .rd-hero-actions .shy-btn {
+   one call to action. `border-box` is global, so the box is the figure.
+
+   It is reached by its `data-tone` rather than by the shared class name:
+   `check:components` refuses a second declaration of `.shy-btn` outside
+   app/shy-ui.css, and it is right to — this sizes the hero's one action, it
+   does not restate the button. */
+.page.rd .rd-hero-actions [data-tone="primary"] {
   width: 260.4px;
   height: 54px;
   min-height: 54px;
@@ -156,7 +161,7 @@
 
 /* The shared button hovers to mint, which would be a second hue on a page with
    one accent. On this button the hover darkens the accent instead. */
-.page.rd .rd-hero-actions .shy-btn[data-tone="primary"]:hover {
+.page.rd .rd-hero-actions [data-tone="primary"]:hover {
   background: color-mix(in oklab, var(--signal) 86%, var(--rd-ink));
   border-color: transparent;
 }

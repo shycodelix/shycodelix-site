@@ -9,7 +9,7 @@
           node scripts/fetch-reels.mjs
 
         Pulls the account's recent Reels, writes data/reels.generated.json,
-        which app/creator.js merges under the pinned slots at build time.
+        which the reels surface reads beside the pinned slots.
 
      2. Hand pinning, no token needed:
 
