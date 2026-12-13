@@ -485,25 +485,26 @@ export default function Room07() {
       data-angle={angle}
       data-cart={cartId ?? ""}
       onKeyDownCapture={(ev) => {
-        // The desk closes the top window on Escape. Inside a book or a
-        // cartridge, Escape belongs to the room: putting the thing down must
-        // not close the room's window behind it.
-        const k = ev.key.toLowerCase();
-        const ours = k === "escape" || CONTROLS.some((c) => c.key === k) || (ui.mode !== "room" && (k === "arrowright" || k === "arrowleft"));
-        if (ours) ev.stopPropagation();
-      }}
-      onKeyDown={(ev) => {
+        // One handler, in the capture phase: React runs both its capture and
+        // its bubble listeners on the same root, so stopping the event in a
+        // capture handler would also stop a bubble handler. The action happens
+        // here, and the desk never sees the keys the room uses — it closes the
+        // top window on Escape, which must not close the room under a book.
         const key = ev.key.toLowerCase();
-        if (key === "escape") { ev.preventDefault(); close(); return; }
+        const isArrow = key === "arrowright" || key === "arrowleft";
         const control = CONTROLS.find((c) => c.key === key);
-        if (control) { ev.preventDefault(); run(control.id); return; }
-        if (mode === "book" && book) {
-          if (ev.key === "ArrowRight") { ev.preventDefault(); setUi((s) => ({ ...s, spread: Math.min(book.spreads.length - 1, s.spread + 1) })); }
-          if (ev.key === "ArrowLeft") { ev.preventDefault(); setUi((s) => ({ ...s, spread: Math.max(0, s.spread - 1) })); }
+        const ours = key === "escape" || Boolean(control) || (isArrow && uiRef.current.mode !== "room");
+        if (!ours) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (key === "escape") { close(); return; }
+        if (control) { run(control.id); return; }
+        const s = uiRef.current;
+        if (s.mode === "book" && s.book) {
+          setUi((st) => ({ ...st, spread: Math.min(s.book.spreads.length - 1, Math.max(0, st.spread + (key === "arrowright" ? 1 : -1))) }));
         }
-        if (mode === "cart" && cart) {
-          if (ev.key === "ArrowRight") { ev.preventDefault(); setUi((s) => ({ ...s, angle: s.angle + Math.PI / 2 })); }
-          if (ev.key === "ArrowLeft") { ev.preventDefault(); setUi((s) => ({ ...s, angle: s.angle - Math.PI / 2 })); }
+        if (s.mode === "cart" && s.cart) {
+          setUi((st) => ({ ...st, angle: st.angle + (key === "arrowright" ? Math.PI / 2 : -Math.PI / 2) }));
         }
       }}
       tabIndex={-1}
