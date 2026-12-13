@@ -12,6 +12,8 @@ import { HOME, basename, dirname, list, readFile, resolvePath, trash, usage, wri
 // R-013 #17: what a drop does and what Quick Look shows, as rules the gate
 // can run (scripts/test-desk-filework.mjs). The handlers below only call them.
 import { DRAG_TYPE, dropTargetPath, quickLook } from "../../lib/desktop/filework.js";
+// R-013 #18: the whole store out as one JSON file, and back, plus the reset.
+import { exportStore, importStore, replaceRoot } from "../../lib/desktop/store-io.js";
 import { complete, run as shellRun } from "../../lib/desktop/shell.js";
 import { askShell } from "../../lib/ask";
 
@@ -60,7 +62,9 @@ export function Finder({ ctx }) {
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState(null);
   const [look, setLook] = useState(null);
+  const [resetArmed, setResetArmed] = useState(false);
   const upload = useRef(null);
+  const importFile = useRef(null);
 
   const rows = useMemo(() => {
     try {
@@ -179,6 +183,48 @@ export function Finder({ ctx }) {
     }
   };
 
+  /* R-013 #18: out as one file, in from one file, and a reset that asks twice.
+     The validation and the round trip live in lib/desktop/store-io.js, where
+     scripts/test-desk-store-io.mjs can run them without a browser. */
+  const exportFile = () => {
+    const text = exportStore(tree, { exported: new Date().toISOString() });
+    const href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.download = "shycodelix-desk-store.json";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(href), 4000);
+    setNote(`Exported the whole store (${text.length} bytes)`);
+  };
+
+  const onImport = async (event) => {
+    const chosen = event.target.files?.[0];
+    if (!chosen) return;
+    const back = importStore(await chosen.text());
+    event.target.value = "";
+    if (!back.ok) {
+      setNote(`Import refused: ${back.reason}`);
+      return;
+    }
+    apply((t) => replaceRoot(t, back.tree));
+    setPick(null);
+    setLook(null);
+    setNote("Store imported. Every window reads it now.");
+  };
+
+  const reset = () => {
+    if (!resetArmed) {
+      setResetArmed(true);
+      setNote("Press Reset once more to wipe every file in the sandbox.");
+      return;
+    }
+    setResetArmed(false);
+    ctx.resetFiles();
+    setPick(null);
+    setLook(null);
+    setNote("Sandbox reset to its first state.");
+  };
+
   const sidebar = [
     ["Home", HOME],
     ["Documents", `${HOME}/Documents`],
@@ -211,6 +257,15 @@ export function Finder({ ctx }) {
           <button type="button" className="shy-btn" data-size="sm" onClick={() => setDraft({ mode: "rename", name: pick ? basename(pick) : "" })} disabled={!pick}>
             Rename
           </button>
+          <button type="button" className="shy-btn" data-size="sm" onClick={exportFile}>
+            Export store
+          </button>
+          <button type="button" className="shy-btn" data-size="sm" onClick={() => importFile.current?.click()}>
+            Import store
+          </button>
+          <button type="button" className="shy-btn" data-size="sm" data-armed={resetArmed ? "true" : "false"} onClick={reset}>
+            {resetArmed ? "Reset: press again" : "Reset sandbox"}
+          </button>
           <button
             type="button"
             className="shy-btn"
@@ -227,6 +282,7 @@ export function Finder({ ctx }) {
           </button>
         </div>
         <input ref={upload} type="file" hidden onChange={onUpload} aria-label="Upload a file into Finder" />
+        <input ref={importFile} type="file" accept="application/json,.json" hidden onChange={onImport} aria-label="Import a desk store from a JSON file" />
       </div>
 
       {draft && (
