@@ -5,24 +5,27 @@ import { Button } from "../components/ShyUI";
 import CreatorStatement from "../components/CreatorStatement";
 import YxzStatement from "../components/YxzStatement";
 import CreatorReels from "../components/CreatorReels";
+import TrackPointer from "../components/TrackPointer";
 import { MARKS, WORDMARKS } from "./brandWall";
 import CreatorBooking from "../components/CreatorBooking";
 import Reveal from "../components/Reveal";
 import { archive, profile } from "./data";
-import { WORK_ROWS, FILTERS, rowOf } from "./work/rows";
+import { FILTERS, rowOf } from "./work/rows";
 import { instagramFeatured, youTubeRail } from "../data/reels";
 import "./creator.css";
 
 /* ---------------------------------------------------------------------------
-   The portfolio home, rebuilt on the yanxinzhang.com blueprint measured on
-   2026-12-11: the name and role as kinetic word rows that close on one short
-   line, `featured work*` as index rows rather than image cards, `what i do*` as
-   three numbered pillars, the reels showcase, `clients*` with one small line
-   under it, a `got a project in mind?` close, and the `SHY* /26` stamp.
+   The portfolio home, on the yanxinzhang.com blueprint measured at 1440
+   (refs/yxz-measured-1440.json, with the target still beside it). The
+   measurements are the design, so they are not re-derived here: the head is
+   166/166 at −6.64px and weight 600, the intro block is 105/40/180, the
+   featured block is 130/0/80, and the media band bleeds 37.6px past the
+   container on each side.
 
-   The corner bars carry the nav on every route (`components/CornerBars.js`), so
-   this page has no bar of its own. The old marketing blocks are gone: there is
-   one home, and it reads this way.
+   The page reads in four beats: the name and two lanes at head size, the band,
+   the statement with the who plate beside it, then the work — three cards at
+   three different sizes, then the index rows. Everything else (what i do,
+   reels, clients, the close, the foot) is the record, unchanged.
    --------------------------------------------------------------------------- */
 
 const jsonLd = {
@@ -47,18 +50,66 @@ const jsonLd = {
   ],
 };
 
-// The statement rows: his run of words with no spaces between them, closing on
-// one short line. Word rows are data so the row breaks are a design decision,
-// not a wrap.
-const STATEMENT_ROWS = [
-  ["shycodelix", "is", "a", "video", "editor"],
-  ["creator", "talent", "manager"],
-  ["and", "content", "creator"],
-  ["and", "the", "work", "holds."],
+/* The head, broken by hand. Three lines, no wrapping: a line is a design
+   decision, and a row that wrapped into a wall of glue is the fault this
+   replaces. The mark rides the wordmark as its own span, half a step behind. */
+const HERO_ROWS = [
+  [{ text: "shycodelix", mark: "*" }],
+  ["video", "editor,"],
+  ["talent", "manager"],
 ];
 
-// The rows the home leads with, in the order the work index reads.
-const FEATURED = ["pubg-mobile", "shycodelix-site", "avante", "acadarena", "ti11"]
+/* The statement, set at 36/54 under the band. Words are separate spans
+   (YxzStatement), so nothing here can glue to its neighbour; the last word
+   takes the alternate cut, EB Garamond italic, as the reference does. */
+const STATEMENT_WORDS = [
+  "i", "cut", "short", "and", "long", "form", "that", "keeps", "people", "watching,",
+  "run", "creator", "rosters", "end", "to", "end,",
+  "and", "host", "and", "multistream", "my", "own", { text: "feed.", alt: true },
+];
+
+/* The three featured cards. Three widths on one bottom line: the unequal sizes
+   are the composition, not a grid that failed to even out. `size` picks the
+   measured box in creator.css — 327.7 × 306.6, 199.5 × 275.4, 213.7 × 209. */
+const CARDS = [
+  {
+    slug: "abaddon",
+    size: "a",
+    name: "Abaddon Esports",
+    client: "Ops and socials on one desk",
+    src: "/photos/abaddon-team.jpg",
+    width: 1600,
+    height: 1066,
+    alt: "Abaddon Esports roster and staff in purple and white jackets on a green screen",
+    focus: "center 32%",
+  },
+  {
+    slug: "pubg-mobile",
+    size: "b",
+    name: "PUBG Mobile Esports",
+    client: "Short-form for the global feed",
+    src: "/work/pubg/pmgc-qualifier.webp",
+    width: 500,
+    height: 888,
+    alt: "PUBG Mobile Global Championship campaign frame with a player against the PMGC artwork",
+    focus: "center 22%",
+  },
+  {
+    slug: "red-bull-wings-cup",
+    size: "c",
+    name: "Red Bull Wings Cup",
+    client: "A campus qualifier, built to run",
+    src: "/work/red-bull-wings-cup/IMG_2541.webp",
+    width: 1600,
+    height: 900,
+    alt: "University of Cebu students and event staff gathered at the Red Bull Wings Cup qualifier",
+    focus: "center 45%",
+  },
+];
+
+/* The rows that follow the cards: the rest of the index, so the work is a list
+   as well as three pictures, and nothing is told twice. */
+const INDEX_ROWS = ["shycodelix-site", "avante", "ti11", "acadarena"]
   .map((slug) => rowOf(slug))
   .filter(Boolean);
 
@@ -159,94 +210,125 @@ const FEATURED_REELS = [
 ].slice(0, 4);
 
 export default function Creator() {
-  const hero = archive.me.find((photo) => photo.src === "/photos/main.jpg");
+  const who = archive.me.find((photo) => photo.src === "/photos/main.jpg");
   const hasToken = Boolean(process.env.INSTAGRAM_ACCESS_TOKEN);
 
   return (
     <div className="page cr">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <TrackPointer />
 
       <main id="content" data-skip-target tabIndex={-1}>
 
-        {/* ---- the statement ---- */}
+        {/* ---- the head, then the band ---- */}
         <section className="cr-hero" id="top">
           <CreatorStatement
-            rows={STATEMENT_ROWS}
-            label="Adam B. Aseniero · Mandaue City and Cebu City, Philippines · open to work"
+            className="cr-hero-rows"
+            rows={HERO_ROWS}
+            label="Cebu, Philippines · open to work"
           />
-          <p className="cr-hero-sub">
-            I cut short and long form that keeps people watching, run creator rosters end to end, and host and
-            multistream my own feed. One person, three lanes, one standard: the work ships and it holds.
-          </p>
-          <YxzStatement
-            words={[
-              "i", "cut", "short", "and", "long", "form", "that", "keeps", "people", "watching,",
-              "run", "creator", "rosters", "end", "to", "end,",
-              "and", "host", "and", "multistream", "my", "own", "feed.",
-            ]}
-          />
-          <div className="play-row">
-            <button type="button" className="play-pill">play the reel</button>
-            <button type="button" className="play-circle" aria-label="play">play</button>
-          </div>
-          <figure className="cr-hero-portrait">
-            {/* Served as the archive holds it: one img, no declared dimensions,
-                so no pixel is upscaled beyond its file. */}
-            <img src={hero.src} alt={hero.alt} />
+          <figure className="cr-hero-media">
+            {/* Served at the size the file holds: one img, declared at 1600×1066,
+                cropped by the band rather than resampled to it. */}
+            <img
+              src="/photos/abaddon-team.jpg"
+              width={1600}
+              height={1066}
+              alt="Abaddon Esports roster and staff in purple and white jackets, on a green screen before the 2022 season"
+            />
           </figure>
         </section>
 
-        {/* ---- featured work* ---- */}
-        <section id="work" className="ed-sec">
-          <h2 className="ed-head">featured work<span className="ed-star" aria-hidden="true">*</span></h2>
-          <p className="ed-note">
-            * The receipts: cuts that travelled, rosters that qualified, drops that performed. Numbers come from the
-            record; the full index filters by lane.
-          </p>
-          {/* The index arrives row by row: the work is what a visitor scrolls
-              for, and one row at a time is how it is read. */}
-          <ol className="wx-rows">
-            {FEATURED.map((row, index) => (
-              <Reveal as="li" key={row.slug} delay={index * 45}>
-                <a className="wx-row" href={`/work/${row.slug}/`}>
-                  <span className="wx-row-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                  <span>
-                    <span className="wx-name" style={{ viewTransitionName: `case-${row.slug}` }}>{row.name}</span>
-                    <span className="wx-client">{row.client}</span>
-                  </span>
-                  <span className="wx-tags">{row.tags.join(" · ")}</span>
-                  <span className="wx-go">Case Study</span>
-                </a>
-              </Reveal>
-            ))}
-          </ol>
-          <div className="card-grid" aria-label="featured cards">
-            <article className="card card--featured">
-              <div className="card-media"><img src="/photos/main.jpg" alt="" loading="lazy" /></div>
-              <span className="card-label">featured work</span>
-            </article>
-            <article className="card card--portrait">
-              <div className="card-media"><img src="/photos/main.jpg" alt="" loading="lazy" /></div>
-              <span className="card-label">portrait</span>
-            </article>
-            <article className="card card--square">
-              <div className="card-media"><img src="/photos/main.jpg" alt="" loading="lazy" /></div>
-              <span className="card-label">square</span>
-            </article>
+        {/* ---- the statement, and the who plate beside it ---- */}
+        <section className="ed-sec ed-sec--intro">
+          <div className="cr-intro">
+            <div className="cr-say">
+              <YxzStatement words={STATEMENT_WORDS} />
+              <a className="play-pill" href="#reels">play the reel</a>
+            </div>
+            <figure className="cr-who">
+              <img src={who.src} width={928} height={1600} alt={who.alt} />
+              <figcaption>
+                <b>Adam B. Aseniero</b>
+                <span>video editor · Cebu, Philippines</span>
+              </figcaption>
+            </figure>
           </div>
-          <nav className="cr-viewall" aria-label="View all work">
-            <Button as="a" href="/work/" tone="quiet">view all work</Button>
-            {FILTERS.map((filter) => (
-              <a key={filter.key} className="cr-lane-chip" href={`/work/?lane=${encodeURIComponent(filter.key)}`}>
-                {filter.label}
-              </a>
-            ))}
-          </nav>
+        </section>
+
+        {/* ---- featured work* ---- */}
+        <section id="work" className="ed-sec ed-sec--featured">
+          <div className="cr-pad">
+            <h2 className="ed-head" data-track>
+              featured work<span className="ed-star" aria-hidden="true">*</span>
+            </h2>
+            <p className="ed-note">
+              * The receipts: cuts that travelled, rosters that qualified, drops that performed. Numbers come from the
+              record; the full index filters by lane.
+            </p>
+
+            {/* Three cards, three widths, one bottom line. */}
+            <ol className="cr-cards">
+              {CARDS.map((card, index) => (
+                <Reveal
+                  as="li"
+                  key={card.slug}
+                  className={`cr-card cr-card--${card.size}`}
+                  data-card={card.size}
+                  delay={index * 70}
+                >
+                  <a className="cr-card-link" href={`/work/${card.slug}/`}>
+                    <span className="cr-card-media">
+                      <img
+                        src={card.src}
+                        width={card.width}
+                        height={card.height}
+                        alt={card.alt}
+                        loading="lazy"
+                        style={{ objectPosition: card.focus }}
+                      />
+                    </span>
+                    <span className="cr-card-foot">
+                      <b style={{ viewTransitionName: `case-${card.slug}` }}>{card.name}</b>
+                      <span>{card.client}</span>
+                    </span>
+                  </a>
+                </Reveal>
+              ))}
+            </ol>
+
+            <nav className="cr-viewall" aria-label="View all work">
+              <Button as="a" href="/work/" tone="quiet">view all work</Button>
+              {FILTERS.map((filter) => (
+                <a key={filter.key} className="cr-lane-chip" href={`/work/?lane=${encodeURIComponent(filter.key)}`}>
+                  {filter.label}
+                </a>
+              ))}
+            </nav>
+
+            {/* The rest of the index, one row per case: the work is a list as
+                well as three pictures, and no case is told twice. */}
+            <ol className="wx-rows">
+              {INDEX_ROWS.map((row, index) => (
+                <Reveal as="li" key={row.slug} delay={index * 45}>
+                  <a className="wx-row" href={`/work/${row.slug}/`}>
+                    <span className="wx-row-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                    <span>
+                      <span className="wx-name" style={{ viewTransitionName: `case-${row.slug}` }}>{row.name}</span>
+                      <span className="wx-client">{row.client}</span>
+                    </span>
+                    <span className="wx-tags">{row.tags.join(" · ")}</span>
+                    <span className="wx-go">Case Study</span>
+                  </a>
+                </Reveal>
+              ))}
+            </ol>
+          </div>
         </section>
 
         {/* ---- what i do* ---- */}
         <section id="what" className="ed-sec">
-          <h2 className="ed-head">what i do<span className="ed-star" aria-hidden="true">*</span></h2>
+          <h2 className="ed-head" data-track>what i do<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">
             * Three lanes, one pipeline: the edit, the roster and the feed share the same discipline — plan the work,
             ship the work, measure the work.
@@ -269,7 +351,7 @@ export default function Creator() {
 
         {/* ---- reels and shorts ---- */}
         <section id="reels" className="ed-sec">
-          <h2 className="ed-head">reels &amp; shorts<span className="ed-star" aria-hidden="true">*</span></h2>
+          <h2 className="ed-head" data-track>reels &amp; shorts<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">
             * Vertical first. Each card plays in place; the view counts are the numbers as last read, never a stored
             total typed as fact.
@@ -278,8 +360,8 @@ export default function Creator() {
         </section>
 
         {/* ---- clients* ---- */}
-        <section id="clients" className="ed-sec ed-sec--dark">
-          <h2 className="ed-head">clients<span className="ed-star" aria-hidden="true">*</span></h2>
+        <section id="clients" className="ed-sec">
+          <h2 className="ed-head" data-track>clients<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* Teams, brands and people who trusted the process.</p>
           <ul className="cr-marks">
             {MARKS.map((mark, index) => (

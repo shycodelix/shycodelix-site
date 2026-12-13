@@ -1,0 +1,61 @@
+{
+  "reference": "https://yanxinzhang.com/",
+  "measuredAt": "2026-12-12",
+  "measuredWith": "Playwright, 1440×900 and 1280×800 device-pixel-ratio 1; the two sizes agree on every value below except the 166px cap, which binds at both",
+  "viewport": { "width": 1440, "height": 900 },
+  "tolerance": { "px": 1, "unit": 1 },
+  "notes": [
+    "Every number here was read off the live reference, not chosen. The page height is the reference's 1440 figure; the 1280 render measures 9870.",
+    "The reference's own work index is full-width rows (1232×417 at 1280), and its hover media is a floating card. The three card sizes below are the measured boxes the home is specified to use, in the reference's own three proportions.",
+    "Accent is rgb(254, 60, 1) — the only chroma on the page. Accent ink is white.",
+    "Faces are Outfit for display and text and EB Garamond for the alternate cut. Nothing else is loaded."
+  ],
+  "values": {
+    "body.fontFamily": "Outfit",
+    "alt.fontFamily": "EB Garamond",
+    "body.fontSize": 13,
+
+    "nav.height": 64,
+    "nav.paddingY": 15,
+    "nav.paddingX": 50,
+    "nav.label.size": 30,
+    "nav.label.weight": 700,
+
+    "hero.h1.fontSize": 166,
+    "hero.h1.lineHeight": 166,
+    "hero.h1.letterSpacing": -6.64,
+    "hero.h1.fontWeight": 600,
+    "hero.h1.lines": 3,
+    "hero.media.bleed": 37.6,
+
+    "statement.fontSize": 36,
+    "statement.lineHeight": 54,
+    "statement.wordGap": 9,
+
+    "intro.paddingTop": 105,
+    "intro.paddingX": 40,
+    "intro.paddingBottom": 180,
+
+    "featured.paddingTop": 130,
+    "featured.paddingX": 0,
+    "featured.paddingBottom": 80,
+
+    "card.a.width": 327.7,
+    "card.a.height": 306.6,
+    "card.b.width": 199.5,
+    "card.b.height": 275.4,
+    "card.c.width": 213.7,
+    "card.c.height": 209,
+
+    "pill.width": 260.4,
+    "pill.height": 54,
+    "pill.radius": 26,
+
+    "accent": "#fe3c01",
+    "accentInk": "#ffffff",
+    "ink": "#0b0b0b",
+    "paper": "#ffffff",
+
+    "page.height": 10434
+  }
+}

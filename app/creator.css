@@ -1,18 +1,27 @@
 /* ---------------------------------------------------------------------------
-   The portfolio home's sheet, on the yanxinzhang.com blueprint. Everything
-   reads the global token layer (app/tokens.css): no colour literals, no raw
-   durations, spacing on the 4 px grid, one reduced-motion guard for every
-   transition.
+   The portfolio home's sheet, measured against yanxinzhang.com at 1440
+   (refs/yxz-measured-1440.json). Everything reads the global token layer
+   (app/tokens.css): no colour literals, no raw durations, spacing on the 4 px
+   grid, and one face for the body with EB Garamond for the alternate cut.
+
+   The numbers in this file are the design. 166/166 at −6.64px and weight 600,
+   105/40/180 on the intro block, 130/0/80 on the featured block, a 50px gutter,
+   a band that bleeds 37.6px a side, cards at 327.7 × 306.6, 199.5 × 275.4 and
+   213.7 × 209, and one accent, #FE3C01, on the play pill and the asterisks.
+   `scripts/measure-home.mjs` reads every one of them back out of a 1440×900
+   render and diffs them against that file; a number edited here without the
+   reference moving is a red job, not a surprise.
    --------------------------------------------------------------------------- */
 
 .page.cr {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-ui);
+  /* One face for the body: Outfit, through the semantic token that names it. */
+  font-family: var(--ed-text);
   min-height: 100vh;
   /* Stray overflow is clipped at the page box: the reels row scrolls inside
-     its own container, and nothing else may push the document 8px past a
-     phone viewport. Inner scrollers are unaffected. */
+     its own container, and the media band bleeds on purpose. Inner scrollers
+     are unaffected. */
   overflow-x: clip;
 }
 
@@ -35,158 +44,263 @@
   color: var(--signal);
 }
 
-/* ---------- the monogram bar ---------- */
-
-.cr-bar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  padding: var(--space-3) var(--gutter);
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
+/* ---------- the four corner labels on this page ----------
+   64px tall, padding 15px 50px, no bar, no pill wrapper, no blur plate: the
+   labels sit on the page itself, which is what the reference does. The scope
+   is "the document that holds this page", because the corner bars are rendered
+   by the layout beside <body>'s children rather than inside the page box, and
+   the reader, the work pages and the desk keep the larger wordmark they were
+   measured with. */
+body:has(.page.cr) .cb {
+  height: 64px;
+  min-height: 64px;
+  padding: 15px var(--ed-gutter);
+  line-height: 34px;
+  font-size: clamp(22px, 2.27vw, 30px);
 }
 
-.cr-mark {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: var(--text-lg);
-  letter-spacing: var(--tracking-tight);
-  text-decoration: none;
-  flex: none;
-}
+body:has(.page.cr) .cb-tl { top: 0; left: 0; }
+body:has(.page.cr) .cb-tr { top: 0; right: 0; }
+body:has(.page.cr) .cb-bl { bottom: 0; left: 0; }
+body:has(.page.cr) .cb-br { bottom: 0; right: 0; }
 
-.cr-mark span {
-  color: var(--signal);
-}
-
-.cr-nav {
-  display: flex;
-  gap: var(--space-5);
-  flex: 1;
-  flex-wrap: wrap;
-}
-
-.cr-nav a,
-.cr-bar-cta,
-.cr-nav-lab {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--ink-dim);
-  text-decoration: none;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out);
-}
-
-.cr-nav a:hover,
-.cr-bar-cta:hover,
-.cr-nav-lab:hover {
-  color: var(--ink);
-}
-
-/* ---------- the statement ---------- */
-
-.cr-hero {
-  display: grid;
-  grid-template-columns: 1fr minmax(260px, 380px);
-  gap: var(--space-8);
-  align-items: end;
-  padding: var(--space-9) var(--gutter) var(--space-8);
+/* The section head is one line of type with its asterisk beside it. The shared
+   rule lays the head out as a flex row with space-between, which would throw
+   the asterisk to the opposite edge of the column; inline-flex keeps the pair
+   together and the box only as wide as the words. */
+.page.cr .ed-head {
+  display: inline-flex;
 }
 
 .cr-eyebrow {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--ink-faint);
-  margin: 0 0 var(--space-3);
+  font-family: var(--ed-text);
+  font-size: 13px;
+  color: var(--ed-faint);
+  margin: 0 0 12px;
 }
 
-.cr-display {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: var(--text-hero);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  margin: 0 0 var(--space-5);
+/* ---------- the head ----------
+   166 / 166 at −0.04em and weight 600 at 1440 — the reference's own head, and
+   the reason the hero has weight. The clamp caps at 166, so the cap is the
+   measurement: nothing scales the head down at 1440. */
+.cr-hero {
+  --hero-bleed: min(37.6px, var(--ed-gutter));
+  padding: 88px var(--ed-gutter) 0;
 }
 
-.cr-hero-sub {
-  font-size: var(--text-md);
-  line-height: var(--leading-body);
-  color: var(--ink-dim);
-  max-width: var(--measure);
-  margin: 0 0 var(--space-5);
+.cr-hero .stmt-rows {
+  font-size: clamp(60px, 12.97vw, 166px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-weight: 600;
 }
 
-.cr-hero-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.cr-lane-chip {
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  padding: var(--space-1) var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--ink-dim);
-}
-
-.cr-hero-cta {
-  margin-left: var(--space-2);
-}
-
-.cr-hero-portrait {
-  position: relative;
-  margin: 0;
-  aspect-ratio: 3 / 4;
+/* One row is one hand-set line. The mask is the reveal; it hangs 0.16em below
+   the line box and takes the same back with a negative margin, so a descender
+   is never cut by the crop and the row is still exactly one line tall. */
+.cr-hero .stmt-row {
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--paper-sunk);
+  padding-bottom: 0.16em;
+  margin-bottom: -0.16em;
 }
 
-.cr-hero-portrait img {
+/* Two words must read as two words. The rows carry their words as inline
+   blocks with no whitespace between them, so the pitch is stated here, at
+   0.25em, which is the same measure the 36px statement uses at 9px. */
+.cr-hero .stmt-word + .stmt-word {
+  margin-left: 0.25em;
+}
+
+.cr-hero .stmt-label {
+  margin: 24px 0 0;
+  font-family: var(--ed-text);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ed-faint);
+}
+
+/* ---------- the band ----------
+   Media bleeds 37.6px past each side of the container at 1440. Below the
+   gutter the bleed shrinks to the gutter itself, so the band reaches both
+   edges exactly and never past them. 12:5 is the band the reference's own
+   hero video holds. */
+.cr-hero-media {
+  margin: 32px calc(var(--hero-bleed) * -1) 0;
+  aspect-ratio: 12 / 5;
+  overflow: hidden;
+  background: var(--paper-sunk);
+  animation: ed-media-in 500ms var(--ed-ease) both;
+}
+
+.cr-hero-media img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 30%;
+}
+
+/* ---------- the intro block: the statement and the who plate ----------
+   The block's own 105/40/180 is `.ed-sec--intro` in editorial.css, measured.
+   Here is what sits inside it: the statement on the left, and the plate that
+   answers "who" on the right — 199.5 × 275.4, the same box as the portrait
+   card, with the name and one line under it. */
+.cr-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 199.5px;
+  gap: 40px;
+  align-items: start;
+}
+
+.cr-say .ed-stmt {
+  max-width: 46ch;
+}
+
+/* The one accent on the page, in a 260.4 × 54 pill with a 26px radius. The
+   label is 19px at weight 700, which is large text: white on the accent reads
+   3.58:1, above the 3:1 large-text floor, and AA is met rather than assumed. */
+.play-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 260.4px;
+  height: 54px;
+  margin-top: 32px;
+  padding: 3px 0 0;
+  border: 0;
+  border-radius: 26px;
+  background: var(--ed-accent);
+  color: var(--ed-accent-ink);
+  font-family: var(--ed-text);
+  font-size: 19px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ed-ease), background-color var(--dur-fast) var(--ed-ease);
+}
+
+.play-pill:hover,
+.play-pill:focus-visible {
+  transform: translate3d(0, -2px, 0);
+  background: color-mix(in oklab, var(--ed-accent) 86%, var(--ed-ink));
+}
+
+.cr-who {
+  margin: 0;
+  align-self: start;
+}
+
+.cr-who img {
   display: block;
+  width: 199.5px;
+  height: 275.4px;
+  object-fit: cover;
+  object-position: center 18%;
+  filter: grayscale(1);
+  transition: filter var(--dur-slow) var(--ed-ease), transform var(--dur-slow) var(--ed-ease);
 }
 
-.cr-hero-portrait figcaption {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: var(--space-3) var(--space-4);
+.cr-who:hover img,
+.cr-who:focus-within img {
+  filter: none;
+  transform: scale(1.015);
+}
+
+.cr-who figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+}
+
+.cr-who b {
+  font-family: var(--ed-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.cr-who span {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--ed-faint);
+}
+
+/* ---------- the cards: three widths, one bottom line ----------
+   327.7 × 306.6, 199.5 × 275.4, 213.7 × 209. Deliberately unequal: the sizes
+   are the composition. Bottoms align, so the three heights read as one row. */
+.cr-pad {
+  padding: 0 var(--ed-gutter);
+}
+
+.cr-cards {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(16px, 3.47vw, 50px);
+  margin: 0 0 clamp(28px, 4vw, 48px);
+  padding: 0;
+  list-style: none;
+}
+
+.cr-card {
+  flex: none;
+}
+
+.cr-card--a { width: 327.7px; height: 306.6px; }
+.cr-card--b { width: 199.5px; height: 275.4px; }
+.cr-card--c { width: 213.7px; height: 209px; }
+
+.cr-card-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cr-card-media {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
   background: var(--paper-sunk);
-  border-top: 1px solid var(--line);
 }
 
-/* ---------- numbered sections ---------- */
-
-.cr-sec {
-  padding: var(--section-y) var(--gutter);
-  border-top: 1px solid var(--line);
+.cr-card-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-slow) var(--ed-ease);
 }
 
-.cr-title {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: var(--text-3xl);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  margin: 0 0 var(--space-2);
+.cr-card-link:hover .cr-card-media img,
+.cr-card-link:focus-visible .cr-card-media img {
+  transform: scale(1.04);
+}
+
+.cr-card-link:focus-visible {
+  outline: 2px solid var(--ed-ink);
+  outline-offset: 4px;
+}
+
+.cr-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 12px;
+}
+
+.cr-card-foot b {
+  font-family: var(--ed-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.cr-card-foot span {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ed-faint);
 }
 
 .cr-note {
@@ -794,45 +908,60 @@
 
 /* ---------- responsive ---------- */
 
-@media (max-width: 920px) {
+/* Below the desktop gutter the head still scales with the viewport, but the
+   band, the intro and the cards change composition: the plate sits under the
+   statement, and the three cards become a 2-up grid with the first one across
+   both columns, so no fixed width can spill past a phone. */
+@media (max-width: 900px) {
   .cr-hero {
-    grid-template-columns: 1fr;
+    padding-top: 72px;
+  }
+
+  .cr-hero-media {
+    margin-top: 24px;
+    aspect-ratio: 4 / 3;
+  }
+
+  .cr-intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .cr-say .ed-stmt {
+    max-width: 34ch;
+  }
+
+  .cr-who {
+    justify-self: start;
+  }
+
+  .cr-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
     align-items: start;
-    padding-top: var(--space-7);
   }
 
-  .cr-hero-portrait {
-    max-width: 420px;
+  .cr-card {
+    width: auto;
+    height: auto;
   }
 
-  .cr-about {
-    grid-template-columns: 1fr;
+  .cr-card--a {
+    grid-column: 1 / -1;
   }
 
-  .cr-row {
-    grid-template-columns: auto 1fr auto;
+  .cr-card-media {
+    flex: none;
+    aspect-ratio: 4 / 5;
   }
 
-  .cr-row-tags {
-    display: none;
+  .cr-card--a .cr-card-media {
+    aspect-ratio: 3 / 2;
   }
 }
 
 @media (max-width: 640px) {
-  .cr-bar {
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  .cr-nav {
-    order: 3;
-    flex-basis: 100%;
-  }
-
-  .cr-bar-cta {
-    margin-left: auto;
-  }
-
   .cr-cv li {
     flex-direction: column;
     gap: 0;
