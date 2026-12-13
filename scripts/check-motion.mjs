@@ -28,17 +28,54 @@ for (const [name, ms] of Object.entries(DURATIONS)) {
 }
 
 const LAYOUT = ["height", "width", "margin", "top", "left", "padding", "bottom", "right"];
-const DOWNGRADE = /(?:prefers-reduced-motion|prefersReducedMotion|reducedMotion\s*[:=]|autoMotionScale|capabilityScale)/;
+/* A downgrade is a value that lowers motion. The old regex also matched the
+   name of the contract that forbids it (`reducedMotion: "never"` in
+   components/readerMotion.js), so it failed the promise itself. */
+const DOWNGRADE = /(?:prefers-reduced-motion|prefersReducedMotion|reducedMotion\s*[:=]\s*(?:"(?!never)|'(?!never)|true\b)|autoMotionScale|capabilityScale)/;
+
+/* The block starting at `from` (a "{"), balanced. */
+function block(text, from) {
+  let depth = 0;
+  for (let i = from; i < text.length; i += 1) {
+    if (text[i] === "{") depth += 1;
+    else if (text[i] === "}") { depth -= 1; if (!depth) return text.slice(from + 1, i); }
+  }
+  return "";
+}
+
+/* What is animated, not what the block mentions. The old test
+   `transition[^;{}]*\bwidth\b` ran over the whole file, so `.cur-ring i` failed
+   for `width: 34px` sitting next to `transition: transform`, while a keyframe
+   that really animates height could slip by with the same rule inverted.
+   Now: the properties named in `transition` / `transition-property`, plus the
+   declarations inside the keyframes an `animation` shorthand names. */
+function animatedProps(text) {
+  const props = new Set();
+  for (const m of text.matchAll(/transition(?:-property)?\s*:\s*([^;}]+)/g)) {
+    for (const part of m[1].split(",")) {
+      const name = part.trim().split(/\s+/)[0];
+      if (name && !/^[\d.]/.test(name)) props.add(name);
+    }
+  }
+  const frames = new Map();
+  for (const m of text.matchAll(/@keyframes\s+([\w-]+)\s*\{/g)) {
+    frames.set(m[1], block(text, m.index + m[0].length - 1));
+  }
+  for (const m of text.matchAll(/animation\s*:\s*([^;}]+)/g)) {
+    for (const part of m[1].split(",")) {
+      const named = part.trim().split(/\s+/).find((w) => frames.has(w));
+      if (!named) continue;
+      for (const decl of frames.get(named).matchAll(/(?:^|[;{\s])([a-z-]+)\s*:/g)) props.add(decl[1]);
+    }
+  }
+  return [...props];
+}
 function scan(file) {
   const text = readFileSync(file, "utf8");
   const downgrade = text.match(DOWNGRADE);
   if (downgrade) fail("downgrade", `${file}: motion downgrade trace (${downgrade[0]}) — motion always plays`);
-  for (const prop of LAYOUT) {
-    const re = new RegExp(`transition[^;{}]*\\b${prop}\\b|animate\\([^)]*${prop}|${prop}\\s*:`);
-    if (prop !== "top" && re.test(text) && /transition|animation|@keyframes|animate/.test(text)) {
-      const hit = text.match(new RegExp(`[^\\n]*\\b${prop}\\b[^\\n]*(transition|animation)[^\\n]*`));
-      if (hit) fail("layout-anim", `${file}: animates ${prop} — ${hit[0].trim().slice(0, 120)}`);
-    }
+  for (const prop of animatedProps(text)) {
+    if (LAYOUT.includes(prop)) fail("layout-anim", `${file}: animates ${prop}`);
   }
   for (const m of text.matchAll(/cubic-bezier\([^)]+\)/g)) {
     if (!Object.values(EASINGS).includes(m[0]) && !tokens.includes(m[0])) {
@@ -46,7 +83,7 @@ function scan(file) {
     }
   }
   for (const m of text.matchAll(/transition(?:Property)?\s*[:=]\s*["'`]([^"'`]+)["'`]/g)) {
-    for (const part of m[1].split(",").map((s) => s.trim().split(" ")[0])) {
+    for (const part of m[1].split(",").map((x) => x.trim().split(" ")[0])) {
       if (LAYOUT.includes(part)) fail("layout-anim", `${file}: transitions ${part}`);
     }
   }

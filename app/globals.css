@@ -469,8 +469,11 @@ h3 { font-size: 1.1rem; margin-bottom: 0.6rem; }
 .player { display: grid; gap: 0.55rem; }
 .player video { width: 100%; border: 2px solid var(--ink); background: #000; }
 .eq { display: flex; align-items: flex-end; gap: 2px; height: 1.6rem; }
-.eq i { flex: 1; height: 30%; background: var(--tang); animation: eq 0.9s infinite alternate ease-in-out; }
-@keyframes eq { from { height: 20%; } to { height: 100%; } }
+.eq i { flex: 1; height: 100%; transform-origin: 50% 100%; background: var(--tang); animation: eq 0.9s infinite alternate ease-in-out; }
+/* The bars were animated on `height`: a layout animation on every frame of a
+   loop that never ends. scaleY on a full-height bar paints the same shape on
+   the compositor. */
+@keyframes eq { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
 
 /* drive window */
 .drive { display: grid; gap: 0.5rem; }
