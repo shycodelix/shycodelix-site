@@ -165,26 +165,32 @@ try {
       for (const b of buttons) assert.ok(b.w >= 44 && b.h >= 44, `${width}: ${b.id} is ${b.w}x${b.h}, under 44`);
 
       // keyboard and touch: the buttons open, the keys turn, Escape puts back.
-      // Each wait reads the state the room publishes every frame.
-      const waitMode = (mode) => p.waitForFunction((m) => window.__room07?.state?.mode === m, mode, { timeout: 8000 });
+      // Every wait reads the room's own DOM, which is what a person sees.
+      const roomState = () => p.evaluate(() => {
+        const el = document.querySelector('[data-room="room07"]');
+        return { mode: el?.dataset.mode, spread: Number(el?.dataset.spread), angle: Number(el?.dataset.angle), cart: el?.dataset.cart };
+      });
       await p.locator('[data-control="books"]').click();
-      await waitMode("book");
+      await p.waitForSelector('[data-room="room07"][data-mode="book"]', { timeout: 8000 });
+      await p.locator('[data-room="room07"]').focus();
       await p.keyboard.press("ArrowRight");
-      await p.waitForFunction(() => window.__room07?.state?.spread === 1, null, { timeout: 8000 });
+      await p.waitForFunction(() => document.querySelector('[data-room="room07"]')?.dataset.spread === "1", null, { timeout: 8000 });
       // close the book from its own button, which is the control a reader sees
       await p.getByRole("button", { name: "Close the book" }).click();
-      await waitMode("room");
+      await p.waitForSelector('[data-room="room07"][data-mode="room"]', { timeout: 8000 });
 
       await p.locator('[data-control="cartridges"]').click();
-      await waitMode("cart");
+      await p.waitForSelector('[data-room="room07"][data-mode="cart"]', { timeout: 8000 });
+      await p.locator('[data-room="room07"]').focus();
       await p.keyboard.press("ArrowRight");
       await p.keyboard.press("ArrowRight");
-      const cartState = await p.evaluate(() => window.__room07.state);
+      const cartState = await roomState();
       assert.ok(cartState.angle >= Math.PI, `${width}: the arrow keys turn it (${cartState.angle.toFixed(2)} rad)`);
       await p.keyboard.press("Escape");
-      await waitMode("room");
-      const back = await p.evaluate(() => window.__room07.state);
-      assert.equal(back.cartId, null, `${width}: and nothing is left in the hand`);
+      await p.waitForSelector('[data-room="room07"][data-mode="room"]', { timeout: 8000 });
+      const back = await roomState();
+      assert.equal(back.cart, "", `${width}: and nothing is left in the hand`);
+
       measured.push({ width, height, ...frame, buttons: buttons.map((b) => `${b.id} ${b.w}x${b.h}`).join(", "), turned: cartState.angle.toFixed(2) });
     } finally {
       await ctx.close();

@@ -473,7 +473,7 @@ export default function Room07() {
   };
   const close = () => setUi((s) => ({ ...s, mode: "room", book: null, cart: null, cartId: null, angle: 0, spread: 0, hover: "" }));
 
-  const { ready, hover, mode, book, spread, cart, angle, fps, calls, tris } = ui;
+  const { ready, hover, mode, book, spread, cart, cartId, angle, fps, calls, tris } = ui;
 
   return (
     <div
@@ -481,6 +481,9 @@ export default function Room07() {
       data-room="room07"
       data-ready={ready ? "true" : "false"}
       data-mode={mode}
+      data-spread={spread}
+      data-angle={angle}
+      data-cart={cartId ?? ""}
       onKeyDown={(ev) => {
         const key = ev.key.toLowerCase();
         if (key === "escape") { ev.preventDefault(); close(); return; }
