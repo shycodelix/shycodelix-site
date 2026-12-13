@@ -1,0 +1,107 @@
+{
+  "measuredAt": "2026-12-13T00:31:42.033Z",
+  "base": "http://127.0.0.1:3001",
+  "reference": "https://yanxinzhang.com/",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "devicePixelRatio": 2,
+  "values": {
+    "body.fontFamily": "Outfit",
+    "alt.fontFamily": "EB Garamond",
+    "body.fontSize": 16,
+    "nav.height": 64,
+    "nav.paddingY": 15,
+    "nav.paddingX": 50,
+    "nav.label.size": 30,
+    "nav.label.weight": 700,
+    "hero.h1.fontSize": 166,
+    "hero.h1.lineHeight": 166,
+    "hero.h1.letterSpacing": -6.6,
+    "hero.h1.fontWeight": 600,
+    "hero.h1.lines": 3,
+    "hero.media.bleed": 37.6,
+    "statement.fontSize": 36,
+    "statement.lineHeight": 54,
+    "statement.wordGap": 9,
+    "intro.paddingTop": 105,
+    "intro.paddingX": 40,
+    "intro.paddingBottom": 180,
+    "featured.paddingTop": 130,
+    "featured.paddingX": 0,
+    "featured.paddingBottom": 80,
+    "card.a.width": 327.7,
+    "card.a.height": 306.6,
+    "card.b.width": 199.5,
+    "card.b.height": 275.4,
+    "card.c.width": 213.7,
+    "card.c.height": 209,
+    "pill.width": 260.4,
+    "pill.height": 54,
+    "pill.radius": 26,
+    "accent": "#fe3c01",
+    "accentInk": "#0b0b0b",
+    "ink": "#0b0b0b",
+    "paper": "#ffffff"
+  },
+  "extra": {
+    "pageHeight": 6841,
+    "whoPlate": {
+      "width": 199.5,
+      "height": 275.4
+    },
+    "whoCaption": {
+      "width": 199.5,
+      "height": 346.4
+    },
+    "band": {
+      "width": 1415.2,
+      "height": 589.7
+    },
+    "heroBottom": 1252.7,
+    "fold": {
+      "labelBottom": 297,
+      "cardBottom": 705,
+      "viewport": 900,
+      "fits": true
+    },
+    "headLines": [
+      {
+        "text": "shycodelix*",
+        "width": 1340,
+        "scrollWidth": 1340,
+        "clipped": false
+      },
+      {
+        "text": "videoeditor,",
+        "width": 1340,
+        "scrollWidth": 1340,
+        "clipped": false
+      },
+      {
+        "text": "talentmanager",
+        "width": 1340,
+        "scrollWidth": 1340,
+        "clipped": false
+      }
+    ]
+  },
+  "phone": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "values": {
+      "body.fontSize": 16,
+      "hero.h1.fontSize": 60,
+      "statement.fontSize": 36,
+      "intro.paddingTop": 105,
+      "featured.paddingTop": 130,
+      "pill.width": 260.4,
+      "who.width": 199.5,
+      "pageHeight": 9057,
+      "overflow": 0
+    }
+  }
+}
