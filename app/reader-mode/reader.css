@@ -58,13 +58,8 @@ html:has(.rv), body:has(.rv) { background: #0b0c0b; }
   margin: 0 0 1.4rem;
   font: 600 clamp(1.5rem, 3.4vw, 2.6rem)/1.05 var(--font-grotesk, system-ui), sans-serif;
   letter-spacing: -0.02em;
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(242, 234, 214, 0.45);
-  background: linear-gradient(90deg, #f2ead6 calc(var(--fill, 0) * 100%), rgba(242, 234, 214, 0.001) 0);
-  -webkit-background-clip: text;
-  background-clip: text;
+  color: color-mix(in oklab, #f2ead6 calc(var(--fill, 1) * 100%), rgba(242, 234, 214, 0.28));
 }
-.rv h2 { -webkit-text-stroke: 0; text-shadow: 0 0 0 #f2ead6; }
 
 .rv-work { list-style: none; margin: 0; padding: 0; }
 .rv-work li { border-bottom: 1px solid rgba(242, 234, 214, 0.12); }
