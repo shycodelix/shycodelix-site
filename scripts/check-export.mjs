@@ -387,7 +387,10 @@ const toolEngine = [];
 // two different units and flagged every page the moment that was noticed.
 // The budget is the reader's measured 196 kB with room to grow; the ceiling is
 // what no page should ever reach by accident.
-const SCRIPT = /<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
+/* A `noModule` script is a nomodule fallback: a modern browser never fetches it,
+   so it is not part of the JavaScript a visitor downloads. Counting it made the
+   home route read 215.2 KiB when a real load measured 181.7 KiB. */
+const SCRIPT = /<script\b(?![^>]*\bnoModule\b)[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
 const STYLE = /<link\b[^>]*\bhref="(\/_next\/static\/[^\"]+\.css)"/g;
 // Route budgets keep the reader tight while allowing the interactive desktop
 // room. Unlisted routes use the default and are still measured.

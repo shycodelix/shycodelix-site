@@ -64,3 +64,29 @@ New invariants from this turn:
 `check:contrast` (contrast-audit `--desk`, zone light, zone dark, caption),
 `check:a11y` — all pass. `check:a11y` reports 71 surfaces, 2 593 rules, 0 failing
 violations, 0 console errors.
+
+## The home page's JavaScript budget
+
+Measured by `scripts/measure-home-js.mjs`: a real page load, then
+`performance.getEntriesByType("resource")` filtered to scripts, summed by
+`transferSize`. That is the bytes a browser really fetched. On 13 Dec 2026,
+live (`shycodelix.vercel.app`, deployment `dpl_2SHnDYozHPYHRHcwZjDQ3mrPQatX`):
+
+| width | scripts | transfer | budget |
+|---|---|---|---|
+| 1440×900 | 13 | 181.7 KiB | 209.1 KiB |
+| 390×844 | 13 | 181.7 KiB | 209.1 KiB |
+
+Two corrections to what an earlier note said:
+
+1. **The polyfill chunk is `nomodule`.** The live HTML still carries
+   `<script src="/_next/static/chunks/polyfills-….js" noModule="">`. A modern
+   browser never requests it, so it never costs a visitor a byte. `browserslist`
+   sets the code target (which built-ins the code may use); it does not remove
+   that tag. The commit message of `e844ea24` called the 39.8 KiB a cut. It was
+   not a cut a visitor can see, and this page is the correction.
+2. **Summing script tags is the wrong way to measure the budget.** That sum was
+   215.2 KiB because it counted the nomodule fallback. The browser number is
+   181.7 KiB. `scripts/check-export.mjs` now skips `noModule` tags for the same
+   reason, and `scripts/test-home-budget.mjs` holds both rules: the number comes
+   from a resource list, and a nomodule tag contributes zero.
