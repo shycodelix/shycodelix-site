@@ -416,6 +416,12 @@ export default function Room07() {
       const inK = Math.min(1, t / 1.1);
       group.position.y = (1 - inK) * -0.12;
 
+      // The frame object carries the room's own state too, so a gate can wait
+      // for a page turn without depending on a second handle existing.
+      if (window.__room07?.owner === owner) {
+        const now0 = uiRef.current;
+        window.__room07.state = { mode: now0.mode, spread: now0.spread, angle: now0.angle, cartId: now0.cartId ?? null };
+      }
       const r0 = performance.now();
       renderer.render(scene, camera);
       renderMs += performance.now() - r0;

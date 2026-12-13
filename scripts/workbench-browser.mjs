@@ -164,26 +164,27 @@ try {
       assert.equal(buttons.length, 5, `${width}: five controls`);
       for (const b of buttons) assert.ok(b.w >= 44 && b.h >= 44, `${width}: ${b.id} is ${b.w}x${b.h}, under 44`);
 
-      // keyboard: open the book, turn a page, close; lift a cartridge, turn it, put it back
+      // keyboard and touch: the buttons open, the keys turn, Escape puts back.
+      // Each wait reads the state the room publishes every frame.
+      const waitMode = (mode) => p.waitForFunction((m) => window.__room07?.state?.mode === m, mode, { timeout: 8000 });
       await p.locator('[data-control="books"]').click();
+      await waitMode("book");
       await p.keyboard.press("ArrowRight");
-      const bookState = await p.evaluate(() => window.__room07State());
-      assert.equal(bookState.mode, "book", `${width}: the book opens from its button`);
-      assert.equal(bookState.spread, 1, `${width}: the arrow key turns the page`);
+      await p.waitForFunction(() => window.__room07?.state?.spread === 1, null, { timeout: 8000 });
       // close the book from its own button, which is the control a reader sees
       await p.getByRole("button", { name: "Close the book" }).click();
-      await p.locator('[data-room="room07"][data-mode="room"]').waitFor({ timeout: 10000 });
+      await waitMode("room");
+
       await p.locator('[data-control="cartridges"]').click();
+      await waitMode("cart");
       await p.keyboard.press("ArrowRight");
       await p.keyboard.press("ArrowRight");
-      const cartState = await p.evaluate(() => window.__room07State());
-      assert.equal(cartState.mode, "cart", `${width}: the cartridge lifts from its button`);
+      const cartState = await p.evaluate(() => window.__room07.state);
       assert.ok(cartState.angle >= Math.PI, `${width}: the arrow keys turn it (${cartState.angle.toFixed(2)} rad)`);
       await p.keyboard.press("Escape");
-      const back = await p.evaluate(() => window.__room07State());
-      assert.equal(back.mode, "room", `${width}: Escape puts it back`);
+      await waitMode("room");
+      const back = await p.evaluate(() => window.__room07.state);
       assert.equal(back.cartId, null, `${width}: and nothing is left in the hand`);
-
       measured.push({ width, height, ...frame, buttons: buttons.map((b) => `${b.id} ${b.w}x${b.h}`).join(", "), turned: cartState.angle.toFixed(2) });
     } finally {
       await ctx.close();
