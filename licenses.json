@@ -151,9 +151,10 @@
       "copyright": "Smartsheet Inc.",
       "modified": false,
       "added": "2026-12-09",
-      "note": "Wordmark and UI face, latin subset. Also the editorial display and text faces since the yanxinzhang absorption (measured 2026-12-12).",
+      "note": "Wordmark and UI face, latin subset. Also the editorial display and text faces since the yanxinzhang absorption (measured 2026-12-12). The published alias at assets/fonts/outfit-latin.woff2 lets the editorial tokens name the family \"Outfit\" at runtime.",
       "paths": [
-        "fonts/outfit-latin.woff2"
+        "fonts/outfit-latin.woff2",
+        "assets/fonts/outfit-latin.woff2"
       ]
     },
     {

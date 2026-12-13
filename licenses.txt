@@ -9,3 +9,4 @@ DM Sans — OFL-1.1 — Colophon Foundry for Google — https://fonts.google.com
 Poly Haven HDRIs — CC0-1.0 — Jarod Guest / Poly Haven — https://polyhaven.com/a/potsdamer_platz — https://polyhaven.com/license
 Grab3D scanned props — CC0-1.0 — Grab3D contributors — https://grab3d.com/ — https://grab3d.com/license/
 Rune (adapted, pinned) — MIT — the Rune contributors — https://github.com/anomalyco/rune — https://github.com/anomalyco/rune/blob/main/LICENSE
+MengTo Agent Skills (image-to-code, build-awwwards-quality-sites, slop audit) — MIT — MengTo and contributors — https://github.com/MengTo/Skills — https://github.com/MengTo/Skills/blob/main/LICENSE

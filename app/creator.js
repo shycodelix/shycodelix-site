@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import Link from "next/link";
 import { Button } from "../components/ShyUI";
+import ShyIcon from "../components/ShyIcon";
 import CreatorStatement from "../components/CreatorStatement";
 import YxzStatement from "../components/YxzStatement";
 import CreatorReels from "../components/CreatorReels";
@@ -9,20 +10,22 @@ import { MARKS, WORDMARKS } from "./brandWall";
 import CreatorBooking from "../components/CreatorBooking";
 import Reveal from "../components/Reveal";
 import { archive, profile } from "./data";
-import { WORK_ROWS, FILTERS, rowOf } from "./work/rows";
+import { FILTERS, rowOf } from "./work/rows";
 import { instagramFeatured, youTubeRail } from "../data/reels";
 import "./creator.css";
 
 /* ---------------------------------------------------------------------------
-   The portfolio home, rebuilt on the yanxinzhang.com blueprint measured on
-   2026-12-11: the name and role as kinetic word rows that close on one short
-   line, `featured work*` as index rows rather than image cards, `what i do*` as
-   three numbered pillars, the reels showcase, `clients*` with one small line
-   under it, a `got a project in mind?` close, and the `SHY* /26` stamp.
+   The portfolio home, measured against yanxinzhang.com at 1440x900 on
+   2026-12-13 (refs/yxz-measured-1440.json, refs/shy-measured.json).
 
-   The corner bars carry the nav on every route (`components/CornerBars.js`), so
-   this page has no bar of its own. The old marketing blocks are gone: there is
-   one home, and it reads this way.
+   One editorial block: a 166/166 hero set in three hand-broken rows at the
+   measured tracking, two deliberately unequal photographs pinned around the
+   type, the tall "who" plate beside a 36/54 statement, then `featured work*`
+   opening on its card row above the fold. Black on white, one accent: the
+   measured #FE3C01. No second colour, no gradient, no glass.
+
+   The corner labels carry the nav on every route (components/CornerBars.js);
+   the home keeps them at the measured 64px bar with 15/50 padding.
    --------------------------------------------------------------------------- */
 
 const jsonLd = {
@@ -47,23 +50,60 @@ const jsonLd = {
   ],
 };
 
-// The statement rows: his run of words with no spaces between them, closing on
-// one short line. Word rows are data so the row breaks are a design decision,
-// not a wrap.
-const STATEMENT_ROWS = [
-  ["shycodelix", "is", "a", "video", "editor"],
-  ["creator", "talent", "manager"],
-  ["and", "content", "creator"],
-  ["and", "the", "work", "holds."],
+// The hero's three rows are a design decision, not a wrap. Each array is one
+// line at 1440, set in 166px; the asterisk on the last line is the one accent.
+const HERO_ROWS = [
+  ["video", "editing"],
+  ["talent", "manager"],
+  [{ text: "creator", mark: "*" }],
 ];
 
-// The rows the home leads with, in the order the work index reads.
+// The statement under the hero: 36/54, one run of words, closing short.
+const STATEMENT_WORDS = [
+  "i", "cut", "short", "and", "long", "form", "that", "keeps", "people", "watching,",
+  "run", "creator", "rosters", "end", "to", "end,",
+  "and", "host", "and", "multistream", "my", "own", "feed.",
+];
+
+// The who plate: a face with a name and one line under it, at 199.5 x 275.4.
+const WHO = {
+  name: "adam b. aseniero",
+  line: "editor & talent manager",
+  alt: "shycodelix in the studio, looking at the camera",
+};
+
+// The featured cards are the measured, deliberately unequal sizes.
+const WORK_CARDS = [
+  {
+    slug: "pubg-mobile",
+    src: "/photos/boom-team.jpg",
+    width: 1600,
+    height: 901,
+    alt: "The BOOM Esports Dota 2 squad on stage at The International",
+    size: "wide",
+  },
+  {
+    slug: "shycodelix-site",
+    src: "/photos/studio.jpg",
+    width: 1241,
+    height: 1600,
+    alt: "shycodelix at the editing desk, lit from the side",
+    size: "tall",
+  },
+  {
+    slug: "avante",
+    src: "/photos/abaddon-team.jpg",
+    width: 1600,
+    height: 1066,
+    alt: "The Abaddon Esports roster after a win",
+    size: "square",
+  },
+];
+
 const FEATURED = ["pubg-mobile", "shycodelix-site", "avante", "acadarena", "ti11"]
   .map((slug) => rowOf(slug))
   .filter(Boolean);
 
-// The numbered capability matrix, (01) to (03) with sub-indexes, in Andy's own
-// words — the sub-item names are not paraphrased.
 const CAPABILITIES = [
   {
     n: "01",
@@ -106,7 +146,6 @@ const CAPABILITIES = [
   },
 ];
 
-// The twenty-one names on the wall, in the order the brief lists them.
 const CLIENTS = [
   "Avante Esports", "Drippy Lab", "Glitch Agency", "AXA Philippines",
   "DoorDash", "Whatnot", "Amazon", "BOOM Esports", "Tencent Games",
@@ -114,9 +153,6 @@ const CLIENTS = [
   "Lionne Esports", "Polaris Esports", "UNITY Productions", "Alorica",
   "IntouchCX", "McDonald's", "Nooga Taxi", "Gazoop",
 ];
-
-// The marks and the names come from app/brandWall.js, which the brand strip
-// reads too: one list, so the wall and the strip cannot disagree.
 
 const SOCIALS = [
   ["Instagram", "https://www.instagram.com/shycodelix/"],
@@ -127,19 +163,12 @@ const SOCIALS = [
   ["Facebook", "https://www.facebook.com/shycodelix/"],
 ];
 
-// The closing block asks for three kinds of work, in the three lanes.
 const QUICK_ASKS = [
   ["video editing", "Project — video editing"],
   ["creator talent management", "Project — creator talent management"],
   ["brand / creator collabs", "Collab — brand or creator"],
 ];
 
-/* The synced reels: data/reels.generated.json, written by
-   scripts/fetch-reels.mjs (Graph API sync or --add pins) and merged under the
-   hand-pinned slots in data/reels.js at build time. Absent file, empty array.
-   The path is built at read time from the working directory — a static
-   `new URL(..., import.meta.url)` would make webpack demand the file even when
-   the sync has not run yet. */
 function syncedReels() {
   try {
     const file = resolve(process.cwd(), "data", "reels.generated.json");
@@ -159,8 +188,8 @@ const FEATURED_REELS = [
 ].slice(0, 4);
 
 export default function Creator() {
-  const hero = archive.me.find((photo) => photo.src === "/photos/main.jpg");
   const hasToken = Boolean(process.env.INSTAGRAM_ACCESS_TOKEN);
+  const hero = archive.me.find((photo) => photo.src === "/photos/main.jpg");
 
   return (
     <div className="page cr">
@@ -168,44 +197,116 @@ export default function Creator() {
 
       <main id="content" data-skip-target tabIndex={-1}>
 
-        {/* ---- the statement ---- */}
+        {/* ---- the hero: one full-weight block, hand-broken ---- */}
         <section className="cr-hero" id="top">
-          <CreatorStatement
-            rows={STATEMENT_ROWS}
-            label="Adam B. Aseniero · Mandaue City and Cebu City, Philippines · open to work"
-          />
-          <p className="cr-hero-sub">
-            I cut short and long form that keeps people watching, run creator rosters end to end, and host and
-            multistream my own feed. One person, three lanes, one standard: the work ships and it holds.
-          </p>
-          <YxzStatement
-            words={[
-              "i", "cut", "short", "and", "long", "form", "that", "keeps", "people", "watching,",
-              "run", "creator", "rosters", "end", "to", "end,",
-              "and", "host", "and", "multistream", "my", "own", "feed.",
-            ]}
-          />
-          <div className="play-row">
-            <button type="button" className="play-pill">play the reel</button>
-            <button type="button" className="play-circle" aria-label="play">play</button>
-          </div>
-          <figure className="cr-hero-portrait">
-            {/* Served as the archive holds it: one img, no declared dimensions,
-                so no pixel is upscaled beyond its file. */}
-            <img src={hero.src} alt={hero.alt} />
+          <p className="cr-kicker">cebu, ph — open to work</p>
+          <CreatorStatement rows={HERO_ROWS} className="cr-hero-type" />
+
+          <figure className="card card--featured cr-pin cr-pin--a">
+            <div className="card-media">
+              <img
+                src="/photos/abaddon-team.jpg"
+                width={1600}
+                height={1066}
+                alt="The Abaddon Esports roster together after a tournament"
+                fetchPriority="high"
+              />
+            </div>
           </figure>
+
+          <figure className="card card--square cr-pin cr-pin--b">
+            <div className="card-media">
+              <img
+                src="/photos/boom-team.jpg"
+                width={1600}
+                height={901}
+                alt="The BOOM Esports Dota 2 squad on stage"
+                fetchPriority="high"
+              />
+            </div>
+          </figure>
+
         </section>
 
+        {/* ---- the statement, with the who plate beside it ---- */}
+        <section className="ed-sec ed-sec--intro cr-intro" id="about">
+          <figure className="cr-who">
+            <div className="card card--portrait">
+              <div className="card-media">
+                <img src={hero.src} width={928} height={1600} alt={WHO.alt} />
+              </div>
+            </div>
+            <figcaption>
+              <b>{WHO.name}</b>
+              <span>{WHO.line}</span>
+            </figcaption>
+          </figure>
+          <div className="cr-intro-body">
+            <YxzStatement words={STATEMENT_WORDS} />
+            <a className="cr-pill" href={`mailto:${profile.email}?subject=${encodeURIComponent("Project — let us talk")}`}>
+              start a project
+            </a>
+          </div>
+        </section>
+
+        {/* Hero media bleeds 37.6px past each side of the 40px gutters. */}
+        <figure className="cr-bleed">
+          <img src="/photos/abaddon-team.jpg" width={1600} height={1066} alt="The Abaddon Esports roster together after a tournament" fetchPriority="high" />
+        </figure>
+
+        {/* ---- the roster band: names on a loop, the reference's marquee ---- */}
+        <div className="cr-ticker" aria-hidden="true">
+          <div className="cr-ticker-track">
+            {[...CLIENTS, ...CLIENTS].map((name, i) => (
+              <span key={`${name}-${i}`} className="cr-ticker-item">
+                {name}<span className="cr-ticker-dot">*</span>
+              </span>
+            ))}
+          </div>
+        </div>
+
         {/* ---- featured work* ---- */}
-        <section id="work" className="ed-sec">
-          <h2 className="ed-head">featured work<span className="ed-star" aria-hidden="true">*</span></h2>
-          <p className="ed-note">
-            * The receipts: cuts that travelled, rosters that qualified, drops that performed. Numbers come from the
-            record; the full index filters by lane.
-          </p>
-          {/* The index arrives row by row: the work is what a visitor scrolls
-              for, and one row at a time is how it is read. */}
-          <ol className="wx-rows">
+        <section id="work" className="ed-sec ed-sec--featured cr-featured">
+          <div className="cr-gutter">
+            <h2 className="ed-head">featured work<span className="ed-star" aria-hidden="true">*</span></h2>
+            <p className="ed-note">
+              * The receipts: cuts that travelled, rosters that qualified, drops that performed. Numbers come from the
+              record; the full index filters by lane.
+            </p>
+          </div>
+          <ol className="cr-work">
+            {WORK_CARDS.map((card, index) => {
+              const row = rowOf(card.slug);
+              if (!row) return null;
+              return (
+                <li key={card.slug} className={`cr-work-card cr-work-card--${card.size}`}>
+                  <Reveal delay={index * 60}>
+                    <a href={`/work/${row.slug}/`} className="cr-work-link">
+                      <figure className="cr-work-media">
+                        <img
+                          src={card.src}
+                          width={card.width}
+                          height={card.height}
+                          alt={card.alt}
+                          loading={index === 0 ? "eager" : "lazy"}
+                        />
+                      </figure>
+                      <span className="cr-work-meta">
+                        <span>
+                          <span className="cr-work-name" style={{ viewTransitionName: `case-${row.slug}` }}>{row.name}</span>
+                          <span className="cr-work-client">{row.client}</span>
+                        </span>
+                        <span className="cr-work-go" aria-hidden="true">
+                          <ShyIcon name="arrow-ne" size="1.05rem" />
+                        </span>
+                      </span>
+                    </a>
+                  </Reveal>
+                </li>
+              );
+            })}
+          </ol>
+          <ol className="wx-rows cr-gutter">
             {FEATURED.map((row, index) => (
               <Reveal as="li" key={row.slug} delay={index * 45}>
                 <a className="wx-row" href={`/work/${row.slug}/`}>
@@ -220,21 +321,7 @@ export default function Creator() {
               </Reveal>
             ))}
           </ol>
-          <div className="card-grid" aria-label="featured cards">
-            <article className="card card--featured">
-              <div className="card-media"><img src="/photos/main.jpg" alt="" loading="lazy" /></div>
-              <span className="card-label">featured work</span>
-            </article>
-            <article className="card card--portrait">
-              <div className="card-media"><img src="/photos/main.jpg" alt="" loading="lazy" /></div>
-              <span className="card-label">portrait</span>
-            </article>
-            <article className="card card--square">
-              <div className="card-media"><img src="/photos/main.jpg" alt="" loading="lazy" /></div>
-              <span className="card-label">square</span>
-            </article>
-          </div>
-          <nav className="cr-viewall" aria-label="View all work">
+          <nav className="cr-viewall cr-gutter" aria-label="View all work">
             <Button as="a" href="/work/" tone="quiet">view all work</Button>
             {FILTERS.map((filter) => (
               <a key={filter.key} className="cr-lane-chip" href={`/work/?lane=${encodeURIComponent(filter.key)}`}>
@@ -295,8 +382,6 @@ export default function Creator() {
               </Reveal>
             ))}
           </ul>
-          {/* The names sit in their own row: a mark and a name are different
-              things, and mixing them put a mark at the end of a row of chips. */}
           <ul className="cr-marks cr-wordmarks" aria-label="Names with no mark supplied">
             {WORDMARKS.map((name, index) => (
               <Reveal as="li" key={name} className="cr-wordmark" delay={Math.min(index, 8) * 30}>

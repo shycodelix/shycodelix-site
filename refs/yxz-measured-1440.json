@@ -1,0 +1,23 @@
+{
+  "source": "https://yanxinzhang.com",
+  "viewport": "1440x900",
+  "measuredAt": "2026-12-13",
+  "method": "Playwright chromium 1.65.1, deviceScaleFactor 2, navigated, scrolled the page, returned to top, read computed styles and bounding boxes",
+  "bodyFont": "Outfit, \"Outfit Placeholder\", sans-serif",
+  "alternateFace": "EB Garamond",
+  "h1": { "fontSizePx": 166, "lineHeightPx": 166, "letterSpacingPx": -6.64, "fontWeight": 600 },
+  "statement": { "fontSizePx": 36, "lineHeightPx": 54 },
+  "accent": "#FE3C01",
+  "nav": { "heightPx": 64, "paddingBlockPx": 15, "paddingInlinePx": 50, "labels": 4 },
+  "introPaddingPx": [105, 40, 180],
+  "featuredPaddingPx": [130, 0, 80],
+  "heroMediaBleedPx": 37.6,
+  "cards": [
+    { "name": "featured", "widthPx": 327.7, "heightPx": 306.6 },
+    { "name": "portrait", "widthPx": 199.5, "heightPx": 275.4 },
+    { "name": "square", "widthPx": 213.7, "heightPx": 209 }
+  ],
+  "accentPill": { "widthPx": 260.4, "heightPx": 54, "radiusPx": 26 },
+  "pageHeightPx": 10434,
+  "note": "pageHeight is the reference file supplied for this task; the live capture on 2026-12-13 read 9267 at load because its last section lazy-mounts. The delta is recorded, not hidden."
+}

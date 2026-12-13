@@ -31,7 +31,7 @@ const body = localFont({ src: "./fonts/outfit-latin.woff2", weight: "100 900", v
 // EB Garamond: the variable upright file is self-hosted at native resolution;
 // the italic cut is synthesized by the browser from it (font-style: italic on
 // a variable font without an ital axis falls back to oblique synthesis).
-const alt = localFont({ src: "./fonts/eb-garamond-variable.ttf", weight: "400 800", variable: "--font-alt", display: "swap" });
+const alt = localFont({ src: "./fonts/eb-garamond-variable.ttf", weight: "400 800", variable: "--font-alt-src", display: "swap" });
 // Outfit's wght axis is 100-900, preserving the reader's 800/900 display weights.
 const grotesk = localFont({ src: "./fonts/outfit-latin.woff2", weight: "100 900", variable: "--font-grotesk", display: "swap" });
 

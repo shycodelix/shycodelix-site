@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Outfit";
+  src: url("/assets/fonts/outfit-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ---------------------------------------------------------------------------
    shycodelix — the design token layer.
 
@@ -69,9 +77,9 @@
      generic stack after it — measured as a serif poster on /work. The
      `next/font` variables are the `__variable_*` classes on <html>; the
      semantic tokens below name the families directly. */
-  --font-display: "Outfit", Impact, sans-serif;
-  --font-body: "Outfit", system-ui, sans-serif;
-  --font-alt: "EB Garamond", Georgia, serif;
+  --font-display: "Outfit", var(--font-grotesk), Impact, sans-serif;
+  --font-body: "Outfit", var(--font-grotesk), system-ui, sans-serif;
+  --font-alt: var(--font-alt-src), Georgia, serif;
   --font-mono: var(--font-micro), ui-monospace, "SF Mono", Menlo, monospace;
 
   --text-2xs: 10px;
