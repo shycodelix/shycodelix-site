@@ -105,7 +105,6 @@ export async function runHomeReaderGate(url = URL_ARG) {
         const el = document.querySelector(`#live-home ${sel}`);
         if (!el) return { sel, missing: true };
         const { base, media } = behind(el, pageRoot);
-        const sectionFill = getComputedStyle(el).backgroundColor;
         let worst = { ratio: 99, text: "", size: 0, large: false };
         let measured = 0;
         let overMedia = 0;
@@ -132,7 +131,7 @@ export async function runHomeReaderGate(url = URL_ARG) {
           measured += 1;
           if (value < worst.ratio) worst = { ratio: Number(value.toFixed(2)), text: text.slice(0, 34), size, large };
         }
-        return { sel, bg: `rgb(${base.join(" ")})`, sectionFill: getComputedStyle(el).backgroundColor, media, worst, measured, overMedia };
+        return { sel, bg: `rgb(${base.join(" ")})`, media, worst, measured, overMedia };
       });
 
       const band = document.querySelector("#live-home .rd-capability-band");
