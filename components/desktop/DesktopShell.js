@@ -572,8 +572,14 @@ export default function DesktopShell({ initialApp = "finder" }) {
           );
         })}
         <div className="mb-right">
-          <span className="mb-status mb-fps" aria-label="Frame rate">
-            {fps.toFixed(0)} fps
+          <a className="mb-link" href="/work">work</a>
+          <a className="mb-link" href="/">shy*</a>
+          <a className="mb-link" href="mailto:shycodelix@gmail.com">mail</a>
+          {/* A readout prints only a measured number. The counter needs a few
+              frames before it has one, and `0 fps` was that empty state, not a
+              stalled desk. */}
+          <span className="mb-status mb-fps" aria-label={fps >= 1 ? `Frame rate ${fps.toFixed(0)} fps` : "Frame rate measuring"}>
+            {fps >= 1 ? `${fps.toFixed(0)} fps` : "—"}
           </span>
           <button type="button" className="mb-status" aria-label="Spotlight" onClick={() => setSpotlight(true)}>
             <ShyIcon name="search" size="0.95em" />

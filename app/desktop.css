@@ -1923,3 +1923,15 @@
   outline-offset: 2px;
   border-radius: var(--radius-md);
 }
+
+/* The menu bar's own links: the three destinations the corner labels carry on
+   the reading routes, inside the chrome instead of over it. */
+.mb-link {
+  color: var(--n-100);
+  font-size: 0.72rem;
+  text-decoration: none;
+  padding: 4px 6px;
+  border-radius: var(--radius-xs);
+}
+.mb-link:hover { background: color-mix(in oklab, var(--n-50) 14%, transparent); }
+.mb-link:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
