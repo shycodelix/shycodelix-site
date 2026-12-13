@@ -11,6 +11,7 @@
 }
 html:has(.rv), body:has(.rv) { background: #0b0c0b; }
 
+.rv-theme.rd-rail-actions { display: flex; gap: 0.4rem; }
 .rv-theme { position: fixed; top: 0.8rem; right: 0.9rem; z-index: 31; display: flex; gap: 0.4rem; padding: 0.3rem; background: #0b0c0b; }
 .rd-theme-chip { background: #0b0c0b; border: 1px solid rgba(242, 234, 214, 0.3); background: transparent; color: inherit; font: 500 0.7rem/1 var(--font-micro, monospace); padding: 0.35rem 0.5rem; border-radius: 2rem; cursor: pointer; }
 .rd-theme-chip:focus-visible { outline: 2px solid #FE3C01; outline-offset: 2px; }

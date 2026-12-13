@@ -27,8 +27,9 @@ test("the bottom corners sit on a band, not on a word", () => {
 // 6d59973e live: two round surface chips floated over the small SHYCODELIX *
 // label. The label reserves their width, and the chips paint their own ground.
 test("the surface chips never sit on the small label", () => {
-  assert.match(reader, /\.rd-motion-title[^{]*\{[^}]*padding-right:\s*clamp\(7rem/);
+  assert.match(reader, /\.rd-motion-title[^{]*\{[^}]*max-width:\s*calc\(100% - clamp\(7rem/);
   assert.match(reader, /\.rv-theme\s*\{[^}]*position:\s*fixed/);
+  assert.match(view, /rd-rail-actions/);
   assert.match(reader, /\.rd-theme-chip\s*\{[^}]*background:\s*#0b0c0b/);
   fc.assert(
     fc.property(fc.constantFrom("Dark reading surface", "Light reading surface"), (label) => {

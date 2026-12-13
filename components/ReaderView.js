@@ -139,7 +139,7 @@ export default function ReaderView() {
   return (
     <div className="page rd rv" ref={host}>
       <canvas className="rv-field" ref={canvasRef} aria-hidden="true" />
-      <div className="rv-theme" role="group" aria-label="Surface">
+      <div className="rv-theme rd-rail-actions" role="group" aria-label="Surface">
         <button type="button" className="rd-theme-chip" aria-label="Dark reading surface" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}>Aa</button>
         <button type="button" className="rd-theme-chip" aria-label="Light reading surface" aria-pressed={theme === "light"} onClick={() => setTheme("light")}>Aa</button>
       </div>
