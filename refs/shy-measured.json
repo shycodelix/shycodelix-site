@@ -1,7 +1,7 @@
 {
   "viewport": "1440x900",
   "source": "http://127.0.0.1:3001/",
-  "measuredAt": "2026-12-13T00:58:26.998Z",
+  "measuredAt": "2026-12-13T01:18:25.323Z",
   "table": [
     {
       "property": "pageHeight",
@@ -11,9 +11,9 @@
     },
     {
       "property": "font.body",
-      "reference": "Outfit, \"Outfit Placeholder\", sans-serif",
-      "ours": "Outfit, grotesk, \"grotesk Fallback\", system-ui, sans-serif, system-ui, sans-serif",
-      "delta": "n/a"
+      "reference": "Outfit",
+      "ours": "Outfit",
+      "delta": 0
     },
     {
       "property": "h1.size",
@@ -53,9 +53,9 @@
     },
     {
       "property": "accent",
-      "reference": "#FE3C01",
-      "ours": "rgb(254, 60, 1)",
-      "delta": "n/a"
+      "reference": "#fe3c01",
+      "ours": "#fe3c01",
+      "delta": 0
     },
     {
       "property": "nav.height",

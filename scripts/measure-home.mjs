@@ -56,16 +56,24 @@ const ours = await page.evaluate(() => {
   };
 });
 
+// The two text rows are compared on the part that carries the design: the
+// first family in the stack, and the accent as one hex value.
+const firstFamily = (stack) => String(stack).split(",")[0].replace(/["']/g, "").trim();
+const hex = (color) => {
+  const m = String(color).match(/rgba?\((\d+), ?(\d+), ?(\d+)/);
+  return m ? "#" + [1, 2, 3].map((i) => Number(m[i]).toString(16).padStart(2, "0")).join("") : String(color).toLowerCase();
+};
+
 const rows = [
   ["pageHeight", ref.pageHeightPx, ours.pageHeight],
-  ["font.body", ref.bodyFont, ours.bodyFont],
+  ["font.body", firstFamily(ref.bodyFont), firstFamily(ours.bodyFont)],
   ["h1.size", ref.h1.fontSizePx, ours.h1.size],
   ["h1.line", ref.h1.lineHeightPx, ours.h1.line],
   ["h1.tracking", ref.h1.letterSpacingPx, ours.h1.tracking],
   ["h1.weight", ref.h1.fontWeight, ours.h1.weight],
   ["statement.size", ref.statement.fontSizePx, ours.statement.size],
   ["statement.line", ref.statement.lineHeightPx, ours.statement.line],
-  ["accent", ref.accent, ours.accent],
+  ["accent", ref.accent.toLowerCase(), hex(ours.accent)],
   ["nav.height", ref.nav.heightPx, ours.nav.height],
   ["nav.padBlock", ref.nav.paddingBlockPx, ours.nav.padBlock],
   ["nav.padInline", ref.nav.paddingInlinePx, ours.nav.padInline],
