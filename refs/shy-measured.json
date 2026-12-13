@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-13T00:38:07.446Z",
+  "measuredAt": "2026-12-13T00:45:44.133Z",
   "base": "http://127.0.0.1:3001",
   "reference": "https://yanxinzhang.com/",
   "viewport": {
@@ -93,15 +93,33 @@
       "height": 844
     },
     "values": {
-      "body.fontSize": 16,
-      "hero.h1.fontSize": 60,
-      "statement.fontSize": 36,
+      "body.fontSize": 13,
+      "hero.h1.fontSize": 50.6,
+      "statement.fontSize": 22,
       "intro.paddingTop": 105,
       "featured.paddingTop": 130,
       "pill.width": 260.4,
       "who.width": 199.5,
-      "pageHeight": 9057,
-      "overflow": 0
+      "pageHeight": 8583,
+      "overflow": 0,
+      "headLines": [
+        {
+          "text": "shycodelix*",
+          "width": 358,
+          "textWidth": 259
+        },
+        {
+          "text": "videoeditor,",
+          "width": 358,
+          "textWidth": 272
+        },
+        {
+          "text": "talentmanager",
+          "width": 358,
+          "textWidth": 332
+        }
+      ],
+      "headClipped": false
     }
   }
 }
