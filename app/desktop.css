@@ -1993,3 +1993,33 @@
   font-size: var(--text-sm);
   white-space: pre-wrap;
 }
+
+/* The window menu: the third gesture, beside a drag and a double click. Inside
+   the window's own box, so it is never half off the desk. */
+.desk-win-menu {
+  position: absolute;
+  width: 208px;
+  padding: 5px;
+  display: grid;
+  gap: 2px;
+  background: var(--glass-popover);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-md);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+  color: var(--ink);
+  z-index: 40;
+}
+
+.desk-win-menu:focus {
+  outline: none;
+}
+
+.desk-win-menu .mb-item[data-active="true"] {
+  background: var(--signal);
+  color: var(--signal-ink);
+}
+
+.desk-win-menu .mb-item:disabled {
+  opacity: 0.45;
+}

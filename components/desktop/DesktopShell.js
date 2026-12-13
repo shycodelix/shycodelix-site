@@ -16,6 +16,7 @@ import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js
 import { CHROME, clampWindow, minFor, nextTrapIndex, resizeRect, snapToPeers, spotFor, workArea } from "../../lib/desktop/layout.js";
 import { DESK_STORE_KEY, normalizeSettings, recalledWindow, rememberWindow, snapRect } from "../../packages/desktop/index.js";
 import { readSession, snapshotSession } from "../../lib/desktop/session.js";
+import { firstEnabled, menuPlacement, menuStep, windowMenu } from "../../lib/desktop/windowmenu.js";
 import { resolveScale } from "../../packages/motion/index.js";
 import AppBody from "./AppBody";
 
@@ -117,6 +118,56 @@ function WindowFrame({ win, area, peers, focused, dispatch, onGeometry, onGuide,
   const app = appById(win.appId);
   const zoom = () => dispatch({ type: "zoom", id: win.id, bounds: area });
 
+  /* Right click on the title bar: the same three actions the lights carry, with
+     the chords written out. Kept inside the window's own box, so it can never be
+     half off the desk. */
+  const [menu, setMenu] = useState(null);
+  const [active, setActive] = useState(0);
+  const items = windowMenu(win, { area });
+
+  const openMenu = (event) => {
+    event.preventDefault();
+    dispatch({ type: "focus", id: win.id });
+    const box = { x: win.x, y: win.y, w: win.w, h: win.h };
+    const at = menuPlacement(box, { x: event.clientX, y: event.clientY });
+    setMenu({ x: at.x - win.x, y: at.y - win.y });
+    setActive(firstEnabled(items));
+  };
+
+  const runItem = (id) => {
+    setMenu(null);
+    if (id === "close") dispatch({ type: "close", id: win.id });
+    else if (id === "minimise") dispatch({ type: "minimise", id: win.id });
+    else if (id === "zoom") zoom();
+  };
+
+  const onMenuKey = (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      const item = items[active];
+      if (!item || item.disabled) return;
+      event.preventDefault();
+      runItem(item.id);
+      return;
+    }
+    const next = menuStep(active, items.length, event.key);
+    if (next === -1) setMenu(null);
+    else setActive(next);
+    if (next !== active) event.preventDefault();
+  };
+
+  // A click anywhere else, or a key on the desk, closes it: a menu that outlives
+  // its pointer is a menu you have to hunt for.
+  useEffect(() => {
+    if (!menu) return undefined;
+    const close = () => setMenu(null);
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [menu]);
+
   return (
     <section
       className="desk-win"
@@ -129,7 +180,7 @@ function WindowFrame({ win, area, peers, focused, dispatch, onGeometry, onGuide,
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      <header className="desk-win-bar" onPointerDown={startDrag} onDoubleClick={zoom}>
+      <header className="desk-win-bar" onPointerDown={startDrag} onDoubleClick={zoom} onContextMenu={openMenu}>
         <div className="desk-win-lights">
           <button type="button" className="desk-win-light" data-kind="close" aria-label={`Close ${win.title}`} onClick={() => dispatch({ type: "close", id: win.id })} />
           <button type="button" className="desk-win-light" data-kind="min" aria-label={`Minimise ${win.title}`} onClick={() => dispatch({ type: "minimise", id: win.id })} />
@@ -138,6 +189,34 @@ function WindowFrame({ win, area, peers, focused, dispatch, onGeometry, onGuide,
         <span className="desk-win-title">{win.title}</span>
         <ShyIcon name={app?.icon || "cube"} size="0.9em" title={app?.title} />
       </header>
+      {menu ? (
+        <div
+          className="desk-win-menu"
+          role="menu"
+          aria-label={`${win.title} menu`}
+          style={{ left: menu.x, top: menu.y }}
+          onKeyDown={onMenuKey}
+          tabIndex={-1}
+          ref={(node) => node?.focus?.()}
+        >
+          {items.map((item, index) => (
+            <button
+              type="button"
+              role="menuitem"
+              className="mb-item"
+              key={item.id}
+              disabled={item.disabled}
+              aria-disabled={item.disabled}
+              data-active={index === active}
+              onClick={() => runItem(item.id)}
+              onMouseEnter={() => setActive(index)}
+            >
+              <span>{item.label}</span>
+              <kbd>{item.shortcut}</kbd>
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="desk-win-body">{children}</div>
       {["n", "s", "e", "w", "nw", "ne", "sw", "se"].map((edge) => (
         <span key={edge} className="desk-win-handle" data-edge={edge} onPointerDown={startResize(edge)} />
