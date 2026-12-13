@@ -412,7 +412,8 @@ export default function Room07() {
       fpsN += 1;
       if (now - fpsT >= 800) {
         const span = now - fpsT;
-        const out = { fps: Math.round((fpsN * 1000) / span), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), gpuMs: +(renderMs / fpsN).toFixed(2), ready: true };
+        const tris = renderer.info.render.triangles;
+        const out = { fps: Math.round((fpsN * 1000) / span), calls: renderer.info.render.calls, tris, triangles: tris, dpr: renderer.getPixelRatio(), gpuMs: +(renderMs / fpsN).toFixed(2), ready: true };
         renderMs = 0;
         setUi((st) => ({ ...st, ...out }));
         window.__room07 = out;
