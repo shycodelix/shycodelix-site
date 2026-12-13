@@ -31,13 +31,7 @@ html[data-rd-theme="light"]:has(.rv) { --cb-ground: #f4f0e6; }
   max-width: none;
 }
 @media (max-width: 640px) {
-  .page.rd.rv > .rv-theme {
-    top: auto;
-    bottom: 0.4rem;
-    right: auto;
-    left: 50%;
-    transform: translateX(-50%);
-  }
+  .page.rd.rv > .rv-theme { top: 3.4rem; right: 0.7rem; }
 }
 .rd-theme-chip { background: #0b0c0b; border: 1px solid rgba(242, 234, 214, 0.3); color: inherit; font: 500 0.7rem/1 var(--font-micro, monospace); padding: 0.35rem 0.5rem; border-radius: 2rem; cursor: pointer; }
 .rd-theme-chip:focus-visible { outline: 2px solid #FE3C01; outline-offset: 2px; }
@@ -146,7 +140,7 @@ html[data-rd-theme="light"] .page.rd.rv .rv-eyebrow b,
 html[data-rd-theme="light"] .page.rd.rv .rv-title span:nth-child(3) i { color: #b32a00; }
 html[data-rd-theme="light"] .page.rd.rv .rv-links a.rv-mail { color: #b32a00; border-color: #b32a00; }
 html[data-rd-theme="light"] .page.rd.rv .rv-work a:hover { color: #b32a00; }
-html[data-rd-theme="light"] .page.rd.rv .rv-field { opacity: 0.25; }
+html[data-rd-theme="light"] .page.rd.rv .rv-field { opacity: 0.1; }
 html[data-rd-theme="light"] .page.rd.rv .rv-links a.rv-mail { color: #b32a00 !important; border-color: #b32a00 !important; }
 /* Bottom band: the corner labels never sit on a word. */
 /* The bottom band is chrome now, so the page only has to clear it. */
