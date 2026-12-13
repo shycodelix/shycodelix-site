@@ -4409,3 +4409,50 @@ html.has-cursor .px-cursor { display: none !important; }
   line-height: 1.5;
   color: #5f6676;
 }
+
+/* The wangan hold: a pause and a result, on the same glass as the rest of the
+   desk. Motion is never reduced here — there is no reduced-motion branch in
+   this file, on purpose. */
+.wmm-hold {
+  position: absolute;
+  inset: auto 0 0 0;
+  margin: 0 auto 18px;
+  width: min(420px, calc(100% - 32px));
+  padding: 16px 18px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  background: rgba(6, 10, 18, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  color: #eef2f7;
+  text-align: left;
+}
+
+.wmm-hold h3 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+.wmm-hold p {
+  margin: 0;
+  opacity: 0.75;
+}
+
+.wmm-hold dl {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 4px 18px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.wmm-hold dt {
+  opacity: 0.6;
+  font-size: 0.75rem;
+}
+
+.wmm-hold dd {
+  margin: 0;
+}

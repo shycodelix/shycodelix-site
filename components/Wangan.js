@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createEngine } from "./Chiptune";
 import { createVehicle, draftStrength, shiftVehicle, stepVehicle } from "../packages/avante-engine/src/physics.js";
 import { isTopWindow } from "./desktopFocus";
+import { emptyCard as blankCard, readCard as loadCard, writeCard } from "../lib/wangan/card.js";
+import { createRace, formatClock, pauseRace, raceResult, remainingMs, resumeRace, stepRace } from "../lib/wangan/race.js";
 
 /* ---------------------------------------------------------------------------
    WANGAN.EXE — midnight expressway
@@ -40,11 +42,9 @@ function wanganSpec(car) {
     spool: car.spool,
   };
 }
-const CARD_KEY = "shycodelix.wangan.card";
-// The cabinet was WMMTD_XYZ before it was WANGAN, so the card it wrote then is
-// still this browser's card. The old key is read once and copied forward: a
-// renamed save is not a lost save.
-const LEGACY_CARD_KEY = "shycodelix.wmmt.card";
+// The card key, the old cabinet's key and the copy forward all live in
+// `lib/wangan/card.js` now: a renamed save is not a lost save, and the reader
+// that proves it has tests.
 
 const CARS = [
   { id: "s30", name: "Devil Z S30", spec: "3.1 L L28 · FR", hp: 600, top: 318, accel: 3300, grip: 0.72, spool: 0.55, body: "#1b2634", trim: "#5fd4ff" },
@@ -145,39 +145,12 @@ function auraFor(km) {
   return found;
 }
 
-function emptyCard() {
-  return { name: "SHY-032", car: 0, course: 0, km: 0, records: { distance: 0, top: 0, split: 0, rival: 0 } };
-}
-
-function readCard() {
-  try {
-    let stored = localStorage.getItem(CARD_KEY);
-    if (!stored) {
-      const legacy = localStorage.getItem(LEGACY_CARD_KEY);
-      if (legacy) {
-        stored = legacy;
-        try { localStorage.setItem(CARD_KEY, legacy); } catch {}
-      }
-    }
-    const raw = JSON.parse(stored || "null");
-    if (!raw || typeof raw !== "object") return emptyCard();
-    const records = raw.records && typeof raw.records === "object" ? raw.records : {};
-    return {
-      name: typeof raw.name === "string" && raw.name.trim() ? raw.name.slice(0, 12).toUpperCase() : "SHY-032",
-      car: clamp(Number(raw.car) || 0, 0, CARS.length - 1),
-      course: clamp(Number(raw.course) || 0, 0, COURSES.length - 1),
-      km: Math.max(0, Number(raw.km) || 0),
-      records: {
-        distance: Math.max(0, Number(records.distance) || 0),
-        top: Math.max(0, Number(records.top) || 0),
-        split: Math.max(0, Number(records.split) || 0),
-        rival: Math.max(0, Number(records.rival) || 0),
-      },
-    };
-  } catch {
-    return emptyCard();
-  }
-}
+const emptyCard = blankCard;
+// The card, its old key and its migration are `lib/wangan/card.js`: one reader,
+// one version stamp, and a test for a truncated file and a file that is not a
+// save at all.
+const readCard = () => loadCard(localStorage).card;
+const saveCardTo = (next) => writeCard(localStorage, next);
 
 export default function Wangan({ sound, say }) {
   const canvasRef = useRef(null);
@@ -193,6 +166,11 @@ export default function Wangan({ sound, say }) {
   const [camera, setCamera] = useState("chase");
   const [hud, setHud] = useState({ kmh: 0, gear: 1, rpm: 0, boost: 0, distance: 0, delta: 0, rival: "", top: 0, place: 1 });
   const [note, setNote] = useState("");
+  // The run itself: a clock with an end, a pause that stops it, and a result
+  // the player can start again from.
+  const race = useRef(null);
+  const held = useRef(null);
+  const [overlay, setOverlay] = useState(null);
 
   useEffect(() => {
     const stored = readCard();
@@ -203,9 +181,7 @@ export default function Wangan({ sound, say }) {
 
   const saveCard = useCallback((next) => {
     setCard(next);
-    try {
-      localStorage.setItem(CARD_KEY, JSON.stringify(next));
-    } catch {}
+    saveCardTo(next);
   }, []);
 
   const play = useCallback((name) => {
@@ -253,9 +229,42 @@ export default function Wangan({ sound, say }) {
     setMode("race");
     setNote("");
     music.current = { at: 0, step: 0 };
+    race.current = createRace(performance.now());
+    held.current = null;
+    setOverlay(null);
     play("level");
     say?.("Wangan: the card is inserted. Six gears, four routes, and a rival somewhere up the expressway.");
   }, [carId, courseId, play, say]);
+
+  const holdRace = useCallback(() => {
+    if (!race.current || race.current.finished) return;
+    if (held.current === "pause") {
+      held.current = null;
+      race.current = resumeRace(race.current);
+      setOverlay(null);
+    } else {
+      held.current = "pause";
+      race.current = pauseRace(race.current);
+      setOverlay({ kind: "pause" });
+    }
+  }, []);
+
+  const finish = useCallback((state) => {
+    held.current = "result";
+    const result = raceResult(race.current);
+    setOverlay({
+      kind: "result",
+      result,
+      kmh: Math.round(state?.top || 0),
+      rival: state?.rivalGap ?? null,
+    });
+    const metres = result.distance;
+    if (metres > 0) {
+      const next = { ...card, km: Math.round(card.km + metres / 1000) };
+      saveCard(next);
+    }
+    say?.(`Run finished: ${result.clock}, ${result.distance} metres, top speed ${Math.round(state?.top || 0)} km/h.`);
+  }, [card, saveCard, say]);
 
   const stop = useCallback(() => {
     const state = sim.current;
@@ -283,9 +292,7 @@ export default function Wangan({ sound, say }) {
       }
       if (!changed) return prev;
       const next = { ...prev, records, km: Math.round(prev.km) };
-      try {
-        localStorage.setItem(CARD_KEY, JSON.stringify(next));
-      } catch {}
+      saveCardTo(next);
       return next;
     });
   }, []);
@@ -320,7 +327,14 @@ export default function Wangan({ sound, say }) {
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
 
+      // A held run takes no time and no distance: the pause is a pause, not a
+      // slower race.
+      if (held.current) {
+        render(ctx, state, track.current, course, car, camera);
+        return;
+      }
       stepPhysics(state, track.current, car, dt, auto);
+      race.current = stepRace(race.current, dt * 1000, state.distance);
 
       // The music is the expressway's own: a bass arpeggio whose tempo rises
       // with the needle, and an engine note that follows the revs.
@@ -356,7 +370,10 @@ export default function Wangan({ sound, say }) {
           rival: rival ? rival.name : "",
           top: state.top,
           place: state.passed + 1,
+          clock: formatClock(race.current?.elapsed || 0),
+          left: formatClock(remainingMs(race.current)),
         });
+        if (race.current?.finished) finish(state);
         if (state.distance > 1000 && state.distance > card.records.distance) record({ distance: Math.round(state.distance) });
         if (state.top > card.records.top) record({ top: state.top });
       }
@@ -384,6 +401,7 @@ export default function Wangan({ sound, say }) {
       else if (key === "q" || key === "Control") shift(state, -1, auto, play);
       else if (key === "m") setAuto((value) => !value);
       else if (key === "r") resetCar(state);
+      else if (key === "p" || key === "Escape") holdRace();
     };
     const up = (event) => {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -557,7 +575,31 @@ export default function Wangan({ sound, say }) {
               role="img"
               aria-label={`${COURSES[courseId].name}: drive the expressway with the arrow keys.`}
             />
+            {overlay ? (
+              <div className="wmm-hold" role="dialog" aria-modal="true" aria-label={overlay.kind === "pause" ? "Race paused" : "Race result"}>
+                {overlay.kind === "pause" ? (
+                  <>
+                    <h3>Paused</h3>
+                    <p>The clock is stopped. The expressway is not going anywhere.</p>
+                    <button type="button" className="px-btn primary" onClick={holdRace}>Resume</button>
+                    <button type="button" className="px-btn" onClick={() => { held.current = null; setOverlay(null); stop(); }}>End run</button>
+                  </>
+                ) : (
+                  <>
+                    <h3>{overlay.result.reason === "distance" ? "Course complete" : "Time up"}</h3>
+                    <dl>
+                      <div><dt>Time</dt><dd>{overlay.result.clock}</dd></div>
+                      <div><dt>Distance</dt><dd>{overlay.result.distance.toLocaleString()} m</dd></div>
+                      <div><dt>Top speed</dt><dd>{overlay.kmh} km/h</dd></div>
+                    </dl>
+                    <button type="button" className="px-btn primary" onClick={start}>Race again</button>
+                    <button type="button" className="px-btn" onClick={stop}>Back to the cabinet</button>
+                  </>
+                )}
+              </div>
+            ) : null}
             <div className="wmm-overlay">
+              <span className="wmm-chip">{overlay?.kind === "pause" ? "paused" : `time ${hud.clock || "0:00"} · ${hud.left || "3:00"} left`}</span>
               <span className="wmm-chip">{hud.rival ? `rival ${hud.delta >= 0 ? "+" : ""}${hud.delta} m` : "clear road"}</span>
               <span className="wmm-chip">{COURSES[courseId].marks}</span>
               <span className="wmm-chip">{camera}</span>
@@ -589,6 +631,7 @@ export default function Wangan({ sound, say }) {
             </button>
             <button type="button" className="px-btn" onClick={() => setAuto((value) => !value)}>{auto ? "AT" : "MT"}</button>
             <button type="button" className="px-btn" onClick={() => sim.current && resetCar(sim.current)}>Reset car</button>
+            <button type="button" className="px-btn" onClick={holdRace}>{overlay?.kind === "pause" ? "Resume" : "Pause"}</button>
             <button type="button" className="px-btn" onClick={stop}>End run</button>
           </div>
           <p className="px-help">
