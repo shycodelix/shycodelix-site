@@ -157,6 +157,23 @@
   min-height: 54px;
   border-radius: 26px;
   padding-block: 0;
+  /* The shared button's label is 13px — small text, so 4.5:1 — and the
+     reference's white on the accent is 3.58:1, which does not hold at that
+     size. The button carries the page's ink on the accent, which is 5.4:1 on
+     paper and is what the light surface already chose; on the reader's dark
+     surface the ink is near-white at 3.20:1, so there the ink is the surface
+     colour instead. */
+  font-size: var(--text-lg);
+}
+
+/* `--signal-ink` is the page's ink, and on the reader's dark surface that ink
+   is near-white: 3.20:1 on the accent, which the contrast sweep named. On the
+   dark surface the button's ink is the surface colour, so it reads as dark on
+   orange; on the light surface the ink is already dark on the accent. White on
+   the accent is 3.58:1 and does not hold at 13px either, so neither surface
+   carries it. */
+.page.rd[data-rd-theme="dark"] .rd-hero-actions [data-tone="primary"] {
+  color: var(--rd-paper);
 }
 
 /* The shared button hovers to mint, which would be a second hue on a page with
