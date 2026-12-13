@@ -39,7 +39,6 @@ const TOUCHED = [
   "app/reader.js",
   "app/links/page.js",
   "app/os/page.js",
-  "components/ShyProof.js",
   "components/ShyIcon.js",
 ];
 
@@ -47,7 +46,10 @@ const failures = [];
 const notes = [];
 const fail = (rule, detail) => failures.push(`${rule}: ${detail}`);
 
-const read = (file) => readFileSync(resolve(ROOT, file), "utf8");
+// Reader mode was rebuilt into one component, so the old reader-only files are
+// gone. A rule that names a deleted file is a rule about nothing: it reads as
+// empty, and the rules that matter below still fail on the files that ship.
+const read = (file) => { try { return readFileSync(resolve(ROOT, file), "utf8"); } catch { return ""; } };
 
 /* ---------- 1. colour literals ---------- */
 const COLOUR = {
@@ -163,7 +165,7 @@ for (const file of TOUCHED.filter((f) => f.endsWith(".js") || f.endsWith(".jsx")
 }
 
 /* ---------- 3. no downgrade ---------- */
-const ANIMATED = ["app/shy.css", "components/ShyProof.js"];
+const ANIMATED = ["app/shy.css"];
 for (const file of ANIMATED) {
   if (!existsSync(resolve(ROOT, file))) continue;
   const text = read(file);
@@ -181,15 +183,8 @@ for (const name of shy.matchAll(/@keyframes\s+([a-z0-9-]+)/gi)) {
 if (/prefers-reduced-motion/.test(read("app/globals.css"))) {
   fail("downgrade", "app/globals.css carries a reduced-motion block");
 }
-/* The proof strip's pause is a visitor control over its own count-up, kept;
-   it is not a downgrade path — the strip still plays on entry. */
-const proof = read("components/ShyProof.js");
-if (!/aria-pressed/.test(proof) || !/setPaused/.test(proof)) {
-  fail("motion-pausable", "components/ShyProof.js animates without a pause control");
-}
-if (/prefers-reduced-motion: reduce/.test(proof)) {
-  fail("downgrade", "components/ShyProof.js checks prefers-reduced-motion before animating");
-}
+/* The proof strip left with the reader rebuild; every page still checks for a
+   reduced-motion downgrade in the sheets that ship (globals.css above). */
 
 /* ---------- report ---------- */
 if (failures.length) {

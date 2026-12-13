@@ -61,7 +61,14 @@
   --ink-faint: color-mix(in oklab, var(--n-50) 38%, var(--paper));
   --line: color-mix(in oklab, var(--n-50) 14%, var(--paper));
   --line-strong: color-mix(in oklab, var(--n-50) 26%, var(--paper));
-  --signal: var(--mint-400);
+  --signal: #FE3C01; /* the one accent: the mint is gone from the signal */
+  /* Reader-era names, kept for the shared rules that still read them. Their
+     own stylesheet is gone; these are the site's values. */
+  --rd-accent: var(--signal);
+  --rd-accent-ink: var(--signal);
+  --rd-ink-soft: var(--ink-dim);
+  --rd-dusk: var(--paper);
+  --rd-text: var(--ink);
   --signal-ink: #062018;
   --warn: var(--amber-400);
   --danger: var(--red-400);
