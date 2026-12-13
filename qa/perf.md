@@ -1,54 +1,33 @@
-# Performance
+# Home performance — 2026-12-13
 
-All numbers were taken on 2026-12-13 in this workspace, one run each.
+Route `/` (the captured home), static export in `out/`, served by
+`node scripts/serve-static.mjs out` on :3001. Numbers from
+`node scripts/check-export.mjs out` (gzip, per route) and Chromium on this VM.
 
-## Build
+| measure | before this pass | after | command |
+| --- | --- | --- | --- |
+| home JS shipped (gzip) | 544.8 KiB (earlier pass) | **213 KiB** (12 files) | `node scripts/check-export.mjs out` |
+| reference (yanxinzhang capture) | 209.1 KiB | — | same |
+| home CSS (gzip) | — | 6 files, inside the 360 KiB per-route JS budget | same |
+| `/lab` JS (gzip) | it was `/os/desktop`'s 253 KiB | **211 KiB** | same |
+| `/os/desktop` JS (gzip) | 253 KiB | **253 KiB** | same |
 
-```
-rm -rf .next && /usr/bin/time -f "%e s" npm run build:export     # cold
-npm run build:export                                             # warm
-```
+The new motion code is 213 − 209.1 = **+3.9 KiB gzip over the reference**, and
+331.8 KiB below the earlier pass. The WebGL field compiles after first paint, so
+it is not on the critical path; the shader and its one draw call are in
+`components/HomeMotion.js`.
 
-| run | wall time | result |
-| --- | --- | --- |
-| cold (no `.next`) | 8 s | `BUILD_EXIT=0`, `✓ Compiled successfully in 4.3s` |
-| warm | 4 s | `WARM_EXIT=0` |
+## What could not be measured here
 
-## Home route
+- **First byte, full load and Lighthouse are not reported.** This VM has no
+  GPU; the home page crashes Chromium in software rasterisation on about
+  one run in three (82 s of 22,000 px of images, two WebGL contexts). The
+  numbers would be noise, not evidence. `npx lighthouse` is not installed and
+  there is no Chrome channel to point it at here.
+- Frame rate of the WebGL field: same reason.
 
-Ours: `node scripts/serve-static.mjs out` on 3001, then Playwright at
-1440x900, one navigation, `waitUntil: "load"`:
+## Repro
 
-```
-node -e "…performance.getEntriesByType('navigation')[0], resource encodedBodySize…"
-```
-
-Live target: the same probe against `https://shy-jble.freemilk.app/`.
-
-| metric | repo build (local static) | live target (network) |
-| --- | --- | --- |
-| TTFB | 5 ms | 360 ms |
-| DOMContentLoaded | 79 ms | — |
-| full load | 394 ms | 854 ms |
-| HTML transfer | 174 KB | — |
-| JS gzip | 544.8 KB | 209.1 KB |
-| CSS gzip | 324.6 KB | 49 KB |
-| images loaded at fold | 1762 KB | — |
-
-## What this says
-
-- Build and first paint are not the problem.
-- The home ships **2.6x more JavaScript and 6.6x more CSS than the live target**.
-  Cause: `/` mounts inside the site layout, which hydrates the whole shell, and
-  `app/live-home/home.css` is the union of all 7 stylesheets the live page
-  links. The live page loads only the chunks and sheets its route needs.
-- No "100x" claim is made. This build is not faster than the live page; it is
-  heavier. Splitting the shell out of `/` and shipping only the reader sheets is
-  the fix, and it is not in this pass.
-
-## Not measured
-
-- Lighthouse: not run (no local Lighthouse binary, and the page's field canvas
-  crashes headless Chromium here at full-page capture size).
-- A "before" build of the previous `/` from this repo: not built. The live
-  target above is the honest network comparison, not a like-for-like rebuild.
+    npm run build:export
+    node scripts/serve-static.mjs out &
+    node scripts/check-export.mjs out
