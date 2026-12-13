@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import "./live-home/home.css";
 import "./live-home/skin.css";
+import HomeMotion from "../components/HomeMotion";
 
 // `/` is the captured live home, mounted whole. See scripts/import-live-home.mjs.
 export const metadata = {
@@ -15,10 +16,13 @@ const html = fs.readFileSync(path.join(process.cwd(), "app/live-home/body.html")
 
 export default function Home() {
   return (
-    <div
-      id="live-home"
+    <>
+      <HomeMotion />
+      <div
+        id="live-home"
       className="live-home __variable_ad3609 __variable_19eb74 __variable_a04f57 __variable_9f4c0c __variable_a72906"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    </>
   );
 }
