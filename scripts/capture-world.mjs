@@ -102,7 +102,8 @@ try {
     if (await icon.isVisible().catch(() => false)) {
       await icon.click();
     } else {
-      const dock = page.locator('.desk-dock-item[aria-label="Open AVANTE_OPEN_WORLD.EXE"]');
+      // The app is ROOM 07.EXE: the old label named the world this room replaced.
+      const dock = page.locator('.desk-dock-item[aria-label="Open ROOM 07.EXE"]');
       await dock.waitFor({ state: "visible", timeout: 60000 });
       await dock.click();
     }
