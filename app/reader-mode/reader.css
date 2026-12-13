@@ -10,10 +10,36 @@
   overflow-x: clip;
 }
 html:has(.rv), body:has(.rv) { background: #0b0c0b; }
+/* body::after reads its ground from the root, so the reader sets it there:
+   the fixed bottom band is the reading surface, not the site paper. */
+html:has(.rv) { --cb-ground: #0b0c0b; --cb-band: 2.75rem; }
+html[data-rd-theme="light"]:has(.rv) { --cb-ground: #f4f0e6; }
 
 .rv-theme.rd-rail-actions { display: flex; gap: 0.4rem; }
-.rv-theme { position: fixed; top: 0.8rem; right: 0.9rem; z-index: 31; display: flex; gap: 0.4rem; padding: 0.3rem; background: #0b0c0b; }
-.rd-theme-chip { background: #0b0c0b; border: 1px solid rgba(242, 234, 214, 0.3); background: transparent; color: inherit; font: 500 0.7rem/1 var(--font-micro, monospace); padding: 0.35rem 0.5rem; border-radius: 2rem; cursor: pointer; }
+/* The chips are chrome, not content. A bare .rv-theme lost its fixed position
+   to `.rv > *:not(.rv-field)`, so it fell into the flow and landed on the small
+   label. The selector now outranks that rule and the pair keeps its own corner. */
+.page.rd.rv > .rv-theme {
+  position: fixed;
+  top: 4.2rem;
+  right: 0.9rem;
+  left: auto;
+  z-index: 31;
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  max-width: none;
+}
+@media (max-width: 640px) {
+  .page.rd.rv > .rv-theme {
+    top: auto;
+    bottom: 0.4rem;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+.rd-theme-chip { background: #0b0c0b; border: 1px solid rgba(242, 234, 214, 0.3); color: inherit; font: 500 0.7rem/1 var(--font-micro, monospace); padding: 0.35rem 0.5rem; border-radius: 2rem; cursor: pointer; }
 .rd-theme-chip:focus-visible { outline: 2px solid #FE3C01; outline-offset: 2px; }
 .rd-motion-title { margin: 0 0 1rem; max-width: calc(100% - clamp(7rem, 16vw, 11rem)); font: 400 clamp(1.1rem, 2.4vw, 1.8rem)/1 var(--font-micro, monospace); color: rgba(242, 234, 214, 0.45); letter-spacing: 0.08em; white-space: nowrap; will-change: transform; }
 .rd-desktop-door { position: fixed; right: 1.2rem; bottom: 3.4rem; z-index: 3; }
