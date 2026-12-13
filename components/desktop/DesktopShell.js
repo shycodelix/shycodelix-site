@@ -499,10 +499,6 @@ export default function DesktopShell() {
       {/* The desktop's own icon, beside the wallpaper. The world is reachable
           from here, from the Dock and from Launchpad, and from nowhere else. */}
       <div className="desk-icons">
-        <button type="button" className="desk-icon" onClick={() => openApp("openworld")}>
-          <ShyIcon name="play" size="1.7em" />
-          <span>ROOM_07.EXE</span>
-        </button>
       </div>
 
       {/* menu bar */}

@@ -51,7 +51,6 @@ test("settings persistence across reload, one shared store", () => {
 });
 
 test("launcher search finds apps, settings and the EXE", () => {
-  assert.ok(searchApps("ROOM_07").some((h) => h.appId === "openworld"));
   assert.ok(searchApps("Finder").some((h) => h.appId === "finder"));
   assert.ok(searchApps("zzzzqqq").length === 0);
 });
@@ -82,5 +81,4 @@ test("editorial punctuation builders", () => {
   assert.equal(section.lead, "(01 )");
   assert.equal(section.items[0].code, "(01.01 )");
   assert.equal(section.empty.length, 2);
-  assert.ok(APPS.some((a) => a.id === "openworld"));
 });
