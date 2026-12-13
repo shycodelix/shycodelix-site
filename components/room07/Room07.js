@@ -484,6 +484,14 @@ export default function Room07() {
       data-spread={spread}
       data-angle={angle}
       data-cart={cartId ?? ""}
+      onKeyDownCapture={(ev) => {
+        // The desk closes the top window on Escape. Inside a book or a
+        // cartridge, Escape belongs to the room: putting the thing down must
+        // not close the room's window behind it.
+        const k = ev.key.toLowerCase();
+        const ours = k === "escape" || CONTROLS.some((c) => c.key === k) || (ui.mode !== "room" && (k === "arrowright" || k === "arrowleft"));
+        if (ours) ev.stopPropagation();
+      }}
       onKeyDown={(ev) => {
         const key = ev.key.toLowerCase();
         if (key === "escape") { ev.preventDefault(); close(); return; }
