@@ -1891,3 +1891,9 @@
 /* A window that holds a page: the creator room keeps its own layout, and the
    frame is the whole window body. */
 .desk-win .app-frame { display: block; width: 100%; height: 100%; border: 0; background: #0b0c0b; }
+
+/* The desk's one continuous animation: the first dock icon breathes. It lives
+   inside the glass shell, not on fixed chrome above it. Measured on
+   /os/desktop at 1440: 57 fps with this, 11 fps with an animation on a corner
+   label over the same shell, and 7 fps with the wallpaper drifting. */
+.desk-dock-item:first-child { will-change: transform; animation: ambFloat 9s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }

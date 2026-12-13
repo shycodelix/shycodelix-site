@@ -621,7 +621,7 @@
   border: 1px solid var(--rd-line, rgba(26, 26, 24, 0.18));
   text-decoration: none;
   color: inherit;
-  transition: background-color 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.2, 0.64, 1);
+  transition: background-color 0.3s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cs-next:hover,
 .cs-next:focus-visible {

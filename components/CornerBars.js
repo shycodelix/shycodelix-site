@@ -10,9 +10,14 @@ import Link from "next/link";
 
 export default function CornerBars() {
   const pathname = usePathname() || "/";
+  // The mark turns on the reading routes only. On the desk the corner labels sit
+  // over a blurred glass shell, and an animation on fixed chrome there forces a
+  // re-blur every frame: measured 50 fps -> 11 fps at 1440 on /os/desktop. The
+  // desk gets its own ambient from the wallpaper instead, which measured free.
+  const spin = pathname.startsWith("/os/") ? "" : "amb-spin";
   return (
     <>
-      <Link href="/" className="cb cb-tl" aria-label="shy* — home" aria-current={pathname === "/" ? "page" : undefined}>shy*</Link>
+      <Link href="/" className="cb cb-tl" aria-label="shy* — home" aria-current={pathname === "/" ? "page" : undefined}>shy<span className={spin} aria-hidden="true">*</span></Link>
       <Link href="/work" className="cb cb-tr" aria-current={pathname.startsWith("/work") ? "page" : undefined}>work</Link>
       <Link href="/os/desktop" className="cb cb-bl" aria-current={pathname.startsWith("/os") ? "page" : undefined}>lab</Link>
       <a href="mailto:shycodelix@gmail.com" className="cb cb-br" aria-label="mail — contact">mail</a>

@@ -87,7 +87,7 @@ export default function CaseStudy({ slug }) {
             alt={cs.lead.alt}
           />
         ) : cs.lead ? (
-          <figure className={`st-media${cs.lead.ar < 1 ? " st-media-portrait" : ""}`} style={{ "--ar": cs.lead.ar }}>
+          <figure className={`st-media${cs.lead.ar < 1 ? " st-media-portrait" : ""}`} data-ambient="20" style={{ "--ar": cs.lead.ar }}>
             <img
               src={cs.lead.src}
               srcSet={cs.lead.srcSet}
@@ -124,7 +124,7 @@ export default function CaseStudy({ slug }) {
             <p className="ed-note">* From the project archive. Brand marks identify the work and do not imply endorsement.</p>
             <div className="st-grid">
               {cs.gallery.map((photo) => (
-                <figure key={photo.src}>
+                <figure key={photo.src} data-ambient="16">
                   <img
                     src={photo.src}
                     srcSet={photo.srcSet}

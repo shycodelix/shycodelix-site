@@ -55,7 +55,7 @@ export default function Page() {
     <div id="content" data-skip-target tabIndex={-1} className="ab-wrap">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([list, breadcrumb]) }} />
       <div className="ab-in">
-        <h1 className="ed-head">
+        <h1 className="ed-head" data-ambient="14">
           <span aria-hidden="true">*</span> selected works
         </h1>
         <p className="ed-note">

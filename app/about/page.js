@@ -107,7 +107,7 @@ export default function AboutPage() {
         <section className="ed-sec" id="portraits">
           <h2 className="ed-head">portraits<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* Served at the resolution the archive holds — nothing upscaled, nothing stretched.</p>
-          <div className="ab-shots">
+          <div className="ab-shots" data-ambient="18">
             {PORTRAITS.map((photo, index) => (
               <Reveal as="figure" key={photo.src} delay={index * 60} style={{ margin: 0 }}>
                 <img src={photo.src} alt={photo.alt} loading="lazy" />
@@ -117,7 +117,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="ab-close">
+        <section className="ab-close" data-ambient="10">
           <p>got a project in mind?</p>
           <a href={`mailto:${profileLine.email}`}>let&rsquo;s talk — {profileLine.email}</a>
         </section>

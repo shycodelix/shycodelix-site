@@ -6,10 +6,13 @@ import "./tokens.css";
 import "./rune-tokens.css";
 // The generated micro-interaction utilities: press, lift, sheet.
 import "./ui-motion.css";
+// The continuous motion every route carries, and the scroll-link `Ambient` drives.
+import "./ambient.css";
 // The shared furniture: plates, hairlines, buttons, fields, cards, tickers.
 // Loaded once here so every page reads the same component sheet.
 import "./shy-ui.css";
 import Cursor from "../components/Cursor";
+import Ambient from "../components/Ambient";
 import CornerBars from "../components/CornerBars";
 // The site shell: the two corner bars, the kinetic rows and the editorial heads
 // every route reads.
@@ -112,6 +115,8 @@ export default function RootLayout({ children }) {
     <html lang="en" className={`${display.variable} ${body.variable} ${grotesk.variable} ${pixel.variable} ${micro.variable} ${alt.variable}`}>
       <body>
         <Cursor />
+        {/* One rAF loop for every `data-ambient` element on the page. */}
+        <Ambient />
         {/* Every surface opens with a bar of controls — the reader dock, the room
             header, the desktop chrome — so the first tab stop skips them. On the
             reader, room and desktop the target is the #content landmark; pressing
