@@ -8,7 +8,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
-import { HOME, basename, list, readFile, resolvePath, trash, usage, writeFile, mkdir, move } from "../../lib/desktop/vfs.js";
+import { HOME, basename, dirname, list, readFile, resolvePath, trash, usage, writeFile, mkdir, move } from "../../lib/desktop/vfs.js";
+// R-013 #17: what a drop does and what Quick Look shows, as rules the gate
+// can run (scripts/test-desk-filework.mjs). The handlers below only call them.
+import { DRAG_TYPE, dropTargetPath, quickLook } from "../../lib/desktop/filework.js";
 import { complete, run as shellRun } from "../../lib/desktop/shell.js";
 import { askShell } from "../../lib/ask";
 
@@ -55,6 +58,8 @@ export function Finder({ ctx }) {
   const [pick, setPick] = useState(null);
   const [draft, setDraft] = useState(null);
   const [note, setNote] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [look, setLook] = useState(null);
   const upload = useRef(null);
 
   const rows = useMemo(() => {
@@ -134,6 +139,44 @@ export function Finder({ ctx }) {
     anchor.click();
     if (!text.startsWith("data:")) setTimeout(() => URL.revokeObjectURL(href), 4000);
     setNote(`Downloaded ${name}`);
+  };
+
+  /* R-013 #17: a row dragged into another Finder window lands in that window's
+     folder. The rules (same folder, into itself, name taken) are in filework.js
+     and the test holds them; this only applies the move when they say yes. */
+  const onDrop = (event) => {
+    event.preventDefault();
+    const from = event.dataTransfer.getData(DRAG_TYPE) || event.dataTransfer.getData("text/plain");
+    const target = dropTargetPath(tree, { from, at });
+    if (!target.ok) {
+      setNote(target.reason);
+      return;
+    }
+    try {
+      apply((t) => move(t, from, target.path));
+      setPick(target.path);
+      setNote(`Moved ${basename(from)} into ${at}`);
+    } catch (error) {
+      setNote(error.message);
+    }
+  };
+
+  const renameInline = () => {
+    if (!editing) return;
+    const name = editing.name.trim();
+    if (!name || name === basename(editing.path)) {
+      setEditing(null);
+      return;
+    }
+    const target = resolvePath(dirname(editing.path), name);
+    try {
+      apply((t) => move(t, editing.path, target));
+      setPick(target);
+      setNote(`Renamed to ${name}`);
+      setEditing(null);
+    } catch (error) {
+      setNote(error.message);
+    }
   };
 
   const sidebar = [
@@ -219,7 +262,26 @@ export function Finder({ ctx }) {
             </li>
           ))}
         </ul>
-        <div className="finder-list" role="listbox" aria-label={`Files in ${at}`}>
+        <div
+          className="finder-list"
+          role="listbox"
+          aria-label={`Files in ${at}`}
+          onDragOver={(event) => {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+          }}
+          onDrop={onDrop}
+          onKeyDown={(event) => {
+            if (event.key === " " && pick) {
+              event.preventDefault();
+              setLook(pick);
+            }
+            if (event.key === "Escape" && look) {
+              event.preventDefault();
+              setLook(null);
+            }
+          }}
+        >
           {at === "lab" ? (
             <div className="lab-grid" aria-label="lab folder">
               <p className="lab-stamp" aria-hidden="true">{labStamp()}</p>
@@ -250,10 +312,42 @@ export function Finder({ ctx }) {
               data-kind={row.kind}
               onClick={() => setPick(row.path)}
               onDoubleClick={() => open(row)}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData(DRAG_TYPE, row.path);
+                event.dataTransfer.setData("text/plain", row.path);
+                event.dataTransfer.effectAllowed = "move";
+              }}
             >
               <span className="finder-name lab-file">
                 <ShyIcon name={row.kind === "dir" ? "folder" : isImage(row.name) ? "image" : "file"} size="0.95em" />
-                {row.name}
+                {editing?.path === row.path ? (
+                  <input
+                    className="finder-rename"
+                    autoFocus
+                    aria-label={`New name for ${row.name}`}
+                    value={editing.name}
+                    onChange={(event) => setEditing({ ...editing, name: event.target.value })}
+                    onClick={(event) => event.stopPropagation()}
+                    onDoubleClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") renameInline();
+                      if (event.key === "Escape") setEditing(null);
+                    }}
+                    onBlur={renameInline}
+                  />
+                ) : (
+                  <span
+                    className="finder-label"
+                    title="Double-click the name to rename it"
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      setEditing({ path: row.path, name: row.name });
+                    }}
+                  >
+                    {row.name}
+                  </span>
+                )}
               </span>
               <span>{row.kind === "dir" ? "—" : size(row.bytes)}</span>
               <span className="lab-file-time">{row.updated ? new Date(row.updated).toLocaleString() : "—"}</span>
@@ -263,6 +357,24 @@ export function Finder({ ctx }) {
           )}
         </div>
       </div>
+
+      {look && (
+        <div className="finder-look" role="dialog" aria-label={`Quick Look: ${basename(look)}`}>
+          <div className="finder-look-bar">
+            <strong>{quickLook(tree, look).name}</strong>
+            <button type="button" className="shy-btn" data-size="sm" onClick={() => setLook(null)} aria-label="Close Quick Look">
+              Close
+            </button>
+          </div>
+          {(() => {
+            const seen = quickLook(tree, look);
+            if (seen.kind === "image") return <img className="finder-look-image" src={seen.src} alt={seen.name} />;
+            if (seen.kind === "folder") return <p className="app-muted">{seen.count} entries</p>;
+            if (seen.kind === "missing") return <p className="app-muted">That file is gone. Press Escape.</p>;
+            return <pre className="finder-look-text">{seen.text}</pre>;
+          })()}
+        </div>
+      )}
 
       <p className="app-muted finder-foot">
         {stats.files} files, {stats.dirs} folders, {size(stats.bytes)} — stored in {ctx.mode === "idb" ? "IndexedDB" : ctx.mode === "localStorage" ? "localStorage (IndexedDB was refused)" : "memory only (this session)"}
