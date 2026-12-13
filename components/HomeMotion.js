@@ -264,5 +264,37 @@ export default function HomeMotion() {
     };
   }, []);
 
+  // The entrance on the captured rows, and only the entrance: `.reveal` is
+  // visible at rest (home.css), so a page with no script still reads. Nothing
+  // is hidden until this holds both an observer and a fallback, and the
+  // fallback shows every row at 1.5s whatever the observer decides.
+  useEffect(() => {
+    const root = document.getElementById("live-home");
+    const rows = root ? [...root.querySelectorAll(".reveal")] : [];
+    if (!root || !rows.length) return undefined;
+    root.setAttribute("data-reveal", "on");
+    const show = (el) => el.classList.add("in");
+    let io = null;
+    if (typeof IntersectionObserver === "function") {
+      io = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          show(entry.target);
+          io.unobserve(entry.target);
+        }
+      }, { rootMargin: "0px 0px -8% 0px" });
+      for (const el of rows) io.observe(el);
+    }
+    const fallback = setTimeout(() => {
+      for (const el of rows) show(el);
+      if (io) io.disconnect();
+    }, 1500);
+    return () => {
+      clearTimeout(fallback);
+      if (io) io.disconnect();
+      root.removeAttribute("data-reveal");
+    };
+  }, []);
+
   return null;
 }

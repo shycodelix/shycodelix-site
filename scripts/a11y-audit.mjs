@@ -295,4 +295,10 @@ if (failures.length) {
 
 if (consoleErrors.length) console.error(`\nBrowser console errors:\n  ${consoleErrors.join("\n  ")}`);
 if (httpErrors.length) console.error(`\nHTTP error responses:\n  ${httpErrors.join("\n  ")}`);
-process.exit(failures.length || consoleErrors.length ? 1 : 0);
+// The home page's own gate: a reveal that is visible, opaque sections, the chip
+// inside its line, a real portrait, no plate drawn empty. It prints its numbers
+// here, in the job that already has a browser and a served export.
+const { runHomeReaderGate } = await import("./home-reader-gate.mjs");
+const homeFailures = await runHomeReaderGate(`${BASE}/`);
+
+process.exit(failures.length || consoleErrors.length || homeFailures ? 1 : 0);
