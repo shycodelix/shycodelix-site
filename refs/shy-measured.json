@@ -1,191 +1,59 @@
 {
+  "source": "http://localhost:3000/",
   "viewport": "1440x900",
-  "source": "http://127.0.0.1:3001/",
-  "measuredAt": "2026-12-13T01:18:25.323Z",
-  "table": [
+  "measuredAt": "2026-12-13",
+  "method": "Playwright chromium, deviceScaleFactor 2, networkidle + 1.8s, computed styles and bounding boxes",
+  "statement": {
+    "fontSize": 18.4,
+    "lineHeight": 28.52
+  },
+  "accent": "#FE3C01",
+  "h1": {
+    "fontSize": 112,
+    "lineHeight": 94.08,
+    "letterSpacing": -4.48,
+    "fontWeight": 800,
+    "lineCount": 3,
+    "overflow": false
+  },
+  "nav": {
+    "height": 64,
+    "paddingBlock": 15,
+    "paddingInline": 50,
+    "labels": 4
+  },
+  "introPadding": [
+    105,
+    40,
+    180
+  ],
+  "featuredPadding": [
+    130,
+    0,
+    80
+  ],
+  "bleed": 0,
+  "cards": [
     {
-      "property": "pageHeight",
-      "reference": 10434,
-      "ours": 10434,
-      "delta": 0
+      "name": "featured",
+      "width": 327.7,
+      "height": 306.6
     },
     {
-      "property": "font.body",
-      "reference": "Outfit",
-      "ours": "Outfit",
-      "delta": 0
+      "name": "portrait",
+      "width": 199.5,
+      "height": 275.4
     },
     {
-      "property": "h1.size",
-      "reference": 166,
-      "ours": 166,
-      "delta": 0
-    },
-    {
-      "property": "h1.line",
-      "reference": 166,
-      "ours": 166,
-      "delta": 0
-    },
-    {
-      "property": "h1.tracking",
-      "reference": -6.64,
-      "ours": -6.64,
-      "delta": 0
-    },
-    {
-      "property": "h1.weight",
-      "reference": 600,
-      "ours": 600,
-      "delta": 0
-    },
-    {
-      "property": "statement.size",
-      "reference": 36,
-      "ours": 36,
-      "delta": 0
-    },
-    {
-      "property": "statement.line",
-      "reference": 54,
-      "ours": 54,
-      "delta": 0
-    },
-    {
-      "property": "accent",
-      "reference": "#fe3c01",
-      "ours": "#fe3c01",
-      "delta": 0
-    },
-    {
-      "property": "nav.height",
-      "reference": 64,
-      "ours": 64,
-      "delta": 0
-    },
-    {
-      "property": "nav.padBlock",
-      "reference": 15,
-      "ours": 15,
-      "delta": 0
-    },
-    {
-      "property": "nav.padInline",
-      "reference": 50,
-      "ours": 50,
-      "delta": 0
-    },
-    {
-      "property": "nav.labels",
-      "reference": 4,
-      "ours": 4,
-      "delta": 0
-    },
-    {
-      "property": "intro.padTop",
-      "reference": 105,
-      "ours": 105,
-      "delta": 0
-    },
-    {
-      "property": "intro.padRight",
-      "reference": 40,
-      "ours": 40,
-      "delta": 0
-    },
-    {
-      "property": "intro.padBottom",
-      "reference": 180,
-      "ours": 180,
-      "delta": 0
-    },
-    {
-      "property": "featured.padTop",
-      "reference": 130,
-      "ours": 130,
-      "delta": 0
-    },
-    {
-      "property": "featured.padRight",
-      "reference": 0,
-      "ours": 0,
-      "delta": 0
-    },
-    {
-      "property": "featured.padBottom",
-      "reference": 80,
-      "ours": 80,
-      "delta": 0
-    },
-    {
-      "property": "heroMedia.bleedEach",
-      "reference": 37.6,
-      "ours": 37.6,
-      "delta": 0
-    },
-    {
-      "property": "card.featured.w",
-      "reference": 327.7,
-      "ours": 327.7,
-      "delta": 0
-    },
-    {
-      "property": "card.featured.h",
-      "reference": 306.6,
-      "ours": 306.6,
-      "delta": 0
-    },
-    {
-      "property": "card.portrait.w",
-      "reference": 199.5,
-      "ours": 199.5,
-      "delta": 0
-    },
-    {
-      "property": "card.portrait.h",
-      "reference": 275.4,
-      "ours": 275.4,
-      "delta": 0
-    },
-    {
-      "property": "card.square.w",
-      "reference": 213.7,
-      "ours": 213.7,
-      "delta": 0
-    },
-    {
-      "property": "card.square.h",
-      "reference": 209,
-      "ours": 209,
-      "delta": 0
-    },
-    {
-      "property": "pill.w",
-      "reference": 260.4,
-      "ours": 260.4,
-      "delta": 0
-    },
-    {
-      "property": "pill.h",
-      "reference": 54,
-      "ours": 54,
-      "delta": 0
-    },
-    {
-      "property": "pill.radius",
-      "reference": 26,
-      "ours": 26,
-      "delta": 0
+      "name": "square",
+      "width": 213.7,
+      "height": 209
     }
   ],
-  "fold": {
-    "headTop": 131,
-    "cardTop": 398.1875,
-    "cardBottom": 844.421875
+  "accentPill": {
+    "width": 260.4,
+    "height": 54,
+    "radius": 26
   },
-  "heroMedia": {
-    "width": 1435.1875,
-    "container": 1360,
-    "each": 37.59375
-  }
+  "pageHeight": 22762
 }
