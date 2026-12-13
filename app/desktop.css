@@ -947,7 +947,6 @@
   height: 100%;
   background: var(--signal);
   border-radius: inherit;
-  transition: width var(--dur-base) var(--ease-out);
 }
 
 /* ---------- the safe area, in one place ---------- */
