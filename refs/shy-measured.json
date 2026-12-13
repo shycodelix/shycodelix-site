@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-13T00:51:55.937Z",
+  "measuredAt": "2026-12-13T04:35:32.234Z",
   "base": "http://127.0.0.1:3001",
   "reference": "https://yanxinzhang.com/",
   "viewport": {
@@ -9,28 +9,13 @@
   "devicePixelRatio": 2,
   "values": {
     "body.fontFamily": "Outfit",
-    "alt.fontFamily": "EB Garamond",
-    "body.fontSize": 13,
-    "nav.height": 64,
-    "nav.paddingY": 15,
-    "nav.paddingX": 50,
-    "nav.label.size": 30,
-    "nav.label.weight": 700,
     "hero.h1.fontSize": 166,
     "hero.h1.lineHeight": 166,
     "hero.h1.letterSpacing": -6.6,
     "hero.h1.fontWeight": 600,
     "hero.h1.lines": 3,
-    "hero.media.bleed": 37.6,
     "statement.fontSize": 36,
     "statement.lineHeight": 54,
-    "statement.wordGap": 9,
-    "intro.paddingTop": 105,
-    "intro.paddingX": 40,
-    "intro.paddingBottom": 180,
-    "featured.paddingTop": 130,
-    "featured.paddingX": 0,
-    "featured.paddingBottom": 80,
     "card.a.width": 327.7,
     "card.a.height": 306.6,
     "card.b.width": 199.5,
@@ -40,51 +25,53 @@
     "pill.width": 260.4,
     "pill.height": 54,
     "pill.radius": 26,
-    "accent": "#fe3c01",
-    "accentInk": "#ffffff",
-    "ink": "#0b0b0b",
-    "paper": "#ffffff"
+    "featured.paddingTop": 130,
+    "featured.paddingX": 0,
+    "featured.paddingBottom": 80,
+    "accent": "#fe3c01"
   },
   "extra": {
-    "pageHeight": 6858,
-    "whoPlate": {
-      "width": 199.5,
-      "height": 275.4
-    },
-    "whoCaption": {
-      "width": 199.5,
-      "height": 346.4
-    },
-    "band": {
-      "width": 1415.2,
-      "height": 589.7
-    },
-    "heroBottom": 1252.7,
-    "fold": {
-      "labelBottom": 297,
-      "cardBottom": 705,
-      "viewport": 900,
-      "fits": true
-    },
-    "headLines": [
-      {
-        "text": "shycodelix*",
-        "width": 1340,
-        "scrollWidth": 1340,
-        "clipped": false
+    "pageHeight": 30755,
+    "plates": 5,
+    "accentToken": "#fe3c01",
+    "platePainted": {
+      "a": {
+        "width": 0,
+        "height": 0
       },
-      {
-        "text": "videoeditor,",
-        "width": 1340,
-        "scrollWidth": 1340,
-        "clipped": false
+      "b": {
+        "width": 0,
+        "height": 0
       },
-      {
-        "text": "talentmanager",
-        "width": 1340,
-        "scrollWidth": 1340,
-        "clipped": false
+      "c": {
+        "width": 0,
+        "height": 0
       }
+    },
+    "workPadding": {
+      "top": 130,
+      "right": 0,
+      "bottom": 80,
+      "left": 0
+    },
+    "ink": "#f4f2ec",
+    "paper": "#171716",
+    "notCarried": [
+      "nav.height",
+      "nav.paddingX",
+      "nav.paddingY",
+      "nav.label.size",
+      "nav.label.weight",
+      "hero.media.bleed",
+      "intro.paddingTop",
+      "intro.paddingX",
+      "intro.paddingBottom",
+      "body.fontSize",
+      "alt.fontFamily",
+      "statement.wordGap",
+      "accentInk",
+      "ink",
+      "paper"
     ]
   },
   "phone": {
@@ -93,33 +80,28 @@
       "height": 844
     },
     "values": {
-      "body.fontSize": 13,
-      "hero.h1.fontSize": 50.6,
-      "statement.fontSize": 22,
-      "intro.paddingTop": 105,
-      "featured.paddingTop": 130,
-      "pill.width": 260.4,
-      "who.width": 199.5,
-      "pageHeight": 8593,
-      "overflow": 0,
+      "hero.h1.fontSize": 44.967,
+      "statement.fontSize": 20,
       "headLines": [
         {
-          "text": "shycodelix*",
-          "width": 358,
-          "textWidth": 259
+          "text": "operations,",
+          "width": 367,
+          "textWidth": 367
         },
         {
-          "text": "videoeditor,",
-          "width": 358,
-          "textWidth": 272
+          "text": "production,",
+          "width": 367,
+          "textWidth": 367
         },
         {
-          "text": "talentmanager",
-          "width": 358,
-          "textWidth": 332
+          "text": "content*",
+          "width": 367,
+          "textWidth": 367
         }
       ],
-      "headClipped": false
+      "headClipped": false,
+      "pageHeight": 26216,
+      "overflow": 0
     }
   }
 }
