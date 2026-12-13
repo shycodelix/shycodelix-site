@@ -14,11 +14,12 @@ const Room07 = dynamic(() => import("../room07/Room07"), {
   loading: () => <p className="app-loading">lighting the room</p>,
 });
 
-/* The creator room is a page of its own (`/os/creator`), and the window holds it
-   in one frame: the room keeps its full-page layout, scroll and assets, and the
-   desk gets a real window that drags, focuses and closes. */
+/* The creator room is a server-rendered page (it reads the archive from disk),
+   and `/os/creator` is a desk now, so the window frames the room's own page
+   instead of the desk route: a frame of the desk would be a desk inside a desk.
+   One shell, one room. */
 const CreatorRoom = () => (
-  <iframe className="app-frame" src="/os/creator/" title="Creator room" loading="lazy" />
+  <iframe className="app-frame" src="/" title="Creator room" loading="lazy" />
 );
 /* The capsule panel is a static reference sheet, not a desk app with store
    state: it mounts framed, because the window shell already draws the frame

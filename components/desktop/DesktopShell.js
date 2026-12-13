@@ -146,7 +146,7 @@ function WindowFrame({ win, area, peers, focused, dispatch, onGeometry, onGuide,
 }
 
 /* ---------- the desk ---------- */
-export default function DesktopShell() {
+export default function DesktopShell({ initialApp = "finder" }) {
   const [state, dispatch] = useReducer(windowsReducer, undefined, () => createState());
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [openMenu, setOpenMenu] = useState(null);
@@ -321,7 +321,7 @@ export default function DesktopShell() {
     // ?panel=licences is a shareable door into Settings, on the licences
     // section, so the pause menu and a link land on the same screen.
     const licences = params.get("panel") === "licences";
-    openApp(licences ? "settings" : wanted && appById(wanted) ? wanted : "finder");
+    openApp(licences ? "settings" : wanted && appById(wanted) ? wanted : initialApp);
     if (licences) {
       setTimeout(() => document.getElementById("settings-licences")?.scrollIntoView({ block: "start" }), 420);
     }
@@ -475,6 +475,7 @@ export default function DesktopShell() {
   };
 
   const ctx = {
+    standalone: true,
     apps: APPS,
     openApp,
     windows: state.windows,
@@ -551,7 +552,7 @@ export default function DesktopShell() {
                 onClick={() => setOpenMenu(openMenu === menu.label ? null : menu.label)}
                 onPointerEnter={() => openMenu && setOpenMenu(menu.label)}
               >
-                {menu.label}
+                {menu.label === "shy" && focused?.title ? focused.title : menu.label}
               </button>
               {openMenu === menu.label && (
                 <div className="mb-pop" role="menu" aria-label={menu.label}>

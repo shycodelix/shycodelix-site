@@ -1,5 +1,8 @@
-import Creator from "../../creator";
+import DesktopShell from "../../../components/desktop/DesktopShell";
 import "../../creator-room.css";
+import "../../pixel-os.css";
+import "../../desktop.css";
+import "../../editorial.css";
 
 /* The creator room, on its own address so a desktop window can hold it and a
    visitor can still open it directly. The window frames it; the page is the
@@ -31,10 +34,13 @@ const breadcrumb = {
 };
 
 export default function CreatorPage() {
+  // The same shell as /os/desktop, opened on the creator window. The menu bar,
+  // the dock and the window manager are one component; neither page copies the
+  // other.
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
-      <Creator />
+      <DesktopShell initialApp="creator" />
     </>
   );
 }
