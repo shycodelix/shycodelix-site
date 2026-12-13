@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import "./live-home/home.css";
-import "./live-home/measured.css";
+import "./live-home/skin.css";
 
 // `/` is the captured live home, mounted whole. See scripts/import-live-home.mjs.
 export const metadata = {
