@@ -120,7 +120,9 @@ export function createConsoles(THREE) {
 
   return {
     group,
-    picks: [front.children[3] || front, top.children[2] || top],
+    // The whole case is the target: a visitor aims at a console, not at one
+    // of its buttons.
+    picks: [front, top],
     screen,
     ids: ["console-front", "console-top"],
     update(elapsed) {

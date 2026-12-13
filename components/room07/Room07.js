@@ -120,6 +120,7 @@ export default function Room07() {
     let last = performance.now();
     let elapsed = 0;
     let raf = 0;
+    let lastPick = 0;
     let fpsAcc = performance.now();
     let fpsCount = 0;
     let didReady = false;
@@ -142,6 +143,28 @@ export default function Room07() {
       return frontmost(hits);
     }
 
+    // The same raycast the pointer uses, exposed for the browser flow: a grid
+    // of real client points proves which objects a visitor can reach without
+    // depending on how fast React can paint a hover label.
+    window.__room07Pick = (clientX, clientY) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+      pointer.set(nx, ny);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster
+        .intersectObjects(targets.map((t) => t.mesh), true)
+        .map((h) => {
+          const owner = targets.find((t) => {
+            let n = h.object;
+            while (n && n !== t.mesh) n = n.parent;
+            return n === t.mesh;
+          });
+          return { id: owner?.id || "", distance: h.distance, pass: false };
+        });
+      return frontmost(hits)?.id || "";
+    };
+
     const onPointerMove = (ev) => {
       const rect = renderer.domElement.getBoundingClientRect();
       const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
@@ -158,7 +181,9 @@ export default function Room07() {
           cartridges.drag(cartridges.cases.find((c) => c.id === heldId), ev.movementX || 1, ev.movementY || 0);
         }
       }
-      if (frame % 2 === 0) {
+      const now = performance.now();
+      if (now - lastPick > 60) {
+        lastPick = now;
         const hit = pick(ev);
         const id = hit?.id || "";
         if (id !== hoverId) {
@@ -299,11 +324,12 @@ export default function Room07() {
       renderer.forceContextLoss?.();
       renderer.domElement.remove();
       if (window.__room07?.host === host) delete window.__room07;
+      delete window.__room07Pick;
     };
   }, []);
 
   return (
-    <div className={styles.room} data-ready={ready ? "true" : "false"}>
+    <div className={styles.room} data-room="room07" data-ready={ready ? "true" : "false"}>
       <div ref={hostRef} className={styles.canvas} aria-label="Room 07: the streamer room" role="img" />
       <div className={styles.vignette} aria-hidden="true" />
       <header className={styles.hudTop}>

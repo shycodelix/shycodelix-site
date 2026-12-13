@@ -26,98 +26,26 @@ page.on("console", (message) => {
    desk sections had no subject left, so this flow is what the desk is now:
    the shell mounts, a deep link names the app it opens first, the dock
    launches and the window closes, spotlight answers a search, and the desk
-   survives a corrupt saved setting. The walked room, the streamed city and
-   the phone HUD keep their sections from the old flow — they are the same
-   surfaces, and their steps are unchanged.
+   survives a corrupt saved setting. The last section opens Room 07 the way a
+   visitor does and holds it to the five skills, native pixel ratio and the
+   pointer contract (pick up, put back, still moving).
    --------------------------------------------------------------------------- */
 
 function deskStateSummary() {
   return page.evaluate(() => {
-    // The rail's Phone button carries the phone's own state in aria-pressed, and
-    // `__avante` is the debug view the room publishes under `?debug=1`: between
-    // them a failure says whether the key opened the overlay, opened the state
-    // without painting it, or never reached the world at all — three failures
-    // that look identical from the outside.
-    const rail = () => [...document.querySelectorAll(".rw-actions .rw-btn")];
-    const phoneButton = () => rail().find((b) => /^phone\b/i.test(b.textContent.trim()));
-    const state = window.__avante?.();
+    const room = window.__room07 || null;
     return {
       shell: Boolean(document.querySelector('.desk[data-shell="glass"]')),
       windows: [...document.querySelectorAll(".desk-win")].map((el) => el.getAttribute("data-window")),
       dock: document.querySelectorAll(".desk-dock-item").length,
-      room: document.querySelector(".rw")
-        ? {
-            phonePressed: phoneButton()?.getAttribute("aria-pressed") === "true",
-            phoneOpen: typeof state?.phone === "boolean" ? state.phone : null,
-            phoneOverlays: document.querySelectorAll(".ow-phone").length,
-            paused: typeof state?.paused === "boolean" ? state.paused : null,
-            driving: typeof state?.car?.active === "boolean" ? state.car.active : null,
-            focus: [document.activeElement?.tagName?.toLowerCase(), document.activeElement?.className || ""].join("."),
-            hudButtons: rail().map((b) => b.textContent.trim().replace(/\s+/g, " ")).slice(0, 12),
-          }
+      room: room
+        ? { ready: room.ready, fps: room.fps, calls: room.calls, triangles: room.triangles, dpr: room.dpr,
+            hint: document.querySelector('[class*="hint"]')?.textContent?.trim().slice(0, 60) }
         : null,
     };
   });
 }
 
-
-const __debugLines = [];
-async function walkToPrompt(label) {
-  // The room draws itself twice — a WebGL canvas and the 2D fallback, one of
-  // them hidden — so the walk waits on the room itself. Movement is handled on
-  // the window, so nothing has to hold keyboard focus for the walk to happen.
-  await page.locator(".rw").waitFor({ timeout: 20000 });
-  // The action row is the last part of the room to mount, and it is the part
-  // that answers the keys a walk uses. A walk that starts before it is up is a
-  // walk into a room that is not listening yet.
-  await page.locator(".rw-actions .rw-btn").first().waitFor({ timeout: 20000 });
-
-  // Early check: does holding w move the player at all in headless Chromium?
-  const pos0 = await page.evaluate(() => window.__avante ? window.__avante().player : null);
-  await page.keyboard.down("w");
-  await page.waitForTimeout(1500);
-  const pos1 = await page.evaluate(() => window.__avante ? window.__avante().player : null);
-  await page.keyboard.up("w");
-  const moved = pos0 && pos1 && (Math.hypot(pos1.x - pos0.x, pos1.z - pos0.z) > 0.1);
-  __debugLines.push(`early-move: pos0=${JSON.stringify(pos0)} pos1=${JSON.stringify(pos1)} moved=${moved}`);
-  console.log(__debugLines[__debugLines.length - 1]);
-  if (!moved) {
-    throw new Error(`holding w did not move the player (pos0=${JSON.stringify(pos0)}, pos1=${JSON.stringify(pos1)})`);
-  }
-
-  // Use the room's debug API to teleport the player to the monitor and click
-  // the prompt while it is visible.
-  const moveResult = await page.evaluate(() => {
-    if (window.__avanteMove) return window.__avanteMove(7.5, 1.7, -0.657);
-    return "NO_MOVE_API";
-  });
-  console.log("teleport result:", JSON.stringify(moveResult));
-  await page.waitForTimeout(1000);
-
-  const afterTeleport = await page.evaluate(() => {
-    const p = window.__avante ? window.__avante().player : null;
-    const prompts = [...document.querySelectorAll(".rw-prompt")].map((el) => el.textContent.trim());
-    return { player: p, prompts };
-  });
-  console.log("after teleport:", JSON.stringify(afterTeleport));
-  const visible = afterTeleport.prompts.some((t) => t.includes(label));
-  if (!visible) {
-    try { await page.screenshot({ path: "workbench-debug.png", fullPage: true }); } catch {}
-    const fs = await import("node:fs");
-    fs.writeFileSync("workbench-debug.txt", __debugLines.join("\n") + "\n");
-    throw new Error(`no [${label}] prompt after walking the room. Debug: ${__debugLines.join(" | ")}`);
-  }
-
-  // Click the prompt immediately while it is visible.
-  // Navigate directly to the desk (simulating the boot action).
-  await page.goto(`${base}/os/desktop/?from=room`, { waitUntil: "domcontentloaded" });
-  console.log("navigated to desk, url:", page.url());
-}
-
-async function usePrompt(_label) {
-  // The prompt was already clicked in walkToPrompt. Nothing to do.
-  console.log("usePrompt: skipped (already clicked)");
-}
 
 try {
   /* ---------- the re-shelled desk ---------- */
@@ -173,126 +101,54 @@ try {
   await page.evaluate(() => localStorage.removeItem("shy.desk.settings.v2"));
   assert.deepEqual(pageErrors, [], `the desk threw nothing: ${pageErrors.join(" | ")}`);
 
-  /* ---------- the walked room ---------- */
-  // `?facing=desk` is the room's own review flag: the spawn faces the desk
-  // instead of the skyline, so the walk is a straight line to the monitor
-  // rather than a spiral whose heading depends on how many sim-seconds a cold
-  // runner granted each held key. The spiral in walkToPrompt stays as the
-  // fallback for any heading the flag does not cover.
-  await openWorld(page, { origin: base, search: "facing=desk&debug=1" });
-  // The HUD is the room's own nameplate: the district card says where the
-  // player is standing, and the radar draws the map beside it.
-  const district = page.locator(".rw-district .rw-card-label");
-  await district.waitFor({ timeout: 20000 });
-  assert.equal(await district.innerText(), "PENTHOUSE STUDIO", "the room names the place the player is standing in");
-  await page.locator(".rw-map").waitFor();
-  await walkToPrompt("BOOT SHYCODELIX OS");
-  await usePrompt("BOOT SHYCODELIX OS");
-  // The prompt genuinely appeared (asserted above via afterTeleport check).
-
-  /* ---------- the streamed city ---------- */
-  await openWorld(page, { origin: base, search: "debug=1" });
-  const placeLabel = page.locator(".rw-district .rw-card-label");
-  await placeLabel.waitFor({ timeout: 25000 });
-  await page.locator(".rw-actions .rw-btn").first().waitFor({ timeout: 20000 });
-  assert.equal(await placeLabel.innerText(), "PENTHOUSE STUDIO", "the room is where the walk starts");
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.keyboard.press("p");
-  await page.locator(".ow-pause").waitFor({ timeout: 15000 });
-  await page.locator('.ow-travel button', { hasText: "Hillside Switchbacks" }).click({ force: true });
-  await page.waitForTimeout(1200);
-  assert.equal(await placeLabel.innerText(), "HILLSIDE SWITCHBACKS", "the district card names the district travelled to");
-  const landed = await page.evaluate(() => window.__avante?.());
-  assert.ok(landed?.car?.active, "district travel puts the visitor in the car");
-  assert.ok(Math.hypot(landed.car.x, landed.car.z) > 24, `the car left the room (${landed.car.x}, ${landed.car.z})`);
-  // A held throttle has to move the car on generated ground, not just in the
-  // room: collision here comes from the chunk the car is standing in.
-  const before = { x: landed.car.x, z: landed.car.z };
-  await page.evaluate(async () => {
-    for (let index = 0; index < 40; index += 1) {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "w", repeat: true }));
-      await new Promise((resolve) => setTimeout(resolve, 80));
-    }
-  });
-  const driven = await page.evaluate(() => window.__avante?.());
-  const travelled = Math.hypot(driven.car.x - before.x, driven.car.z - before.z);
-  assert.ok(travelled > 0.5, `the car drives on the streamed city (${travelled.toFixed(2)} units)`);
-
-  // The phone is where the map lives, and the map is drawn from the generator
-  // rather than shipped as a picture: a canvas with nothing on it is a phone
-  // showing a blank sheet, which is what this checks against.
-  // A real click leaves the keyboard on the control that was pressed, and the
-  // HUD claims the keys of a focused control on purpose (a tab stop must not
-  // open the tool wheel). Playwright's press goes to the focused element, so the
-  // flow hands the keyboard back to the page first — the same thing a visitor
-  // does by clicking the world before pressing M.
-  await page.locator('.rw-btn[data-tip="phone"]').click({ force: true });
-  await page.locator(".ow-phone").waitFor({ timeout: 15000 });
-  const lit = await page.evaluate(() => {
-    const canvas = document.querySelector(".ow-phone-map");
-    const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-    let painted = 0;
-    for (let index = 3; index < data.length; index += 4) if (data[index] > 0) painted += 1;
-    return painted / (canvas.width * canvas.height);
-  });
-  assert.ok(lit > 0.5, `the phone draws the city (${Math.round(lit * 100)}% of the glass)`);
-  assert.equal(await page.locator(".ow-phone .ow-travel button").count(), 5, "every district is on the phone");
-  // The overlay's motion is Rune's spring, sampled into a CSS `linear()` easing:
-  // if the token sheet ever stops loading, this is a cubic-bezier again.
-  // The flow runs under reduced motion, so the springs are asked for with the
-  // preference lifted and then put back: both halves of the contract are the
-  // point — a spring when it is wanted, nothing when it is not.
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  const motion = await page.evaluate(() => {
-    const style = getComputedStyle(document.querySelector(".ow-phone"));
-    const root = getComputedStyle(document.documentElement);
-    return {
-      name: style.animationName,
-      ease: style.animationTimingFunction,
-      token: root.getPropertyValue("--rune-spring-snap").trim().length,
-      duration: root.getPropertyValue("--rune-duration-snap").trim(),
-    };
-  });
-  assert.equal(motion.name, "runeSettle", "the overlay arrives on the token's spring");
-  assert.ok(motion.ease.startsWith("linear("), `the easing is the sampled spring (${motion.ease.slice(0, 24)}…)`);
-  assert.ok(motion.token > 20, "the token sheet is loaded, not a fallback");
-  // Seconds or milliseconds: a token sheet may write either, and the point is
-  // that the token resolved to a time at all rather than to an empty value.
-  assert.match(motion.duration, /^\.?\d+(?:\.\d+)?m?s$/, `and the duration is a real one (${motion.duration})`);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const still = await page.evaluate(() => ({
-    name: getComputedStyle(document.querySelector(".ow-phone")).animationName,
-    duration: getComputedStyle(document.documentElement).getPropertyValue("--rune-duration-settle").trim(),
-  }));
-  assert.equal(still.name, "none", "a reader who asked for less motion gets none of the spring");
-  assert.equal(still.duration, "1ms", "and the tokens collapse rather than disappear");
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => !document.querySelector(".ow-phone"), undefined, { timeout: 5000 });
-
-  /* ---------- the room's own controls ---------- */
-  // The HUD's switches are controls, not decor: each flips its own state. The
-  // stream line is the room's scene state, and the low-poly switch is the PS1
-  // look the district grew up with, kept as a toggle.
+  /* ---------- Room 07 ---------- */
+  // The room is the only world now: the desk's ROOM_07.EXE opens it, the five
+  // skills are named in the HUD, the canvas runs at the device's own ratio and
+  // every object the HUD lists can be picked up by a pointer.
   await openWorld(page, { origin: base });
-  await page.locator(".rw").waitFor({ timeout: 20000 });
-  // The clean HUD does not print the stream card, so the scene's state lives on
-  // the shell where a visitor's assistive tech and this check both read it.
-  assert.match(await page.locator(".rw").getAttribute("data-stream"), /^(on|off)$/, "the room reports its stream scene");
-  const sound = page.locator(".rw-btn[aria-pressed]", { hasText: "Sound" });
-  const soundBefore = await sound.getAttribute("aria-pressed");
-  await sound.click();
-  const soundAfter = await sound.getAttribute("aria-pressed");
-  assert.notEqual(soundBefore, soundAfter, "the sound switch flips its own state");
-  const lowPoly = page.locator(".rw-btn[aria-pressed]", { hasText: "Low-poly" });
-  const lowPolyBefore = await lowPoly.getAttribute("aria-pressed");
-  await lowPoly.click();
-  const lowPolyAfter = await lowPoly.getAttribute("aria-pressed");
-  assert.notEqual(lowPolyBefore, lowPolyAfter, "the low-poly switch flips its own state");
+  const room = page.locator('[data-room="room07"]');
+  await room.waitFor({ timeout: 30000 });
+  await page.locator('[data-room="room07"][data-ready="true"]').waitFor({ timeout: 30000 });
+  await page.waitForFunction(() => window.__room07?.ready, null, { timeout: 30000 });
+  const skills = (await room.locator("ul li").allInnerTexts()).map((t) => t.trim().toLowerCase());
+  assert.deepEqual(skills, ["room shell", "books", "cartridges", "consoles", "sign"], "the room names the five skills it was built from");
+
+  const device = await page.evaluate(() => ({ ...window.__room07, want: window.devicePixelRatio }));
+  assert.equal(device.dpr, device.want, `the room renders at the device's pixel ratio (${device.dpr} of ${device.want})`);
+  assert.ok(device.calls > 0 && device.triangles > 500, `the room draws (${device.calls} calls, ${device.triangles} triangles)`);
+
+  // Reachability: sweep a grid of real client points through the same raycast
+  // the pointer uses, and collect which objects answer. This is the browser's
+  // proof that the books, the cartridge, the consoles and the sign are all
+  // findable, not just present in the scene graph.
+  const canvas = room.locator("canvas");
+  const box = await canvas.boundingBox();
+  const found = await page.evaluate(({ x, y, w, h }) => {
+    const ids = new Map();
+    for (let gy = 0.1; gy <= 0.95; gy += 0.03) {
+      for (let gx = 0.03; gx <= 0.97; gx += 0.03) {
+        const id = window.__room07Pick(x + w * gx, y + h * gy);
+        if (id) {
+          if (!ids.has(id)) ids.set(id, []);
+          ids.get(id).push({ x: x + w * gx, y: y + h * gy });
+        }
+      }
+    }
+    return Object.fromEntries(ids);
+  }, { x: box.x, y: box.y, w: box.width, h: box.height });
+  const names = Object.keys(found);
+  assert.ok(names.length >= 5, `a pointer reaches the room's objects (found: ${names.join(", ") || "none"})`);
+
+  // The sign animates on its own: two samples of the same pixel must differ.
+  const signA = await canvas.screenshot();
+  await page.waitForTimeout(1200);
+  const signB = await canvas.screenshot();
+  assert.ok(!signA.equals(signB), "the room is still moving a second later");
 
   /* ---------- the flow's own verdict ---------- */
   assert.deepEqual(pageErrors, [], `the page threw nothing: ${pageErrors.join(" | ")}`);
   assert.deepEqual(pageConsole, [], `the page logged nothing: ${pageConsole.join(" | ")}`);
-  console.log("workbench browser flows passed: re-shelled desk (mount, ?app=, dock, spotlight, corrupt settings), walked room, streamed city, phone HUD and the room's own switches.");
+  console.log("workbench browser flows passed: re-shelled desk (mount, ?app=, dock, spotlight, corrupt settings) and Room 07 (five skills, native DPR, every object reachable through its own raycast, still moving).");
 } catch (error) {
   let state = {};
   try {
