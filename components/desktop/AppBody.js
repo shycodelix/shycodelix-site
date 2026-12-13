@@ -13,6 +13,13 @@ const Room07 = dynamic(() => import("../room07/Room07"), {
   ssr: false,
   loading: () => <p className="app-loading">lighting the room</p>,
 });
+
+/* The creator room is a page of its own (`/os/creator`), and the window holds it
+   in one frame: the room keeps its full-page layout, scroll and assets, and the
+   desk gets a real window that drags, focuses and closes. */
+const CreatorRoom = () => (
+  <iframe className="app-frame" src="/os/creator/" title="Creator room" loading="lazy" />
+);
 /* The capsule panel is a static reference sheet, not a desk app with store
    state: it mounts framed, because the window shell already draws the frame
    the panel would otherwise carry itself. */
@@ -36,6 +43,7 @@ const BODIES = {
   capsules: Capsules,
   trash: TrashApp,
   openworld: Room07,
+  creator: CreatorRoom,
 };
 
 export default function AppBody({ appId, ctx, win }) {

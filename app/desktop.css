@@ -1887,3 +1887,7 @@
 @media (max-width: 640px) {
   .desk-icons { display: none; }
 }
+
+/* A window that holds a page: the creator room keeps its own layout, and the
+   frame is the whole window body. */
+.desk-win .app-frame { display: block; width: 100%; height: 100%; border: 0; background: #0b0c0b; }

@@ -1,5 +1,6 @@
 import SmoothScroll from "../../components/SmoothScroll";
 import Reader from "../reader";
+import "./reader.css";
 import { FEED_TYPES } from "../../lib/feed";
 
 // The long-form reader keeps its own address now that the creator home leads

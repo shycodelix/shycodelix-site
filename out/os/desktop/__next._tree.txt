@@ -9,8 +9,8 @@
 :HL["/_next/static/chunks/196j1u4cr12v_.css","style"]
 :HL["/_next/static/chunks/1f1yt_96a_pxi.css","style"]
 :HL["/_next/static/chunks/0-ze0uxpnupk9.css","style"]
-:HL["/_next/static/chunks/0oan6xdvqhiha.css","style"]
+:HL["/_next/static/chunks/2a7yvc0cog6eq.css","style"]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":"desktop","h":96,"c":"$Q3"}]]
 1:[["children",{"s":"os","h":96,"c":"$Q2"}]]
-0:{"b":"pVqFEDJSzo8p8tLwwWLlM","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"ihNX8sBvBRNAlF2eMZKf6","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

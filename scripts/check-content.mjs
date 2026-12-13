@@ -167,9 +167,9 @@ if (existsSync(feedFile)) {
 }
 
 /* ---- The reader renders every section its numbering promises. ---- */
-const reader = readFileSync(resolve(root, "app/reader.js"), "utf8");
+const reader = readFileSync(resolve(root, "components/ReaderView.js"), "utf8");
 for (const id of Object.keys(READER_SECTIONS)) {
-  if (!reader.includes(`id="${id}"`)) fail("readerTabs", `section "${id}" has no element in app/reader.js`);
+  if (!reader.includes(`id="${id}"`)) fail("readerTabs", `section "${id}" has no element in components/ReaderView.js`);
 }
 
 if (problems.length) {
