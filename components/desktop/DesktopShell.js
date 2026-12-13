@@ -17,6 +17,8 @@ import { CHROME, clampWindow, minFor, nextTrapIndex, resizeRect, snapToPeers, sp
 import { DESK_STORE_KEY, normalizeSettings, recalledWindow, rememberWindow, snapRect } from "../../packages/desktop/index.js";
 import { readSession, snapshotSession } from "../../lib/desktop/session.js";
 import { firstEnabled, menuPlacement, menuStep, windowMenu } from "../../lib/desktop/windowmenu.js";
+import { about, desktopBuild } from "../../lib/desktop/about.js";
+import { layerKey, pointOutside, returnTarget } from "../../lib/desktop/focus.js";
 import { resolveScale } from "../../packages/motion/index.js";
 import AppBody from "./AppBody";
 
@@ -254,6 +256,15 @@ export default function DesktopShell({ initialApp = "finder" }) {
   const saveTimer = useRef(null);
   const layer = useRef(null);
   const clock = useClock();
+  // The About plate. `openedFrom` is the id to hand focus back to, which is the
+  // menu bar's own trigger: a dialog that drops focus on the body is a dialog
+  // that loses a keyboard's place.
+  const [plate, setPlate] = useState(null);
+  const plateRef = useRef(null);
+  const plateInfo = useMemo(() => about(desktopBuild({
+    SITE_VERSION: process.env.SITE_VERSION,
+    SITE_BUILD: process.env.SITE_BUILD,
+  })), []);
   const insets = useInsets();
 
   /* ---------- storage ---------- */
@@ -554,6 +565,50 @@ export default function DesktopShell({ initialApp = "finder" }) {
   const runningIds = useMemo(() => new Set(state.windows.map((win) => win.appId)), [state.windows]);
   const focused = topWindow(state);
 
+  const openAbout = useCallback(() => {
+    // The element itself, not its id: the row that opened this lives inside a
+    // menu that closes at the same moment, and an id is no use once the node it
+    // names has left the document.
+    const opener = typeof document !== "undefined" ? document.activeElement : null;
+    setOpenMenu(null);
+    setPlate({ openedFrom: opener });
+  }, []);
+
+  const closeAbout = useCallback(() => {
+    setPlate((open) => {
+      if (open) {
+        // After the plate leaves the tree, not before: focusing a node that is
+        // about to unmount is how a dialog loses the keyboard.
+        const opener = open.openedFrom;
+        const fallback = returnTarget(null);
+        setTimeout(() => {
+          const target = opener && opener.isConnected ? opener : document.querySelector(fallback);
+          target?.focus?.();
+        }, 0);
+      }
+      return null;
+    });
+  }, []);
+
+  const onPlateKey = (event) => {
+    const count = plateRef.current?.querySelectorAll("a[href], button:not([disabled])").length || 0;
+    const index = 0;
+    const answer = layerKey(event.key, { shift: event.shiftKey, index, count });
+    if (!answer) return;
+    event.preventDefault();
+    if (answer.close) closeAbout();
+  };
+
+  useEffect(() => {
+    if (!plate) return undefined;
+    const onDown = (event) => {
+      const box = plateRef.current?.getBoundingClientRect?.();
+      if (pointOutside(box && { x: box.left, y: box.top, w: box.width, h: box.height }, { x: event.clientX, y: event.clientY })) closeAbout();
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [plate, closeAbout]);
+
   const runMenuAction = (action) => {
     setOpenMenu(null);
     if (action.startsWith("open:")) return openApp(action.slice(5));
@@ -562,7 +617,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
       window.location.href = action.slice(5);
       return;
     }
-    if (action === "about") return setNotice("shycodelix desk — a macOS-shaped desk whose files live in your browser's IndexedDB.");
+    if (action === "about") return openAbout();
     if (action === "spotlight") return setSpotlight(true);
     if (action === "minimiseAll") return dispatch({ type: "minimiseAll" });
     if (action === "closeTop" && focused) return dispatch({ type: "close", id: focused.id });
@@ -698,8 +753,8 @@ export default function DesktopShell({ initialApp = "finder" }) {
             <ShyIcon name="battery" size="1.05em" />
             <ShyIcon name="volume" size="0.95em" />
           </button>
-          <span className="mb-status mb-clock" aria-label="Clock">
-            {clock ? clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}
+          <span className="mb-status mb-clock" aria-label={clock ? `Time ${clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Time not read yet"}>
+            {clock ? <time dateTime={clock.toISOString()}>{clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time> : "--:--"}
           </span>
         </div>
       </div>
@@ -747,6 +802,34 @@ export default function DesktopShell({ initialApp = "finder" }) {
           </ul>
         </div>
       )}
+
+      {plate ? (
+        <div
+          className="desk-plate"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="about-title"
+          tabIndex={-1}
+          ref={(node) => {
+            plateRef.current = node;
+            node?.focus?.();
+          }}
+          onKeyDown={onPlateKey}
+        >
+          <h2 id="about-title">{plateInfo.product}</h2>
+          <dl>
+            {plateInfo.rows.map((row) => (
+              <div key={row.label} style={{ display: "contents" }}>
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="app-muted" style={{ margin: 0 }}>{plateInfo.line}</p>
+          <a href={plateInfo.link.href} target="_blank" rel="noreferrer noopener">{plateInfo.link.label}</a>
+          <button type="button" onClick={closeAbout}>Close</button>
+        </div>
+      ) : null}
 
       {/* windows */}
       <div className="desk-win-layer" ref={layer}>

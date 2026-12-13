@@ -2023,3 +2023,64 @@
 .desk-win-menu .mb-item:disabled {
   opacity: 0.45;
 }
+
+/* One ring for the desk, on every control that can take focus: the menu bar, a
+   window menu row, the dock, and the About plate. Two pixels of the one accent,
+   two pixels clear of the box, so it reads on paper and on glass. */
+.mb-trigger:focus-visible,
+.mb-item:focus-visible,
+.desk-win-menu .mb-item:focus-visible,
+.desk-dock-item:focus-visible,
+.desk-plate button:focus-visible,
+.desk-plate a:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+/* The About plate: the same glass language as the window menu from #20, one
+   accent, black and white underneath. */
+.desk-plate {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 9500;
+  width: min(420px, calc(100vw - 32px));
+  padding: var(--space-5, 20px);
+  display: grid;
+  gap: 12px;
+  transform: translate(-50%, -50%);
+  background: var(--glass-popover);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-md);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+  color: var(--ink);
+}
+
+.desk-plate:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+}
+
+.desk-plate h2 {
+  margin: 0;
+  font-size: var(--text-md, 1rem);
+  letter-spacing: 0.02em;
+}
+
+.desk-plate dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.desk-plate dt {
+  opacity: 0.6;
+}
+
+.desk-plate dd {
+  margin: 0;
+}

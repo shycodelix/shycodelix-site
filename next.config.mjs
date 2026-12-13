@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 
 // The last content change, read from the files the content lives in when the
 // site is built, rather than from the moment of the build: a page that says it
@@ -26,8 +26,17 @@ function contentStamp() {
 // import next/og, so they build cleanly in both modes.
 const exporting = process.env.NEXT_BUILD_MODE === "export";
 
+// The desk names itself from the build, never from a string in a component: the
+// version is the package's, and the build id is the commit the page was built
+// from. Both are environment values, so the static export carries them.
+const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+
 const nextConfig = {
-  env: { CONTENT_STAMP: contentStamp() },
+  env: {
+    CONTENT_STAMP: contentStamp(),
+    SITE_VERSION: pkg.version,
+    SITE_BUILD: (process.env.GITHUB_SHA || "").slice(0, 7) || "local",
+  },
   // The reader became the front door; keep old résumé links working.
   async redirects() {
     return [{ source: "/profile", destination: "/", permanent: true }];
