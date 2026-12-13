@@ -303,15 +303,20 @@ export default function Room07() {
       open(action.action, action.id);
     };
     const onLeave = () => { drift.x = 0; drift.y = 0; setUi((s) => ({ ...s, hover: "" })); };
-    window.__room07Pick = (x, y) => {
+    // Every handle is remembered by this mount, so a stricter React that mounts
+    // twice cannot have the first mount's cleanup delete the live handles.
+    const owner = {};
+    const pickHandle = (x, y) => {
       const action = pick(hitsAt(x, y));
       if (!action) return null;
       return label(action) || "door";
     };
-    window.__room07State = () => {
+    const stateHandle = () => {
       const s = uiRef.current;
       return { mode: s.mode, spread: s.spread, angle: s.angle, cartId: s.cartId ?? null, hover: s.hover, controls: CONTROLS.length, target: TARGET_PX };
     };
+    window.__room07Pick = pickHandle;
+    window.__room07State = stateHandle;
 
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerdown", onDown);
@@ -418,7 +423,7 @@ export default function Room07() {
       if (now - fpsT >= 800) {
         const span = now - fpsT;
         const tris = renderer.info.render.triangles;
-        const out = { fps: Math.round((fpsN * 1000) / span), calls: renderer.info.render.calls, tris, triangles: tris, dpr: renderer.getPixelRatio(), gpuMs: +(renderMs / fpsN).toFixed(2), ready: true };
+        const out = { owner, fps: Math.round((fpsN * 1000) / span), calls: renderer.info.render.calls, tris, triangles: tris, dpr: renderer.getPixelRatio(), gpuMs: +(renderMs / fpsN).toFixed(2), ready: true };
         renderMs = 0;
         setUi((st) => ({ ...st, ...out }));
         window.__room07 = out;
@@ -444,9 +449,9 @@ export default function Room07() {
       renderer.dispose();
       if (renderer.forceContextLoss) renderer.forceContextLoss();
       renderer.domElement.remove();
-      delete window.__room07;
-      delete window.__room07Pick;
-      delete window.__room07State;
+      if (window.__room07?.owner === owner) delete window.__room07;
+      if (window.__room07Pick === pickHandle) delete window.__room07Pick;
+      if (window.__room07State === stateHandle) delete window.__room07State;
     };
   }, []);
 
