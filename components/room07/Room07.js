@@ -77,11 +77,11 @@ function buildShell() {
   boxAt(0.55, 0.45, -0.72, 0.5, 0.06, 0.5, [0.13, 0.12, 0.11]);
   boxAt(0.55, 0.24, -0.72, 0.06, 0.42, 0.06, [0.1, 0.1, 0.09]);
   boxAt(0.55, 0.72, -0.95, 0.5, 0.5, 0.05, [0.14, 0.13, 0.12]);
-  boxAt(-0.95, 1.28, -1.72, 1.15, 0.032, 0.26, [0.24, 0.17, 0.12]);
+  boxAt(-0.6, 1.28, -1.72, 1.15, 0.032, 0.26, [0.24, 0.17, 0.12]);
   boxAt(1.5, 1.58, -1.3, 0.19, 0.24, 0.19, [0.28, 0.22, 0.16]);
   boxAt(1.5, 1.48, -1.3, 0.07, 0.07, 0.07, [1, 0.85, 0.62]);
-  boxAt(0.9, 0.845, -1.62, 0.36, 0.14, 0.3, [0.78, 0.76, 0.7]);
-  boxAt(0.9, 0.9, -1.585, 0.3, 0.05, 0.02, [0.06, 0.06, 0.06]);
+  boxAt(0.86, 0.845, -1.62, 0.36, 0.14, 0.3, [0.78, 0.76, 0.7]);
+  boxAt(0.86, 0.9, -1.585, 0.3, 0.05, 0.02, [0.06, 0.06, 0.06]);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -119,7 +119,7 @@ export default function Room07() {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0f1110);
     const camera = new THREE.PerspectiveCamera(56, 1, 0.05, 24);
-    const base = new THREE.Vector3(0.12, 1.6, 1.5);
+    const base = new THREE.Vector3(0.1, 1.62, 1.55);
     const look = new THREE.Vector3(0.15, 1.32, -1.8);
     camera.position.copy(base);
     camera.lookAt(look);
@@ -128,7 +128,7 @@ export default function Room07() {
     const group = new THREE.Group();
     group.add(shell);
 
-    const bookGeo = new THREE.BoxGeometry(0.055, 0.2, 0.15);
+    const bookGeo = new THREE.BoxGeometry(0.075, 0.22, 0.16);
     const bookMat = new THREE.MeshBasicMaterial();
     const books = new THREE.InstancedMesh(bookGeo, bookMat, BOOKS.length);
     books.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -137,7 +137,7 @@ export default function Room07() {
     BOOKS.forEach((_, i) => {
       books.setColorAt(i, new THREE.Color(tints[i]));
       m4.makeRotationY(0.06 * (i - 1.5));
-      m4.setPosition(-1.32 + i * 0.07, 1.39, -1.68);
+      m4.setPosition(-0.72 + i * 0.12, 1.40, -1.66);
       books.setMatrixAt(i, m4);
     });
     books.instanceColor.needsUpdate = true;
@@ -147,8 +147,13 @@ export default function Room07() {
     const cartMat = new THREE.MeshBasicMaterial();
     const carts = new THREE.InstancedMesh(cartGeo, cartMat, CARTRIDGES.length);
     carts.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const cartBase = CARTRIDGES.map((_, i) => ({ x: 0.12 + i * 0.005, y: 0.8 + i * 0.037, z: -1.6 + i * 0.006 }));
-    CARTRIDGES.forEach((_, i) => carts.setColorAt(i, new THREE.Color([0xb8b1a0, 0x40484f, 0x6e5c4a][i])));
+    const cartBase = CARTRIDGES.map((_, i) => ({ x: -0.02 + i * 0.05, y: 0.8 + i * 0.055, z: -1.3 + i * 0.02 }));
+    CARTRIDGES.forEach((_, i) => {
+      carts.setColorAt(i, new THREE.Color([0xb8b1a0, 0x40484f, 0x6e5c4a][i]));
+      m4.makeRotationFromEuler(new THREE.Euler(0.04 * i, 0.06 * i, 0));
+      m4.setPosition(cartBase[i].x, cartBase[i].y, cartBase[i].z);
+      carts.setMatrixAt(i, m4);
+    });
     carts.instanceColor.needsUpdate = true;
     group.add(carts);
 
@@ -158,7 +163,7 @@ export default function Room07() {
     const screenTex = new THREE.CanvasTexture(screenCanvas);
     screenTex.colorSpace = THREE.SRGBColorSpace;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15), new THREE.MeshBasicMaterial({ map: screenTex }));
-    screen.position.set(0.9, 1.0, -1.62);
+    screen.position.set(0.86, 1.0, -1.62);
     group.add(screen);
 
     const signCanvas = document.createElement("canvas");
@@ -191,6 +196,19 @@ export default function Room07() {
       if (hit.object === carts) return { kind: "cart", id: hit.instanceId };
       if (hit.object === sign) return { kind: "sign", id: 0 };
       return { kind: "console", id: 0 };
+    };
+    // For scripts/workbench-browser.mjs: the same ray the pointer uses, with
+    // the object's name, so a sweep can prove every object is reachable.
+    window.__room07Pick = (x, y) => {
+      const r = renderer.domElement.getBoundingClientRect();
+      pointer.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(targets, false)[0];
+      if (!hit) return null;
+      if (hit.object === books) return `book:${BOOKS[hit.instanceId].title}`;
+      if (hit.object === carts) return `cartridge:${CARTRIDGES[hit.instanceId].title}`;
+      if (hit.object === sign) return "station sign";
+      return "console screen";
     };
     const label = (p) => (p ? (p.kind === "book" ? BOOKS[p.id].title : p.kind === "cart" ? CARTRIDGES[p.id].title : p.kind === "sign" ? "station sign" : "console screen") : "");
 
@@ -301,7 +319,7 @@ export default function Room07() {
       fpsN += 1;
       if (now - fpsT >= 800) {
         const span = now - fpsT;
-        const out = { fps: Math.round((fpsN * 1000) / span), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), gpuMs: +(renderMs / fpsN).toFixed(2), ready: true };
+        const out = { fps: Math.round((fpsN * 1000) / span), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, triangles: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), gpuMs: +(renderMs / fpsN).toFixed(2), ready: true };
         renderMs = 0;
         setUi((s) => ({ ...s, ...out }));
         window.__room07 = out;
@@ -329,6 +347,7 @@ export default function Room07() {
       if (renderer.forceContextLoss) renderer.forceContextLoss();
       renderer.domElement.remove();
       delete window.__room07;
+      delete window.__room07Pick;
     };
   }, []);
 
@@ -355,6 +374,13 @@ export default function Room07() {
         <p>{book ? book.line : cart ? cart.note : ""}</p>
       </div>
       <div className={styles.loading} data-done={ready ? "true" : "false"} aria-hidden={ready}><span>lighting the room</span></div>
+      <ul className={styles.parts}>
+        <li>room shell</li>
+        <li>books</li>
+        <li>cartridges</li>
+        <li>consoles</li>
+        <li>sign</li>
+      </ul>
       <p className={styles.accent} aria-hidden="true">accent {ACCENT}</p>
     </div>
   );

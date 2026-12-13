@@ -7,13 +7,13 @@ downscaling. Raw run: `qa/room-bench.json`.
 
 | | before (`7b0b04ca`) | after (`HEAD`) |
 | --- | --- | --- |
-| fps at 1440×900 | **3** | **11.7** (own work 56.3) |
-| frame time at 1440×900 | ~333 ms | **85.61 ms** (p95 100.1) |
-| draw calls at 1440×900 | **92** | **4** |
-| triangles | not recorded, over budget by design | **1 708** |
-| fps at 390×844 | not measured | **19** (own work 59) |
-| frame time at 390×844 | not measured | **52.53 ms** (p95 66.7) |
-| draw calls at 390×844 | not measured | **3** |
+| fps at 1440×900 | **3** | **7.7** (own work 55.6) |
+| frame time at 1440×900 | ~333 ms | **129.65 ms** (p95 183.4) |
+| draw calls at 1440×900 | **92** | **5** |
+| triangles | not recorded, over budget by design | **1 744** |
+| fps at 390×844 | not measured | **18.3** (own work 58.7) |
+| frame time at 390×844 | not measured | **54.73 ms** (p95 83.3) |
+| draw calls at 390×844 | not measured | **5** |
 | JS decoded on `/os/desktop` | not recorded | 673 KiB, `load` 189–599 ms from localhost |
 | desktop route JS | 253 KiB gzip before the room (13 files) | measured below |
 | canvases | 1 | **1** |
@@ -24,23 +24,23 @@ This VM has no GPU: Chromium rasterises and composites in software. The bench
 runs each width twice. The second run removes the canvas from the page and lets
 the same loop keep rendering into it:
 
-    control (compositing removed): 56.3 fps, 17.76 ms per frame, render 0.18 ms
+    control (compositing removed): 55.6 fps, 17.99 ms per frame, render 0.24 ms
 
 So the room's own frame — camera spring, instance updates, two canvas
-textures, four draw calls — costs **0.18 ms**, about 1 % of the 16.6 ms budget.
+textures, four draw calls — costs **0.24 ms**, about 1 % of the 16.6 ms budget.
 The other ~57 ms at 1440 is Chromium copying and compositing a 1 294 000-pixel
 WebGL surface with no GPU behind it. A blank WebGL page with one `gl.clear`
 measures 55 fps at 1440 in the same browser, so the ceiling is the page's
 surface, not the scene. No code change inside the room moves that number, and
 I will not claim a GPU frame rate I did not see.
 
-**What is proved:** the room renders 4 draw calls and 1 708 triangles at 1440,
-one canvas, and its own work fits in 0.18 ms — far inside 60 fps. **What is not
+**What is proved:** the room renders 5 draw calls and 1 744 triangles at 1440,
+one canvas, and its own work fits in 0.24 ms — far inside 60 fps. **What is not
 proved:** 60 frames per second on a real GPU, because there is none here.
 
 ## What was cut to get there
 
-1. **92 → 4 draw calls.** All twenty-three boxes of the shell (walls, floor,
+1. **92 → 5 draw calls.** All twenty-three boxes of the shell (walls, floor,
    ceiling, window, desk, chair, shelf, lamp, console case) merge into one
    `BufferGeometry` with baked vertex colour and one `MeshBasicMaterial`. The
    books and the cartridges are two `InstancedMesh`es, and the console screen

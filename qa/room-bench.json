@@ -1,61 +1,61 @@
 {
-  "at": "2026-12-13T04:59:51.166Z",
-  "url": "http://127.0.0.1:3002/os/desktop/#openworld",
+  "at": "2026-12-13T05:04:50.371Z",
+  "url": "http://127.0.0.1:3007/os/desktop/#openworld",
   "seconds": 10,
   "control": {
-    "fps": 56.3,
-    "frameMs": 17.76,
-    "renderMs": 0.18
+    "fps": 55.6,
+    "frameMs": 17.99,
+    "renderMs": 0.24
   },
   "rows": [
     {
       "size": "1440×900",
       "load": {
-        "ttfb": 4,
-        "dcl": 54,
-        "load": 189,
+        "ttfb": 134,
+        "dcl": 352,
+        "load": 664,
         "jsBytes": 688673
       },
-      "wall": 1536,
-      "frames": 117,
-      "fps": 11.7,
-      "frameMs": 85.61,
-      "p50": 83.3,
-      "p95": 100.1,
-      "worst": 133.4,
-      "calls": 4,
-      "tris": 1708,
+      "wall": 2178,
+      "frames": 77,
+      "fps": 7.7,
+      "frameMs": 129.65,
+      "p50": 116.8,
+      "p95": 183.4,
+      "worst": 266.7,
+      "calls": 5,
+      "tris": 1744,
       "dpr": 1,
       "canvases": 1,
       "control": {
-        "fps": 56.3,
-        "frameMs": 17.76,
-        "renderMs": 0.18
+        "fps": 55.6,
+        "frameMs": 17.99,
+        "renderMs": 0.24
       }
     },
     {
       "size": "390×844",
       "load": {
-        "ttfb": 17,
-        "dcl": 249,
-        "load": 599,
+        "ttfb": 16,
+        "dcl": 278,
+        "load": 621,
         "jsBytes": 688673
       },
-      "wall": 6270,
-      "frames": 191,
-      "fps": 19,
-      "frameMs": 52.53,
+      "wall": 6492,
+      "frames": 183,
+      "fps": 18.3,
+      "frameMs": 54.73,
       "p50": 50,
-      "p95": 66.7,
-      "worst": 100,
-      "calls": 3,
-      "tris": 1660,
+      "p95": 83.3,
+      "worst": 116.7,
+      "calls": 5,
+      "tris": 1744,
       "dpr": 1,
       "canvases": 1,
       "control": {
-        "fps": 59,
-        "frameMs": 16.95,
-        "renderMs": 0.18
+        "fps": 58.7,
+        "frameMs": 17.05,
+        "renderMs": 0.21
       }
     }
   ]
