@@ -26,7 +26,8 @@ export function normalizeSettings(raw = {}) {
   if (!["low", "balanced", "high", "ultra"].includes(next.motionScale)) next.motionScale = "ultra";
   if (!["windowed", "borderless", "fullscreen"].includes(next.worldMode)) next.worldMode = "windowed";
   next.eightBit = Boolean(next.eightBit);
-  if (!next.windows || typeof next.windows !== "object") next.windows = {};
+  // An array here is a previous build's live window list, not a map of rects.
+  if (!next.windows || typeof next.windows !== "object" || Array.isArray(next.windows)) next.windows = {};
   return next;
 }
 

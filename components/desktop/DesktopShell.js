@@ -15,6 +15,7 @@ import { seedTree, search } from "../../lib/desktop/vfs.js";
 import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js";
 import { CHROME, clampWindow, minFor, nextTrapIndex, resizeRect, snapToPeers, spotFor, workArea } from "../../lib/desktop/layout.js";
 import { DESK_STORE_KEY, normalizeSettings, recalledWindow, rememberWindow, snapRect } from "../../packages/desktop/index.js";
+import { readSession, snapshotSession } from "../../lib/desktop/session.js";
 import { resolveScale } from "../../packages/motion/index.js";
 import AppBody from "./AppBody";
 
@@ -257,15 +258,31 @@ export default function DesktopShell({ initialApp = "finder" }) {
     try {
       const saved = JSON.parse(window.localStorage.getItem(DESK_STORE_KEY) || "{}");
       setSettings(normalizeSettings(saved));
+      // One app in the URL means one window: the session is not restored over it.
       const params = new URLSearchParams(window.location.search);
       if (params.get("app") && appById(params.get("app"))) return;
-      if (Array.isArray(saved.windows)) dispatch({ type: "hydrate", windows: saved.windows });
+      // The desk you left, put back inside the screen you are on now. A window
+      // whose app is gone is dropped here, not restored as a blank frame.
+      const restored = readSession(saved, {
+        area: workArea({
+          vw: window.innerWidth,
+          vh: window.innerHeight,
+          menubar: window.innerWidth <= 640 ? 28 : CHROME.menubar,
+          dock: window.innerWidth <= 640 ? 62 : CHROME.dock,
+          safeTop: insets.top,
+          safeBottom: insets.bottom,
+        }),
+        known: (id) => Boolean(appById(id)),
+      });
+      if (restored.windows.length) dispatch({ type: "hydrate", windows: restored.windows });
     } catch { /* ignore */ }
   }, []);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(DESK_STORE_KEY, JSON.stringify({ ...settings, windows: state.windows }));
+      // `session` is the open windows; `windows` stays the per-app geometry map
+      // that `rememberWindow` writes. One key for both lost the map on reload.
+      window.localStorage.setItem(DESK_STORE_KEY, JSON.stringify({ ...settings, session: snapshotSession(state) }));
     } catch { /* ignore */ }
   }, [state, settings]);
 
