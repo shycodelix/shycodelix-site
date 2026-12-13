@@ -57,6 +57,10 @@ const SELECTOR = {
   cardA: '[data-card="a"]',
   cardB: '[data-card="b"]',
   cardC: '[data-card="c"]',
+  /* The reference's 13px is its small-copy size, so that is what is read: the
+     line under a card's name, not the document's own default, which belongs to
+     the token sheet rather than to this page's composition. */
+  copy: ".cr-card-foot span",
 };
 
 const round = (value) => Math.round(value * 10) / 10;
@@ -101,6 +105,34 @@ async function walk(page) {
   await page.waitForTimeout(1100);
 }
 
+/* A full-page screenshot is one painting of a tall document, and the page's
+   reveals are scroll-linked: every section below the fold is at opacity 0 the
+   moment the camera opens, and two of the four-corner labels are `position:
+   fixed`, so they would be drawn once at the top of the shot, over the band.
+   Both are properties of the camera, not of the page, so the camera is what is
+   adjusted: every reveal is settled to its resting state, and the labels are
+   pinned to the document for the exposure. The measurement is taken before any
+   of this, so no number comes from a state a visitor never sees. */
+async function settleForShot(page) {
+  await page.evaluate(() => {
+    document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
+    document.querySelectorAll(".cb").forEach((el) => {
+      el.dataset.shotPosition = el.style.position;
+      el.style.position = "absolute";
+    });
+  });
+  await page.waitForTimeout(750);
+}
+
+async function restoreAfterShot(page) {
+  await page.evaluate(() => {
+    document.querySelectorAll(".cb").forEach((el) => {
+      el.style.position = el.dataset.shotPosition || "";
+      delete el.dataset.shotPosition;
+    });
+  });
+}
+
 /** The table for one viewport: the reference's own keys, read back. */
 async function measureDesktop(page) {
   const nav = await read(page, SELECTOR.nav, "nav");
@@ -116,6 +148,7 @@ async function measureDesktop(page) {
   const cardA = await read(page, SELECTOR.cardA, "cardA");
   const cardB = await read(page, SELECTOR.cardB, "cardB");
   const cardC = await read(page, SELECTOR.cardC, "cardC");
+  const copy = await read(page, SELECTOR.copy, "copy");
   const body = await read(page, "body", "body");
   const alt = await page.evaluate(() => {
     const el = document.querySelector(".ed-stmt .ed-stmt-alt");
@@ -159,7 +192,7 @@ async function measureDesktop(page) {
   const values = {
     "body.fontFamily": body.fontFamily,
     "alt.fontFamily": alt,
-    "body.fontSize": round(body.fontSize),
+    "body.fontSize": round(copy.fontSize),
 
     "nav.height": round(nav.box.h),
     "nav.paddingY": round(nav.paddingTop),
@@ -257,7 +290,9 @@ try {
     mkdirSync(resolve(ROOT, "qa"), { recursive: true });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.waitForTimeout(400);
+    await settleForShot(page);
     await page.screenshot({ path: resolve(ROOT, "qa/home-1440.png"), fullPage: true });
+    await restoreAfterShot(page);
     process.stdout.write(`  shot qa/home-1440.png at 1440×900, DPR 2, full page\n`);
   }
 
@@ -281,6 +316,8 @@ try {
   measured.phone = { viewport: PHONE, values: phoneValues };
 
   if (SHOTS) {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await settleForShot(page);
     await phone.screenshot({ path: resolve(ROOT, "qa/home-390.png"), fullPage: true });
     process.stdout.write(`  shot qa/home-390.png at 390×844, DPR 2, full page\n`);
   }

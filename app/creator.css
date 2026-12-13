@@ -65,11 +65,14 @@ body:has(.page.cr) .cb-bl { bottom: 0; left: 0; }
 body:has(.page.cr) .cb-br { bottom: 0; right: 0; }
 
 /* The section head is one line of type with its asterisk beside it. The shared
-   rule lays the head out as a flex row with space-between, which would throw
-   the asterisk to the opposite edge of the column; inline-flex keeps the pair
-   together and the box only as wide as the words. */
+   rule lays the head out as a flex row with 24px between the two items and
+   space-between across the column, which would throw the asterisk to the far
+   edge; no gap and no stretch keeps the pair together, in a box only as wide as
+   the words. */
 .page.cr .ed-head {
   display: inline-flex;
+  gap: 0;
+  justify-content: flex-start;
 }
 
 .cr-eyebrow {
@@ -158,8 +161,11 @@ body:has(.page.cr) .cb-br { bottom: 0; right: 0; }
 
 /* The one accent on the page, in a 260.4 × 54 pill with a 26px radius. The
    label is 19px at weight 700, which is large text: white on the accent reads
-   3.58:1, above the 3:1 large-text floor, and AA is met rather than assumed. */
-.play-pill {
+   3.58:1, above the 3:1 large-text floor, and AA is met rather than assumed.
+   The `.cr a` reset sets `color: inherit` at a heavier weight than a single
+   class, so the ink is named here with the page in front of it — otherwise the
+   pill inherits the body's black and the accent loses its white label. */
+.page.cr .play-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -179,8 +185,8 @@ body:has(.page.cr) .cb-br { bottom: 0; right: 0; }
   transition: transform var(--dur-fast) var(--ed-ease), background-color var(--dur-fast) var(--ed-ease);
 }
 
-.play-pill:hover,
-.play-pill:focus-visible {
+.page.cr .play-pill:hover,
+.page.cr .play-pill:focus-visible {
   transform: translate3d(0, -2px, 0);
   background: color-mix(in oklab, var(--ed-accent) 86%, var(--ed-ink));
 }

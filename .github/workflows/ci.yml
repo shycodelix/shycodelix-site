@@ -348,8 +348,12 @@ jobs:
           done
       # The table is the deliverable: it is printed to the log, and appended to
       # the run's summary so the numbers are readable without unpacking a log.
+      # `pipefail` is not decoration: without it the pipeline's status is `tee`'s,
+      # and a parity failure would be recorded as a green job.
       - name: Measure the home against the reference
-        run: node scripts/measure-home.mjs | tee home-parity.txt
+        run: |
+          set -o pipefail
+          node scripts/measure-home.mjs | tee home-parity.txt
       - name: Summarise the delta
         if: always()
         run: |
