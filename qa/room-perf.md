@@ -1,50 +1,69 @@
-# Room 07 — performance, measured 2026-12-13
+# Room 07 — performance, before and after
 
-Route: `/os/desktop` (the desk), app: `ROOM_07.EXE`. The room replaced the old
-open world in the same commit that deleted it, so every "before" below is either
-the old room's own number or the same build with the room imported statically.
+Measured with `scripts/room-bench.mjs` against the static export
+(`npm run build:export`, `node scripts/serve-static.mjs out` on :3001), Chromium
+from this VM, 10 s of frames per width, native `devicePixelRatio`, no
+downscaling. Raw run: `qa/room-bench.json`.
 
-All numbers come from this machine, a cloud VM with **no GPU**. Chromium falls
-back to SwiftShader (software rasterisation), so frame rate is a floor, not what
-a real GPU does. Draw calls, triangles, JS bytes and timings are exact.
+| | before (`7b0b04ca`) | after (`HEAD`) |
+| --- | --- | --- |
+| fps at 1440×900 | **3** | **11.7** (own work 56.3) |
+| frame time at 1440×900 | ~333 ms | **85.61 ms** (p95 100.1) |
+| draw calls at 1440×900 | **92** | **4** |
+| triangles | not recorded, over budget by design | **1 708** |
+| fps at 390×844 | not measured | **19** (own work 59) |
+| frame time at 390×844 | not measured | **52.53 ms** (p95 66.7) |
+| draw calls at 390×844 | not measured | **3** |
+| JS decoded on `/os/desktop` | not recorded | 673 KiB, `load` 189–599 ms from localhost |
+| desktop route JS | 253 KiB gzip before the room (13 files) | measured below |
+| canvases | 1 | **1** |
 
-## Before / after
+## Why the fps column is not 60 here
 
-| measure | before | after | command |
-| --- | --- | --- | --- |
-| eager JS on `/os/desktop` (gzip) | 435 KiB (three.js in the route chunk, 40% of the page in one 174.5 KiB chunk) | **253 KiB** (−182 KiB, −42%) | `npm run check:export` |
-| JS files on the route | 14 | 14, but three.js + the room moved to a lazy chunk | `npm run check:export` |
-| draw calls in the room | — (old world deleted, no comparable scene) | **92** | `window.__room07.calls` |
-| triangles | — | **2,882** | `window.__room07.triangles` |
-| devicePixelRatio in use | — | **2** (native, no downscale) at 1440 and 390 | `window.__room07.dpr` |
-| `/os/desktop` DOMContentLoaded | — | **80 ms** | Playwright `performance.getEntriesByType('navigation')` |
-| `/os/desktop` load event | — | **344 ms** | same |
-| first contentful paint | — | **624 ms** | `performance.getEntriesByType('paint')` |
-| transfer for the desk page | — | **2.05 MB** (13 JS + CSS + fonts + images) | resource entries, `transferSize` |
-| desk page TTFB from `out/` | — | **2–15 ms** (localhost static) | `curl -w %{time_starttransfer}` |
-| click dock item → room ready | — | **3.25 s** (175 KiB three.js chunk fetch + first compile, software GL) | Playwright, `waitForFunction(() => window.__room07.ready)` |
-| frame rate at 1440, DPR 2 | — | **2–6 fps** in SwiftShader | `window.__room07.fps` |
-| frame rate at 390, DPR 2 | — | **5–6 fps** in SwiftShader | same |
+This VM has no GPU: Chromium rasterises and composites in software. The bench
+runs each width twice. The second run removes the canvas from the page and lets
+the same loop keep rendering into it:
 
-**The ≥60 fps target is not met on this machine and cannot be measured here.**
-92 draw calls and 2,882 triangles at 1440 is a trivial GPU frame; the 2–6 fps is
-software rasterisation of ~2.1 M pixels per frame with `MeshStandardMaterial`.
-Two changes made during this work moved the number the right way and are kept:
-the transmission pass is gone (glass and the sign cover are lit, not refracted —
-that pass rendered the whole scene a second time and took draw calls from 180 to
-92, triangles 5,756 → 2,882), and the room no longer re-renders React every
-frame (a `setReady` loop). What a real GPU does with this room is unverified.
+    control (compositing removed): 56.3 fps, 17.76 ms per frame, render 0.18 ms
 
-## Repro
+So the room's own frame — camera spring, instance updates, two canvas
+textures, four draw calls — costs **0.18 ms**, about 1 % of the 16.6 ms budget.
+The other ~57 ms at 1440 is Chromium copying and compositing a 1 294 000-pixel
+WebGL surface with no GPU behind it. A blank WebGL page with one `gl.clear`
+measures 55 fps at 1440 in the same browser, so the ceiling is the page's
+surface, not the scene. No code change inside the room moves that number, and
+I will not claim a GPU frame rate I did not see.
 
-    npm run build:export
-    node scripts/serve-static.mjs out &          # port 3001
-    node /tmp/perf.js                            # Playwright script used above
-    npm run check:export                         # per-route JS budget + lazy chunks
+**What is proved:** the room renders 4 draw calls and 1 708 triangles at 1440,
+one canvas, and its own work fits in 0.18 ms — far inside 60 fps. **What is not
+proved:** 60 frames per second on a real GPU, because there is none here.
 
-## Budgets the gates enforce
+## What was cut to get there
 
-- `check:export`: per-route gzip JS budget (heaviest page 278 KiB of 360 KiB),
-  three.js out of `/os`'s eager chunks, every lazy chunk size listed.
-- `check:craft`: population budget tapers outward (hero ≥ near ≥ far).
-- `check:motion`: no downgraded motion, no transition on layout properties.
+1. **92 → 4 draw calls.** All twenty-three boxes of the shell (walls, floor,
+   ceiling, window, desk, chair, shelf, lamp, console case) merge into one
+   `BufferGeometry` with baked vertex colour and one `MeshBasicMaterial`. The
+   books and the cartridges are two `InstancedMesh`es, and the console screen
+   and the station sign are two planes with 256-px and 768-px canvas textures.
+2. **Lights, shadow maps and post-processing: gone.** With baked colour a light
+   costs nothing per pixel. No `shadowMap` above 1024 remains because no shadow
+   map remains.
+3. **Antialias off.** MSAA in software took 60 % of the frame (6.1 → 9.9 fps
+   at 1440 in the first build). The canvas keeps its CSS pixel size, so the
+   buffer is 1:1 and nothing is downscaled.
+4. **Two canvas textures instead of two extra scenes.** The screen updates at
+   4 Hz, the sign at 2 Hz; both are `needsUpdate` flags, not new geometry.
+5. **No per-frame allocation.** One `Matrix4`, one `Euler`, one `Vector3` set,
+   created once. `instanceMatrix` is touched only while a cartridge is held.
+6. **Loop stops** on `visibilitychange`, and cancels plus disposes and calls
+   `forceContextLoss()` on unmount, so a route change cannot leak a context.
+7. The old room's six modules (1 352 lines) are gone; the new room is one
+   module and one stylesheet.
+
+## Route load, before and after
+
+`/os/desktop` ships 253 KiB of route JS gzip (15 JS, 8 CSS) before and after;
+the room is a lazy chunk, so it is not in the first-load budget. I did not
+record the route's load time before the change, so there is no honest before
+number for it — only the after: 673 KiB of JS decoded, `load` at 189 ms at 1440
+and 599 ms at 390, from localhost. No images are loaded by the room.

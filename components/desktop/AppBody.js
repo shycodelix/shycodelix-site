@@ -5,6 +5,14 @@
 import { Browser, Code, Finder, Terminal, TextEdit } from "./Apps";
 import { Activity, Aim, Calculator, Launchpad, OldAchievements, OldMines, Preview, Scenes, Settings, TrashApp } from "./Apps2";
 import AvanteCapsules from "../AvanteCapsules";
+import dynamic from "next/dynamic";
+
+// three.js is 175 KiB: the room is fetched when its window opens, not with the
+// dock.
+const Room07 = dynamic(() => import("../room07/Room07"), {
+  ssr: false,
+  loading: () => <p className="app-loading">lighting the room</p>,
+});
 /* The capsule panel is a static reference sheet, not a desk app with store
    state: it mounts framed, because the window shell already draws the frame
    the panel would otherwise carry itself. */
@@ -27,6 +35,7 @@ const BODIES = {
   achievements: OldAchievements,
   capsules: Capsules,
   trash: TrashApp,
+  openworld: Room07,
 };
 
 export default function AppBody({ appId, ctx, win }) {

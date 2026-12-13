@@ -309,11 +309,12 @@ export default function DesktopShell() {
     [insets, state.seq, settings],
   );
 
-  /* first paint: one window, and ?app= can name another */
+  /* first paint: one window, and ?app= (or #app, for a link that cannot 404
+     the static router) can name another */
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setFromRoom(params.get("from") === "room");
-    const wanted = params.get("app");
+    const wanted = params.get("app") || window.location.hash.slice(1);
     // ?panel=licences is a shareable door into Settings, on the licences
     // section, so the pause menu and a link land on the same screen.
     const licences = params.get("panel") === "licences";

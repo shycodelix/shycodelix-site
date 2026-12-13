@@ -51,6 +51,8 @@ test("settings persistence across reload, one shared store", () => {
 });
 
 test("launcher search finds apps, settings and the EXE", () => {
+  assert.ok(APPS.some((a) => a.id === "openworld"));
+  assert.ok(searchApps("ROOM 07").some((h) => h.appId === "openworld"));
   assert.ok(searchApps("Finder").some((h) => h.appId === "finder"));
   assert.ok(searchApps("zzzzqqq").length === 0);
 });
