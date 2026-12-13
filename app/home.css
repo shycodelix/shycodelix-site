@@ -148,9 +148,9 @@
    one call to action. `border-box` is global, so the box is the figure.
 
    It is reached by its `data-tone` rather than by the shared class name:
-   `check:components` refuses a second declaration of `.shy-btn` outside
-   app/shy-ui.css, and it is right to — this sizes the hero's one action, it
-   does not restate the button. */
+   `check:components` refuses a second declaration of the shared button class
+   outside app/shy-ui.css, and it is right to — this sizes the hero's one
+   action, it does not restate the button. */
 .page.rd .rd-hero-actions [data-tone="primary"] {
   width: 260.4px;
   height: 54px;
