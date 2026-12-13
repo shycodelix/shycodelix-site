@@ -145,6 +145,20 @@ try {
   const signB = await canvas.screenshot();
   assert.ok(!signA.equals(signB), "the room is still moving a second later");
 
+  // No WebGL context leak on a route change: leaving the desk must dispose the
+  // canvas and the debug handle, not park a live context behind the router.
+  await page.goto(`${base}/links/`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(800);
+  const after = await page.evaluate(() => ({
+    rooms: document.querySelectorAll('[data-room="room07"]').length,
+    canvases: document.querySelectorAll("canvas").length,
+    debug: Boolean(window.__room07),
+    pick: Boolean(window.__room07Pick),
+  }));
+  assert.equal(after.rooms, 0, "the room unmounts with the route");
+  assert.equal(after.debug, false, "the room's debug handle is deleted on unmount");
+  assert.equal(after.pick, false, "the room's pick handle is deleted on unmount");
+
   /* ---------- the flow's own verdict ---------- */
   assert.deepEqual(pageErrors, [], `the page threw nothing: ${pageErrors.join(" | ")}`);
   assert.deepEqual(pageConsole, [], `the page logged nothing: ${pageConsole.join(" | ")}`);

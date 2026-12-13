@@ -143,6 +143,17 @@ test("the room uses the one accent and no second orange", () => {
   }
 });
 
+/* 10b. Invariant: motion is never downgraded. The room has no reduced-motion
+   branch and no auto-lower switch: the scene, the sign and the camera keep
+   moving for everyone. */
+test("the room never downgrades its motion", () => {
+  const files = readdirSync("components/room07").filter((f) => f.endsWith(".js") || f.endsWith(".css"));
+  const text = files.map((f) => readFileSync(`components/room07/${f}`, "utf8")).join("\n");
+  assert.equal(text.includes("prefers-reduced-motion"), false, "no reduced-motion branch in the room");
+  assert.equal(text.includes("motionScale"), false, "the room does not read the desk's motion scale");
+  assert.equal(/requestAnimationFrame\(tick\)/.test(text), true, "the room's own clock runs");
+});
+
 /* 11. Invariant: every pickable the interface names is in one list, so a tap
    can reach it. */
 test("the pickable list covers the room's five objects", () => {
