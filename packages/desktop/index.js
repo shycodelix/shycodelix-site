@@ -82,16 +82,6 @@ export function snapRect(rect, area, threshold = 16) {
   return { x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) };
 }
 
-/* Keyboard map: Cmd/Ctrl+W close, +M minimise, +Q quit, Esc close front,
-   Cmd/Ctrl+Space launcher, Tab cycle (handled by the shell). */
-export const DESK_SHORTCUTS = Object.freeze({
-  close: (e) => (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key?.toLowerCase() === "w",
-  minimise: (e) => (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key?.toLowerCase() === "m",
-  quit: (e) => (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key?.toLowerCase() === "q",
-  launcher: (e) => (e.metaKey || e.ctrlKey) && !e.altKey && (e.key === " " || e.code === "Space"),
-  escape: (e) => e.key === "Escape",
-});
-
 /* The files the Files app shows with Andrew's file-name labels and the lab
    date stamp. Real media ships at native resolution under public/media/;
    the 8 reference files from his /lab grid are reference entries until the

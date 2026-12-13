@@ -24,3 +24,43 @@ Measured on 13 Dec 2026, headless Chromium at 1440×900:
 - Desk ambient: dock icon floating, 35 fps in this software renderer, 57 fps without it.
   The ambient stays; the numbers are here so nobody has to guess.
 - Focus ring on a window control: `2px solid rgb(254, 60, 1)`.
+
+## What the sweep and the gates changed (13 Dec 2026)
+
+Deleted, because nothing imported them:
+
+| file | lines removed |
+|---|---|
+| `components/Desktop.js` (the desk before the re-shell) | 1583 |
+| `components/Nav.js` | 311 |
+| `components/MotionSprites.js` | 120 |
+| `components/pointerDrift.js` | 77 |
+| `components/WordRows.js` | 59 |
+| `components/Parallax.js` | 27 |
+| `components/RoomGate.js` | 18 |
+
+Also removed: `DESK_SHORTCUTS` from `packages/desktop/index.js` (114 → 104 lines, no
+caller) and `hitTest` from `lib/desktop/layout.js` (151 → 142, no caller). Total
+removed this turn: 2 195 component lines plus 19 export lines.
+
+CSS was not cut. A scan finds 2 537 class references with no literal match, but
+most sit in generated sheets (`app/live-home/home.css`, 1 636) and are built from
+template strings at runtime. Deleting by regex would remove classes that only
+appear as `${name}` in a component, so the count is reported and the cut is not
+made.
+
+New invariants from this turn:
+
+| Invariant | Proof |
+|---|---|
+| The OS chrome owns the top and bottom edges: no site corner label is drawn on an OS route. | `scripts/test-os-chrome.mjs` (box measurement in a real page, both routes). Measured after: 0 `.cb` boxes; bar 1440×30 at y 0; dock 429×60 at y 832. |
+| The frame-rate readout prints a measured number or a dash, never `0 fps`. | Same test; measured after: `34 fps` on `/os/desktop`, `—` on `/os/creator` before the counter has 30 frames. |
+| Nothing on the home page ships a polyfill for a browser the site does not support. | `browserslist` in `package.json`; live gzip of the home page's scripts measured before and after. |
+
+## Gates, run on the whole repo (13 Dec 2026, head `e844ea24` + sweep)
+
+`check:design`, `check:components`, `check:desktop`, `check:craft`, `check:props`,
+`check:licences`, `check:export`, `check-motion`, `test` (396 tests),
+`check:contrast` (contrast-audit `--desk`, zone light, zone dark, caption),
+`check:a11y` — all pass. `check:a11y` reports 71 surfaces, 2 593 rules, 0 failing
+violations, 0 console errors.
