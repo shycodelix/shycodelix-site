@@ -138,6 +138,38 @@ export default function ReaderView() {
 
   return (
     <div className="page rd rv" ref={host}>
+      {/* The structural record. `check-export.mjs` requires a `Person` on `/`
+          and a `BreadcrumbList` on every page below it, and the reader is the
+          first stop on every trail in the site: home, then this address. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([
+        {
+          "@context": "https://schema.org",
+          "@type": "Person",
+          name: "shycodelix",
+          jobTitle: "Esports operations, production and content",
+          description: "Video editing, team management, events production, social media and marketing. Founder of Avante Esports. Philippines.",
+          url: "https://shy-jble.freemilk.app/",
+          email: `mailto:${profile.email}`,
+          address: { "@type": "PostalAddress", addressLocality: "Cebu City", addressCountry: "PH" },
+          worksFor: { "@type": "Organization", name: "Avante Esports" },
+          sameAs: [
+            "https://www.vlr.gg/player/35519/shycodelix",
+            "https://liquipedia.net/dota2/BOOM_Esports",
+            "https://konect.gg/shycodelix",
+            "https://twitch.tv/shycodelix",
+            "https://www.youtube.com/@shycodelix",
+            "https://www.tiktok.com/@.shycodelix",
+          ],
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://shy-jble.freemilk.app/" },
+            { "@type": "ListItem", position: 2, name: "Reader mode", item: "https://shy-jble.freemilk.app/reader-mode" },
+          ],
+        },
+      ]) }} />
       <canvas className="rv-field" ref={canvasRef} aria-hidden="true" />
       <div className="rv-theme rd-rail-actions" role="group" aria-label="Surface">
         <button type="button" className="rd-theme-chip" aria-label="Dark reading surface" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}>Aa</button>

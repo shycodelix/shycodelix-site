@@ -1,0 +1,99 @@
+/* ---------------------------------------------------------------------------
+   The home's measured layer.
+
+   The home is the reader component (`components/ReaderView.js`, mounted by
+   `app/reader.js`), whose one sheet is `app/reader-mode/reader.css`. This file
+   is imported after it in `app/reader-mode/page.js`, so every rule here reads
+   last and wins on equal specificity by arriving later. It carries only the
+   numbers read off the reference in `refs/yxz-measured-1440.json`, and every
+   value it names is read back by `scripts/measure-home.mjs` on the next run.
+
+   What survives from the branch this was written on (`home/weight`, against the
+   old twelve-sheet reader): the head at 166/166 weight 600 −6.64, the intro at
+   36/54, the one accent #FE3C01, the pill at 260.4 × 54 r26, and the work
+   block at 130/0/80. What does not survive is the mark-up those numbers
+   measured: this reader has no hero plates, no pinned collage and no
+   `.rd-hero-copy` column, so the card sizes and the media bleed are reported
+   by the measurement as not carried by this home, never as passed.
+
+   The capture that `main` mounted at `/` for two days masked the head and the
+   statement because they did not fit its 660px column (`qa/measured.md`). In
+   this reader the column is the page's own, so the numbers are applied here
+   rather than masked — which is the whole reason the capture was replaced.
+   --------------------------------------------------------------------------- */
+
+/* ---------- the head ----------
+   `.rv-title` is the visible `h1` and its three spans are hand-broken. 166 at
+   1440 capped by the clamp, so nothing scales the head at the width the
+   reference was read at; below that, 11.53vw — at 1440 that is 166.03px.
+   The reference's face is already this reader's face: `.rv-title` reads
+   `--font-grotesk`, loaded from the same outfit-latin.woff2 the reference's
+   body face is, and weight 600 is a `font` shorthand component, so the
+   shorthand below is restated whole rather than patched property by property. */
+.page.rd.rv .rv-title {
+  font: 600 clamp(34px, 11.53vw, 166px)/1 var(--font-grotesk, system-ui), sans-serif;
+  letter-spacing: -0.04em;
+}
+
+/* Each source line is one line of type: a line that outgrows the column is cut
+   by the clip rather than re-wrapped, and the phone probe in
+   measure-home.mjs reports any line that would have been cut rather than
+   letting it pass. */
+.page.rd.rv .rv-title > span {
+  white-space: nowrap;
+}
+
+/* ---------- the intro paragraph ----------
+   36/54 is the reference's statement, set on `.rv-lead`. It scales below the
+   desktop gutter, where 36/54 would set a paragraph at headline size on a
+   phone. */
+.page.rd.rv .rv-lead {
+  font-size: clamp(20px, 2.5vw, 36px);
+  line-height: 1.5;
+}
+
+@media (min-width: 1281px) {
+  .page.rd.rv .rv-lead {
+    font-size: 36px;
+    line-height: 54px;
+  }
+}
+
+/* ---------- the accent link ----------
+   The reference's button is 260.4 × 54 with a 26px radius. This reader's
+   "Email me" is a text link, so the box is stated on it rather than assumed:
+   a link with a bottom border at 54px tall is a pill, which is the reference's
+   shape. `border-box` is global, so the box is the figure. */
+.page.rd.rv .rv-links .rv-mail {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 260.4px;
+  height: 54px;
+  min-height: 54px;
+  border-radius: 26px;
+  padding-block: 0;
+}
+
+/* ---------- the block rhythm ----------
+   130 / 0 / 80 on the work block, which is the reference's own spacing. The
+   side padding is zero because the reference's featured block runs the full
+   width; this reader's `.rv-sec` carries its own top margin above the block,
+   which is the reader's rhythm and is left alone. */
+.page.rd.rv #work {
+  padding-top: 130px;
+  padding-bottom: 80px;
+}
+
+@media (max-width: 48rem) {
+  .page.rd.rv #work {
+    padding-block: 56px;
+  }
+}
+
+/* ---------- motion ----------
+   The head rises on load (the `rvIn` keyframes on `.rv-title > span`), the
+   oversized title tracks the scroll, and the section fills scrub with it: all
+   three already exist in this reader's own sheet and component, and nothing
+   here lowers them. There is no reduced-motion branch: motion is the design,
+   and it plays for every visitor. */

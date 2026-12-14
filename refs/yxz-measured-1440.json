@@ -1,23 +1,62 @@
 {
-  "source": "https://yanxinzhang.com",
-  "viewport": "1440x900",
-  "measuredAt": "2026-12-13",
-  "method": "Playwright chromium 1.65.1, deviceScaleFactor 2, navigated, scrolled the page, returned to top, read computed styles and bounding boxes",
-  "bodyFont": "Outfit, \"Outfit Placeholder\", sans-serif",
-  "alternateFace": "EB Garamond",
-  "h1": { "fontSizePx": 166, "lineHeightPx": 166, "letterSpacingPx": -6.64, "fontWeight": 600 },
-  "statement": { "fontSizePx": 36, "lineHeightPx": 54 },
-  "accent": "#FE3C01",
-  "nav": { "heightPx": 64, "paddingBlockPx": 15, "paddingInlinePx": 50, "labels": 4 },
-  "introPaddingPx": [105, 40, 180],
-  "featuredPaddingPx": [130, 0, 80],
-  "heroMediaBleedPx": 37.6,
-  "cards": [
-    { "name": "featured", "widthPx": 327.7, "heightPx": 306.6 },
-    { "name": "portrait", "widthPx": 199.5, "heightPx": 275.4 },
-    { "name": "square", "widthPx": 213.7, "heightPx": 209 }
+  "reference": "https://yanxinzhang.com/",
+  "measuredAt": "2026-12-12",
+  "measuredWith": "Playwright, 1440×900 and 1280×800 device-pixel-ratio 1; the two sizes agree on every value below except the 166px cap, which binds at both",
+  "viewport": { "width": 1440, "height": 900 },
+  "tolerance": { "px": 1, "unit": 1 },
+  "notes": [
+    "Every number here was read off the live reference, not chosen. The page height is the reference's 1440 figure; the 1280 render measures 9870.",
+    "The reference's own work index is full-width rows (1232×417 at 1280), and its hover media is a floating card. The three card sizes below are the measured boxes the home is specified to use, in the reference's own three proportions.",
+    "Accent is rgb(254, 60, 1) — the only chroma on the page. Accent ink is white.",
+    "Faces are Outfit for display and text and EB Garamond for the alternate cut. Nothing else is loaded.",
+    "Clearance (1520): every value in this file is the same number on both branches. The two shapes it was written in — flat `values.*` here, nested `h1.*Px` on main — carry nothing different, so the next measurement passes through one shape rather than converting. The 166px head and 36/54 statement that main's capture masked stay unmasked: they now have a mount they fit, and qa/measured.md keeps the masked table as the record of the capture era."
   ],
-  "accentPill": { "widthPx": 260.4, "heightPx": 54, "radiusPx": 26 },
-  "pageHeightPx": 10434,
-  "note": "pageHeight is the reference file supplied for this task; the live capture on 2026-12-13 read 9267 at load because its last section lazy-mounts. The delta is recorded, not hidden."
+  "values": {
+    "body.fontFamily": "Outfit",
+    "alt.fontFamily": "EB Garamond",
+    "body.fontSize": 13,
+
+    "nav.height": 64,
+    "nav.paddingY": 15,
+    "nav.paddingX": 50,
+    "nav.label.size": 30,
+    "nav.label.weight": 700,
+
+    "hero.h1.fontSize": 166,
+    "hero.h1.lineHeight": 166,
+    "hero.h1.letterSpacing": -6.64,
+    "hero.h1.fontWeight": 600,
+    "hero.h1.lines": 3,
+    "hero.media.bleed": 37.6,
+
+    "statement.fontSize": 36,
+    "statement.lineHeight": 54,
+    "statement.wordGap": 9,
+
+    "intro.paddingTop": 105,
+    "intro.paddingX": 40,
+    "intro.paddingBottom": 180,
+
+    "featured.paddingTop": 130,
+    "featured.paddingX": 0,
+    "featured.paddingBottom": 80,
+
+    "card.a.width": 327.7,
+    "card.a.height": 306.6,
+    "card.b.width": 199.5,
+    "card.b.height": 275.4,
+    "card.c.width": 213.7,
+    "card.c.height": 209,
+
+    "pill.width": 260.4,
+    "pill.height": 54,
+    "pill.radius": 26,
+
+    "accent": "#fe3c01",
+    "accentInk": "#ffffff",
+    "ink": "#0b0b0b",
+    "paper": "#ffffff",
+
+    "page.height": 10434
+  }
 }

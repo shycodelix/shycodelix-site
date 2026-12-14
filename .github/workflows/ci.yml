@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "home/**"]
     # A note or a trends brief is not the site: a docs push should not cancel
     # the run that is still testing the last code change.
     paths-ignore:
@@ -298,7 +298,98 @@ jobs:
       # the motion contract both read past.
       - run: node scripts/a11y-audit.mjs --strict
 
+  # The home is built to numbers read off yanxinzhang.com at 1440×900, and a
+  # number nobody re-reads is a claim. This job renders the export at the two
+  # sizes the pass is judged on, diffs every measured value against
+  # refs/yxz-measured-1440.json, fails when any delta is past 1px, and writes
+  # the screenshots the pass is judged on at the display's own pixel ratio.
+  # It commits what it measured back to the branch it ran on, so the file next
+  # to the reference is a render and not a transcription; the commit carries
+  # `[skip ci]` because it is the record of a run, not a new change.
+  home:
+    name: Home parity
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Browser and its system libraries
+        run: |
+          npx playwright install chromium
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
+      - name: Serve the export
+        run: |
+          node scripts/serve-static.mjs out &
+          for _ in $(seq 1 40); do
+            curl -sf -o /dev/null http://127.0.0.1:3001/ && break
+            sleep 0.25
+          done
+      # The table is the deliverable: it is printed to the log, and appended to
+      # the run's summary so the numbers are readable without unpacking a log.
+      # `pipefail` is not decoration: without it the pipeline's status is `tee`'s,
+      # and a parity failure would be recorded as a green job.
+      - name: Measure the home against the reference
+        run: |
+          set -o pipefail
+          node scripts/measure-home.mjs | tee home-parity.txt
+      - name: Summarise the delta
+        if: always()
+        run: |
+          if [ -f home-parity.txt ]; then
+            {
+              echo "### Home parity at 1440×900"
+              echo '```'
+              cat home-parity.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the measurement and the two shots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-parity
+          path: |
+            refs/shy-measured.json
+            qa/home-1440.png
+            qa/home-390.png
+          if-no-files-found: warn
+      - name: Record it on the branch
+        if: always() && github.event_name == 'push'
+        run: |
+          git config user.name "home parity"
+          git config user.email "actions@users.noreply.github.com"
+          git add refs/shy-measured.json qa/home-1440.png qa/home-390.png 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "The measurement already matches this render."
+            exit 0
+          fi
+          git commit -m "docs(home): record the measured home [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+
   # Opt-in from the required path, and kept honest by the calendar: a benchmark
+
   # on every push is noise, and a number nobody reads is not a check. The
   # Monday schedule runs it beside the drift audit and records the numbers in
   # docs/engine.md, so the ratio exists without the owner's hand; a manual

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="2620" viewBox="0 0 1440 2620" role="img" aria-label="Target still of the home page at 1440 wide: corner labels, a three-line 166px headline, a full-bleed band, the intro statement with the who plate, and the featured work head with three unequal cards.">
+  <!-- ---------------------------------------------------------------------
+       The target the home is built to. Drawn before the code, from the live
+       reference measured at 1280 and at 1440 (refs/yxz-measured-1440.json):
+       166/166 type at weight 600 and −6.64px tracking, 130/0/80 on the
+       featured block, 105/40/180 on the intro block, 50px gutter, and the
+       media band bleeding 37.6px past the container on each side.
+
+       Photographs are neutral blocks: this is a measurement target, not a
+       composite. Text is set in Outfit where it is installed and in the
+       nearest grotesque where it is not.
+       --------------------------------------------------------------------- -->
+  <defs>
+    <style>
+      .ink { fill: #0b0b0b; }
+      .faint { fill: #6b6b6b; }
+      .h1 { font-family: Outfit, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 166px; letter-spacing: -6.64px; font-weight: 600; }
+      .body { font-family: Outfit, "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 400; }
+      .label { font-family: Outfit, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 500; fill: #6b6b6b; }
+      .meta { font-family: Outfit, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 400; fill: #9a9a9a; letter-spacing: 0.04em; }
+      .plate { fill: #ececec; }
+      .hair { fill: none; stroke: #dcdcdc; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1440" height="2620" fill="#ffffff"/>
+
+  <!-- the four corner labels, 64px band, 15px / 50px padding -->
+  <text class="body" x="50" y="45" font-size="30" font-weight="800" letter-spacing="0.7" fill="#0b0b0b">shy<tspan fill="#FE3C01">*</tspan></text>
+  <text class="body" x="1390" y="45" font-size="30" font-weight="700" text-anchor="end" fill="#0b0b0b">work</text>
+
+  <!-- the headline: three lines set by hand, 166/166, −6.64px, 600 -->
+  <g class="h1 ink">
+    <text x="50" y="217">shycodelix<tspan fill="#FE3C01">*</tspan></text>
+    <text x="50" y="383">video editor,</text>
+    <text x="50" y="549">talent manager</text>
+  </g>
+
+  <!-- the media band: container 1340 wide, bleeding 37.6px a side -->
+  <rect class="plate" x="12.4" y="618" width="1415.2" height="590"/>
+  <text class="meta" x="12.4" y="1252">hero media · bleeds 37.6px past each side of the 1340 container</text>
+
+  <!-- the intro block: 105 / 40 / 180 -->
+  <g>
+    <text class="body" x="40" y="1353" font-size="36" fill="#0b0b0b">shycodelix is a video editor, creator talent manager</text>
+    <text class="body" x="40" y="1407" font-size="36" fill="#0b0b0b">and content creator. The work holds.</text>
+    <text class="meta" x="40" y="1449">statement · 36px / 54px</text>
+
+    <!-- the who plate: 199.5 x 275.4, name and one line under it -->
+    <rect class="plate" x="1200.5" y="1313" width="199.5" height="275.4"/>
+    <text class="body" x="1200.5" y="1612" font-size="15" font-weight="600" fill="#0b0b0b">Adam B. Aseniero</text>
+    <text class="body" x="1200.5" y="1634" font-size="13" fill="#6b6b6b">video editor · Cebu, Philippines</text>
+    <text class="meta" x="1200.5" y="1660">who plate · 199.5 × 275.4</text>
+
+    <!-- the accent pill: 260.4 x 54, radius 26 -->
+    <rect x="40" y="1499" width="260.4" height="54" rx="26" fill="#FE3C01"/>
+    <text class="body" x="170" y="1533" font-size="19" font-weight="700" fill="#ffffff" text-anchor="middle">play the reel</text>
+    <text class="meta" x="316" y="1531">260.4 × 54 · r26 · one accent</text>
+  </g>
+
+  <!-- featured work: 130 / 0 / 80, head at 166, three cards, unequal by design -->
+  <g>
+    <text class="h1 ink" x="50" y="2110">featured work<tspan fill="#FE3C01">*</tspan></text>
+    <text class="body" x="50" y="2148" font-size="13" fill="#6b6b6b">* Ideas that survived the jump from the brain to the screen.</text>
+
+    <rect class="plate" x="50" y="2198" width="327.7" height="306.6"/>
+    <rect class="plate" x="427.7" y="2229.6" width="199.5" height="275.4"/>
+    <rect class="plate" x="677.2" y="2296" width="213.7" height="209"/>
+    <text class="label" x="50" y="2529">Abaddon Esports — one desk for ops and socials</text>
+    <text class="faint body" x="50" y="2548" font-size="13">Abaddon Esports</text>
+    <text class="label" x="427.7" y="2529">Short-form for the global feed</text>
+    <text class="faint body" x="427.7" y="2548" font-size="13">PUBG Mobile Esports</text>
+    <text class="label" x="677.2" y="2529">A campus qualifier, built to run</text>
+    <text class="faint body" x="677.2" y="2548" font-size="13">Red Bull Wings Cup</text>
+
+    <text class="meta" x="50" y="2584">cards · 327.7 × 306.6 · 199.5 × 275.4 · 213.7 × 209 — bottoms on one line, three widths</text>
+    <text class="body" x="1390" y="2529" font-size="15" text-anchor="end" fill="#0b0b0b">view all work</text>
+    <text class="meta" x="1390" y="2560" text-anchor="end">the index follows · one row per case</text>
+  </g>
+</svg>

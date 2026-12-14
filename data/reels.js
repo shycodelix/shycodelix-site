@@ -8,8 +8,11 @@
         data/reels.generated.json so a pin survives the next API sync.
      2. The Graph API sync. With INSTAGRAM_ACCESS_TOKEN in the environment,
         scripts/fetch-reels.mjs pulls the account's recent Reels and writes
-        data/reels.generated.json, which app/creator.js merges under the pinned
-        slots at build time. The token is read from env and never printed.
+        data/reels.generated.json, which `youTubeRail` and `instagramFeatured`
+        are read beside. The token is read from env and never printed.
+        (`app/creator.js` used to merge the two under the pinned slots; the
+        reader is the home now, and the reels page is the surface that reads
+        them, so the merge lives there.)
 
    One entry:
 
