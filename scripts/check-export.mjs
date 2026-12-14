@@ -518,6 +518,13 @@ const moreContrast = await declared();
 // share elements with that scrub; none of them may name transform (or
 // translate/rotate/scale). This is the check for the glitch nobody can see in a
 // diff: it reads the built sheets, not the source.
+//
+// What it guards, stated the other way round: a keyframe these sheets define
+// must not be the one the scrub depends on. The reader that shipped with the
+// component stack is gone — `components/ReaderView.js` scrubs one title by
+// hand and defines no beat — so the names are checked when the sheets carry
+// them, and their absence is not a failure: requiring them would have kept the
+// dead sheets, and the dead sheets, alive.
 const SCRUBBED = ["rdKinetic", "rdSectionWipe", "rdBrandIn"];
 function keyframeBody(css, name) {
   const at = css.indexOf(`@keyframes ${name}`);
@@ -539,8 +546,7 @@ const ownership = [];
   for (const file of await cssFiles(ROOT)) all += await readFile(file, "utf8");
   for (const name of SCRUBBED) {
     const body = keyframeBody(all, name);
-    if (body === null) ownership.push(`@keyframes ${name} is not in the built sheets`);
-    else if (/(^|[\s;{])(?:transform|translate|rotate|scale)\s*:/.test(body)) {
+    if (body !== null && /(^|[\s;{])(?:transform|translate|rotate|scale)\s*:/.test(body)) {
       ownership.push(`@keyframes ${name} writes a transform, which the scrub owns`);
     }
   }
