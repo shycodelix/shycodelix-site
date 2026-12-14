@@ -11,7 +11,7 @@ import fc from "fast-check";
 import {
   pick, leafAt, spreadAt, SLOTS, turned, setBack, lifted,
   signAt, EMISSION_FLOOR, CONTROLS, TARGET_PX, walkToDesk, ROUTE, inside, DESK, ARM,
-  CONSOLES, CABLES,
+  CONSOLES, CABLES, SIGN_ROWS, LIGHTS, routeAt, cableSag, DOORWAY,
 } from "../lib/room07/skills.js";
 
 const BOOK = {
@@ -135,5 +135,69 @@ test("the room is walkable from the doorway to the desk", () => {
   assert.equal(CONSOLES.length, 3, "two consoles and a monitor");
   assert.ok(CONSOLES.some((c) => c.name === "CRT"), "one of them is the monitor");
   assert.ok(CABLES.length >= 2, "at least two cables");
-  for (const cable of CABLES) assert.ok(cable[4] > 0, "a cable has length");
+  for (const cable of CABLES) assert.ok(cable.sag >= 0, "a cable has a sag, not a rod");
+});
+
+test("the sign switches from Japanese lettering to weather and air quality", () => {
+  const [title, weather] = SIGN_ROWS;
+  assert.ok(title.some((cell) => /\p{Script=Han}/u.test(cell)), "the first row is Japanese lettering");
+  assert.ok(weather.some((cell) => /°C/.test(cell)), "the second row shows the temperature");
+  assert.ok(weather.some((cell) => /^AQI \d+$/.test(cell)), "and the air quality");
+  const seen = new Set();
+  for (let t = 0; t < 60; t += 0.25) {
+    const frame = signAt(t, SIGN_ROWS);
+    seen.add(frame.index);
+    assert.ok(frame.emission >= EMISSION_FLOOR, `the lamps stay lit at ${t}s`);
+  }
+  assert.equal(seen.size, SIGN_ROWS.length, "both rows are shown");
+});
+
+test("the walk from the doorway reaches the desk and stays in the room", () => {
+  assert.deepEqual(ROUTE[0], DOORWAY, "the route starts at the doorway the camera opens on");
+  assert.deepEqual(routeAt(ROUTE, 0), DOORWAY, "the walk starts there too");
+  const end = routeAt(ROUTE, 1);
+  assert.ok(Math.hypot(end.x - ROUTE[2].x, end.z - ROUTE[2].z) < 1e-9, "and ends at the last point");
+  assert.deepEqual(routeAt(ROUTE, Number.NaN), DOORWAY, "a missing progress is the doorway, not a jump");
+  fc.assert(
+    fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (p) => {
+      const at = routeAt(ROUTE, p);
+      assert.ok(inside(at), `progress ${p} stands inside the room`);
+      assert.ok(at.y > 1.5 && at.y < 1.7, "the eye stays at standing height");
+    }),
+    { numRuns: 200 },
+  );
+  fc.assert(
+    fc.property(fc.double({ min: 0, max: 0.999, noNaN: true }), (p) => {
+      const a = routeAt(ROUTE, p);
+      const b = routeAt(ROUTE, p + 0.001);
+      assert.ok(Math.hypot(b.x - a.x, b.z - a.z) < 0.01, "a small step in progress is a small step in the room");
+    }),
+    { numRuns: 200 },
+  );
+});
+
+test("the warm service light is opposite the cool window", () => {
+  assert.ok(Math.sign(LIGHTS.window.x) !== Math.sign(LIGHTS.service.x), "they sit on opposite sides of the room");
+  const [wr, , wb] = LIGHTS.window.color;
+  const [sr, , sb] = LIGHTS.service.color;
+  assert.ok(wb > wr, "the window is cool: more blue than red");
+  assert.ok(sr > sb, "the service light is warm: more red than blue");
+});
+
+test("a cable hangs from its socket and sags under its own weight", () => {
+  for (const cable of CABLES) assert.ok(cable.from.y > cable.to.y, "the cable drops from its socket");
+  fc.assert(
+    fc.property(fc.integer({ min: 0, max: CABLES.length - 1 }), fc.integer({ min: 2, max: 12 }), (i, n) => {
+      const cable = CABLES[i];
+      const pts = cableSag(cable.from, cable.to, cable.sag, n);
+      assert.equal(pts.length, n + 1);
+      assert.deepEqual(pts[0], { x: cable.from.x, y: cable.from.y, z: cable.from.z }, "it starts at the socket");
+      const last = pts[n];
+      assert.ok(Math.abs(last.x - cable.to.x) < 1e-9 && Math.abs(last.y - cable.to.y) < 1e-9, "it ends at its end");
+      const k = Math.floor(n / 2);
+      const line = cable.from.y + (cable.to.y - cable.from.y) * (k / n);
+      assert.ok(pts[k].y <= line + 1e-9, "the middle hangs below the straight line");
+    }),
+    { numRuns: 100 },
+  );
 });

@@ -20,6 +20,7 @@ import styles from "./Room07.module.css";
 import {
   ACCENT, CARTRIDGES, SLOTS, CONSOLES, CABLES, CONTROLS, TARGET_PX,
   pick, leafAt, lifted, turned, signAt,
+  SIGN_ROWS, LIGHTS, ROUTE, routeAt, cableSag,
 } from "../../lib/room07/skills.js";
 
 const BOOKS = [
@@ -51,10 +52,6 @@ const BOOKS = [
       { left: { head: "Built from", body: "Five skills: the room, the books, the cartridges, the consoles, the sign." }, right: { head: "Kept", body: "The codes are MIT, the look is ours: black and white, one accent, the room's own light." } },
     ],
   },
-];
-const ROWS = [
-  ["KANDA", "23:40 · LAST TRAIN", "14°C · AQI 32"],
-  ["KANDA", "00:06 · PLATFORM 3", "13°C · AQI 29"],
 ];
 // Ink, paper, the room's own light, one accent. Four hues would be a different room.
 const TINTS = [0x2b2b28, 0xc9c2b0, 0x6f6a5f, 0xfe3c01];
@@ -99,7 +96,7 @@ function buildShell() {
   boxAt(0.2, 0.002, -0.4, 2.4, 0.01, 1.7, [0.17, 0.14, 0.13]);
   // the cool platform window, and its louvers
   boxAt(-W / 2 + 0.03, 1.55, -0.35, 0.06, 1.6, 2.3, [0.09, 0.09, 0.08]);
-  boxAt(-W / 2 + 0.05, 1.55, -0.35, 0.04, 1.4, 2.1, [0.62, 0.74, 0.85]);
+  boxAt(-W / 2 + 0.05, 1.55, -0.35, 0.04, 1.4, 2.1, LIGHTS.window.color);
   boxAt(-W / 2 + 0.14, 0.94, -0.35, 0.24, 0.06, 2.2, [0.11, 0.1, 0.09]);
   boxAt(-W / 2 + 0.07, 1.55, -0.35, 0.03, 1.42, 0.04, [0.08, 0.08, 0.07]);
   // the desk, its legs and the chair
@@ -114,7 +111,7 @@ function buildShell() {
   boxAt(-0.6, 1.28, -1.72, 1.15, 0.032, 0.26, [0.24, 0.17, 0.12]);
   // the warm service tube, and the desk lamp
   boxAt(1.5, 1.58, -1.3, 0.19, 0.24, 0.19, [0.28, 0.22, 0.16]);
-  boxAt(1.5, 1.48, -1.3, 0.07, 0.07, 0.07, [1, 0.85, 0.62]);
+  boxAt(1.5, 1.48, -1.3, 0.07, 0.07, 0.07, LIGHTS.service.color);
   // the monitor the desk screen sits in
   boxAt(0.86, 0.845, -1.62, 0.36, 0.14, 0.3, [0.78, 0.76, 0.7]);
   boxAt(0.86, 0.9, -1.585, 0.3, 0.05, 0.02, [0.06, 0.06, 0.06]);
@@ -129,7 +126,16 @@ function buildShell() {
       }
     }
   }
-  for (const cable of CABLES) boxAt(...cable, [0.09, 0.09, 0.09]);
+  // Each cable is a chain of short boxes along its sag, merged into the shell.
+  for (const cable of CABLES) {
+    const pts = cableSag(cable.from, cable.to, cable.sag, 6);
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      boxAt((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2,
+        Math.max(Math.abs(b.x - a.x), 0.012), Math.max(Math.abs(b.y - a.y), 0.012), Math.max(Math.abs(b.z - a.z), 0.012), [0.09, 0.09, 0.09]);
+    }
+  }
   // the door behind the shelf: it is part of the room, not an action
   boxAt(-1.95, 1.02, -1.06, 0.06, 2.04, 0.86, [0.13, 0.12, 0.11]);
   boxAt(-1.93, 1.02, -1.06, 0.04, 1.92, 0.74, [0.09, 0.085, 0.08]);
@@ -179,6 +185,8 @@ export default function Room07() {
   });
   const uiRef = useRef(ui);
   uiRef.current = ui;
+  // Where the camera is on the route: p 0 is the doorway, 1 is the desk end.
+  const walkRef = useRef({ p: 0, target: 0 });
 
   useEffect(() => {
     const el = host.current;
@@ -261,6 +269,8 @@ export default function Room07() {
     const drift = { x: 0, y: 0, sx: 0, sy: 0 };
     const lift = { v: 0, target: 0 };
     const euler = new THREE.Euler();
+    const eye = { x: 0, y: 0, z: 0 };
+    const walk = walkRef.current;
 
     const hitsAt = (x, y) => {
       const r = renderer.domElement.getBoundingClientRect();
@@ -363,10 +373,12 @@ export default function Room07() {
 
       drift.sx += (drift.x * 0.14 - drift.sx) * Math.min(1, dt * 3.2);
       drift.sy += (drift.y * 0.06 - drift.sy) * Math.min(1, dt * 3.2);
+      walk.p += (walk.target - walk.p) * Math.min(1, dt * 2.2);
+      routeAt(ROUTE, walk.p, eye);
       camera.position.set(
-        base.x + drift.sx + Math.sin(t * 0.35) * 0.03,
-        base.y + drift.sy + Math.sin(t * 0.5) * 0.012,
-        base.z - Math.abs(drift.sx) * 0.05,
+        eye.x + drift.sx + Math.sin(t * 0.35) * 0.03,
+        eye.y + drift.sy + Math.sin(t * 0.5) * 0.012,
+        eye.z - Math.abs(drift.sx) * 0.05,
       );
       camera.lookAt(look);
 
@@ -405,7 +417,7 @@ export default function Room07() {
       }
 
       // The sign repaints only when its frame changes, and never below the floor.
-      const signFrame = signAt(t, ROWS);
+      const signFrame = signAt(t, SIGN_ROWS);
       const stamp = `${signFrame.index}:${Math.round(signFrame.mix * 120)}`;
       if (stamp !== signStamp) {
         signStamp = stamp;
@@ -463,6 +475,8 @@ export default function Room07() {
 
   /* The same five actions the pointer reaches, for a keyboard and a thumb. */
   const run = (id) => {
+    // The desk is reached by walking the route; the doorway button walks back.
+    walkRef.current.target = id === "doorway" ? 0 : 1;
     setUi((s) => {
       if (id === "books") return { ...s, mode: "book", book: BOOKS[0], spread: 0, cart: null, cartId: null, hover: BOOKS[0].title };
       if (id === "cartridges") return { ...s, mode: "cart", cart: CARTRIDGES[0], cartId: 0, angle: 0, book: null, hover: CARTRIDGES[0].title };
@@ -582,8 +596,8 @@ export default function Room07() {
       {mode === "sign" ? (
         <div className={styles.card} data-open="true" role="dialog" aria-label="The station sign">
           <p className={styles.cardKicker}>station sign</p>
-          <h2>{ROWS[0][0]}</h2>
-          <p>{ROWS[0][1]} · {ROWS[0][2]}</p>
+          <h2>{SIGN_ROWS[0][0]}</h2>
+          <p>{SIGN_ROWS[0][1]} · {SIGN_ROWS[0][2]}</p>
           <p className={styles.cardMeta}>It holds a line, wipes to the next, and never goes dark while it changes.</p>
           <div className={styles.controls}><button type="button" className={styles.control} onClick={close}>Back to the room</button></div>
         </div>
