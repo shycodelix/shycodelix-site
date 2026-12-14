@@ -54,9 +54,13 @@ const size = (n) => (n > 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : n > 10
 const isImage = (name) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name);
 
 /* ---------- Finder ---------- */
-export function Finder({ ctx }) {
+export function Finder({ ctx, win }) {
   const { tree, apply, openApp, notify } = ctx;
-  const [at, setAt] = useState(HOME);
+  // A Finder opened from Spotlight starts in the folder the hit came from.
+  const [at, setAt] = useState(win?.path || HOME);
+  useEffect(() => {
+    if (win?.path) setAt(win.path);
+  }, [win?.path]);
   const [pick, setPick] = useState(null);
   const [draft, setDraft] = useState(null);
   const [note, setNote] = useState("");
@@ -352,11 +356,6 @@ export function Finder({ ctx }) {
             </div>
           ) : (
           <>
-          <div className="finder-head">
-            <span>Name</span>
-            <span>Size</span>
-            <span>Modified</span>
-          </div>
           {!rows.length && <p className="app-muted finder-empty">This folder is empty. Make a file or upload one.</p>}
           {rows.map((row) => (
             <button
@@ -366,6 +365,7 @@ export function Finder({ ctx }) {
               aria-selected={pick === row.path}
               className="finder-row"
               data-kind={row.kind}
+              title={`${row.name} · ${row.kind === "dir" ? "Folder" : size(row.bytes)}${row.updated ? ` · ${new Date(row.updated).toLocaleString()}` : ""}`}
               onClick={() => setPick(row.path)}
               onDoubleClick={() => open(row)}
               draggable
@@ -376,7 +376,9 @@ export function Finder({ ctx }) {
               }}
             >
               <span className="finder-name lab-file">
-                <ShyIcon name={row.kind === "dir" ? "folder" : isImage(row.name) ? "image" : "file"} size="0.95em" />
+                <span className="finder-thumb">
+                  <ShyIcon name={row.kind === "dir" ? "folder" : isImage(row.name) ? "image" : "file"} size="1.6em" />
+                </span>
                 {editing?.path === row.path ? (
                   <input
                     className="finder-rename"

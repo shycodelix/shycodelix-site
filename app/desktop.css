@@ -1067,10 +1067,15 @@
   min-height: 0;
 }
 
+/* Finder is a tile grid, on the reference's proportions: a 96 px tile, 12 px
+   between tiles, 12 px corners, the name under the tile at 11 px. Auto-fill
+   with a 140 px minimum at desk width; three columns on a phone. */
 .finder-list {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
   align-content: start;
-  gap: 1px;
+  padding: 12px;
   min-height: 0;
   max-height: 100%;
   overflow: auto;
@@ -1079,55 +1084,71 @@
   background: color-mix(in oklab, var(--paper-sunk) 60%, transparent);
 }
 
-.finder-head,
 .finder-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 74px 128px;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 9px;
-  text-align: left;
-}
-
-.finder-head {
-  position: sticky;
-  top: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--ink-dim);
-  background: var(--paper-raised);
-  border-bottom: 1px solid var(--line);
-  z-index: 1;
-}
-
-.finder-row {
-  border: 0;
+  justify-items: center;
+  align-content: start;
+  gap: 0;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: 11px;
+  text-align: center;
   cursor: pointer;
-  border-radius: var(--radius-xs);
+  transition: transform 140ms cubic-bezier(0.2, 0.7, 0.2, 1), border-color 140ms ease-out, background-color 140ms ease-out;
 }
 
 .finder-row:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
   background: color-mix(in oklab, var(--n-0) 8%, transparent);
 }
 
-.finder-row[aria-selected="true"] {
-  background: var(--signal);
-  color: var(--signal-ink);
+.finder-row:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  border-color: var(--signal);
 }
 
-.finder-row > span:not(.finder-name) {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  opacity: 0.8;
-  white-space: nowrap;
+.finder-row[aria-selected="true"] {
+  border-color: var(--signal);
+  background: color-mix(in oklab, var(--signal) 14%, transparent);
+}
+
+.finder-name {
+  display: grid;
+  grid-template-rows: 96px auto;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.finder-thumb {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--paper-raised) 80%, transparent);
+}
+
+.finder-row .finder-label {
+  width: 100%;
+  font-size: 11px;
+  line-height: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The size and the modified time are in the tile's tooltip now, not in a column. */
+.finder-row > span:not(.finder-name) {
+  display: none;
 }
 
 /* .lab-file-time uses editorial tokens that are too faint on the glass
@@ -1137,15 +1158,7 @@
   opacity: 1;
 }
 
-.finder-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 
 .finder-empty {
   padding: 12px;
@@ -1584,15 +1597,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .finder-head,
-  .finder-row {
-    grid-template-columns: minmax(0, 1fr) 62px;
-    gap: 6px;
-  }
-
-  .finder-head > span:nth-child(3),
-  .finder-row > span:nth-child(3) {
-    display: none;
+  .finder-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 10px;
   }
 
   .finder-actions {

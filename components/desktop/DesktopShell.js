@@ -11,7 +11,8 @@ import ShyIcon from "../ShyIcon";
 import { APPS, DOCK_APPS, MENU_BAR, appById } from "../../lib/desktop/apps.js";
 import { SHORTCUTS, createState, moveFocusedWindow, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
 import { searchApps } from "../../lib/desktop/search.js";
-import { seedTree, search } from "../../lib/desktop/vfs.js";
+import { seedTree } from "../../lib/desktop/vfs.js";
+import { createHomeIndex, searchIndex } from "../../lib/desktop/fileindex.js";
 import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js";
 import { CHROME, clampWindow, minFor, nextTrapIndex, resizeRect, snapToPeers, spotFor, workArea } from "../../lib/desktop/layout.js";
 import { DESK_STORE_KEY, normalizeSettings, recalledWindow, rememberWindow, snapRect } from "../../packages/desktop/index.js";
@@ -242,6 +243,10 @@ export default function DesktopShell({ initialApp = "finder" }) {
   const [fromRoom, setFromRoom] = useState(false);
   const [query, setQuery] = useState("");
   const [activeRow, setActiveRow] = useState(0);
+  // The home tree, indexed once on the first open of Spotlight. One walk, one
+  // job: the indexer answers the same promise to every caller while it runs.
+  const [fileIndex, setFileIndex] = useState(null);
+  const [indexNote, setIndexNote] = useState("");
   const [brightness, setBrightness] = useState(100);
   const [volume, setVolume] = useState(65);
   const [fps, setFps] = useState(0);
@@ -542,21 +547,38 @@ export default function DesktopShell({ initialApp = "finder" }) {
   }, []);
 
   const appHits = useMemo(() => searchApps(query), [query]);
+
+  const indexer = useMemo(() => createHomeIndex({ get: () => tree }), [tree]);
+  useEffect(() => {
+    if (!spotlight) return undefined;
+    let live = true;
+    indexer.index().then((built) => {
+      if (!live) return;
+      setFileIndex(built);
+      setIndexNote(built.capped ? `File index stopped at ${built.cap.toLocaleString()} entries.` : "");
+    });
+    return () => {
+      live = false;
+    };
+  }, [spotlight, indexer]);
+
   const fileHits = useMemo(() => {
-    if (!tree || query.trim().length < 2) return [];
-    return search(tree, query).slice(0, 5);
-  }, [tree, query]);
+    if (!fileIndex || query.trim().length < 2) return [];
+    return searchIndex(fileIndex, query, 5);
+  }, [fileIndex, query]);
 
   const results = useMemo(
     () => [
       ...appHits.map((hit) => ({ ...hit, kind: hit.kind || "app" })),
       ...fileHits.map((row) => ({
         id: `file:${row.path}`,
-        title: row.path.split("/").pop(),
-        blurb: row.path,
+        title: row.name,
+        // The folder under each hit, not the whole path: the name is above it.
+        blurb: row.folder,
         path: row.path,
-        kind: "file",
-        appId: /\.(png|jpe?g|gif|webp|svg)$/i.test(row.path) ? "preview" : "textedit",
+        folder: row.folder,
+        kind: row.kind === "dir" ? "folder" : "file",
+        appId: row.kind === "dir" ? "finder" : /\.(png|jpe?g|gif|webp|svg)$/i.test(row.path) ? "preview" : "textedit",
       })),
     ],
     [appHits, fileHits],
@@ -932,11 +954,19 @@ export default function DesktopShell({ initialApp = "finder" }) {
                   event.preventDefault();
                   const hit = results[activeRow];
                   if (!hit) return;
-                  openApp(hit.appId, hit.kind === "file" ? { path: hit.path, title: hit.title } : {});
+                  // Enter on a file opens the folder that holds it, so the hit is
+                  // seen in its place; a click still opens the file itself.
+                  if (hit.kind === "file" || hit.kind === "folder") {
+                    openApp("finder", { path: hit.folder, title: "Finder" });
+                    setNotice(`Showing ${hit.folder} in Finder.`);
+                    return;
+                  }
+                  openApp(hit.appId, {});
                   if (hit.kind === "setting") setNotice(`${hit.title} is in Settings.`);
                 }
               }}
             />
+            {indexNote && <p className="spot-note">{indexNote}</p>}
             {results.length === 0 ? (
               <p className="spot-empty">Nothing matches “{query}”. Try an app name or a file: Finder, Terminal, Code, notes.txt.</p>
             ) : (
@@ -960,7 +990,9 @@ export default function DesktopShell({ initialApp = "finder" }) {
                         <b>{hit.title}</b>
                         <small>{hit.blurb}</small>
                       </span>
-                      <small className="spot-kind">{hit.kind === "app" ? "App" : hit.kind === "file" ? "File" : "Setting"}</small>
+                      <small className="spot-kind">
+                        {hit.kind === "app" ? "App" : hit.kind === "file" ? "File" : hit.kind === "folder" ? "Folder" : "Setting"}
+                      </small>
                     </button>
                   </li>
                 ))}

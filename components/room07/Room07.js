@@ -21,6 +21,7 @@ import {
   ACCENT, CARTRIDGES, SLOTS, CONSOLES, CABLES, CONTROLS, TARGET_PX,
   pick, leafAt, lifted, turned, signAt, bakeLight, LAMPS,
 } from "../../lib/room07/skills.js";
+import { enterFullscreen, exitFullscreen, isFullscreen, loadDisplay, nextDisplay, saveDisplay, shownDisplay } from "../../lib/desktop/display.js";
 
 const BOOKS = [
   {
@@ -186,6 +187,21 @@ export default function Room07() {
     fps: 0, calls: 0, tris: 0,
   });
   const uiRef = useRef(ui);
+
+  /* Display mode. `display` is what was asked for; `fullscreen` is what the
+     browser actually granted, and the two settle through shownDisplay(). */
+  const root = useRef(null);
+  const [display, setDisplay] = useState("windowed");
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    setDisplay(loadDisplay(window.localStorage).mode);
+    const doc = document;
+    const onChange = () => setFullscreen(Boolean(root.current && isFullscreen(root.current)));
+    doc.addEventListener("fullscreenchange", onChange);
+    return () => doc.removeEventListener("fullscreenchange", onChange);
+  }, []);
   uiRef.current = ui;
 
   useEffect(() => {
@@ -499,8 +515,42 @@ export default function Room07() {
 
   const { ready, hover, mode, book, spread, cart, cartId, angle, fps, calls, tris } = ui;
 
+  /* Three ways to fill the screen, one key. F cycles windowed → borderless →
+     fullscreen; Shift+F also writes the mode down, so only a mode a person
+     chose to remember comes back after a reload. The canvas and its renderer
+     are never touched: only the box around them changes. */
+  const shown = shownDisplay({ mode: display, fullscreen });
+  const cycle = (remember) => {
+    setDisplay((current) => {
+      const next = nextDisplay(current);
+      if (next === "fullscreen") enterFullscreen(root.current).then((ok) => setFullscreen(ok));
+      else exitFullscreen(root.current);
+      if (remember) saveDisplay(typeof window === "undefined" ? null : window.localStorage, next);
+      return next;
+    });
+  };
+
+  /* F belongs to the room while the room is the window in front. A listener on
+     the room's own box only hears keys when focus is already inside it, and the
+     desk keeps focus on its chrome, so the key is heard at the window and the
+     focused-window check decides whether it is ours. */
+  useEffect(() => {
+    const onKey = (ev) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(ev.target?.tagName) || ev.target?.isContentEditable) return;
+      if (ev.key.toLowerCase() !== "f" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const frame = root.current?.closest(".desk-win");
+      if (frame && frame.getAttribute("data-focused") !== "true") return;
+      ev.preventDefault();
+      cycle(ev.shiftKey);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
   return (
     <div
+      ref={root}
+      data-display={shown}
       className={styles.room}
       data-room="room07"
       data-ready={ready ? "true" : "false"}
@@ -549,6 +599,9 @@ export default function Room07() {
       </footer>
 
       <nav className={styles.controls} aria-label="Room 07 controls">
+        <button type="button" className={styles.control} data-control="display" onClick={(ev) => cycle(ev.shiftKey)} title="F cycles windowed, borderless and fullscreen · Shift+F remembers it">
+          {shown === "windowed" ? "DISPLAY F" : shown === "borderless" ? "BORDERLESS F" : "FULLSCREEN F"}
+        </button>
         {CONTROLS.map((control) => (
           <button
             key={control.id}

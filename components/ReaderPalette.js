@@ -1,5 +1,6 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
+import { SHORTCUTS } from "../lib/desktop/windows.js";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TOTAL, foundCount, unlock } from "./achievementStore";
 import { pushEscape } from "./escStack";
@@ -88,7 +89,10 @@ export default function ReaderPalette() {
 
   useEffect(() => {
     const onKey = (event) => {
-      const combo = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+      // The desk's Spotlight owns Cmd/Ctrl+K while the desk is on screen. This
+      // listener is in the capture phase, so without the check it took the key
+      // before the desk ever saw it.
+      const combo = SHORTCUTS.sitePalette(event, { desk: Boolean(document.querySelector(".desk")) });
       if (!combo) return;
       event.preventDefault();
       event.stopPropagation();

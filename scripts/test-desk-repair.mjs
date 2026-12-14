@@ -102,6 +102,14 @@ test("Spotlight answers Cmd+Shift+K, and the alias still works", () => {
   assert.equal(SHORTCUTS.spotlight(key({ metaKey: true, key: "j" })), false, "another letter is another key");
 });
 
+test("the desk owns Cmd+K while it is on screen, and the site palette owns it elsewhere", () => {
+  const key = (opts) => ({ key: "k", code: "KeyK", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...opts });
+  assert.equal(SHORTCUTS.sitePalette(key({ metaKey: true }), { desk: false }), true, "on a page, the site palette takes Cmd+K");
+  assert.equal(SHORTCUTS.sitePalette(key({ metaKey: true }), { desk: true }), false, "on the desk, it leaves the key alone");
+  assert.equal(SHORTCUTS.sitePalette(key({ ctrlKey: true, shiftKey: true }), { desk: true }), false, "and leaves Cmd+Shift+K alone too");
+  assert.equal(SHORTCUTS.spotlight(key({ metaKey: true, shiftKey: true })), true, "the desk answers it instead");
+});
+
 test("the store key is one entry", () => {
   assert.equal(SESSION_KEY, "session");
   assert.equal(typeof SESSION_KEY, "string");
