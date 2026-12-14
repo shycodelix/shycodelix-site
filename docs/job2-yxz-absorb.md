@@ -36,8 +36,22 @@ top-left `yx` (ours `shy*`), top right `work`, bottom-left `about`, bottom-right
 - `scripts/test-reader.mjs`: the old assertion (a fixed band and the
   `.cb-bl, .cb-br` rule) is replaced by the new invariant: no band behind the
   labels, and the reader keeps bottom clearance.
-- `components/CornerBars.js`: the spin check keeps `pathname.startsWith("/os/")`,
-  which `scripts/test-motion-all.mjs` matches as text.
+- `lib/desktop/display.js` (new): the desk's three display modes as data —
+  `normalizeDisplay`, `chromeFor`, `nextDisplay`, `frameFor` and
+  `displayFromFullscreen`. Pure, so the gate drives every mode in Node.
+- `lib/desktop/windows.js`: `SHORTCUTS.display` (⌘⇧F / Ctrl+Shift+F). Plain ⌘F
+  stays the browser's find, which is why the chord needs the shift.
+- `components/desktop/DesktopShell.js`: `data-display={settings.worldMode}` on
+  the desk, a Control centre "Windows" group with one button per mode, and an
+  effect that asks the browser for real fullscreen and follows its Esc back to
+  windowed. The mode is `settings.worldMode`, which `packages/desktop` already
+  stores in the desk's single localStorage entry — one setting, no reload.
+- `app/desktop.css`: borderless drops the bar and the resizers, fullscreen lets
+  the focused window fill the work area, both keep the window's own rect stored.
+- `scripts/test-desktop-display.mjs` (new), added to `scripts/test.mjs`: the
+  three modes, junk normalising to windowed, only windowed keeping the chrome,
+  the cycle reaching all three and returning, fullscreen taking the work area,
+  Esc falling back to windowed, and the chord not stealing ⌘F.
 
   - the four labels, their order and hrefs;
   - no early return in the component, so every route draws four;
@@ -65,10 +79,14 @@ top-left `yx` (ours `shy*`), top right `work`, bottom-left `about`, bottom-right
   - Spotlight: Cmd+Shift+K already fires (`lib/desktop/windows.js`, the
     handler takes K with or without Shift), so that item is covered by the
     existing key map. It is not covered by a test.
-  - Real fullscreen: no `requestFullscreen` anywhere in the repo. Not built.
-  - Borderless and windowed modes: not found in the code. Not built.
-  - Window state in one localStorage entry across reloads: not verified.
-  - Tile file browser, drag, resize, z-order and close: not checked this pass.
+  - The display modes are built: windowed, borderless and true fullscreen, one
+    setting in the store. Not verified on a screen: the fullscreen request and
+    the `data-display` rules have not been looked at in a browser.
+  - Window state in one localStorage entry across reloads: the desk writes
+    `{ ...settings, session }` to `DESK_STORE_KEY` on every change and reads it
+    back on mount. That is in the code; no reload test was run.
+  - Tile file browser, drag, resize, z-order and close: present in
+    `lib/desktop/windows.js` and `DesktopShell.js`, not checked this pass.
 - Motion on every section, window and route: not audited.
 
 ## Four rules, for this pass
@@ -78,7 +96,9 @@ top-left `yx` (ours `shy*`), top right `work`, bottom-left `about`, bottom-right
    in two sheets, and the `mail` label. About 22 lines out, about 60 in
    (the new module and test).
 3. Property tests: `test-corners.mjs` holds the route property and the
-   z-index and band checks. Each fix above has a line in that file.
+   z-index and band checks. The display modes are covered by
+   `test-desktop-display.mjs`: three modes, the cycle, the fullscreen frame and
+   the Esc fallback. Each fix above has a line in one of the two.
 4. Invariants: the labels are assumed to sit clear of the OS menu bar and dock
    by z-index alone. That is written here as a limit, not proven: a window
    dragged under a label is not checked.

@@ -2084,3 +2084,38 @@
 .desk-plate dd {
   margin: 0;
 }
+
+
+/* ---------- the display modes ----------
+   windowed is the desk as it is. borderless keeps every window where it is and
+   drops the title bar, the lights and the resizers, so the app is the whole pane.
+   fullscreen is the browser's own fullscreen, with the focused window filling the
+   desk. All three are one setting in the store: no route change, no reload. */
+.desk[data-display="borderless"] .desk-win,
+.desk[data-display="fullscreen"] .desk-win {
+  border-radius: 0;
+}
+
+.desk[data-display="borderless"] .desk-win-bar,
+.desk[data-display="borderless"] .desk-win-handle,
+.desk[data-display="fullscreen"] .desk-win-bar,
+.desk[data-display="fullscreen"] .desk-win-handle {
+  display: none;
+}
+
+/* The window's rect is inline (it follows the drag), so the mode has to win over
+   it; a focused window fills the work area, and the others stay behind it. */
+.desk[data-display="fullscreen"] .desk-win[data-focused="true"] {
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  box-shadow: none;
+}
+
+/* A borderless window still has to be closable: the desk's own keys do it, and
+   this row is the pointer's way in. */
+.desk[data-display="borderless"] .desk-win-body,
+.desk[data-display="fullscreen"] .desk-win-body {
+  padding: 0;
+}
