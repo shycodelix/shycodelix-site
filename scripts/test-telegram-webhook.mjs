@@ -358,3 +358,25 @@ test("the engine's notes reach the prompt, once each, newest kept", () => {
   assert.equal(system.includes("- fact 9\n"), false, "notes past the cap are cut");
   assert.equal(botSystemPrompt(contextFromStatus({ ...STATUS, memory: [] })).includes("What you already know"), false, "no notes, no block");
 });
+
+test("earlier turns of the one thread reach the prompt, oldest first", () => {
+  const turns = Array.from({ length: 20 }, (_, i) => ({
+    who: i % 2 ? "ava" : "andy",
+    day: "2026-12-14",
+    text: `turn ${i}`,
+  }));
+  const context = contextFromStatus({ ...STATUS, thread: turns });
+  assert.equal(context.thread.length, 12, "the window holds 12 turns");
+  assert.equal(context.thread[0].text, "turn 8", "the oldest turn kept is the 12th newest");
+  assert.equal(context.thread.at(-1).text, "turn 19", "the newest turn is kept");
+  assert.equal(context.thread[0].who, "andy", "who spoke survives");
+  const system = botSystemPrompt(context);
+  assert.match(system, /What was said before/, "the thread is its own block");
+  for (let i = 8; i < 20; i += 1) {
+    assert.ok(system.includes(`: turn ${i}\n`), `turn ${i} is written`);
+  }
+  assert.equal(system.includes("turn 7\n"), false, "turns past the window are cut");
+  assert.equal(system.split("turn 19").length - 1, 1, "each turn is written once");
+  assert.equal(botSystemPrompt(contextFromStatus({ ...STATUS, thread: [{ who: "andy" }] })).includes("What was said before"), false, "no turns, no block");
+  assert.equal(botSystemPrompt(contextFromStatus({ ...STATUS, thread: [] })).includes("What was said before"), false, "an empty thread adds nothing");
+});

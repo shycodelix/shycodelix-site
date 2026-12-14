@@ -987,6 +987,15 @@ export function contextFromStatus(data) {
     // 60 are kept and the oldest drop first, the same way her own prompt block
     // drops them, so a note saved in a later turn is never the one cut.
     memory: Array.isArray(status.memory) ? status.memory.map(String).slice(-60) : [],
+    // The thread, as the engine publishes it in `thread`: the last turns of the
+    // one endless journal, oldest first. A turn with no text is not a turn, and
+    // an older engine that publishes no thread simply has none.
+    thread: Array.isArray(status.thread)
+      ? status.thread
+          .filter((turn) => turn && typeof turn.text === "string" && turn.text)
+          .slice(-12)
+          .map((turn) => ({ who: String(turn.who || ""), day: String(turn.day || ""), text: String(turn.text).slice(0, 300) }))
+      : [],
     tasks: Array.isArray(status.tasks)
       ? status.tasks
           .filter((task) => task && task.state !== "done" && task.state !== "closed")
@@ -1032,6 +1041,12 @@ export function botSystemPrompt(context = {}) {
   const memory = Array.isArray(context.memory) && context.memory.length
     ? ["What you already know (do not ask again):", ...context.memory.map((line) => `- ${line}`)].join("\n")
     : "";
+  const thread = Array.isArray(context.thread) && context.thread.length
+    ? [
+        "What was said before (earlier turns of this thread, oldest first):",
+        ...context.thread.map((turn) => `- ${turn.day ? `${turn.day} ` : ""}${turn.who || "someone"}: ${turn.text}`),
+      ].join("\n")
+    : "";
   return [
     BOT_PERSONA,
     "You are answering on Telegram, for the owner of this engine.",
@@ -1043,6 +1058,7 @@ export function botSystemPrompt(context = {}) {
     "Never tell the reader to email anyone to find out about the work, and never say the information is not on the system: these facts are the system.",
     "Name the lane and the model that answered; the transport adds that line.",
     memory,
+    thread,
     "",
     "Facts:",
     facts,
