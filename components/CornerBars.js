@@ -10,12 +10,11 @@ import Link from "next/link";
 
 export default function CornerBars() {
   const pathname = usePathname() || "/";
-  const onDesk = pathname.startsWith("/os/desktop");
   // The mark turns on the reading routes only. On the desk the corner labels sit
   // over a blurred glass shell, and an animation on fixed chrome there forces a
   // re-blur every frame: measured 50 fps -> 11 fps at 1440 on /os/desktop. The
   // desk gets its own ambient from the wallpaper instead, which measured free.
-  const spin = onDesk ? "" : "amb-spin";
+  const spin = pathname.startsWith("/os/") ? "" : "amb-spin";
   // The OS owns its edges. Its menu bar and dock are the navigation there, so
   // the four corner labels are not drawn on an OS route: a label on top of the
   // bar was cut off, and a label on the dock covered it. One rule, both pages.
