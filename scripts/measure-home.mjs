@@ -26,7 +26,7 @@
  *   node scripts/serve-static.mjs out &
  *   node scripts/measure-home.mjs            # BASE=http://127.0.0.1:3001
  *
- * `--no-shots` skips the screenshots; `--json` prints the measurement alone.
+ * `--no-shots` skips the screenshots.
  */
 import { chromium } from "playwright";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -39,7 +39,6 @@ const REF = REFERENCE.values;
 const TOLERANCE = REFERENCE.tolerance?.px ?? 1;
 
 const SHOTS = !process.argv.includes("--no-shots");
-const ONLY_JSON = process.argv.includes("--json");
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
