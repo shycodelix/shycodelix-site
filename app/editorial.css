@@ -149,6 +149,28 @@ a:focus-visible .alt-cut { display: inline; }
 .cb-bl { bottom: 12px; left: 12px; }
 .cb-br { bottom: 12px; right: 12px; }
 
+/* ---------- four labels on every route, clear of the desk's own chrome ----------
+   The desk publishes its two bar heights; the labels step inside them instead of
+   being removed. Above the menu bar and the dock in z-order, but never on top of
+   them: the top pair starts below the menu bar, the bottom pair ends above the
+   dock. The 44 px box is unchanged, so a thumb still gets a target. */
+.cb-set { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.cb-set .cb { pointer-events: auto; }
+.cb-set[data-os="yes"] { z-index: 70; }
+.cb-set[data-os="yes"] .cb-tl,
+.cb-set[data-os="yes"] .cb-tr {
+  top: calc(var(--menubar-h, 28px) + 6px);
+}
+.cb-set[data-os="yes"] .cb-bl,
+.cb-set[data-os="yes"] .cb-br {
+  bottom: calc(var(--dock-h, 74px) + 6px + env(safe-area-inset-bottom, 0px));
+}
+/* A phone keeps the desk's 62 px dock; the label sits on the still, not on it. */
+@media (max-width: 640px) {
+  .cb-set[data-os="yes"] .cb-bl,
+  .cb-set[data-os="yes"] .cb-br { bottom: calc(var(--dock-h, 62px) + 6px + env(safe-area-inset-bottom, 0px)); }
+}
+
 .cb-mark,
 .cb-item {
   pointer-events: auto;

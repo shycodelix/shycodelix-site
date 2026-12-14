@@ -19,7 +19,7 @@ import * as THREE from "three";
 import styles from "./Room07.module.css";
 import {
   ACCENT, CARTRIDGES, SLOTS, CONSOLES, CABLES, CONTROLS, TARGET_PX,
-  pick, leafAt, lifted, turned, signAt,
+  pick, leafAt, lifted, turned, signAt, bakeLight, LAMPS,
 } from "../../lib/room07/skills.js";
 
 const BOOKS = [
@@ -65,21 +65,25 @@ function buildShell() {
   const col = [];
   const idx = [];
   const push = (x, y, z, c) => { pos.push(x, y, z); col.push(c[0], c[1], c[2]); return pos.length / 3 - 1; };
-  const shade = (base, k) => [base[0] * k, base[1] * k, base[2] * k];
+  /* The room's light is baked, not lit: the same six face tilts as before give
+     the shape, and bakeLight() adds the warm tube on the right and the cool
+     window on the left. No light object, no shadow map, no extra draw. The
+     numbers are in docs/streamer-room-mengto.md. */
+  const lit = (x, y, z, base, k) => bakeLight(x, y, z, base, LAMPS, k);
 
   function boxAt(cx, cy, cz, sx, sy, sz, base) {
     const hx = sx / 2, hy = sy / 2, hz = sz / 2;
-    const faces = [
-      [[-1, 0, 0], 0.72], [[1, 0, 0], 0.62], [[0, 1, 0], 1.0], [[0, -1, 0], 0.35],
-      [[0, 0, 1], 0.86], [[0, 0, -1], 0.5],
-    ];
-    for (const [, k] of faces) {
-      const c = shade(base, k);
+    const faces = [0.72, 0.62, 1.0, 0.35, 0.86, 0.5];
+    for (const k of faces) {
       const v = [
-        push(cx - hx, cy - hy, cz + hz, c), push(cx + hx, cy - hy, cz + hz, c),
-        push(cx + hx, cy + hy, cz + hz, c), push(cx - hx, cy + hy, cz + hz, c),
-        push(cx - hx, cy - hy, cz - hz, c), push(cx + hx, cy - hy, cz - hz, c),
-        push(cx + hx, cy + hy, cz - hz, c), push(cx - hx, cy + hy, cz - hz, c),
+        push(cx - hx, cy - hy, cz + hz, lit(cx - hx, cy - hy, cz + hz, base, k)),
+        push(cx + hx, cy - hy, cz + hz, lit(cx + hx, cy - hy, cz + hz, base, k)),
+        push(cx + hx, cy + hy, cz + hz, lit(cx + hx, cy + hy, cz + hz, base, k)),
+        push(cx - hx, cy + hy, cz + hz, lit(cx - hx, cy + hy, cz + hz, base, k)),
+        push(cx - hx, cy - hy, cz - hz, lit(cx - hx, cy - hy, cz - hz, base, k)),
+        push(cx + hx, cy - hy, cz - hz, lit(cx + hx, cy - hy, cz - hz, base, k)),
+        push(cx + hx, cy + hy, cz - hz, lit(cx + hx, cy + hy, cz - hz, base, k)),
+        push(cx - hx, cy + hy, cz - hz, lit(cx - hx, cy + hy, cz - hz, base, k)),
       ];
       idx.push(v[0], v[1], v[2], v[0], v[2], v[3]);
       idx.push(v[5], v[4], v[7], v[5], v[7], v[6]);
@@ -158,13 +162,17 @@ function paintSign(g, w, h, frame) {
   lamps.forEach((lamp, i) => {
     const offset = frame.offsets[i] ?? 0;
     const wipe = Math.min(1, Math.max(0, frame.mix * 1.6 - offset));
-    g.save();
-    g.beginPath();
-    g.rect(8 + (w - 16) * wipe, 0, w, h);
-    g.clip();
     g.fillStyle = "#16130f";
     g.font = lamp.font;
+    // The row that is leaving stays whole, so the sign is never bare paper.
     g.fillText(lamp.text, lamp.x, lamp.y);
+    if (wipe <= 0) return;
+    // The row that is arriving is revealed from the left by its own edge.
+    g.save();
+    g.beginPath();
+    g.rect(8, 8, (w - 16) * wipe, h - 16);
+    g.clip();
+    g.fillText(frame.row[i], lamp.x, lamp.y);
     g.restore();
   });
   g.fillStyle = `rgba(254, 60, 1, ${0.5 + floor * 0.5})`;
@@ -184,7 +192,10 @@ export default function Room07() {
     const el = host.current;
     if (!el) return undefined;
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: "high-performance" });
-    renderer.setPixelRatio(window.devicePixelRatio || 1);
+    // Native up to 2×. A phone at DPR 3 would otherwise ask for 2.25× the pixels
+    // of a 2× canvas for no visible gain, which is the one cost no draw-cut can
+    // buy back. Never below 1: nothing is ever drawn softer than CSS pixels.
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     el.appendChild(renderer.domElement);
 
@@ -247,11 +258,15 @@ export default function Room07() {
     group.add(sign);
 
     // The door: a solid with no action. A click that passes a book and lands
-    // here does nothing, which is the whole point of it being a target.
+    // here does nothing, which is the whole point of it being a target. It is
+    // NOT added to the scene: the shell already draws the door, and this plane
+    // exists only for the ray. So it is one draw fewer and there is no second
+    // surface to z-fight with the door the room draws. Its world matrix is
+    // built once, because a raycaster reads matrixWorld and never the scene.
     const door = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 1.92), new THREE.MeshBasicMaterial({ color: 0x15140f }));
     door.position.set(-1.9, 1.02, -1.06);
     door.rotation.y = Math.PI / 2;
-    group.add(door);
+    door.updateMatrixWorld(true);
 
     scene.add(group);
 
@@ -260,6 +275,8 @@ export default function Room07() {
     const targets = [books, carts, sign, screen, door];
     const drift = { x: 0, y: 0, sx: 0, sy: 0 };
     const lift = { v: 0, target: 0 };
+    // One Euler for the whole life of the scene: the old settle path built a
+    // new one per cartridge per frame, which is garbage in the frame loop.
     const euler = new THREE.Euler();
 
     const hitsAt = (x, y) => {
@@ -324,7 +341,7 @@ export default function Room07() {
 
     const resize = () => {
       const w = el.clientWidth || 1, h = el.clientHeight || 1;
-      renderer.setPixelRatio(window.devicePixelRatio || 1);
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
       renderer.setSize(w, h, true);
       const aspect = w / h;
       camera.aspect = aspect;
@@ -343,6 +360,10 @@ export default function Room07() {
     let fpsT = performance.now();
     let fpsN = 0;
     let last = performance.now();
+    // The sign keeps wall time, not frame time. `t` is clamped per frame for the
+    // camera, so at 3 fps a clamped clock walks at a fifth of real time and the
+    // station sign shows a departure that never comes. Two clocks, one reason.
+    const startedAt = performance.now();
     let t = 0;
     let renderMs = 0;
     let signStamp = "";
@@ -386,7 +407,7 @@ export default function Room07() {
         // settle every case home while nothing is held
         CARTRIDGES.forEach((_, i) => {
           const slot = lifted(SLOTS[i], 0);
-          m4.makeRotationFromEuler(new THREE.Euler(slot.rx, slot.ry, slot.rz));
+          m4.makeRotationFromEuler(euler.set(slot.rx, slot.ry, slot.rz));
           m4.setPosition(slot.x, slot.y, slot.z);
           carts.setMatrixAt(i, m4);
         });
@@ -405,8 +426,11 @@ export default function Room07() {
       }
 
       // The sign repaints only when its frame changes, and never below the floor.
-      const signFrame = signAt(t, ROWS);
-      const stamp = `${signFrame.index}:${Math.round(signFrame.mix * 120)}`;
+      // 60 steps, not 120: a 1.4 s wipe is 84 frames at 60 Hz, and a 60-step
+      // mix is already finer than the 3 px lamp grid it is drawn on. Halves the
+      // texture uploads during a wipe, and the wipe still reads as a wipe.
+      const signFrame = signAt((now - startedAt) / 1000, ROWS);
+      const stamp = `${signFrame.index}:${Math.round(signFrame.mix * 60)}`;
       if (stamp !== signStamp) {
         signStamp = stamp;
         paintSign(signCtx, 768, 192, signFrame);

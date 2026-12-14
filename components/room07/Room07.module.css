@@ -38,6 +38,9 @@
 .spread { position: absolute; left: 50%; bottom: 74px; z-index: 4; width: min(34rem, calc(100% - 2rem)); transform: translateX(-50%);
   padding: 1rem 1.1rem 1.1rem; background: rgba(15, 17, 16, .96); border: 1px solid rgba(242, 234, 214, .22); perspective: 900px; }
 .pages { display: grid; grid-template-columns: 1fr 1px 1fr; gap: .9rem; margin: .6rem 0 .9rem; }
+/* The spread's own buttons are in the flow: the absolute `.controls` rule above
+   is for the room's top-right bar, and at 390 it landed on the page text. */
+.spread .controls, .card .controls { position: static; inset: auto; max-width: none; margin: .6rem 0 0; justify-content: flex-start; }
 .pages article h3 { margin: 0 0 .3rem; font: 600 .95rem/1.15 var(--font-grotesk, system-ui), sans-serif; }
 .pages article p { margin: 0; font-size: .8rem; line-height: 1.45; color: rgba(242, 234, 214, .8); }
 .gutter { background: rgba(242, 234, 214, .18); }

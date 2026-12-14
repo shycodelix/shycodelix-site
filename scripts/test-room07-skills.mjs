@@ -8,11 +8,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
+import { readFileSync } from "node:fs";
 import {
   pick, leafAt, spreadAt, SLOTS, turned, setBack, lifted,
   signAt, EMISSION_FLOOR, CONTROLS, TARGET_PX, walkToDesk, ROUTE, inside, DESK, ARM,
-  CONSOLES, CABLES,
+  CONSOLES, CABLES, LAMPS, lightAt, bakeLight, LIGHT_FLOOR, LIGHT_CEIL,
 } from "../lib/room07/skills.js";
+
+const room = readFileSync(new URL("../components/room07/Room07.js", import.meta.url), "utf8");
 
 const BOOK = {
   title: "NIGHT SHIFT",
@@ -122,6 +125,65 @@ test("every interactive thing answers to keyboard and to a 44 px touch target", 
     assert.ok(control.action && control.action.length > 3, `${control.id} does something`);
     assert.match(control.key, /^[a-z]$/, `${control.id} has one letter key`);
   }
+});
+
+test("the light is baked: warm on the service side, cool on the window side, and static", () => {
+  const base = [0.2, 0.19, 0.17];
+  // Right of the room, beside the warm tube: red leads blue.
+  const warm = bakeLight(1.5, 1.5, -1.3, base);
+  assert.ok(warm[0] > warm[2], `warm side is warm (${warm.map((n) => n.toFixed(3)).join(", ")})`);
+  // Left of the room, at the platform window: blue leads red.
+  const cool = bakeLight(-2.0, 1.5, -0.35, base);
+  assert.ok(cool[2] > cool[0], `window side is cool (${cool.map((n) => n.toFixed(3)).join(", ")})`);
+  // It is a function of a point, not of a clock: the same point twice is the
+  // same light, and no lamp moves.
+  assert.deepEqual(bakeLight(0.4, 1.2, -1.0, base), bakeLight(0.4, 1.2, -1.0, base));
+  fc.assert(
+    fc.property(
+      fc.double({ min: -2.1, max: 2.1, noNaN: true }),
+      fc.double({ min: 0, max: 2.7, noNaN: true }),
+      fc.double({ min: -1.8, max: 1.8, noNaN: true }),
+      (x, y, z) => {
+        const lit = bakeLight(x, y, z, base);
+        for (const n of lit) {
+          assert.ok(Number.isFinite(n), "light is a number everywhere in the room");
+          assert.ok(n >= LIGHT_FLOOR * base[0], `never below the floor (${n})`);
+          assert.ok(n <= LIGHT_CEIL * base[0] + 1e-9, `never clipped past the ceiling (${n})`);
+        }
+        // and no light leaves the room's own palette: it only scales the base
+      },
+    ),
+    { numRuns: 200 },
+  );
+  // A broken coordinate is the unlit room, not a NaN colour painted onto it.
+  assert.deepEqual(lightAt(Number.NaN, 1, 1), [0, 0, 0]);
+  for (const n of bakeLight(Number.NaN, 1, 1, base)) assert.ok(Number.isFinite(n));
+  // The two temperatures are the reference's, and the ratio is about 8:1.
+  assert.equal(LAMPS.length, 2, "one warm fixture and one cool one");
+  assert.ok(LAMPS[0].tint[0] > LAMPS[0].tint[2], "the service tube is warm");
+  assert.ok(LAMPS[1].tint[2] > LAMPS[1].tint[0], "the window is cool");
+});
+
+test("the door is a pick surface, not a second draw", () => {
+  // The shell already draws the door. The pick plane must not be in the scene.
+  assert.ok(!/group\.add\(door\)/.test(room), "the door is not added to the scene");
+  assert.ok(/door\.updateMatrixWorld\(true\)/.test(room), "it still has a world matrix for the ray");
+  assert.ok(/const targets = \[books, carts, sign, screen, door\]/.test(room), "it is still a ray target");
+  // and it still stops the ray, which is the part that matters
+  assert.equal(pick([{ kind: "door", id: 0, distance: 0.5, solid: true }]), null);
+});
+
+test("the frame loop allocates nothing and uploads no more than it must", () => {
+  // No `new THREE.` inside the tick body: a per-frame allocation is a GC pause
+  // in a room that is already close to its budget.
+  const tick = room.slice(room.indexOf("function tick(now)"), room.indexOf("raf = requestAnimationFrame(tick);\n\n    return"));
+  assert.ok(tick.length > 500, "the tick body was found");
+  assert.ok(!/new THREE\./.test(tick), "no object is constructed per frame");
+  // The sign is redrawn on a 60-step mix, not per pixel of wipe.
+  assert.ok(/signFrame\.mix \* 60/.test(room), "the wipe is quantised to 60 steps");
+  // The canvas is native up to 2x and never under 1x.
+  assert.ok(/Math\.min\(2, window\.devicePixelRatio \|\| 1\)/.test(room), "DPR is capped at 2");
+  assert.ok(!/setPixelRatio\(0\./.test(room), "never drawn softer than CSS pixels");
 });
 
 test("the room is walkable from the doorway to the desk", () => {

@@ -81,7 +81,10 @@ test("/lab is a door to the desk (aafb556d)", () => {
 
 test("the corner mark turns on the reading routes and never over the desk (ambient)", () => {
   const src = readFileSync(join(root, "components/CornerBars.js"), "utf8");
-  assert.match(src, /pathname\.startsWith\("\/os\/"\) \? "" : "amb-spin"/);
+  // The desk owns /os itself now (the labels go to /os, not /os/desktop), so the
+  // mark does not spin anywhere under it either.
+  assert.match(src, /pathname\.startsWith\("\/os"\)/);
+  assert.match(src, /onDesk \? "" : "amb-spin"/);
   const css = readFileSync(join(root, "app/ambient.css"), "utf8");
   assert.match(css, /ambSpin [\d.]+s linear infinite/);
 });
