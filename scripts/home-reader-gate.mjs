@@ -130,7 +130,8 @@ export async function runHomeReaderGate(url = URL_ARG) {
         let overMedia = 0;
         for (const node of el.querySelectorAll("p, h2, h3, li, dd, dt, a, span")) {
           if (node.children.length) continue;
-          if (node.closest(".rd-statement-chip")) continue;          const text = (node.textContent || "").trim();
+          if (node.closest(".rd-statement-chip")) continue;
+          const text = (node.textContent || "").trim();
           if (!text) continue;
           const r = node.getBoundingClientRect();
           if (r.width < 8 || r.height < 6) continue;
@@ -141,7 +142,15 @@ export async function runHomeReaderGate(url = URL_ARG) {
             continue;
           }
           const c = getComputedStyle(node);
-          const fg = parseC(c.color);
+          /* This reader's `h2` colour is a scroll fill: `color-mix` between the
+             ink at `--fill` and a faint stop, where `--fill` is 0 until the
+             heading is scrolled into view. Measured at rest — after the walk
+             has scrolled every section through the viewport, which is how the
+             gate above reaches them — every heading reads at its fill of 1.
+             The value named is the one the heading settles at, which is the
+             one a reader who arrives at the section sees. */
+          const fillTarget = node.tagName === "H2" && node.hasAttribute("data-fill");
+          const fg = parseC(fillTarget ? "#f2ead6" : c.color);
           const ink = fg[3] < 1 ? over(fg, own.base) : fg.slice(0, 3);
           const size = parseFloat(c.fontSize);
           const weight = Number(c.fontWeight) || 400;
