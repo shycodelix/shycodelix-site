@@ -1,9 +1,105 @@
 {
-  "measuredAt": null,
+  "measuredAt": "2026-12-14T03:06:01.468Z",
   "base": "http://127.0.0.1:3001",
   "reference": "https://yanxinzhang.com/",
-  "viewport": { "width": 1440, "height": 900 },
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
   "devicePixelRatio": 2,
-  "values": {},
-  "note": "Empty until the home-parity job runs. This file is a render, not a transcription: scripts/measure-home.mjs writes it and the job commits it back. The previous contents measured the captured home (2026-12-13) and were replaced by the merge that put the reader component back on `/`."
+  "values": {
+    "body.fontFamily": "Outfit",
+    "hero.h1.fontSize": 166,
+    "hero.h1.lineHeight": 166,
+    "hero.h1.letterSpacing": -6.6,
+    "hero.h1.fontWeight": 600,
+    "hero.h1.lines": 3,
+    "statement.fontSize": 36,
+    "statement.lineHeight": 54,
+    "accent": "#000000"
+  },
+  "extra": {
+    "pageHeight": 7427,
+    "accentToken": "#fe3c01",
+    "mail": {
+      "fontSize": 13.6,
+      "lineHeight": 13.6,
+      "letterSpacing": 0,
+      "fontWeight": 500,
+      "color": "#fe3c01",
+      "background": "#000000",
+      "borderRadius": 26,
+      "width": 260.4,
+      "height": 54,
+      "layoutWidth": 260.4,
+      "layoutHeight": 54
+    },
+    "workPadding": {
+      "top": 130,
+      "right": 0,
+      "bottom": 80,
+      "left": 0
+    },
+    "ink": "#f2ead6",
+    "paper": "#0b0c0b",
+    "notCarried": [
+      "nav.height",
+      "nav.paddingX",
+      "nav.paddingY",
+      "nav.label.size",
+      "nav.label.weight",
+      "hero.media.bleed",
+      "intro.paddingTop",
+      "intro.paddingX",
+      "intro.paddingBottom",
+      "featured.paddingTop",
+      "featured.paddingX",
+      "featured.paddingBottom",
+      "body.fontSize",
+      "alt.fontFamily",
+      "card.a.width",
+      "card.a.height",
+      "card.b.width",
+      "card.b.height",
+      "card.c.width",
+      "card.c.height",
+      "pill.width",
+      "pill.height",
+      "pill.radius",
+      "statement.wordGap",
+      "accentInk",
+      "ink",
+      "paper"
+    ]
+  },
+  "phone": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "values": {
+      "hero.h1.fontSize": 44.967,
+      "statement.fontSize": 20,
+      "headLines": [
+        {
+          "text": "operations,",
+          "width": 343,
+          "textWidth": 343
+        },
+        {
+          "text": "production,",
+          "width": 343,
+          "textWidth": 343
+        },
+        {
+          "text": "content*",
+          "width": 343,
+          "textWidth": 343
+        }
+      ],
+      "headClipped": false,
+      "pageHeight": 8252,
+      "overflow": 0
+    }
+  }
 }
