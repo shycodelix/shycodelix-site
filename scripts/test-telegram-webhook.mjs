@@ -22,6 +22,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
+import { botSystemPrompt, contextFromStatus } from "../packages/avante-engine/src/agent.js";
 
 const ORIGIN = "https://site.test";
 const SECRET = "s3cret-webhook-value";
@@ -338,4 +339,22 @@ test("/jobs pause asks the worker, and says it did when the dispatch is refused"
   assert.equal(dispatch.body.event_type, "jobs");
   assert.equal(dispatch.body.client_payload.command, "/jobs pause 1");
   setEnv({ GH_DISPATCH_TOKEN: undefined });
+});
+
+test("the engine's notes reach the prompt, once each, newest kept", () => {
+  // The pure half: the transport caches `status.json` for a minute, so the cap
+  // and the order are held here on the functions the route calls, not on a
+  // fetch the cache could answer from an earlier test.
+  const status = { ...STATUS, memory: Array.from({ length: 70 }, (_, i) => `fact ${i}`) };
+  const context = contextFromStatus(status);
+  assert.equal(context.memory.length, 60, "the cap holds at 60 notes");
+  assert.equal(context.memory[0], "fact 10", "the oldest note kept is the 61st newest");
+  assert.equal(context.memory.at(-1), "fact 69", "the newest note is kept");
+  const system = botSystemPrompt(context);
+  assert.match(system, /What you already know/, "the notes are their own block");
+  const written = system.split("\n").map((line) => line.trim()).filter((line) => /^- fact \d+$/.test(line));
+  assert.equal(written.length, 60, "each note is written once");
+  assert.equal(new Set(written).size, 60, "no note is repeated");
+  assert.equal(system.includes("- fact 9\n"), false, "notes past the cap are cut");
+  assert.equal(botSystemPrompt(contextFromStatus({ ...STATUS, memory: [] })).includes("What you already know"), false, "no notes, no block");
 });

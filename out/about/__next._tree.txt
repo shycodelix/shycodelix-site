@@ -8,4 +8,4 @@
 :HL["/_next/static/media/silkscreen-s.p.02ey6hpcaxq4u.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"about","h":96,"c":"$Q2"}]]
-0:{"b":"P7cJUZttTDIUmYwCdyWu3","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"3iL5jQS-BRpYiF5wX4yX3","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

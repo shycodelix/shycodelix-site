@@ -983,7 +983,10 @@ export function contextFromStatus(data) {
       ? status.orders.filter((order) => order && order.state !== "closed" && order.state !== "done")
       : [],
     sync: { line: String(status.sync?.line || "") },
-    memory: Array.isArray(status.memory) ? status.memory.map(String).slice(0, 20) : [],
+    // The notes Ava keeps, as the engine publishes them in `memory`. The newest
+    // 60 are kept and the oldest drop first, the same way her own prompt block
+    // drops them, so a note saved in a later turn is never the one cut.
+    memory: Array.isArray(status.memory) ? status.memory.map(String).slice(-60) : [],
     tasks: Array.isArray(status.tasks)
       ? status.tasks
           .filter((task) => task && task.state !== "done" && task.state !== "closed")
