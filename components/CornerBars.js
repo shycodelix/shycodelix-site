@@ -1,35 +1,34 @@
 "use client";
-/* --------------------------------------------------------------------------- 
-   CornerBars — four bare corner labels, one per corner, no bar, no background.
-   Top left `shy*` goes home; top right `work` is the work experience page;
-   bottom left `lab` opens the Desktop OS at /os/desktop; bottom right `mail`
-   is the contact line. Fixed on every route, over the page, never on the h1.
+/* ---------------------------------------------------------------------------
+   CornerBars — the four corner labels: shy* top left, work top right, about
+   bottom left, lab bottom right (the Desktop OS). Bare text, no bar, no
+   background, on every route, the desk and the reader included. The list is
+   lib/corners.js, so the test reads the same four labels the page draws.
    --------------------------------------------------------------------------- */
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { CORNERS, isCurrent } from "../lib/corners.js";
 
 export default function CornerBars() {
   const pathname = usePathname() || "/";
   // The mark turns on the reading routes only. On the desk the corner labels sit
   // over a blurred glass shell, and an animation on fixed chrome there forces a
-  // re-blur every frame: measured 50 fps -> 11 fps at 1440 on /os/desktop. The
-  // desk gets its own ambient from the wallpaper instead, which measured free.
+  // re-blur every frame: measured 50 fps -> 11 fps at 1440 on /os/desktop.
   const spin = pathname.startsWith("/os/") ? "" : "amb-spin";
-  // The OS owns its edges. Its menu bar and dock are the navigation there, so
-  // the four corner labels are not drawn on an OS route: a label on top of the
-  // bar was cut off, and a label on the dock covered it. One rule, both pages.
-  if (pathname.startsWith("/os/")) return null;
-  // The home is the reader, and the reader carries its own rail — the
-  // wordmark, `01 work / 02 about / 03 lab` and `selected work`. A second set
-  // of corner labels over that rail is two navigations for one page.
-  const onReader = pathname.startsWith("/reader-mode") || pathname === "/";
-  if (onReader) return null;
   return (
     <>
-      <Link href="/" className="cb cb-tl" aria-label="shy* — home" aria-current={pathname === "/" ? "page" : undefined}>shy<span className={spin} aria-hidden="true">*</span></Link>
-      <Link href="/work" className="cb cb-tr" aria-current={pathname.startsWith("/work") ? "page" : undefined}>work</Link>
-      <Link href="/os/desktop" className="cb cb-bl" aria-current={pathname.startsWith("/os") ? "page" : undefined}>lab</Link>
-      <a href="mailto:shycodelix@gmail.com" className="cb cb-br" aria-label="mail — contact">mail</a>
+      {CORNERS.map((c) => (
+        <Link
+          key={c.corner}
+          href={c.href}
+          className={`cb ${c.corner}`}
+          aria-label={c.name}
+          aria-current={isCurrent(c, pathname) ? "page" : undefined}
+          data-corner={c.corner}
+        >
+          {c.corner === "cb-tl" ? <>shy<span className={spin} aria-hidden="true">*</span></> : c.label}
+        </Link>
+      ))}
     </>
   );
 }

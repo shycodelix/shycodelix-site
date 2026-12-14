@@ -120,9 +120,11 @@ a:focus-visible .alt-cut { display: inline; }
 
 /* ---------- the four-corner quick nav ---------- */
 
+/* Above every desk layer (desktop.css tops out at 9600): the labels are never
+   covered by the menu bar, the dock or a window. */
 .cb {
   position: fixed;
-  z-index: 3;
+  z-index: 9700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
