@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-14T03:06:01.468Z",
+  "measuredAt": "2026-12-14T03:18:56.356Z",
   "base": "http://127.0.0.1:3001",
   "reference": "https://yanxinzhang.com/",
   "viewport": {
@@ -16,7 +16,7 @@
     "hero.h1.lines": 3,
     "statement.fontSize": 36,
     "statement.lineHeight": 54,
-    "accent": "#000000"
+    "accent": "#fe3c01"
   },
   "extra": {
     "pageHeight": 7427,
