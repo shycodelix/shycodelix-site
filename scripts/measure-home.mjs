@@ -191,7 +191,12 @@ try {
     "hero.h1.lines": reader.lines,
     "statement.fontSize": round(reader.statement.fontSize),
     "statement.lineHeight": round(reader.statement.lineHeight),
-    accent: reader.mail.background !== "transparent" ? reader.mail.background : reader.accent,
+    /* The accent is read where it is painted: this reader's mail link carries
+       it as its text colour over a transparent ground, so its background is
+       `#000000` (the computed value of "transparent") and reading that named
+       black as the accent. The token and the link's colour are both printed
+       in `extra`, and the link's colour is the gated one. */
+    accent: reader.mail.color,
   };
 
   measured.values = values;
