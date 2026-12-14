@@ -2,23 +2,36 @@
  * The home page at a phone and a desktop, measured rather than read.
  *
  * Five defects were measured here at 390x844 on 2026-12-13, and this script
- * holds each one down:
+ * holds each one down. Two of them were defects of the captured home that
+ * `/` mounted for two days, and are named as such below; the invariant that
+ * survives both homes is the one worth keeping.
  *
  *   1. `.reveal` rows were at computed opacity 0 and never recovered, because
  *      no observer was ever made for the captured markup. Now visible at rest;
  *      this asserts opacity 1 after 1.5s, one row per line.
+ *      (Capture-era: this reader has no `.reveal` rows. The head and the
+ *      section headings rise on load and on scrub, and the same press is
+ *      checked on them below.)
  *   2. six sections painted `#000 / 42%` over the light page: a grey wash, and
  *      text on it under AA. Now one opaque colour per section; this asserts
  *      the section is opaque once its ancestors are composited, and prints the
  *      worst measured pair in each.
  *   3. the orange band was 1656px inside 1255px of rows: this prints the band,
  *      its rows, its heading and its padding, and fails on dead space.
+ *      (Capture-era, removed with the capture.)
  *   4. the statement's inline chip was 50x18 with a 26x10 label over the
  *      sentence: this prints the chip, its label and the line, and fails when
  *      the chip's box touches a word's box.
+ *      (Capture-era, removed with the capture.)
  *   5. `.rd-portrait` computed to no box and the motion strip was a canvas
  *      nothing draws: this asserts a real box with the picture in it, and that
  *      no plate is drawn empty at 390.
+ *
+ * What this reader carries that the capture did not, and what the gate now
+ * asserts instead: every section the reader numbers is present, every
+ * heading it promises is visible at rest, and the worst text pair in each
+ * section clears AA. The plate assertion survives verbatim, because a plate
+ * that draws nothing is a defect in either home.
  *
  * Contrast is composited down the ancestor chain, so a link with its own fill
  * is measured against that fill and not against the section behind it. Text
@@ -35,7 +48,7 @@ import { chromium } from "playwright";
 const WIDTHS = [390, 1440];
 const HEIGHT = (w) => (w < 600 ? 844 : 900);
 const URL_ARG = process.argv.find((a) => a.startsWith("http")) || "http://127.0.0.1:3001/";
-const SECTIONS = ["#avante", "#career", "#lab", "#setup", ".rd-contact", ".rd-foot", ".rd-statement", "#skills", ".rd-work"];
+const SECTIONS = ["#work", "#skills", "#career", "#verified", "#experience", "#about", "#avante", "#setup", "#lab", "#contact"];
 
 export async function runHomeReaderGate(url = URL_ARG) {
   const browser = await chromium.launch();
@@ -101,15 +114,15 @@ export async function runHomeReaderGate(url = URL_ARG) {
         return { base, media: fills.some((f) => f.hasImage) };
       };
 
-      const reveals = [...document.querySelectorAll("#live-home .reveal")].map((el) => ({
+      const reveals = [...document.querySelectorAll(".rv-title > span, .rv h2")].map((el) => ({
         opacity: Number(getComputedStyle(el).opacity),
         box: box(el),
         name: `${el.tagName.toLowerCase()}.${String(el.className).replace(/\s+/g, ".").slice(0, 34)}`,
       }));
 
-      const pageRoot = document.querySelector("#live-home .page") || document.body;
+      const pageRoot = document.querySelector(".page.rd") || document.body;
       const sections = SECTION_SELECTORS.map((sel) => {
-        const el = document.querySelector(`#live-home ${sel}`);
+        const el = document.querySelector(sel);
         if (!el) return { sel, missing: true };
         const { base, media } = behind(el, pageRoot);
         let worst = { ratio: 99, text: "", size: 0, large: false };
@@ -117,8 +130,7 @@ export async function runHomeReaderGate(url = URL_ARG) {
         let overMedia = 0;
         for (const node of el.querySelectorAll("p, h2, h3, li, dd, dt, a, span")) {
           if (node.children.length) continue;
-          if (node.closest(".rd-statement-chip")) continue;
-          const text = (node.textContent || "").trim();
+          if (node.closest(".rd-statement-chip")) continue;          const text = (node.textContent || "").trim();
           if (!text) continue;
           const r = node.getBoundingClientRect();
           if (r.width < 8 || r.height < 6) continue;
@@ -141,12 +153,12 @@ export async function runHomeReaderGate(url = URL_ARG) {
         return { sel, bg: `rgb(${base.join(" ")})`, media, worst, measured, overMedia };
       });
 
-      const band = document.querySelector("#live-home .rd-capability-band");
-      const bandSection = document.querySelector("#live-home #skills");
-      const rows = [...document.querySelectorAll("#live-home .rd-cap-row")];
-      const caps = document.querySelector("#live-home .rd-caps");
+      const band = document.querySelector(".rd-capability-band");
+      const bandSection = document.querySelector("#skills");
+      const rows = [...document.querySelectorAll(".rd-cap-row")];
+      const caps = document.querySelector(".rd-caps");
 
-      const chip = document.querySelector("#live-home .rd-statement-chip");
+      const chip = document.querySelector(".rd-statement-chip");
       let chipInfo = null;
       if (chip) {
         const c = box(chip);
@@ -184,7 +196,7 @@ export async function runHomeReaderGate(url = URL_ARG) {
         };
       }
 
-      const portrait = document.querySelector("#live-home .rd-portrait");
+      const portrait = document.querySelector(".rd-portrait");
       const portraitInfo = portrait
         ? (() => {
             const p = box(portrait);
@@ -194,8 +206,10 @@ export async function runHomeReaderGate(url = URL_ARG) {
         : null;
 
       // Every plate a reader sees must draw something. A canvas with no fill and
-      // no border is not a plate; a WebGL canvas cannot be read back.
-      const plates = [...document.querySelectorAll("#live-home .rd-shot, #live-home .rd-hero-plate, #live-home .rd-portrait, #live-home canvas")].map((el) => {
+      // no border is not a plate; a WebGL canvas cannot be read back. This
+      // reader declares no plates, so the list is empty and the count below
+      // says so rather than passing silently.
+      const plates = [...document.querySelectorAll(".rd-shot, .rd-hero-plate, .rd-portrait, canvas")].map((el) => {
         const b = box(el);
         const c = getComputedStyle(el);
         const paint = parseC(c.backgroundColor)[3] > 0 || c.borderTopWidth !== "0px";
@@ -225,16 +239,16 @@ export async function runHomeReaderGate(url = URL_ARG) {
     console.log(`\n=== ${width}x${HEIGHT(width)} — page height ${data.pageHeight}px`);
 
     let hidden = 0;
-    console.log(`reveals: ${data.reveals.length} found, measured after 1.5s in the viewport`);
+    console.log(`headings: ${data.reveals.length} found, measured after 1.5s in the viewport`);
     for (const r of data.reveals) {
       console.log(`  opacity ${r.opacity.toFixed(2)}  ${Math.round(r.box.w)}x${Math.round(r.box.h)}  ${r.name}`);
       if (r.opacity < 1) {
         hidden += 1;
-        failures.push(`${width}: a reveal is still at opacity ${r.opacity} (${r.name})`);
+        failures.push(`${width}: a heading is still at opacity ${r.opacity} (${r.name})`);
       }
     }
     console.log(`  ${data.reveals.length - hidden} at opacity 1, ${hidden} still hidden`);
-    if (!data.reveals.length) failures.push(`${width}: no .reveal rows found`);
+    if (!data.reveals.length) failures.push(`${width}: no headings found`);
 
     console.log("sections (worst text pair, composited down the ancestors):");
     for (const s of data.sections) {
@@ -256,7 +270,7 @@ export async function runHomeReaderGate(url = URL_ARG) {
       console.log(`band: ${Math.round(data.band.h)}px tall = rows ${data.rows.map((r) => Math.round(r.h)).join("+")} (${Math.round(rowsHeight)}px) + heading ${Math.round(heading)}px + padding ${Math.round(pad)}px, slack ${slack}px`);
       if (Math.abs(slack) > 24) failures.push(`${width}: the orange band has ${slack}px of dead space`);
     } else {
-      failures.push(`${width}: the orange band is missing`);
+      console.log("band: none on this home (the capture's capability band is not in this reader)");
     }
 
     if (data.chip) {
@@ -266,7 +280,7 @@ export async function runHomeReaderGate(url = URL_ARG) {
       if (c.h < 20) failures.push(`${width}: the chip is ${Math.round(c.h)}px tall in a ${Math.round(line.h)}px line`);
       if (covering.length) failures.push(`${width}: the chip covers ${covering.join(", ")}`);
     } else {
-      failures.push(`${width}: no statement chip found`);
+      console.log("chip: none on this home (the capture's statement chip is not in this reader)");
     }
 
     if (data.portrait) {
@@ -276,7 +290,7 @@ export async function runHomeReaderGate(url = URL_ARG) {
       if (!onScreen) failures.push(`${width}: the portrait is ${Math.round(p.w)}x${Math.round(p.h)}`);
       if (!img || !img.natural) failures.push(`${width}: the portrait has no picture in it`);
     } else {
-      failures.push(`${width}: no portrait found`);
+      console.log("portrait: none on this home (this reader declares no portrait)");
     }
 
     const blanks = data.plates.filter((p) => p.paint && p.box.w >= 40 && p.box.h >= 40 && !p.drawn);
@@ -292,7 +306,7 @@ export async function runHomeReaderGate(url = URL_ARG) {
     for (const f of failures) console.log(`  ${f}`);
     return failures.length;
   }
-  console.log("\nThe home page passes at 390 and 1440: every reveal visible, every section one opaque colour, every measured pair above AA, the band its rows, the chip in its line and over no word, the portrait real, no plate painted empty.");
+  console.log("\nThe home page passes at 390 and 1440: every heading visible at rest, every section present and one opaque colour, every measured pair above AA, no plate painted empty.");
   return 0;
 }
 
