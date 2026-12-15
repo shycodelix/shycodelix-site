@@ -235,7 +235,14 @@ export default function HomeView() {
             {HOME_WORKS.map((work, i) => (
               <Link className="ho-work" href={`/work/${work.slug}`} key={work.slug}>
                 <span className="ho-work-media">
-                  <img src={work.media} alt={`${work.name} — ${work.client}`} loading={i < 2 ? "eager" : "lazy"} />
+                  <img
+                    src={work.media}
+                    srcSet={work.mediaSrcSet}
+                    sizes={work.mediaSrcSet ? "(max-width: 720px) 92vw, 420px" : undefined}
+                    alt={`${work.name} — ${work.client}`}
+                    loading={i < 2 ? "eager" : "lazy"}
+                    decoding="async"
+                  />
                   <span className="ho-work-tag">{work.pill}</span>
                 </span>
                 <span className="ho-work-copy">

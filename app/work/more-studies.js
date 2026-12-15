@@ -9,6 +9,17 @@
    number arrives. A study with no photograph has no `lead` — the page draws a
    typographic plate instead of borrowing another org's frame.
    --------------------------------------------------------------------------- */
+import { photoByName } from "../photo-set.js";
+
+const leadFor = (name) => {
+  const p = photoByName[name];
+  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, width: p.width, height: p.height };
+};
+
+const frame = (name, caption) => {
+  const p = photoByName[name];
+  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, width: p.width, height: p.height, caption };
+};
 
 export const moreStudies = {
   acadarena: {
@@ -59,13 +70,7 @@ export const moreStudies = {
       ["Role", "Operations Director & Head of Socials"],
       ["Check", "(fill: numbers) — follower growth and campaign reach"],
     ],
-    lead: {
-      src: "/photos/abaddon-team.jpg",
-      alt: "Abaddon Esports team in purple and white jackets",
-      ar: 1.501,
-      width: 1600,
-      height: 1066,
-    },
+    lead: leadFor("abaddon-4t1a0717.jpg"),
     sections: [
       {
         n: "01",
@@ -83,6 +88,12 @@ export const moreStudies = {
         ],
       },
     ],
+    gallery: [
+      frame("abaddon-4t1a0719.jpg", "Abaddon Esports roster and staff, green screen shoot · 2022"),
+      frame("abaddon-4t1a0720.jpg", "Abaddon Esports group portrait, green screen shoot · 2022"),
+      frame("abaddon-4t1a0687.jpg", "shycodelix on the Abaddon Esports green screen shoot · 2022"),
+      frame("abaddon-4t1a0700.jpg", "Abaddon Esports jacket back on the green screen shoot · 2022"),
+    ],
   },
 
   lionne: {
@@ -99,13 +110,7 @@ export const moreStudies = {
       ["Role", "COO & Team Manager"],
       ["Check", "(fill: numbers) — roster size and events entered"],
     ],
-    lead: {
-      src: "/photos/lionne.jpg",
-      alt: "shycodelix in a black and white Lionne Esports jersey, arms crossed",
-      ar: 0.667,
-      width: 1000,
-      height: 1500,
-    },
+    lead: leadFor("lionne-73_03856.jpg"),
     sections: [
       {
         n: "01",
@@ -122,6 +127,12 @@ export const moreStudies = {
           "(fill: numbers) — roster size and events entered belong here when the record is counted.",
         ],
       },
+    ],
+    gallery: [
+      frame("lionne-wacky-poster.jpg", "Lionne Esports WACKY poster · 2022"),
+      frame("lionne-73_02560.jpg", "Lionne Esports ID portrait · 2022"),
+      frame("lionne-73_03032.jpg", "Lionne Esports dark jersey portrait · 2022"),
+      frame("lionne-img_4795.jpg", "Lionne Esports close-up portrait · 2022"),
     ],
   },
 
