@@ -12,6 +12,10 @@ name: Apply a published patch set
 #
 # A set may not touch `.github/workflows/`: GITHUB_TOKEN cannot push a workflow
 # file, and the run would fail at the push anyway. Workflow files land by hand.
+#
+# A set is one or more `.patch` files, applied in name order. A set whose single
+# patch is over 100 MB ships it as `.patch.part-00`, `-01`, ...; the parts are
+# joined back into one patch before anything is applied or checked.
 
 on:
   workflow_dispatch:
@@ -54,14 +58,20 @@ jobs:
           set -eu
           mkdir -p /tmp/set
           curl -fsSL "https://api.github.com/repos/shycodelix/avante/contents/patches/${SET}?ref=master" \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);for(const f of j){if(f.name.endsWith(".patch"))console.log(f.download_url)}})' \
-            > /tmp/set/urls.txt
-          test -s /tmp/set/urls.txt
-          n=0
-          while read -r url; do
-            n=$((n+1))
-            curl -fsSL "$url" -o "/tmp/set/$(printf '%03d' "$n").patch"
-          done < /tmp/set/urls.txt
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);for(const f of j){if(/\.patch$/.test(f.name)||/\.patch\.part-[0-9]+$/.test(f.name))console.log(f.name+"\t"+f.download_url)}})' \
+            > /tmp/set/list.tsv
+          test -s /tmp/set/list.tsv
+          while IFS="$(printf '\t')" read -r name url; do
+            curl -fsSL "$url" -o "/tmp/set/$name"
+          done < /tmp/set/list.tsv
+          # A patch too big for one file (GitHub refuses any file over 100 MB) is
+          # published as `X.patch.part-00`, `-01`, ...: byte-identical slices of
+          # one patch. Join them in order, delete the slices, and the apply step
+          # only ever sees whole `.patch` files.
+          for base in $(ls /tmp/set/*.patch.part-* 2>/dev/null | sed -E 's/\.part-[0-9]+$//' | sort -u || true); do
+            cat "$base".part-* > "$base"
+            rm "$base".part-*
+          done
           ls -l /tmp/set
 
       - name: Apply, verify, land
