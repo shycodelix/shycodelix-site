@@ -53,8 +53,8 @@ test("the lab grid opens from the desktop, the play* corner label and the file b
   // Play corner label
   const play = CORNERS.find((corner) => corner.id === "play");
   assert.ok(play, "the play corner exists");
-  assert.match(play.href, /^\/os\/desktop\/?\?app=lab/, "play opens the desk with the lab folder");
-  assert.match(read("app/lab/page.js"), /redirect\("\/os\/desktop\/\?app=lab"\)/, "the old /lab URL lands on the lab grid");
+  assert.match(play.href, /^\/play\?app=lab/, "play opens the desk with the lab folder");
+  assert.match(read("app/lab/page.js"), /redirect\("\/play\?app=lab"\)/, "the old /lab URL lands on the lab grid");
   // File browser
   assert.match(read("components/desktop/Apps.js"), /at === "lab" \?[\s\S]*?<Lab ctx=\{ctx\} embedded/, "Finder's lab folder renders the same grid");
   assert.match(read("components/desktop/Apps.js"), /\["lab", "lab"\]/, "Finder lists lab in its sidebar");

@@ -1,148 +1,262 @@
 #!/usr/bin/env node
 /**
- * measure-home-sections — read the editorial home's boxes back out of a render.
+ * measure-home-sections — read the editorial home back out of a real render and
+ * prove the reveal contract at 1440×900 and 390×844.
  *
- * The home at `/` follows refs/yxz-measured-1440.json: hero 45/810, intro
- * 900/717, play 1617/771.8, featured 2388.8/2724.4, what-i-do heading y 5233.1,
- * clients heading y 6566.7, page height 10434. It also reads the four display
- * headings (166 / 166 / −6.64 / 600) and the 36/54 statement, and writes the
- * two DPR-2 screenshots `qa/home-1440.png` and `qa/home-390.png`.
+ * Targets (2026-12-15, 1440×900): page 7592; featured work white y1819 h2072;
+ * what i do orange rgb(255,98,0) y3891 h1217; clients black y5108 h1491;
+ * section headings 129px Outfit; at least 34 images and 6 videos; and every
+ * `.reveal` section at opacity 1 on load, after jumping to each section, after
+ * a real wheel scroll, after reload at a scroll position and after back
+ * navigation. No stylesheet is injected to force opacity — the final value is
+ * the page's own.
  *
  *   npm run build:export && node scripts/serve-static.mjs out &
- *   node scripts/measure-home-sections.mjs        # BASE=http://127.0.0.1:3001
+ *   node scripts/measure-home-sections.mjs          # BASE=http://127.0.0.1:3001
  */
 import { chromium } from "playwright";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const BASE = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
-const REF = JSON.parse(readFileSync(resolve(ROOT, "refs/yxz-measured-1440.json"), "utf8")).values;
 const TOL = 1;
 const round = (v) => Math.round(v * 100) / 100;
+const REVEAL = ["ho-intro", "ho-play-sec", "ho-featured", "ho-what", "ho-clients", "ho-close", "ho-foot"];
 
 const TARGETS = {
-  "ho-hero": { y: 45, h: 810 },
-  "ho-intro": { y: 900, h: 717 },
-  "ho-play-sec": { y: 1617, h: 771.8 },
-  "ho-featured": { y: 2388.8, h: 2724.4 },
-  "ho-what": { y: 5113.2, h: 1453.5 },
-  "ho-clients": { y: 6566.7, h: 1260 },
-  "ho-close": { y: 7826.7, h: 1340 },
-  "ho-foot": { y: 9166.7, h: 1203.3 },
+  "ho-hero": { y: 0, h: 900 },
+  "ho-intro": { y: 900, h: 620 },
+  "ho-play-sec": { y: 1520, h: 299 },
+  "ho-featured": { y: 1819, h: 2072, bg: "rgb(255, 255, 255)" },
+  "ho-what": { y: 3891, h: 1217, bg: "rgb(255, 98, 0)" },
+  "ho-clients": { y: 5108, h: 1491, bg: "rgb(0, 0, 0)" },
+  "ho-close": { y: 6599, h: 420 },
+  "ho-foot": { y: 7019, h: 573, bg: "rgb(0, 0, 0)" },
 };
 
 const browser = await chromium.launch();
 const measured = { measuredAt: new Date().toISOString(), base: BASE, views: {} };
-let bad = 0;
+const failures = [];
+const fail = (msg) => { failures.push(msg); console.log(`  ✗ ${msg}`); };
+const check = (cond, msg) => { if (!cond) fail(msg); return cond; };
+
+async function revealState(page) {
+  return page.evaluate((names) => names.map((name) => {
+    const el = document.querySelector(`.${name}`);
+    if (!el) return { name, missing: true };
+    return {
+      name,
+      opacity: Number(getComputedStyle(el).opacity),
+      inClass: el.classList.contains("in"),
+      y: Math.round(el.getBoundingClientRect().top + scrollY),
+      h: Math.round(el.getBoundingClientRect().height),
+    };
+  }), REVEAL);
+}
+
+function assertAllOne(state, label) {
+  const bad = state.filter((s) => s.missing || Math.abs(s.opacity - 1) > 0.001 || !s.inClass);
+  check(bad.length === 0, `${label}: reveal sections not at opacity 1: ${bad.map((s) => `${s.name}=${s.missing ? "missing" : s.opacity}${s.inClass ? "" : " (no .in)"}`).join(", ")}`);
+  return Object.fromEntries(state.map((s) => [s.name, s.opacity]));
+}
+
+async function settle(page) {
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.evaluate(() => document.fonts.ready).catch(() => {});
+  await page.waitForTimeout(1100);
+}
 
 async function readView(width, height, mobile, shots) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: mobile });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: mobile });
   const page = await ctx.newPage();
-  await page.goto(`${BASE}/`, { waitUntil: "networkidle", timeout: 60000 });
-  await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() => {
-    const style = document.createElement("style");
-    style.textContent = ".reveal{opacity:1!important;transform:none!important}";
-    document.head.appendChild(style);
+  await page.addInitScript(() => {
+    window.__longTasks = [];
+    try { new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__longTasks.push(Math.round(e.duration)); }).observe({ entryTypes: ["longtask"] }); } catch {}
   });
-  const full = await page.evaluate(() => document.documentElement.scrollHeight);
-  for (let y = 0; y < full; y += 600) {
-    await page.evaluate((to) => window.scrollTo(0, to), y);
-    await page.waitForTimeout(35);
-  }
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(350);
-  const data = await page.evaluate(() => {
-    const r = (n) => Math.round(n * 100) / 100;
-    const box = (el) => {
-      const b = el.getBoundingClientRect();
-      return { y: r(b.top + scrollY), h: r(b.height), x: r(b.left), w: r(b.width) };
-    };
-    const read = (el) => {
-      const c = getComputedStyle(el);
+  const started = Date.now();
+  await page.goto(`${BASE}/`, { waitUntil: "networkidle", timeout: 60000 });
+  await settle(page);
+  const loadMs = Date.now() - started;
+
+  const view = {
+    width, height,
+    loadMs,
+    layout: await page.evaluate((width) => {
+      const stmt = document.querySelector(".ho-stmt");
+      const rect = stmt.getBoundingClientRect();
       return {
-        fontSize: r(parseFloat(c.fontSize)),
-        lineHeight: r(parseFloat(c.lineHeight)),
-        letterSpacing: r(parseFloat(c.letterSpacing)),
-        fontWeight: Number(c.fontWeight),
-        fontFamily: c.fontFamily.split(",")[0].replace(/["']/g, "").trim(),
+        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        statementOverflow: stmt.scrollWidth - stmt.clientWidth,
+        statementRight: Math.round(rect.right),
+        statementHeight: Math.round(rect.height),
+        fits: rect.right <= width + 0.5 && stmt.scrollWidth <= stmt.clientWidth + 1,
       };
-    };
-    return {
-      pageHeight: document.documentElement.scrollHeight,
-      dpr: devicePixelRatio,
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      sections: [...document.querySelectorAll(".ho-hero,.ho-intro,.ho-play-sec,.ho-featured,.ho-what,.ho-clients,.ho-close,.ho-foot")].map((el) => ({
+    }, width),
+    opacities: { afterLoad: assertAllOne(await revealState(page), `${width} after load`) },
+    jumps: {},
+    wheel: {},
+    reload: {},
+    back: {},
+  };
+
+  console.log(`  layout ${width}: docOverflow ${view.layout.docOverflow}px, statement ${view.layout.statementRight <= width ? "fits" : `overflows right=${view.layout.statementRight}`} (h ${view.layout.statementHeight})`);
+  check(view.layout.docOverflow <= 0, `${width}: document horizontal overflow ${view.layout.docOverflow}px`);
+  check(view.layout.fits, `${width}: statement overflows its viewport (${view.layout.statementOverflow}px scroll, right ${view.layout.statementRight})`);
+
+  if (width === 1440) {
+    const geom = await page.evaluate(() => {
+      const r = (n) => Math.round(n * 100) / 100;
+      const box = (el) => { const b = el.getBoundingClientRect(); return { y: r(b.top + scrollY), h: r(b.height), x: r(b.left), w: r(b.width) }; };
+      const read = (el) => {
+        const c = getComputedStyle(el);
+        return { fontSize: r(parseFloat(c.fontSize)), lineHeight: r(parseFloat(c.lineHeight)), letterSpacing: r(parseFloat(c.letterSpacing)), fontWeight: Number(c.fontWeight), fontFamily: c.fontFamily.split(",")[0].replace(/["']/g, "").trim() };
+      };
+      const sections = [...document.querySelectorAll(".ho-hero,.ho-intro,.ho-play-sec,.ho-featured,.ho-what,.ho-clients,.ho-close,.ho-foot")].map((el) => ({
         name: el.className.split(" ").find((c) => c.startsWith("ho-")),
         ...box(el),
-      })),
-      heads: [...document.querySelectorAll(".ho-hero-title,.ho-head")].map((el) => ({
-        text: el.textContent.trim(),
-        ...read(el),
-        ...box(el),
-      })),
-      statement: { ...read(document.querySelector(".ho-stmt")), ...box(document.querySelector(".ho-stmt")) },
-      pill: { ...box(document.querySelector(".ho-pill")), radius: parseFloat(getComputedStyle(document.querySelector(".ho-pill")).borderTopLeftRadius) },
-      play: { ...box(document.querySelector(".ho-play")), radius: parseFloat(getComputedStyle(document.querySelector(".ho-play")).borderTopLeftRadius) },
-      card: { ...box(document.querySelector(".ho-card")), gap: getComputedStyle(document.querySelector(".ho-cards")).gap },
-      h1Count: document.querySelectorAll("h1").length,
-    };
+        bg: getComputedStyle(el).backgroundColor,
+      }));
+      const heads = [...document.querySelectorAll(".ho-head")].map((el) => ({ text: el.textContent.trim(), ...read(el), ...box(el) }));
+      return {
+        pageHeight: document.documentElement.scrollHeight,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        dpr: devicePixelRatio,
+        sections,
+        heads,
+        h1Count: document.querySelectorAll("h1").length,
+        images: document.images.length,
+        videos: document.querySelectorAll("video").length,
+        videoSources: [...document.querySelectorAll("video")].map((v) => v.currentSrc || v.querySelector("source")?.src || ""),
+        corners: ["tl", "tr", "bl", "br"].map((corner) => {
+          const el = document.querySelector(`.cb-${corner}`);
+          const href = (el?.getAttribute("href") || "").replace(/\/$/, "") || "/";
+          return { corner, word: el?.textContent.trim(), href };
+        }),
+        statement: { ...read(document.querySelector(".ho-stmt")), ...box(document.querySelector(".ho-stmt")) },
+        workRows: document.querySelectorAll(".ho-work").length,
+        workSkilLines: [...document.querySelectorAll(".ho-work")].every((row) => row.querySelectorAll(".ho-work-skills > span").length === 3),
+        workTitleLines: [...document.querySelectorAll(".ho-work")].every((row) => row.querySelectorAll(".ho-work-title > span").length === 2),
+      };
+    });
+    view.geometry = geom;
+
+    console.log("\n== geometry at 1440×900 ==");
+    console.log("section        y        target   delta   h        target   delta   bg");
+    for (const s of geom.sections) {
+      const t = TARGETS[s.name];
+      const dy = round(s.y - t.y), dh = round(s.h - t.h);
+      check(Math.abs(dy) <= TOL && Math.abs(dh) <= TOL, `${s.name} box y=${s.y} h=${s.h}, target y=${t.y} h=${t.h}`);
+      if (t.bg) check(s.bg === t.bg, `${s.name} background ${s.bg}, target ${t.bg}`);
+      console.log(`${s.name.padEnd(13)}${String(s.y).padStart(8)}${String(t.y).padStart(9)}${String(dy).padStart(8)}${String(s.h).padStart(9)}${String(t.h).padStart(9)}${String(dh).padStart(8)}   ${s.bg}`);
+    }
+    check(geom.pageHeight === 7592, `page height ${geom.pageHeight}, target 7592`);
+    check(geom.overflow <= 0, `horizontal overflow at 1440 is ${geom.overflow}px`);
+    check(geom.h1Count === 1, `h1 count ${geom.h1Count}`);
+    check(geom.images >= 34, `images ${geom.images}, target at least 34`);
+    check(geom.videos >= 6, `videos ${geom.videos}, target at least 6`);
+    check(geom.workRows === 13, `work rows ${geom.workRows}, target 13`);
+    check(geom.workSkilLines, "every work row has three skill lines");
+    check(geom.workTitleLines, "every work row has a two-line title");
+    for (const h of geom.heads) {
+      check(h.fontSize === 129, `heading "${h.text}" font-size ${h.fontSize}, target 129`);
+      check(h.fontFamily === "Outfit", `heading "${h.text}" font-family ${h.fontFamily}, target Outfit`);
+      check(h.fontWeight === 600, `heading "${h.text}" font-weight ${h.fontWeight}, target 600`);
+      console.log(`  heading "${h.text}" ${h.fontSize}px ${h.fontFamily} ${h.fontWeight} at y ${h.y}`);
+    }
+    const cornerMap = geom.corners.map((c) => `${c.corner}:${c.word}->${c.href}`).join(" ");
+    check(geom.corners[0].word === "shy*" && geom.corners[0].href === "/", "top-left is shy* -> /");
+    check(geom.corners[1].word === "work" && geom.corners[1].href === "/work", "top-right is work -> /work");
+    check(geom.corners[2].word === "about" && geom.corners[2].href === "/about", "bottom-left is about -> /about");
+    check(geom.corners[3].word === "play" && geom.corners[3].href === "/os/desktop", "bottom-right is play -> /os/desktop");
+    console.log(`  page height ${geom.pageHeight}; images ${geom.images}; videos ${geom.videos}; corners ${cornerMap}`);
+  }
+
+  if (shots) {
+    mkdirSync(resolve(ROOT, "qa"), { recursive: true });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: resolve(ROOT, `qa/home-${width}.png`), fullPage: true });
+  }
+
+  // Jump to each reveal section, wait, print final opacity and keep a shot.
+  for (const name of REVEAL) {
+    await page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 24);
+    }, `.${name}`);
+    await page.waitForTimeout(800);
+    const state = await revealState(page);
+    view.jumps[name] = assertAllOne(state, `${width} jump ${name}`);
+    if (shots) await page.screenshot({ path: resolve(ROOT, `qa/reveal-${width}-${name}.png`) });
+  }
+  if (shots) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: resolve(ROOT, `qa/home-${width}-fold.png`) });
+  }
+
+  // Real wheel scroll.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(500);
+  const wheelStart = Date.now();
+  await page.mouse.wheel(0, 6200);
+  const wheelMs = Date.now() - wheelStart;
+  await page.waitForTimeout(900);
+  view.wheel = {
+    ms: wheelMs,
+    scrollY: await page.evaluate(() => Math.round(scrollY)),
+    opacities: assertAllOne(await revealState(page), `${width} wheel to 6200`),
+  };
+  console.log(`\n== reveal at ${width}×${height} ==`);
+  console.log(`  after load:   ${JSON.stringify(view.opacities.afterLoad)}`);
+  console.log(`  after wheel:  ${JSON.stringify(view.wheel.opacities)} (scrollY ${view.wheel.scrollY}, wheel ${wheelMs}ms)`);
+
+  // Reload at a scroll position.
+  await page.evaluate(() => window.scrollTo(0, 6200));
+  await page.waitForTimeout(200);
+  await page.reload({ waitUntil: "networkidle", timeout: 60000 });
+  await settle(page);
+  view.reload = {
+    scrollY: await page.evaluate(() => Math.round(scrollY)),
+    opacities: assertAllOne(await revealState(page), `${width} reload`),
+  };
+  console.log(`  reload:       ${JSON.stringify(view.reload.opacities)} (scrollY ${view.reload.scrollY})`);
+
+  // Back navigation: leave home via the work link, come back.
+  await page.goto(`${BASE}/work/`, { waitUntil: "networkidle", timeout: 60000 }).catch(async () => {
+    await page.goto(`${BASE}/work`, { waitUntil: "networkidle", timeout: 60000 });
   });
-  if (shots) await page.screenshot({ path: resolve(ROOT, `qa/home-${width}.png`), fullPage: true });
+  await page.goBack({ waitUntil: "networkidle", timeout: 60000 });
+  await settle(page);
+  view.back = {
+    url: page.url(),
+    scrollY: await page.evaluate(() => Math.round(scrollY)),
+    opacities: assertAllOne(await revealState(page), `${width} back navigation`),
+  };
+  console.log(`  back:         ${JSON.stringify(view.back.opacities)} (scrollY ${view.back.scrollY})`);
+
+  view.longTasksMs = await page.evaluate(() => window.__longTasks || []);
+  view.scriptKb = await page.evaluate(() => Math.round(performance.getEntriesByType("resource").filter((r) => r.initiatorType === "script").reduce((sum, r) => sum + r.transferSize, 0) / 1024));
+  console.log(`  scripts ${view.scriptKb} KiB; long tasks ${JSON.stringify(view.longTasksMs)}; load ${loadMs}ms`);
+
   await ctx.close();
-  return data;
+  return view;
 }
 
 try {
-  const desk = await readView(1440, 900, false, true);
-  const phone = await readView(390, 844, true, true);
-  measured.views = { desktop: desk, phone };
-
+  measured.views.desktop = await readView(1440, 900, false, true);
+  measured.views.phone = await readView(390, 844, true, true);
   mkdirSync(resolve(ROOT, "refs"), { recursive: true });
   writeFileSync(resolve(ROOT, "refs/shy-measured.json"), `${JSON.stringify(measured, null, 2)}\n`);
-
-  console.log("section           y       target    delta   h        target    delta");
-  console.log("-".repeat(70));
-  for (const s of desk.sections) {
-    const t = TARGETS[s.name];
-    const dy = round(s.y - t.y);
-    const dh = round(s.h - t.h);
-    const ok = Math.abs(dy) <= TOL && Math.abs(dh) <= TOL;
-    if (!ok) bad += 1;
-    console.log(`${ok ? "  " : "✗ "}${s.name.padEnd(12)}${s.y.toFixed(2).padStart(8)}${t.y.toFixed(2).padStart(9)}${dy.toFixed(2).padStart(8)}${s.h.toFixed(2).padStart(9)}${t.h.toFixed(2).padStart(10)}${dh.toFixed(2).padStart(8)}`);
+  console.log(`\nwrote refs/shy-measured.json, qa/home-1440.png, qa/home-390.png and qa/reveal-{1440,390}-*.png`);
+  if (failures.length) {
+    console.log(`\n${failures.length} failure(s):`);
+    for (const f of failures) console.log(`  - ${f}`);
+    process.exitCode = 1;
+  } else {
+    console.log("\nall boxes, colours, counts, labels and reveal opacities pass.");
   }
-  console.log("-".repeat(70));
-  console.log(`page height 1440: ${desk.pageHeight} (reference ${REF["page.height"]}, gap ${round(desk.pageHeight - REF["page.height"])})`);
-  console.log(`page height 390:  ${phone.pageHeight}`);
-  console.log(`horizontal overflow: 1440 ${desk.overflow}px, 390 ${phone.overflow}px`);
-  console.log(`h1 count: ${desk.h1Count}`);
-  for (const h of desk.heads) {
-    const head = h.text.includes("operations") ? REF["hero.h1"] : null;
-    if (head) {
-      const vals = {
-        "fontSize": [h.fontSize, head.fontSize],
-        "lineHeight": [h.lineHeight, head.lineHeight],
-        "letterSpacing": [h.letterSpacing, head.letterSpacing],
-        "fontWeight": [h.fontWeight, head.fontWeight],
-      };
-      for (const [k, [ours, target]] of Object.entries(vals)) {
-        const delta = round(ours - target);
-        const ok = Math.abs(delta) <= 0.01;
-        if (!ok) bad += 1;
-        console.log(`${ok ? "  " : "✗ "}head ${k.padEnd(14)} ours ${String(ours).padStart(8)} ref ${String(target).padStart(8)} delta ${String(delta).padStart(6)}`);
-      }
-    }
-    const okHead = h.fontSize === 166 && h.lineHeight === 166 && Math.abs(h.letterSpacing + 6.64) <= 0.01 && h.fontWeight === 600;
-    if (!okHead) bad += 1;
-    console.log(`${okHead ? "  " : "✗ "}heading ${h.text.padEnd(28)} ${h.fontSize}/${h.lineHeight}/${h.letterSpacing}/${h.fontWeight} at (${h.x}, ${h.y})`);
-  }
-  console.log(`statement ${desk.statement.fontSize}/${desk.statement.lineHeight} at y ${desk.statement.y}; pill ${desk.pill.w}x${desk.pill.h} r${desk.pill.radius} at y ${desk.pill.y}`);
-  console.log(`play ${desk.play.w}x${desk.play.h} r${desk.play.radius} at (${desk.play.x}, ${desk.play.y})`);
-  console.log(`card ${desk.card.w}x${desk.card.h}, gap ${desk.card.gap}`);
-  console.log(`wrote refs/shy-measured.json, qa/home-1440.png and qa/home-390.png`);
-  console.log(bad ? `\n${bad} value(s) out of tolerance.` : `\nevery measured delta inside ${TOL}px.`);
-  process.exitCode = bad ? 1 : 0;
 } finally {
   await browser.close();
 }

@@ -16,6 +16,7 @@ export default function sitemap() {
     { path: "/", changeFrequency: "monthly", priority: 1 },
     { path: "/work", changeFrequency: "monthly", priority: 0.8 },
     { path: "/about", changeFrequency: "monthly", priority: 0.8 },
+    { path: "/play", changeFrequency: "yearly", priority: 0.7 },
     { path: "/os/desktop", changeFrequency: "yearly", priority: 0.6 },
     { path: "/room", changeFrequency: "yearly", priority: 0.6 },
     { path: "/links", changeFrequency: "monthly", priority: 0.7 },

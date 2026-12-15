@@ -95,7 +95,7 @@ export default function CaseStudy({ slug }) {
               alt={cs.lead.alt}
               width={leadWidth}
               height={leadHeight}
-              style={cs.lead.objectPosition ? { objectPosition: cs.lead.objectPosition } : undefined}
+              style={{ objectPosition: cs.lead.objectPosition || cs.lead.focus || "50% 30%" }}
               decoding="async"
             />
           </figure>
@@ -132,7 +132,7 @@ export default function CaseStudy({ slug }) {
                     alt={photo.alt}
                     width={photo.width || 1600}
                     height={photo.height || Math.round((photo.width || 1600) / photo.ar)}
-                    style={{ aspectRatio: photo.ar, objectFit: photo.ar < 1 ? "contain" : "cover" }}
+                    style={{ aspectRatio: photo.ar, objectFit: "cover", objectPosition: photo.focus || "50% 30%" }}
                     loading="lazy"
                     decoding="async"
                   />

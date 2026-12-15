@@ -76,7 +76,7 @@ test("an element centred in the viewport sits at rest", () => {
 // An old /lab bookmark is a door, not a page: it forwards to the desk (aafb556d).
 test("/lab forwards to the desk and is not a page", () => {
   const src = readFileSync(join(root, "app/lab/page.js"), "utf8");
-  assert.match(src, /redirect\("\/os\/desktop\/\?app=lab"\)/);
+  assert.match(src, /redirect\("\/play\?app=lab"\)/);
   assert.doesNotMatch(src, /<main|<section/);
 });
 

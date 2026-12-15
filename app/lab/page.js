@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
    door, not a screen: no landing page, no section, one hop. */
 export const metadata = {
   title: "Lab — shycodelix OS",
-  alternates: { canonical: "/os/desktop" },
+  alternates: { canonical: "/play" },
   robots: { index: false, follow: true },
 };
 
 export default function LabRedirect() {
-  redirect("/os/desktop/?app=lab");
+  redirect("/play?app=lab");
 }

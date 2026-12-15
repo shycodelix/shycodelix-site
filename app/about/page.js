@@ -110,7 +110,16 @@ export default function AboutPage() {
           <div className="ab-shots" data-ambient="18">
             {PORTRAITS.map((photo, index) => (
               <Reveal as="figure" key={photo.src} delay={index * 60} style={{ margin: 0 }}>
-                <img src={photo.src} alt={photo.alt} loading="lazy" />
+                <img
+                  src={photo.src}
+                  srcSet={photo.srcSet}
+                  sizes={photo.srcSet ? "(max-width: 48rem) 100vw, 30vw" : undefined}
+                  alt={photo.alt}
+                  width={photo.width}
+                  height={photo.height}
+                  loading="lazy"
+                  style={{ objectPosition: photo.focus || "50% 25%" }}
+                />
                 <figcaption className="ab-when">{photo.label} · {photo.note}</figcaption>
               </Reveal>
             ))}

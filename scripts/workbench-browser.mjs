@@ -215,9 +215,9 @@ try {
     const labPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     try {
       await labPage.goto(`${base}/`, { waitUntil: "domcontentloaded" });
-      const playHref = await labPage.locator(".cb-bl").getAttribute("href");
-      assert.match(playHref || "", /\/os\/desktop\/?\?app=lab/, "the play corner label opens the lab grid");
-      await labPage.locator(".cb-bl").click();
+      const playHref = await labPage.locator(".cb-br").getAttribute("href");
+      assert.match(playHref || "", /\/play\?app=lab/, "the play corner label opens the lab grid");
+      await labPage.locator(".cb-br").click();
       await labPage.locator('.desk-win[data-window="lab"]').waitFor({ timeout: 20000 });
       await labPage.locator('.desk-win[data-window="lab"] .lab-file').first().waitFor({ timeout: 20000 });
       const labTiles = await labPage.locator('.desk-win[data-window="lab"] .lab-file').count();

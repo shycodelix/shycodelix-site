@@ -239,6 +239,8 @@ export default function Room07() {
     const camera = new THREE.PerspectiveCamera(56, 1, 0.05, 24);
     const base = new THREE.Vector3(0.1, 1.62, 1.55);
     const look = new THREE.Vector3(0.15, 1.32, -1.8);
+    const eye = { x: base.x, y: base.y, z: base.z };
+    const walk = walkRef.current;
     camera.position.copy(base);
     camera.lookAt(look);
 
@@ -313,8 +315,6 @@ export default function Room07() {
     // One Euler for the whole life of the scene: the old settle path built a
     // new one per cartridge per frame, which is garbage in the frame loop.
     const euler = new THREE.Euler();
-    const eye = { x: 0, y: 0, z: 0 };
-    const walk = walkRef.current;
     let pixelRatio = 1;
     let wantRatio = 1;
     let roomTarget = 60;
