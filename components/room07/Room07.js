@@ -19,7 +19,7 @@ import * as THREE from "three";
 import styles from "./Room07.module.css";
 import {
   ACCENT, CARTRIDGES, SLOTS, CONSOLES, CABLES, CONTROLS, TARGET_PX,
-  pick, leafAt, lifted, turned, signAt, bakeLight, LAMPS,
+  pick, leafAt, lifted, turned, signAt, bakeLight, LAMPS, ROUTE, routeAt,
 } from "../../lib/room07/skills.js";
 import { enterFullscreen, exitFullscreen, isFullscreen, loadDisplay, nextDisplay, saveDisplay, shownDisplay } from "../../lib/desktop/display.js";
 import Arcade from "./Arcade";
@@ -188,6 +188,8 @@ export default function Room07() {
     fps: 0, calls: 0, tris: 0,
   });
   const uiRef = useRef(ui);
+  /* The camera walks from the doorway (p 0) to the desk end (p 1). */
+  const walkRef = useRef({ p: 0, target: 0 });
 
   /* Display mode. `display` is what was asked for; `fullscreen` is what the
      browser actually granted, and the two settle through shownDisplay(). */
@@ -221,6 +223,8 @@ export default function Room07() {
     const camera = new THREE.PerspectiveCamera(56, 1, 0.05, 24);
     const base = new THREE.Vector3(0.1, 1.62, 1.55);
     const look = new THREE.Vector3(0.15, 1.32, -1.8);
+    const eye = { x: base.x, y: base.y, z: base.z };
+    const walk = walkRef.current;
     camera.position.copy(base);
     camera.lookAt(look);
 
@@ -311,6 +315,7 @@ export default function Room07() {
     const label = (a) => (a ? (a.kind === "book" ? BOOKS[a.id].title : a.kind === "cart" ? CARTRIDGES[a.id].title : a.kind === "sign" ? "station sign" : a.kind === "console" ? "console screen" : "") : "");
 
     const open = (action, id) => {
+      walkRef.current.target = 1;
       if (action === "open-book") setUi((s) => ({ ...s, mode: "book", book: BOOKS[id], spread: 0, cart: null, cartId: null, hover: BOOKS[id].title }));
       else if (action === "inspect-cart") setUi((s) => ({ ...s, mode: "cart", cart: CARTRIDGES[id], cartId: id, angle: 0, book: null, hover: CARTRIDGES[id].title }));
       else if (action === "read-sign") setUi((s) => ({ ...s, mode: "sign", hover: "station sign" }));
@@ -401,10 +406,12 @@ export default function Room07() {
 
       drift.sx += (drift.x * 0.14 - drift.sx) * Math.min(1, dt * 3.2);
       drift.sy += (drift.y * 0.06 - drift.sy) * Math.min(1, dt * 3.2);
+      walk.p += (walk.target - walk.p) * Math.min(1, dt * 2.2);
+      routeAt(ROUTE, walk.p, eye);
       camera.position.set(
-        base.x + drift.sx + Math.sin(t * 0.35) * 0.03,
-        base.y + drift.sy + Math.sin(t * 0.5) * 0.012,
-        base.z - Math.abs(drift.sx) * 0.05,
+        eye.x + drift.sx + Math.sin(t * 0.35) * 0.03,
+        eye.y + drift.sy + Math.sin(t * 0.5) * 0.012,
+        eye.z - Math.abs(drift.sx) * 0.05,
       );
       camera.lookAt(look);
 
@@ -504,6 +511,8 @@ export default function Room07() {
 
   /* The same five actions the pointer reaches, for a keyboard and a thumb. */
   const run = (id) => {
+    // The desk is reached by walking the route; the doorway button walks back.
+    walkRef.current.target = id === "doorway" ? 0 : 1;
     setUi((s) => {
       if (id === "books") return { ...s, mode: "book", book: BOOKS[0], spread: 0, cart: null, cartId: null, hover: BOOKS[0].title };
       if (id === "cartridges") return { ...s, mode: "cart", cart: CARTRIDGES[0], cartId: 0, angle: 0, book: null, hover: CARTRIDGES[0].title };

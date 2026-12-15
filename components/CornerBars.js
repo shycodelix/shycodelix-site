@@ -2,15 +2,15 @@
 /* ---------------------------------------------------------------------------
    CornerBars — four bare corner labels, one per corner, no bar, no background.
    Top left `shy*` goes home; top right `work` is the work index; bottom left
-   `play` opens the Desktop OS at /os/desktop; bottom right `about` is the
-   reference's fourth label (yanxinzhang.com, read 2026-12-14), not a mail
-   shortcut.
+   `about` is the about page; bottom right `play` opens the Desktop OS at
+   /os/desktop. The bottom pair sits the reference's way round (about left,
+   play right) and never says `lab`.
 
-   Every route carries all four. The desk used to hide them because its menu bar
-   and dock covered them; that was the wrong fix. `lib/site/corners.js` holds the
-   four as data, and this component only places them, so a test can prove there
-   are four on every path. On an OS route the wrapper takes `data-os="yes"` and
-   editorial.css steps the labels inside the bar heights the desk publishes.
+   Every route carries all four. `lib/site/corners.js` holds the four as data,
+   and this component only places them, so a test can prove there are four on
+   every path. On an OS route the wrapper takes `data-os="yes"` and editorial.css
+   steps the labels inside the bar heights the desk publishes. On the home,
+   HomeTone adds `data-invert` when a corner is over the orange/black bands.
    --------------------------------------------------------------------------- */
 import { usePathname } from "next/navigation";
 import Link from "next/link";

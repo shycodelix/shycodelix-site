@@ -2,9 +2,11 @@
    Run: node --test scripts/test-home-sections.mjs
 
    Guards the parts a screenshot cannot: thirteen real works in order, every
-   missing metric left as the literal marker rather than invented, the three
-   pillars numbered continuously from (01.01) to (03.06), the section order
-   from hero to footer, one h1, no link to the reference site, and no
+   missing metric left as the literal marker rather than invented, every work
+   row carrying a pill, two title lines, three real skills and existing media,
+   the three pillars numbered continuously from (01.01) to (03.06), the 21
+   client wall names, the seven reveal sections in reading order, one h1, the
+   measured boxes and colours, no link to the reference site, and no
    reduced-motion branch. */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -14,13 +16,17 @@ import {
   HOME_CLIENTS,
   HOME_PILLARS,
   HOME_STATEMENT,
+  HOME_VIDEO,
   HOME_WORKS,
+  MARKS,
+  WORDMARKS,
 } from "../lib/home-data.js";
 
 const root = new URL("../", import.meta.url).pathname;
 const view = readFileSync(root + "components/HomeView.js", "utf8");
 const css = readFileSync(root + "app/home.css", "utf8");
 const data = readFileSync(root + "lib/home-data.js", "utf8");
+const brandWall = readFileSync(root + "app/brandWall.js", "utf8");
 
 const EXPECTED_SLUGS = [
   "pubg-mobile",
@@ -38,19 +44,27 @@ const EXPECTED_SLUGS = [
   "reels-shorts",
 ];
 
-test("thirteen real works, in the map's order, each with an existing card image", () => {
+test("thirteen real works, in the map's order, each with real media and row fields", () => {
   assert.equal(HOME_WORKS.length, 13);
   assert.deepEqual(HOME_WORKS.map((work) => work.slug), EXPECTED_SLUGS);
   assert.equal(new Set(HOME_WORKS.map((work) => work.slug)).size, 13);
   fc.assert(
     fc.property(fc.constantFrom(...HOME_WORKS), (work) => {
       assert.ok(existsSync(root + "public" + work.og), `${work.slug}: ${work.og} missing`);
+      assert.ok(existsSync(root + "public" + work.media), `${work.slug}: ${work.media} missing`);
       assert.ok(work.name && work.client && work.copy, `${work.slug}: incomplete copy`);
+      assert.ok(work.pill, `${work.slug}: pill tag missing`);
+      assert.ok(work.line1 && work.line2, `${work.slug}: two-line title missing`);
+      assert.notEqual(work.line1, work.line2, `${work.slug}: two distinct title lines`);
+      assert.equal(work.skills.length, 3, `${work.slug}: three grey skill lines`);
+      for (const skill of work.skills) assert.ok(skill.trim().length > 0, `${work.slug}: empty skill line`);
       assert.ok(!/%/.test(work.copy), `${work.slug}: a made-up percentage would show here`);
       assert.ok(["9–12th · The International 2022", "(fill: numbers)"].includes(work.metric), `${work.slug}: unexpected metric ${work.metric}`);
     }),
-    { numRuns: 40 },
+    { numRuns: 60 },
   );
+  assert.ok(existsSync(root + "public" + HOME_VIDEO.webm), "webm video exists");
+  assert.ok(existsSync(root + "public" + HOME_VIDEO.mp4), "mp4 video exists");
 });
 
 test("a work without a measured number keeps the (fill: numbers) marker in data", () => {
@@ -76,6 +90,21 @@ test("three pillars carry (01.01) through (03.06) without a gap or duplicate", (
   assert.equal(new Set(numbers).size, 18);
 });
 
+test("the 21 clients are the brand wall's ten marks and eleven wordmarks, with real logo files", () => {
+  assert.equal(MARKS.length, 10);
+  assert.equal(WORDMARKS.length, 11);
+  assert.equal(HOME_CLIENTS.length, 21);
+  assert.equal(new Set(HOME_CLIENTS).size, 21);
+  assert.deepEqual(HOME_CLIENTS, [...MARKS.map((mark) => mark.name), ...WORDMARKS]);
+  fc.assert(
+    fc.property(fc.constantFrom(...MARKS), (mark) => {
+      assert.ok(existsSync(root + "public" + mark.src), `${mark.name}: ${mark.src} missing`);
+    }),
+    { numRuns: 10 },
+  );
+  assert.ok(brandWall.includes("export const MARKS") && brandWall.includes("export const WORDMARKS"));
+});
+
 test("the home sections run hero, intro, play, featured work, what i do, clients, close, footer", () => {
   const order = ["ho-hero", "ho-intro", "ho-play-sec", "ho-featured", "ho-what", "ho-clients", "ho-close", "ho-foot"];
   const at = order.map((name) => view.indexOf(`className="${name}`));
@@ -83,30 +112,76 @@ test("the home sections run hero, intro, play, featured work, what i do, clients
   assert.deepEqual([...at].sort((a, b) => a - b), at, "sections are in reading order");
   assert.equal((view.match(/<h1\b/g) || []).length, 1, "one h1 on the page");
   assert.equal((view.match(/className="ed-head ho-head/g) || []).length, 3, "three editorial heads");
+  assert.equal((view.match(/<Reveal\b/g) || []).length, 7, "seven reveal sections");
 });
 
-test("every section is wrapped in the editorial entrance motion, never reduced", () => {
-  fc.assert(
-    fc.property(fc.constantFrom("intro", "play-sec", "featured", "what", "clients", "close"), (section) => {
-      assert.ok(view.includes(`className="ho-${section}`), `${section}: section exists`);
-      return true;
-    }),
-    { numRuns: 6 },
-  );
-  for (const name of ["ho-intro", "ho-play-sec", "ho-featured", "ho-what", "ho-clients", "ho-close", "ho-foot"]) {
-    assert.ok(new RegExp(`<Reveal[^>]*className="${name}`).test(view), `${name} is revealed on entry`);
-  }
-  assert.doesNotMatch(view + css, /prefers-reduced-motion/);
+test("the home carries its named design parts: kinetic hero, inline statement, work rows, orange rows, logo wall", () => {
+  // hero: centred kinetic statement with inline image/video tiles and clipped edge pieces
+  assert.match(view, /ho-kinetic/);
+  assert.match(view, /ho-k-row-1[\s\S]*ho-k-word/);
+  assert.match(view, /ho-hero-pieces/);
+  assert.match(view, /ho-k-chip[\s\S]*<Reel/);
+  // intro: italic serif words, inline media tiles, orange pill word
+  assert.match(view, /ed-stmt-alt/);
+  assert.match(view, /ho-stmt-media/);
+  assert.match(view, /ho-stmt-pill/);
+  // words are atomic inline-blocks so a phone wraps the statement instead of clipping it
+  assert.match(css, /\.ho-stmt-unit\s*\{[^}]*display:\s*inline-block/s);
+  assert.match(css, /\.ho-stmt \.ed-stmt-word\s*\{[^}]*margin-right:\s*0/s);
+  // featured work rows: pill tag, two-line title, client, three grey skills, round arrow
+  assert.match(view, /ho-work-tag/);
+  assert.match(view, /ho-work-title/);
+  assert.match(view, /ho-work-client/);
+  assert.match(view, /ho-work-skills/);
+  assert.match(view, /ho-work-arrow/);
+  // what i do: big numbered rows and image chips
+  assert.match(view, /ho-do-n/);
+  assert.match(view, /ho-do-chips/);
+  // clients and footer: big type and logo wall
+  assert.match(view, /ho-client-roll/);
+  assert.match(view, /ho-clients-wall/);
+  assert.match(view, /ho-foot-marquee/);
+  assert.match(view, /ho-foot-wall/);
+  // nav: bottom corners are about left and play right, with the old labels gone
+  assert.doesNotMatch(view + data, /href="\/os\/desktop">lab/);
 });
 
-test("the home keeps the editorial visual rules: one accent, no reference-site link", () => {
+test("the measured boxes, colours and 129px headings are stated at 1440", () => {
   assert.ok(HOME_STATEMENT.length > 100);
-  assert.ok(HOME_CLIENTS.length >= 12);
-  assert.ok(!/yanxinzhang\.com/i.test(view + data), "no link to the reference site");
-  assert.match(css, /\.page\.cr\.ho-page\s*\{[^}]*background:\s*var\(--ed-paper\)/s);
-  assert.match(css, /\.page\.cr\.ho-page\s*\{[^}]*color:\s*var\(--ed-ink\)/s);
-  assert.match(css, /\.ho-pill\s*\{[^}]*background:\s*var\(--ed-accent\)/s);
-  // 166 / 166 / −0.04em / 600 and the 36/54 statement are stated on the home.
-  assert.match(css, /\.ho-hero-title,\s*\.ho-head\s*\{[^}]*font-size:\s*clamp\(44\.967px,\s*11\.53vw,\s*166px\)[^}]*letter-spacing:\s*-0\.04em[^}]*font-weight:\s*600/s);
-  assert.match(css, /\.ho-intro\s*\{[^}]*height:\s*717px/s);
+  assert.doesNotMatch(view + data + css, /yanxinzhang\.com/i, "no link to the reference site");
+  // headings: 129px Outfit at 1440
+  assert.match(css, /\.ho-head\s*\{[^}]*font-family:\s*var\(--ed-display\)[^}]*font-size:\s*clamp\(46px,\s*8\.9584vw,\s*129px\)[^}]*font-weight:\s*600/s);
+  assert.match(css, /@media \(min-width: 1440px\)\s*\{\s*\.ho-head\s*\{\s*font-size:\s*129px;/s);
+  // full-bleed colours: featured white, what-i-do orange rgb(255,98,0), clients black
+  assert.match(css, /--ed-orange:\s*rgb\(255,\s*98,\s*0\)/);
+  assert.match(css, /--ho-black:\s*#000000/);
+  assert.match(css, /\.ho-featured\s*\{[^}]*height:\s*2072px[^}]*background:\s*var\(--ed-paper\)/s);
+  assert.match(css, /\.ho-what\s*\{[^}]*height:\s*1217px[^}]*background:\s*var\(--ed-orange\)/s);
+  assert.match(css, /\.ho-clients\s*\{[^}]*height:\s*2471px[^}]*background:\s*var\(--ho-black\)/s);
+  // the page sums to 8572 and the three colour sections land on today's y values
+  const heights = {
+    "ho-hero": 900,
+    "ho-intro": 620,
+    "ho-play-sec": 299,
+    "ho-featured": 2072,
+    "ho-what": 1217,
+    "ho-clients": 2471,
+    "ho-close": 420,
+    "ho-foot": 573,
+  };
+  assert.equal(Object.values(heights).reduce((a, b) => a + b, 0), 8572);
+  assert.equal(heights["ho-hero"] + heights["ho-intro"] + heights["ho-play-sec"], 1819);
+  assert.equal(1819 + heights["ho-featured"], 3891);
+  assert.equal(3891 + heights["ho-what"], 5108);
+  for (const [name, height] of Object.entries(heights)) {
+    if (name === "ho-foot") assert.match(css, /\.page\.cr \.ho-foot\s*\{[^}]*height:\s*573px/s);
+    else assert.match(css, new RegExp(`\\.${name}\\s*\\{[^}]*height:\\s*${height}px`, "s"), `${name} height ${height}px`);
+  }
+  // motion stays on everywhere; no reduced-motion branch
+  assert.doesNotMatch(view + css + data, /prefers-reduced-motion/);
+  // labels invert on the orange and black sections
+  assert.match(view, /className="ho-what"[^>]*data-cb-invert="true"/);
+  assert.match(view, /className="ho-clients"[^>]*data-cb-invert="true"/);
+  assert.match(view, /className="ho-foot"[^>]*data-cb-invert="true"/);
+  assert.match(css, /body:has\(\.ho-page\) \.cb\[data-invert="true"\]\s*\{[^}]*color:\s*#ffffff/s);
 });

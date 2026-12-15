@@ -1,9 +1,10 @@
-import SmoothScroll from "../components/SmoothScroll";
 import HomeView from "../components/HomeView";
-/* The home's measured layer, after the shared editorial sheet. It sets the
-   numbers read off yanxinzhang.com in refs/yxz-measured-1440.json. The reader
-   stays mounted at /reader-mode/; `/` is the full editorial home with the
-   hero, statement, play, featured work, what i do, clients and closing. */
+/* The home's measured layer, after the shared editorial sheet. `/` is the
+   full editorial home: the kinetic collage hero, statement with inline media,
+   play strip, featured work rows, orange what-i-do rows, black clients band
+   and closing/footer. It scrolls natively — no Lenis/ScrollTrigger wrapper —
+   so a wheel event goes straight to the browser and no animation ticker runs
+   on the main thread when the page is at rest. */
 import "./home.css";
 import { FEED_TYPES } from "../lib/feed";
 
@@ -31,9 +32,5 @@ export const metadata = {
 };
 
 export default function Home() {
-  return (
-    <SmoothScroll>
-      <HomeView />
-    </SmoothScroll>
-  );
+  return <HomeView />;
 }
