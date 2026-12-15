@@ -10,6 +10,7 @@ import {
   HOME_VIDEO,
   HOME_WORKS,
   MARKS,
+  WALL_ORDER,
   WORDMARKS,
 } from "../lib/home-data";
 
@@ -287,24 +288,20 @@ export default function HomeView() {
             clients<span className="ed-star" aria-hidden="true">*</span>
           </h2>
           <p className="ho-clients-line">* Teams, brands and organisers on the record.</p>
-          <div className="ho-client-roll">
-            {HOME_CLIENTS.map((client) => (
-              <span className="ho-client-name" key={client}>
-                <i aria-hidden="true">*</i>
-                {client}
-              </span>
-            ))}
-          </div>
           <div className="ho-clients-wall" aria-label="Client logos">
-            {MARKS.map((mark) => (
-              <figure className="ho-mark" key={mark.name}>
-                <img src={mark.src} alt={`${mark.name} logo`} loading="lazy" width={mark.width} height={mark.height} />
-                <figcaption>{mark.name}</figcaption>
-              </figure>
-            ))}
-            {WORDMARKS.map((name) => (
-              <span className="ho-wordmark" key={name}>{name}</span>
-            ))}
+            {WALL_ORDER.map((name) => {
+              const mark = MARKS.find((entry) => entry.name === name);
+              if (mark) {
+                return (
+                  <figure className="ho-mark" key={name} data-ink={mark.ink}>
+                    <img src={mark.src} alt={`${mark.name} logo`} loading="lazy" width={mark.width} height={mark.height} />
+                    <figcaption>{mark.name}</figcaption>
+                  </figure>
+                );
+              }
+              if (!WORDMARKS.includes(name)) return null;
+              return <span className="ho-wordmark" key={name}>{name}</span>;
+            })}
           </div>
           <div className="ho-clients-media" aria-hidden="true">
             {CLIENT_MEDIA.map((item, i) => (
@@ -336,16 +333,6 @@ export default function HomeView() {
             </div>
           </div>
           <div className="ho-foot-main">
-            <div className="ho-foot-wall" aria-label="Client logo wall">
-              {MARKS.map((mark) => (
-                <span className="ho-foot-mark" key={mark.name}>
-                  <img src={mark.src} alt={`${mark.name} logo`} loading="lazy" />
-                </span>
-              ))}
-              {WORDMARKS.map((name) => (
-                <span className="ho-foot-word" key={name}>{name}</span>
-              ))}
-            </div>
             <div className="ho-foot-links">
               <a href={mail}>{HOME_EMAIL}</a>
               {socialLinks.slice(0, 4).map(([label, href]) => (

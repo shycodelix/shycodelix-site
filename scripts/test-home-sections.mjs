@@ -19,6 +19,7 @@ import {
   HOME_VIDEO,
   HOME_WORKS,
   MARKS,
+  WALL_ORDER,
   WORDMARKS,
 } from "../lib/home-data.js";
 
@@ -90,19 +91,85 @@ test("three pillars carry (01.01) through (03.06) without a gap or duplicate", (
   assert.equal(new Set(numbers).size, 18);
 });
 
-test("the 21 clients are the brand wall's ten marks and eleven wordmarks, with real logo files", () => {
-  assert.equal(MARKS.length, 10);
-  assert.equal(WORDMARKS.length, 11);
+const NEW_MARK_DIMS = {
+  "Glitch Agency": ["glitch-agency.svg", 200, 200],
+  "AXA Philippines": ["axa-philippines.svg", 100, 100],
+  "Whatnot": ["whatnot.svg", 512, 99],
+  "Abaddon Esports": ["abaddon-esports.png", 2048, 2048],
+  "Lionne Esports": ["lionne-esports.png", 2049, 2049],
+  "Polaris Esports": ["polaris-esports.png", 4551, 951],
+  "Alorica": ["alorica.svg", 443, 127],
+  "IntouchCX": ["intouchcx.svg", 241, 37],
+  "Nooga Taxi": ["nooga-taxi.png", 1500, 400],
+  "Gazoop": ["gazoop.png", 250, 200],
+};
+
+test("the 21 clients follow WALL_ORDER and each name resolves to exactly one mark or wordmark", () => {
+  assert.equal(MARKS.length, 20);
+  assert.equal(WORDMARKS.length, 1);
+  assert.deepEqual(WORDMARKS, ["UNITY Productions"]);
+  assert.equal(WALL_ORDER.length, 21);
+  assert.equal(new Set(WALL_ORDER).size, 21);
   assert.equal(HOME_CLIENTS.length, 21);
   assert.equal(new Set(HOME_CLIENTS).size, 21);
-  assert.deepEqual(HOME_CLIENTS, [...MARKS.map((mark) => mark.name), ...WORDMARKS]);
+  assert.deepEqual(HOME_CLIENTS, WALL_ORDER);
+  assert.deepEqual([...MARKS.map((mark) => mark.name), ...WORDMARKS].sort(), [...WALL_ORDER].sort());
+  fc.assert(
+    fc.property(fc.constantFrom(...WALL_ORDER), (name) => {
+      const marks = MARKS.filter((mark) => mark.name === name);
+      const words = WORDMARKS.filter((word) => word === name);
+      assert.equal(marks.length + words.length, 1, `${name}: exactly one mark or wordmark`);
+      assert.equal(WALL_ORDER.filter((entry) => entry === name).length, 1, `${name}: once in WALL_ORDER`);
+      assert.ok(existsSync(root + "public" + (marks[0]?.src || "/brands/PROVENANCE.md")), `${name}: asset exists`);
+    }),
+    { numRuns: 84 },
+  );
   fc.assert(
     fc.property(fc.constantFrom(...MARKS), (mark) => {
       assert.ok(existsSync(root + "public" + mark.src), `${mark.name}: ${mark.src} missing`);
+      assert.ok(["dark", "light"].includes(mark.ink), `${mark.name}: ink is dark or light`);
     }),
-    { numRuns: 10 },
+    { numRuns: 60 },
   );
-  assert.ok(brandWall.includes("export const MARKS") && brandWall.includes("export const WORDMARKS"));
+  for (const [name, [file, width, height]] of Object.entries(NEW_MARK_DIMS)) {
+    const mark = MARKS.find((entry) => entry.name === name);
+    assert.ok(mark, `${name}: mark present`);
+    assert.equal(mark.src, `/brands/${file}`, `${name}: supplied file path`);
+    assert.equal(mark.width, width, `${name}: native width`);
+    assert.equal(mark.height, height, `${name}: native height`);
+    assert.ok(existsSync(root + "public/brands/" + file), `${name}: ${file} missing`);
+  }
+  assert.equal(MARKS.find((mark) => mark.name === "IntouchCX").ink, "light");
+  assert.ok(brandWall.includes("export const MARKS") && brandWall.includes("export const WORDMARKS") && brandWall.includes("export const WALL_ORDER"));
+});
+
+test("each client name shows in exactly one visible list on the home, and every WALL_ORDER name resolves to a mark or a wordmark", () => {
+  // One wall and one marquee; the rolling names list and footer mark/word wall are gone.
+  assert.equal((view.match(/className="ho-clients-wall"/g) || []).length, 1, "one clients wall");
+  assert.equal((view.match(/className="ho-foot-marquee"/g) || []).length, 1, "one footer marquee");
+  assert.doesNotMatch(view, /ho-client-roll|ho-client-name|ho-foot-wall|ho-foot-mark|ho-foot-word/);
+  assert.doesNotMatch(css, /\.ho-client-roll|\.ho-client-name|\.ho-foot-wall|\.ho-foot-mark|\.ho-foot-word/);
+  const wallBlock = view.slice(view.indexOf('className="ho-clients-wall"'), view.indexOf('className="ho-clients-media"'));
+  assert.equal((wallBlock.match(/WALL_ORDER\.map/g) || []).length, 1, "wall maps WALL_ORDER once");
+  assert.match(wallBlock, /data-ink=\{mark\.ink\}/);
+  assert.match(wallBlock, /ho-mark/);
+  assert.match(wallBlock, /ho-wordmark/);
+  const marqueeBlock = view.slice(view.indexOf('className="ho-foot-track"'), view.indexOf('className="ho-foot-main"'));
+  assert.match(marqueeBlock, /\[0, 1\]\.map/, "footer marquee has two loop copies");
+  assert.match(marqueeBlock, /HOME_CLIENTS\.map/);
+  assert.deepEqual(HOME_CLIENTS, WALL_ORDER);
+  const wallSlots = WALL_ORDER.map((name) => {
+    if (MARKS.filter((mark) => mark.name === name).length === 1) return { kind: "mark", name };
+    if (WORDMARKS.filter((word) => word === name).length === 1) return { kind: "wordmark", name };
+    return null;
+  });
+  assert.ok(wallSlots.every(Boolean), "every WALL_ORDER name resolves");
+  fc.assert(
+    fc.property(fc.constantFrom(...WALL_ORDER), (name) => {
+      assert.equal(wallSlots.filter((slot) => slot && slot.name === name).length, 1, `${name}: exactly one visible wall slot`);
+    }),
+    { numRuns: 84 },
+  );
 });
 
 test("the home sections run hero, intro, play, featured work, what i do, clients, close, footer", () => {
@@ -138,10 +205,9 @@ test("the home carries its named design parts: kinetic hero, inline statement, w
   assert.match(view, /ho-do-n/);
   assert.match(view, /ho-do-chips/);
   // clients and footer: big type and logo wall
-  assert.match(view, /ho-client-roll/);
   assert.match(view, /ho-clients-wall/);
   assert.match(view, /ho-foot-marquee/);
-  assert.match(view, /ho-foot-wall/);
+  assert.doesNotMatch(view, /ho-client-roll|ho-foot-wall/);
   // nav: bottom corners are about left and play right, with the old labels gone
   assert.doesNotMatch(view + data, /href="\/os\/desktop">lab/);
 });
@@ -157,19 +223,19 @@ test("the measured boxes, colours and 129px headings are stated at 1440", () => 
   assert.match(css, /--ho-black:\s*#000000/);
   assert.match(css, /\.ho-featured\s*\{[^}]*height:\s*2072px[^}]*background:\s*var\(--ed-paper\)/s);
   assert.match(css, /\.ho-what\s*\{[^}]*height:\s*1217px[^}]*background:\s*var\(--ed-orange\)/s);
-  assert.match(css, /\.ho-clients\s*\{[^}]*height:\s*2471px[^}]*background:\s*var\(--ho-black\)/s);
-  // the page sums to 8572 and the three colour sections land on today's y values
+  assert.match(css, /\.ho-clients\s*\{[^}]*height:\s*1491px[^}]*background:\s*var\(--ho-black\)/s);
+  // the page sums to 7592 and the three colour sections land on today's y values
   const heights = {
     "ho-hero": 900,
     "ho-intro": 620,
     "ho-play-sec": 299,
     "ho-featured": 2072,
     "ho-what": 1217,
-    "ho-clients": 2471,
+    "ho-clients": 1491,
     "ho-close": 420,
     "ho-foot": 573,
   };
-  assert.equal(Object.values(heights).reduce((a, b) => a + b, 0), 8572);
+  assert.equal(Object.values(heights).reduce((a, b) => a + b, 0), 7592);
   assert.equal(heights["ho-hero"] + heights["ho-intro"] + heights["ho-play-sec"], 1819);
   assert.equal(1819 + heights["ho-featured"], 3891);
   assert.equal(3891 + heights["ho-what"], 5108);
