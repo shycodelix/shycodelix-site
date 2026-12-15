@@ -47,6 +47,7 @@ export default function Photos() {
                 decoding="async"
                 width={p.width || 900}
                 height={p.height || Math.round(900 / p.ar)}
+                style={{ objectPosition: p.focus || "50% 25%" }}
               />
             </span>
             <figcaption>

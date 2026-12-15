@@ -16,7 +16,7 @@ const css = readFileSync(new URL("../app/editorial.css", import.meta.url), "utf8
 const home = readFileSync(new URL("../components/HomeView.js", import.meta.url), "utf8");
 const homeCss = readFileSync(new URL("../app/home.css", import.meta.url), "utf8");
 
-const ROUTES = ["/", "/work", "/work/acadarena", "/work/avante", "/os", "/os/desktop", "/lab", "/about", "/room", "/links"];
+const ROUTES = ["/", "/work", "/work/acadarena", "/work/avante", "/play", "/os", "/os/desktop", "/lab", "/about", "/room", "/links"];
 
 test("every route carries the same four labels, in the same corners", () => {
   fc.assert(
@@ -44,7 +44,7 @@ test("the words sit the right way round: shy* tl, work tr, about bl, play br", (
   assert.equal(byCorner.bl.word, "about");
   assert.equal(byCorner.br.id, "play", "bottom-right is play, not about");
   assert.equal(byCorner.br.word, "play");
-  assert.equal(byCorner.br.href, "/os/desktop", "play opens the desk in one hop");
+  assert.equal(byCorner.br.href, "/play", "play opens the desk in one hop");
   assert.equal(byCorner.bl.href, "/about");
   assert.ok(!CORNERS.some((c) => c.word === "lab"), "no label says lab");
   assert.ok(!CORNERS.some((c) => c.word === "mail"), "no mail label among the four");
@@ -56,7 +56,8 @@ test("exactly one label is current on a route, and it is the right one", () => {
   assert.deepEqual(current("/work"), ["work"]);
   assert.deepEqual(current("/work/acadarena"), ["work"], "a case page keeps work current");
   assert.deepEqual(current("/os"), ["play"]);
-  assert.deepEqual(current("/os/desktop"), ["play"], "the desk keeps play current");
+  assert.deepEqual(current("/play"), ["play"], "play is the desk surface");
+  assert.deepEqual(current("/os/desktop"), ["play"], "the older desk address keeps play current");
   assert.deepEqual(current("/about"), ["about"]);
   assert.deepEqual(current("/room"), [], "a page none of the four names marks nothing");
   // `work` never marks a route that only starts with the letters

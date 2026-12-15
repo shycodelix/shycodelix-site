@@ -13,12 +13,12 @@ import { photoByName } from "../photo-set.js";
 
 const leadFor = (name) => {
   const p = photoByName[name];
-  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, width: p.width, height: p.height };
+  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, focus: p.focus, width: p.width, height: p.height };
 };
 
 const frame = (name, caption) => {
   const p = photoByName[name];
-  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, width: p.width, height: p.height, caption };
+  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, focus: p.focus, width: p.width, height: p.height, caption };
 };
 
 export const moreStudies = {

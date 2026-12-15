@@ -293,6 +293,22 @@ body:has(.ho-page)::after {
   object-fit: cover;
 }
 
+/* The strip tile is the one collage tile whose size is its own: .ho-tile's
+   width/height 100% used to win by source order and blow the strip up to the
+   viewport width. Restated after it, the measured sizes hold. */
+.ho-strip-tile {
+  width: clamp(132px, 15.5vw, 224px);
+  height: clamp(112px, 12.5vw, 180px);
+}
+.ho-strip-tile-1 {
+  width: clamp(150px, 18vw, 262px);
+  height: clamp(126px, 14.5vw, 210px);
+}
+.ho-strip-tile-4 {
+  width: clamp(130px, 15vw, 218px);
+  height: clamp(104px, 11.5vw, 164px);
+}
+
 /* oversized collage pieces clipped by the viewport edges */
 .ho-hero-pieces {
   position: absolute;
@@ -412,8 +428,8 @@ body:has(.ho-page)::after {
 .ho-stmt-media {
   display: inline-flex;
   vertical-align: middle;
-  width: clamp(58px, 5.8vw, 84px);
-  height: clamp(34px, 3.2vw, 46px);
+  width: clamp(64px, 6.8vw, 96px);
+  height: clamp(46px, 4.8vw, 68px);
   margin: 0 0 0 0.08em;
   border-radius: 10px;
   overflow: hidden;
@@ -853,28 +869,21 @@ body:has(.ho-page)::after {
   overflow: hidden;
   transition: background-color 300ms var(--ed-ease), transform 420ms var(--ho-ease);
 }
-.ho-mark img {
+.ho-mark img,
+.ho-mark[data-ink] img {
   display: block;
   box-sizing: border-box;
-  max-width: 86%;
-  max-height: 46px;
   width: auto;
   height: auto;
+  max-width: 84%;
+  max-height: 52px;
+  padding: 0;
   object-fit: contain;
+  background: transparent;
+  /* Every mark is one colour on one tile: pure white, no coloured plate. */
+  filter: grayscale(1) brightness(0) invert(1);
   opacity: 1;
   transition: opacity 300ms var(--ed-ease), transform 500ms var(--ho-ease);
-}
-.ho-mark[data-ink="dark"] img {
-  padding: 5px 8px;
-  max-height: 48px;
-  background: #ffffff;
-  border-radius: 3px;
-}
-.ho-mark[data-ink="light"] img {
-  max-width: 76%;
-  max-height: 34px;
-  padding: 0;
-  background: transparent;
 }
 .ho-mark figcaption {
   position: absolute;
@@ -1000,7 +1009,7 @@ body:has(.ho-page)::after {
   color: #ffffff;
   font-family: var(--ed-text);
 }
-.ho-foot-marquee {
+.ho-brands-marquee {
   flex: none;
   width: 100%;
   min-width: 0;
@@ -1008,17 +1017,17 @@ body:has(.ho-page)::after {
   overflow: clip;
   white-space: nowrap;
 }
-.ho-foot-track {
+.ho-brands-track {
   display: inline-flex;
   align-items: center;
   width: max-content;
   animation: ho-marquee 34s linear infinite;
 }
-.ho-foot-group {
+.ho-brands-group {
   display: inline-flex;
   align-items: center;
 }
-.ho-foot-name {
+.ho-brands-name {
   display: inline-flex;
   align-items: baseline;
   gap: 0.12em;
@@ -1030,7 +1039,7 @@ body:has(.ho-page)::after {
   font-weight: 600;
   color: #ffffff;
 }
-.ho-foot-name i {
+.ho-brands-name i {
   font-style: normal;
   color: var(--ed-accent);
   font-size: 0.6em;
@@ -1183,8 +1192,8 @@ body:has(.ho-page)::after {
     letter-spacing: -0.02em;
   }
   .ho-stmt-media {
-    width: 54px;
-    height: 32px;
+    width: 64px;
+    height: 46px;
     border-radius: 8px;
   }
   .ho-pill {
@@ -1314,16 +1323,16 @@ body:has(.ho-page)::after {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: 62px;
   }
-  .ho-mark img {
-    max-height: 28px;
+  .ho-mark {
+    padding: 12px;
   }
-  .ho-mark[data-ink="dark"] img {
-    padding: 3px 6px;
-    max-height: 42px;
-  }
-  .ho-mark[data-ink="light"] img {
-    max-height: 28px;
+  .ho-mark img,
+  .ho-mark[data-ink] img {
+    max-width: 84%;
+    max-height: 38px;
     padding: 0;
+    background: transparent;
+    filter: grayscale(1) brightness(0) invert(1);
   }
   .ho-clients-media {
     flex: none;
@@ -1343,7 +1352,7 @@ body:has(.ho-page)::after {
     padding: 32px 20px 28px;
     gap: 20px;
   }
-  .ho-foot-name {
+  .ho-brands-name {
     font-size: 34px;
   }
   .ho-foot-links {

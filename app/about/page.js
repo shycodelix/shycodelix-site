@@ -118,6 +118,7 @@ export default function AboutPage() {
                   width={photo.width}
                   height={photo.height}
                   loading="lazy"
+                  style={{ objectPosition: photo.focus || "50% 25%" }}
                 />
                 <figcaption className="ab-when">{photo.label} · {photo.note}</figcaption>
               </Reveal>

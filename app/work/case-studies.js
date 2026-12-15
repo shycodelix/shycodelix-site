@@ -5,12 +5,12 @@ import { moreStudies, moreStudyOrder } from "./more-studies";
 
 const leadFor = (name) => {
   const p = photoByName[name];
-  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, width: p.width, height: p.height };
+  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, focus: p.focus, width: p.width, height: p.height };
 };
 
 const frame = (name, caption) => {
   const p = photoByName[name];
-  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, width: p.width, height: p.height, caption };
+  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, focus: p.focus, width: p.width, height: p.height, caption };
 };
 
 // The reading order: the rows the work index leads with (see ./rows.js), then
@@ -393,6 +393,7 @@ export const caseStudies = {
       src: "/photos/archive/team-boom-01.webp",
       alt: "The BOOM Esports Dota 2 squad together in white jerseys before The International 2022",
       ar: 1.776,
+      objectPosition: "50% 30%",
     },
     sections: [
       {

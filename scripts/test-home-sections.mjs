@@ -92,10 +92,10 @@ test("three pillars carry (01.01) through (03.06) without a gap or duplicate", (
 });
 
 const NEW_MARK_DIMS = {
-  "Glitch Agency": ["glitch-agency.svg", 200, 200],
-  "AXA Philippines": ["axa-philippines.svg", 100, 100],
+  "Glitch Agency": ["glitch-agency-mark.svg", 200, 200],
+  "AXA Philippines": ["axa-philippines-mark.svg", 100, 100],
   "Whatnot": ["whatnot.svg", 512, 99],
-  "Abaddon Esports": ["abaddon-esports.png", 2048, 2048],
+  "Abaddon Esports": ["abaddon-esports-mark.png", 2048, 2048],
   "Lionne Esports": ["lionne-esports.png", 2049, 2049],
   "Polaris Esports": ["polaris-esports.png", 4551, 951],
   "Alorica": ["alorica.svg", 443, 127],
@@ -140,22 +140,34 @@ test("the 21 clients follow WALL_ORDER and each name resolves to exactly one mar
     assert.ok(existsSync(root + "public/brands/" + file), `${name}: ${file} missing`);
   }
   assert.equal(MARKS.find((mark) => mark.name === "IntouchCX").ink, "light");
+  assert.equal(MARKS.find((m) => m.name === "Avante Esports").src, "/brands/avante-esports.svg", "Avante uses the re-cropped padded source mark");
+  assert.ok(css.includes("filter: grayscale(1) brightness(0) invert(1)"), "every mark is one colour");
+  assert.ok(!/ho-mark\[data-ink="dark"\][^}]*background:\s*#fff/i.test(css), "no white tile behind dark marks");
   assert.ok(brandWall.includes("export const MARKS") && brandWall.includes("export const WORDMARKS") && brandWall.includes("export const WALL_ORDER"));
 });
 
 test("each client name shows in exactly one visible list on the home, and every WALL_ORDER name resolves to a mark or a wordmark", () => {
   // One wall and one marquee; the rolling names list and footer mark/word wall are gone.
   assert.equal((view.match(/className="ho-clients-wall"/g) || []).length, 1, "one clients wall");
-  assert.equal((view.match(/className="ho-foot-marquee"/g) || []).length, 1, "one footer marquee");
+  assert.equal((view.match(/className="ho-brands-marquee"/g) || []).length, 1, "one brands marquee");
   assert.doesNotMatch(view, /ho-client-roll|ho-client-name|ho-foot-wall|ho-foot-mark|ho-foot-word/);
   assert.doesNotMatch(css, /\.ho-client-roll|\.ho-client-name|\.ho-foot-wall|\.ho-foot-mark|\.ho-foot-word/);
   const wallBlock = view.slice(view.indexOf('className="ho-clients-wall"'), view.indexOf('className="ho-clients-media"'));
   assert.equal((wallBlock.match(/WALL_ORDER\.map/g) || []).length, 1, "wall maps WALL_ORDER once");
-  assert.match(wallBlock, /data-ink=\{mark\.ink\}/);
   assert.match(wallBlock, /ho-mark/);
   assert.match(wallBlock, /ho-wordmark/);
-  const marqueeBlock = view.slice(view.indexOf('className="ho-foot-track"'), view.indexOf('className="ho-foot-main"'));
-  assert.match(marqueeBlock, /\[0, 1\]\.map/, "footer marquee has two loop copies");
+  // The kinetic brand strip lives inside the clients section, above the grid,
+  // and appears exactly once.
+  const clientsStart = view.indexOf('className="ho-clients"');
+  const clientsEnd = view.indexOf('</Reveal>', clientsStart);
+  const clientsBlock = view.slice(clientsStart, clientsEnd);
+  const marqueeAt = clientsBlock.indexOf('className="ho-brands-marquee"');
+  assert.ok(marqueeAt > -1, "marquee is inside the clients section");
+  assert.ok(marqueeAt < clientsBlock.indexOf('className="ho-clients-wall"'), "marquee sits above the logo grid");
+  assert.equal((view.match(/ho-brands-marquee/g) || []).length, 1, "kinetic strip appears exactly once");
+  assert.equal((view.match(/ho-foot-marquee/g) || []).length, 0, "old footer strip is removed");
+  const marqueeBlock = clientsBlock.slice(marqueeAt, clientsBlock.indexOf('className="ho-clients-wall"'));
+  assert.match(marqueeBlock, /\[0, 1\]\.map/, "brands marquee has two loop copies");
   assert.match(marqueeBlock, /HOME_CLIENTS\.map/);
   assert.deepEqual(HOME_CLIENTS, WALL_ORDER);
   const wallSlots = WALL_ORDER.map((name) => {
@@ -206,7 +218,7 @@ test("the home carries its named design parts: kinetic hero, inline statement, w
   assert.match(view, /ho-do-chips/);
   // clients and footer: big type and logo wall
   assert.match(view, /ho-clients-wall/);
-  assert.match(view, /ho-foot-marquee/);
+  assert.match(view, /ho-brands-marquee/);
   assert.doesNotMatch(view, /ho-client-roll|ho-foot-wall/);
   // nav: bottom corners are about left and play right, with the old labels gone
   assert.doesNotMatch(view + data, /href="\/os\/desktop">lab/);
@@ -250,4 +262,18 @@ test("the measured boxes, colours and 129px headings are stated at 1440", () => 
   assert.match(view, /className="ho-clients"[^>]*data-cb-invert="true"/);
   assert.match(view, /className="ho-foot"[^>]*data-cb-invert="true"/);
   assert.match(css, /body:has\(\.ho-page\) \.cb\[data-invert="true"\]\s*\{[^}]*color:\s*#ffffff/s);
+});
+
+test("the kinetic strip tiles keep their own size after the shared tile rule", () => {
+  // Regression: .ho-tile { width:100%; height:100% } came after .ho-strip-tile,
+  // so at 1440 each strip tile grew to 1401px and pushed the collage off-canvas.
+  const tileAt = css.indexOf(".ho-tile {");
+  const imgAt = css.indexOf(".ho-tile img {");
+  const stripAt = css.indexOf(".ho-strip-tile {", imgAt);
+  assert.ok(tileAt > -1 && imgAt > -1 && stripAt > imgAt, "strip size rule is restated after .ho-tile");
+  const block = css.slice(stripAt, css.indexOf("}", stripAt) + 1);
+  assert.match(block, /width:\s*clamp\(132px,\s*15\.5vw,\s*224px\)/);
+  assert.match(block, /height:\s*clamp\(112px,\s*12\.5vw,\s*180px\)/);
+  assert.match(css, /\.ho-strip-tile-1\s*\{[^}]*width:\s*clamp\(150px,\s*18vw,\s*262px\)/s);
+  assert.match(css, /\.ho-strip-tile-4\s*\{[^}]*width:\s*clamp\(130px,\s*15vw,\s*218px\)/s);
 });

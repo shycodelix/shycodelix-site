@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Reveal from "./Reveal";
+import { photoByName } from "../app/photo-set.js";
 import HomeTone from "./HomeTone";
 import { socialLinks } from "../data/resume";
 import {
@@ -15,6 +16,24 @@ import {
 } from "../lib/home-data";
 
 const mail = `mailto:${HOME_EMAIL}?subject=Let%27s%20work%20together`;
+const focusFor = (src) => photoByName[String(src).split("/").pop()]?.focus || "50% 30%";
+const FOCUS = {
+  "/photos/abaddon-solo.jpg": "50% 22%",
+  "/photos/studio.jpg": "50% 18%",
+  "/photos/lionne.jpg": "50% 20%",
+  "/photos/boom-solo.jpg": "50% 20%",
+  "/photos/boom-team.jpg": "50% 32%",
+  "/photos/abaddon-team.jpg": "50% 32%",
+  "/photos/archive/team-abaddon-01.webp": "50% 30%",
+  "/photos/archive/team-abaddon-02.webp": "50% 30%",
+  "/photos/archive/me-studio-01.webp": "50% 18%",
+  "/photos/archive/team-boom-02.webp": "50% 30%",
+  "/work/pubg/pmgc-qualifier.webp": "50% 30%",
+  "/work/lilith/running-gun.webp": "50% 25%",
+  "/og/avante.png": "50% 45%",
+  "/og/reels-shorts.png": "50% 35%",
+};
+const focusOf = (src) => FOCUS[src] || focusFor(src);
 
 /* Real photos and real project images only. Decorative collage tiles carry an
    empty alt and live behind aria-hidden; content images name the work/person. */
@@ -54,7 +73,7 @@ const CLIENT_MEDIA = [
 function Reel({ poster, className = "" }) {
   return (
     <span className={`ho-reel-wrap ${className}`.trim()} aria-hidden="true">
-      <img className="ho-reel-poster" src={poster} alt="" loading="lazy" />
+      <img className="ho-reel-poster" src={poster} alt="" loading="lazy" style={{ objectPosition: focusOf(poster) }} />
       <video className="ho-reel" autoPlay muted loop playsInline preload="metadata" poster={poster} aria-hidden="true">
         <source src={HOME_VIDEO.webm} type="video/webm" />
         <source src={HOME_VIDEO.mp4} type="video/mp4" />
@@ -73,7 +92,7 @@ function Tile({ item, className = "" }) {
   }
   return (
     <span className={`ho-tile ${className}`.trim()}>
-      <img src={item.src} alt={item.alt || ""} loading="lazy" />
+      <img src={item.src} alt={item.alt || ""} loading="lazy" style={{ objectPosition: focusOf(item.src) }} />
     </span>
   );
 }
@@ -153,15 +172,15 @@ export default function HomeView() {
       <main id="content" data-skip-target tabIndex={-1}>
         <section className="ho-hero" aria-label="Introduction">
           <div className="ho-hero-pieces" aria-hidden="true">
-            <span className="ho-piece ho-piece-a"><img src="/photos/abaddon-solo.jpg" alt="" /></span>
+            <span className="ho-piece ho-piece-a"><img src="/photos/abaddon-solo.jpg" alt="" style={{ objectPosition: focusOf("/photos/abaddon-solo.jpg") }} /></span>
             <span className="ho-piece ho-piece-b"><Reel poster="/photos/boom-solo.jpg" /></span>
-            <span className="ho-piece ho-piece-c"><img src="/photos/studio.jpg" alt="" /></span>
+            <span className="ho-piece ho-piece-c"><img src="/photos/studio.jpg" alt="" style={{ objectPosition: focusOf("/photos/studio.jpg") }} /></span>
             <span className="ho-piece ho-piece-d"><Reel poster="/work/pubg/pmgc-qualifier.webp" /></span>
           </div>
           <h1 className="ho-kinetic" aria-label="the chaos of making esports real">
             <span className="ho-k-row ho-k-row-1">
               <span className="ho-k-word">the chaos</span>
-              <span className="ho-k-chip"><img src="/photos/boom-team.jpg" alt="" /></span>
+              <span className="ho-k-chip"><img src="/photos/boom-team.jpg" alt="" style={{ objectPosition: focusOf("/photos/boom-team.jpg") }} /></span>
             </span>
             <span className="ho-k-row ho-k-row-2">
               <span className="ho-k-small">of</span>
@@ -170,7 +189,7 @@ export default function HomeView() {
             </span>
             <span className="ho-k-row ho-k-row-3">
               <span className="ho-k-word ho-k-big">esports</span>
-              <span className="ho-k-chip"><img src="/work/lilith/running-gun.webp" alt="" /></span>
+              <span className="ho-k-chip"><img src="/work/lilith/running-gun.webp" alt="" style={{ objectPosition: focusOf("/work/lilith/running-gun.webp") }} /></span>
             </span>
             <span className="ho-k-row ho-k-row-4">
               <span className="ho-k-word">real</span>
@@ -200,7 +219,7 @@ export default function HomeView() {
                   )}
                   {media && (
                     <span className="ho-stmt-media" aria-hidden="true">
-                      {media.kind === "video" ? <Reel poster={media.poster} /> : <img src={media.src} alt="" loading="lazy" />}
+                      {media.kind === "video" ? <Reel poster={media.poster} /> : <img src={media.src} alt="" loading="lazy" style={{ objectPosition: focusOf(media.src) }} />}
                     </span>
                   )}
                 </span>
@@ -242,6 +261,7 @@ export default function HomeView() {
                     alt={`${work.name} — ${work.client}`}
                     loading={i < 2 ? "eager" : "lazy"}
                     decoding="async"
+                    style={{ objectPosition: work.mediaFocus || focusOf(work.media) }}
                   />
                   <span className="ho-work-tag">{work.pill}</span>
                 </span>
@@ -295,6 +315,17 @@ export default function HomeView() {
             clients<span className="ed-star" aria-hidden="true">*</span>
           </h2>
           <p className="ho-clients-line">* Teams, brands and organisers on the record.</p>
+          <div className="ho-brands-marquee" aria-hidden="true">
+            <div className="ho-brands-track">
+              {[0, 1].map((copy) => (
+                <span className="ho-brands-group" key={copy}>
+                  {HOME_CLIENTS.map((client) => (
+                    <span className="ho-brands-name" key={`${copy}-${client}`}>{client}<i>*</i></span>
+                  ))}
+                </span>
+              ))}
+            </div>
+          </div>
           <div className="ho-clients-wall" aria-label="Client logos">
             {WALL_ORDER.map((name) => {
               const mark = MARKS.find((entry) => entry.name === name);
@@ -313,7 +344,7 @@ export default function HomeView() {
           <div className="ho-clients-media" aria-hidden="true">
             {CLIENT_MEDIA.map((item, i) => (
               <figure key={i}>
-                {item.kind === "video" ? <Reel poster={item.poster} /> : <img src={item.src} alt="" loading="lazy" />}
+                {item.kind === "video" ? <Reel poster={item.poster} /> : <img src={item.src} alt="" loading="lazy" style={{ objectPosition: focusOf(item.src) }} />}
               </figure>
             ))}
           </div>
@@ -328,17 +359,6 @@ export default function HomeView() {
         </Reveal>
 
         <Reveal as="footer" className="ho-foot" aria-label="Footer" data-cb-invert="true">
-          <div className="ho-foot-marquee" aria-hidden="true">
-            <div className="ho-foot-track">
-              {[0, 1].map((copy) => (
-                <span className="ho-foot-group" key={copy}>
-                  {HOME_CLIENTS.map((client) => (
-                    <span className="ho-foot-name" key={`${copy}-${client}`}>{client}<i>*</i></span>
-                  ))}
-                </span>
-              ))}
-            </div>
-          </div>
           <div className="ho-foot-main">
             <div className="ho-foot-links">
               <a href={mail}>{HOME_EMAIL}</a>
@@ -347,7 +367,7 @@ export default function HomeView() {
               ))}
               <Link href="/work">work</Link>
               <Link href="/about">about</Link>
-              <Link href="/os/desktop">play</Link>
+              <Link href="/play">play</Link>
             </div>
           </div>
           <div className="st-stamp ho-stamp" aria-label="shy star, twenty twenty-six">
