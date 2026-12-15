@@ -1929,14 +1929,14 @@
 .desk .lab-title span { color: var(--signal); }
 .desk .lab-stamp { position: static; margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.35; text-align: right; white-space: pre-line; color: var(--glass-ink-dim); opacity: 1; }
 .desk .lab-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 16px; padding: 18px; align-content: start; }
-.desk .lab-file { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink); text-align: center; cursor: pointer; font-family: var(--ed-display, var(--font-display)); font-size: 14px; line-height: 12.6px; font-weight: 400; overflow-wrap: anywhere; }
-.desk .lab-thumb { display: grid; place-items: center; width: 60px; height: 60px; overflow: hidden; border: 1px solid var(--line); border-radius: 3px; background: color-mix(in oklab, var(--n-0) 7%, transparent); transition: transform 200ms var(--ed-ease), border-color 200ms var(--ed-ease), background 200ms var(--ed-ease); }
-.desk .lab-thumb .lab-media { display: block; width: 60px; height: 60px; object-fit: contain; border-radius: 3px; }
-.desk .lab-file:hover .lab-thumb, .desk .lab-file:focus-visible .lab-thumb { transform: translateY(-2px); border-color: var(--signal); background: color-mix(in oklab, var(--signal) 10%, transparent); }
-.desk .lab-file:hover .lab-name { text-decoration: underline; text-underline-offset: 2px; }
-.desk .lab-name { display: block; width: 100%; font-size: 14px; line-height: 12.6px; font-weight: 400; overflow-wrap: anywhere; }
-.desk .lab-file-time { display: block; width: 100%; font-size: 13px; line-height: 11.7px; font-weight: 500; color: var(--glass-ink-dim); opacity: 1; }
-.desk .lab-file:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.desk .lab-grid .lab-file { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink); text-align: center; cursor: pointer; font-family: var(--ed-display, var(--font-display)); font-size: 14px; line-height: 12.6px; font-weight: 400; overflow-wrap: anywhere; }
+.desk .lab-grid .lab-thumb { display: grid; place-items: center; width: 60px; height: 60px; overflow: hidden; border: 1px solid var(--line); border-radius: 3px; background: color-mix(in oklab, var(--n-0) 7%, transparent); transition: transform 200ms var(--ed-ease), border-color 200ms var(--ed-ease), background 200ms var(--ed-ease); }
+.desk .lab-grid .lab-thumb .lab-media { display: block; width: 60px; height: 60px; object-fit: contain; border-radius: 3px; }
+.desk .lab-grid .lab-file:hover .lab-thumb, .desk .lab-grid .lab-file:focus-visible .lab-thumb { transform: translateY(-2px); border-color: var(--signal); background: color-mix(in oklab, var(--signal) 10%, transparent); }
+.desk .lab-grid .lab-file:hover .lab-name { text-decoration: underline; text-underline-offset: 2px; }
+.desk .lab-grid .lab-name { display: block; width: 100%; font-size: 14px; line-height: 12.6px; font-weight: 400; overflow-wrap: anywhere; }
+.desk .lab-grid .lab-file-time { display: block; width: 100%; font-size: 13px; line-height: 11.7px; font-weight: 500; color: var(--glass-ink-dim); opacity: 1; }
+.desk .lab-grid .lab-file:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .desk .lab-grid[data-armed="true"] .lab-file { opacity: 0; transform: translateY(14px); }
 .desk .lab-grid[data-armed="true"] .lab-file[data-in="true"] { opacity: 1; transform: none; transition: transform 600ms var(--ed-ease) calc(var(--lab-i, 0) * 45ms), opacity 600ms var(--ed-ease) calc(var(--lab-i, 0) * 45ms); }
 

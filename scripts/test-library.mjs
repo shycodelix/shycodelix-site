@@ -105,8 +105,10 @@ test("tile state is Play or Playing, and only the launched tile is Playing", () 
 
 test("search is a filter, an empty field is everything, and nothing else", () => {
   for (const genre of GENRES.filter((g) => g !== "all")) {
-    const hits = searchLibrary(genre);
-    assert.ok(hits.length >= 1, `${genre} finds a game`);
+    const tagged = LIBRARY.filter((row) => row.tags.includes(genre));
+    assert.ok(tagged.length >= 1, `${genre} names at least one installed game`);
+    const hits = searchLibrary(genre, tagged);
+    assert.equal(hits.length, tagged.length, `${genre} finds every game tagged with it`);
     assert.ok(hits.every((row) => row.tags.includes(genre)), `${genre} only returns its own`);
   }
   assert.equal(searchLibrary("").length, LIBRARY.length, "an empty field is the whole library");

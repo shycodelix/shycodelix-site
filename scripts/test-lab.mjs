@@ -32,10 +32,10 @@ test("the lab grid lists real files from public/media/, in order", () => {
 test("the grid has the reference measurements: 60 px thumbs, 16 px gap, 14/12.6 names, 13/11.7 timestamps", () => {
   assert.match(css, /\.desk \.lab-grid\s*\{[^}]*gap:\s*16px/s, "16 px gap");
   assert.match(css, /\.desk \.lab-grid\s*\{[^}]*padding:\s*18px/s, "18 px padding");
-  assert.match(css, /\.desk \.lab-thumb\s*\{[^}]*width:\s*60px[^}]*height:\s*60px/s, "60 px thumbnail");
-  assert.match(css, /\.desk \.lab-name\s*\{[^}]*font-size:\s*14px[^}]*line-height:\s*12\.6px/s, "14/12.6 names");
-  assert.match(css, /\.desk \.lab-file-time\s*\{[^}]*font-size:\s*13px[^}]*line-height:\s*11\.7px/s, "13/11.7 timestamps");
-  assert.match(css, /\.desk \.lab-file:hover \.lab-thumb[^{]*\{[^}]*transform:\s*translateY/s, "hover lift");
+  assert.match(css, /\.desk \.lab-grid \.lab-thumb\s*\{[^}]*width:\s*60px[^}]*height:\s*60px/s, "60 px thumbnail");
+  assert.match(css, /\.desk \.lab-grid \.lab-name\s*\{[^}]*font-size:\s*14px[^}]*line-height:\s*12\.6px/s, "14/12.6 names");
+  assert.match(css, /\.desk \.lab-grid \.lab-file-time\s*\{[^}]*font-size:\s*13px[^}]*line-height:\s*11\.7px/s, "13/11.7 timestamps");
+  assert.match(css, /\.desk \.lab-grid \.lab-file:hover \.lab-thumb[^{]*\{[^}]*transform:\s*translateY/s, "hover lift");
   assert.match(css, /\.desk \.lab-grid\[data-armed="true"\] \.lab-file\[data-in="true"\][^{]*\{[^}]*transition:/s, "scroll/load reveal motion");
   assert.ok(!/prefers-reduced-motion/.test(lab + css), "motion is never reduced");
   assert.ok(!/yanxinzhang\.com/.test(lab + read("lib/desktop/lab.js")), "no link or reference to the source site in the build");
