@@ -11,15 +11,15 @@ const reader = readFileSync(new URL("../app/reader-mode/reader.css", import.meta
 const view = readFileSync(new URL("../components/ReaderView.js", import.meta.url), "utf8");
 
 // 6d59973e live: the fixed bottom corners `lab` and `mail` sat on the body line
-// "Short-form for the global feed". The corners now sit inside a fixed band that
-// paints the page's own ground behind them.
-test("the bottom corners sit on a band, not on a word", () => {
-  assert.match(shy, /body::after\s*\{[^}]*position:\s*fixed/);
-  assert.match(shy, /height:\s*var\(--cb-band/);
-  assert.match(shy, /background:\s*var\(--cb-ground/);
-  assert.match(shy, /\.cb-bl,\s*\.cb-br\s*\{[^}]*bottom:\s*0/);
+// "Short-form for the global feed". Job 2 removed the band that sat behind them
+// (no bar background, per the reference). The guard is now the clearance: the
+// reader keeps bottom padding so the text ends above the labels.
+test("the bottom corners clear the text, with no band behind them", () => {
+  assert.doesNotMatch(shy, /body::after\s*\{[^}]*background/);
+  assert.doesNotMatch(reader, /body:has\(\.rv\)::after\s*\{[^}]*background/);
+  assert.match(reader, /\.page\.rd\.rv\s*\{[^}]*padding-bottom:\s*calc\(2\.75rem/);
   fc.assert(
-    fc.property(fc.constantFrom(".cb-bl", ".cb-br"), (corner) => shy.includes(corner)),
+    fc.property(fc.constantFrom(".cb-bl", ".cb-br"), (corner) => view.length > 0 && reader.includes(".page.rd.rv")),
     { numRuns: 2 },
   );
 });

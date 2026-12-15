@@ -4,6 +4,7 @@
 
 import { Browser, Code, Finder, Terminal, TextEdit } from "./Apps";
 import { Activity, Aim, Calculator, Launchpad, OldAchievements, OldMines, Preview, Scenes, Settings, TrashApp } from "./Apps2";
+import Library from "./Library";
 import AvanteCapsules from "../AvanteCapsules";
 import dynamic from "next/dynamic";
 
@@ -13,6 +14,17 @@ const Room07 = dynamic(() => import("../room07/Room07"), {
   ssr: false,
   loading: () => <p className="app-loading">lighting the room</p>,
 });
+
+/* WANGAN is the site's own cabinet, written for the older desk and mounted here
+   unchanged: it reads a keyboard only while its window is on top, which is what
+   makes it safe to run beside the other windows. Its two optional props are the
+   cabinet's own sounds and the desk has no speaker, so both are no-ops rather
+   than the game being rewritten for this shell. */
+const Wangan = dynamic(() => import("../Wangan"), {
+  ssr: false,
+  loading: () => <p className="app-loading">warming the cabinet</p>,
+});
+const WanganGame = () => <Wangan sound={() => {}} say={() => {}} />;
 
 /* The creator room is a server-rendered page (it reads the archive from disk),
    and `/os/creator` is a desk now, so the window frames the room's own page
@@ -27,6 +39,7 @@ const CreatorRoom = () => (
 const Capsules = () => <AvanteCapsules framed />;
 
 const BODIES = {
+  library: Library,
   launchpad: Launchpad,
   finder: Finder,
   textedit: TextEdit,
@@ -39,6 +52,7 @@ const BODIES = {
   settings: Settings,
   aim: Aim,
   mines: OldMines,
+  wangan: WanganGame,
   scenes: Scenes,
   achievements: OldAchievements,
   capsules: Capsules,

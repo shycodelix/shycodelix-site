@@ -22,6 +22,7 @@ import {
   pick, leafAt, lifted, turned, signAt, bakeLight, LAMPS,
 } from "../../lib/room07/skills.js";
 import { enterFullscreen, exitFullscreen, isFullscreen, loadDisplay, nextDisplay, saveDisplay, shownDisplay } from "../../lib/desktop/display.js";
+import Arcade from "./Arcade";
 
 const BOOKS = [
   {
@@ -647,14 +648,10 @@ export default function Room07() {
         </div>
       ) : null}
 
-      {mode === "console" ? (
-        <div className={styles.card} data-open="true" role="dialog" aria-label="The console screen">
-          <p className={styles.cardKicker}>console · CRT</p>
-          <h2>SHY-01</h2>
-          <p>Two retro machines on the shelf, cables in their sockets, and this monitor running the room&apos;s own track list.</p>
-          <div className={styles.controls}><button type="button" className={styles.control} onClick={close}>Back to the room</button></div>
-        </div>
-      ) : null}
+      {/* The monitor switched on: the PC's own panel, over the room. The room's
+          canvas keeps rendering behind it, so closing a game returns to a live
+          scene at the same spot. */}
+      {mode === "console" ? <Arcade onExit={close} /> : null}
 
       {mode === "sign" ? (
         <div className={styles.card} data-open="true" role="dialog" aria-label="The station sign">

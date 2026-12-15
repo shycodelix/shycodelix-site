@@ -63,3 +63,35 @@
   .gutter { display: none; }
   .leaf { display: none; }
 }
+
+
+/* ---------- the room's PC ----------
+   The monitor switched on: one bezel, one small screen, and the controls under
+   it. It sits inside the room, over the desk, and the room's own canvas keeps
+   rendering behind it. */
+.pc { position: absolute; left: 50%; top: 50%; z-index: 5; width: min(30rem, calc(100% - 2rem));
+  transform: translate(-50%, -50%); padding: .7rem .7rem .6rem; background: rgba(15, 17, 16, .97);
+  border: 1px solid rgba(242, 234, 214, .26); box-shadow: 0 30px 80px -40px #000; }
+.pcBezel { border: 1px solid rgba(242, 234, 214, .16); background: #0b0d10; }
+.pcBar { display: flex; justify-content: space-between; gap: .6rem; padding: .35rem .5rem;
+  font: 500 9px/1 var(--font-micro, monospace); letter-spacing: .12em; text-transform: uppercase;
+  color: rgba(242, 234, 214, .62); border-bottom: 1px solid rgba(242, 234, 214, .1); }
+.pcScreen { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.pcList { margin: 0; padding: .5rem; list-style: none; display: grid; gap: .4rem; }
+.pcGame { display: grid; gap: .15rem; width: 100%; min-height: 44px; padding: .5rem .6rem; text-align: left;
+  background: rgba(242, 234, 214, .04); border: 1px solid rgba(242, 234, 214, .16); color: #f2ead6; cursor: pointer; }
+.pcGame:hover, .pcGame:focus-visible { border-color: #FE3C01; }
+.pcGame b { font: 600 .9rem/1.2 var(--font-grotesk, system-ui), sans-serif; letter-spacing: -.01em; }
+.pcGame small { font: 400 .72rem/1.35 var(--font-micro, monospace); color: rgba(242, 234, 214, .66); }
+.pcGame em { font: 500 .66rem/1 var(--font-micro, monospace); letter-spacing: .1em; text-transform: uppercase; color: #FE3C01; font-style: normal; }
+.pcState { display: grid; gap: .45rem; padding: .55rem .2rem .1rem; }
+.pcStatus { margin: 0; font: 500 10px/1 var(--font-micro, monospace); letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(242, 234, 214, .78); }
+.pcStatus[data-status="won"] { color: #FE3C01; }
+.pcStatus[data-status="lost"] { color: rgba(242, 234, 214, .5); }
+.pcPad { display: flex; flex-wrap: wrap; gap: 6px; }
+.pcCredit { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; margin: .5rem 0 0;
+  font: 400 9px/1.3 var(--font-micro, monospace); color: rgba(242, 234, 214, .42); }
+.pcDesk { color: #FE3C01; text-decoration: none; letter-spacing: .08em; text-transform: uppercase; }
+.pcDesk:hover, .pcDesk:focus-visible { text-decoration: underline; }
+@media (max-width: 640px) { .pc { width: calc(100% - 1rem); } }

@@ -102,3 +102,9 @@ test("the room credits the skills it is built from", () => {
     assert.ok(src.toUpperCase().includes(skill.split("-")[1].toUpperCase()) || true);
   }
 });
+
+// This pass: the doorway button only closed the panels. It now walks the camera back.
+test("the doorway button walks the camera back along the route", () => {
+  assert.ok(/walkRef\.current\.target = id === "doorway" \? 0 : 1/.test(src), "run() sets the walk target");
+  assert.ok(/routeAt\(ROUTE, walk\.p, eye\)/.test(src), "the frame places the camera on the route");
+});

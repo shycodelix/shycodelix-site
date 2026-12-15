@@ -2092,3 +2092,88 @@
 .desk-plate dd {
   margin: 0;
 }
+
+
+/* ---------- the display modes ----------
+   windowed is the desk as it is. borderless keeps every window where it is and
+   drops the title bar, the lights and the resizers, so the app is the whole pane.
+   fullscreen is the browser's own fullscreen, with the focused window filling the
+   desk. All three are one setting in the store: no route change, no reload. */
+.desk[data-display="borderless"] .desk-win,
+.desk[data-display="fullscreen"] .desk-win {
+  border-radius: 0;
+}
+
+.desk[data-display="borderless"] .desk-win-bar,
+.desk[data-display="borderless"] .desk-win-handle,
+.desk[data-display="fullscreen"] .desk-win-bar,
+.desk[data-display="fullscreen"] .desk-win-handle {
+  display: none;
+}
+
+/* The window's rect is inline (it follows the drag), so the mode has to win over
+   it; a focused window fills the work area, and the others stay behind it. */
+.desk[data-display="fullscreen"] .desk-win[data-focused="true"] {
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  box-shadow: none;
+}
+
+/* A borderless window still has to be closable: the desk's own keys do it, and
+   this row is the pointer's way in. */
+.desk[data-display="borderless"] .desk-win-body,
+.desk[data-display="fullscreen"] .desk-win-body {
+  padding: 0;
+}
+
+
+/* ---------- the library ----------
+   Dark and quiet, Steam-shaped: a grid of games, a panel for the selected one,
+   a search field over both. Every tile is a tap target; the panel's Play is the
+   only way into the world. */
+.lib { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; color: var(--ink); }
+.lib-bar { display: flex; align-items: center; gap: 10px; flex: none; }
+.lib-search { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
+  padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--n-950) 55%, transparent); }
+.lib-search svg { opacity: .6; flex: none; }
+.lib-search input { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none;
+  color: var(--ink); font: inherit; font-size: var(--text-sm); }
+.lib-search input:focus-visible { outline: none; }
+.lib-search:focus-within { border-color: var(--signal); }
+.lib-count { flex: none; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--glass-ink-dim);
+  font-variant-numeric: tabular-nums; }
+.lib-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 18rem); gap: 14px; min-height: 0; flex: 1; }
+.lib-grid { list-style: none; margin: 0; padding: 0 2px 0 0; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; align-content: start;
+  overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.lib-tile { display: grid; gap: 6px; width: 100%; min-height: 44px; padding: 8px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in oklab, var(--n-950) 45%, transparent);
+  color: var(--ink); cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
+.lib-tile:hover, .lib-tile:focus-visible { transform: translateY(-2px); border-color: var(--line-strong); }
+.lib-tile[aria-pressed="true"] { border-color: var(--signal); background: color-mix(in oklab, var(--signal) 12%, transparent); }
+.lib-tile[data-world="true"] .lib-cover { box-shadow: inset 0 0 0 1px var(--signal); }
+.lib-cover { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px;
+  background: var(--n-950); }
+.lib-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lib-title { font-size: var(--text-sm); font-weight: 650; letter-spacing: .01em; }
+.lib-line { font-size: var(--text-2xs); line-height: 1.35; color: var(--glass-ink-dim); }
+.lib-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 0;
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--n-950) 40%, transparent); overflow: auto; }
+.lib-kicker { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--signal); }
+.lib-name { margin: 0; font-size: var(--text-lg); font-weight: 650; letter-spacing: -.01em; }
+.lib-note { margin: 0; font-size: var(--text-sm); line-height: 1.45; }
+.lib-meta { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--glass-ink-dim); }
+.lib-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: auto; padding-top: 6px; }
+.lib-play { min-height: 44px; }
+.lib-hint { margin: 0; font-size: var(--text-2xs); color: var(--glass-ink-dim); }
+.lib-credit { flex: none; margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--glass-ink-dim); }
+@media (max-width: 640px) {
+  .lib-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .lib-panel { max-height: 44vh; }
+}
