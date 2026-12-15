@@ -19,7 +19,7 @@ test("the bottom corners clear the text, with no band behind them", () => {
   assert.doesNotMatch(reader, /body:has\(\.rv\)::after\s*\{[^}]*background/);
   assert.match(reader, /\.page\.rd\.rv\s*\{[^}]*padding-bottom:\s*calc\(2\.75rem/);
   fc.assert(
-    fc.property(fc.constantFrom(".cb-bl", ".cb-br"), (corner) => view.length > 0 && reader.includes(".page.rd.rv")),
+    fc.property(fc.constantFrom(".cb-bl", ".cb-br"), (_corner) => view.length > 0 && reader.includes(".page.rd.rv")),
     { numRuns: 2 },
   );
 });

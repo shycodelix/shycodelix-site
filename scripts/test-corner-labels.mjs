@@ -33,7 +33,7 @@ test("the labels go to the routes they name", () => {
   const href = Object.fromEntries(CORNERS.map((c) => [c.id, c.href]));
   assert.equal(href.home, "/");
   assert.equal(href.work, "/work");
-  assert.equal(href.play, "/os/desktop", "play opens the desk in one hop, not through /os");
+  assert.match(href.play, /^\/os\/desktop\/?\?app=lab$/, "play opens the desk with the lab folder in one hop");
   assert.equal(href.about, "/about");
   // the reference's fourth label is `about` (yanxinzhang.com, read 2026-12-14);
   // a mail link was ours, and it is not one of the four

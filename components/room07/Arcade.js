@@ -114,13 +114,14 @@ function drawShooter(g, s) {
 
 const DRAW = { racer: drawRacer, stack: drawStack, shooter: drawShooter };
 
-export default function Arcade({ onExit }) {
+export default function Arcade({ onExit, initial = null }) {
   const [best, setBest] = useState({});
   const [pick, setPick] = useState(null);
   const [view, setView] = useState(null);
   const frame = useRef(null);
   const held = useRef({ left: false, right: false, fire: false });
   const canvas = useRef(null);
+  const started = useRef(false);
 
   useEffect(() => { setBest(readBest()); }, []);
 
@@ -142,6 +143,16 @@ export default function Arcade({ onExit }) {
     if (next !== frame.current) publish(next);
     return next;
   }, [publish]);
+
+  /* A Library Launch opens straight into the named cartridge, already
+     playing — no extra click between the tile and the game. */
+  useEffect(() => {
+    if (started.current || !initial || !gameById(initial)) return;
+    started.current = true;
+    const fresh = createGame(initial, Date.now() % 100000, best[initial] || 0);
+    setPick(initial);
+    publish(actionGame(fresh, "start"));
+  }, [initial, best, publish]);
 
   const leave = useCallback(() => {
     setPick(null);

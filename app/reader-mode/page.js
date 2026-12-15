@@ -2,7 +2,7 @@ import SmoothScroll from "../../components/SmoothScroll";
 import Reader from "../reader";
 import "./reader.css";
 /* The home's measured layer, after the reader's own sheet: it sets the numbers
-   read off yanxinzhang.com (refs/yxz-measured-1440.json) on this page. */
+   read off the reference (refs/yxz-measured-1440.json) on this page. */
 import "../home.css";
 import { FEED_TYPES } from "../../lib/feed";
 

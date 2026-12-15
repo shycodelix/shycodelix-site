@@ -9,5 +9,5 @@ export const metadata = {
 };
 
 export default function LabRedirect() {
-  redirect("/os/desktop");
+  redirect("/os/desktop/?app=lab");
 }

@@ -47,7 +47,7 @@ import {
   SAFETY,
 } from "../../packages/avante-engine/src/agent";
 import { browserRunner, runInWorker, RUN_TIMEOUT } from "../../lib/desktop/runner.js";
-import { REFERENCE_FILES, labStamp } from "../../packages/desktop/index.js";
+import Lab from "./Lab";
 
 const bytes = (text) => new TextEncoder().encode(text || "").length;
 const size = (n) => (n > 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : n > 1024 ? `${(n / 1024).toFixed(1)} kB` : `${n} B`);
@@ -343,17 +343,7 @@ export function Finder({ ctx, win }) {
           }}
         >
           {at === "lab" ? (
-            <div className="lab-grid" aria-label="lab folder">
-              <p className="lab-stamp" aria-hidden="true">{labStamp()}</p>
-              {REFERENCE_FILES.map((f) => (
-                <span key={f.name} className="lab-file" data-kind="reference" title={`${f.name} — reference entry; bytes to be supplied`}>
-                  <span className="lab-thumb" aria-hidden="true"><ShyIcon name={/\.(mp4|gif)$/i.test(f.name) ? "play" : "image"} size="1.4em" /></span>
-                  <span className="lab-name">{f.name}</span>
-                  <span className="lab-note">reference — bytes awaited</span>
-                </span>
-              ))}
-              <p className="app-muted">Real media in public/media/ opens in Preview at native resolution. These eight are Andrew's lab grid, absorbed as labelled reference entries until he supplies the files — no broken images.</p>
-            </div>
+            <Lab ctx={ctx} embedded />
           ) : (
           <>
           {!rows.length && <p className="app-muted finder-empty">This folder is empty. Make a file or upload one.</p>}

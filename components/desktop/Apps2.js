@@ -12,6 +12,7 @@ import AimTrainer from "../AimTrainer";
 import Minesweeper from "../Minesweeper";
 import { HOME, TRASH, basename, list, move, readFile, remove, resolvePath, usage, walk } from "../../lib/desktop/vfs.js";
 import { contrastRatio, composite, parseColor } from "../../lib/desktop/contrast.js";
+import { LAB_FILES } from "../../lib/desktop/lab.js";
 import LicencesPanel from "../LicencesPanel";
 
 const size = (n) => (n > 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : n > 1024 ? `${(n / 1024).toFixed(1)} kB` : `${n} B`);
@@ -30,11 +31,16 @@ export function Preview({ ctx, win }) {
     () => walk(tree, HOME).filter((row) => row.kind === "file" && /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(row.path)),
     [tree],
   );
-  const images = [...fromStore.map((row) => ({ name: basename(row.path), path: row.path, note: "in this desk's store" })), ...SITE_IMAGES];
+  const images = [
+    ...fromStore.map((row) => ({ name: basename(row.path), path: row.path, note: "in this desk's store" })),
+    ...SITE_IMAGES,
+    ...LAB_FILES.map((file) => ({ name: file.name, path: file.src, note: `${file.stamp} · media` })),
+  ];
   const [pick, setPick] = useState(win?.path || images[0]?.path || SITE_IMAGES[0].path);
   const [zoom, setZoom] = useState(1);
   const isStore = pick.startsWith("/home");
   const src = isStore ? (() => { try { return readFile(tree, pick); } catch { return ""; } })() : pick;
+  const isVideo = /\.(mp4|webm|mov)$/i.test(pick);
   const current = images.find((item) => item.path === pick);
 
   return (
@@ -54,7 +60,10 @@ export function Preview({ ctx, win }) {
       </div>
       <div className="preview-stage">
         {!src && <p className="app-error">That file is not readable as an image. Store a PNG, JPEG, GIF, WebP or SVG first.</p>}
-        {src && <img src={src} alt={current?.name || "preview"} style={{ width: `${zoom * 100}%`, maxWidth: "none" }} data-dpr="2" />}
+        {src && isVideo ? (
+          <video src={src} controls loop playsInline style={{ width: `${zoom * 100}%`, maxWidth: "none" }} aria-label={current?.name || "video"} />
+        ) : null}
+        {src && !isVideo ? <img src={src} alt={current?.name || "preview"} style={{ width: `${zoom * 100}%`, maxWidth: "none" }} data-dpr="2" /> : null}
       </div>
       <p className="app-muted">
         {current?.name} — {current?.note}. The stills in /stills are DPR 2 captures, so they stay sharp at 100% on a retina screen.

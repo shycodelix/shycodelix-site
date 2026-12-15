@@ -13,7 +13,7 @@ import {
   pick, leafAt, spreadAt, SLOTS, turned, setBack, lifted,
   signAt, EMISSION_FLOOR, CONTROLS, TARGET_PX, walkToDesk, ROUTE, inside, DESK, ARM,
   CONSOLES, CABLES, LAMPS, lightAt, bakeLight, LIGHT_FLOOR, LIGHT_CEIL,
-  SIGN_ROWS, LIGHTS, routeAt, cableSag, DOORWAY,
+  SIGN_ROWS, LIGHTS, routeAt, cableSag, DOORWAY, cableSegments, signCells, pixelRatioFor,
 } from "../lib/room07/skills.js";
 
 const room = readFileSync(new URL("../components/room07/Room07.js", import.meta.url), "utf8");
@@ -263,4 +263,63 @@ test("a cable hangs from its socket and sags under its own weight", () => {
     }),
     { numRuns: 100 },
   );
+  // The geometry builder consumes straight runs, never the object itself:
+  // `boxAt(...cable)` threw on mount and left the room on "lighting the room".
+  fc.assert(
+    fc.property(fc.integer({ min: 2, max: 12 }), (segments) => {
+      const runs = cableSegments(CABLES, segments);
+      assert.equal(runs.length, CABLES.length * segments, "every cable is cut into its sag segments");
+      assert.ok(runs.every(({ a, b }) => [a.x, a.y, a.z, b.x, b.y, b.z].every(Number.isFinite)), "all endpoints are real numbers");
+      assert.ok(runs.every(({ a, b }) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 0), "no zero-length cable run");
+      assert.deepEqual(runs[0].a, CABLES[0].from, "the first run starts at the socket");
+      const last = runs[runs.length - 1].b;
+      const end = CABLES[CABLES.length - 1].to;
+      assert.ok(Math.abs(last.x - end.x) < 1e-9 && Math.abs(last.y - end.y) < 1e-9 && Math.abs(last.z - end.z) < 1e-9, "and the last ends at its end");
+    }),
+    { numRuns: 100 },
+  );
+});
+
+test("the sign paints leaving and arriving layers at every frame, never blank", () => {
+  fc.assert(
+    fc.property(fc.double({ min: 0, max: 3600, noNaN: true }), (seconds) => {
+      for (const rows of [SIGN_ROWS, [["KANDA", "23:40", "14°C · AQI 32"], ["KANDA", "00:06", "13°C · AQI 29"]]]) {
+        const frame = signAt(seconds, rows);
+        const cells = signCells(frame);
+        assert.equal(cells.length, 3, "three lamp lines");
+        for (const cell of cells) {
+          assert.ok(cell.under.length > 0, "the leaving line is painted whole");
+          assert.ok(cell.over.length > 0, "the arriving line is present under the wipe");
+          assert.ok(cell.wipe >= 0 && cell.wipe <= 1, "the wipe edge stays between 0 and 1");
+        }
+        assert.ok(cells.every((cell) => cell.under === frame.from[cells.indexOf(cell)]), "under is the leaving row");
+        assert.ok(cells.every((cell) => cell.over === frame.row[cells.indexOf(cell)]), "over is the arriving row");
+        assert.ok(frame.emission >= EMISSION_FLOOR);
+      }
+    }),
+    { numRuns: 100 },
+  );
+  const changing = signCells(signAt(8 + 1.4 * 0.75, SIGN_ROWS));
+  assert.ok(changing.some((cell) => cell.wipe > 0), "a wipe actually reveals the arriving row");
+});
+
+test("the render ratio keeps the canvas budget and never drops below the floor", () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 100, max: 2400 }),
+      fc.integer({ min: 100, max: 1600 }),
+      fc.double({ min: 1, max: 3, noNaN: true }),
+      (width, height, dpr) => {
+        const ratio = pixelRatioFor({ width, height, dpr, maxPixels: 240000, min: 0.4 });
+        assert.ok(Number.isFinite(ratio), "ratio is a number");
+        assert.ok(ratio >= 0.4 - 1e-9, "never below the floor");
+        assert.ok(ratio <= Math.min(2, dpr) + 1e-9, "never above native or 2x");
+        const pixels = width * height * ratio * ratio;
+        assert.ok(pixels <= 240000 + 1e-6 || ratio === 0.4, `buffer ${pixels} exceeds the budget at ${width}x${height}@${dpr}`);
+      },
+    ),
+    { numRuns: 200 },
+  );
+  assert.ok(pixelRatioFor({ width: 980, height: 660, dpr: 2 }) < 2, "a big retina window backs off to stay in budget");
+  assert.equal(pixelRatioFor({ width: 0, height: 0, dpr: 1 }), 1, "a zero box still yields a usable ratio");
 });

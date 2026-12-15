@@ -114,7 +114,8 @@ try {
   assert.deepEqual(skills, ["room shell", "books", "cartridges", "consoles", "sign"], "the room names the five skills it was built from");
 
   const device = await page.evaluate(() => ({ ...window.__room07, want: window.devicePixelRatio }));
-  assert.equal(device.dpr, device.want, `the room renders at the device's pixel ratio (${device.dpr} of ${device.want})`);
+  assert.ok(device.dpr <= device.want && device.dpr >= 0.4, `the room's pixel ratio stays in budget (${device.dpr} of ${device.want})`);
+  assert.ok(Array.isArray(device.buffer) && device.buffer[0] > 0 && device.buffer[1] > 0, "the room exposes its drawing buffer");
   assert.ok(device.calls > 0 && device.triangles > 500, `the room draws (${device.calls} calls, ${device.triangles} triangles)`);
 
   // Reachability: sweep a grid of real client points through the same raycast
@@ -161,8 +162,17 @@ try {
         const r = e.getBoundingClientRect();
         return { id: e.dataset.control, w: Math.round(r.width), h: Math.round(r.height) };
       }));
-      assert.equal(buttons.length, 5, `${width}: five controls`);
+      assert.equal(buttons.length, 6, `${width}: display + five room controls`);
       for (const b of buttons) assert.ok(b.w >= 44 && b.h >= 44, `${width}: ${b.id} is ${b.w}x${b.h}, under 44`);
+
+      // walk from the doorway to the desk and back, with the keyboard
+      await p.locator('[data-room="room07"]').focus();
+      const startWalk = await p.evaluate(() => window.__room07State().walk);
+      assert.ok(startWalk < 0.4, `${width}: the room opens at the doorway (${startWalk})`);
+      await p.keyboard.press("w");
+      await p.waitForFunction(() => window.__room07State().walk > 0.8, null, { timeout: 15000 });
+      await p.keyboard.press("d");
+      await p.waitForFunction(() => window.__room07State().walk < 0.2, null, { timeout: 15000 });
 
       // keyboard and touch: the buttons open, the keys turn, Escape puts back.
       // Every wait reads the room's own DOM, which is what a person sees.
@@ -191,13 +201,53 @@ try {
       const back = await roomState();
       assert.equal(back.cart, "", `${width}: and nothing is left in the hand`);
 
-      measured.push({ width, height, ...frame, buttons: buttons.map((b) => `${b.id} ${b.w}x${b.h}`).join(", "), turned: cartState.angle.toFixed(2) });
+      measured.push({ width, height, ...frame, buttons: buttons.map((b) => `${b.id} ${b.w}x${b.h}`).join(", "), turned: cartState.angle.toFixed(2), buffer: (frame.buffer || []).join("x") });
     } finally {
       await ctx.close();
     }
   }
   for (const m of measured) {
-    console.log(`room ${m.width}x${m.height} dpr${m.dpr}: ${m.fps} fps, ${(1000 / m.fps).toFixed(1)} ms/frame, ${m.calls} draw calls, ${m.tris} triangles; controls ${m.buttons}`);
+    console.log(`room ${m.width}x${m.height} dpr${m.dpr} (${m.buffer || "?"}, target ${m.target}): ${m.fps} fps, ${(1000 / m.fps).toFixed(1)} ms/frame, ${m.calls} draw calls, ${m.tris} triangles; controls ${m.buttons}`);
+  }
+
+  /* ---------- lab + library: the two new doors ---------- */
+  {
+    const labPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    try {
+      await labPage.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+      const playHref = await labPage.locator(".cb-bl").getAttribute("href");
+      assert.match(playHref || "", /\/os\/desktop\/?\?app=lab/, "the play corner label opens the lab grid");
+      await labPage.locator(".cb-bl").click();
+      await labPage.locator('.desk-win[data-window="lab"]').waitFor({ timeout: 20000 });
+      await labPage.locator('.desk-win[data-window="lab"] .lab-file').first().waitFor({ timeout: 20000 });
+      const labTiles = await labPage.locator('.desk-win[data-window="lab"] .lab-file').count();
+      assert.ok(labTiles >= 8, `lab opens from the play corner with its grid (${labTiles} tiles)`);
+      const stamped = await labPage.locator('.desk-win[data-window="lab"] .lab-file-time').count();
+      assert.equal(stamped, labTiles, "every lab tile has a timestamp caption");
+      // the file browser's lab folder is the same grid
+      await labPage.goto(`${base}/os/desktop/?app=finder`, { waitUntil: "domcontentloaded" });
+      await labPage.locator('.desk-win[data-window="finder"]').waitFor({ timeout: 20000 });
+      await labPage.getByRole("button", { name: "lab", exact: true }).click();
+      await labPage.locator(".desk-win .lab-grid .lab-file").first().waitFor({ timeout: 8000 });
+      assert.equal(await labPage.locator(".desk-win .lab-grid .lab-file").count(), labTiles, "Finder's lab folder shows the same tiles");
+      // Library: every tile has one Launch button, and Launch opens a real window
+      await labPage.goto(`${base}/os/desktop/?app=library`, { waitUntil: "domcontentloaded" });
+      await labPage.locator(".lib-tile").first().waitFor({ timeout: 20000 });
+      const tiles = await labPage.locator(".lib-tile").count();
+      const launches = await labPage.locator(".lib-launch").count();
+      assert.ok(tiles >= 8 && launches === tiles, `every library tile has a Launch button (${launches}/${tiles})`);
+      const installed = await labPage.locator(".lib-count").innerText();
+      assert.match(installed, new RegExp(`${tiles} installed`), "the installed count is shown");
+      await labPage.locator(".lib-launch").first().click();
+      await labPage.locator('.desk-win[data-window="aow"]').waitFor({ timeout: 20000 });
+      await labPage.locator(".aow-canvas").waitFor({ timeout: 20000 });
+      await labPage.locator('.desk-win[data-window="aow"] .desk-win-light[data-kind="close"]').click();
+      await labPage.locator('.desk-win[data-window="aow"]').waitFor({ state: "detached", timeout: 8000 });
+      await labPage.locator(".lib-launch").nth(1).click();
+      await labPage.locator('.desk-win[data-window="openworld"]').waitFor({ timeout: 20000 });
+    } finally {
+      await labPage.close();
+    }
   }
 
   // No WebGL context leak on a route change: leaving the desk must dispose the

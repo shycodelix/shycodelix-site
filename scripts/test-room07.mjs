@@ -108,3 +108,14 @@ test("the doorway button walks the camera back along the route", () => {
   assert.ok(/walkRef\.current\.target = id === "doorway" \? 0 : 1/.test(src), "run() sets the walk target");
   assert.ok(/routeAt\(ROUTE, walk\.p, eye\)/.test(src), "the frame places the camera on the route");
 });
+
+// This pass: the shell was constructed with `boxAt(...cable)` over objects,
+// which threw a TypeError before the first frame. Cables now come from runs.
+test("cables and the sign are built from the pure helpers", () => {
+  assert.ok(/cableSegments\(CABLES/.test(src), "the shell walks cableSegments()");
+  assert.ok(!/boxAt\(\.\.\.cable/.test(src), "no object is spread into boxAt");
+  assert.ok(/signAt\(\(now - startedAt\) \/ 1000, SIGN_ROWS\)/.test(src), "the sign reads SIGN_ROWS");
+  assert.ok(/paintSign\(signCtx, 768, 192, signFrame\)/.test(src), "the sign paints the frame through signCells");
+  assert.ok(/signCells\(frame\)/.test(src), "the leaving and arriving rows are two layers");
+  assert.ok(/pixelRatioFor\(/.test(src), "the renderer ratio comes from the budget helper");
+});

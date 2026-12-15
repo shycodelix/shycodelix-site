@@ -732,9 +732,13 @@ export default function DesktopShell({ initialApp = "finder" }) {
         <a className="room-back" href="/os">← Back to the room</a>
       )}
 
-      {/* The desktop's own icon, beside the wallpaper. The world is reachable
-          from here, from the Dock and from Launchpad, and from nowhere else. */}
+      {/* The desktop's own icon, beside the wallpaper. The lab grid opens from
+          here, from the play corner label and from the file browser. */}
       <div className="desk-icons">
+        <button type="button" className="desk-icon" aria-label="Open the lab folder" title="Open the lab folder" onClick={() => openApp("lab")}>
+          <ShyIcon name="image" size="1.6em" />
+          <span>lab</span>
+        </button>
       </div>
 
       {/* menu bar */}

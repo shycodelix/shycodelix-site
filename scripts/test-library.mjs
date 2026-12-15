@@ -1,55 +1,106 @@
-/* The library: one door to the world, and every tile a real game.
-   Run: node --test scripts/test-library.mjs */
+/* The library: every game launches a real window, with a cover, version,
+   installed count and a Play/Playing state. Run: node --test scripts/test-library.mjs */
 import test from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import { readFileSync } from "node:fs";
-import { LIBRARY, GENRES, searchLibrary, selectedOf, playTarget, playable, bestOf } from "../lib/desktop/library.js";
+import { existsSync, readFileSync } from "node:fs";
+import {
+  LIBRARY, GENRES, searchLibrary, selectedOf, playTarget, playable, bestOf,
+  installedCount, tileState,
+} from "../lib/desktop/library.js";
 import { APPS, DOCK_APPS, appById } from "../lib/desktop/apps.js";
+import { createState, windowsReducer } from "../lib/desktop/windows.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const appBody = read("components/desktop/AppBody.js");
+const bodyBlock = appBody.slice(appBody.indexOf("const BODIES = {"), appBody.indexOf("};", appBody.indexOf("const BODIES = {")));
+const bodyIds = new Set([...bodyBlock.matchAll(/^\s+([a-zA-Z0-9_-]+):/gm)].map((m) => m[1]));
 
-test("the world is the top tile, and every tile can be played", () => {
+test("the library is a complete, playable catalogue", () => {
   assert.equal(LIBRARY[0].world, true, "Avante Open World leads");
   assert.equal(LIBRARY.filter((row) => row.world).length, 1, "one world, one tile");
-  assert.equal(playable(), true, "every row names an app, a title and a line");
-  for (const row of LIBRARY) {
-    assert.ok(appById(row.app), `${row.id} opens a real desk app (${row.app})`);
-    assert.ok(row.cover.startsWith("/stills/"), `${row.id} uses this site's own still`);
-  }
+  assert.equal(playable(), true, "every row names an app, a cover, a version and a line");
+  assert.equal(installedCount(), LIBRARY.length, "every listed game is installed");
+  assert.ok(LIBRARY.some((row) => row.id === "streamer-room"), "the Streamer Room is listed");
+  assert.ok(LIBRARY.some((row) => row.id === "clipfarm"), "clipfarm is listed");
+  assert.ok(LIBRARY.some((row) => row.id === "avante-open-world"), "Avante Open World is listed");
+  fc.assert(
+    fc.property(fc.array(fc.anything(), { maxLength: 20 }), (junk) => {
+      const count = installedCount(junk);
+      assert.ok(Number.isInteger(count) && count >= 0 && count <= junk.filter((row) => row && row.app).length);
+    }),
+    { numRuns: 100 },
+  );
 });
 
-test("the world is reachable only through the library", () => {
-  // One app launches the world, and it is the library's own tile — no separate
-  // launcher, nav entry or deep route anywhere in the desk.
-  const appBody = read("components/desktop/AppBody.js");
-  assert.match(appBody, /openworld: Room07/, "the world is an app on the desk");
+/* One test per entry: its Launch button resolves to an app with a body, and
+   opening it creates a real window — no dead link, no preview. */
+for (const row of LIBRARY) {
+  test(`library entry ${row.id} launches a real window (${row.app})`, () => {
+    assert.ok(row.title.length > 2, `${row.id}: title`);
+    assert.ok(row.line.length > 8, `${row.id}: one-line description`);
+    assert.match(row.version, /^\d+\.\d+\.\d+$/, `${row.id}: version`);
+    assert.ok(row.cover.startsWith("/"), `${row.id}: cover is a local file`);
+    assert.ok(existsSync(new URL(`../public${row.cover}`, import.meta.url)), `${row.id}: cover exists on disk (${row.cover})`);
+    assert.ok(APPS.some((app) => app.id === row.app), `${row.id}: app registered`);
+    assert.ok(bodyIds.has(row.app), `${row.id}: app has a body in AppBody.js`);
+    const target = playTarget(row);
+    assert.ok(target, `${row.id}: play target`);
+    assert.equal(target.kind, row.world ? "world" : "app");
+    assert.equal(target.id, row.app);
+    const app = appById(target.id);
+    let state = createState();
+    state = windowsReducer(state, { type: "open", app, options: target.path ? { path: target.path } : {} });
+    const win = state.windows.find((w) => w.appId === row.app);
+    assert.ok(win, `${row.id}: opens a window`);
+    if (target.path) assert.equal(win.path, target.path, `${row.id}: opens the named cartridge`);
+    assert.equal(tileState(row, state.windows), "Playing", `${row.id}: tile shows its Playing state`);
+    assert.equal(tileState(row, []), "Play", `${row.id}: idle tile shows Play`);
+  });
+}
+
+test("Avante Open World has one door: its library tile and the app it opens", () => {
+  assert.match(appBody, /aow: AvanteOpenWorld/, "the world is an app on the desk");
   const library = read("components/desktop/Library.js");
-  assert.match(library, /ctx\?\.openApp\?\.\(target\.id/, "the library opens it");
-  // No other component opens the world by id.
+  assert.match(library, /ctx\?\.openApp\?\.\(target\.id/, "the library is the one launcher");
   for (const file of ["components/desktop/Apps.js", "components/desktop/Apps2.js", "components/desktop/DesktopShell.js"]) {
-    assert.ok(!/openApp\("openworld"|open:\s*"openworld"/.test(read(file)), `${file} does not open the world`);
+    assert.ok(!/openApp\("aow"|open:\s*"aow"/.test(read(file)), `${file} does not open the world`);
   }
-  // A direct world URL lands on the desk with the world closed: /os forwards to
-  // /os/desktop and boots nothing.
   const os = read("app/os/page.js");
   assert.match(os, /WorldRedirect/);
-  assert.match(read("app/os/WorldRedirect.js"), /\/os\/desktop/, "and the redirect carries no app query");
-  assert.ok(!/app=openworld/.test(read("app/os/WorldRedirect.js")), "the desk opens with no window");
+  assert.match(read("app/os/WorldRedirect.js"), /\/os\/desktop/, "the old /os route carries no app query");
+  assert.ok(!/app=aow/.test(read("app/os/WorldRedirect.js")));
+  const row = LIBRARY.find((entry) => entry.world);
+  assert.equal(row.app, "aow");
 });
 
-test("Play resolves to an app and never to a preview", () => {
+test("Play resolves to a real target for every row, including a cartridge path", () => {
   fc.assert(
     fc.property(fc.constantFrom(...LIBRARY.map((r) => r.id)), (id) => {
       const row = LIBRARY.find((r) => r.id === id);
       const target = playTarget(row);
       assert.ok(target, `${id} plays something`);
-      assert.equal(target.kind, row.world ? "world" : "app");
-      assert.ok(appById(target.id) || row.world, `${id} maps to a real app`);
+      assert.ok(appById(target.id), `${id} maps to a real app`);
+      assert.ok(bodyIds.has(target.id), `${id} has a body`);
     }),
     { numRuns: LIBRARY.length * 10 },
   );
   assert.equal(playTarget(null), null);
+  assert.equal(playTarget({ app: "" }), null);
+});
+
+test("tile state is Play or Playing, and only the launched tile is Playing", () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 0, max: LIBRARY.length - 1 }), fc.array(fc.anything(), { maxLength: 6 }), (index, junk) => {
+      const row = LIBRARY[index];
+      assert.equal(tileState(row, junk), "Play");
+      assert.ok(["Play", "Playing"].includes(tileState(row, [{ appId: row.app, path: row.path || null }])));
+    }),
+    { numRuns: 100 },
+  );
+  const row = LIBRARY.find((entry) => entry.app === "arcade");
+  assert.equal(tileState(row, [{ appId: "arcade", path: "stack" }]), "Play", "another cartridge does not mark this tile Playing");
+  assert.equal(tileState(row, [{ appId: "arcade", path: row.path }]), "Playing");
 });
 
 test("search is a filter, an empty field is everything, and nothing else", () => {
@@ -62,6 +113,7 @@ test("search is a filter, an empty field is everything, and nothing else", () =>
   assert.equal(searchLibrary("   ").length, LIBRARY.length, "and so is whitespace");
   assert.equal(searchLibrary("zzzz-nothing").length, 0);
   assert.equal(searchLibrary("WANGAN").length, 1, "search is case-insensitive");
+  assert.ok(searchLibrary("clipfarm").some((row) => row.id === "clipfarm"));
   fc.assert(
     fc.property(fc.string(), (q) => {
       const hits = searchLibrary(q);
@@ -96,12 +148,19 @@ test("the library is an app on the desk and in the dock, first in the dock", () 
   assert.ok(APPS.some((app) => app.id === "library" && app.keywords.includes("games")));
 });
 
-test("every control in the library is a 44 px target with a key", () => {
+test("every control in the library is a 44 px target with motion on every tile", () => {
   const css = read("app/desktop.css");
   assert.match(css, /\.lib-tile\s*\{[^}]*min-height:\s*44px/s, "a tile is a tap target");
   assert.match(css, /\.lib-search input\s*\{[^}]*min-height:\s*44px/s, "so is the search field");
+  assert.match(css, /\.lib-launch\s*\{[^}]*min-height:\s*44px/s, "so is Launch");
+  assert.match(css, /\.lib-launch\s*\{[^}]*min-width:\s*44px/s, "and its width on the phone");
+  assert.match(css, /\.lib-tile\s*\{[^}]*animation:\s*libIn/s, "every tile animates in");
+  assert.match(css, /\.lib-tile:hover[^{]*\{[^}]*transform:\s*translateY/s, "every tile lifts on hover");
+  assert.match(css, /\.lib-tile:hover \.lib-cover img[^{]*\{[^}]*transform:\s*scale/s, "and its cover moves");
   const library = read("components/desktop/Library.js");
   assert.match(library, /onKeyDown/, "Enter is handled");
   assert.match(library, /aria-pressed/, "the picked tile is announced");
+  assert.match(library, /installed/, "the installed count is printed");
+  assert.match(library, /lib-state/, "and each tile carries its Play state");
   assert.ok(!/prefers-reduced-motion/.test(library + css), "motion is never reduced");
 });

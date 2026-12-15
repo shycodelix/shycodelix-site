@@ -3,7 +3,7 @@
    CornerBars — four bare corner labels, one per corner, no bar, no background.
    Top left `shy*` goes home; top right `work` is the work index; bottom left
    `play` opens the Desktop OS at /os/desktop; bottom right `about` is the
-   reference's fourth label (yanxinzhang.com, read 2026-12-14), not a mail
+   reference's fourth label (read 2026-12-14), not a mail
    shortcut.
 
    Every route carries all four. The desk used to hide them because its menu bar

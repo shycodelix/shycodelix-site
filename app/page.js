@@ -1,7 +1,7 @@
 import SmoothScroll from "../components/SmoothScroll";
 import HomeView from "../components/HomeView";
 /* The home's measured layer, after the shared editorial sheet. It sets the
-   numbers read off yanxinzhang.com in refs/yxz-measured-1440.json. The reader
+   numbers read off the reference in refs/yxz-measured-1440.json. The reader
    stays mounted at /reader-mode/; `/` is the full editorial home with the
    hero, statement, play, featured work, what i do, clients and closing. */
 import "./home.css";

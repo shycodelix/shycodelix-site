@@ -552,7 +552,21 @@ const ownership = [];
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
+// No link or reference to the layout source sneaks into the shipped build.
+const leakedSource = [];
+{
+  const chunkDir = join(ROOT, "_next/static/chunks");
+  const files = [
+    ...(await htmlFiles(ROOT)),
+    ...(await cssFiles(ROOT)),
+    ...(existsSync(chunkDir) ? (await readdir(chunkDir)).filter((f) => f.endsWith(".js")).map((f) => join(chunkDir, f)) : []),
+  ];
+  for (const file of files) {
+    if ((await readFile(file, "utf8")).includes("yanxinzhang.com")) leakedSource.push(file.slice(ROOT.length + 1));
+  }
+}
+
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && !leakedSource.length && moreContrast) {
   // ---- The shell's own facts, which no other check can see -------------------
   //
   // Three things the desktop claims that only the build output can prove: the
@@ -676,6 +690,11 @@ if (carried.length) {
   for (const entry of carried) {
     console.error(`  ${entry.page}: ${Math.round(entry.share * 100)}% of ${Math.round(entry.total / 1024)} KiB is ${entry.chunks[0].name}`);
   }
+}
+
+if (leakedSource.length) {
+  console.error("These built files still carry a reference to yanxinzhang.com:");
+  for (const file of leakedSource) console.error(`  ${file}`);
 }
 
 if (overBudget.length) {

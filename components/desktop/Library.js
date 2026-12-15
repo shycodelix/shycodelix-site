@@ -1,32 +1,32 @@
 "use client";
-/* The game library. Dark, quiet, Steam-shaped: a grid of games on the left, the
-   selected game's panel on the right, a search field over both. Play starts the
-   real thing — the desk app, in its own window, or the world in this one.
+/* The game library. Dark, quiet, Steam-shaped: a grid of cover tiles on the
+   left, the selected game's panel on the right, a search field over both.
+   Every tile carries its name, one-line description, version, a Play/Playing
+   state and one clear Launch button that opens the real app window at once.
 
-   This is the only door into the world. There is no launcher button, deep route
-   or nav entry anywhere else, and no tile that "previews": a tile opens an app
-   or it is not in the list (lib/desktop/library.js proves that in the gate).
+   lib/desktop/library.js proves every row maps to a real app and a real file;
+   no tile previews and no link is dead.
 */
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import ShyIcon from "../ShyIcon";
-import { LIBRARY, searchLibrary, selectedOf, playTarget, bestOf } from "../../lib/desktop/library.js";
+import { LIBRARY, searchLibrary, selectedOf, playTarget, bestOf, installedCount, tileState } from "../../lib/desktop/library.js";
 
 export default function Library({ ctx }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(LIBRARY[0]?.id || "");
-  const grid = useRef(null);
 
   const rows = useMemo(() => searchLibrary(query, LIBRARY), [query]);
   const selected = selectedOf(rows, picked);
   const best = bestOf(ctx?.libraryBest, selected?.id);
+  const installed = installedCount();
+  const windows = ctx?.windows || [];
 
   const play = (row) => {
     const target = playTarget(row);
     if (!target) return;
-    // The world is the room, and the room is the desk's own app: it opens as a
-    // window here, so closing it lands back on the desk, not on a route.
-    ctx?.openApp?.(target.id, {});
+    // Direct launch: the app opens in its own window on the desk, in one click.
+    ctx?.openApp?.(target.id, target.path ? { path: target.path } : {});
   };
 
   return (
@@ -47,51 +47,69 @@ export default function Library({ ctx }) {
             aria-label="Search the library"
           />
         </label>
-        <span className="lib-count">{rows.length} of {LIBRARY.length}</span>
+        <span className="lib-count">{installed} installed · showing {rows.length} of {LIBRARY.length}</span>
       </div>
 
       <div className="lib-body">
-        <ul className="lib-grid" ref={grid} aria-label="Games">
-          {rows.map((row) => (
-            <li key={row.id}>
-              <button
-                type="button"
-                className="lib-tile"
-                aria-pressed={selected?.id === row.id}
-                data-world={row.world ? "true" : "false"}
-                onClick={() => setPicked(row.id)}
-                onDoubleClick={() => play(row)}
-              >
-                <span className="lib-cover" aria-hidden="true">
-                  {/* The stills are the site's own DPR 2 captures served at native
-                      size; the tile crops, it never scales a bitmap up. */}
-                  <img src={row.cover} alt="" width="320" height="180" loading="lazy" />
-                </span>
-                <span className="lib-title">{row.title}</span>
-                <span className="lib-line">{row.line}</span>
-              </button>
-            </li>
-          ))}
+        <ul className="lib-grid" aria-label="Games">
+          {rows.map((row, index) => {
+            const state = tileState(row, windows);
+            return (
+              <li key={row.id}>
+                <article className="lib-tile" data-running={state === "Playing" ? "true" : "false"} style={{ "--lib-i": index }}>
+                  <button
+                    type="button"
+                    className="lib-pick"
+                    aria-pressed={selected?.id === row.id}
+                    aria-label={`${row.title}, version ${row.version}`}
+                    onClick={() => setPicked(row.id)}
+                    onDoubleClick={() => play(row)}
+                  >
+                    <span className="lib-cover" aria-hidden="true">
+                      <img src={row.cover} alt="" width="320" height="180" loading="lazy" />
+                    </span>
+                  </button>
+                  <div className="lib-info">
+                    <h3 className="lib-title">{row.title}</h3>
+                    <p className="lib-line">{row.line}</p>
+                    <p className="lib-meta">
+                      <span>v{row.version}</span>
+                      <span className="lib-state" data-state={state === "Playing" ? "playing" : "play"}>{state}</span>
+                    </p>
+                    <button
+                      type="button"
+                      className="shy-btn lib-launch"
+                      data-size="sm"
+                      aria-label={`Launch ${row.title}`}
+                      onClick={() => play(row)}
+                    >
+                      <ShyIcon name="play" size="0.9em" /> Launch
+                    </button>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
         </ul>
 
         {selected ? (
           <section className="lib-panel" aria-label={`${selected.title} details`}>
-            <p className="lib-kicker">{selected.world ? "open world" : "game"}</p>
+            <p className="lib-kicker">{selected.world ? "open world" : selected.tags[0]}</p>
             <h3 className="lib-name">{selected.title}</h3>
             <p className="lib-note">{selected.note}</p>
             <p className="lib-meta">
-              {selected.tags.join(" · ")}
+              v{selected.version} · {selected.tags.join(" · ")}
               {best ? ` · best ${best}` : ""}
             </p>
             <div className="lib-actions">
               <button type="button" className="shy-btn lib-play" data-size="lg" onClick={() => play(selected)}>
-                <ShyIcon name="play" size="0.9em" /> Play
+                <ShyIcon name="play" size="0.9em" /> Launch {selected.title}
               </button>
               {rows.length === 0 ? <p className="app-muted">Nothing matches “{query}”.</p> : null}
             </div>
-            {selected.world ? (
-              <p className="lib-hint">Opens the penthouse in this window. Esc returns to the desk.</p>
-            ) : null}
+            <p className="lib-hint">
+              {tileState(selected, windows) === "Playing" ? "Running on this desk now." : "Opens a real window on this desk in one click."}
+            </p>
           </section>
         ) : (
           <section className="lib-panel">
@@ -100,7 +118,7 @@ export default function Library({ ctx }) {
         )}
       </div>
 
-      <p className="lib-credit">covers: this site&apos;s own DPR 2 stills · games: this repo</p>
+      <p className="lib-credit">covers: this site&apos;s own art and clipfarm screenshots (MIT) · {installed} games installed · every tile launches a real window</p>
     </div>
   );
 }
