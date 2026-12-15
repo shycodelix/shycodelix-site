@@ -14,7 +14,10 @@ const ROUTES = ["/", "/work", "/work/acadarena", "/about", "/os", "/os/desktop",
 test("the four corners are shy*, work, about and lab, one per corner", () => {
   assert.deepEqual(CORNERS.map((c) => c.corner), ["cb-tl", "cb-tr", "cb-bl", "cb-br"]);
   assert.deepEqual(CORNERS.map((c) => c.label), ["shy*", "work", "about", "lab"]);
-  assert.deepEqual(CORNERS.map((c) => c.href), ["/", "/work", "/about", "/os"]);
+  assert.deepEqual(CORNERS.map((c) => c.href), ["/", "/work", "/about", "/os/desktop"]);
+  // `lab` goes straight to the desk: /os only replaces itself with the desk on
+  // the client, which is a hop the label does not need.
+  assert.equal(CORNERS[3].href, "/os/desktop", "lab lands on the desk in one hop");
 });
 
 // Bug: the labels were hidden on /os and on the reader, so the desk had no

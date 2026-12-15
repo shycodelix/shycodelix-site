@@ -215,6 +215,8 @@ test("the PC is one object in the room, and the games are inside it", () => {
   assert.match(arcade, /localStorage/, "the best score is kept");
   assert.match(arcade, /Back to the room/, "and there is a way back at any time");
   assert.match(arcade, /MengTo\/Skills \(MIT\)/, "the room's own credit stays");
+  assert.match(arcade, /href="\/os\/desktop"/, "and the monitor reaches the desk in one hop");
+  assert.ok(!/href="\/os"/.test(arcade), "/os would be a redirect hop, not a link");
 });
 
 test("every control on the PC is a 44 px target and has a key", () => {

@@ -300,7 +300,10 @@ export default function Arcade({ onExit }) {
       </div>
 
       <p className={styles.pcCredit}>
-        games: original code, MIT · room: MengTo/Skills (MIT) · one accent {ACCENT}
+        {/* The desk the monitor is part of, one hop away and out of the games'
+            way: the games stay in this panel, the OS is a route. */}
+        <a className={styles.pcDesk} href="/os/desktop">Desktop OS ↗</a>
+        <span>games: original code, MIT · room: MengTo/Skills (MIT) · one accent {ACCENT}</span>
       </p>
     </div>
   );

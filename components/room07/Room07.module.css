@@ -80,5 +80,8 @@
 .pcStatus[data-status="won"] { color: #FE3C01; }
 .pcStatus[data-status="lost"] { color: rgba(242, 234, 214, .5); }
 .pcPad { display: flex; flex-wrap: wrap; gap: 6px; }
-.pcCredit { margin: .5rem 0 0; font: 400 9px/1.3 var(--font-micro, monospace); color: rgba(242, 234, 214, .42); }
+.pcCredit { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; margin: .5rem 0 0;
+  font: 400 9px/1.3 var(--font-micro, monospace); color: rgba(242, 234, 214, .42); }
+.pcDesk { color: #FE3C01; text-decoration: none; letter-spacing: .08em; text-transform: uppercase; }
+.pcDesk:hover, .pcDesk:focus-visible { text-decoration: underline; }
 @media (max-width: 640px) { .pc { width: calc(100% - 1rem); } }
