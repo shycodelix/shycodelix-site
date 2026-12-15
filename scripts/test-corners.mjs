@@ -11,13 +11,14 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 // The routes a visitor can reach: each label is current on its own route only.
 const ROUTES = ["/", "/work", "/work/acadarena", "/about", "/os", "/os/desktop", "/reader-mode", "/room"];
 
-test("the four corners are shy*, work, about and lab, one per corner", () => {
+test("the four corners are shy*, work, about and play, one per corner", () => {
   assert.deepEqual(CORNERS.map((c) => c.corner), ["cb-tl", "cb-tr", "cb-bl", "cb-br"]);
-  assert.deepEqual(CORNERS.map((c) => c.label), ["shy*", "work", "about", "lab"]);
+  // `lab` was the reference's word for a flat grid of experiments. Ours opens
+  // the desk, so it says so: play.
+  assert.deepEqual(CORNERS.map((c) => c.label), ["shy*", "work", "about", "play"]);
   assert.deepEqual(CORNERS.map((c) => c.href), ["/", "/work", "/about", "/os/desktop"]);
-  // `lab` goes straight to the desk: /os only replaces itself with the desk on
-  // the client, which is a hop the label does not need.
-  assert.equal(CORNERS[3].href, "/os/desktop", "lab lands on the desk in one hop");
+  assert.equal(CORNERS[3].href, "/os/desktop", "play lands on the desk in one hop");
+  assert.ok(!CORNERS.some((c) => c.label === "lab"), "no corner still says lab");
 });
 
 // Bug: the labels were hidden on /os and on the reader, so the desk had no
@@ -40,7 +41,7 @@ test("the current label is the route's own, and at most one is current", () => {
     const current = CORNERS.filter((c) => isCurrent(c, pathname));
     assert.ok(current.length <= 1, `${pathname} marks ${current.length} labels`);
   }
-  assert.equal(CORNERS.find((c) => isCurrent(c, "/os/desktop")).label, "lab");
+  assert.equal(CORNERS.find((c) => isCurrent(c, "/os/desktop")).label, "play");
   assert.equal(CORNERS.find((c) => isCurrent(c, "/work/acadarena")).label, "work");
   assert.equal(CORNERS.find((c) => isCurrent(c, "/")).label, "shy*");
   fc.assert(

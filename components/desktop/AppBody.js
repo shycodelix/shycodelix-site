@@ -4,6 +4,7 @@
 
 import { Browser, Code, Finder, Terminal, TextEdit } from "./Apps";
 import { Activity, Aim, Calculator, Launchpad, OldAchievements, OldMines, Preview, Scenes, Settings, TrashApp } from "./Apps2";
+import Library from "./Library";
 import AvanteCapsules from "../AvanteCapsules";
 import dynamic from "next/dynamic";
 
@@ -27,6 +28,7 @@ const CreatorRoom = () => (
 const Capsules = () => <AvanteCapsules framed />;
 
 const BODIES = {
+  library: Library,
   launchpad: Launchpad,
   finder: Finder,
   textedit: TextEdit,
