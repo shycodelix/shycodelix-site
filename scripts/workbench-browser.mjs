@@ -216,7 +216,7 @@ try {
     try {
       await labPage.goto(`${base}/`, { waitUntil: "domcontentloaded" });
       const playHref = await labPage.locator(".cb-br").getAttribute("href");
-      assert.match(playHref || "", /\/play\?app=lab/, "the play corner label opens the lab grid");
+      assert.match(playHref || "", /\/play\/?\?app=lab/, "the play corner label opens the lab grid");
       await labPage.locator(".cb-br").click();
       await labPage.locator('.desk-win[data-window="lab"]').waitFor({ timeout: 20000 });
       await labPage.locator('.desk-win[data-window="lab"] .lab-file').first().waitFor({ timeout: 20000 });

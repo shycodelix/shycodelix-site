@@ -2,7 +2,8 @@
 
 Each invariant is stated, then what proves it. Run the tests with:
 
-    node --test scripts/test-room07.mjs     # 13 tests, fast-check properties
+    node --test scripts/test-room07.mjs     # source-shape and gate checks
+    node --test scripts/test-room07-skills.mjs  # fast-check properties
     node scripts/workbench-browser.mjs      # browser flow against `out/`
 
 | invariant | verdict | proof |
@@ -18,6 +19,18 @@ Each invariant is stated, then what proves it. Run the tests with:
 | a turning leaf keeps its width | **proved** | `leaf keeps its width at every point of the turn` — polyline length within 6 mm of 0.208 m for 80 random turns. |
 | the window manager stays well formed | **proved** | `the window manager keeps unique ids, a top window and a known app` — property over random open/focus/close sequences. |
 | a nonsense motion setting resolves to Full | **proved** | `a nonsense motion scale resolves to full motion` (`5b821987`). |
+
+## 2026-12-15 pass — the five skills finished and the doors in
+
+| invariant | verdict | proof |
+| --- | --- | --- |
+| the room is walkable doorway → desk | **proved** | `the room is walkable from the doorway to the desk` and `the walk from the doorway reaches the desk and stays in the room` (properties over route progress: inside the room, standing height, continuous, last point within arm's reach), plus the browser flow: opens at the doorway, `W` walks past 0.8, `D` returns below 0.2, at 390 and 1440. |
+| every interactive thing is reachable keyboard and touch | **proved** | `CONTROLS` has one key and one 44 px button per object; the browser flow asserts six `[data-control]` buttons at ≥44×44 at both widths, turns the book and cartridge with arrows, and Escape puts the cartridge back. |
+| the sign wipes from Japanese to weather without blanking | **proved** | `the sign paints leaving and arriving layers at every frame, never blank` — property over 0–3600 s: three lamp lines, leaving row whole, arriving row under the wipe, emission ≥ floor. |
+| cables hang from their sockets and cannot crash the mount | **proved** | `cableSegments` property: every sag is cut into segments with finite endpoints, starts at the socket and ends at its end; the shell builder consumes runs, never spreads an object. |
+| the canvas keeps its pixel budget and never drops below the floor | **proved** | `pixelRatioFor` property over 200 random box/dpr pairs: ratio ≥ 0.4, ≤ min(2, dpr), buffer ≤ 240 000 px unless clamped at the floor; the browser flow reads dpr, buffer and target from `window.__room07`. |
+| every library tile launches a real window | **proved** | `test-library.mjs` — one test per entry opens a window through the reducer, checks its app has a body and its tile reads Playing; browser flow launches Open World and Streamer Room by their own Launch buttons. |
+| the lab grid opens from the desktop, the play corner and Finder | **proved** | `test-lab.mjs` checks all three doors and the real `public/media/` files; browser flow clicks the bottom-right play corner on `/` and lands on `/play?app=lab` with eight stamped tiles, then opens Finder's lab folder. |
 
 ## Broken, with the counterexample
 

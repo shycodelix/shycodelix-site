@@ -38,6 +38,34 @@ I will not claim a GPU frame rate I did not see.
 one canvas, and its own work fits in 0.24 ms — far inside 60 fps. **What is not
 proved:** 60 frames per second on a real GPU, because there is none here.
 
+## 2026-12-15 pass — the five skills finished, adaptive ratio
+
+Measured by `scripts/workbench-browser.mjs` in CI Chromium (software
+rasteriser, no GPU), deviceScaleFactor 2, after 2.5 s of frames per width.
+The room now trades internal resolution toward its target (35 fps at ≤640 px
+wide, 60 fps above) with a 0.4 floor, and never stops moving.
+
+| | before (recorded above) | after (2026-12-15) |
+| --- | --- | --- |
+| fps at 390×844 | 18.3 | **18** (target 35) |
+| frame time at 390×844 | 54.73 ms | **55.6 ms** (own render 0.53 ms) |
+| draw calls at 390×844 | 5 | **5** |
+| triangles | 1 744 | **5 056** |
+| fps at 1440×900 | 7.7 | **16** (target 60) |
+| frame time at 1440×900 | 129.65 ms | **62.5 ms** (own render 0.79 ms) |
+| draw calls at 1440×900 | 5 | **5** |
+| canvas ratio | 1 (native CSS in room-bench) | 0.647 @390 (230×393), 0.4 @1440 (380×236) |
+
+**No speed target is claimed here.** The two target numbers (35 fps at 390,
+60 fps at 1440) are not met by this CI Chromium: it has no GPU, and a frame is
+dominated by software compositing of the canvas (55 ms at 390, 62 ms at 1440)
+while the room's own render call costs 0.53 ms and 0.79 ms — under 5 % of a
+60 fps budget. At 1440 the adaptive ratio doubled the measured frame rate
+against the previous record (7.7 → 16 fps) with the same five draw calls; at
+390 it is flat (18.3 → 18 fps) while the scene grew from 1 744 to 5 056
+triangles (cables, aged console shells, keys, CRT bezel). Proving 35/60 needs a
+GPU-backed browser run; the numbers above are what was actually measured.
+
 ## What was cut to get there
 
 1. **92 → 5 draw calls.** All twenty-three boxes of the shell (walls, floor,
