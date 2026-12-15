@@ -394,6 +394,7 @@ jobs:
             exit 0
           fi
           git commit -m "docs(home): record the measured home [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${{ github.ref_name }}"
 
   # Opt-in from the required path, and kept honest by the calendar: a benchmark
