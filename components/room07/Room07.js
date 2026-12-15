@@ -17,6 +17,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import styles from "./Room07.module.css";
+import Arcade from "./Arcade";
 import {
   ACCENT, CARTRIDGES, SLOTS, CONSOLES, CABLES, CONTROLS, TARGET_PX,
   pick, leafAt, lifted, turned, signAt,
@@ -505,6 +506,10 @@ export default function Room07() {
         // here, and the desk never sees the keys the room uses — it closes the
         // top window on Escape, which must not close the room under a book.
         const key = ev.key.toLowerCase();
+        // The PC owns the keyboard while it is on: arrows steer, space drops and
+        // Escape backs out. A capture handler that swallowed those would make the
+        // games unplayable with the keys they print.
+        if (uiRef.current.mode === "console") return;
         const isArrow = key === "arrowright" || key === "arrowleft";
         const control = CONTROLS.find((c) => c.key === key);
         const ours = key === "escape" || Boolean(control) || (isArrow && uiRef.current.mode !== "room");
@@ -584,14 +589,7 @@ export default function Room07() {
         </div>
       ) : null}
 
-      {mode === "console" ? (
-        <div className={styles.card} data-open="true" role="dialog" aria-label="The console screen">
-          <p className={styles.cardKicker}>console · CRT</p>
-          <h2>SHY-01</h2>
-          <p>Two retro machines on the shelf, cables in their sockets, and this monitor running the room&apos;s own track list.</p>
-          <div className={styles.controls}><button type="button" className={styles.control} onClick={close}>Back to the room</button></div>
-        </div>
-      ) : null}
+      {mode === "console" ? <Arcade onExit={close} /> : null}
 
       {mode === "sign" ? (
         <div className={styles.card} data-open="true" role="dialog" aria-label="The station sign">
