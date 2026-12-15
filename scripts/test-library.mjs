@@ -136,7 +136,7 @@ test("a best score is a positive whole number or nothing", () => {
   fc.assert(
     fc.property(fc.anything(), (junk) => {
       const value = bestOf({ racer: junk }, "racer");
-      assert.ok(Number.isInteger(value) && value >= 0, `${String(junk)} reads as ${value}`);
+      assert.ok(Number.isInteger(value) && value >= 0, `a stored best reads as ${value}`);
     }),
     { numRuns: 200 },
   );
