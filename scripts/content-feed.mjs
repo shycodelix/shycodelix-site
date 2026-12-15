@@ -15,6 +15,7 @@
  */
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import "./import-shim.mjs";
+import { SITE_URL } from "../lib/site/canonical.js";
 
 const { profile, lookingFor, capabilities, achievements, experience, avante } = await import("../app/data.js");
 const { clips } = await import("../app/videos.js");
@@ -36,7 +37,7 @@ function contentStamp() {
 
 const feed = {
   site: "shycodelix",
-  canonical: "https://shy-jble.freemilk.app",
+  canonical: SITE_URL,
   contentStamp: contentStamp(),
   person: {
     name: profile.name,
@@ -65,7 +66,7 @@ const feed = {
       title: study?.title || slug,
       summary: study?.standfirst || "",
       disciplines: study?.disciplines || [],
-      url: `https://shy-jble.freemilk.app/work/${slug}`,
+      url: `${SITE_URL}/work/${slug}`,
     };
   }),
   // The chat window's personas, as data. The archive and the window are written

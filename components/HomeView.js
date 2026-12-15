@@ -3,6 +3,7 @@ import Reveal from "./Reveal";
 import { photoByName } from "../app/photo-set.js";
 import HomeTone from "./HomeTone";
 import { socialLinks } from "../data/resume";
+import { SITE_URL } from "../lib/site/canonical";
 import {
   HOME_CLIENTS,
   HOME_EMAIL,
@@ -149,7 +150,7 @@ export default function HomeView() {
               jobTitle: "Esports operations, production and content",
               description:
                 "Video editing, team management, events production, social media and marketing. Founder of Avante Esports. Philippines.",
-              url: "https://shy-jble.freemilk.app/",
+              url: `${SITE_URL}/`,
               email: `mailto:${HOME_EMAIL}`,
               address: {
                 "@type": "PostalAddress",
@@ -163,7 +164,7 @@ export default function HomeView() {
               "@context": "https://schema.org",
               "@type": "BreadcrumbList",
               itemListElement: [
-                { "@type": "ListItem", position: 1, name: "Home", item: "https://shy-jble.freemilk.app/" },
+                { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
               ],
             },
           ]),

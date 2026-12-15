@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { SITE_HOST } from "../lib/site/canonical.js";
 const require = createRequire(import.meta.url);
 const { createElement: h } = require("react");
 const { ImageResponse } = require("next/og");
@@ -94,7 +95,7 @@ export function desktopCard() {
       ),
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1A63C4", border: "3px solid #1450A8", padding: "8px 16px" } },
         h("div", { style: { display: "flex", background: "#3C9B3C", color: "#FFFFFF", border: "3px solid #14560F", padding: "6px 20px", fontSize: 18 } }, "Start"),
-        h("div", { style: { display: "flex", color: "#FFFFFF", fontSize: 18 } }, "shy-jble.freemilk.app")
+        h("div", { style: { display: "flex", color: "#FFFFFF", fontSize: 18 } }, SITE_HOST)
       )
     )
   );

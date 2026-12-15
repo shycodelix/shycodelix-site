@@ -10,6 +10,7 @@ import Link from "next/link";
 import { profile, capabilities, experience, achievements, avante, gear } from "../app/data";
 import { caseStudies, caseStudyOrder } from "../app/work/case-studies";
 import { READER_SECTIONS } from "./readerTabs";
+import { SITE_URL } from "../lib/site/canonical";
 
 const SECTIONS = READER_SECTIONS;
 
@@ -148,7 +149,7 @@ export default function ReaderView() {
           name: "shycodelix",
           jobTitle: "Esports operations, production and content",
           description: "Video editing, team management, events production, social media and marketing. Founder of Avante Esports. Philippines.",
-          url: "https://shy-jble.freemilk.app/",
+          url: `${SITE_URL}/`,
           email: `mailto:${profile.email}`,
           address: { "@type": "PostalAddress", addressLocality: "Cebu City", addressCountry: "PH" },
           worksFor: { "@type": "Organization", name: "Avante Esports" },
@@ -165,8 +166,8 @@ export default function ReaderView() {
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Home", item: "https://shy-jble.freemilk.app/" },
-            { "@type": "ListItem", position: 2, name: "Reader mode", item: "https://shy-jble.freemilk.app/reader-mode" },
+            { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+            { "@type": "ListItem", position: 2, name: "Reader mode", item: `${SITE_URL}/reader-mode` },
           ],
         },
       ]) }} />

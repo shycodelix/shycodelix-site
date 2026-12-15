@@ -1,4 +1,5 @@
 import CreatorRoom3D from "../../components/CreatorRoom3D";
+import { SITE_URL } from "../../lib/site/canonical";
 import "./room.css";
 
 export const metadata = {
@@ -31,8 +32,8 @@ const breadcrumb = {
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
-        { "@type": "ListItem", position: 2, name: "The creator room", item: "https://shy-jble.freemilk.app/room" },
+        { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name: "The creator room", item: `${SITE_URL}/room` },
       ],
     },
     {
@@ -42,7 +43,7 @@ const breadcrumb = {
       name: "The creator room — shy penthouse",
       description:
         "A penthouse studio walked in first person: PBR surfaces, a window onto the shy district, and five props that open the rest of the site.",
-      url: "https://shy-jble.freemilk.app/room",
+      url: `${SITE_URL}/room`,
     },
   ],
 };

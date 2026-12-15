@@ -4,6 +4,7 @@ import RouteEnter from "../../components/RouteEnter";
 import { archive } from "../data";
 import { emptySlots, pillars, profileLine, socialLinks, timeline } from "../../data/resume";
 import { FEED_TYPES } from "../../lib/feed";
+import { SITE_URL } from "../../lib/site/canonical";
 
 const description =
   "Adam B. Aseniero, also Andrew Raphael — video editor, creator talent manager and content creator in Mandaue City and Cebu City, Philippines. The dated record, three lanes and the portraits.";
@@ -36,7 +37,7 @@ export default function AboutPage() {
     alternateName: ["Andrew Raphael", "shycodelix"],
     jobTitle: "Video editor, creator talent manager, content creator",
     email: `mailto:${profileLine.email}`,
-    url: "https://shy-jble.freemilk.app/about",
+    url: `${SITE_URL}/about`,
     address: { "@type": "PostalAddress", addressLocality: "Cebu City", addressRegion: "Cebu", addressCountry: "PH" },
     worksFor: { "@type": "Organization", name: "Avante Esports" },
     sameAs: socialLinks.map(([, href]) => href),
@@ -47,8 +48,8 @@ export default function AboutPage() {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://shy-jble.freemilk.app/" },
-      { "@type": "ListItem", position: 2, name: "About", item: "https://shy-jble.freemilk.app/about" },
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "About", item: `${SITE_URL}/about` },
     ],
   };
 

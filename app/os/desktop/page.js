@@ -1,4 +1,5 @@
 import DesktopShell from "../../../components/desktop/DesktopShell";
+import { SITE_URL } from "../../../lib/site/canonical";
 // The ported room-desktop windows (aim trainer, achievements, minesweeper) keep
 // their own sheet; it is loaded before the desk's so the desk still wins.
 import "../../creator-room.css";
@@ -35,13 +36,13 @@ const structuredData = [
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "@id": "https://shy-jble.freemilk.app/os/desktop#app",
+    "@id": `${SITE_URL}/os/desktop#app`,
     name: "shycodelix OS",
     description: "An interactive desktop with real window management, local tools and a terminal.",
     applicationCategory: "EntertainmentApplication",
     operatingSystem: "Any",
     browserRequirements: "JavaScript enabled",
-    url: "https://shy-jble.freemilk.app/os/desktop",
+    url: `${SITE_URL}/os/desktop`,
   },
   {
     // The desk's own deep link: `?app=` opens an app directly, so a share can
@@ -56,16 +57,16 @@ const structuredData = [
     browserRequirements: "JavaScript enabled",
     isAccessibleForFree: true,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-    url: "https://shy-jble.freemilk.app/os/desktop",
-    isPartOf: { "@id": "https://shy-jble.freemilk.app/os/desktop#app" },
+    url: `${SITE_URL}/os/desktop`,
+    isPartOf: { "@id": `${SITE_URL}/os/desktop#app` },
   },
   {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
-      { "@type": "ListItem", position: 2, name: "Avante Open World", item: "https://shy-jble.freemilk.app/os" },
-      { "@type": "ListItem", position: 3, name: "Desktop", item: "https://shy-jble.freemilk.app/os/desktop" },
+      { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Avante Open World", item: `${SITE_URL}/os` },
+      { "@type": "ListItem", position: 3, name: "Desktop", item: `${SITE_URL}/os/desktop` },
     ],
   },
 ];

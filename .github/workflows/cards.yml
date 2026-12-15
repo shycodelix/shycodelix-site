@@ -10,7 +10,9 @@ on:
     paths:
       - "app/work/**/opengraph-image.js"
       - "app/work/og-card.js"
+      - "scripts/og-card.mjs"
       - "scripts/og-sync.mjs"
+      - "lib/site/canonical.js"
   workflow_dispatch:
 
 permissions:

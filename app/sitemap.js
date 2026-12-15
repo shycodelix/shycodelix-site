@@ -1,8 +1,8 @@
 import { caseStudyOrder } from "./work/case-studies";
+import { SITE_URL } from "../lib/site/canonical";
 
-// The address the site is published from. It is repeated in app/layout.js, the
-// share card's taskbar text and the README; this is the one that a crawler reads.
-const host = "https://shy-jble.freemilk.app";
+// The address the site is published from, read from the one canonical module.
+const host = SITE_URL;
 
 export const dynamic = "force-static";
 
