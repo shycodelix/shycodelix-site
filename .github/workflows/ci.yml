@@ -132,6 +132,8 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
       - uses: actions/download-artifact@v4
         with:
           name: out
@@ -220,6 +222,8 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
       - uses: actions/download-artifact@v4
         with:
           name: out
@@ -267,6 +271,8 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
       - uses: actions/download-artifact@v4
         with:
           name: out
@@ -326,6 +332,8 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
       - uses: actions/download-artifact@v4
         with:
           name: out
@@ -444,6 +452,8 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
       - uses: actions/download-artifact@v4
         with:
           name: out

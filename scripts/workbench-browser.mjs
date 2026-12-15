@@ -207,7 +207,7 @@ try {
     }
   }
   for (const m of measured) {
-    console.log(`room ${m.width}x${m.height} dpr${m.dpr} (${m.buffer || "?"}, target ${m.target}): ${m.fps} fps, ${(1000 / m.fps).toFixed(1)} ms/frame, ${m.calls} draw calls, ${m.tris} triangles; controls ${m.buttons}`);
+    console.log(`room ${m.width}x${m.height} dpr${m.dpr} (${m.buffer || "?"}, target ${m.target}): ${m.fps} fps, ${(1000 / m.fps).toFixed(1)} ms/frame, ${m.calls} draw calls, ${m.tris} triangles, ${m.gpuMs ?? m.renderMs ?? "?"} ms own render; controls ${m.buttons}`);
   }
 
   /* ---------- lab + library: the two new doors ---------- */
