@@ -15,6 +15,17 @@ const Room07 = dynamic(() => import("../room07/Room07"), {
   loading: () => <p className="app-loading">lighting the room</p>,
 });
 
+/* WANGAN is the site's own cabinet, written for the older desk and mounted here
+   unchanged: it reads a keyboard only while its window is on top, which is what
+   makes it safe to run beside the other windows. Its two optional props are the
+   cabinet's own sounds and the desk has no speaker, so both are no-ops rather
+   than the game being rewritten for this shell. */
+const Wangan = dynamic(() => import("../Wangan"), {
+  ssr: false,
+  loading: () => <p className="app-loading">warming the cabinet</p>,
+});
+const WanganGame = () => <Wangan sound={() => {}} say={() => {}} />;
+
 /* The creator room is a server-rendered page (it reads the archive from disk),
    and `/os/creator` is a desk now, so the window frames the room's own page
    instead of the desk route: a frame of the desk would be a desk inside a desk.
@@ -41,6 +52,7 @@ const BODIES = {
   settings: Settings,
   aim: Aim,
   mines: OldMines,
+  wangan: WanganGame,
   scenes: Scenes,
   achievements: OldAchievements,
   capsules: Capsules,
