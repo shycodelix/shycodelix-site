@@ -1545,7 +1545,7 @@ a:focus-visible .alt-cut { display: inline; }
   color: var(--ed-faint);
 }
 
-/* ---------- yanxinzhang measured additions (2026-12-12) ---------- */
+/* ---------- reference measured additions (2026-12-12) ---------- */
 
 /* section rhythm */
 .ed-sec--intro { padding: 105px 40px 180px; }
