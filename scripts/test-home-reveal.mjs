@@ -11,7 +11,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
-import { REVEAL_IN, nextReveal, shouldShow } from "../lib/site/revealState.js";
+import { nextReveal, shouldShow } from "../lib/site/revealState.js";
 
 const root = new URL("../", import.meta.url).pathname;
 const reveal = readFileSync(root + "components/Reveal.js", "utf8");

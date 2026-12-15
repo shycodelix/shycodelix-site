@@ -49,7 +49,7 @@ export default function AvanteOpenWorld() {
     const ctx = el.getContext("2d");
     if (!ctx) return undefined;
     const car = { x: 0, y: 0, heading: 0, speed: 0, distance: 0 };
-    let cam = { x: 0, y: 0 };
+    const cam = { x: 0, y: 0 };
     let w = 1;
     let h = 1;
     let dpr = 1;

@@ -555,7 +555,6 @@ const ownership = [];
 // No link or reference to the layout source sneaks into the shipped build.
 const leakedSource = [];
 {
-  const chunkDir = join(ROOT, "_next/static/chunks");
   const files = [
     ...(await htmlFiles(ROOT)),
     ...(await cssFiles(ROOT)),

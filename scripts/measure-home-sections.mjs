@@ -72,7 +72,7 @@ async function readView(width, height, mobile, shots) {
   const page = await ctx.newPage();
   await page.addInitScript(() => {
     window.__longTasks = [];
-    try { new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__longTasks.push(Math.round(e.duration)); }).observe({ entryTypes: ["longtask"] }); } catch {}
+    try { new window.PerformanceObserver((list) => { for (const e of list.getEntries()) window.__longTasks.push(Math.round(e.duration)); }).observe({ entryTypes: ["longtask"] }); } catch {}
   });
   const started = Date.now();
   await page.goto(`${BASE}/`, { waitUntil: "networkidle", timeout: 60000 });
@@ -82,7 +82,7 @@ async function readView(width, height, mobile, shots) {
   const view = {
     width, height,
     loadMs,
-    layout: await page.evaluate((width) => {
+    layout: await page.evaluate((vw) => {
       const stmt = document.querySelector(".ho-stmt");
       const rect = stmt.getBoundingClientRect();
       return {
@@ -90,7 +90,7 @@ async function readView(width, height, mobile, shots) {
         statementOverflow: stmt.scrollWidth - stmt.clientWidth,
         statementRight: Math.round(rect.right),
         statementHeight: Math.round(rect.height),
-        fits: rect.right <= width + 0.5 && stmt.scrollWidth <= stmt.clientWidth + 1,
+        fits: rect.right <= vw + 0.5 && stmt.scrollWidth <= stmt.clientWidth + 1,
       };
     }, width),
     opacities: { afterLoad: assertAllOne(await revealState(page), `${width} after load`) },
