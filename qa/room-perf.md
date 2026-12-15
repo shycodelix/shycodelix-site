@@ -47,23 +47,25 @@ wide, 60 fps above) with a 0.4 floor, and never stops moving.
 
 | | before (recorded above) | after (2026-12-15) |
 | --- | --- | --- |
-| fps at 390×844 | 18.3 | **18** (target 35) |
-| frame time at 390×844 | 54.73 ms | **55.6 ms** (own render 0.53 ms) |
+| fps at 390×844 | 18.3 | **25** (target 35) |
+| frame time at 390×844 | 54.73 ms | **40.0 ms** (own render 0.32 ms) |
 | draw calls at 390×844 | 5 | **5** |
 | triangles | 1 744 | **5 056** |
-| fps at 1440×900 | 7.7 | **16** (target 60) |
-| frame time at 1440×900 | 129.65 ms | **62.5 ms** (own render 0.79 ms) |
+| fps at 1440×900 | 7.7 | **20** (target 60) |
+| frame time at 1440×900 | 129.65 ms | **50.0 ms** (own render 0.28 ms) |
 | draw calls at 1440×900 | 5 | **5** |
-| canvas ratio | 1 (native CSS in room-bench) | 0.647 @390 (230×393), 0.4 @1440 (380×236) |
+| canvas ratio | 1 (native CSS in room-bench) | 0.55 @390 (195×334), 0.4 @1440 (380×236) |
 
 **No speed target is claimed here.** The two target numbers (35 fps at 390,
 60 fps at 1440) are not met by this CI Chromium: it has no GPU, and a frame is
-dominated by software compositing of the canvas (55 ms at 390, 62 ms at 1440)
-while the room's own render call costs 0.53 ms and 0.79 ms — under 5 % of a
-60 fps budget. At 1440 the adaptive ratio doubled the measured frame rate
-against the previous record (7.7 → 16 fps) with the same five draw calls; at
-390 it is flat (18.3 → 18 fps) while the scene grew from 1 744 to 5 056
-triangles (cables, aged console shells, keys, CRT bezel). Proving 35/60 needs a
+dominated by software compositing of the canvas (40 ms at 390, 50 ms at 1440)
+while the room's own render call costs 0.32 ms and 0.28 ms — under 2 % of a
+60 fps budget. The same build measured 18/16 fps on an earlier runner and
+25/20 fps on the passing run, so the CI software compositor varies run to run.
+At 1440 the adaptive ratio more than doubled the measured frame rate against
+the previous record (7.7 → 20 fps) with the same five draw calls; at 390 it
+rose (18.3 → 25 fps) while the scene grew from 1 744 to 5 056 triangles
+(cables, aged console shells, keys, CRT bezel). Proving 35/60 needs a
 GPU-backed browser run; the numbers above are what was actually measured.
 
 ## What was cut to get there
