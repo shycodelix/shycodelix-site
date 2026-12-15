@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-14T03:42:47.536Z",
-  "base": "http://127.0.0.1:3001",
+  "measuredAt": "2026-12-15T04:12:14.991Z",
+  "base": "cloud preview",
   "reference": "https://yanxinzhang.com/",
   "viewport": {
     "width": 1440,
@@ -11,7 +11,7 @@
     "body.fontFamily": "Outfit",
     "hero.h1.fontSize": 166,
     "hero.h1.lineHeight": 166,
-    "hero.h1.letterSpacing": -6.6,
+    "hero.h1.letterSpacing": -6.64,
     "hero.h1.fontWeight": 600,
     "hero.h1.lines": 3,
     "statement.fontSize": 36,
@@ -19,87 +19,107 @@
     "accent": "#fe3c01"
   },
   "extra": {
-    "pageHeight": 7427,
-    "accentToken": "#fe3c01",
-    "mail": {
-      "fontSize": 13.6,
-      "lineHeight": 13.6,
-      "letterSpacing": 0,
-      "fontWeight": 500,
-      "color": "#fe3c01",
-      "background": "#000000",
-      "borderRadius": 26,
-      "width": 260.4,
-      "height": 54,
-      "layoutWidth": 260.4,
-      "layoutHeight": 54
-    },
-    "workPadding": {
-      "top": 130,
-      "right": 0,
-      "bottom": 80,
-      "left": 0
-    },
-    "ink": "#f2ead6",
-    "paper": "#0b0c0b",
-    "notCarried": [
-      "nav.height",
-      "nav.paddingX",
-      "nav.paddingY",
-      "nav.label.size",
-      "nav.label.weight",
-      "hero.media.bleed",
-      "intro.paddingTop",
-      "intro.paddingX",
-      "intro.paddingBottom",
-      "featured.paddingTop",
-      "featured.paddingX",
-      "featured.paddingBottom",
-      "body.fontSize",
-      "alt.fontFamily",
-      "card.a.width",
-      "card.a.height",
-      "card.b.width",
-      "card.b.height",
-      "card.c.width",
-      "card.c.height",
-      "pill.width",
-      "pill.height",
-      "pill.radius",
-      "statement.wordGap",
-      "accentInk",
-      "ink",
-      "paper"
-    ]
-  },
-  "phone": {
-    "viewport": {
-      "width": 390,
-      "height": 844
-    },
-    "values": {
-      "hero.h1.fontSize": 44.967,
-      "statement.fontSize": 20,
-      "headLines": [
-        {
-          "text": "operations,",
-          "width": 343,
-          "textWidth": 343
-        },
-        {
-          "text": "production,",
-          "width": 343,
-          "textWidth": 343
-        },
-        {
-          "text": "content*",
-          "width": 343,
-          "textWidth": 343
-        }
+    "pageHeight": 10434,
+    "pageHeight390": 9374,
+    "overflow1440": 0,
+    "overflow390": 0,
+    "sections": [
+      [
+        "ho-hero",
+        45,
+        810
       ],
-      "headClipped": false,
-      "pageHeight": 8252,
-      "overflow": 0
-    }
+      [
+        "ho-intro",
+        900,
+        717
+      ],
+      [
+        "ho-play-sec",
+        1617,
+        771.8
+      ],
+      [
+        "ho-featured",
+        2388.8,
+        2724.39
+      ],
+      [
+        "ho-what",
+        5113.19,
+        1453.5
+      ],
+      [
+        "ho-clients",
+        6566.69,
+        1260
+      ],
+      [
+        "ho-close",
+        7826.69,
+        1340
+      ],
+      [
+        "ho-foot",
+        9166.69,
+        1203.3
+      ]
+    ],
+    "pill": {
+      "x": 40,
+      "y": 1403,
+      "w": 260.39,
+      "h": 54,
+      "radius": 26,
+      "bg": "rgb(254, 60, 1)"
+    },
+    "play": {
+      "x": 633.69,
+      "y": 1955.89,
+      "w": 157.39,
+      "h": 94,
+      "radius": 70
+    },
+    "card": {
+      "x": 379.81,
+      "y": 2826.8,
+      "w": 327.69,
+      "h": 306.59,
+      "gap": "10px"
+    },
+    "headings": [
+      {
+        "text": "operations,production,content*",
+        "fontSize": 166,
+        "lineHeight": 166,
+        "letterSpacing": -6.64,
+        "fontWeight": 600,
+        "fontFamily": "Outfit"
+      },
+      {
+        "text": "featured work*",
+        "fontSize": 166,
+        "lineHeight": 166,
+        "letterSpacing": -6.64,
+        "fontWeight": 600,
+        "fontFamily": "Outfit"
+      },
+      {
+        "text": "what i do*",
+        "fontSize": 166,
+        "lineHeight": 166,
+        "letterSpacing": -6.64,
+        "fontWeight": 600,
+        "fontFamily": "Outfit"
+      },
+      {
+        "text": "clients*",
+        "fontSize": 166,
+        "lineHeight": 166,
+        "letterSpacing": -6.64,
+        "fontWeight": 600,
+        "fontFamily": "Outfit"
+      }
+    ]
   }
 }

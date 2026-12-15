@@ -97,3 +97,503 @@
    three already exist in this reader's own sheet and component, and nothing
    here lowers them. There is no reduced-motion branch: motion is the design,
    and it plays for every visitor. */
+
+/* ---------------------------------------------------------------------------
+   The editorial home at `/`.
+
+   Structure and measured rhythm follow refs/yxz-measured-1440.json. Every
+   section box is sized at 1440 so the page lands on 10434px; below 900px the
+   boxes become flow height and the type steps down. Colour comes only from
+   the editorial tokens: black on white, one accent.
+   --------------------------------------------------------------------------- */
+
+html:has(.ho-page),
+body:has(.ho-page) {
+  background: var(--ed-paper);
+}
+html:has(.ho-page) {
+  --cb-ground: var(--ed-paper);
+  --cb-band: var(--ed-bar);
+}
+/* The corner labels are difference-blended so they invert over the dark
+   clients band. A fixed wrapper creates a stacking context, which would blend
+   the white labels only with the wrapper instead of the page and leave them
+   white on white; the labels are fixed themselves, so the wrapper stays in flow. */
+body:has(.ho-page) .cb-set {
+  position: static;
+}
+body:has(.ho-page)::after {
+  border-top-color: var(--ed-line);
+}
+
+.page.cr.ho-page {
+  padding-top: 45px;
+  padding-bottom: var(--ed-bar);
+  background: var(--ed-paper);
+  color: var(--ed-ink);
+  overflow-x: clip;
+}
+
+.ho-page main {
+  padding: 0;
+}
+
+/* hero: y 45, h 810, media bleeds 37.6 px each side */
+.ho-hero {
+  box-sizing: border-box;
+  height: 810px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: clip;
+}
+.ho-hero-title,
+.ho-head {
+  display: block;
+  margin: 0;
+  font-family: var(--ed-display);
+  font-size: clamp(44.967px, 11.53vw, 166px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  text-transform: none;
+  color: inherit;
+}
+.ho-hero-title {
+  padding: 0 50px 0 140px;
+}
+.ho-hero-title > span {
+  display: block;
+  white-space: nowrap;
+}
+.ho-hero-title i {
+  font-style: normal;
+  color: var(--ed-accent);
+}
+.ho-hero-media {
+  width: calc(100% + 75.2px);
+  margin-left: -37.6px;
+  height: 312px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ho-hero-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* intro: y 900, h 717; statement 36/54; pill at y 1403 */
+.ho-intro {
+  box-sizing: border-box;
+  height: 717px;
+  margin-top: 45px;
+  padding: 105px 40px 0;
+}
+.ho-stmt {
+  min-height: 378px;
+  margin: 0;
+  color: var(--ed-ink);
+}
+.ho-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 260.4px;
+  height: 54px;
+  margin-top: 20px;
+  border-radius: 26px;
+  background: var(--ed-accent);
+  color: var(--ed-accent-ink);
+  font-family: var(--ed-display);
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform var(--dur-fast) var(--ed-ease);
+}
+.ho-pill:hover,
+.ho-pill:focus-visible {
+  transform: translate3d(0, -2px, 0);
+}
+
+/* play: y 1617, h 771.8; circle 157.4 x 94 at x 633.7, y 1955.9 */
+.ho-play-sec {
+  position: relative;
+  height: 771.8px;
+}
+.ho-play {
+  position: absolute;
+  left: 633.7px;
+  top: 338.9px;
+  display: grid;
+  place-items: center;
+  width: 157.4px;
+  height: 94px;
+  border: 2px solid var(--ed-ink);
+  border-radius: 70px;
+  color: var(--ed-ink);
+  font-family: var(--ed-display);
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform var(--dur-fast) var(--ed-ease), background-color var(--dur-fast) var(--ed-ease), color var(--dur-fast) var(--ed-ease);
+}
+.ho-play:hover,
+.ho-play:focus-visible {
+  transform: translate3d(0, -2px, 0);
+  background: var(--ed-ink);
+  color: var(--ed-paper);
+}
+
+/* featured work: y 2388.8, h 2724.4, padding 130 0 80; cards 327.7 x 306.6, gap 10 */
+.ho-featured {
+  box-sizing: border-box;
+  height: 2724.4px;
+  padding: 130px 50px 80px;
+}
+.ho-featured-head {
+  margin: 0 0 142px;
+}
+.ho-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 327.7px);
+  grid-auto-rows: 306.6px;
+  gap: 10px;
+  justify-content: center;
+}
+.ho-card {
+  display: flex;
+  flex-direction: column;
+  width: 327.7px;
+  height: 306.6px;
+  overflow: hidden;
+  border: 1px solid var(--ed-line);
+  background: var(--ed-paper);
+  color: var(--ed-ink);
+  text-decoration: none;
+  transition: transform var(--dur-fast) var(--ed-ease), border-color var(--dur-fast) var(--ed-ease);
+}
+.ho-card:hover,
+.ho-card:focus-visible {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--ed-ink);
+}
+.ho-card-img {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  object-fit: contain;
+  background: var(--ed-ink);
+}
+.ho-card-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  height: 76px;
+  padding: 0 14px;
+  border-top: 1px solid var(--ed-line);
+}
+.ho-card-copy b {
+  font-family: var(--ed-display);
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.ho-card-copy em {
+  font-family: var(--ed-text);
+  font-size: 12px;
+  line-height: 1.2;
+  font-style: normal;
+  color: var(--ed-faint);
+}
+
+/* what i do: h1 at x 35, y 5233.1; three pillars with (01.01)–(03.06) */
+.ho-what {
+  box-sizing: border-box;
+  height: 1453.5px;
+  padding: 119.9px 35px 0;
+}
+.ho-what .ho-head {
+  margin: 0 0 100px;
+}
+.ho-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  height: 1067.6px;
+}
+.ho-pillar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ho-pillar-n {
+  margin: 0 0 10px;
+  font-family: var(--ed-display);
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 900;
+  color: var(--ed-blue);
+}
+.ho-pillar h3 {
+  margin: 0 0 12px;
+  font-family: var(--ed-display);
+  font-size: clamp(27px, 3.91vw, 50px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  text-transform: none;
+}
+.ho-pillar-body {
+  margin: 0;
+  max-width: 38ch;
+  font-family: var(--ed-text);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ed-faint);
+}
+.ho-pillar-list {
+  list-style: none;
+  margin: auto 0 0;
+  padding: 0;
+  height: 760px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-top: 1px solid var(--ed-line);
+}
+.ho-pillar-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding-top: 12px;
+  border-bottom: 1px solid var(--ed-line);
+  font-family: var(--ed-display);
+  font-size: 18px;
+  line-height: 1.1;
+  font-weight: 500;
+}
+.ho-pillar-list li span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ed-faint);
+}
+
+/* clients: inverse, h1 at x 301.4, y 6566.7 */
+.ho-clients {
+  box-sizing: border-box;
+  height: 1260px;
+  padding: 0 50px 100px 301.4px;
+  background: var(--ed-ink);
+  color: var(--ed-paper);
+}
+.ho-clients .ho-head {
+  margin: 0;
+  color: var(--ed-paper);
+}
+.ho-clients-line {
+  margin: 24px 0 0;
+  font-family: var(--ed-text);
+  font-size: 13px;
+  line-height: 1.2;
+  color: color-mix(in oklab, var(--ed-paper) 56%, var(--ed-ink));
+}
+.ho-clients-list {
+  list-style: none;
+  margin: 180px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 32px;
+}
+.ho-clients-list li {
+  display: flex;
+  align-items: center;
+  min-height: 170px;
+  border-top: 1px solid color-mix(in oklab, var(--ed-paper) 18%, var(--ed-ink));
+  font-family: var(--ed-display);
+  font-size: clamp(18px, 1.8vw, 26px);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* closing and footer: got a project in mind? / let's talk + email, SHY* /26 */
+.ho-close {
+  box-sizing: border-box;
+  height: 1340px;
+  padding: 0 50px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+}
+.ho-close-mail {
+  display: inline-block;
+  margin-top: 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid currentColor;
+  color: var(--ed-ink);
+  font-family: var(--ed-display);
+  font-size: clamp(22px, 3.5vw, 50px);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  transition: transform var(--dur-fast) var(--ed-ease);
+}
+.ho-close-mail:hover,
+.ho-close-mail:focus-visible {
+  transform: translate3d(6px, 0, 0);
+}
+.page.cr .ho-foot {
+  background: var(--ed-paper);
+  color: var(--ed-ink);
+}
+.ho-foot {
+  box-sizing: border-box;
+  height: 1203.3px;
+  padding: 72px 50px 88px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-top: 1px solid var(--ed-line);
+}
+.ho-foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  font-family: var(--ed-text);
+  font-size: 13px;
+}
+.ho-foot-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ed-ink);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.ho-foot-links a:hover,
+.ho-foot-links a:focus-visible {
+  border-bottom-color: currentColor;
+}
+.ho-stamp {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .page.cr.ho-page {
+    padding-top: 72px;
+  }
+  .ho-hero {
+    height: auto;
+    gap: 24px;
+    overflow: visible;
+  }
+  .ho-hero-title {
+    padding: 0 20px;
+  }
+  .ho-hero-media {
+    width: 100%;
+    margin-left: 0;
+    height: 220px;
+    grid-template-columns: 1fr;
+  }
+  .ho-hero-media img:not(:first-child) {
+    display: none;
+  }
+  .ho-intro {
+    height: auto;
+    margin-top: 0;
+    padding: 56px 20px 72px;
+  }
+  .ho-stmt {
+    min-height: 0;
+    font-size: 20px;
+    line-height: 30px;
+  }
+  .ho-stmt .ed-stmt-word {
+    margin-right: 5px;
+  }
+  .ho-pill {
+    margin-top: 32px;
+  }
+  .ho-play-sec {
+    height: 300px;
+    display: grid;
+    place-items: center;
+  }
+  .ho-play {
+    position: static;
+  }
+  .ho-featured {
+    height: auto;
+    padding: 72px 20px 56px;
+  }
+  .ho-featured-head {
+    margin: 0 0 36px;
+  }
+  .ho-cards {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 306.6px;
+    justify-items: center;
+  }
+  .ho-card {
+    width: 100%;
+    max-width: 327.7px;
+  }
+  .ho-what {
+    height: auto;
+    padding: 80px 20px 64px;
+  }
+  .ho-what .ho-head {
+    margin: 0 0 56px;
+  }
+  .ho-pillars {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 56px;
+  }
+  .ho-pillar-list {
+    height: auto;
+    margin-top: 28px;
+    gap: 0;
+  }
+  .ho-pillar-list li {
+    padding: 14px 0;
+  }
+  .ho-clients {
+    height: auto;
+    padding: 72px 20px 80px;
+  }
+  .ho-clients-list {
+    margin-top: 64px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
+  }
+  .ho-clients-list li {
+    min-height: 104px;
+    font-size: 18px;
+  }
+  .ho-close {
+    height: auto;
+    padding: 120px 20px 100px;
+  }
+  .ho-foot {
+    height: auto;
+    padding: 56px 20px 72px;
+    gap: 96px;
+  }
+  .ho-stamp {
+    font-size: clamp(90px, 15.63vw, 200px);
+  }
+}

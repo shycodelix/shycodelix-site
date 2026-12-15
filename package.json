@@ -50,7 +50,7 @@
     "check:motion": "node scripts/check-motion.mjs app components lib --changed",
     "check:components": "node scripts/check-components.mjs",
     "measure:glass": "node scripts/measure-glass.mjs",
-    "measure:home": "node scripts/measure-home.mjs",
+    "measure:home": "node scripts/measure-home-sections.mjs",
     "check:props": "node scripts/check-props.mjs",
     "check:licences": "node scripts/check-licences.mjs --root . && node --test scripts/test-licences.mjs",
     "design:lint": "node scripts/design-lint.mjs app components",
