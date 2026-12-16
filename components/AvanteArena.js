@@ -5,6 +5,7 @@ import { applyResult, rankOf, readRecord, writeRecord } from "../lib/avante/reco
 import { detectTier } from "../lib/avante/facade";
 import { createEngine as createSound } from "./Chiptune";
 import { isTopWindow } from "./desktopFocus";
+import HighScorePrompt from "./HighScorePrompt";
 
 /* ---------------------------------------------------------------------------
    AVANTE_ARENA.EXE — a tactical aim duel.
@@ -345,6 +346,7 @@ export default function AvanteArena({ sound }) {
             <p className="px-kicker">AVANTE_ARENA.EXE</p>
             <h3>{paused ? "Paused" : phase === "over" ? note || "Round over." : "Aim. Strafe. Repeat."}</h3>
             {paused ? (
+              <HighScorePrompt game="arena" score={hud.score} />
               <p className="ava-result">The clock is stopped. Press P or Resume to return to the round.</p>
             ) : phase === "over" && (
               <p className="ava-result">

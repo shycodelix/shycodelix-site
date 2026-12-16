@@ -4,6 +4,7 @@ import { createEngine } from "../lib/avante/engine";
 import { applyResult, rankOf, readRecord, writeRecord } from "../lib/avante/records";
 import { createEngine as createSound } from "./Chiptune";
 import { isTopWindow } from "./desktopFocus";
+import HighScorePrompt from "./HighScorePrompt";
 
 /* ---------------------------------------------------------------------------
    LANE_CLASH.EXE — the lane, reduced to its argument.
@@ -360,6 +361,7 @@ export default function LaneClash({ sound }) {
             <p className="px-kicker">LANE_CLASH.EXE</p>
             <h3>{paused ? "Paused" : phase === "over" ? note || "Lane closed." : "Hold the lane."}</h3>
             {paused ? (
+              <HighScorePrompt game="clash" score={hud.lastHits} />
               <p className="ava-result">The lane is frozen. Press P or Resume to keep the wave moving.</p>
             ) : phase === "over" && (
               <p className="ava-result">
