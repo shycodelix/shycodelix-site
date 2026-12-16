@@ -349,14 +349,14 @@ try {
       const h = Math.min(H, pageBox.height - y);
       const scrollY = Math.min(y, maxY);
       await page.evaluate((sy) => window.scrollTo(0, sy), scrollY);
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(450);
       if (!hidFixed && y > 0) {
         // Fixed labels belong once at the top of the full page, not in every tile.
         await page.addStyleTag({ content: ".cb-set,.progress,.cur-dot,.cur-ring{visibility:hidden !important}" });
         hidFixed = true;
         await page.waitForTimeout(80);
       }
-      await page.evaluate(() => Promise.all([...document.images].map((img) => (img.complete ? 0 : new Promise((r) => { img.onload = img.onerror = r; })))));
+      // Local static images load within the wait; never await lazy below-fold ones.
       const buf = await page.screenshot({ timeout: 300000 });
       const meta = await sharp(buf).metadata();
       if (!pieces.length) outW = meta.width;
