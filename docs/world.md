@@ -49,8 +49,32 @@ all of it. State is immutable: every function returns new state, never mutates.
 5. the **save round-trips** — `deserialize(serialize(state))` is the same state,
    with the live set recomputed from the graph.
 
+## Subsystem 2 — the entity–component store (`lib/world/ecs.js`)
+
+Entities are ids; components are named tables (`Map` from id to data). This is
+the one place mutation is allowed — the store is updated in place so a frame
+does not allocate — but it stays deterministic: ids are a monotonic counter, and
+iteration follows a table's insertion order, sorted ascending by id.
+
+| function | does |
+| --- | --- |
+| `createWorld()` | a fresh store |
+| `spawn(w)` / `despawn(w, id)` / `alive(w, id)` | entities; despawn frees every component |
+| `set/get/has/remove(w, id, name[, data])` | one component on one entity; a miss is undefined, never a throw; `set` on a dead id is a no-op |
+| `count(w, name)` | how many entities carry a component |
+| `query(w, ...names)` | the entities with ALL named components, ascending ids |
+| `each(w, names, fn)` | the same, visited without building the result array per entity |
+
+### Invariants (proved in `scripts/test-world-ecs.mjs`, 5/5)
+
+1. ids are unique and monotonic; despawn frees the entity;
+2. set/get/has/remove round-trip; a miss is undefined, never a throw;
+3. query/each return exactly the entities with all named components (property);
+4. despawn leaves no component data behind — no dangling row;
+5. iteration is deterministic — ascending id, stable across calls.
+
 ### Next subsystems (planned)
 
-ECS → physics / collision honesty → game clock + time-of-day + weather →
-character controller → save system → cell-transition doors. Each lands as its
-own reviewable PR with property tests and named invariants.
+physics / collision honesty → game clock + time-of-day + weather → character
+controller → save system → cell-transition doors. Each lands as a clean commit
+on the Phase 2 branch with property tests and named invariants.
