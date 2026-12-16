@@ -35,6 +35,7 @@ const FOCUS = {
   "/og/reels-shorts.png": "50% 35%",
 };
 const focusOf = (src) => FOCUS[src] || focusFor(src);
+const rowSrc = (src) => (src.startsWith("/og/") ? `${src}?v=2` : src);
 
 /* Real photos and real project images only. Decorative collage tiles carry an
    empty alt and live behind aria-hidden; content images name the work/person. */
@@ -256,7 +257,7 @@ export default function HomeView() {
               <Link className="ho-work" href={`/work/${work.slug}`} key={work.slug}>
                 <span className="ho-work-media">
                   <img
-                    src={work.media}
+                    src={rowSrc(work.media)}
                     srcSet={work.mediaSrcSet}
                     sizes={work.mediaSrcSet ? "(max-width: 720px) 92vw, 420px" : undefined}
                     alt={`${work.name} — ${work.client}`}

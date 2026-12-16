@@ -239,7 +239,7 @@ for (const page of pages) {
   for (const match of html.matchAll(IMAGE)) {
     const src = match[1];
     if (!src.startsWith("/")) continue;
-    if (existsSync(join(ROOT, src.replace(/^\//, "")))) continue;
+    if (existsSync(join(ROOT, src.split(/[?#]/)[0].replace(/^\//, "")))) continue;
     if (!missingImages.has(at)) missingImages.set(at, []);
     missingImages.get(at).push(src);
   }

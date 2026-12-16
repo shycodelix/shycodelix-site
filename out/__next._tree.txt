@@ -12,6 +12,6 @@
 :HL["/photos/boom-team.jpg","image"]
 :HL["/work/lilith/running-gun.webp","image"]
 :HL["/work/pubg/pmgc-qualifier.webp","image"]
-:HL["/og/acadarena.png","image"]
+:HL["/og/acadarena.png?v=2","image"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"YediWFs7IfzosnefJsvhn","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"X7TzYfIMsjWAiky96C09T","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
