@@ -287,7 +287,24 @@ done, reward paid once on the last step; no completing without an active mission
 no starting two at once; progress 0→1 monotonic (property), abandon drops back
 with no reward; deterministic, input untouched.
 
+### Feature 5 — day/night + weather render params (`lib/world/sky.js`)
+
+The day/night + weather *model* is the Phase-2 clock. This is the bridge that
+turns its sun + weather into the numbers the renderer sets on one sun, one HDRI
+and ACES: exposure, sun colour/intensity, ambient, and fog density/colour. The
+render wiring (and the 390/1440 frame numbers) is the CI pass; this half is pure.
+
+| function | does |
+| --- | --- |
+| `skyParams(sun, weather)` | render params from a sun + weather |
+| `skyFor(clock, {elapsedDays, seed})` | the same straight from a clock |
+
+Invariants (proved in `scripts/test-world-sky.mjs`, 5/5): exposure and ambient
+floored above black day and night (property) — the sky never blanks; sun warm at
+the horizon, neutral at noon; fog ≥ the weather's, colour in `[0,1]` (property);
+every value continuous across the day (no pop at sunrise); deterministic.
+
 ### Next features (planned)
 
-day/night render → sound → high-scores/progress → minimap/compass. Each a model
-+ property tests here, render/UI in CI.
+sound → high-scores/progress → minimap/compass. Each a model + property tests
+here, render/UI in CI.
