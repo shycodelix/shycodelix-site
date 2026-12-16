@@ -129,7 +129,7 @@ export default function AboutPage() {
 
         <section className="ab-close" data-ambient="10">
           <p>got a project in mind?</p>
-          <a href={`mailto:${profileLine.email}`}>let&rsquo;s talk — {profileLine.email}</a>
+          <a href={`mailto:${profileLine.email}`} data-cta="primary">let&rsquo;s talk — {profileLine.email}</a>
         </section>
       </div>
     </div>

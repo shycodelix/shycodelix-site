@@ -20,6 +20,7 @@ export default function sitemap() {
     { path: "/os/desktop", changeFrequency: "yearly", priority: 0.6 },
     { path: "/room", changeFrequency: "yearly", priority: 0.6 },
     { path: "/links", changeFrequency: "monthly", priority: 0.7 },
+    { path: "/changelog", changeFrequency: "weekly", priority: 0.5 },
     // No /os entry: the world has no door but AVANTE_OPEN_WORLD.EXE on the
     // desktop, so a direct world URL lands on the desktop with it closed.
   ].map(({ path, changeFrequency, priority }) => ({
