@@ -1,0 +1,128 @@
+/* Orbit / phosphor: original type-backed motion for the editorial site.
+   The field is clipped locally, behind content, with no image or JS frame loop. */
+:where(.ho-hero, .ho-what, .ho-clients, .ab-wrap, .st-head, .lb, .cl-wrap):has(> .yx-field) { position: relative; isolation: isolate; }
+.yx-field {
+  --yx-ink: 254 60 1;
+  --yx-echo: 108 130 255;
+  --yx-line: 0.33;
+  --yx-glow: 0.28;
+  --yx-orbit-x: 63%;
+  --yx-orbit-y: 53%;
+  --yx-height: 100%;
+  position: absolute;
+  inset: 0 0 auto;
+  block-size: var(--yx-height);
+  overflow: clip;
+  contain: paint;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.yx-field[data-yx-scene="home"] {
+  --yx-line: 0.46;
+  --yx-glow: 0.34;
+  --yx-orbit-x: 68%;
+}
+.yx-field[data-yx-scene="about"],
+.yx-field[data-yx-scene="work"],
+.yx-field[data-yx-scene="record"] { --yx-height: min(100%, 39rem); }
+.yx-field[data-yx-scene="about"] { --yx-echo: 122 100 220; --yx-orbit-x: 73%; }
+.yx-field[data-yx-scene="work"] { --yx-echo: 23 166 154; --yx-orbit-x: 78%; --yx-orbit-y: 41%; }
+.yx-field[data-yx-scene="case"] { --yx-echo: 150 113 236; --yx-orbit-x: 72%; --yx-orbit-y: 48%; }
+.yx-field[data-yx-scene="orange"] {
+  --yx-ink: 255 213 130;
+  --yx-echo: 154 25 3;
+  --yx-line: 0.39;
+  --yx-glow: 0.39;
+}
+.yx-field[data-yx-scene="black"] {
+  --yx-ink: 255 100 48;
+  --yx-echo: 74 92 229;
+  --yx-line: 0.71;
+  --yx-glow: 0.42;
+  --yx-orbit-y: 28%;
+}
+.yx-field[data-yx-scene="links"] {
+  --yx-ink: 255 245 213;
+  --yx-echo: 35 99 220;
+  --yx-line: 0.64;
+  --yx-glow: 0.39;
+  --yx-orbit-x: 49%;
+  --yx-height: min(100%, 50rem);
+}
+
+.yx-field-wash {
+  position: absolute;
+  inset: -12% -9%;
+  background:
+    radial-gradient(ellipse at 75% 40%, rgb(var(--yx-ink) / var(--yx-glow)), transparent 37%),
+    radial-gradient(ellipse at 19% 67%, rgb(var(--yx-echo) / 0.18), transparent 41%),
+    radial-gradient(circle, rgb(var(--yx-ink) / 0.21) 0 0.6px, transparent 1px) 0 0 / 15px 15px;
+  mask-image: radial-gradient(ellipse at 62% 47%, #000 16%, transparent 72%);
+  animation: yxWash 14s ease-in-out infinite alternate;
+  transform: translate3d(-3%, 1%, 0);
+}
+.yx-field-orbit {
+  position: absolute;
+  inline-size: min(63vw, 54rem);
+  block-size: auto;
+  aspect-ratio: 2.3;
+  inset-inline-start: var(--yx-orbit-x);
+  inset-block-start: var(--yx-orbit-y);
+  border: 1px solid rgb(var(--yx-ink) / var(--yx-line));
+  border-radius: 50%;
+  transform: translate3d(-50%, -50%, 0) rotate(-20deg);
+  animation: yxOrbit 12s ease-in-out infinite alternate;
+}
+.yx-field-orbit::before,
+.yx-field-orbit::after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border: 1px solid rgb(var(--yx-ink) / var(--yx-line));
+  border-radius: inherit;
+}
+.yx-field-orbit::after { inset: 25%; border-color: rgb(var(--yx-echo) / 0.31); }
+.yx-field-orbit i {
+  position: absolute;
+  inline-size: 9px;
+  aspect-ratio: 1;
+  inset-inline-start: 87%;
+  inset-block-start: 13%;
+  border-radius: 50%;
+  background: rgb(var(--yx-ink));
+  box-shadow: 0 0 14px rgb(var(--yx-ink) / 0.7);
+}
+@keyframes yxWash {
+  from { transform: translate3d(-3%, 1%, 0); opacity: 0.72; }
+  to { transform: translate3d(5%, -3%, 0); opacity: 1; }
+}
+@keyframes yxOrbit {
+  from { transform: translate3d(-56%, -47%, 0) rotate(-20deg); opacity: 0.56; }
+  to { transform: translate3d(-44%, -57%, 0) rotate(-34deg); opacity: 1; }
+}
+[data-yx-paused] .yx-field-wash,
+[data-yx-paused] .yx-field-orbit,
+[data-yx-offscreen] > :is(.yx-field-wash, .yx-field-orbit) { animation-play-state: paused; }
+
+.yx-motion-switch {
+  display: none;
+  position: fixed;
+  z-index: 30;
+  inset-inline-end: max(16px, env(safe-area-inset-right));
+  inset-block-end: calc(max(16px, env(safe-area-inset-bottom)) + 43px);
+  min-block-size: 44px;
+  padding: 0 12px;
+  border: 1px solid #525252;
+  border-radius: 999px;
+  background: #171717;
+  color: #fff;
+  font: 600 11px/1 var(--font-body), system-ui, sans-serif;
+  cursor: pointer;
+}
+body:has(.yx-field, .desk[data-surface="lab"]) .yx-motion-switch { display: inline-flex; align-items: center; gap: 7px; }
+.yx-motion-switch:focus-visible { outline: 2px solid #fe3c01; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .yx-field-orbit { inline-size: 110vw; }
+  .yx-motion-switch { inset-inline-end: 12px; padding: 0 10px; }
+}

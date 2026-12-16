@@ -1,3 +1,4 @@
+import MotionField from "../../components/MotionField";
 import CreatorStatement from "../../components/CreatorStatement";
 import Reveal from "../../components/Reveal";
 import RouteEnter from "../../components/RouteEnter";
@@ -56,6 +57,7 @@ export default function AboutPage() {
   return (
     <RouteEnter>
     <div id="content" data-skip-target tabIndex={-1} className="ab-wrap">
+        <MotionField scene="about" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumb]) }} />
       <div className="ab-in">
         <CreatorStatement
