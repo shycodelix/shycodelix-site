@@ -22,7 +22,7 @@ cebu, philippines
 currently: founder & CEO, Avante Esports
 before that: BOOM Esports (TI11), Abaddon, Lionne, Polaris
 open to full-time and contract work
-shycodelix@gmail.com`;
+adam@glitch.inc`;
 
 export default function Notepad() {
   const [text, setText] = useState(STARTER);

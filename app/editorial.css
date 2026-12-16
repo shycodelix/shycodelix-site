@@ -673,6 +673,15 @@ a:focus-visible .alt-cut { display: inline; }
 
 .ab-profile a { color: inherit; }
 
+.ab-also {
+  margin: 10px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ed-faint);
+}
+
+.ab-also a { color: inherit; }
+
 .ab-pillars {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

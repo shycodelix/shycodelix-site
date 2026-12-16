@@ -7,7 +7,7 @@ export const profile = {
   base: "Cebu, Philippines",
   bio: "Esports operations manager, content producer and founder of Avante Esports.",
   tag: "shycodelix",
-  email: "shycodelix@gmail.com",
+  email: "adam@glitch.inc",
   links: [
     { label: "Twitch", group: "stream", href: "https://twitch.tv/shycodelix" },
     { label: "TikTok", group: "stream", href: "https://www.tiktok.com/@.shycodelix" },
@@ -292,7 +292,7 @@ export const avante = {
     label: "Work with Avante",
     subject: "Avante Esports — project enquiry",
     email: "avanteesports@gmail.com",
-    cc: "shycodelix@gmail.com",
+    cc: "adam@glitch.inc",
   },
   links: [
     { label: "Facebook", href: "https://www.facebook.com/avanteesports.gg" },

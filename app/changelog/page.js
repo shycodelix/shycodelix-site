@@ -49,7 +49,7 @@ export default function ChangelogPage() {
         <h1>Changelog</h1>
         <p className="cl-lede">Every release note comes from the commits, not from memory. The same list the engine ships.</p>
         <p className="cl-cta">
-          <a data-cta="primary" href="mailto:shycodelix@gmail.com?subject=Let%27s%20work%20together">start a project — shycodelix@gmail.com</a>
+          <a data-cta="primary" href="mailto:adam@glitch.inc?subject=Let%27s%20work%20together">start a project — adam@glitch.inc</a>
         </p>
         {CHANGELOG.map((release) => (
           <section key={release.name} className="cl-release">

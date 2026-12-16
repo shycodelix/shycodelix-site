@@ -547,7 +547,7 @@ export const caseStudies = {
     ]),
     verify: {
       label: "Work with Avante",
-      href: "mailto:avanteesports@gmail.com?cc=shycodelix@gmail.com&subject=Avante%20Esports%20%E2%80%94%20project%20enquiry",
+      href: "mailto:avanteesports@gmail.com?cc=adam@glitch.inc&subject=Avante%20Esports%20%E2%80%94%20project%20enquiry",
     },
   },
   // The nine studies the work index needs so every row has a page behind it.

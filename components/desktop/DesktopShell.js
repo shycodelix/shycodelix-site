@@ -786,7 +786,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
         <div className="mb-right">
           <a className="mb-link" href="/work">work</a>
           <a className="mb-link" href="/">shy*</a>
-          <a className="mb-link" href="mailto:shycodelix@gmail.com">mail</a>
+          <a className="mb-link" href="mailto:adam@glitch.inc">mail</a>
           {/* A readout prints only a measured number. The counter needs a few
               frames before it has one, and `0 fps` was that empty state, not a
               stalled desk. */}

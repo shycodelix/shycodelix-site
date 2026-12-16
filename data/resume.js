@@ -10,7 +10,7 @@
 export const profileLine = {
   names: ["Adam B. Aseniero", "Andrew Raphael", "@shycodelix"],
   places: ["Mandaue City", "Cebu City", "Philippines"],
-  email: "shycodelix@gmail.com",
+  email: "adam@glitch.inc",
 };
 
 // The links, in the order the brief gives them: Instagram first because it is

@@ -115,6 +115,7 @@ export default function Links() {
           <Link href="/">Reader mode &rarr;</Link>
           <a href={mail}>{profile.email}</a>
         </div>
+        <p className="lb-also">also at <a href="mailto:shycodelix@gmail.com">shycodelix@gmail.com</a></p>
 
         <div className="lb-mark" aria-hidden="true">
           <Sprite art={mascot} size={40} />

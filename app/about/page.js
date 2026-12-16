@@ -71,6 +71,7 @@ export default function AboutPage() {
             <li key={label}><a href={href} target="_blank" rel="noreferrer">{label}</a></li>
           ))}
         </ul>
+        <p className="ab-also">also at <a href="mailto:shycodelix@gmail.com">shycodelix@gmail.com</a></p>
 
         <section className="ed-sec" id="lanes">
           <h2 className="ed-head">three lanes<span className="ed-star" aria-hidden="true">*</span></h2>

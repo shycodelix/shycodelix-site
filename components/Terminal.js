@@ -363,7 +363,7 @@ export default function Terminal({ open, close, say }) {
           push([{ k: "ok", t: "Elevating privileges… granted immediately, suspiciously." }, { k: "ok", t: "Opening mail client." }]);
           say("Privileges granted. Compose window incoming.");
           setTimeout(() => {
-            window.location.href = "mailto:shycodelix@gmail.com?subject=Let%27s%20work%20together";
+            window.location.href = "mailto:adam@glitch.inc?subject=Let%27s%20work%20together";
           }, 900);
         } else {
           push([{ k: "warn", t: "sudo: permission denied. You are not in the sudoers file. This incident will be reported." }]);

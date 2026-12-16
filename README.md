@@ -2,8 +2,8 @@
 
 The reader is the front door: `/` is the editorial, hiring-first version of the same person. `/os` is the retro desktop and the creator side of the site — the streaming rig, the overlay pack, the clips. `/links` is the link-in-bio page.
 
-Production: the Freebuff Sites project `shycodelix-site` — [production](https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site) and [preview](https://shycodelix-site-reader-motion-review-4e4c6q-preview.freebuff.site) — published from `deploy.json`.
-[`shy-jble.freemilk.app`](https://shy-jble.freemilk.app) is retired: it still answers, with a build from November, and nothing in this repository deploys it any more.
+Publishes to Vercel (https://shycodelix.vercel.app) and Freebuff Sites (https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site) only.
+Freebuff Sites production: the project `shycodelix-site` — [production](https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site) and [preview](https://shycodelix-site-reader-motion-review-4e4c6q-preview.freebuff.site) — published from `deploy.json`.
 
 `HANDOVER.md` sits beside this README: where the work stopped, what is uncommitted and why, and what has not been verified. It is linked from the foot of the site's own case study (`/work/shycodelix-site`, in "Source material"). This README explains how the site works; that file explains what it does not know yet.
 
@@ -372,11 +372,13 @@ Two measurement rules the audit needs, and both are about not believing a number
 
 ## Optional live SEO check
 
-After deployment, check the published FreeMilk site with:
+After deployment, check the published site with:
 
 ```bash
-npm run check:seo:live -- https://shy-jble.freemilk.app
+npm run check:seo:live -- https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site
 ```
+
+Vercel mirrors the same build at https://shycodelix.vercel.app.
 
 It fetches every public route, verifies canonical and social metadata, JSON-LD, 1200×630 share cards, `robots.txt` and `sitemap.xml`, and times out individual requests after 12 seconds. It is opt-in and is not part of CI; it needs network access to the deployed site.
 
