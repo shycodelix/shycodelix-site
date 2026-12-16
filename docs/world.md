@@ -268,7 +268,26 @@ state always valid; Up and P both toggle, close keeps the tab; next/prev cycle +
 wrap, never out of range (property); unknown tab a no-op; music holds a real
 track + boolean, silence never plays (property); deterministic, input untouched.
 
+### Feature 4 — missions (`lib/world/missions.js`)
+
+Each mission is a short runner: ordered objectives, each with a world marker,
+and a reward paid once on the last. Objectives complete strictly in order, so
+progress only moves forward. Two missions (`courier`, `sightseer`) start from
+the room door.
+
+| function | does |
+| --- | --- |
+| `MISSIONS` / `missionsFrom(cellId)` / `missionById(id)` | the two missions |
+| `createMissionState()` / `currentObjective` / `progressFrac` | state + reads |
+| `startMission` / `reachObjective` / `abandonMission` | the reducer |
+
+Invariants (proved in `scripts/test-world-missions.mjs`, 6/6): two missions, both
+start in the room; strict order, wrong marker a no-op; completes only when all
+done, reward paid once on the last step; no completing without an active mission,
+no starting two at once; progress 0→1 monotonic (property), abandon drops back
+with no reward; deterministic, input untouched.
+
 ### Next features (planned)
 
-missions → day/night render → sound → high-scores/progress → minimap/compass.
-Each a model + property tests here, render/UI in CI.
+day/night render → sound → high-scores/progress → minimap/compass. Each a model
++ property tests here, render/UI in CI.
