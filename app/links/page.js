@@ -63,7 +63,7 @@ export default function Links() {
           </div>
         </div>
 
-        <Button href={`mailto:${profile.email}?subject=Let%27s%20work%20together`} tone="primary" size="block">
+        <Button href={`mailto:${profile.email}?subject=Let%27s%20work%20together`} tone="primary" size="block" data-cta="primary">
           <b>Open to work</b>
           <span>{lookingFor.role}</span>
         </Button>

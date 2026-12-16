@@ -473,7 +473,6 @@ export default function SandboxWorld({ onBackToRoom }) {
         window.__sandboxPerf = { ...perf };
         sampleStart = now;
         frames = 0;
-        if (window.__sandbox) window.__sandbox.perf = { ...perf };
       }
       if (now - (perf.published || 0) > 250) {
         perf.published = now;
