@@ -1,11 +1,15 @@
-/* R-013 #29: generated from shycodelix/avante CHANGELOG.md. */
+/* R-013 #29/#31: generated from shycodelix/avante CHANGELOG.md. */
 export const CHANGELOG = [
   {
-    "name": "Unreleased",
+    "name": "v0.4.0",
     "groups": [
       {
         "title": "Features",
         "items": [
+          {
+            "text": "record R-124 free assets and guard the ledger",
+            "hash": "bec883e"
+          },
           {
             "text": "add Tobi design checklist and fix the night TODO picker",
             "hash": "6fe22e2"
@@ -381,66 +385,6 @@ export const CHANGELOG = [
           {
             "text": "ask for a sector by position, and sweep its props by box",
             "hash": "c08aeb3"
-          },
-          {
-            "text": "name a sector from a position, and box its props on both sides",
-            "hash": "d554432"
-          },
-          {
-            "text": "query a sector without allocating, and pin the patch",
-            "hash": "62d1a00"
-          },
-          {
-            "text": "the sector generator in the module, with a pinned Rust twin",
-            "hash": "7fb691c"
-          },
-          {
-            "text": "batch-level culling, mesh cache slots and fade hints",
-            "hash": "2d7a49c"
-          },
-          {
-            "text": "per-frame LOD bias, mesh reuse and licence honesty",
-            "hash": "67fe4f3"
-          },
-          {
-            "text": "sampler, stream commit and honest streaming pressure",
-            "hash": "14af7dd"
-          },
-          {
-            "text": "cache, mesh and instancing for streamed sectors",
-            "hash": "d706c33"
-          },
-          {
-            "text": "generate sectors from a seed and stream free assets",
-            "hash": "7dddd19"
-          },
-          {
-            "text": "sync consumers by their real pins, with an emit path",
-            "hash": "a7c773a"
-          },
-          {
-            "text": "preset badges, a plane cache, tier cooldown and framed telemetry",
-            "hash": "db90577"
-          },
-          {
-            "text": "count what the broadphase does and export it as stats",
-            "hash": "49bc833"
-          },
-          {
-            "text": "motion-aware governor, preset resolution bands, coalesced telemetry",
-            "hash": "a46fc1b"
-          },
-          {
-            "text": "add a grid broadphase, bounded channels, priority jobs and SDK batch work",
-            "hash": "951279a"
-          },
-          {
-            "text": "add the dual-target async spine and multi-domain SDK",
-            "hash": "730a0c8"
-          },
-          {
-            "text": "bootstrap standalone Avante Engine",
-            "hash": "a032f9c"
           }
         ]
       },
@@ -842,40 +786,16 @@ export const CHANGELOG = [
           {
             "text": "refuse to write a pin git cannot resolve",
             "hash": "e97c563"
-          },
-          {
-            "text": "treat a pin as current while the engine bytes are unchanged",
-            "hash": "685bca7"
-          },
-          {
-            "text": "emit before commit, stage only engine paths, stamp alone",
-            "hash": "47d814a"
-          },
-          {
-            "text": "join concurrent senders before counting the accepted ones",
-            "hash": "717bd7d"
-          },
-          {
-            "text": "unblock engine runtime checks",
-            "hash": "b7fa9ad"
-          },
-          {
-            "text": "settle bounded sends and async work",
-            "hash": "c9f49c2"
-          },
-          {
-            "text": "launch jumps from the ground only",
-            "hash": "0ab0b17"
-          },
-          {
-            "text": "refresh the Avante source artifact stamp",
-            "hash": "95356ff"
           }
         ]
       },
       {
         "title": "Performance",
         "items": [
+          {
+            "text": "optimise wasm with Binaryen 134 and make bindings opt-in",
+            "hash": "4cf6572"
+          },
           {
             "text": "answer a window's speech from a prefix sum",
             "hash": "197cc33"
@@ -911,18 +831,6 @@ export const CHANGELOG = [
           {
             "text": "reuse the last sector plan in propAt, and test the digest stripper",
             "hash": "6bfa654"
-          },
-          {
-            "text": "a two-level ray walk that stops at the nearest hit",
-            "hash": "8edd81b"
-          },
-          {
-            "text": "drop the bucket map for a sorted vec and cache ray candidates",
-            "hash": "8c0c30a"
-          },
-          {
-            "text": "benchmark native collision and ray queries",
-            "hash": "bf0a223"
           }
         ]
       },
@@ -946,6 +854,10 @@ export const CHANGELOG = [
       {
         "title": "Build",
         "items": [
+          {
+            "text": "rebuild the avante engine",
+            "hash": "9e3dc8d"
+          },
           {
             "text": "rebuild the avante engine",
             "hash": "0ff2951"
@@ -2469,64 +2381,68 @@ export const CHANGELOG = [
           {
             "text": "rebuild the avante engine",
             "hash": "4e3edd3"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "12df294"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "947470a"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "b528f34"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "18d591b"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "b768fee"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "88e2495"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "48f7459"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "83fd8bd"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "34a4f8f"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "6ccafd8"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "b3d7188"
-          },
-          {
-            "text": "rebuild the avante engine",
-            "hash": "a89c8b6"
-          },
-          {
-            "text": "expose the engine as a Rust workspace",
-            "hash": "0c6fb35"
           }
         ]
       },
       {
         "title": "Documentation",
         "items": [
+          {
+            "text": "record item 30 SEO already enforced by export gate",
+            "hash": "56f2959"
+          },
+          {
+            "text": "record item 29 public changelog page",
+            "hash": "872b6a0"
+          },
+          {
+            "text": "record item 28 one primary CTA",
+            "hash": "083541b"
+          },
+          {
+            "text": "record item 25 tools sensitivity and explainer gates",
+            "hash": "acf8501"
+          },
+          {
+            "text": "record item 24 local high scores",
+            "hash": "7ec9732"
+          },
+          {
+            "text": "record item 23 arcade games pause and result",
+            "hash": "cbe28b8"
+          },
+          {
+            "text": "record item 7 material maps gate",
+            "hash": "237c536"
+          },
+          {
+            "text": "record item 6 lighting gate",
+            "hash": "42e9505"
+          },
+          {
+            "text": "record item 5 definition-of-done gate",
+            "hash": "dfee0cc"
+          },
+          {
+            "text": "record item 4 mobile-first captures",
+            "hash": "15cddab"
+          },
+          {
+            "text": "mark R-124 delivered with checks and asset ledger",
+            "hash": "8b2cfb9"
+          },
+          {
+            "text": "add R-124 Streamer Room and GTA 6 sandbox item",
+            "hash": "b4b7590"
+          },
+          {
+            "text": "refresh manifest pin and site patch set for deployed site",
+            "hash": "8d1fb77"
+          },
+          {
+            "text": "record R-123 engine sweep and add patch sets",
+            "hash": "2a65602"
+          },
           {
             "text": "correct R-122 test counts",
             "hash": "c806636"
@@ -2778,38 +2694,6 @@ export const CHANGELOG = [
           {
             "text": "record the upstream head the shapes were read from",
             "hash": "f9ffbf2"
-          },
-          {
-            "text": "refresh the generated changelog",
-            "hash": "8fa21f8"
-          },
-          {
-            "text": "refresh the generated changelog",
-            "hash": "08a24fa"
-          },
-          {
-            "text": "refresh the generated changelog",
-            "hash": "69e1e6e"
-          },
-          {
-            "text": "refresh the generated changelog",
-            "hash": "20913a5"
-          },
-          {
-            "text": "refresh the generated changelog",
-            "hash": "38be249"
-          },
-          {
-            "text": "refresh the generated changelog",
-            "hash": "24f05a4"
-          },
-          {
-            "text": "refresh generated changelog",
-            "hash": "3411c00"
-          },
-          {
-            "text": "refresh generated changelog",
-            "hash": "db8a524"
           }
         ]
       },
@@ -3100,62 +2984,6 @@ export const CHANGELOG = [
           {
             "text": "keep internal handover notes out of the public repository",
             "hash": "9ab1600"
-          },
-          {
-            "text": "restamp the manifest over the new ABI",
-            "hash": "5c9beb0"
-          },
-          {
-            "text": "restamp the manifest over the new ABI",
-            "hash": "90a085a"
-          },
-          {
-            "text": "restamp the manifest over the rebased history",
-            "hash": "caf8a7c"
-          },
-          {
-            "text": "restamp the manifest over the rebased history",
-            "hash": "c2693b2"
-          },
-          {
-            "text": "restamp the manifest over the new SDK tree",
-            "hash": "56b2b14"
-          },
-          {
-            "text": "restamp the manifest over the rebased history",
-            "hash": "1e6caf9"
-          },
-          {
-            "text": "restamp the manifest over the rebased history",
-            "hash": "0b6735e"
-          },
-          {
-            "text": "restamp the manifest over the rebased history",
-            "hash": "fb41fc8"
-          },
-          {
-            "text": "point the manifest and changelog at the rebased history",
-            "hash": "c4c705c"
-          },
-          {
-            "text": "record the seven checks upstream added",
-            "hash": "b0dc4f3"
-          },
-          {
-            "text": "restamp the manifest after the rebase",
-            "hash": "b4327a2"
-          },
-          {
-            "text": "restamp avante manifest at ad5e2c8",
-            "hash": "30148b3"
-          },
-          {
-            "text": "restamp avante manifest at 951279a",
-            "hash": "ff4719e"
-          },
-          {
-            "text": "stamp avante manifest at 730a0c8",
-            "hash": "cf6c687"
           }
         ]
       }
