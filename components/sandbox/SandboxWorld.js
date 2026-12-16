@@ -16,7 +16,7 @@ import {
   FEATURE_LIST, OUT_OF_SCOPE, newState, loadState, saveState, movePlayer, toggleVehicle,
   interact, raiseWanted, clearWanted, talkTo, cycleRadio, toggleRadio, togglePhone, openPhoneApp,
   togglePause, takePhoto, policeUnits, npcSchedule, dayPhase, weatherAt, clockLabel, mapRows,
-  phoneSummary, advanceClock, nodeById, enterNode, distanceTo, clamp,
+  phoneSummary, advanceClock, nodeById, enterNode,
 } from "../../lib/sandbox/world";
 
 function outcomeText(action) {
@@ -261,7 +261,7 @@ export default function SandboxWorld({ onBackToRoom }) {
     let sampleStart = last;
     let drawFrames = 0;
     let saveAt = last;
-    let cam = { x: stateRef.current.x, z: stateRef.current.z };
+    const cam = { x: stateRef.current.x, z: stateRef.current.z };
     const perf = perfRef.current;
     perf.last = last;
 
@@ -515,7 +515,6 @@ export default function SandboxWorld({ onBackToRoom }) {
   const phase = dayPhase(snap.timeMinutes);
   const map = mapRows(snap);
   const summary = phoneSummary(snap);
-  const contacts = CONTACTS.filter((c) => snap.contacts.includes(c.id));
   const perf = snap.uiFps ?? 0;
 
   const moveDown = (dir) => (event) => {
