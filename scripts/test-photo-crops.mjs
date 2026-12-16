@@ -34,8 +34,8 @@ const parseFocus = (focus) => {
 
 test("every photo in app/photo-set.js declares a valid focus point and aspect ratio", () => {
   const all = [...newPortraits, ...newTeamPhotos, ...newEventPhotos];
-  assert.equal(all.length, 35);
-  assert.equal(Object.keys(photoByName).length, 35);
+  assert.equal(all.length, 58);
+  assert.equal(Object.keys(photoByName).length, 58);
   for (const [name, photo] of Object.entries(photoByName)) {
     assert.ok(existsSync(resolve(root, "public", photo.src.replace(/^\//, ""))), `${name}: source file exists`);
     assert.ok(Number.isFinite(photo.ar) && photo.ar > 0, `${name}: ar is a positive number`);
