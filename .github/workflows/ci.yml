@@ -546,7 +546,7 @@ jobs:
           echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  binaryen.tar.gz" | sha256sum -c -
           tar -xzf binaryen.tar.gz
           echo "$PWD/binaryen-version_134.a/bin" >> "$GITHUB_PATH"
-          wasm-opt --version
+          "$PWD/binaryen-version_134.a/bin/wasm-opt" --version
       - name: Rebuild
         run: npm run engine:rebuild
       - name: The committed module is what the crate builds
