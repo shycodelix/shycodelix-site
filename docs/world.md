@@ -169,8 +169,34 @@ never trusting it from the blob.
 3. the live set is derived on load, not read from the blob;
 4. a bad or future version is refused, never half-loaded.
 
-### Next subsystem (planned)
+## Subsystem 7 — cell-transition doors (`lib/world/doors.js`)
 
-cell-transition doors (room → corridor → lift lobby → street as entity-driven
-door triggers over the cell graph). Lands as a clean commit on the Phase 2
-branch with property tests and named invariants.
+A door sits at a spot in one cell and leads to another. Using it from within its
+radius moves you to the target cell — through the same honest `cells.enter`, so a
+door can never go where the graph forbids — and drops you at the paired door's
+entry point. This is the way out of the room: room → corridor → lift lobby →
+street, and back.
+
+| function | does |
+| --- | --- |
+| `DOORS` | the six doors of the first four cells |
+| `assertDoors(doors, cells)` | refuses a door the graph forbids |
+| `doorsIn(cellId)` / `nearDoor(cellId, pos)` | the doors in a cell; the nearest one you are standing in |
+| `tryDoor(state, pos)` | use a door: `{ok, door, state, entry}` or `{ok:false}`; input untouched |
+
+### Invariants (proved in `scripts/test-world-doors.mjs`, 6/6)
+
+1. every door agrees with the graph — real cells, target is an exit;
+2. a door only fires inside its radius (property, 300 runs);
+3. using a door moves you to the target cell and recomputes live;
+4. doors are reversible — a return door sits exactly at the entry point;
+5. `tryDoor` is deterministic and never mutates its input.
+
+## Phase 2 status
+
+All seven subsystems are built and proved — **41/41** across the seven
+`test-world-*` suites. The model is complete: a growing cell world with
+streaming, an ECS, honest collision, a day/weather clock, a third-person
+controller, a whole-world save, and doors out of the room. **Phase 3** wires
+this model into the three.js room (render, HDRI/sun/ACES, before/after frame
+numbers at 390 and 1440) and layers the GTA-6 features on top.
