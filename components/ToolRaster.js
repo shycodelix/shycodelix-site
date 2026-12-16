@@ -62,8 +62,12 @@ export default function ToolRaster({ onBack }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [progress, setProgress] = useState(null);
+  const [compareAt, setCompareAt] = useState(50);
+  const [imageSize, setImageSize] = useState({ width: 320, height: 180 });
   const [degraded, setDegraded] = useState(false);
   const canvas = useRef(null);
+  const sourceCanvas = useRef(null);
   const source = useRef(null);
   // A slower run must never paint over a newer one: the slider fires on every
   // release, and a worker answer can arrive after the next draw has started.
@@ -77,14 +81,25 @@ export default function ToolRaster({ onBack }) {
   // because this is the tool holding the file — and the only place that can
   // offer the retry, since a dead worker has to be thrown away to start again.
   useEffect(() => {
-    const update = (event) => setDegraded(event.detail?.engine === "main");
+    const update = (event) => {
+      setDegraded(event.detail?.engine === "main");
+      // reset() ends the run and clears the client's record; the engine
+      // panel's "Last task" line follows it, so this tool's own timing must
+      // not survive it either — that was the one reading left claiming a run
+      // was still done.
+      if (event.detail?.engine === "unknown" && !event.detail?.last) setEngineNote("");
+    };
     window.addEventListener("shy:engine", update);
     setDegraded(engineState().engine === "main");
     return () => window.removeEventListener("shy:engine", update);
   }, []);
 
+  // Seconds, while the strip is there: a stalled run should look stalled.
   useEffect(() => {
-    if (!busy) return undefined;
+    if (!busy) {
+      setElapsed(0);
+      return undefined;
+    }
     const started = Date.now();
     setElapsed(0);
     const tick = setInterval(() => setElapsed(Date.now() - started), 100);
@@ -120,10 +135,17 @@ export default function ToolRaster({ onBack }) {
     element.height = sheet.height;
     const context = element.getContext("2d", { willReadFrequently: true });
     context.drawImage(sheet, 0, 0);
+    const original = sourceCanvas.current;
+    original.width = sheet.width;
+    original.height = sheet.height;
+    original.getContext("2d").drawImage(sheet, 0, 0);
+    setImageSize({ width: sheet.width, height: sheet.height });
+    setProgress(null);
     setReady(true);
     setBusy(true);
 
     const frame = context.getImageData(0, 0, sheet.width, sheet.height);
+    const signal = control.current.signal;
     try {
       // `frame.data` is transferred, not copied: from here the worker owns it.
       const out = await imagePipeline(
@@ -135,7 +157,12 @@ export default function ToolRaster({ onBack }) {
           blind: BLIND_INDEX[settings.blind] || 0,
           dither: DITHER_INDEX[settings.dither] || 0,
         },
-        { signal: control.current.signal }
+        {
+          signal,
+          onProgress: (value) => {
+            if (token === runId.current) setProgress(value);
+          },
+        }
       );
       if (token !== runId.current) return;
       context.putImageData(
@@ -146,7 +173,6 @@ export default function ToolRaster({ onBack }) {
       setEngineNote(`Processed in ${out.ms}ms · ${engineLabel(out.engine)}`);
     } catch (error) {
       if (token !== runId.current) return;
-      if (error?.message === "Cancelled.") return;
       setNote(String(error?.message || "The raster engine could not finish this picture."));
     } finally {
       // Only the newest run owns the strip: an aborted one must not switch it
@@ -176,6 +202,10 @@ export default function ToolRaster({ onBack }) {
       setNote("That image could not be decoded in this tab.");
     };
     image.src = url;
+  }
+
+  function stop() {
+    control.current?.abort();
   }
 
   function download() {
@@ -216,6 +246,7 @@ export default function ToolRaster({ onBack }) {
           onFiles={(files) => read(files[0])}
         />
         <button type="button" className="px-btn" onClick={paint} title="Run the picture again (R)">Draw it again</button>
+        {busy && <button type="button" className="px-btn" onClick={stop}>Stop</button>}
         <button type="button" className="px-btn" onClick={download}>Download the PNG</button>
       </div>
 
@@ -264,15 +295,51 @@ export default function ToolRaster({ onBack }) {
       </div>
 
       <div className="wb-stage" aria-busy={busy || undefined}>
-        <canvas ref={canvas} width="320" height="180" aria-label="The result of the raster tool" />
-        {busy && (
-          <p className="wb-progress" role="status">
-            <i aria-hidden="true" />
-            Processing… {(elapsed / 1000).toFixed(1)}s
-          </p>
-        )}
-        {!ready && <p className="wb-note">A photograph, and three decisions. Nothing here is uploaded, and nothing is kept after the window closes.</p>}
+        <div className="wb-compare" style={{ aspectRatio: `${imageSize.width} / ${imageSize.height}` }}>
+          <canvas ref={canvas} width="320" height="180" aria-label="Processed result" />
+          <canvas
+            ref={sourceCanvas}
+            width="320"
+            height="180"
+            aria-label="Original image"
+            style={{ clipPath: `inset(0 ${100 - compareAt}% 0 0)` }}
+          />
+          <i className="wb-divider" aria-hidden="true" style={{ left: `${compareAt}%` }} />
+        </div>
+        <div className="wb-compare-labels" aria-hidden="true"><span>Source</span><span>Result</span></div>
+        <label className="tool-label" htmlFor="wb-compare">Source / result divider</label>
+        <input
+          id="wb-compare"
+          className="tool-input wb-compare-range"
+          type="range"
+          min="0"
+          max="100"
+          value={compareAt}
+          disabled={!ready}
+          aria-valuetext={`Source ${compareAt}%, result ${100 - compareAt}%`}
+          onChange={(event) => setCompareAt(Number(event.target.value))}
+        />
       </div>
+
+      {busy && (
+        <div className="wb-progress">
+          <i
+            aria-hidden="true"
+            style={progress === null ? undefined : { "--wb-progress": Math.round(progress) }}
+          />
+          <span role="status">
+            {progress === null ? "Processing" : `Processing ${Math.round(progress)}%`}
+            {elapsed > 0 ? ` · ${(elapsed / 1000).toFixed(1)}s` : ""}
+          </span>
+        </div>
+      )}
+
+      {!ready && (
+        <p className="wb-note">
+          A photograph, and three decisions. Nothing here is uploaded, and nothing is kept
+          after the window closes.
+        </p>
+      )}
 
       {degraded && (
         <p className="wb-note" role="status">

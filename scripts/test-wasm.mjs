@@ -217,6 +217,40 @@ test("runLocal is the same dispatch the worker uses, including its refusal", () 
   assert.throws(() => runLocal("image.magic", {}), /Unknown tool operation/);
 });
 
+test("the client runs a request on this thread when there is no worker", async () => {
+  // `lib/wasm/client.js` touches no browser at import: Worker is only reached
+  // for inside `ensure()`, so Node can hold the page's side to its contract.
+  const client = await import("../lib/wasm/client.js");
+  assert.equal(client.poolSize(), 2, "the client keeps two worker slots");
+  const idle = client.engineState();
+  assert.equal(idle.busy, false, "nothing is in flight before the first run");
+  assert.equal(idle.last, null, "no task has run");
+  const source = image(2, 1, (x) => [x * 40, 0, 0, 255]);
+  const out = await client.imagePipeline({ rgba: source, width: 2, height: 1, block: 1, blind: 0, dither: 0 });
+  assert.deepEqual([...out.rgba], [...source]);
+  assert.equal(out.engine, "main", "with no worker the page's own thread answers");
+  assert.equal(typeof out.ms, "number");
+  assert.equal(client.engineState().last?.op, "image.pipeline");
+  await assert.rejects(() => client.run("image.magic", {}), /Unknown tool operation/);
+});
+
+test("the JavaScript path declines to write a PDF rather than guess one", () => {
+  // A PDF is an object tree and an xref table; the fallback does not write one,
+  // and PAGES.PDF reads an empty buffer as "use lib/pdf.js" rather than as a
+  // file to offer somebody.
+  const out = runLocal("pdf.images", {
+    data: new Uint8Array(0),
+    offsets: new Uint32Array(0),
+    lengths: new Uint32Array(0),
+    widths: new Uint32Array(0),
+    heights: new Uint32Array(0),
+    size: 0,
+    margin: 24,
+  });
+  assert.equal(out.pdf.length, 0, "an empty buffer is how this path declines");
+  assert.ok(OPS["pdf.images"].transfer.includes("data"), "the JPEG pages are transferred, not copied");
+});
+
 test("the worker imports only files the export ships", () => {
   const source = readFileSync("public/tools/tools.worker.js", "utf8");
   assert.ok(/self\.onmessage/.test(source), "the worker has no message handler");
@@ -235,4 +269,21 @@ test("the protocol and the crate agree on an ABI version", () => {
   assert.ok(worker.includes("abi_version"), "the worker must check the module's ABI");
   const rust = readFileSync("crates/shy-wasm-tools/src/lib.rs", "utf8");
   assert.ok(/pub fn abi_version\(\) -> u32 \{\s*1\s*\}/.test(rust), "the crate's ABI version moved without the protocol");
+});
+
+
+test("the JS path declines to write a PDF", () => {
+  const out = runLocal("pdf.images", {
+    data: new Uint8Array(16),
+    offsets: new Uint32Array([0]),
+    lengths: new Uint32Array([16]),
+    widths: new Uint32Array([8]),
+    heights: new Uint32Array([8]),
+    size: 8,
+    margin: 0,
+  });
+  // The empty buffer is the contract `PAGES.PDF` reads: it means "use
+  // lib/pdf.js", so the fallback must answer exactly that shape.
+  assert.ok(out.pdf instanceof Uint8Array, "the JS path answers a buffer");
+  assert.equal(out.pdf.length, 0, "the JS path does not guess at a PDF");
 });

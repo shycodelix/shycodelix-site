@@ -8,6 +8,10 @@ on:
   push:
     paths:
       - "crates/**"
+      - "packages/avante-engine/**"
+      - "public/avante/**"
+      - "scripts/*avante*"
+      - "engine.lock.json"
       - ".github/workflows/wasm.yml"
   workflow_dispatch:
 
@@ -16,7 +20,12 @@ permissions:
 
 concurrency:
   group: wasm-${{ github.ref }}
-  cancel-in-progress: true
+  # A branch's superseded run may be cancelled, but main's may not: cancelling
+  # here cancelled the rebuild that was verifying the last engine change the
+  # moment the next push landed, and a red rebuild nobody saw is how a stale
+  # module ships. Main queues, as CI does for main; a run that started is the
+  # run that finishes.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
@@ -24,6 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -35,32 +47,127 @@ jobs:
             ~/.cargo/git
             crates/shy-wasm-tools/target
           key: wasm-${{ hashFiles('crates/shy-wasm-tools/Cargo.toml') }}
-      - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      # The installer script downloads whatever version it likes, so a rebuilt
+      # module could come from a toolchain nobody chose. The release is pinned
+      # the way Binaryen is pinned below: one tarball, one SHA-256, verified
+      # before anything is unpacked. 0.13.1 was the last version a runner had
+      # proven here; 0.15.1 is the warning the build kept printing, now taken
+      # deliberately rather than by an installer that moved on its own.
+      - name: Install wasm-pack 0.15.1
+        run: |
+          curl -fsSL -o wasm-pack.tar.gz \
+            https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.1/wasm-pack-v0.15.1-x86_64-unknown-linux-musl.tar.gz
+          echo "410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2  wasm-pack.tar.gz" | sha256sum -c -
+          tar -xzf wasm-pack.tar.gz
+          echo "$PWD/wasm-pack-v0.15.1-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+          ./wasm-pack-v0.15.1-x86_64-unknown-linux-musl/wasm-pack --version
+      # A workflow tweak or a note under crates/ does not move the crate, and
+      # the four-minute build would rebuild a module that already matches. The
+      # stamp answers "does it already match" as an exit code; node is on the
+      # runner image, so the check runs before anything is installed.
+      - id: fresh
+        run: |
+          if node scripts/check-wasm.mjs --fresh; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
       # The operations have tests of their own, run natively: the block average,
       # the dither bounds, the trim box, the WAV header. A wasm build that
       # compiles and a module that is wrong are different failures.
       - name: Test the operations
+        if: steps.fresh.outputs.skip != 'true'
         run: cargo test --manifest-path crates/shy-wasm-tools/Cargo.toml --release
       - name: Build the module
+        if: steps.fresh.outputs.skip != 'true'
         run: |
           wasm-pack build crates/shy-wasm-tools --target web --release \
             --out-dir ../../public/wasm --out-name shy_wasm_tools
           # wasm-pack also writes a package.json, a .gitignore and a README into
           # the out dir. The page needs the glue and the module, not a package.
           rm -f public/wasm/package.json public/wasm/.gitignore public/wasm/README.md
+      # The bundled binaryen that ships with wasm-pack's toolchain predates bulk
+      # memory, so wasm-opt is pinned instead: version_123, verified by SHA-256,
+      # and asked for the same features the module was built with. A flag the
+      # module does not use fails here, on a runner, not silently on a page.
+      - name: Install Binaryen (pinned version_123)
+        if: steps.fresh.outputs.skip != 'true'
+        run: |
+          curl -fsSL -o binaryen.tar.gz https://github.com/WebAssembly/binaryen/releases/download/version_123/binaryen-version_123-x86_64-linux.tar.gz
+          echo "e959f2170af4c20c552e9de3a0253704d6a9d2766e8fdb88e4d6ac4bae9388fe  binaryen.tar.gz" | sha256sum -c -
+          tar -xzf binaryen.tar.gz
+          echo "$PWD/binaryen-version_123/bin" >> "$GITHUB_PATH"
+      - name: Optimise the module
+        if: steps.fresh.outputs.skip != 'true'
+        run: |
+          wasm-opt public/wasm/shy_wasm_tools_bg.wasm \
+            --enable-bulk-memory --enable-nontrapping-float-to-int \
+            --enable-sign-ext --enable-mutable-globals -O3 \
+            -o public/wasm/shy_wasm_tools_bg.wasm
       - name: Stamp the artifact
+        if: steps.fresh.outputs.skip != 'true'
         run: node scripts/check-wasm.mjs --stamp
       - name: Report the size
+        if: steps.fresh.outputs.skip != 'true'
         run: ls -l public/wasm && du -h public/wasm/shy_wasm_tools_bg.wasm
-      - name: Commit the built engine
+      # The same question CI's `Engine rebuild` guard asks, asked here too. The
+      # old probe ran `check:avante`, which reads the committed stamps against
+      # the pin — it said "fresh" the one time the sources had moved under a
+      # stale module, so the workflow that exists to rebuild never did and the
+      # guard went red on every later push. A fresh build answers the question
+      # the stamps cannot: rebuild, then diff what it produced.
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install --profile minimal
+          rustup target add wasm32-unknown-unknown
+      - name: Install Binaryen 134 for the Avante engine
+        run: |
+          curl -fsSL -o binaryen-avante.tar.gz \
+            https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz
+          echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  binaryen-avante.tar.gz" | sha256sum -c -
+          tar -xzf binaryen-avante.tar.gz
+      - id: avante-fresh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WASM_OPT: ${{ github.workspace }}/binaryen-version_134.a/bin/wasm-opt
+        run: |
+          if ! command -v wasm-bindgen >/dev/null 2>&1; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
+          npm run engine:rebuild
+          if git diff --quiet -- public/avante engine.lock.json; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install wasm-bindgen
+        if: steps.avante-fresh.outputs.skip != 'true'
+        run: command -v wasm-bindgen || cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: Test Avante Engine
+        if: steps.avante-fresh.outputs.skip != 'true'
+        run: |
+          ENGINE=$(bash scripts/fetch-engine.sh)
+          cargo test --manifest-path "$ENGINE/crates/avante-engine/Cargo.toml" --locked
+      - name: Build Avante Engine artifacts
+        if: steps.avante-fresh.outputs.skip != 'true'
+        env:
+          WASM_OPT: ${{ github.workspace }}/binaryen-version_134.a/bin/wasm-opt
+        run: bash scripts/build-avante.sh
+      - name: Verify Avante Engine artifacts and mirror
+        if: steps.avante-fresh.outputs.skip != 'true'
+        run: npm run check:avante
+      - name: Commit the built engines
+        if: steps.fresh.outputs.skip != 'true' || steps.avante-fresh.outputs.skip != 'true'
         run: |
           git config user.name "wasm engine"
           git config user.email "actions@users.noreply.github.com"
-          git add public/wasm
+          # `engine.lock.json` too: a rebuild that moved the artifact moves the
+          # stamp with it, and a commit that left the lock behind would fail the
+          # `Engine rebuild` guard on the very push that fixed it.
+          git add public/wasm public/avante engine.lock.json
           if git diff --cached --quiet; then
-            echo "The committed module already matches this crate."
+            echo "The committed modules already match their sources."
             exit 0
           fi
-          git commit -m "build: rebuild the wasm engine"
+          git commit -m "build: rebuild the wasm engines"
           git push

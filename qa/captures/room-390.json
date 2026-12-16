@@ -1,0 +1,145 @@
+{
+  "viewport": "390x844",
+  "dpr": 2,
+  "route": "/room/",
+  "name": "room-390",
+  "fullPage": true,
+  "worldEntered": true,
+  "canvas": {
+    "x": 0,
+    "y": 0,
+    "width": 390,
+    "height": 844
+  },
+  "webgl": "2d canvas (no webgl needed)",
+  "layout": {
+    "overflowX": 0,
+    "bars": [],
+    "smallCount": 1,
+    "small": [
+      "121x42 \"Skip to content\""
+    ],
+    "under": []
+  },
+  "clip": "full page",
+  "file": "captures/room-390.png",
+  "bytes": 39942,
+  "stats": {
+    "url": "http://127.0.0.1:3400/room/",
+    "title": "Room 07 — Streamer Room and Kanda Street sandbox | shycodelix",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "dpr": 2,
+    "document": {
+      "scrollWidth": 390,
+      "scrollHeight": 844
+    },
+    "headings": [
+      "Kanda Street"
+    ],
+    "corners": [
+      {
+        "id": "home",
+        "text": "shy*",
+        "label": "shy* — home",
+        "visible": true,
+        "box": {
+          "x": 12,
+          "y": 12,
+          "w": 74,
+          "h": 44
+        }
+      },
+      {
+        "id": "work",
+        "text": "work",
+        "label": "work",
+        "visible": true,
+        "box": {
+          "x": 297,
+          "y": 12,
+          "w": 81,
+          "h": 44
+        }
+      },
+      {
+        "id": "about",
+        "text": "about",
+        "label": "about",
+        "visible": true,
+        "box": {
+          "x": 12,
+          "y": 788,
+          "w": 89,
+          "h": 44
+        }
+      },
+      {
+        "id": "play",
+        "text": "play",
+        "label": "play — the Desktop OS",
+        "visible": true,
+        "box": {
+          "x": 307,
+          "y": 788,
+          "w": 71,
+          "h": 44
+        }
+      }
+    ],
+    "canvases": [
+      {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 844
+        },
+        "width": 780,
+        "height": 1688,
+        "cssBox": "390x844"
+      }
+    ],
+    "canvas2d": {
+      "sampled": 256,
+      "nonBlank": 256,
+      "colours": 8,
+      "nonBlankRatio": 1
+    },
+    "world": {
+      "node": "kanda-street",
+      "mission": "available",
+      "money": "0"
+    },
+    "phone": {
+      "open": false
+    },
+    "sandboxReady": true,
+    "sandboxState": {
+      "node": "kanda-street",
+      "mission": "available",
+      "money": 0,
+      "timeMinutes": 1428.9704499997033,
+      "weather": "clear",
+      "phoneOpen": false,
+      "phoneApp": "map"
+    },
+    "sandboxPerf": {
+      "fps": 28,
+      "ms": 36.4,
+      "frames": 22,
+      "width": 390,
+      "height": 844,
+      "dpr": 2,
+      "last": 3040,
+      "published": 53907,
+      "node": "kanda-street"
+    },
+    "room07": null,
+    "fonts": "loaded"
+  },
+  "ok": true,
+  "errors": []
+}

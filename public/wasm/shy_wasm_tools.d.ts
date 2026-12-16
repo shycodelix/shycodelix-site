@@ -11,6 +11,14 @@ export function abi_version(): number;
 export function diff_lines(before: string, after: string): string;
 
 /**
+ * Assemble JPEG images into a PDF. `size` is 0 for A4, 1 for Letter, or 2 for
+ * each image's own pixel dimensions at 72 dpi. Invalid parallel arrays return
+ * an empty buffer; the caller treats that as an engine error and uses its JS
+ * writer instead.
+ */
+export function images_to_pdf(data: Uint8Array | number[], offsets: Uint32Array | number[], lengths: Uint32Array | number[], widths: Uint32Array | number[], heights: Uint32Array | number[], size: number, margin: number): Uint8Array;
+
+/**
  * The most common colours, coarsened to 32 levels a channel, as flat
  * `[r, g, b, count, …]` quads, worst last.
  */
@@ -65,6 +73,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly abi_version: () => number;
     readonly diff_lines: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly images_to_pdf: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
     readonly palette: (a: number, b: number, c: number, d: number) => void;
     readonly pdf_looks_valid: (a: number, b: number) => number;
     readonly pdf_pages: (a: number, b: number) => number;

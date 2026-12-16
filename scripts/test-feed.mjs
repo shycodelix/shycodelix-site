@@ -19,7 +19,7 @@ const payload = {
       slug: "red-bull-wings-cup",
       title: "Red Bull Wings Cup",
       disciplines: ["Production", "Events"],
-      url: "https://shy-jble.freemilk.app/work/red-bull-wings-cup",
+      url: "https://shycodelix.vercel.app/work/red-bull-wings-cup",
     },
     { slug: "avante", title: "Avante Esports", disciplines: ["Editorial"] },
   ],

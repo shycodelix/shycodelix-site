@@ -20,6 +20,8 @@ import "./import-shim.mjs";
 const { profile, achievements, photos, experience, avante } = await import("../app/data.js");
 const { clips } = await import("../app/videos.js");
 const { caseStudies, caseStudyOrder } = await import("../app/work/case-studies.js");
+const { instagramFeatured, youTubeRail } = await import("../data/reels.js");
+const reels = [...instagramFeatured, ...youTubeRail];
 const { READER_SECTIONS } = await import("../components/readerTabs.js");
 
 const root = process.cwd();
@@ -88,6 +90,18 @@ clips.forEach((clip, i) => {
   ids.add(clip.id);
 });
 
+/* ---- The reels: platform, id shape, and a title the card can set. ---- */
+reels.forEach((reel, i) => {
+  const at = `reels[${i}]`;
+  if (!["instagram", "youtube"].includes(reel.platform)) fail(at, `platform "${reel.platform}" is not instagram or youtube`);
+  if (!isText(reel.title)) fail(at, "has no title");
+  const okId = reel.platform === "youtube"
+    ? /^[A-Za-z0-9_-]{11}$/.test(reel.id || "")
+    : /^[A-Za-z0-9._-]{3,}$/.test(reel.id || "");
+  if (!okId) fail(at, `id "${reel.id}" does not match a ${reel.platform} id`);
+});
+
+
 /* ---- The case studies: order, slug and a share card for every one. ---- */
 const keys = Object.keys(caseStudies);
 if (caseStudyOrder.length !== keys.length) {
@@ -117,6 +131,7 @@ let assets = 0;
 for (const [label, value] of [
   ["data", { profile, achievements, photos, experience, avante }],
   ["videos", { clips }],
+  ["reels", { reels }],
   ["case-studies", { caseStudies }],
 ]) {
   walk(value, label, (leaf, at) => {
@@ -127,10 +142,34 @@ for (const [label, value] of [
   });
 }
 
+/* ---- The personas the feed promises are the ones the window ships. ----
+   `public/content.json` is generated from `lib/llm/bots.js` at prebuild, so it
+   is compared against the module rather than trusted: a file written by an
+   older build would otherwise let the archive advertise a bot the chat window
+   has renamed or dropped. */
+const { BOTS } = await import("../lib/llm/bots.js");
+const handles = BOTS.map((bot) => bot.handle);
+if (new Set(handles).size !== handles.length) fail("assistants", "two personas share a handle");
+for (const bot of BOTS) {
+  if (!isText(bot.id) || !isText(bot.scope)) fail(`assistants.${bot.id || "?"}`, "a persona needs an id and a scope");
+}
+const feedFile = publicFile("content.json");
+if (existsSync(feedFile)) {
+  try {
+    const feed = JSON.parse(readFileSync(feedFile, "utf8"));
+    const listed = (feed.assistants || []).map((assistant) => assistant.id).join(",");
+    if (listed !== BOTS.map((bot) => bot.id).join(",")) {
+      fail("content.json", "its assistants are stale — the next build rewrites it from lib/llm/bots.js");
+    }
+  } catch {
+    fail("content.json", "is not readable JSON");
+  }
+}
+
 /* ---- The reader renders every section its numbering promises. ---- */
-const reader = readFileSync(resolve(root, "app/reader.js"), "utf8");
+const reader = readFileSync(resolve(root, "components/ReaderView.js"), "utf8");
 for (const id of Object.keys(READER_SECTIONS)) {
-  if (!reader.includes(`id="${id}"`)) fail("readerTabs", `section "${id}" has no element in app/reader.js`);
+  if (!reader.includes(`id="${id}"`)) fail("readerTabs", `section "${id}" has no element in components/ReaderView.js`);
 }
 
 if (problems.length) {
@@ -140,6 +179,6 @@ if (problems.length) {
 }
 
 console.log(
-  `content ok: ${keys.length} case studies, ${clips.length} clips, ${photos.length} photos, ` +
+  `content ok: ${keys.length} case studies, ${clips.length} clips, ${reels.length} reels, ${photos.length} photos, ` +
   `${achievements.length} results, ${assets} asset paths and ${Object.keys(READER_SECTIONS).length} sections checked`
 );

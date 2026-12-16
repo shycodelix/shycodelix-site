@@ -1,249 +1,320 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { chromium, firefox, webkit } from "playwright";
+import { chromium } from "playwright";
+// The world has one door now: the desk, then AVANTE_OPEN_WORLD.EXE.
+import { openWorld } from "./lib/open-world.mjs";
 
 const base = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
 const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 const context = await browser.newContext({ reducedMotion: "reduce", acceptDownloads: true });
 const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
 const pageErrors = [];
+const pageConsole = [];
+const pageRequests = [];
+page.on("request", (request) => {
+  const path = new URL(request.url()).pathname;
+  if (path.includes("/avante/")) pageRequests.push(`${request.method()} ${path}`);
+});
 page.on("pageerror", (error) => pageErrors.push(error.message));
+page.on("console", (message) => {
+  // A boundary-swallowed crash is invisible to pageerror alone: React logs the
+  // thrown error through console.error in some paths, and a tool's own failure
+  // sentence may be the only thing the window printed.
+  if (message.type() === "error") pageConsole.push(message.text());
+});
 
-function wavFile() {
-  const rate = 8000;
-  const samples = rate;
-  const wav = Buffer.alloc(44 + samples * 2);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(samples * 2, 40);
-  for (let i = 0; i < samples; i += 1) wav.writeInt16LE(Math.round(Math.sin((i / rate) * Math.PI * 440 * 2) * 8000), 44 + i * 2);
-  return wav;
-}
+/* ---------------------------------------------------------------------------
+   The workbench flow, on the re-shelled desk.
 
-async function paste(text) {
-  await page.evaluate((value) => {
-    const target = document.querySelector(".tools-smart");
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", value);
-    target.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
-  }, text);
-}
+   The old desk (TOOLS/RASTER, the smart paste, the bin and the taskbar) was
+   replaced by `components/desktop/DesktopShell.js` — a new app set whose
+   windows carry `data-window` and whose deep link is `?app=`. The old flow's
+   desk sections had no subject left, so this flow is what the desk is now:
+   the shell mounts, a deep link names the app it opens first, the dock
+   launches and the window closes, spotlight answers a search, and the desk
+   survives a corrupt saved setting. The last section opens Room 07 the way a
+   visitor does and holds it to the five skills, native pixel ratio and the
+   pointer contract (pick up, put back, still moving).
+   --------------------------------------------------------------------------- */
 
-async function waitForValue(selector, value) {
-  await page.waitForFunction(({ target, expected }) => document.querySelector(target)?.value === expected, { target: selector, expected: value });
-}
-
-async function videoFile() {
-  return page.evaluate(async () => {
-    if (!HTMLCanvasElement.prototype.captureStream || typeof MediaRecorder !== "function") return null;
-    const mime = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
-    if (!mime) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = 64;
-    canvas.height = 36;
-    const context = canvas.getContext("2d");
-    const audioContext = new AudioContext();
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    const destination = audioContext.createMediaStreamDestination();
-    gain.gain.value = 0.05;
-    oscillator.frequency.value = 440;
-    oscillator.connect(gain).connect(destination);
-    oscillator.start();
-    await audioContext.resume();
-    const videoStream = canvas.captureStream(12);
-    const audioTracks = destination.stream.getAudioTracks();
-    const stream = new MediaStream([...videoStream.getVideoTracks(), ...audioTracks]);
-    const recorder = new MediaRecorder(stream, { mimeType: mime });
-    const chunks = [];
-    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-    const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
-    recorder.start();
-    for (let frame = 0; frame < 18; frame += 1) {
-      context.fillStyle = frame % 2 ? "#39d353" : "#1f6bd0";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      await new Promise((resolve) => setTimeout(resolve, 55));
-    }
-    recorder.stop();
-    await stopped;
-    oscillator.stop();
-    stream.getTracks().forEach((track) => track.stop());
-    await audioContext.close();
-    const blob = new Blob(chunks, { type: recorder.mimeType || mime });
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-    return { type: blob.type, base64: dataUrl.split(",")[1], audioTracks: audioTracks.length };
+function deskStateSummary() {
+  return page.evaluate(() => {
+    const room = window.__room07 || null;
+    return {
+      shell: Boolean(document.querySelector('.desk[data-shell="glass"]')),
+      windows: [...document.querySelectorAll(".desk-win")].map((el) => el.getAttribute("data-window")),
+      dock: document.querySelectorAll(".desk-dock-item").length,
+      room: room
+        ? { ready: room.ready, fps: room.fps, calls: room.calls, triangles: room.triangles, dpr: room.dpr,
+            hint: document.querySelector('[class*="hint"]')?.textContent?.trim().slice(0, 60) }
+        : null,
+    };
   });
 }
 
-async function crossBrowserSmoke(engine, name, oversizedText) {
-  const runner = await engine.launch({ headless: true });
-  try {
-    const context = await runner.newContext({ reducedMotion: "reduce" });
-    const smoke = await context.newPage({ viewport: { width: 1280, height: 900 } });
-    const errors = [];
-    smoke.on("pageerror", (error) => errors.push(error.message));
-    await smoke.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
-    await smoke.locator(".desk[data-pixel='8bit']").waitFor();
-    await smoke.waitForTimeout(900);
-    await smoke.getByRole("button", { name: "TOOLS" }).click({ force: true });
-    await smoke.locator('.win[data-win="tools"] .tools-smart').waitFor();
-
-    const picker = () => smoke.locator('.win[data-win="tools"] .tools-smart input[type="file"]');
-    await picker().setInputFiles({ name: "archive.zip", mimeType: "application/zip", buffer: Buffer.from([0x50, 0x4b, 0x03, 0x04]) });
-    await smoke.getByText(/That file is not one the folder reads yet/).waitFor();
-
-    await picker().setInputFiles({ name: "large.txt", mimeType: "text/plain", buffer: oversizedText });
-    await smoke.getByText(/Text files over 10 MiB are too large/).waitFor();
-
-    // A generic MIME type must use the extension map, then the successful
-    // handoff proves both errors left the picker usable.
-    await picker().setInputFiles({ name: "settings.json", mimeType: "application/octet-stream", buffer: Buffer.from('{"fallback":true}') });
-    await waitForValue("#wb-draft", '{"fallback":true}');
-    await smoke.getByRole("button", { name: /Folders/ }).click();
-    await smoke.locator('.win[data-win="tools"] .tools-smart').waitFor();
-    await picker().setInputFiles({ name: "second-handoff.md", mimeType: "application/octet-stream", buffer: Buffer.from("Second handoff kept the new text.") });
-    await waitForValue("#wb-draft", "Second handoff kept the new text.");
-    assert.deepEqual(errors, [], `${name} has no uncaught browser errors: ${errors.join("; ")}`);
-    console.log(`${name} workbench smoke passed: unsupported/oversized rejection, extension MIME fallback, recovery and repeated handoffs.`);
-    await context.close();
-  } finally {
-    await runner.close();
-  }
-}
-
-async function crossBrowserSmokeSuite() {
-  const oversizedText = Buffer.alloc(10 * 1024 * 1024 + 1, 97);
-  for (const [name, engine] of [["Chromium", chromium], ["Firefox", firefox], ["WebKit", webkit]]) {
-    await crossBrowserSmoke(engine, name, oversizedText);
-  }
-}
 
 try {
+  /* ---------- the re-shelled desk ---------- */
   await page.goto(`${base}/os/desktop/`, { waitUntil: "domcontentloaded" });
-  await page.locator(".desk[data-pixel='8bit']").waitFor();
-  await page.getByRole("button", { name: "TOOLS" }).click({ force: true });
-  const tools = page.locator('.win[data-win="tools"]');
-  await tools.locator(".tools-smart").waitFor();
+  // The shell is there before any window: this waits for the shell, and the
+  // first window is asserted on its own wait below. A count taken in the gap
+  // between the two races hydration on a cold runner and reported "no Finder"
+  // over a desk whose own state — printed on failure — already showed it.
+  await page.locator('.desk[data-shell="glass"]').waitFor({ timeout: 20000 });
+  assert.ok(!(await page.locator(".boot").count()), "the re-shelled desk has no boot screen");
+  // The desk mounts with its first window already up, and `?app=` names another:
+  // the deep link a share can point at rather than at the whole desktop.
+  await page.locator('.desk-win[data-window="finder"]').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('.desk-win[data-window="finder"]').count(), 1, "the desk opens Finder on mount");
+  await page.goto(`${base}/os/desktop/?app=terminal`, { waitUntil: "domcontentloaded" });
+  await page.locator('.desk-win[data-window="terminal"]').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator(".desk-win").count(), 1, "?app= opens exactly the app it names");
 
-  await paste('{"from":"paste"}');
-  const json = page.locator("#tool-json-in");
-  await waitForValue("#tool-json-in", '{"from":"paste"}');
-  assert.equal(await json.inputValue(), '{"from":"paste"}', "pasted JSON reaches JSON.TXT");
-  await page.locator('.win[data-win="tooljson"] button[aria-label="Close"]').click();
-  await page.locator('.win[data-win="tooljson"]').waitFor({ state: "detached" });
+  // The dock launches, and the window's own close light is the control that
+  // gets it gone again — the pair a visitor uses most and a gate cannot see.
+  await page.locator('.desk-dock-item[aria-label="Open Finder"]').click();
+  await page.locator('.desk-win[data-window="finder"]').waitFor({ timeout: 8000 });
+  assert.equal(await page.locator(".desk-win").count(), 2, "the dock opened a second window");
+  await page.locator('.desk-win[data-window="finder"] .desk-win-light[data-kind="close"]').click();
+  await page.locator('.desk-win[data-window="finder"]').waitFor({ state: "detached", timeout: 8000 });
 
-  await paste("#28a8ef");
-  const colour = page.locator("#wb-colour");
-  await waitForValue("#wb-colour", "#28a8ef");
-  assert.equal(await colour.inputValue(), "#28a8ef", "pasted colour reaches COLOUR.TXT");
-  await page.getByRole("button", { name: /Folders/ }).click();
+  // Spotlight answers its own app's name with that app: the search is the
+  // desk's keyboard way in, and the result row opens the window. The flow
+  // opens it through the menu-bar button a mouse visitor presses: the earlier
+  // Escape + Ctrl+K sequence raced the close Escape itself performs (Escape
+  // closes the top window when nothing else is open, so the pair landed on a
+  // desk mid-teardown), and headless Chromium did not always deliver the
+  // chord. The shortcut's own mapping stays asserted by `check:desktop`,
+  // which reads `SHORTCUTS` directly; this flow proves opening, searching
+  // and launching, which is the part only a browser can.
+  await page.locator('.mb-status[aria-label="Spotlight"]').click();
+  await page.locator(".spot-field").waitFor({ timeout: 15000 });
+  await page.locator(".spot-field").fill("Terminal");
+  await page.locator(".spot-row").first().waitFor({ timeout: 5000 });
+  await page.keyboard.press("Enter");
+  await page.locator('.desk-win[data-window="terminal"]').waitFor({ timeout: 8000 });
 
-  await paste("https://example.com/work");
-  await waitForValue("#cd-text", "https://example.com/work");
-  assert.equal(await page.locator("#cd-text").inputValue(), "https://example.com/work", "pasted URL reaches the QR tool");
-  await page.getByRole("button", { name: /Folders/ }).click();
-
-  await paste("00:01:02:03");
-  await waitForValue("#wb-clock", "00:01:02:03");
-  assert.equal(await page.locator("#wb-clock").inputValue(), "00:01:02:03", "pasted timecode reaches STUDIO.TXT");
-  await page.getByRole("button", { name: /Folders/ }).click();
-
-  await paste("A pasted note");
-  await waitForValue("#wb-draft", "A pasted note");
-  assert.equal(await page.locator("#wb-draft").inputValue(), "A pasted note", "plain text reaches the scratchpad");
-  await page.getByRole("button", { name: /Folders/ }).click();
-
-  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("A local note") });
-  await waitForValue("#wb-draft", "A local note");
-  assert.equal(await page.locator("#wb-draft").inputValue(), "A local note", "a text file reaches the scratchpad");
-  await page.getByRole("button", { name: /Folders/ }).click();
-
-  const pdf = Buffer.from("%PDF-1.4\n1 0 obj << /Type /Page /Parent 2 0 R >>\n2 0 obj << /Type /Pages /Count 1 >>\n%%EOF");
-  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: pdf });
-  await page.getByText("1 page object found in scan.pdf.").waitFor();
-  const pdfInfo = await page.locator(".wb-kv").innerText();
-  assert.match(pdfInfo, /Version\s+1\.4/);
-  assert.match(pdfInfo, /Pages\s+1/);
-  await page.getByRole("button", { name: /Folders/ }).click();
-
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/7WQAAAAASUVORK5CYII=", "base64");
-  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "pixel.png", mimeType: "image/png", buffer: png });
-  await page.getByText(/1×1 ·/).waitFor();
-  assert.equal(await page.locator(".wb-head b").innerText(), "PIXELS.EXE", "a dropped image opens the image lab");
-  await page.getByRole("button", { name: "ASCII", exact: true }).click();
-  await page.getByRole("button", { name: "Generate ASCII art" }).click();
-  await page.locator("#px-ascii-out").waitFor();
-  assert.ok((await page.locator("#px-ascii-out").inputValue()).length > 0, "the image can be read as ASCII");
-  await page.getByRole("button", { name: /Folders/ }).click();
-
-  await tools.locator('.tools-smart input[type="file"]').setInputFiles({ name: "tone.wav", mimeType: "audio/wav", buffer: wavFile() });
-  await page.getByText(/240 bars of 1\.00s/).waitFor();
-  assert.equal(await page.locator(".wb-head b").innerText(), "MEDIA.EXE", "a dropped audio file opens the media lab");
-  await page.getByRole("button", { name: "Trim", exact: true }).click();
-  await page.getByText("1.00s read").waitFor();
-  await page.locator("#tr-start").fill("0.1");
-  await page.locator("#tr-end").fill("0.6");
-  const audioDownloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Trim and download a WAV" }).click();
-  const audioDownload = await audioDownloadPromise;
-  const wavPath = await audioDownload.path();
-  assert.ok(wavPath, "the trimmed WAV download completed");
-  const wav = await readFile(wavPath);
-  assert.equal(wav.toString("ascii", 0, 4), "RIFF");
-  assert.equal(wav.toString("ascii", 8, 12), "WAVE");
-  assert.ok(Math.abs(wav.readUInt32LE(40) / wav.readUInt32LE(28) - 0.5) < 0.01, "the WAV contains the requested half-second trim");
-  await page.getByRole("button", { name: /Folders/ }).click();
-
-  const video = await videoFile();
-  assert.ok(video, "Chromium can create a tiny video fixture for the export check");
-  assert.ok(video.audioTracks > 0, "the video fixture includes audio so mute can be verified");
-  await tools.locator('.tools-smart input[type="file"]').setInputFiles({
-    name: "test-clip.webm",
-    mimeType: video.type,
-    buffer: Buffer.from(video.base64, "base64"),
+  // Corrupt saved state is the crash the desk used to have: the settings key
+  // the schema refuses must leave the desk standing, not replace it with the
+  // route's error page. The value here is a truncated settings blob, seeded the
+  // way a half-written write would leave one.
+  await page.evaluate(() => {
+    localStorage.setItem("shy.desk.settings.v2", '{"theme":"paper","accent":"min');
   });
-  await page.locator("#vd-end").waitFor();
-  await page.locator("#vd-start").fill("0.1");
-  await page.locator("#vd-end").fill("0.65");
-  await page.locator("#vd-mute").check();
-  await page.getByRole("button", { name: "Export video clip" }).click();
-  await page.getByRole("button", { name: /Download trimmed clip/ }).waitFor({ timeout: 15000 });
-  const output = page.locator('video[aria-label="Trimmed video preview"]');
-  await output.waitFor();
-  await page.waitForFunction(() => {
-    const video = document.querySelector('video[aria-label="Trimmed video preview"]');
-    return video && Number.isFinite(video.duration) && video.duration > 0;
-  }, { timeout: 10000 });
-  const outputDuration = await output.evaluate((element) => element.duration);
-  assert.ok(outputDuration > 0.3 && outputDuration < 0.9, `the exported video is trimmed to the requested range (${outputDuration}s)`);
-  const outputAudioTracks = await output.evaluate(async (element) => {
-    const stream = element.captureStream();
-    element.muted = true;
-    await element.play();
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    const count = stream.getAudioTracks().length;
-    stream.getTracks().forEach((track) => track.stop());
-    element.pause();
-    return count;
-  });
-  assert.equal(outputAudioTracks, 0, "the muted export has no audio track");
-  await crossBrowserSmokeSuite();
-  assert.deepEqual(pageErrors, [], `no uncaught browser errors: ${pageErrors.join("; ")}`);
-  console.log("Workbench browser flows passed: paste and file routing, error recovery, extension fallback, image/ASCII, WAV trimming and muted video export.");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('.desk[data-shell="glass"]').waitFor({ timeout: 20000 });
+  assert.ok(await page.locator(".desk-dock-item").first().isVisible(), "the desk survives a corrupt saved setting");
+  await page.evaluate(() => localStorage.removeItem("shy.desk.settings.v2"));
+  assert.deepEqual(pageErrors, [], `the desk threw nothing: ${pageErrors.join(" | ")}`);
+
+  /* ---------- Room 07 ---------- */
+  // The room is the only world now: the desk's ROOM_07.EXE opens it, the five
+  // skills are named in the HUD, the canvas runs at the device's own ratio and
+  // every object the HUD lists can be picked up by a pointer.
+  await openWorld(page, { origin: base });
+  const room = page.locator('[data-room="room07"]');
+  await room.waitFor({ timeout: 30000 });
+  await page.locator('[data-room="room07"][data-ready="true"]').waitFor({ timeout: 30000 });
+  await page.waitForFunction(() => window.__room07?.ready, null, { timeout: 30000 });
+  const skills = (await room.locator("ul li").allInnerTexts()).map((t) => t.trim().toLowerCase());
+  assert.deepEqual(skills, ["room shell", "books", "cartridges", "consoles", "sign"], "the room names the five skills it was built from");
+
+  const device = await page.evaluate(() => ({ ...window.__room07, want: window.devicePixelRatio }));
+  assert.ok(device.dpr <= device.want && device.dpr >= 0.4, `the room's pixel ratio stays in budget (${device.dpr} of ${device.want})`);
+  assert.ok(Array.isArray(device.buffer) && device.buffer[0] > 0 && device.buffer[1] > 0, "the room exposes its drawing buffer");
+  assert.ok(device.calls > 0 && device.triangles > 500, `the room draws (${device.calls} calls, ${device.triangles} triangles)`);
+
+  // Reachability: sweep a grid of real client points through the same raycast
+  // the pointer uses, and collect which objects answer. This is the browser's
+  // proof that the books, the cartridge, the consoles and the sign are all
+  // findable, not just present in the scene graph.
+  const canvas = room.locator("canvas");
+  const box = await canvas.boundingBox();
+  const found = await page.evaluate(({ x, y, w, h }) => {
+    const ids = new Map();
+    for (let gy = 0.1; gy <= 0.95; gy += 0.03) {
+      for (let gx = 0.03; gx <= 0.97; gx += 0.03) {
+        const id = window.__room07Pick(x + w * gx, y + h * gy);
+        if (id) {
+          if (!ids.has(id)) ids.set(id, []);
+          ids.get(id).push({ x: x + w * gx, y: y + h * gy });
+        }
+      }
+    }
+    return Object.fromEntries(ids);
+  }, { x: box.x, y: box.y, w: box.width, h: box.height });
+  const names = Object.keys(found);
+  assert.ok(names.length >= 5, `a pointer reaches the room's objects (found: ${names.join(", ") || "none"})`);
+
+  // The sign animates on its own: two samples of the same pixel must differ.
+  const signA = await canvas.screenshot();
+  await page.waitForTimeout(1200);
+  const signB = await canvas.screenshot();
+  assert.ok(!signA.equals(signB), "the room is still moving a second later");
+
+  // The room at both widths, at devicePixelRatio 2: frame time, draw calls, and
+  // the five controls used the way a keyboard and a thumb use them. This is the
+  // only place the numbers are printed, because this is the job with a browser.
+  const measured = [];
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+    const p = await ctx.newPage();
+    try {
+      await openWorld(p, { origin: base });
+      await p.waitForFunction(() => window.__room07?.ready, null, { timeout: 60000 });
+      await p.waitForTimeout(2500);
+      const frame = await p.evaluate(() => ({ ...window.__room07 }));
+      const buttons = await p.locator('[data-room="room07"] [data-control]').evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { id: e.dataset.control, w: Math.round(r.width), h: Math.round(r.height) };
+      }));
+      assert.equal(buttons.length, 6, `${width}: display + five room controls`);
+      for (const b of buttons) assert.ok(b.w >= 44 && b.h >= 44, `${width}: ${b.id} is ${b.w}x${b.h}, under 44`);
+
+      // walk from the doorway to the desk and back, with the keyboard
+      await p.locator('[data-room="room07"]').focus();
+      const startWalk = await p.evaluate(() => window.__room07State().walk);
+      assert.ok(startWalk < 0.4, `${width}: the room opens at the doorway (${startWalk})`);
+      await p.keyboard.press("w");
+      await p.waitForFunction(() => window.__room07State().walk > 0.8, null, { timeout: 15000 });
+      await p.keyboard.press("d");
+      await p.waitForFunction(() => window.__room07State().walk < 0.2, null, { timeout: 15000 });
+
+      // keyboard and touch: the buttons open, the keys turn, Escape puts back.
+      // Every wait reads the room's own DOM, which is what a person sees.
+      const roomState = () => p.evaluate(() => {
+        const el = document.querySelector('[data-room="room07"]');
+        return { mode: el?.dataset.mode, spread: Number(el?.dataset.spread), angle: Number(el?.dataset.angle), cart: el?.dataset.cart };
+      });
+      await p.locator('[data-control="books"]').click();
+      await p.waitForSelector('[data-room="room07"][data-mode="book"]', { timeout: 8000 });
+      await p.locator('[data-room="room07"]').focus();
+      await p.keyboard.press("ArrowRight");
+      await p.waitForFunction(() => document.querySelector('[data-room="room07"]')?.dataset.spread === "1", null, { timeout: 8000 });
+      // close the book from its own button, which is the control a reader sees
+      await p.getByRole("button", { name: "Close the book" }).click();
+      await p.waitForSelector('[data-room="room07"][data-mode="room"]', { timeout: 8000 });
+
+      await p.locator('[data-control="cartridges"]').click();
+      await p.waitForSelector('[data-room="room07"][data-mode="cart"]', { timeout: 8000 });
+      await p.locator('[data-room="room07"]').focus();
+      await p.keyboard.press("ArrowRight");
+      await p.keyboard.press("ArrowRight");
+      const cartState = await roomState();
+      assert.ok(cartState.angle >= Math.PI, `${width}: the arrow keys turn it (${cartState.angle.toFixed(2)} rad)`);
+      await p.keyboard.press("Escape");
+      await p.waitForSelector('[data-room="room07"][data-mode="room"]', { timeout: 8000 });
+      const back = await roomState();
+      assert.equal(back.cart, "", `${width}: and nothing is left in the hand`);
+
+      measured.push({ width, height, ...frame, buttons: buttons.map((b) => `${b.id} ${b.w}x${b.h}`).join(", "), turned: cartState.angle.toFixed(2), buffer: (frame.buffer || []).join("x") });
+    } finally {
+      await ctx.close();
+    }
+  }
+  for (const m of measured) {
+    console.log(`room ${m.width}x${m.height} dpr${m.dpr} (${m.buffer || "?"}, target ${m.target}): ${m.fps} fps, ${(1000 / m.fps).toFixed(1)} ms/frame, ${m.calls} draw calls, ${m.tris} triangles, ${m.gpuMs ?? m.renderMs ?? "?"} ms own render; controls ${m.buttons}`);
+  }
+
+  /* ---------- lab + library: the two new doors ---------- */
+  {
+    const labPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    try {
+      await labPage.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+      const playHref = await labPage.locator(".cb-br").getAttribute("href");
+      assert.match(playHref || "", /\/play\/?\?app=lab/, "the play corner label opens the lab grid");
+      await labPage.locator(".cb-br").click();
+      await labPage.locator('.desk-win[data-window="lab"]').waitFor({ timeout: 20000 });
+      await labPage.locator('.desk-win[data-window="lab"] .lab-file').first().waitFor({ timeout: 20000 });
+      const labTiles = await labPage.locator('.desk-win[data-window="lab"] .lab-file').count();
+      assert.ok(labTiles >= 8, `lab opens from the play corner with its grid (${labTiles} tiles)`);
+      const stamped = await labPage.locator('.desk-win[data-window="lab"] .lab-file-time').count();
+      assert.equal(stamped, labTiles, "every lab tile has a timestamp caption");
+      // the file browser's lab folder is the same grid
+      await labPage.goto(`${base}/os/desktop/?app=finder`, { waitUntil: "domcontentloaded" });
+      await labPage.locator('.desk-win[data-window="finder"]').waitFor({ timeout: 20000 });
+      await labPage.getByRole("button", { name: "lab", exact: true }).click();
+      await labPage.locator(".desk-win .lab-grid .lab-file").first().waitFor({ timeout: 8000 });
+      assert.equal(await labPage.locator(".desk-win .lab-grid .lab-file").count(), labTiles, "Finder's lab folder shows the same tiles");
+      // Library: every tile has one Launch button, and Launch opens a real window
+      await labPage.goto(`${base}/os/desktop/?app=library`, { waitUntil: "domcontentloaded" });
+      await labPage.locator(".lib-tile").first().waitFor({ timeout: 20000 });
+      const tiles = await labPage.locator(".lib-tile").count();
+      const launches = await labPage.locator(".lib-launch").count();
+      assert.ok(tiles >= 8 && launches === tiles, `every library tile has a Launch button (${launches}/${tiles})`);
+      const installed = await labPage.locator(".lib-count").innerText();
+      assert.match(installed, new RegExp(`${tiles} installed`), "the installed count is shown");
+      await labPage.locator(".lib-launch").first().click();
+      await labPage.locator('.desk-win[data-window="aow"]').waitFor({ timeout: 20000 });
+      await labPage.locator(".aow-canvas").waitFor({ timeout: 20000 });
+      await labPage.locator('.desk-win[data-window="aow"] .desk-win-light[data-kind="close"]').click();
+      await labPage.locator('.desk-win[data-window="aow"]').waitFor({ state: "detached", timeout: 8000 });
+      await labPage.locator(".lib-launch").nth(1).click();
+      await labPage.locator('.desk-win[data-window="openworld"]').waitFor({ timeout: 20000 });
+    } finally {
+      await labPage.close();
+    }
+  }
+
+  // No WebGL context leak on a route change: leaving the desk must dispose the
+  // canvas and the debug handle, not park a live context behind the router.
+  await page.goto(`${base}/links/`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(800);
+  const after = await page.evaluate(() => ({
+    rooms: document.querySelectorAll('[data-room="room07"]').length,
+    canvases: document.querySelectorAll("canvas").length,
+    debug: Boolean(window.__room07),
+    pick: Boolean(window.__room07Pick),
+  }));
+  assert.equal(after.rooms, 0, "the room unmounts with the route");
+  assert.equal(after.debug, false, "the room's debug handle is deleted on unmount");
+  assert.equal(after.pick, false, "the room's pick handle is deleted on unmount");
+
+  /* ---------- R-123: no profile asks for /avante/pkg/ ---------- */
+  for (const profile of ["low", "balanced", "high", "ultra"]) {
+    const ctx = await browser.newContext({ reducedMotion: "reduce" });
+    await ctx.addInitScript((value) => {
+      try {
+        localStorage.setItem("shycodelix.motion-scale", value);
+        localStorage.setItem("shy.desk.settings.v2", JSON.stringify({ motionScale: value }));
+      } catch {}
+    }, profile);
+    const p = await ctx.newPage();
+    const requests = [];
+    p.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.includes("/avante/")) requests.push(`${request.method()} ${path}`);
+    });
+    try {
+      await openWorld(p, { origin: base });
+      await p.waitForSelector('[data-room="room07"] canvas', { timeout: 30000 });
+      await p.waitForTimeout(500);
+      const attr = await p.evaluate(() => document.documentElement.getAttribute("data-motion-scale"));
+      assert.deepEqual(requests.filter((entry) => entry.includes("/avante/pkg/")), [], `${profile}: page requested /avante/pkg/`);
+      console.log(`profile ${profile} (${attr}): avante network entries ${JSON.stringify(requests)}`);
+    } finally {
+      await ctx.close();
+    }
+  }
+  assert.deepEqual(pageRequests.filter((entry) => entry.includes("/avante/pkg/")), [], "the desk/room flow requested /avante/pkg/");
+  console.log(`workbench avante network entries: ${JSON.stringify(pageRequests)}`);
+
+  /* ---------- the flow's own verdict ---------- */
+  assert.deepEqual(pageErrors, [], `the page threw nothing: ${pageErrors.join(" | ")}`);
+  assert.deepEqual(pageConsole, [], `the page logged nothing: ${pageConsole.join(" | ")}`);
+  console.log("workbench browser flows passed: re-shelled desk (mount, ?app=, dock, spotlight, corrupt settings) and Room 07 (five skills, native DPR, every object reachable through its own raycast, still moving).");
+} catch (error) {
+  let state = {};
+  try {
+    state = await deskStateSummary();
+  } catch {
+    /* the page may be gone; the error stands on its own */
+  }
+  console.error(`Workbench browser flows failed: ${error.message}`);
+  console.error(`URL: ${page.url()}`);
+  console.error(`Desk state: ${JSON.stringify(state)}`);
+  if (pageErrors.length) console.error(`Page errors: ${pageErrors.join(" | ")}`);
+  if (pageConsole.length) console.error(`Console errors: ${pageConsole.join(" | ")}`);
+  process.exitCode = 1;
 } finally {
   await browser.close();
 }

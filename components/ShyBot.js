@@ -20,6 +20,8 @@ const IDLE = [
   "Ship the edit. The third revision is the first one again.",
   "A clip is just a highlight that survived the cut.",
   "Ctrl+Alt+Del is not a strategy, but it works.",
+  "Your memory card is corrupted. Emotionally.",
+  "41 polygons. One emotion. No refunds.",
 ];
 
 const REACT = {
@@ -30,11 +32,20 @@ const REACT = {
   term: "cmd.exe is real. Type 'help' and see for yourself.",
   specs: "Those specs run the stream. Barely.",
   notavirus: "That is definitely not a virus. Definitely.",
+  skullmug: "SKULLMUG_TV.EXE: seven seconds of deadpan, forever.",
   kit: "The stream kit is on. Try not to clip the dead air.",
   avante: "Avante Esports: production with a rate card.",
   error: "Task failed successfully. That one is on you.",
   welcome: "You clicked the note. Bold.",
   setup: "You changed a sensitivity. Bold, but bold.",
+};
+
+// The line the buddy was on is remembered for the session: a reload should
+// not hand a visitor the same joke they just read.
+const rememberLine = (at) => {
+  try {
+    sessionStorage.setItem("shycodelix.bot.line", String(at));
+  } catch {}
 };
 
 export default function ShyBot({ active, god }) {
@@ -46,6 +57,11 @@ export default function ShyBot({ active, god }) {
   useEffect(() => {
     try {
       if (sessionStorage.getItem("shycodelix.bot") === "off") setDismissed(true);
+      const kept = Number(sessionStorage.getItem("shycodelix.bot.line"));
+      if (Number.isInteger(kept) && kept >= 0 && kept < IDLE.length) {
+        index.current = kept;
+        setLine(IDLE[kept]);
+      }
     } catch {}
   }, []);
 
@@ -92,6 +108,7 @@ export default function ShyBot({ active, god }) {
     const id = setInterval(() => {
       index.current = (index.current + 1) % IDLE.length;
       setLine(IDLE[index.current]);
+      rememberLine(index.current);
     }, 16000);
     return () => clearInterval(id);
   }, [dismissed]);
@@ -115,6 +132,7 @@ export default function ShyBot({ active, god }) {
             onClick={() => {
               index.current = (index.current + 1) % IDLE.length;
               setLine(IDLE[index.current]);
+              rememberLine(index.current);
             }}
           >
             Poke

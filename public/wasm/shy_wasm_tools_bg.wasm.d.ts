@@ -3,6 +3,7 @@
 export const memory: WebAssembly.Memory;
 export const abi_version: () => number;
 export const diff_lines: (a: number, b: number, c: number, d: number, e: number) => void;
+export const images_to_pdf: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
 export const palette: (a: number, b: number, c: number, d: number) => void;
 export const pdf_looks_valid: (a: number, b: number) => number;
 export const pdf_pages: (a: number, b: number) => number;

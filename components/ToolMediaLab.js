@@ -6,7 +6,7 @@ import { encodeWav, normalise, trimSamples } from "../lib/wav";
 import { nameFor, saveBlob } from "../lib/save";
 import { mediaType } from "../lib/tools";
 import FileDrop from "./FileDrop";
-import { audioPeaks } from "../lib/wasm/client";
+import { audioPeaks, audioWav } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — MEDIA.EXE
@@ -68,6 +68,10 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
   const recorder = useRef(null);
   const videoRecorder = useRef(null);
   const videoStream = useRef(null);
+  // Which clock is watching for the end of a trimmed export: a video frame
+  // callback where the browser has one, a paint frame otherwise.
+  const videoFrame = useRef(0);
+  const videoFrameKind = useRef("rvfc");
 
   // Every blob this window made goes when the window does. A per-render
   // cleanup would revoke the file still on screen, which is exactly the kind of
@@ -211,7 +215,7 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
 
   // A trim is slicing the samples that are already decoded, so it costs one
   // copy and no encoder: fades are a gain ramp, the level pass is one divide.
-  function writeWav() {
+  async function writeWav() {
     const data = audioData.current;
     if (!data) {
       setNote("Choose an audio file first — the trim reads the samples the decoder already gave it.");
@@ -225,7 +229,13 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
         fadeOut: Number(trim.fadeOut) || 0,
       }));
       const shaped = trim.level ? cut.map((channel) => normalise(channel)) : cut;
-      const wav = encodeWav(shaped, data.rate);
+      // `trim_wav` writes a mono file by design, so a stereo trim keeps the
+      // writer in `lib/wav.js` rather than silently dropping a channel.
+      const wav = shaped.length === 1
+        ? await audioWav(shaped[0], data.rate, 0, 0, 0, 0)
+          .then((out) => out.wav)
+          .catch(() => encodeWav(shaped, data.rate))
+        : encodeWav(shaped, data.rate);
       saveBlob(new Blob([wav], { type: "audio/wav" }), nameFor(fileName.current, "wav"));
       setNote(`${(shaped[0].length / data.rate).toFixed(2)}s written as 16-bit WAV at ${data.rate} Hz.`);
     } catch (error) {
@@ -249,7 +259,7 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
       made.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
         const blob = new Blob(chunks, { type: made.mimeType || "audio/webm" });
-        setRecording((old) => ({ blob, url: remember(URL.createObjectURL(blob)), bytes: blob.size, kind: source, type: made.mimeType }));
+        setRecording(() => ({ blob, url: remember(URL.createObjectURL(blob)), bytes: blob.size, kind: source, type: made.mimeType }));
         setNote(`${source === "mic" ? "Microphone" : "Screen"} capture, ${humanBytes(blob.size)}. It was written in this tab.`);
       };
       made.start();
@@ -270,8 +280,15 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
   }
 
   function stopVideoExport() {
+    const frame = videoFrame.current;
+    videoFrame.current = 0;
+    if (frame && videoFrameKind.current === "rvfc") video.current?.cancelVideoFrameCallback?.(frame);
+    else if (frame) cancelAnimationFrame(frame);
     const made = videoRecorder.current;
-    if (!made || made.state === "inactive") return;
+    if (!made || made.state === "inactive") {
+      video.current?.pause();
+      return;
+    }
     made.stop();
     video.current?.pause();
   }
@@ -377,10 +394,29 @@ export default function ToolMediaLab({ onBack, initialPayload }) {
     videoStream.current = stream;
     setVideoOutput(null);
     try {
-      made.start(250);
+      made.start(100);
       setVideoExporting(true);
       await element.play();
       setNote(`Exporting ${start.toFixed(2)}–${end.toFixed(2)}s${videoCut.mute ? " without audio" : " with audio"}…`);
+      /* `timeupdate` fires about four times a second, so a clip asked for half
+         a second could run a quarter second past its end and the recorder writes
+         whatever it was given. The picture's own frame clock is the only clock
+         that knows when the requested range has been shown. */
+      const watch = () => {
+        if (videoRecorder.current !== made) return;
+        if (element.ended || (Number.isFinite(end) && element.currentTime >= end)) {
+          stopVideoExport();
+          return;
+        }
+        if (typeof element.requestVideoFrameCallback === "function") {
+          videoFrameKind.current = "rvfc";
+          videoFrame.current = element.requestVideoFrameCallback(watch);
+        } else {
+          videoFrameKind.current = "raf";
+          videoFrame.current = requestAnimationFrame(watch);
+        }
+      };
+      watch();
     } catch {
       videoRecorder.current = null;
       videoStream.current = null;

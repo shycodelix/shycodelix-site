@@ -4,6 +4,7 @@ import { alphaBounds, asciiArt, bytes as humanBytes, fitBox } from "../lib/nerd"
 import { nameFor, saveBlob } from "../lib/save";
 import FileDrop from "./FileDrop";
 import { mediaType } from "../lib/tools";
+import { imageTrim } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — PIXELS.EXE
@@ -42,8 +43,12 @@ export default function ToolImageLab({ onBack, initialPayload }) {
   const [ascii, setAscii] = useState("");
   const [asciiWidth, setAsciiWidth] = useState("96");
   const [note, setNote] = useState("");
+  // Which read produced the trim box: the engine's, this thread's own, or none
+  // yet — a visitor pressing Trim at once should know which one answered.
+  const [trimSource, setTrimSource] = useState(null);
 
   const image = useRef(null);
+  const trimBox = useRef(null);
   const canvas = useRef(null);
   const fileName = useRef("image");
   const urls = useRef([]);
@@ -75,6 +80,30 @@ export default function ToolImageLab({ onBack, initialPayload }) {
       setDataUri("");
       setAscii("");
       setNote(`${element.naturalWidth}×${element.naturalHeight} · ${humanBytes(picked.size)}, read in this tab`);
+
+      // The trim box is measured once, here, so `draw()` stays synchronous and
+      // Trim is immediate. The engine counts the alpha off the main thread; the
+      // local read is the fallback and finds the same box.
+      trimBox.current = null;
+      setTrimSource(null);
+      const probe = document.createElement("canvas");
+      probe.width = element.naturalWidth;
+      probe.height = element.naturalHeight;
+      const context = probe.getContext("2d", { willReadFrequently: true });
+      context.drawImage(element, 0, 0);
+      const frame = context.getImageData(0, 0, probe.width, probe.height);
+      const local = alphaBounds(frame.data, probe.width, probe.height);
+      imageTrim({ rgba: frame.data, width: probe.width, height: probe.height })
+        .then((found) => {
+          if (image.current !== element) return;
+          trimBox.current = found.box?.length === 4
+            ? { x: found.box[0], y: found.box[1], width: found.box[2], height: found.box[3] }
+            : local;
+          setTrimSource(found.box?.length === 4 ? "engine" : "local");
+        })
+        .catch(() => {
+          if (image.current === element) { trimBox.current = local; setTrimSource("local"); }
+        });
     };
     element.onerror = () => setNote("The browser cannot decode that file.");
     element.src = url;
@@ -122,6 +151,18 @@ export default function ToolImageLab({ onBack, initialPayload }) {
     context.fillText(text, width - pad, height - pad);
   }
 
+  // The box the picture lives in: the one measured when it arrived, or — if the
+  // engine has not answered yet — the same read, on this thread, once.
+  function pictureBox(element) {
+    if (trimBox.current) return trimBox.current;
+    const probe = document.createElement("canvas");
+    probe.width = element.naturalWidth;
+    probe.height = element.naturalHeight;
+    const context = probe.getContext("2d", { willReadFrequently: true });
+    context.drawImage(element, 0, 0);
+    return alphaBounds(context.getImageData(0, 0, probe.width, probe.height).data, probe.width, probe.height);
+  }
+
   function draw() {
     const element = image.current;
     const target = canvas.current;
@@ -135,12 +176,7 @@ export default function ToolImageLab({ onBack, initialPayload }) {
     let sourceH = element.naturalHeight;
 
     if (trim) {
-      const probe = document.createElement("canvas");
-      probe.width = element.naturalWidth;
-      probe.height = element.naturalHeight;
-      const context = probe.getContext("2d", { willReadFrequently: true });
-      context.drawImage(element, 0, 0);
-      const found = alphaBounds(context.getImageData(0, 0, probe.width, probe.height).data, probe.width, probe.height);
+      const found = pictureBox(element);
       sourceX = found.x;
       sourceY = found.y;
       sourceW = found.width;
@@ -331,6 +367,13 @@ export default function ToolImageLab({ onBack, initialPayload }) {
           <p className="wb-note">
             The trim reads the alpha channel to find the box the picture actually lives in, then
             draws only that. A JPEG has no alpha, so it is its own box and trims to itself.
+          </p>
+          <p className="wb-note" role="status">
+            {trimSource === "engine"
+              ? "The box was measured by the engine."
+              : trimSource === "local"
+                ? "The engine did not answer, so the box came from this thread's own read."
+                : "The box is still being measured; the first trim uses the local read."}
           </p>
         </>
       )}
