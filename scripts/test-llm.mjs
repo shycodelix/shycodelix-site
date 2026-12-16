@@ -955,3 +955,14 @@ test("OpenRouter's public free pool never sends a billable model when paid mode 
   });
   assert.deepEqual(new Set(seen), new Set(freeModels));
 });
+
+test("Ava keeps its own persona and gives no portfolio facts when no model can answer", async () => {
+  assert.match(systemFor("ava"), /You are Ava/);
+  assert.doesNotMatch(systemFor("ava"), /retro desktop portfolio/);
+  assert.equal(readChatBody({ bot: "ava", prompt: "explain rain" }).bot, "ava");
+  const response = await chat({ bot: "ava", prompt: "explain rain" });
+  const body = await response.json();
+  assert.equal(body.mode, "local");
+  assert.match(body.reply, /No model/i);
+  assert.doesNotMatch(body.reply, /Cebu|video editing/);
+});

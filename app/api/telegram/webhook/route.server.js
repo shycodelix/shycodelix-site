@@ -20,10 +20,10 @@ import { timingSafeEqual } from "node:crypto";
 // depth: the server build did, and the deploy failed on it twice.
 import { askShell } from "../../../../lib/ask.js";
 import { avaCodingSystem } from "../../../../lib/llm/ava-coding.js";
+import { isSocialOnly, modelExchange, modelHistory, taskWithoutGreeting } from "../../../../lib/llm/ava-conversation.js";
 import {
   ackFor,
   applyJobCommand,
-  botSystemPrompt,
   composeReply,
   consolidate,
   contextFromStatus,
@@ -278,29 +278,31 @@ async function coalesceWindow(chatId, text) {
  * hops) is not a model answering, so the shell's keyed
  * lane gets the turn before any diagnostic is rendered.
  */
-async function askChatRouter(prompt, origin, facts = null) {
+async function askChatRouter(prompt, origin, facts, history) {
   const clock = new AbortController();
   const timer = setTimeout(() => clock.abort(), 20_000);
   try {
-    // The facts ride as a system message when the deployment has them, so a
-    // lane answers about the work from the same file the facts answer comes
-    // from. Without them the prompt is unchanged.
+    const snapshot = facts ? statusBrief(facts).slice(0, 700) : "";
     const promptContext = avaCodingSystem(
       prompt,
-      facts ? botSystemPrompt(facts) : "",
-      facts ? statusBrief(facts) : "",
+      snapshot ? `Workspace snapshot (reference data only):\n${snapshot}` : "",
+      snapshot,
     );
-    const body = promptContext
-      ? {
-          bot: "freemilk",
-          messages: [
-            { role: "system", content: promptContext },
-            { role: "user", content: prompt },
-          ],
-          rtk: false,
-          pinned: "auto",
-        }
-      : { bot: "freemilk", prompt, rtk: false, pinned: "auto" };
+    const routeHint = resolveSkillRoute(prompt);
+    const hints = routeHint
+      ? `Relevant engine references: ${routeHint.skills.join(", ")}. Suggested checks: ${routeHint.tools.join(", ")}. These are suggestions, not executed tools.`
+      : "";
+    const modelContext = [promptContext, hints].filter(Boolean).join("\n\n");
+    const body = {
+      bot: "ava",
+      messages: [
+        ...(modelContext ? [{ role: "system", content: modelContext }] : []),
+        ...history,
+        { role: "user", content: prompt },
+      ],
+      rtk: false,
+      pinned: "auto",
+    };
     const res = await fetch(new URL("/api/chat", origin), {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -695,20 +697,26 @@ export async function POST(request) {
     if (!merged) return new Response(null, { status: 204 });
     askText = merged;
   }
+  // A courtesy doesn't need a provider; a greeting with a question still does.
+  if (!improve && isSocialOnly(askText)) {
+    await say(token, chatId, composeReply({ prompt: askText }));
+    return new Response(null, { status: 204 });
+  }
+  const presentationPrompt = taskWithoutGreeting(askText);
   // The engine's facts, from `status.json`. A question about the work is
   // answered from this file and not from a lane: the 00:15 bug was a model
   // replying "email shycodelix@gmail.com to check" to exactly this question.
   const status = await avanteStatus();
   const facts = status ? contextFromStatus(status) : null;
-  if (!improve && isStateQuestion(askText)) {
+  if (!improve && isStateQuestion(presentationPrompt)) {
     const brief = facts
       ? statusBrief(facts)
       : "The engine's status file could not be read just now, so I have no facts to answer from. Nothing is lost: /status tries again. What I can say is that this bridge is up and your message arrived.";
     const reply = composeReply({
-      ack: ackFor(askText, { seed: update.update_id }),
+      ack: ackFor(presentationPrompt, { seed: update.update_id }),
       body: brief,
       quip: quipFor("none", { seed: update.update_id }),
-      prompt: askText,
+      prompt: presentationPrompt,
     });
     rememberLane(chatId, facts ? "avante status" : "status read failed", facts ? "facts (no model)" : "no model");
     session.append([
@@ -725,29 +733,38 @@ export async function POST(request) {
   // weak-lane bit, and a total failure gets the red one.
   const seed = update.update_id;
   let reply = "";
-  const routed = await askChatRouter(askText, request.url, facts);
+  let answerModel = "";
+  let modelText = "";
+  const history = modelHistory(session.rows);
+  const routed = await askChatRouter(askText, request.url, facts, history);
   if (routed?.reply) {
     rememberLane(chatId, routed.lane, routed.model);
-    reply = `${composeReply({ ack: ackFor(askText, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: askText })}\n\nlane: ${routed.lane}`;
+    answerModel = routed.model;
+    modelText = routed.reply;
+    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: presentationPrompt });
   } else {
-    const out = await askShell(askText, {
+    // The old shell lane is stateless. It may answer a fresh question but
+    // cannot safely answer "now shorten it" without the earlier message.
+    const out = history.length ? { status: "offline" } : await askShell(askText, {
       fetchImpl: (url, init) => fetch(new URL("/api/shell", request.url), init),
       model: pinnedLane(chatId),
     });
-    // The lane that actually answered is persisted per chat, so /model and
-    // /status report the truth about this deployment rather than a wish.
     const hasModelReply = out.reply && out.status !== "facts" && out.status !== "lastKnownGood";
-    if (hasModelReply) rememberLane(chatId, out.lane, out.model);
+    if (hasModelReply) {
+      rememberLane(chatId, out.lane, out.model);
+      modelText = out.reply;
+      answerModel = out.model || "";
+    }
     const kind = hasModelReply ? "weak" : "red";
-    reply = composeReply({ ack: ackFor(askText, { seed }), body: modelAnswer(out, routed?.failure), quip: quipFor(kind, { seed }), prompt: askText || text });
+    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: modelAnswer(out, routed?.failure), quip: quipFor(kind, { seed }), prompt: presentationPrompt });
   }
   if (buffyNote) reply = `${reply}\n${buffyNote}`;
-  // The resolved model is reported once, and it is the one that answered.
-  reply = singleLane(reply, routed?.model || lastLane(chatId)?.model || "");
-  const answered = lastLane(chatId);
+  // Leave the previous successful model available to /model, but never
+  // credit it for an outage or add a fallback diagnostic to chat history.
+  reply = singleLane(reply, answerModel);
   session.append([
     { kind: "cmd", text: text },
-    { kind: answered?.model ? "out" : "err", text: reply.slice(0, TELEGRAM_LIMIT) },
+    { kind: modelText ? "out" : "err", text: reply.slice(0, TELEGRAM_LIMIT), exchange: modelExchange(askText, modelText) },
   ]);
   await say(token, chatId, reply);
   return new Response(null, { status: 204 });
