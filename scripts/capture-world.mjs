@@ -48,7 +48,6 @@ const FULL_PAGE = PAGE_MODE;
 // SwiftShader's fullPage capture repeats content past 8192 device px; tall
 // pages are captured in clipped tiles at DPR 2 and stitched, with no downscale.
 const TILE_LIMIT = Number(process.env.CAPTURE_TILE_LIMIT || 8000);
-const TILE_CSS = Number(process.env.CAPTURE_TILE_CSS || Math.floor(7000 / DPR));
 // A tip cannot be hovered by a script that never moves a pointer, but it can be
 // focused: the HUD opens a tip on focus, so naming one here puts it in the frame.
 const TIP = process.env.CAPTURE_TIP || "";
