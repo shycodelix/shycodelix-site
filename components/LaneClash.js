@@ -37,6 +37,7 @@ export default function LaneClash({ sound }) {
   const [prop, setProp] = useState("blade");
   const [hud, setHud] = useState({ gold: 0, lastHits: 0, denies: 0, denied: 0, skill: 0, left: ROUND_MS, ticks: 0, streak: 0 });
   const [note, setNote] = useState("");
+  const [paused, setPaused] = useState(false);
   const rank = rankOf(record.mmr);
 
   const play = useCallback((name) => {
@@ -71,17 +72,38 @@ export default function LaneClash({ sound }) {
       missed: 0,
       skillAt: 0,
       over: false,
+      paused: false,
+      pausedAt: 0,
       streak: 0,
     };
+    setPaused(false);
     setPhase("live");
     setNote("");
     play("level");
   }, [play]);
 
+  const togglePause = useCallback(() => {
+    const state = game.current;
+    if (!state || state.over) return;
+    const now = performance.now();
+    if (!state.paused) {
+      state.paused = true;
+      state.pausedAt = now;
+      setPaused(true);
+    } else {
+      state.startedAt += now - state.pausedAt;
+      state.pausedAt = 0;
+      state.paused = false;
+      setPaused(false);
+    }
+  }, []);
+
   const finish = useCallback((reason) => {
     const state = game.current;
     if (!state || state.over) return;
     state.over = true;
+    state.paused = false;
+    setPaused(false);
     const score = state.lastHits + Math.round((state.denied || 0) / 8);
     const won = score >= 14;
     const next = applyResult(readRecord("clash"), { won, score, accuracy: state.lastHits + state.missed ? Math.round((state.lastHits / (state.lastHits + state.missed)) * 100) : 0 });
@@ -117,6 +139,7 @@ export default function LaneClash({ sound }) {
         topAt = now;
       }
       if (!top || document.hidden) return;
+      if (state.paused) { last = now; return; }
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
 
@@ -229,6 +252,10 @@ export default function LaneClash({ sound }) {
         finish("Withdrawn.");
         return;
       }
+      if (event.key.toLowerCase() === "p") {
+        togglePause();
+        return;
+      }
       if (event.key.toLowerCase() === "q") {
         skillshot();
       }
@@ -240,7 +267,7 @@ export default function LaneClash({ sound }) {
   const clickLane = (event) => {
     const state = game.current;
     const canvas = canvasRef.current;
-    if (!state || !canvas || phase !== "live" || state.over) return;
+    if (!state || !canvas || phase !== "live" || state.over || state.paused) return;
     const box = canvas.getBoundingClientRect();
     const x = ((event.clientX - box.left) / box.width) * W;
     let best = null;
@@ -282,7 +309,7 @@ export default function LaneClash({ sound }) {
 
   const skillshot = () => {
     const state = game.current;
-    if (!state || phase !== "live" || state.over) return;
+    if (!state || phase !== "live" || state.over || state.paused) return;
     const now = performance.now();
     if (now - state.skillAt < SKILLSHOT_COOLDOWN) return;
     state.skillAt = now;
@@ -328,18 +355,21 @@ export default function LaneClash({ sound }) {
           role="img"
           aria-label="Lane Clash: click a creep at low health to last hit it. Q fires a skillshot."
         />
-        {phase !== "live" && (
-          <div className="ava-overlay">
+        {(phase !== "live" || paused) && (
+          <div className="ava-overlay" role="dialog" aria-modal="true" aria-label={paused ? "Lane paused" : phase === "over" ? "Lane result" : "Lane ready"}>
             <p className="px-kicker">LANE_CLASH.EXE</p>
-            <h3>{phase === "over" ? note || "Lane closed." : "Hold the lane."}</h3>
-            {phase === "over" && (
+            <h3>{paused ? "Paused" : phase === "over" ? note || "Lane closed." : "Hold the lane."}</h3>
+            {paused ? (
+              <p className="ava-result">The lane is frozen. Press P or Resume to keep the wave moving.</p>
+            ) : phase === "over" && (
               <p className="ava-result">
                 {hud.lastHits} last hits · {hud.denies} denies · {hud.gold} gold · {rank.tier} {record.mmr}
               </p>
             )}
-            <button type="button" className="px-btn primary" onClick={start}>
-              {phase === "over" ? "Queue again" : "Enter the lane"}
+            <button type="button" className="px-btn primary" onClick={paused ? togglePause : start}>
+              {paused ? "Resume" : phase === "over" ? "Queue again" : "Enter the lane"}
             </button>
+            {paused && <button type="button" className="px-btn" onClick={() => finish("Withdrawn.")}>End lane</button>}
           </div>
         )}
       </div>

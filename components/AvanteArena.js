@@ -52,6 +52,7 @@ export default function AvanteArena({ sound }) {
   const [backend, setBackend] = useState("");
   const [hud, setHud] = useState({ score: 0, acc: 0, hs: 0, reaction: 0, hp: 100, rival: 100, left: ROUND_MS, ttk: 0 });
   const [note, setNote] = useState("");
+  const [paused, setPaused] = useState(false);
 
   const rank = rankOf(record.mmr);
   // The tier the engine is running at, under the name the picker shows it by.
@@ -100,17 +101,38 @@ export default function AvanteArena({ sound }) {
       rival: 100,
       moving: 0,
       over: false,
+      paused: false,
+      pausedAt: 0,
     };
     aim.current = { yaw: 0, pitch: 0, recoil: 0 };
+    setPaused(false);
     setPhase("live");
     setNote("");
     play?.("level");
   }, [boot, play]);
 
+  const togglePause = useCallback(() => {
+    const state = duel.current;
+    if (!state || state.over) return;
+    const now = performance.now();
+    if (!state.paused) {
+      state.paused = true;
+      state.pausedAt = now;
+      setPaused(true);
+    } else {
+      state.startedAt += now - state.pausedAt;
+      state.pausedAt = 0;
+      state.paused = false;
+      setPaused(false);
+    }
+  }, []);
+
   const finish = useCallback((reason) => {
     const state = duel.current;
     if (!state || state.over) return;
     state.over = true;
+    state.paused = false;
+    setPaused(false);
     const avgReaction = state.reaction.length
       ? Math.round(state.reaction.reduce((sum, value) => sum + value, 0) / state.reaction.length)
       : 0;
@@ -160,6 +182,7 @@ export default function AvanteArena({ sound }) {
         topAt = now;
       }
       if (!top || document.hidden) return;
+      if (state.paused) { last = now; return; }
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
 
@@ -215,6 +238,7 @@ export default function AvanteArena({ sound }) {
       state.keys = state.keys || {};
       const key = event.key.toLowerCase();
       if (key === "a" || key === "d") state.keys[key] = true;
+      if (key === "p") togglePause();
       if (event.key === "Escape") finish("Withdrawn.");
     };
     const up = (event) => {
@@ -229,7 +253,7 @@ export default function AvanteArena({ sound }) {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [phase, finish]);
+  }, [phase, finish, togglePause]);
 
   const aimAt = (event) => {
     const canvas = canvasRef.current;
@@ -244,7 +268,7 @@ export default function AvanteArena({ sound }) {
   const shoot = useCallback(() => {
     const engine = engineRef.current;
     const state = duel.current;
-    if (!engine || !state || phase !== "live" || state.over) return;
+    if (!engine || !state || phase !== "live" || state.over || state.paused) return;
     const pitch = aim.current.pitch + aim.current.recoil;
     const dir = {
       x: Math.tan(aim.current.yaw),
@@ -316,18 +340,21 @@ export default function AvanteArena({ sound }) {
           role="img"
           aria-label="Avante Arena: aim with the pointer, click or press fire to shoot the target."
         />
-        {phase !== "live" && (
-          <div className="ava-overlay">
+        {(phase !== "live" || paused) && (
+          <div className="ava-overlay" role="dialog" aria-modal="true" aria-label={paused ? "Round paused" : phase === "over" ? "Round result" : "Arena ready"}>
             <p className="px-kicker">AVANTE_ARENA.EXE</p>
-            <h3>{phase === "over" ? note || "Round over." : "Aim. Strafe. Repeat."}</h3>
-            {phase === "over" && (
+            <h3>{paused ? "Paused" : phase === "over" ? note || "Round over." : "Aim. Strafe. Repeat."}</h3>
+            {paused ? (
+              <p className="ava-result">The clock is stopped. Press P or Resume to return to the round.</p>
+            ) : phase === "over" && (
               <p className="ava-result">
                 {hud.score} kills · {hud.acc}% accurate · {hud.hs}% head · {hud.reaction || "—"} ms · {rank.tier} {record.mmr}
               </p>
             )}
-            <button type="button" className="px-btn primary" onClick={phase === "over" ? restart : start}>
-              {phase === "over" ? "Back to the ready room" : "Enter the arena"}
+            <button type="button" className="px-btn primary" onClick={paused ? togglePause : phase === "over" ? restart : start}>
+              {paused ? "Resume" : phase === "over" ? "Back to the ready room" : "Enter the arena"}
             </button>
+            {paused && <button type="button" className="px-btn" onClick={() => finish("Withdrawn.")}>End round</button>}
           </div>
         )}
       </div>
