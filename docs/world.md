@@ -248,7 +248,27 @@ overlap); a closed signal halts agents at the line; a pedestrian never stands on
 the road while its crossing is closed; speeds in `[0, limit]` (property);
 deterministic.
 
+### Feature 3 — the in-game phone (`lib/world/phone.js`)
+
+A small reducer state machine: Up or P toggles it, the arrows move between its
+three tabs (Map, Missions, Music), and Music carries a tiny player the audio
+layer reads. The game keeps running behind it. Settings is deliberately **not** a
+phone tab — the brief caps the phone at three tabs and settings live with the
+world/room settings.
+
+| function | does |
+| --- | --- |
+| `TABS` / `TRACKS` | the three tabs; the valid music tracks (incl. `off`) |
+| `createPhone()` / `activeTab(phone)` | fresh phone; the current tab |
+| `phoneReducer(phone, action)` | toggle/open/close/next/prev/tab/music |
+| `keyToAction(key, phone)` | Up+P toggle; arrows navigate when open |
+
+Invariants (proved in `scripts/test-world-phone.mjs`, 7/7): exactly three tabs,
+state always valid; Up and P both toggle, close keeps the tab; next/prev cycle +
+wrap, never out of range (property); unknown tab a no-op; music holds a real
+track + boolean, silence never plays (property); deterministic, input untouched.
+
 ### Next features (planned)
 
-in-game phone → missions → day/night render → sound → high-scores/progress →
-minimap/compass. Each a model + property tests here, render/UI in CI.
+missions → day/night render → sound → high-scores/progress → minimap/compass.
+Each a model + property tests here, render/UI in CI.
