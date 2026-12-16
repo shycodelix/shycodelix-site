@@ -197,6 +197,176 @@ street, and back.
 All seven subsystems are built and proved — **41/41** across the seven
 `test-world-*` suites. The model is complete: a growing cell world with
 streaming, an ECS, honest collision, a day/weather clock, a third-person
+controller, a whole-world save, and doors out of the room.
+
+## Phase 3 — GTA-6 features (models first, render in CI)
+
+Phase 3 wires the model into the three.js room (render, one HDRI/sun/ACES,
+before/after frame numbers at 390 and 1440 — that part runs in the browser
+workbench/CI) and layers the GTA-6 features on top, in the brief's order. Each
+feature follows the Phase 2 pattern: a pure, data-first model in `lib/world/`
+with property tests that run under `node --test`, then render/UI on top.
+
+### Feature 1 — arcade vehicles (`lib/world/vehicles.js`)
+
+A car is a point with a heading, speed and damage. `driveStep` applies throttle,
+steering, brakes and the handbrake, moves along the heading, and stays honest
+through the subsystem-3 resolver (a wall stops it and adds damage). Two CC0
+presets (`hatch`, `coupe`) give the numbers; the glTF bodies are pending in
+`docs/assets-ledger.md`.
+
+| function | does |
+| --- | --- |
+| `CARS` / `createCar(preset, at)` | two presets; a car instance |
+| `driveStep(car, input, dt, {solids,bound})` | one tick; `input {throttle,steer,brake,handbrake}` |
+| `topSpeed(car)` | top speed after damage |
+| `enterCar(car, who)` / `exitCar(car)` | occupancy; exit drops you clear |
+
+Invariants (proved in `scripts/test-world-vehicles.mjs`, 8/8): rest stays at
+rest + drag coasts to a stop; speed bounded, brake/handbrake only slow; no
+steering a parked car; never inside a solid/past the bound, a hit adds damage;
+damage only rises, capped, cuts top speed; enter/exit occupancy; deterministic;
+the two presets differ as a hatch and a coupe should.
+
+### Feature 2 — streets: traffic and pedestrians (`lib/world/traffic.js`)
+
+A lane is a polyline; an agent (car or pedestrian) rides it by distance `s`. A
+step moves every agent forward but never closer than a gap to the one ahead
+(car-following), and never past a closed signal's stop line. Cars ride road
+lanes, pedestrians ride sidewalk lanes and cross only when their crossing opens.
+
+| function | does |
+| --- | --- |
+| `LIMITS` / `GAP` | per-type speed limit and following gap |
+| `laneLength(lane)` / `positionAt(lane, s)` | lane maths; point + heading |
+| `createAgent(laneId, {s,type})` / `stepAgents(agents, dt, lanes, signals)` | agents; one tick |
+| `agentPosition(agent, lanes)` | world position for the renderer |
+
+Invariants (proved in `scripts/test-world-traffic.mjs`, 7/7): agent stays on its
+lane, `s` monotonic and bounded; car-following keeps the gap (property, no
+overlap); a closed signal halts agents at the line; a pedestrian never stands on
+the road while its crossing is closed; speeds in `[0, limit]` (property);
+deterministic.
+
+### Feature 3 — the in-game phone (`lib/world/phone.js`)
+
+A small reducer state machine: Up or P toggles it, the arrows move between its
+three tabs (Map, Missions, Music), and Music carries a tiny player the audio
+layer reads. The game keeps running behind it. Settings is deliberately **not** a
+phone tab — the brief caps the phone at three tabs and settings live with the
+world/room settings.
+
+| function | does |
+| --- | --- |
+| `TABS` / `TRACKS` | the three tabs; the valid music tracks (incl. `off`) |
+| `createPhone()` / `activeTab(phone)` | fresh phone; the current tab |
+| `phoneReducer(phone, action)` | toggle/open/close/next/prev/tab/music |
+| `keyToAction(key, phone)` | Up+P toggle; arrows navigate when open |
+
+Invariants (proved in `scripts/test-world-phone.mjs`, 7/7): exactly three tabs,
+state always valid; Up and P both toggle, close keeps the tab; next/prev cycle +
+wrap, never out of range (property); unknown tab a no-op; music holds a real
+track + boolean, silence never plays (property); deterministic, input untouched.
+
+### Feature 4 — missions (`lib/world/missions.js`)
+
+Each mission is a short runner: ordered objectives, each with a world marker,
+and a reward paid once on the last. Objectives complete strictly in order, so
+progress only moves forward. Two missions (`courier`, `sightseer`) start from
+the room door.
+
+| function | does |
+| --- | --- |
+| `MISSIONS` / `missionsFrom(cellId)` / `missionById(id)` | the two missions |
+| `createMissionState()` / `currentObjective` / `progressFrac` | state + reads |
+| `startMission` / `reachObjective` / `abandonMission` | the reducer |
+
+Invariants (proved in `scripts/test-world-missions.mjs`, 6/6): two missions, both
+start in the room; strict order, wrong marker a no-op; completes only when all
+done, reward paid once on the last step; no completing without an active mission,
+no starting two at once; progress 0→1 monotonic (property), abandon drops back
+with no reward; deterministic, input untouched.
+
+### Feature 5 — day/night + weather render params (`lib/world/sky.js`)
+
+The day/night + weather *model* is the Phase-2 clock. This is the bridge that
+turns its sun + weather into the numbers the renderer sets on one sun, one HDRI
+and ACES: exposure, sun colour/intensity, ambient, and fog density/colour. The
+render wiring (and the 390/1440 frame numbers) is the CI pass; this half is pure.
+
+| function | does |
+| --- | --- |
+| `skyParams(sun, weather)` | render params from a sun + weather |
+| `skyFor(clock, {elapsedDays, seed})` | the same straight from a clock |
+
+Invariants (proved in `scripts/test-world-sky.mjs`, 5/5): exposure and ambient
+floored above black day and night (property) — the sky never blanks; sun warm at
+the horizon, neutral at noon; fog ≥ the weather's, colour in `[0,1]` (property);
+every value continuous across the day (no pop at sunrise); deterministic.
+
+### Feature 6 — sound mixer (`lib/world/audio.js`)
+
+The mixer state only: a master, four channels (room tone, footsteps, engine, one
+radio) and a mute. It starts **muted** — Web Audio silent by default behind one
+pause-menu toggle. The Web Audio graph (CI/render) reads `effectiveGain`.
+
+| function | does |
+| --- | --- |
+| `CHANNELS` / `createMixer()` | the four channels; a muted mixer |
+| `toggleMute` / `setMaster` / `setChannel` | the controls |
+| `effectiveGain(mixer, name)` / `mixSnapshot(mixer)` | gain the graph applies |
+
+Invariants (proved in `scripts/test-world-audio.mjs`, 5/5): starts muted, every
+effective gain 0 while muted; one toggle unmutes, effective = master × channel;
+channel gains clamp to `[0,1]`, unknown channel ignored (property); the four
+channels always exist; deterministic, input untouched.
+
+### Feature 7 — local high scores (`lib/world/progress.js`)
+
+A top-ten leaderboard kept on the machine: a cleaned name and a number each,
+always sorted high → low. A score qualifies when the board is not full or beats
+the lowest; `addScore` returns the rank so the UI can prompt for a name. Saves to
+a versioned blob and round-trips (whole-world save is subsystem 6; this sits
+beside it).
+
+| function | does |
+| --- | --- |
+| `cleanName` / `createBoard` / `qualifies` | name hygiene; board; gate |
+| `addScore(board, name, score)` → `{board, rank}` | add, returns rank or null |
+| `topScore` / `saveBoard` / `loadBoard` | read; serialise; load |
+
+Invariants (proved in `scripts/test-world-progress.mjs`, 5/5): always sorted and
+within the cap (property); qualifies iff not full or beats the lowest, a reject
+changes nothing; names trimmed/capped/upper/non-empty (property); round-trips,
+bad version refused, load re-sorts/cleans; deterministic, input untouched.
+
+### Feature 8 — minimap, compass, prompts (`lib/world/minimap.js`)
+
+The HUD maths: a compass heading + cardinal, a radar projection of a world point
+onto a round minimap (past the edge pins to the rim, never beyond), and
+interaction prompts hidden by default (shown only next to something).
+
+| function | does |
+| --- | --- |
+| `headingDegrees(yaw)` / `cardinal(deg)` / `compass(yaw)` | the compass |
+| `minimapProject(point, center, {scale, radius})` | radar projection, edge-pinned |
+| `interactionPrompt(target)` | hidden unless a target is given |
+
+Invariants (proved in `scripts/test-world-minimap.mjs`, 4/4): heading wraps into
+`[0,360)`, right cardinal at the eight points (property); centre → middle, linear
+in range, past-edge pins to exactly the rim (property); prompts hidden by
+default; deterministic.
+
+## Phase 3 status (model layer)
+
+All eight GTA-6 features now have their **model** built and proved in `lib/world/`
+with property tests: vehicles, traffic, phone, missions, day/night+weather
+(`sky.js`), sound, high scores, minimap. These run under `node --test`.
+
+**What remains for Phase 3 is the render/UI + CI pass** (not runnable on this
+box): wire the models into the three.js room and HUD, vendor the CC0 assets into
+`docs/assets-ledger.md`, and capture the before/after draw-call, triangle and
+frame-time numbers at 390 and 1440 through `workbench-browser.mjs` in CI.
 controller, a whole-world save, and doors out of the room. **Phase 3** wires
 this model into the three.js room (render, HDRI/sun/ACES, before/after frame
 numbers at 390 and 1440) and layers the GTA-6 features on top.
