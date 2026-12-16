@@ -1,0 +1,202 @@
+# The world layer (Phase 2)
+
+The Streamer Room (Room 07) is the spawn of a growing world. Phase 2 builds the
+model that world needs — pure, data-first modules under `lib/world/` — and lets
+the existing three.js room render it. The room is the renderer; the world layer
+is the model it reads. Nothing here imports three.js or touches the DOM, so it
+runs under `node --test` and proves its own rules.
+
+> **Where it lives, and why not `packages/avante-embedded`.** The plan named the
+> engine package. In the site, `packages/avante-embedded` is a *vendored* copy,
+> pinned by digest in `embedded.manifest.json` and checked by
+> `scripts/check-embedded.mjs` — adding files there would break that gate or be
+> overwritten on the next vendor. So the world layer lives in the site-owned
+> `lib/world/`, next to `lib/room07/`. It ships in the site patch set.
+
+## Subsystem 1 — the cell graph + streaming loader (`lib/world/cells.js`)
+
+The world is a graph of **cells**. Cell 0 is the Streamer Room, the spawn; from
+it a door leads to the tower corridor, the corridor to the lift lobby, the lobby
+to the street:
+
+    room07 ──door── corridor ──hall── lift-lobby ──lift── street
+
+A **streaming loader** keeps the active cell and its neighbours (to a radius)
+*live* and *frees* the rest, so the world can grow past one room without loading
+all of it. State is immutable: every function returns new state, never mutates.
+
+### API
+
+| function | does |
+| --- | --- |
+| `CELLS` | the four shipped cells, each `{ id, name, exits:[{to,via}] }`; the room carries `spawn:true` |
+| `assertWorld(cells)` | refuses a broken world: duplicate id, no/many spawn, an exit to an unknown cell |
+| `cellById(id, cells)` / `spawnCell(cells)` / `exitsOf(id, cells)` | lookups |
+| `neighbours(id, cells, radius)` | the cells within `radius` hops, by breadth first |
+| `streamAround(activeId, cells, {radius})` | `{ live, freed }` — the loader's snapshot; the active cell is always live |
+| `initWorld(cells, {radius})` | the starting state at the spawn |
+| `enter(state, toId, cells)` | move along an exit; `{ok:true,state}` or `{ok:false,line}` — never a teleport |
+| `serialize(state)` / `deserialize(blob, cells)` | the save blob; the live set is derived on load, never stored stale |
+
+### Invariants (proved in `scripts/test-world-cells.mjs`, 7/7)
+
+1. **exactly one spawn**, and it is the room (cell 0);
+2. **every exit points to a real cell** — no dangling door;
+3. the loader keeps **active + neighbours live and frees the rest**; the active
+   cell is always live, and live/freed partition the world with no overlap;
+4. a move is **honest** — you may only enter a cell an exit leads to, never
+   teleport to one the active cell does not touch (property over every pair);
+5. the **save round-trips** — `deserialize(serialize(state))` is the same state,
+   with the live set recomputed from the graph.
+
+## Subsystem 2 — the entity–component store (`lib/world/ecs.js`)
+
+Entities are ids; components are named tables (`Map` from id to data). This is
+the one place mutation is allowed — the store is updated in place so a frame
+does not allocate — but it stays deterministic: ids are a monotonic counter, and
+iteration follows a table's insertion order, sorted ascending by id.
+
+| function | does |
+| --- | --- |
+| `createWorld()` | a fresh store |
+| `spawn(w)` / `despawn(w, id)` / `alive(w, id)` | entities; despawn frees every component |
+| `set/get/has/remove(w, id, name[, data])` | one component on one entity; a miss is undefined, never a throw; `set` on a dead id is a no-op |
+| `count(w, name)` | how many entities carry a component |
+| `query(w, ...names)` | the entities with ALL named components, ascending ids |
+| `each(w, names, fn)` | the same, visited without building the result array per entity |
+
+### Invariants (proved in `scripts/test-world-ecs.mjs`, 5/5)
+
+1. ids are unique and monotonic; despawn frees the entity;
+2. set/get/has/remove round-trip; a miss is undefined, never a throw;
+3. query/each return exactly the entities with all named components (property);
+4. despawn leaves no component data behind — no dangling row;
+5. iteration is deterministic — ascending id, stable across calls.
+
+## Subsystem 3 — collision honesty (`lib/world/physics.js`)
+
+A mover is a floor point with a radius; solids are axis-aligned rectangles in
+X–Z (walls, desk, shelf); a bound is the rectangle the mover must stay inside
+(the room). `resolve`/`step` return a position that is never inside a solid and
+never past the bound, and that **slides** along a wall rather than stopping
+dead. This is the Phase-1 "camera never leaves the room through a wall"
+invariant at world scale, and the floor of the character controller to come.
+
+| function | does |
+| --- | --- |
+| `rect(minX,maxX,minZ,maxZ)` | a solid or bound rectangle |
+| `penetrates(x,z,r,solid)` | is the mover inside the solid (radius-inflated)? |
+| `clampToBound(x,z,r,bound)` | keep the mover inside the bound |
+| `resolve(x,z,r,solids,bound)` | push out of solids + clamp to bound; bound-aware so a wall-flush solid never shoves the mover through the wall |
+| `step(from,to,r,solids,bound)` | move then resolve; `hit` true when a wall/bound changed the move |
+
+### Invariants (proved in `scripts/test-world-physics.mjs`, 6/6)
+
+1. after a step the mover overlaps no solid (property, 400 runs);
+2. after a step the mover is inside the bound — never through a wall (property);
+3. a clear move is unchanged (no false stop);
+4. a blocked axis still slides on the other;
+5. resolve is deterministic and idempotent.
+
+> INV2 is also the fails-before/passes-after test for a real bug: the first
+> resolver pushed a mover off a wall-flush solid straight through the room wall.
+> The bound-aware `pushOut` fixes it, and the property pins it.
+
+## Subsystem 4 — clock, time of day, weather (`lib/world/clock.js`)
+
+The model the sky reads. Game minutes in `[0, 1440)`; default start is a warm
+late afternoon (17:00), then a real cycle. Pure and deterministic — same elapsed
+time, same sky.
+
+| function | does |
+| --- | --- |
+| `createClock({start,speed})` / `advance(clock, dtSeconds)` | game minutes, speed in minutes/second; advance is pure and wraps at midnight |
+| `timeOfDay(clock)` | `{hour, minute, frac}` |
+| `phaseOf(frac)` / `sunAt(frac)` / `sunFor(clock)` | phase name; sun `{elevation, azimuth, light, warmth, up}` |
+| `WEATHERS` / `fogFor(kind)` / `weatherForDay(day,seed)` / `weatherFor(clock,{elapsedDays,seed})` | weather kinds + fog; deterministic per day |
+
+### Invariants (proved in `scripts/test-world-clock.mjs`, 5/5)
+
+1. the clock advances continuously and wraps cleanly at the day boundary;
+2. the sun is up by day, below at night; light 0 at night, peaks at noon; elevation continuous;
+3. the default start is the warm late afternoon the brief asks for;
+4. weather always gives a finite fog ≥ 0 and a known tint — it never blanks;
+5. determinism — same elapsed time, same time/sun/weather.
+
+## Subsystem 5 — the character controller (`lib/world/controller.js`)
+
+Third-person, model only. `controllerStep(state, input, dt, {solids, bound})`
+walks/runs/jumps/crouches the body on the floor, trails the camera with weight
+(it eases, never snaps) and pushes its FOV with speed, and keeps **both** the
+body and the camera honest through the subsystem-3 resolver — so the camera
+never passes through a wall.
+
+| piece | behaviour |
+| --- | --- |
+| speeds | `speedFor` orders crouch < walk < run; diagonals clamped to unit (not faster) |
+| jump | only from grounded; gravity returns it; lands on the floor, never through it |
+| camera | eases toward a point `CAM_DIST` behind the body; resolved honest each step |
+| FOV | pushes up with speed to `FOV_MAX`, eases back to `FOV_BASE`, clamped in range |
+
+### Invariants (proved in `scripts/test-world-controller.mjs`, 7/7)
+
+1. the body never ends inside a solid or past the bound (property, 120 runs × up to 120 steps);
+2. stance speeds order crouch < walk < run;
+3. a jump leaves the ground only when grounded, and lands back on the floor (no double jump, never falls through);
+4. the camera has weight — eases a fraction, never overshoots, converges at rest;
+5. FOV pushes with speed, eases back, always in `[FOV_BASE, FOV_MAX]`;
+6. the camera is honest too — never inside a solid or past the bound (property);
+7. a step is deterministic.
+
+## Subsystem 6 — the whole-world save (`lib/world/save.js`)
+
+One versioned blob holds everything that must survive a reload: the cell state,
+the ECS store, the clock, the character and the day/seed. `loadWorld` rebuilds
+the live state and **recomputes the cell loader's live set from the graph**,
+never trusting it from the blob.
+
+| function | does |
+| --- | --- |
+| `saveWorld(state)` | `{cells, ecs, clock, controller, elapsedDays, seed}` → a v1 blob string |
+| `loadWorld(blob, cells)` | back to full state; live set recomputed; refuses a bad/future version |
+| `liveFor(cellState, cells)` | the live set a loaded state should have |
+
+### Invariants (proved in `scripts/test-world-save.mjs`, 5/5)
+
+1. the whole world round-trips — same cell, trail, clock, character, day/seed;
+2. the ECS store round-trips — entities, components, and numeric ids (not the
+   JSON string keys); a random store too (property);
+3. the live set is derived on load, not read from the blob;
+4. a bad or future version is refused, never half-loaded.
+
+## Subsystem 7 — cell-transition doors (`lib/world/doors.js`)
+
+A door sits at a spot in one cell and leads to another. Using it from within its
+radius moves you to the target cell — through the same honest `cells.enter`, so a
+door can never go where the graph forbids — and drops you at the paired door's
+entry point. This is the way out of the room: room → corridor → lift lobby →
+street, and back.
+
+| function | does |
+| --- | --- |
+| `DOORS` | the six doors of the first four cells |
+| `assertDoors(doors, cells)` | refuses a door the graph forbids |
+| `doorsIn(cellId)` / `nearDoor(cellId, pos)` | the doors in a cell; the nearest one you are standing in |
+| `tryDoor(state, pos)` | use a door: `{ok, door, state, entry}` or `{ok:false}`; input untouched |
+
+### Invariants (proved in `scripts/test-world-doors.mjs`, 6/6)
+
+1. every door agrees with the graph — real cells, target is an exit;
+2. a door only fires inside its radius (property, 300 runs);
+3. using a door moves you to the target cell and recomputes live;
+4. doors are reversible — a return door sits exactly at the entry point;
+5. `tryDoor` is deterministic and never mutates its input.
+
+## Phase 2 status
+
+All seven subsystems are built and proved — **41/41** across the seven
+`test-world-*` suites. The model is complete: a growing cell world with
+streaming, an ECS, honest collision, a day/weather clock, a third-person
+controller, a whole-world save, and doors out of the room. **Phase 3** wires
+this model into the three.js room (render, HDRI/sun/ACES, before/after frame
+numbers at 390 and 1440) and layers the GTA-6 features on top.
