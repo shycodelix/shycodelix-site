@@ -10,6 +10,7 @@ const PAGES = [
   ["work index", "app/work/WorkIndex.js"],
   ["case study", "app/work/CaseStudy.js"],
   ["room exit", "components/room07/Room07.js"],
+  ["changelog", "app/changelog/page.js"],
 ];
 
 for (const [name, file] of PAGES) {
