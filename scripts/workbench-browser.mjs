@@ -223,12 +223,20 @@ try {
       const playHref = await labPage.locator(".cb-br").getAttribute("href");
       assert.match(playHref || "", /\/play\/?\?app=lab/, "the play corner label opens the lab grid");
       await labPage.locator(".cb-br").click();
-      await labPage.locator('.desk-win[data-window="lab"]').waitFor({ timeout: 20000 });
-      await labPage.locator('.desk-win[data-window="lab"] .lab-file').first().waitFor({ timeout: 20000 });
-      const labTiles = await labPage.locator('.desk-win[data-window="lab"] .lab-file').count();
+      const labDesktop = labPage.locator('.desk[data-surface="lab"] .lab-app[data-layout="desktop"]');
+      await labDesktop.waitFor({ timeout: 20000 });
+      const file = labDesktop.locator(".lab-file").first();
+      await file.waitFor({ timeout: 20000 });
+      assert.equal(await labPage.locator('.desk-win[data-window="lab"]').count(), 0, "the direct Lab does not open a folder window");
+      const labTiles = await labDesktop.locator(".lab-file").count();
       assert.ok(labTiles >= 8, `lab opens from the play corner with its grid (${labTiles} tiles)`);
-      const stamped = await labPage.locator('.desk-win[data-window="lab"] .lab-file-time').count();
-      assert.equal(stamped, labTiles, "every lab tile has a timestamp caption");
+      assert.equal(await labDesktop.locator(".lab-file-time").count(), labTiles, "every lab tile has a timestamp caption");
+      await file.click();
+      const preview = labPage.locator('.desk-win[data-window="preview"]');
+      await preview.waitFor({ timeout: 20000 });
+      await preview.locator('.desk-win-light[data-kind="close"]').click();
+      await preview.waitFor({ state: "detached", timeout: 8000 });
+      assert.equal(await labDesktop.locator(".lab-file").count(), labTiles, "close returns to the same Lab desktop");
       // the file browser's lab folder is the same grid
       await labPage.goto(`${base}/os/desktop/?app=finder`, { waitUntil: "domcontentloaded" });
       await labPage.locator('.desk-win[data-window="finder"]').waitFor({ timeout: 20000 });
