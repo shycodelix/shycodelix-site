@@ -367,3 +367,6 @@ with property tests: vehicles, traffic, phone, missions, day/night+weather
 box): wire the models into the three.js room and HUD, vendor the CC0 assets into
 `docs/assets-ledger.md`, and capture the before/after draw-call, triangle and
 frame-time numbers at 390 and 1440 through `workbench-browser.mjs` in CI.
+controller, a whole-world save, and doors out of the room. **Phase 3** wires
+this model into the three.js room (render, HDRI/sun/ACES, before/after frame
+numbers at 390 and 1440) and layers the GTA-6 features on top.

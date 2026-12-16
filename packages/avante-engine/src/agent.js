@@ -137,6 +137,70 @@ export function renderPlan(plan) {
   return rows.join("\n");
 }
 
+/**
+ * Fan the consolidated plan into dependency waves: every task whose blockers are
+ * all in earlier waves runs together. `concurrency` caps how many run at once in
+ * a wave, so a wave of five at concurrency two is three batches. Independent
+ * work fans out; a dependency still waits. Ported from the SDK's planWaves.
+ * @param {Array} tasks
+ * @param {{concurrency?: number}} [opts]
+ */
+export function planWaves(tasks = [], { concurrency = Infinity } = {}) {
+  const base = consolidate(tasks);
+  const ids = new Set(base.tasks.map((task) => task.id));
+  const byId = new Map(base.tasks.map((task) => [task.id, task]));
+  const remaining = new Map(base.tasks.map((task) => [task.id, task.blockedBy.filter((id) => ids.has(id))]));
+  const done = new Set();
+  const cap = concurrency === Infinity || concurrency < 1 ? Infinity : Math.floor(concurrency);
+  const waves = [];
+  while (remaining.size) {
+    const ready = [...remaining.entries()].filter(([, blockers]) => blockers.every((id) => done.has(id))).map(([id]) => id).sort();
+    if (!ready.length) break; // the rest is a cycle — base.cycles names it
+    const width = cap === Infinity ? ready.length : cap;
+    const batches = [];
+    for (let at = 0; at < ready.length; at += width) batches.push(ready.slice(at, at + width));
+    waves.push({ index: waves.length + 1, tasks: ready, batches });
+    for (const id of ready) {
+      done.add(id);
+      remaining.delete(id);
+    }
+  }
+  return { waves, duplicates: base.duplicates, cycles: base.cycles, order: base.order, tasks: base.tasks, byId };
+}
+
+/** Render the waves as text: one block per wave, batches when concurrency splits one. */
+export function renderWaves(plan) {
+  const rows = [];
+  const title = (id) => (plan.byId.get(id) ? plan.byId.get(id).title : id);
+  for (const wave of plan.waves) {
+    const parallel = wave.tasks.length > 1 ? ` (${wave.tasks.length} in parallel)` : "";
+    rows.push(`Wave ${wave.index}${parallel}:`);
+    for (const batch of wave.batches) {
+      rows.push(`  - ${batch.map((id) => `${title(id)} (${id})`).join(", ")}`);
+    }
+  }
+  if (plan.cycles.length) rows.push(`cannot order (a cycle): ${plan.cycles.join(", ")}`);
+  if (!plan.waves.length && !plan.cycles.length) rows.push("Nothing to run: no tasks.");
+  return rows.join("\n");
+}
+
+/**
+ * Collect the outcome of each job against the ids that were planned. Pure: it
+ * reads, it does not run. `outcomes` is a map id → { ok }.
+ * @returns {{completed: string[], failed: string[], missing: string[]}}
+ */
+export function collectResults(jobs = [], outcomes = {}) {
+  const completed = [];
+  const failed = [];
+  const missing = [];
+  for (const id of jobs) {
+    if (!(id in outcomes)) missing.push(id);
+    else if (outcomes[id] && outcomes[id].ok) completed.push(id);
+    else failed.push(id);
+  }
+  return { completed, failed, missing };
+}
+
 export const SPONSOR_DISCLOSURE = "Free open-weight inference subsidized by subtle dev-tool sponsorships.";
 
 export const SPONSORS = [

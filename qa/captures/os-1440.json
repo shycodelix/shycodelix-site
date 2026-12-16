@@ -1,0 +1,128 @@
+{
+  "viewport": "1440x900",
+  "dpr": 2,
+  "route": "/os",
+  "name": "os-1440",
+  "fullPage": true,
+  "canvas": null,
+  "webgl": "no context",
+  "layout": {
+    "overflowX": 0,
+    "bars": [],
+    "smallCount": 31,
+    "small": [
+      "121x42 \"Skip to content\"",
+      "53x26 \"Finder\"",
+      "36x26 \"File\"",
+      "45x26 \"View\"",
+      "64x26 \"Window\"",
+      "43x26 \"Help\"",
+      "39x26 \"work\"",
+      "35x26 \"shy*\"",
+      "35x26 \"mail\"",
+      "28x18 \"Spotlight\"",
+      "28x18 \"Notifications\"",
+      "70x20 \"Control centre\"",
+      "12x12 \"Close Finder\"",
+      "12x12 \"Minimise Finder\"",
+      "12x12 \"Zoom Finder\"",
+      "97x24 \"New folder\"",
+      "77x24 \"New file\"",
+      "71x24 \"Upload\"",
+      "90x24 \"Download\"",
+      "71x24 \"Rename\"",
+      "112x24 \"Export store\"",
+      "110x24 \"Import store\"",
+      "124x24 \"Reset sandbox\"",
+      "121x24 \"Move to Trash\"",
+      "168x34 \"Home\"",
+      "168x34 \"Documents\"",
+      "168x34 \"Desktop\"",
+      "168x34 \"Downloads\"",
+      "168x34 \"lab\"",
+      "168x34 \"Trash\"",
+      "168x34 \"Root\""
+    ],
+    "under": []
+  },
+  "clip": "full page",
+  "file": "captures/os-1440.png",
+  "bytes": 1475496,
+  "stats": {
+    "url": "http://127.0.0.1:3400/os/desktop/",
+    "title": "Desktop | shycodelix",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "dpr": 2,
+    "document": {
+      "scrollWidth": 1440,
+      "scrollHeight": 900
+    },
+    "headings": [],
+    "corners": [
+      {
+        "id": "home",
+        "text": "shy*",
+        "label": "shy* — home",
+        "visible": true,
+        "box": {
+          "x": 12,
+          "y": 34,
+          "w": 83,
+          "h": 45
+        }
+      },
+      {
+        "id": "work",
+        "text": "work",
+        "label": "work",
+        "visible": true,
+        "box": {
+          "x": 1336,
+          "y": 34,
+          "w": 92,
+          "h": 45
+        }
+      },
+      {
+        "id": "about",
+        "text": "about",
+        "label": "about",
+        "visible": true,
+        "box": {
+          "x": 12,
+          "y": 775,
+          "w": 103,
+          "h": 45
+        }
+      },
+      {
+        "id": "play",
+        "text": "play",
+        "label": "play — the Desktop OS",
+        "visible": true,
+        "box": {
+          "x": 1347,
+          "y": 775,
+          "w": 81,
+          "h": 45
+        }
+      }
+    ],
+    "canvases": [],
+    "canvas2d": null,
+    "world": null,
+    "phone": {
+      "open": false
+    },
+    "sandboxReady": false,
+    "sandboxState": null,
+    "sandboxPerf": null,
+    "room07": null,
+    "fonts": "loaded"
+  },
+  "ok": true,
+  "errors": []
+}

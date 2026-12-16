@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------------------
    The plugin host (master brief section 23).
 
-   Seven runtime plugins, one folder. A plugin is data with hooks: it has an
+   Eight runtime plugins, one folder. A plugin is data with hooks: it has an
    id, a summary, a licence and a `create()` that returns the hooks it adds.
    The host composes them: every enabled plugin's hook for a stage runs, and a
    plugin that is switched off does not run at all.
@@ -18,8 +18,9 @@ import { systemPromptRewriter } from "./system-prompt-rewriter.js";
 import { toolCallLeakGuard } from "./tool-call-leak-guard.js";
 import { degenerationGuard } from "./degeneration-guard.js";
 import { dshAwake } from "./dsh-awake.js";
+import { selfReviewGate } from "./self-review-gate.js";
 
-/** The seven, in the order the brief lists them. */
+/** The runtime plugins, in the order the brief lists them; the review gate last. */
 export const PLUGINS = [
   reasoningEffortRouter,
   rea,
@@ -28,6 +29,7 @@ export const PLUGINS = [
   toolCallLeakGuard,
   degenerationGuard,
   dshAwake,
+  selfReviewGate,
 ];
 
 /** The stages a surface may ask for. A plugin that does not implement one is skipped. */
