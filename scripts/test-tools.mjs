@@ -215,8 +215,18 @@ test("the address names the panel, and the list names none", () => {
   assert.equal(panelLink("?discipline=Production", null), "?discipline=Production", "another parameter is kept");
 });
 
+test("the address a panel writes is the panel a link reads", () => {
+  // The pair is one contract written twice: an address the writer produces has
+  // to be one the reader opens, or a copied link goes somewhere else.
+  for (const tool of TOOLS.filter((item) => item.panel)) {
+    assert.equal(panelFrom(panelLink("", tool.id)), tool.id, `${tool.id} survives the pair`);
+  }
+  assert.equal(panelFrom(panelLink("?q=two", null)), null, "the list is no panel either way");
+  assert.equal(panelFrom(panelLink("?win=tools&tool=raster", null)), null, "closing a panel leaves no panel behind");
+});
+
 test("every panel a tool promises is one the workbench can mount", () => {
-  const PANEL_IDS = ["atlas", "raster", "studio", "imagelab", "medialab", "devlab", "codelab", "letters", "pdflab"];
+  const PANEL_IDS = ["atlas", "raster", "studio", "imagelab", "medialab", "devlab", "codelab", "letters", "pdflab", "sens"];
   for (const tool of TOOLS.filter((item) => item.panel)) {
     assert.ok(PANEL_IDS.includes(tool.id), `${tool.id} has a panel component`);
   }
@@ -248,4 +258,14 @@ test("the banded Floyd–Steinberg answers byte for byte like one pass", () => {
   const banded = pipelineProgress(make(), width, height, { dither: 2 }, (value) => { reported = value; });
   assert.deepEqual([...banded], [...one], "the banded dither changed a pixel");
   assert.equal(reported, 100, "the banded dither never reported completion");
+});
+
+test("every tool carries a one-line explainer (R-013 #25)", async () => {
+  const { TOOLS: toolList } = await import("../lib/tools.js");
+  assert.ok(toolList.length > 0);
+  for (const tool of toolList) {
+    assert.equal(typeof tool.note, "string", tool.id + " note");
+    assert.ok(tool.note.length >= 8 && tool.note.length <= 220, tool.id + " note is one line");
+    assert.ok(!tool.note.includes("\n"), tool.id + " note has no newline");
+  }
 });

@@ -22,7 +22,7 @@ Global roles in `app/globals.css`: paper `--paper` (#F6F3EA), raised paper `--pa
 
 Each surface owns its own semantic layer and keeps these role names:
 
-- Reader: `app/ReaderTheme.js`, `app/v2-reader.css`, and the `app/Reader*.css` passes; use `--rd-*` roles. Light, dark, and sepia are supported, with readable accent roles distinct from decorative accents.
+- Reader: `app/ReaderTheme.js`, `app/v2-reader.css`, and the `app/Reader*.css` passes; use `--rd-*` roles. Dark is the default surface and light is the alternate; the retired sepia surface is gone, and accent roles stay distinct from decorative accents.
 - Case studies: `.cs` tokens in `app/work/case-study.css` (`--cs-bg`, `--cs-paper`, `--cs-ink`, `--cs-soft`, `--cs-muted`, `--cs-accent`, `--cs-line`).
 - Creator room: `.room` tokens in `app/creator-room.css` (`--room-bg`, `--room-wall*`, `--room-desk*`, `--room-line`, `--room-bone`, `--room-dim`).
 - Pixel desktop: `.desk[data-pixel="8bit"]` tokens in `app/pixel-os.css` (`--px-ink`, `--px-face*`, `--px-line`, and status colors).
@@ -55,3 +55,13 @@ Use the local surface's token family rather than mixing palette values across su
 - Font count and responsive spacing are intentionally broader than a new greenfield design system: this file documents the shipped site rather than normalizing its established identity.
 - Reader, creator room, pixel desktop, and case studies have distinct color and motion vocabularies. Cross-surface consistency is semantic (legibility, focus, spacing discipline), not identical styling.
 - `/api/revalidate` is not meaningful for the static-export asset pipeline: content changes enter through a build/deploy, and no CMS or ISR tag cache exists to invalidate. Do not expose a no-op revalidation endpoint. The Cloudflare Worker provides `/api/health` and the existing dynamic `/api/shell` only.
+
+## Motion and the token layer
+
+Motion on the site is one vocabulary, adapted from [`anomalyco/rune`](https://github.com/anomalyco/rune) (MIT): a spring is `(response, bounce)` for a unit mass with ζ = 1 − bounce, and the tokens are Rune's — `instant`, `snap`, `settle`, `glide`, `reflow`, `morph`, `pop`, `drift`, `camera`, `lead`.
+
+- `lib/motion.js` solves the spring in closed form and samples it into a CSS `linear()` easing (`linearEasing`), a duration measured to a thousandth (`springDuration`), a GSAP tween (`gsapSpring`) and Rune's faster-exit pairings (`SPRING_PAIRS`).
+- `lib/runeTokens.js` turns Rune's theme (OKLCH `bg`/`text`/`control_off`/`knob`, six accent slots), their spacing and type scale, the surfaces mixed from `bg` and `text`, the compact density and the forced-colours fallback into custom properties.
+- `app/rune-tokens.css` is **generated**: edit the source, run `node scripts/gen-rune-css.mjs`, commit both. `--check` fails CI when they differ, and `scripts/test-motion.mjs` asserts the spring shapes, the accent contrast and that no stylesheet names a `--rune-*` token the sheet does not define.
+
+A surface arrives on `settle`, its slab on `pop`, controls inside answer on `snap`, a map lands on `glide`, and a press is `instant`. Reduced motion collapses every duration to a millisecond rather than removing the layout.

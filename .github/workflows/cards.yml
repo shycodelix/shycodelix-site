@@ -10,7 +10,9 @@ on:
     paths:
       - "app/work/**/opengraph-image.js"
       - "app/work/og-card.js"
+      - "scripts/og-card.mjs"
       - "scripts/og-sync.mjs"
+      - "lib/site/canonical.js"
   workflow_dispatch:
 
 permissions:
@@ -27,6 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm

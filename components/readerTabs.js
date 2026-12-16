@@ -58,6 +58,7 @@ export function tabForSection(id) {
 }
 
 let activeTab = "work";
+let written = "";
 
 function root() {
   return typeof document === "undefined" ? null : document.querySelector(".page.rd");
@@ -67,16 +68,29 @@ function root() {
 export function syncReaderTab(tab) {
   if (tab && READER_TABS.some((item) => item.id === tab)) activeTab = tab;
   const host = root();
-  if (host) host.setAttribute("data-rd-tab", activeTab);
+  // An attribute written with the value it already has still queues a mutation
+  // record, and the kinetic beat listens for exactly that record — so the rail
+  // observer calling setReaderTab with the destination it is already inside
+  // re-masked every section on every IntersectionObserver tick, and the whole
+  // page beat every 420 ms while the scroll never left one chapter. Same
+  // value, no write; the beat fires when the destination actually turns.
+  if (host && host.getAttribute("data-rd-tab") !== activeTab) host.setAttribute("data-rd-tab", activeTab);
   // The palette offers the way back, so the destination is kept for the visit
   // rather than the browsing session: a returning reader starts at the top.
   try {
-    if (typeof window !== "undefined") window.sessionStorage.setItem("rd-here", activeTab);
+    if (typeof window !== "undefined" && window.sessionStorage.getItem("rd-here") !== activeTab) {
+      window.sessionStorage.setItem("rd-here", activeTab);
+    }
   } catch {}
   return activeTab;
 }
 
-/** Move to a destination and publish it. */
+/** Move to a destination, publish it, and put it in the address.
+ *
+ *  `?section=<id>` is written with `replaceState` — one entry per destination,
+ *  never a history item of its own — so a reader link shared mid-page opens on
+ *  the chapter it was shared from. Written once per change, not once per
+ *  observer tick: a marquee of address writes is an address that fights Back. */
 export function setReaderTab(tab) {
   if (!tab || !READER_TABS.some((item) => item.id === tab) || tab === activeTab) {
     syncReaderTab();
@@ -84,4 +98,13 @@ export function setReaderTab(tab) {
   }
   activeTab = tab;
   syncReaderTab();
+  try {
+    if (typeof window === "undefined" || written === tab) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("section") !== tab) {
+      url.searchParams.set("section", tab);
+      history.replaceState(null, "", url);
+    }
+    written = tab;
+  } catch {}
 }

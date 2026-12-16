@@ -3,7 +3,6 @@ node_modules
 
 # next.js build output
 .next
-out
 
 # env files
 .env*
@@ -30,6 +29,17 @@ skills-lock.json
 # build output is ignored below, and the artifact a browser needs
 # (public/wasm/shy_wasm_tools.js + _bg.wasm) is committed by wasm.yml.
 
+# free-asset downloads: verified, gitignored, refetched on demand (never a build input)
+.cache/openworld
+
+# the engine checkout the pin names: fetched by scripts/fetch-engine.sh, never
+# committed. The site keeps the pin and the artifact, not a copy of the Rust.
+.cache/avante-engine/
+
+# local agent test artifacts
+.openclaw/
+.openclaw-start-check.log
+
 # local dev server log
 dev.log
 
@@ -55,6 +65,10 @@ freebuff.open-next.config.ts
 freebuff.open-next.config.ts.bak
 freebuff.wrangler.jsonc
 manifest.json
+# The open-world asset manifest is a build input, not experiment debris: the
+# bare rule above would swallow it, and scripts/verify-3d-assets.mjs reads it
+# from `prebuild`.
+!public/assets/open-world/manifest.json
 opennext-build*.log
 esbuild-build*.log
 wrangler-build-run*.log
@@ -134,3 +148,10 @@ public/feed.json
 # public/wasm by .github/workflows/wasm.yml
 crates/**/target/
 crates/**/pkg/
+/freebuff-sites-build/
+/.open-next/
+/.wrangler/
+.cache/world-assets
+
+# Tauri build output (CI only)
+/src-tauri/target/

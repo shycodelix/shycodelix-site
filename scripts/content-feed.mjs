@@ -15,10 +15,12 @@
  */
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import "./import-shim.mjs";
+import { SITE_URL } from "../lib/site/canonical.js";
 
 const { profile, lookingFor, capabilities, achievements, experience, avante } = await import("../app/data.js");
 const { clips } = await import("../app/videos.js");
 const { caseStudies, caseStudyOrder } = await import("../app/work/case-studies.js");
+const { BOTS } = await import("../lib/llm/bots.js");
 
 // The same files, and the same rule, as `contentStamp()` in next.config.mjs: the
 // newest content edit, not the moment of the build.
@@ -35,7 +37,7 @@ function contentStamp() {
 
 const feed = {
   site: "shycodelix",
-  canonical: "https://shy-jble.freemilk.app",
+  canonical: SITE_URL,
   contentStamp: contentStamp(),
   person: {
     name: profile.name,
@@ -64,9 +66,13 @@ const feed = {
       title: study?.title || slug,
       summary: study?.standfirst || "",
       disciplines: study?.disciplines || [],
-      url: `https://shy-jble.freemilk.app/work/${slug}`,
+      url: `${SITE_URL}/work/${slug}`,
     };
   }),
+  // The chat window's personas, as data. The archive and the window are written
+  // from one list, so neither can claim a bot the other has not got, and the
+  // scope each one is locked to travels with it.
+  assistants: BOTS.map(({ id, name, handle, tag, scope }) => ({ id, name, handle, tag, scope, free: true })),
   archive: {
     count: clips.length,
     // Newest first, the order the archive is kept in. The Drive id is the whole
@@ -104,6 +110,7 @@ const rss = `<?xml version="1.0" encoding="UTF-8"?>
     <link>${CANONICAL}/work</link>
     <description>${escapeXml(DESCRIPTION)}</description>
     <language>en-ph</language>
+${feed.assistants.map((assistant) => `    <category>${escapeXml(assistant.handle)}</category>`).join("\n")}
     <lastBuildDate>${rfc822(feed.contentStamp)}</lastBuildDate>
     <atom:link href="${CANONICAL}/feed.xml" rel="self" type="application/rss+xml" />
 ${feed.work
@@ -130,6 +137,13 @@ const jsonFeed = {
   feed_url: `${CANONICAL}/feed.json`,
   description: DESCRIPTION,
   language: "en-PH",
+  // The personas are the one part of the site that talks back, so the feed
+  // names them: JSON Feed's own `authors` block for a reader that follows the
+  // spec, and an extension key for one that wants the id and the scope each of
+  // them is locked to. Both are written from `BOTS`, so neither can list a
+  // persona the chat window has not got.
+  authors: feed.assistants.map((assistant) => ({ name: assistant.handle, url: CANONICAL + "/os/desktop/?win=freemilk" })),
+  assistants: feed.assistants.map(({ id, handle, scope }) => ({ id, handle, scope })),
   items: feed.work.map((study) => ({
     id: study.url,
     url: study.url,

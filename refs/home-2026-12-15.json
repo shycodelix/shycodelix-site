@@ -1,0 +1,17 @@
+{
+  "measuredAt": "2026-12-15",
+  "viewport": { "width": 1440, "height": 900 },
+  "source": "Owner's live measurements of the reference and our home, 2026-12-15",
+  "values": {
+    "page.height": 8572,
+    "heading.fontSize": 129,
+    "heading.fontFamily": "Outfit",
+    "section.featured": { "bg": "rgb(255, 255, 255)", "y": 1819, "h": 2072 },
+    "section.what": { "bg": "rgb(255, 98, 0)", "y": 3891, "h": 1217 },
+    "section.clients": { "bg": "rgb(0, 0, 0)", "y": 5108, "h": 2471 },
+    "media.reference": { "images": 34, "videos": 6 },
+    "media.ours.before": { "images": 16, "videos": 0 },
+    "reveal.opacity.target": 1,
+    "reveal.sections": ["ho-intro", "ho-play-sec", "ho-featured", "ho-what", "ho-clients", "ho-close", "ho-foot"]
+  }
+}

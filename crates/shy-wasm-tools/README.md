@@ -16,6 +16,16 @@ would otherwise do on its main thread.
 | `trim_wav(samples, rate, start, end, fadeIn, fadeOut)` | `MEDIA.EXE` | a mono 16-bit WAV |
 | `srt_to_vtt(input)` | `MEDIA.EXE` | a WebVTT track |
 | `pdf_pages(bytes)` / `pdf_looks_valid(bytes)` | `PAGES.PDF` | `u32` / `bool` |
+| `images_to_pdf(data, offsets, lengths, widths, heights, size, margin)` | `PAGES.PDF` | JPEG pages as `DCTDecode`, its own object tree and xref; an empty buffer declines |
+
+## Dependencies, deliberately
+
+`lopdf` counts and inspects a PDF a visitor chose; `similar` diffs large pasted
+text with a deadline. There is no `image` crate: the picture work keeps the
+JPEG bytes a canvas already produced, so nothing here decodes a picture. The
+profile strips symbols, because the external optimiser (Binaryen, pinned at
+`version_123` in the workflow, run with `-O3` and the module's four features)
+does not remove them — that is what keeps the module inside its stamped budget.
 
 ## Building
 

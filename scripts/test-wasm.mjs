@@ -270,3 +270,20 @@ test("the protocol and the crate agree on an ABI version", () => {
   const rust = readFileSync("crates/shy-wasm-tools/src/lib.rs", "utf8");
   assert.ok(/pub fn abi_version\(\) -> u32 \{\s*1\s*\}/.test(rust), "the crate's ABI version moved without the protocol");
 });
+
+
+test("the JS path declines to write a PDF", () => {
+  const out = runLocal("pdf.images", {
+    data: new Uint8Array(16),
+    offsets: new Uint32Array([0]),
+    lengths: new Uint32Array([16]),
+    widths: new Uint32Array([8]),
+    heights: new Uint32Array([8]),
+    size: 8,
+    margin: 0,
+  });
+  // The empty buffer is the contract `PAGES.PDF` reads: it means "use
+  // lib/pdf.js", so the fallback must answer exactly that shape.
+  assert.ok(out.pdf instanceof Uint8Array, "the JS path answers a buffer");
+  assert.equal(out.pdf.length, 0, "the JS path does not guess at a PDF");
+});

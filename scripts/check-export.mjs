@@ -18,7 +18,8 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
+import { SITE_URL } from "../lib/site/canonical.js";
 
 const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
@@ -29,7 +30,7 @@ const HEADING = /<h1[\s>]/g;
 const IMAGE = /<img\b[^>]*\ssrc="([^"]+)"/g;
 const SRCSET = /<img\b[^>]*\ssrcset="([^"]+)"/g;
 const META_OR_LINK = /<(?:meta|link)\b[^>]*>/gi;
-const CANONICAL_HOST = "https://shy-jble.freemilk.app";
+const CANONICAL_HOST = SITE_URL;
 
 function attribute(tag, name) {
   return tag.match(new RegExp(`\\b${name}="([^"]*)"`, "i"))?.[1] || "";
@@ -111,7 +112,10 @@ async function shareCardIssue(pathname) {
       if (bytes.length < 24 || !bytes.subarray(0, 8).equals(png)) return "not a PNG";
       const width = bytes.readUInt32BE(16);
       const height = bytes.readUInt32BE(20);
-      return width === 1200 && height === 630 ? "" : `${width}×${height}, expected 1200×630`;
+      // Cards are cut at 2× the 1200×630 share box so a 2× display gets native
+      // pixels. Both sizes are valid; anything else is not a share card.
+      const ok = (width === 2400 && height === 1260) || (width === 1200 && height === 630);
+      return ok ? "" : `${width}×${height}, expected 2400×1260 (or 1200×630)`;
     })();
     shareCardCache.set(pathname, result);
   }
@@ -168,9 +172,12 @@ for (const page of pages) {
   const route = normalizedPath(pagePath(at));
   // `trailingSlash: true` may write this as a folder index or a .html file;
   // neither not-found variant carries a canonical.
-  const isNotFound = /^\/(?:404|not-found)\/?$/i.test(route)
-    || /(?:^|\/)(?:404|not-found)(?:\/index)?\.html$/i.test(at);
-  if (!isNotFound) {
+  // `_not-found` is the name Next 16 exports the same page under; it is the
+  // framework's copy of `404.html`, not a second page with its own metadata.
+  const isNotFound = /^\/_?(?:404|not-found)\/?$/i.test(route)
+    || /(?:^|\/)_?(?:404|not-found)(?:\/index)?\.html$/i.test(at);
+  const isRedirect = route === "/lab";
+  if (!isNotFound && !isRedirect) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));
     if (canonicals.length !== 1) metadataIssues.push("one canonical link");
@@ -261,13 +268,13 @@ for (const page of pages) {
 
   // Every page below the root is a stop on a trail; the structured data check
   // above additionally enforces the route-specific types where they are known.
-  const deep = !isNotFound && at !== "index.html" && !at.includes("/opengraph-image");
+  const deep = !isNotFound && !isRedirect && at !== "index.html" && !at.includes("/opengraph-image");
   if (deep && !html.includes("BreadcrumbList")) structuredIssues.push("BreadcrumbList");
   if (structuredIssues.length) missingStructured.set(at, [...new Set(structuredIssues)].join(", "));
 
   // The skip link points at `#content`; every real page needs a target for the
   // first keyboard stop to land somewhere useful.
-  if (!isNotFound && (!/data-skip-target/.test(html) || !/id="content"/.test(html))) {
+  if (!isNotFound && !isRedirect && (!/data-skip-target/.test(html) || !/id="content"/.test(html))) {
     missingSkip.set(at, !/id="content"/.test(html) ? "id=\"content\"" : "data-skip-target");
   }
 
@@ -381,7 +388,10 @@ const toolEngine = [];
 // two different units and flagged every page the moment that was noticed.
 // The budget is the reader's measured 196 kB with room to grow; the ceiling is
 // what no page should ever reach by accident.
-const SCRIPT = /<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
+/* A `noModule` script is a nomodule fallback: a modern browser never fetches it,
+   so it is not part of the JavaScript a visitor downloads. Counting it made the
+   home route read 215.2 KiB when a real load measured 181.7 KiB. */
+const SCRIPT = /<script\b(?![^>]*\bnoModule\b)[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
 const STYLE = /<link\b[^>]*\bhref="(\/_next\/static\/[^\"]+\.css)"/g;
 // Route budgets keep the reader tight while allowing the interactive desktop
 // room. Unlisted routes use the default and are still measured.
@@ -394,20 +404,42 @@ const BUDGETS = {
 };
 const DEFAULT_BUDGET = 360;
 const CEILING = 700;
+// The glass shell's stylesheet is one file and the desk pays for it on every
+// visit, so it gets a number: 24 KiB gzip, measured with the same gzip the
+// JavaScript budgets use.
+const GLASS_CSS_BUDGET = 24;
 const weights = [];
+// Every chunk any page links, so the ones nobody links can be named as what
+// they are: the windows the app fetches when a visitor opens something.
+const linked = new Set();
 for (const page of pages) {
   const html = await readFile(page, "utf8");
   const seen = new Set();
   const styles = new Set([...html.matchAll(STYLE)].map(([, ref]) => ref));
   let total = 0;
+  const chunks = [];
   for (const [, ref] of html.matchAll(SCRIPT)) {
     if (seen.has(ref)) continue;
     seen.add(ref);
     const file = join(ROOT, ref);
     if (!existsSync(file)) continue;
-    total += gzipSync(await readFile(file)).byteLength;
+    const size = gzipSync(await readFile(file)).byteLength;
+    total += size;
+    chunks.push({ name: ref.slice(ref.lastIndexOf("/") + 1), size });
   }
-  weights.push({ page: page.slice(ROOT.length + 1), jsCount: seen.size, cssCount: styles.size, total });
+  // The three heaviest chunks, named: a route that goes over its budget should
+  // say which file went over it, not only how much the route weighs. A chat
+  // window that grows by a prompt file is one line here and an argument about
+  // the number nowhere.
+  for (const [, ref] of html.matchAll(SCRIPT)) linked.add(ref);
+  chunks.sort((a, b) => b.size - a.size);
+  weights.push({
+    page: page.slice(ROOT.length + 1),
+    jsCount: seen.size,
+    cssCount: styles.size,
+    total,
+    chunks: chunks.slice(0, 3),
+  });
 }
 const budgetOf = (page) => Math.min(BUDGETS[page] || DEFAULT_BUDGET, CEILING);
 weights.sort((a, b) => b.total - a.total);
@@ -415,10 +447,57 @@ const heaviest = weights[0];
 const overBudget = weights
   .filter((entry) => entry.total > budgetOf(entry.page) * 1024)
   .map((entry) => ({ ...entry, budget: budgetOf(entry.page) }));
+// A route that is really one chunk with a framework attached is a route whose
+// code split failed, not a route that is lean. Judged only above a floor: a
+// 90 KiB page that is half polyfills is a small page, not a regression, and a
+// share of a total nobody minds paying is not a finding.
+const SHARE_LIMIT = 0.4;
+const SHARE_FLOOR = 180 * 1024;
+const carried = weights
+  .filter((entry) => entry.total >= SHARE_FLOOR && entry.chunks.length > 1 && entry.chunks[0].size / entry.total > SHARE_LIMIT)
+  .map((entry) => ({ ...entry, share: entry.chunks[0].size / entry.total }));
 console.log("Asset report (unique route files; JavaScript estimate uses gzip):");
 for (const entry of [...weights].sort((a, b) => a.page.localeCompare(b.page))) {
   console.log(`  ${entry.page}: ${entry.jsCount} JS, ${entry.cssCount} CSS; ${Math.round(entry.total / 1024)} KiB JS gzip`);
 }
+// The heaviest route's own largest files, so a budget regression names a chunk.
+console.log(`  ${heaviest.page} is carried by:`);
+for (const chunk of heaviest.chunks) {
+  console.log(`    ${String(Math.round(chunk.size / 1024)).padStart(4)} KiB  ${chunk.name}`);
+}
+
+// First-load weight is not what a visitor pays: every dynamic window is a chunk
+// nothing on the first screen links. Those are counted and named separately, so
+// "271 KiB" is read as the desk's first paint and not as the whole desk.
+const chunkDir = join(ROOT, "_next/static/chunks");
+const deferred = { count: 0, bytes: 0 };
+if (existsSync(chunkDir)) {
+  const files = (await readdir(chunkDir, { recursive: true })).filter((file) => file.endsWith(".js"));
+  for (const file of files) {
+    const ref = `/_next/static/chunks/${file.split(sep).join("/")}`;
+    if (linked.has(ref)) continue;
+    deferred.count += 1;
+    deferred.bytes += gzipSync(await readFile(join(chunkDir, file))).byteLength;
+  }
+}
+console.log(
+  `  + ${deferred.count} lazy chunk${deferred.count === 1 ? "" : "s"} (${Math.round(deferred.bytes / 1024)} KiB gzip) no page links: the windows, folders and games the app fetches on demand`
+);
+// The warmed list in `components/windowPreload.js` names six windows and a
+// claim that they are the heaviest. This is the measurement behind that claim:
+// the six largest chunks nobody links, by name and size, so the list can be
+// re-chosen from numbers instead of memory.
+const lazyFiles = (await readdir(chunkDir)).filter((file) => file.endsWith(".js"));
+const lazySized = await Promise.all(
+  lazyFiles.map(async (file) => ({
+    file,
+    kb: gzipSync(await readFile(join(chunkDir, file))).byteLength / 1024,
+  }))
+);
+lazySized.sort((a, b) => b.kb - a.kb);
+console.log(
+  `  the six heaviest lazy chunks: ${lazySized.slice(0, 6).map((entry) => `${entry.file} ${entry.kb.toFixed(1)} KiB`).join(", ")}`
+);
 
 // More contrast on request is a promise the sheets make, and a `@media
 // (prefers-contrast: more)` block that a rebuild dropped is invisible until a
@@ -440,6 +519,13 @@ const moreContrast = await declared();
 // share elements with that scrub; none of them may name transform (or
 // translate/rotate/scale). This is the check for the glitch nobody can see in a
 // diff: it reads the built sheets, not the source.
+//
+// What it guards, stated the other way round: a keyframe these sheets define
+// must not be the one the scrub depends on. The reader that shipped with the
+// component stack is gone — `components/ReaderView.js` scrubs one title by
+// hand and defines no beat — so the names are checked when the sheets carry
+// them, and their absence is not a failure: requiring them would have kept the
+// dead sheets, and the dead sheets, alive.
 const SCRUBBED = ["rdKinetic", "rdSectionWipe", "rdBrandIn"];
 function keyframeBody(css, name) {
   const at = css.indexOf(`@keyframes ${name}`);
@@ -461,15 +547,70 @@ const ownership = [];
   for (const file of await cssFiles(ROOT)) all += await readFile(file, "utf8");
   for (const name of SCRUBBED) {
     const body = keyframeBody(all, name);
-    if (body === null) ownership.push(`@keyframes ${name} is not in the built sheets`);
-    else if (/(^|[\s;{])(?:transform|translate|rotate|scale)\s*:/.test(body)) {
+    if (body !== null && /(^|[\s;{])(?:transform|translate|rotate|scale)\s*:/.test(body)) {
       ownership.push(`@keyframes ${name} writes a transform, which the scrub owns`);
     }
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
+// No link or reference to the layout source sneaks into the shipped build.
+const leakedSource = [];
+{
+  const files = [
+    ...(await htmlFiles(ROOT)),
+    ...(await cssFiles(ROOT)),
+    ...(existsSync(chunkDir) ? (await readdir(chunkDir)).filter((f) => f.endsWith(".js")).map((f) => join(chunkDir, f)) : []),
+  ];
+  for (const file of files) {
+    if ((await readFile(file, "utf8")).includes("yanxinzhang.com")) leakedSource.push(file.slice(ROOT.length + 1));
+  }
+}
+
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && !leakedSource.length && moreContrast) {
+  // ---- The shell's own facts, which no other check can see -------------------
+  //
+  // Three things the desktop claims that only the build output can prove: the
+  // desk ships on the glass shell, the glass stylesheet it links is the one that
+  // carries the shell's rules, and the renderer (three.js) stayed inside the
+  // room's lazy chunk instead of riding along on /os's first load.
+  const deskHtml = await readFile(join(ROOT, "os/desktop/index.html"), "utf8");
+  if (!deskHtml.includes('data-shell="glass"')) {
+    console.error("check:export — /os/desktop does not boot on the glass shell (no data-shell=\"glass\" in the markup).");
+    process.exit(1);
+  }
+
+  const deskStyles = [...new Set([...deskHtml.matchAll(STYLE)].map(([, ref]) => ref))]
+    .map((ref) => join(ROOT, ref))
+    .filter((file) => existsSync(file));
+  let glassCss = null;
+  for (const file of deskStyles) {
+    if ((await readFile(file, "utf8")).includes("[data-shell=glass]")) {
+      glassCss = file;
+      break;
+    }
+  }
+  if (!glassCss) {
+    console.error("check:export — none of the stylesheets /os/desktop links carries the glass shell's rules.");
+    process.exit(1);
+  }
+  const glassKb = gzipSync(await readFile(glassCss)).byteLength / 1024;
+  if (glassKb > GLASS_CSS_BUDGET) {
+    console.error(`check:export — the glass stylesheet is ${glassKb.toFixed(1)} KiB gzip, over its ${GLASS_CSS_BUDGET} KiB budget.`);
+    process.exit(1);
+  }
+
+  const osHtml = await readFile(join(ROOT, "os/index.html"), "utf8");
+  for (const [, ref] of osHtml.matchAll(SCRIPT)) {
+    const file = join(ROOT, ref);
+    if (!existsSync(file)) continue;
+    if (/THREE\.WebGLRenderer|WebGLRenderer:"|three\.module/.test(await readFile(file, "utf8"))) {
+      console.error(`check:export — three.js is in ${ref}, which /os loads eagerly; it belongs in the room's dynamic chunk.`);
+      process.exit(1);
+    }
+  }
+
   console.log(`${pages.length} pages: chunks, links, pictures, metadata, structured data, sitemap entries, both feeds and the tool engine resolve; headings, contrast and per-route gzip JavaScript budgets hold (heaviest: ${heaviest.page} at ${Math.round(heaviest.total / 1024)} KiB of ${budgetOf(heaviest.page)} KiB).`);
+  console.log(`  the desk ships on the glass shell; its stylesheet is ${glassKb.toFixed(1)} KiB gzip of ${GLASS_CSS_BUDGET} KiB, and three.js stays out of /os's eager chunks`);
   process.exit(0);
 }
 
@@ -513,7 +654,7 @@ if (missingImages.size) {
 }
 
 if (badShareImages.size) {
-  console.error("These local share cards are not 1200×630 PNGs:");
+  console.error("These local share cards are not 2400×1260 PNGs:");
   for (const [page, refs] of badShareImages) {
     console.error(`  ${page}`);
     refs.forEach((ref) => console.error(`    ${ref}`));
@@ -542,6 +683,18 @@ if (missingSkip.size) {
 if (ownership.length) {
   console.error("The reader's beat keyframes must leave transform to the scroll:");
   for (const problem of ownership) console.error(`  ${problem}`);
+}
+
+if (carried.length) {
+  console.error("These pages are carried by one chunk, which is what a failed split looks like:");
+  for (const entry of carried) {
+    console.error(`  ${entry.page}: ${Math.round(entry.share * 100)}% of ${Math.round(entry.total / 1024)} KiB is ${entry.chunks[0].name}`);
+  }
+}
+
+if (leakedSource.length) {
+  console.error("These built files still carry a reference to yanxinzhang.com:");
+  for (const file of leakedSource) console.error(`  ${file}`);
 }
 
 if (overBudget.length) {

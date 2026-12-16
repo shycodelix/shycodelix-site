@@ -1,5 +1,6 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
+import { SHORTCUTS } from "../lib/desktop/windows.js";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TOTAL, foundCount, unlock } from "./achievementStore";
 import { pushEscape } from "./escStack";
@@ -11,10 +12,10 @@ const SECTIONS = [
   ["verified", "Verified record"], ["career", "Teams and people"], ["about", "About"],
   ["avante", "Avante Esports"], ["setup", "Setup"], ["lab", "Lab"], ["contact", "Contact"],
 ];
-const SURFACES = [["dark", "Dark"], ["sepia", "Sepia"], ["light", "Light"]];
+const SURFACES = [["dark", "Dark"], ["light", "Light"]];
 const SIZES = [["minus", "Smaller"], ["default", "Default"], ["plus", "Larger"]];
 const PAGES = [
-  ["/", "Reader mode"], ["/work", "Selected work"], ["/os", "Creator room"],
+  ["/", "Reader mode"], ["/work", "Selected work"],
   ["/os/desktop", "Desktop"], ["/links", "Links"],
 ];
 
@@ -73,7 +74,7 @@ export default function ReaderPalette() {
     returnFocus.current = document.activeElement;
     const root = isReader ? document.querySelector(".page.rd") : null;
     setDisplay({
-      theme: root?.getAttribute("data-rd-theme") || "light",
+      theme: root?.getAttribute("data-rd-theme") || "dark",
       size: root?.getAttribute("data-size") || "default",
       field: root?.getAttribute("data-rd-field") || "full",
       sound: root?.getAttribute("data-rd-sound") === "on",
@@ -88,7 +89,10 @@ export default function ReaderPalette() {
 
   useEffect(() => {
     const onKey = (event) => {
-      const combo = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+      // The desk's Spotlight owns Cmd/Ctrl+K while the desk is on screen. This
+      // listener is in the capture phase, so without the check it took the key
+      // before the desk ever saw it.
+      const combo = SHORTCUTS.sitePalette(event, { desk: Boolean(document.querySelector(".desk")) });
       if (!combo) return;
       event.preventDefault();
       event.stopPropagation();
