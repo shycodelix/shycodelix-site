@@ -11,10 +11,6 @@ import dynamic from "next/dynamic";
 
 // three.js is 175 KiB: the room is fetched when its window opens, not with the
 // dock.
-const Room07 = dynamic(() => import("../room07/Room07"), {
-  ssr: false,
-  loading: () => <p className="app-loading">lighting the room</p>,
-});
 
 /* WANGAN is the site's own cabinet, written for the older desk and mounted here
    unchanged: it reads a keyboard only while its window is on top, which is what
@@ -29,6 +25,8 @@ const WanganGame = () => <Wangan sound={() => {}} say={() => {}} />;
 
 const loading = (label) => () => <p className="app-loading">{label}</p>;
 const AvanteOpenWorld = dynamic(() => import("./AvanteOpenWorld"), { ssr: false, loading: loading("booting the district") });
+const Penthouse = dynamic(() => import("../penthouse/Penthouse"), { ssr: false, loading: loading("loading the penthouse") });
+const OpenWorldWindow = (props) => props.win?.path === "district-archive" ? <AvanteOpenWorld /> : <Penthouse {...props} />;
 const Clipfarm = dynamic(() => import("./Clipfarm"), { ssr: false, loading: loading("loading clipfarm") });
 const Arcade = dynamic(() => import("../room07/Arcade"), { ssr: false, loading: loading("warming the CRT") });
 const Arena = dynamic(() => import("../AvanteArena"), { ssr: false, loading: loading("booting AVANTE_ARENA") });
@@ -80,7 +78,7 @@ const Capsules = () => <AvanteCapsules framed />;
 const BODIES = {
   library: Library,
   lab: Lab,
-  aow: AvanteOpenWorld,
+  aow: OpenWorldWindow,
   clipfarm: Clipfarm,
   arcade: ArcadeGame,
   arena: ArenaGame,
@@ -106,7 +104,7 @@ const BODIES = {
   achievements: OldAchievements,
   capsules: Capsules,
   trash: TrashApp,
-  openworld: Room07,
+  openworld: (props) => <Penthouse {...props} start="studio" />,
   creator: CreatorRoom,
 };
 

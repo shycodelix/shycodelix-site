@@ -74,7 +74,7 @@ for (const row of LIBRARY) {
 }
 
 test("Avante Open World has one door: its library tile and the app it opens", () => {
-  assert.match(appBody, /aow: AvanteOpenWorld/, "the world is an app on the desk");
+  assert.match(appBody, /aow: OpenWorldWindow/, "the penthouse is the open-world app on the desk");
   const library = read("components/desktop/Library.js");
   assert.match(library, /ctx\?\.openApp\?\.\(target\.id/, "the library is the one launcher");
   for (const file of ["components/desktop/Apps.js", "components/desktop/Apps2.js", "components/desktop/DesktopShell.js"]) {
