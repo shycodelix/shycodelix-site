@@ -1,0 +1,108 @@
+{
+  "viewport": "1440x900",
+  "dpr": 2,
+  "route": "/",
+  "name": "home-1440",
+  "fullPage": true,
+  "canvas": null,
+  "webgl": "no context",
+  "layout": {
+    "overflowX": 0,
+    "bars": [],
+    "smallCount": 7,
+    "small": [
+      "121x42 \"Skip to content\"",
+      "290x39 \"shycodelix@gmail.com\"",
+      "32x44 \"tiktok\"",
+      "36x44 \"twitch\"",
+      "28x44 \"work\"",
+      "35x44 \"about\"",
+      "26x44 \"play\""
+    ],
+    "under": []
+  },
+  "clip": "full page",
+  "tiles": 9,
+  "tileMode": "9 scrolled viewport tiles at DPR 2, stitched to 2880x15184",
+  "file": "captures/home-1440.png",
+  "bytes": 14367172,
+  "stats": {
+    "url": "http://127.0.0.1:3400/",
+    "title": "shycodelix — esports operations, production and content",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "dpr": 2,
+    "document": {
+      "scrollWidth": 1440,
+      "scrollHeight": 7592
+    },
+    "headings": [
+      "the chaosofmakingesportsreal*"
+    ],
+    "corners": [
+      {
+        "id": "home",
+        "text": "shy*",
+        "label": "shy* — home",
+        "visible": true,
+        "box": {
+          "x": 12,
+          "y": 12,
+          "w": 83,
+          "h": 45
+        }
+      },
+      {
+        "id": "work",
+        "text": "work",
+        "label": "work",
+        "visible": true,
+        "box": {
+          "x": 1336,
+          "y": 12,
+          "w": 92,
+          "h": 45
+        }
+      },
+      {
+        "id": "about",
+        "text": "about",
+        "label": "about",
+        "visible": true,
+        "box": {
+          "x": 12,
+          "y": 843,
+          "w": 103,
+          "h": 45
+        }
+      },
+      {
+        "id": "play",
+        "text": "play",
+        "label": "play — the Desktop OS",
+        "visible": true,
+        "box": {
+          "x": 1347,
+          "y": 843,
+          "w": 81,
+          "h": 45
+        }
+      }
+    ],
+    "canvases": [],
+    "canvas2d": null,
+    "world": null,
+    "phone": {
+      "open": false
+    },
+    "sandboxReady": false,
+    "sandboxState": null,
+    "sandboxPerf": null,
+    "room07": null,
+    "fonts": "loaded"
+  },
+  "ok": true,
+  "errors": []
+}
