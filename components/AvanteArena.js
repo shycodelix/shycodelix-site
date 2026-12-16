@@ -346,12 +346,14 @@ export default function AvanteArena({ sound }) {
             <p className="px-kicker">AVANTE_ARENA.EXE</p>
             <h3>{paused ? "Paused" : phase === "over" ? note || "Round over." : "Aim. Strafe. Repeat."}</h3>
             {paused ? (
-              <HighScorePrompt game="arena" score={hud.score} />
               <p className="ava-result">The clock is stopped. Press P or Resume to return to the round.</p>
             ) : phase === "over" && (
+              <>
               <p className="ava-result">
                 {hud.score} kills · {hud.acc}% accurate · {hud.hs}% head · {hud.reaction || "—"} ms · {rank.tier} {record.mmr}
               </p>
+              <HighScorePrompt game="arena" score={hud.score} />
+              </>
             )}
             <button type="button" className="px-btn primary" onClick={paused ? togglePause : phase === "over" ? restart : start}>
               {paused ? "Resume" : phase === "over" ? "Back to the ready room" : "Enter the arena"}

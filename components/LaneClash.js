@@ -361,12 +361,14 @@ export default function LaneClash({ sound }) {
             <p className="px-kicker">LANE_CLASH.EXE</p>
             <h3>{paused ? "Paused" : phase === "over" ? note || "Lane closed." : "Hold the lane."}</h3>
             {paused ? (
-              <HighScorePrompt game="clash" score={hud.lastHits} />
               <p className="ava-result">The lane is frozen. Press P or Resume to keep the wave moving.</p>
             ) : phase === "over" && (
+              <>
               <p className="ava-result">
                 {hud.lastHits} last hits · {hud.denies} denies · {hud.gold} gold · {rank.tier} {record.mmr}
               </p>
+              <HighScorePrompt game="clash" score={hud.lastHits} />
+              </>
             )}
             <button type="button" className="px-btn primary" onClick={paused ? togglePause : start}>
               {paused ? "Resume" : phase === "over" ? "Queue again" : "Enter the lane"}
