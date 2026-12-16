@@ -29,7 +29,9 @@ test("R-012 sandbox perf hook is read-only and never assigned", () => {
 test("R-012 tall full pages tile below 8192 device px instead of repeating content", () => {
   assert.match(src, /TILE_LIMIT/);
   assert.match(src, /pageBox\.height \* DPR > TILE_LIMIT/);
-  assert.match(src, /clip: \{ x: 0, y, width: pageBox\.width, height: h \}/);
+  assert.match(src, /Page\.captureScreenshot/);
+  assert.match(src, /captureBeyondViewport: true/);
+  assert.match(src, /clip: \{ x: 0, y, width: pageBox\.width, height: h, scale: 1 \}/);
   assert.match(src, /composite\(pieces\)/);
   assert.match(src, /\.png\(\)/);
 });

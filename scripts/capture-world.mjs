@@ -338,16 +338,24 @@ try {
     // The single fullPage shutter repeats the top of the page past 8192 device
     // pixels on SwiftShader, so take clipped tiles and stitch them 1:1 at DPR 2.
     const sharp = (await import("sharp")).default;
+    const cdp = await page.context().newCDPSession(page);
     const pieces = [];
     let top = 0;
+    let outW = Math.round(pageBox.width * DPR);
     for (let y = 0; y < pageBox.height; y += TILE_CSS) {
       const h = Math.min(TILE_CSS, pageBox.height - y);
-      const buf = await page.screenshot({ clip: { x: 0, y, width: pageBox.width, height: h }, timeout: 300000 });
+      const { data } = await cdp.send("Page.captureScreenshot", {
+        format: "png",
+        captureBeyondViewport: true,
+        clip: { x: 0, y, width: pageBox.width, height: h, scale: 1 },
+      });
+      const buf = Buffer.from(data, "base64");
       const meta = await sharp(buf).metadata();
+      if (!pieces.length) outW = meta.width;
       pieces.push({ input: buf, left: 0, top });
       top += meta.height;
     }
-    const outW = Math.round(pageBox.width * DPR);
+    await cdp.detach().catch(() => {});
     await sharp({ create: { width: outW, height: top, channels: 3, background: "#ffffff" } })
       .composite(pieces)
       .png()
