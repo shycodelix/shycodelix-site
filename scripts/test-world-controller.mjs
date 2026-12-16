@@ -11,7 +11,6 @@ import {
   controllerStep,
   speedFor,
   WALK,
-  RUN,
   CROUCH_SPEED,
   GROUND_Y,
   FOV_BASE,
