@@ -20,6 +20,12 @@ test("R-012 capture script writes stats(), full page, waits for world, and opens
   assert.match(src, /CAPTURE_DPR \|\| 2/);
 });
 
+test("R-012 sandbox perf hook is read-only and never assigned", () => {
+  const world = readFileSync("components/sandbox/SandboxWorld.js", "utf8");
+  assert.doesNotMatch(world, /window\.__sandbox\.perf\s*=/);
+  assert.match(world, /get perf\(\)/);
+});
+
 test("R-012 list includes the four routes and skips the missing /pro route", () => {
   assert.equal(existsSync("app/pro"), false, "/pro route does not exist");
   const readme = "qa/r012/README.md";
