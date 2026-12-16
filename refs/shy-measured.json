@@ -1,15 +1,15 @@
 {
-  "measuredAt": "2026-12-16T19:26:15.533Z",
+  "measuredAt": "2026-12-16T21:02:54.545Z",
   "base": "http://127.0.0.1:3001",
   "views": {
     "desktop": {
       "width": 1440,
       "height": 900,
-      "loadMs": 2087,
+      "loadMs": 1986,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
-        "statementRight": 1368,
+        "statementRight": 1320,
         "statementHeight": 436,
         "fits": true
       },
@@ -90,7 +90,7 @@
         }
       },
       "wheel": {
-        "ms": 19,
+        "ms": 17,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -103,7 +103,7 @@
         }
       },
       "reload": {
-        "scrollY": 6200,
+        "scrollY": 6216,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -116,7 +116,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6200,
+        "scrollY": 6234,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -282,8 +282,8 @@
           "fontFamily": "Outfit",
           "y": 953.92,
           "h": 436.14,
-          "x": 72,
-          "w": 1296
+          "x": 120,
+          "w": 1200
         },
         "workRows": 13,
         "workSkilLines": true,
@@ -295,12 +295,12 @@
     "phone": {
       "width": 390,
       "height": 844,
-      "loadMs": 2074,
+      "loadMs": 2194,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
-        "statementRight": 370,
-        "statementHeight": 547,
+        "statementRight": 294,
+        "statementHeight": 1046,
         "fits": true
       },
       "opacities": {
@@ -380,7 +380,7 @@
         }
       },
       "wheel": {
-        "ms": 18,
+        "ms": 13,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -406,7 +406,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6200,
+        "scrollY": 6215,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,

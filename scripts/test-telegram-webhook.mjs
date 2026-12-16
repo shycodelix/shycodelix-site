@@ -341,6 +341,35 @@ test("/jobs pause asks the worker, and says it did when the dispatch is refused"
   setEnv({ GH_DISPATCH_TOKEN: undefined });
 });
 
+test("a coding request puts the playbook first and keeps the engine facts", async () => {
+  installFetch();
+  nextChat = laneAnswer("I can outline the smallest patch and test.");
+  await POST(post("Fix the Telegram webhook test in Avante", 424242));
+  const system = chatRequests[0].messages[0].content;
+  assert.match(system, /^Ava coding playbook/);
+  assert.match(system, /reproduce/i);
+  assert.match(system, /entry point/i);
+  assert.match(system, /Do not claim edits, tests, or deploys/i);
+  assert.match(system, /Facts:/);
+});
+
+test("a normal non-coding chat does not pay for the coding playbook", async () => {
+  installFetch();
+  nextChat = laneAnswer("Hey.");
+  await POST(post("can you fix the sponsor deck", 424242));
+  assert.doesNotMatch(chatRequests[0].messages[0].content, /Ava coding playbook/);
+});
+
+test("a coding task keeps all playbook instructions inside the router limit even without facts", async () => {
+  const { avaCodingSystem } = await import("../lib/llm/ava-coding.js");
+  const { readChatBody } = await import("../lib/llm/router.js");
+  assert.match(avaCodingSystem("Improve the engine (shycodelix/avante)."), /reproduce/i);
+  const content = avaCodingSystem("Diagnose this API error", "Normal voice", "Fact: checked. " + "x".repeat(3000));
+  const read = readChatBody({ messages: [{ role: "system", content }, { role: "user", content: "why?" }] });
+  assert.match(read.messages[0].content, /Report what changed, the proof and any blocker/);
+  assert.match(read.messages[0].content, /Fact: checked/);
+});
+
 test("the engine's notes reach the prompt, once each, newest kept", () => {
   // The pure half: the transport caches `status.json` for a minute, so the cap
   // and the order are held here on the functions the route calls, not on a
@@ -379,4 +408,30 @@ test("earlier turns of the one thread reach the prompt, oldest first", () => {
   assert.equal(system.split("turn 19").length - 1, 1, "each turn is written once");
   assert.equal(botSystemPrompt(contextFromStatus({ ...STATUS, thread: [{ who: "andy" }] })).includes("What was said before"), false, "no turns, no block");
   assert.equal(botSystemPrompt(contextFromStatus({ ...STATUS, thread: [] })).includes("What was said before"), false, "an empty thread adds nothing");
+});
+
+test("provider credit failures do not tell Telegram users to enter another key", async () => {
+  installFetch();
+  nextChat = () => json({
+    mode: "local", hops: 1, route: { id: "local" },
+    attempts: [{ status: 402 }],
+  });
+  nextShell = () => json({
+    reply: "stock facts", source: "facts",
+    lane: "keyed lane failed — check OPENAI_API_KEY",
+  });
+  await POST(post("explain the routing choices", 424242));
+  const [text] = sentText();
+  assert.match(text, /credit limit/i);
+  assert.doesNotMatch(text, /OPENAI_API_KEY|stock facts|set.*key/i);
+});
+
+test("Telegram reports provider rate limits even when the shell returns facts", async () => {
+  installFetch();
+  nextChat = () => json({ mode: "local", route: { id: "local" }, attempts: [{ status: 429 }] });
+  nextShell = () => json({ reply: "stock facts", source: "facts", lane: "no lane" });
+  await POST(post("explain the free pool", 424242));
+  const [text] = sentText();
+  assert.match(text, /rate limit/i);
+  assert.doesNotMatch(text, /API_KEY|BASE_URL|stock facts/);
 });

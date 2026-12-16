@@ -19,6 +19,7 @@ import { timingSafeEqual } from "node:crypto";
 // static export never compiles a `*.server.js` route, so CI did not catch the
 // depth: the server build did, and the deploy failed on it twice.
 import { askShell } from "../../../../lib/ask.js";
+import { avaCodingSystem } from "../../../../lib/llm/ava-coding.js";
 import {
   ackFor,
   applyJobCommand,
@@ -210,44 +211,34 @@ function lastLane(chatId) {
   return lanes.get(telegramSessionKey(chatId)) || null;
 }
 
-/**
- * The answer a prompt earns. A model reply is the reply plus which lane
- * produced it; everything else is a diagnostic that names the cause and the
- * env var that fixes it. The static bio and its "on record" prefix are
- * deliberately never sent: a failure that answers as if it were a model is
- * the one thing a bridge must not do, because a reader cannot tell the
- * difference from the chat.
- */
-function modelAnswer(out, fallbackPrompt) {
-  if (out.status === "facts" || out.status === "lastKnownGood") {
-    const lane = out.lane || "no lane answered";
-    return [
-      `No model lane answered — this reply came from the ${out.status === "facts" ? "on-record fallback" : "last-known-good cache"} (${lane}).`,
-      "Nothing was hallucinated in its place, but no model produced it.",
-      "Fix on this host's environment: set OPENAI_API_KEY (the shell's keyed lane; OPENAI_BASE_URL points it at any OpenAI-compatible provider, e.g. https://openrouter.ai/api/v1 with an OpenRouter key), or GROQ_API_KEY / GEMINI_API_KEY / CEREBRAS_API_KEY for the chat lanes. Then /model reports the lane that answers.",
-    ].join("\n");
-  }
-  if (out.reply) {
+/** Describe the failure without showing credentials, upstream bodies or the shell's stock bio. */
+function modelAnswer(out, routingIssue) {
+  if (out.reply && out.status !== "facts" && out.status !== "lastKnownGood") {
     const source = out.status === "cached" ? "cached" : out.status === "ok" ? "model" : out.status;
     return [out.reply, out.lane ? `lane: ${out.lane}` : `source: ${source}`].join("\n");
   }
-  // A failure status is a diagnostic, in the open: what failed, and the one
-  // sentence that moves the reader forward.
   const reasons = {
-    notWired: "this build does not carry /api/shell (the server deployment is not live)",
-    offline: "this host could not reach the model service at all",
-    limited: "the model service rate-limited this host",
-    server: "the model service answered with a server error",
-    malformed: "the model service answered with something that is not an answer",
+    notWired: "the model service is unavailable on this deployment",
+    offline: "the model service could not be reached",
+    limited: "the model service rate-limited this request",
+    server: "the model service returned a server error",
+    malformed: "the model service returned an invalid response",
     empty: "the model service returned nothing usable",
-    timeout: "the model service did not answer inside 15 s",
+    timeout: "the model service timed out",
     blank: "the prompt was empty",
   };
-  return [
-    `No model lane answered (${out.status}: ${reasons[out.status] || "unknown failure"}).`,
-    "Fix on this host's environment: set OPENAI_API_KEY (the shell's keyed lane; OPENAI_BASE_URL points it at any OpenAI-compatible provider), or GROQ_API_KEY / GEMINI_API_KEY / CEREBRAS_API_KEY for the chat lanes.",
-    fallbackPrompt ? `Your prompt was kept: “${fallbackPrompt.slice(0, 120)}” — ask again once a lane is configured.` : "Ask again once a lane is configured.",
-  ].join("\n");
+  const reason = (out.status === "limited" ? reasons.limited : routingIssue)
+    || reasons[out.status] || "none of the configured providers returned a usable reply";
+  return `No model lane answered: ${reason}.\nYour prompt was kept in this chat. Try again shortly.`;
+}
+
+function routerFailure(status, attempts = []) {
+  const statuses = new Set([status, ...attempts.map((item) => item?.status)]);
+  if (statuses.has(402)) return "a provider reported a credit limit";
+  if (statuses.has(429)) return "a provider hit its rate limit";
+  if (statuses.has(401) || statuses.has(403)) return "a provider refused the configured access";
+  if (statuses.has(404) && status !== 404) return "a configured model is no longer available";
+  return "";
 }
 
 /**
@@ -280,25 +271,30 @@ async function coalesceWindow(chatId, text) {
 }
 
 /**
- * The multi-lane router's answer, or null when no lane produced one. A real
+ * The multi-lane router's answer, or a safe failure reason when none answered. A real
  * hop returns `{ reply, lane, model }` — `route.label` is the lane that
  * answered and `route.model` the provider-resolved model id that /model
  * reports. A persona fallback (`route.id: "local"`, `mode: "local"`, zero
- * hops) is not a model answering, so it is null here and the shell's keyed
+ * hops) is not a model answering, so the shell's keyed
  * lane gets the turn before any diagnostic is rendered.
  */
-async function askChatRouter(prompt, origin, system = "") {
+async function askChatRouter(prompt, origin, facts = null) {
   const clock = new AbortController();
   const timer = setTimeout(() => clock.abort(), 20_000);
   try {
     // The facts ride as a system message when the deployment has them, so a
     // lane answers about the work from the same file the facts answer comes
     // from. Without them the prompt is unchanged.
-    const body = system
+    const promptContext = avaCodingSystem(
+      prompt,
+      facts ? botSystemPrompt(facts) : "",
+      facts ? statusBrief(facts) : "",
+    );
+    const body = promptContext
       ? {
           bot: "freemilk",
           messages: [
-            { role: "system", content: system },
+            { role: "system", content: promptContext },
             { role: "user", content: prompt },
           ],
           rtk: false,
@@ -311,12 +307,14 @@ async function askChatRouter(prompt, origin, system = "") {
       body: JSON.stringify(body),
       signal: clock.signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { failure: routerFailure(res.status) };
     const data = await res.json().catch(() => null);
     const reply = typeof data?.reply === "string" ? data.reply.trim() : "";
     const hops = Number(data?.hops) || 0;
     const route = data?.route;
-    if (!reply || !route || !hops || route.id === "local" || data?.mode === "local") return null;
+    if (!reply || !route || !hops || route.id === "local" || data?.mode === "local") {
+      return { failure: routerFailure(res.status, Array.isArray(data?.attempts) ? data.attempts : []) };
+    }
     const model = route.model || route.id;
     return { reply, lane: `${route.label || route.id} (${model})`, model };
   } catch {
@@ -727,8 +725,8 @@ export async function POST(request) {
   // weak-lane bit, and a total failure gets the red one.
   const seed = update.update_id;
   let reply = "";
-  const routed = await askChatRouter(askText, request.url, facts ? botSystemPrompt(facts) : "");
-  if (routed) {
+  const routed = await askChatRouter(askText, request.url, facts);
+  if (routed?.reply) {
     rememberLane(chatId, routed.lane, routed.model);
     reply = `${composeReply({ ack: ackFor(askText, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: askText })}\n\nlane: ${routed.lane}`;
   } else {
@@ -738,9 +736,10 @@ export async function POST(request) {
     });
     // The lane that actually answered is persisted per chat, so /model and
     // /status report the truth about this deployment rather than a wish.
-    rememberLane(chatId, out.lane, out.model);
-    const kind = out.reply ? "weak" : "red";
-    reply = composeReply({ ack: ackFor(askText, { seed }), body: modelAnswer(out, text), quip: quipFor(kind, { seed }), prompt: askText || text });
+    const hasModelReply = out.reply && out.status !== "facts" && out.status !== "lastKnownGood";
+    if (hasModelReply) rememberLane(chatId, out.lane, out.model);
+    const kind = hasModelReply ? "weak" : "red";
+    reply = composeReply({ ack: ackFor(askText, { seed }), body: modelAnswer(out, routed?.failure), quip: quipFor(kind, { seed }), prompt: askText || text });
   }
   if (buffyNote) reply = `${reply}\n${buffyNote}`;
   // The resolved model is reported once, and it is the one that answered.
