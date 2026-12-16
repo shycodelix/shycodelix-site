@@ -287,6 +287,54 @@ test("featured work rows clear the four fixed corner labels at 1440 and 390", ()
   assert.ok(phone.right <= 283, `390 row right ${phone.right} clears right labels`);
 });
 
+test("invariant: no corner label overlaps intro text at 390 and 1440", () => {
+  // Invariant: the four fixed corner labels never cover the intro statement.
+  // Fixed labels sweep vertically as the page scrolls, so the safe proof is
+  // horizontal clearance for the whole intro text column at every scrollY.
+  // Measured label boxes (same boxes as the works-row invariant above):
+  //   1440: left labels end at 114, right labels start at 1322.
+  //    390: left labels end at 101, right labels start at 283.
+  // The intro uses the same safe column as the work rows at 1440 (x 120–1305)
+  // and the same 20px page gutter plus 84/76px gutters on a phone (x 104–279).
+  assert.match(
+    css,
+    /\.ho-intro\s*\{[^}]*padding:\s*44px\s+calc\(var\(--ho-gutter\)\s*\+\s*48px\)\s+40px/s,
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 900px\)[\s\S]*?\.ho-intro\s*\{[^}]*padding:\s*44px\s+96px\s+40px\s+104px/s,
+  );
+
+  const cases = [
+    { name: "1440", width: 1425, leftLabelsEnd: 114, rightLabelsStart: 1322, left: 72 + 48, right: 1425 - (72 + 48) },
+    { name: "390", width: 375, leftLabelsEnd: 101, rightLabelsStart: 283, left: 104, right: 375 - 96 },
+  ];
+  for (const c of cases) {
+    assert.ok(c.left >= c.leftLabelsEnd, `${c.name}: intro text left ${c.left} clears left labels at ${c.leftLabelsEnd}`);
+    assert.ok(c.right <= c.rightLabelsStart, `${c.name}: intro text right ${c.right} clears right labels at ${c.rightLabelsStart}`);
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 12000 }), (scrollY) => {
+        // The four fixed label boxes sit at the viewport corners; their vertical
+        // band is 44px tall, 12px from the top or bottom edge. Test the intro
+        // text column against every label's horizontal band at any scroll.
+        const labelRects = [
+          { left: 12, right: c.leftLabelsEnd, top: 12, bottom: 56 },
+          { left: c.rightLabelsStart, right: c.width - 12, top: 12, bottom: 56 },
+          { left: 12, right: c.leftLabelsEnd, top: 844 - 56, bottom: 844 - 12 },
+          { left: c.rightLabelsStart, right: c.width - 12, top: 844 - 56, bottom: 844 - 12 },
+        ];
+        const text = { left: c.left, right: c.right, top: 900 - scrollY, bottom: 1520 - scrollY };
+        for (const label of labelRects) {
+          const hitsX = text.left < label.right && text.right > label.left;
+          const hitsY = text.top < label.bottom && text.bottom > label.top;
+          assert.equal(hitsX && hitsY, false, `${c.name}: label overlaps intro at scrollY ${scrollY}`);
+        }
+      }),
+      { numRuns: 30 },
+    );
+  }
+});
+
 test("the kinetic strip tiles keep their own size after the shared tile rule", () => {
   // Regression: .ho-tile { width:100%; height:100% } came after .ho-strip-tile,
   // so at 1440 each strip tile grew to 1401px and pushed the collage off-canvas.

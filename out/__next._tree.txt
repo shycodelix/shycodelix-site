@@ -6,7 +6,7 @@
 :HL["/_next/static/media/outfit_latin-s.p.3l9rzm26h_u0r.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/press_start_2p-s.p.2z7v_ykrtpt8o.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
 :HL["/_next/static/media/silkscreen-s.p.02ey6hpcaxq4u.ttf","font",{"crossOrigin":"","type":"font/ttf"}]
-:HL["/_next/static/chunks/1i4xzouwyrrhj.css","style"]
+:HL["/_next/static/chunks/1jihfxt05gwyb.css","style"]
 :HL["/photos/abaddon-solo.jpg","image"]
 :HL["/photos/studio.jpg","image"]
 :HL["/photos/boom-team.jpg","image"]
@@ -14,4 +14,4 @@
 :HL["/work/pubg/pmgc-qualifier.webp","image"]
 :HL["/og/acadarena.png?v=2","image"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"X7TzYfIMsjWAiky96C09T","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"x0aANMu10H_Tq-ej3nCAS","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

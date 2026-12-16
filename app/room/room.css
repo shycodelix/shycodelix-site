@@ -422,14 +422,22 @@
   left: 12px !important;
   right: 12px !important;
 }
+[data-sandbox-shell] [data-sandbox="world"] {
+  /* Kanda Street's bottom dock: the action buttons and walk pad sit at
+     --sb-dock-bottom, and the dialogue strip is lifted above the tallest dock
+     (94px for two rows, 144px for the three-row phone dock) plus a 12px gap. */
+  --sb-dock-bottom: calc(var(--ed-bar, 64px) + 36px);
+  --sb-dock-height: 94px;
+}
 [data-sandbox-shell] [data-sandbox="world"] header {
   top: calc(var(--ed-bar, 64px) + 8px) !important;
 }
-[data-sandbox-shell] [data-sandbox="world"] nav[aria-label="Sandbox controls"] {
-  bottom: calc(var(--ed-bar, 64px) + 36px) !important;
-}
+[data-sandbox-shell] [data-sandbox="world"] nav[aria-label="Sandbox controls"],
 [data-sandbox-shell] [data-sandbox="world"] [aria-label="Walk controls"] {
-  bottom: calc(var(--ed-bar, 64px) + 36px) !important;
+  bottom: var(--sb-dock-bottom) !important;
+}
+[data-sandbox-shell] [data-sandbox="world"] p[data-dialogue] {
+  bottom: calc(var(--sb-dock-bottom) + var(--sb-dock-height) + 12px) !important;
 }
 [data-sandbox-shell] [data-sandbox="world"] p:last-child {
   bottom: calc(var(--ed-bar, 64px) + 8px) !important;
@@ -438,8 +446,14 @@
   [data-sandbox-shell] [data-room="room07"] header { top: calc(var(--ed-bar, 50px) + 6px) !important; }
   [data-sandbox-shell] [data-room="room07"] nav { top: calc(var(--ed-bar, 50px) + 38px) !important; right: 8px !important; }
   [data-sandbox-shell] [data-room="room07"] footer { bottom: calc(var(--ed-bar, 50px) + 8px) !important; }
+  [data-sandbox-shell] [data-sandbox="world"] {
+    --sb-dock-bottom: calc(var(--ed-bar, 50px) + 34px);
+  }
   [data-sandbox-shell] [data-sandbox="world"] header { top: calc(var(--ed-bar, 50px) + 6px) !important; }
-  [data-sandbox-shell] [data-sandbox="world"] nav[aria-label="Sandbox controls"] { bottom: calc(var(--ed-bar, 50px) + 34px) !important; }
-  [data-sandbox-shell] [data-sandbox="world"] [aria-label="Walk controls"] { bottom: calc(var(--ed-bar, 50px) + 34px) !important; }
   [data-sandbox-shell] [data-sandbox="world"] p:last-child { bottom: calc(var(--ed-bar, 50px) + 8px) !important; }
+}
+@media (max-width: 420px) {
+  [data-sandbox-shell] [data-sandbox="world"] {
+    --sb-dock-height: 144px;
+  }
 }

@@ -377,7 +377,9 @@ body:has(.ho-page)::after {
   box-sizing: border-box;
   height: 620px;
   margin: 0;
-  padding: 44px var(--ho-gutter) 40px;
+  /* Same safe column as the work rows: 72px page gutter + 48px = x 120–1305 at
+     1440, clear of the fixed corner labels at x <= 114 and x >= 1322. */
+  padding: 44px calc(var(--ho-gutter) + 48px) 40px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1192,7 +1194,10 @@ body:has(.ho-page)::after {
   }
   .ho-intro {
     height: auto;
-    padding: 44px 20px 40px;
+    /* 20px page gutter + the same 84/76px label gutters as the work rows:
+       x 104–279 at 390, clear of the left labels ending at 101 and right
+       labels starting at 283. */
+    padding: 44px 96px 40px 104px;
     gap: 0;
   }
   .ho-stmt {
