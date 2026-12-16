@@ -228,8 +228,27 @@ steering a parked car; never inside a solid/past the bound, a hit adds damage;
 damage only rises, capped, cuts top speed; enter/exit occupancy; deterministic;
 the two presets differ as a hatch and a coupe should.
 
+### Feature 2 — streets: traffic and pedestrians (`lib/world/traffic.js`)
+
+A lane is a polyline; an agent (car or pedestrian) rides it by distance `s`. A
+step moves every agent forward but never closer than a gap to the one ahead
+(car-following), and never past a closed signal's stop line. Cars ride road
+lanes, pedestrians ride sidewalk lanes and cross only when their crossing opens.
+
+| function | does |
+| --- | --- |
+| `LIMITS` / `GAP` | per-type speed limit and following gap |
+| `laneLength(lane)` / `positionAt(lane, s)` | lane maths; point + heading |
+| `createAgent(laneId, {s,type})` / `stepAgents(agents, dt, lanes, signals)` | agents; one tick |
+| `agentPosition(agent, lanes)` | world position for the renderer |
+
+Invariants (proved in `scripts/test-world-traffic.mjs`, 7/7): agent stays on its
+lane, `s` monotonic and bounded; car-following keeps the gap (property, no
+overlap); a closed signal halts agents at the line; a pedestrian never stands on
+the road while its crossing is closed; speeds in `[0, limit]` (property);
+deterministic.
+
 ### Next features (planned)
 
-streets + pedestrians/traffic → in-game phone → missions → day/night render →
-sound → high-scores/progress → minimap/compass. Each a model + property tests
-here, render/UI in CI.
+in-game phone → missions → day/night render → sound → high-scores/progress →
+minimap/compass. Each a model + property tests here, render/UI in CI.
