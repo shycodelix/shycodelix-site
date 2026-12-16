@@ -45,6 +45,10 @@ const IS_ROOM = ROUTE_CLEAN === "/room";
 const IS_PHONE = NAME.includes("phone");
 // R-012: editorial and room shots are the whole page, not one viewport.
 const FULL_PAGE = PAGE_MODE;
+// SwiftShader's fullPage capture repeats content past 8192 device px; tall
+// pages are captured in clipped tiles at DPR 2 and stitched, with no downscale.
+const TILE_LIMIT = Number(process.env.CAPTURE_TILE_LIMIT || 8000);
+const TILE_CSS = Number(process.env.CAPTURE_TILE_CSS || Math.floor(7000 / DPR));
 // A tip cannot be hovered by a script that never moves a pointer, but it can be
 // focused: the HUD opens a tip on focus, so naming one here puts it in the frame.
 const TIP = process.env.CAPTURE_TIP || "";
@@ -328,10 +332,34 @@ try {
     ? { clip: { x: Math.round(win.x), y: Math.round(win.y), width: Math.round(win.width), height: Math.round(win.height) } }
     : {};
   facts.clip = shot.clip || (FULL_PAGE ? "full page" : "whole page");
-  await page.screenshot({ path: join(DIR, `${NAME}.png`), timeout: 300000, fullPage: FULL_PAGE, ...shot });
+  const outPng = join(DIR, `${NAME}.png`);
+  const pageBox = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }));
+  if (FULL_PAGE && pageBox.height * DPR > TILE_LIMIT) {
+    // The single fullPage shutter repeats the top of the page past 8192 device
+    // pixels on SwiftShader, so take clipped tiles and stitch them 1:1 at DPR 2.
+    const sharp = (await import("sharp")).default;
+    const pieces = [];
+    let top = 0;
+    for (let y = 0; y < pageBox.height; y += TILE_CSS) {
+      const h = Math.min(TILE_CSS, pageBox.height - y);
+      const buf = await page.screenshot({ clip: { x: 0, y, width: pageBox.width, height: h }, timeout: 300000 });
+      const meta = await sharp(buf).metadata();
+      pieces.push({ input: buf, left: 0, top });
+      top += meta.height;
+    }
+    const outW = Math.round(pageBox.width * DPR);
+    await sharp({ create: { width: outW, height: top, channels: 3, background: "#ffffff" } })
+      .composite(pieces)
+      .png()
+      .toFile(outPng);
+    facts.tiles = pieces.length;
+    facts.tileMode = `${pieces.length} clipped tiles at DPR ${DPR}, stitched to ${outW}x${top}`;
+  } else {
+    await page.screenshot({ path: outPng, timeout: 300000, fullPage: FULL_PAGE, ...shot });
+  }
   const { statSync } = await import("node:fs");
-  facts.file = join(DIR, `${NAME}.png`);
-  facts.bytes = statSync(join(DIR, `${NAME}.png`)).size;
+  facts.file = outPng;
+  facts.bytes = statSync(outPng).size;
   // R-012: stats() is written next to the PNG, not only logged.
   facts.stats = await stats();
   await writeFile(join(DIR, `${NAME}.json`), `${JSON.stringify(facts, null, 2)}\n`);

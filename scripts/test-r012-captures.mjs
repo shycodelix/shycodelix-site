@@ -26,6 +26,14 @@ test("R-012 sandbox perf hook is read-only and never assigned", () => {
   assert.match(world, /get perf\(\)/);
 });
 
+test("R-012 tall full pages tile below 8192 device px instead of repeating content", () => {
+  assert.match(src, /TILE_LIMIT/);
+  assert.match(src, /pageBox\.height \* DPR > TILE_LIMIT/);
+  assert.match(src, /clip: \{ x: 0, y, width: pageBox\.width, height: h \}/);
+  assert.match(src, /composite\(pieces\)/);
+  assert.match(src, /\.png\(\)/);
+});
+
 test("R-012 list includes the four routes and skips the missing /pro route", () => {
   assert.equal(existsSync("app/pro"), false, "/pro route does not exist");
   const readme = "qa/r012/README.md";
