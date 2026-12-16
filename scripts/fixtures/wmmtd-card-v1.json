@@ -1,0 +1,7 @@
+{
+  "name": "SHY-032",
+  "car": 2,
+  "course": 1,
+  "km": 412,
+  "records": { "distance": 4980, "top": 331, "split": 21.48, "rival": 640 }
+}

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { mascot, PAL } from "../app/sprites";
+import { SAVERS } from "./savers";
 
 /* ---------------------------------------------------------------------------
    SCREEN_SAVER.SYS
@@ -12,14 +13,6 @@ import { mascot, PAL } from "../app/sprites";
    Nothing is a video and nothing is downloaded: the toasters are rectangles on
    the one clock, and the logo is the same pixel face the boot screen uses.
    --------------------------------------------------------------------------- */
-
-export const SAVERS = [
-  ["toasters", "Flying toasters"],
-  ["stars", "Starfield"],
-  ["logo", "Bouncing logo"],
-  ["matrix", "Matrix rain"],
-  ["mystify", "Mystify"],
-];
 
 const LABEL = Object.fromEntries(SAVERS);
 const GLYPHS = "01SHYCDELIX*+";
@@ -75,7 +68,7 @@ export default function Screensaver({ mode = "stars", onExit }) {
     let w = 0;
     let h = 0;
     let last = performance.now();
-    const grain = Math.min(window.devicePixelRatio || 1, 2);
+    const grain = window.devicePixelRatio || 1;
 
     const size = () => {
       w = el.clientWidth || window.innerWidth;
@@ -124,8 +117,13 @@ export default function Screensaver({ mode = "stars", onExit }) {
       }));
     }
 
+    // A hidden tab parks the saver: no one is looking at the screen it is
+    // animating for. Movement itself always plays.
+    const reduce = false;
+
     const draw = (now) => {
-      raf = requestAnimationFrame(draw);
+      if (!reduce) raf = requestAnimationFrame(draw);
+      if (document.hidden) return;
       const dt = Math.min((now - last) / 1000, 0.05) || 0.016;
       last = now;
 

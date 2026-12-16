@@ -1,0 +1,10 @@
+# The engine's committed WebAssembly is an artifact of one compiler and one
+# wasm-bindgen: 63 350 bytes at 9dab1bee came from rustc 1.100.1. A rebuild on a
+# different rustc is a different module, so "reproducible" only means something
+# when the version is pinned, and CI installs the one named here.
+#
+# `npm run engine:rebuild` and the `Engine rebuild` CI job both read this file.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]

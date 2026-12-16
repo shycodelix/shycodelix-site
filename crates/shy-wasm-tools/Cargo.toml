@@ -1,0 +1,36 @@
+[package]
+name = "shy-wasm-tools"
+version = "0.1.0"
+edition = "2021"
+description = "The compute half of the Shycodelix workbench: pixels, diffs, audio and PDF inspection."
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+# Page counting and object-stream parsing for a pasted PDF. Keeping the file a
+# user chose on their own device is the point; nothing here touches a network.
+# Default features, because a feature name is a thing to guess wrong on a device
+# with no cargo to check it with.
+lopdf = "0.34"
+# Line diff for large pasted text. Myers, with a deadline, which is what keeps a
+# 20k-line config from freezing a tab.
+similar = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[package.metadata.wasm-pack.profile.release]
+# Binaryen's validator is older than the features current Rust emits by default
+# (`memory.copy` / `memory.fill`), so `wasm-opt -O` rejects a module `cargo`
+# accepted. The second optimiser is skipped: `opt-level = "s"` and LTO above
+# already did the size work, and a module that fails validation is not a faster
+# one. Re-enable with the flags if a Binaryen that knows bulk memory is pinned:
+#   wasm-opt = ["-O", "--enable-bulk-memory", "--enable-nontrapping-float-to-int"]
+wasm-opt = false

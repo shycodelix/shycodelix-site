@@ -1,0 +1,44 @@
+{
+  "bytes": 77558,
+  "budgetKb": 84,
+  "sha256": "d4b6e577b8690efbc4d1630719beb2f77c587535d0135ff519f17db57faf307f",
+  "sources": "3a76563c296ef290",
+  "origin": "upstream",
+  "toolchain": {
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "wasmBindgen": "wasm-bindgen 0.2.130"
+  },
+  "upstream": {
+    "repository": "shycodelix/avante",
+    "revision": "91392b6a50ffbc438f1a86a1ed3a996fd34f1f30"
+  },
+  "files": 24,
+  "exports": [
+    "av_advance",
+    "av_biome",
+    "av_height",
+    "av_init",
+    "av_json",
+    "av_json_len",
+    "av_last_hit",
+    "av_last_hit_target",
+    "av_move_target",
+    "av_query",
+    "av_ray",
+    "av_respawn_target",
+    "av_sector",
+    "av_sector_at",
+    "av_sector_digest",
+    "av_sector_len",
+    "av_set_driving",
+    "av_shift",
+    "av_spawn_box",
+    "av_spawn_target",
+    "av_state",
+    "av_state_len",
+    "av_stats",
+    "av_stats_len",
+    "memory"
+  ],
+  "bindings": null
+}

@@ -1,0 +1,58 @@
+{
+  "source": "http://localhost:3000/",
+  "viewport": "390x844",
+  "measuredAt": "2026-12-13",
+  "statement": {
+    "fontSize": 14.4,
+    "lineHeight": 22.32
+  },
+  "accent": "#FE3C01",
+  "h1": {
+    "fontSize": 46.8,
+    "lineHeight": 39.31,
+    "letterSpacing": -1.87,
+    "fontWeight": 800,
+    "lineCount": 3,
+    "overflow": false
+  },
+  "nav": {
+    "height": 75.19,
+    "paddingBlock": 0,
+    "paddingInline": 11.2,
+    "labels": 4
+  },
+  "introPadding": [
+    0,
+    27.3,
+    0
+  ],
+  "featuredPadding": [
+    56,
+    19.5,
+    56
+  ],
+  "bleed": 0,
+  "cards": [
+    {
+      "name": "featured",
+      "width": 124.8,
+      "height": 90.4
+    },
+    {
+      "name": "portrait",
+      "width": 136.5,
+      "height": 98.9
+    },
+    {
+      "name": "square",
+      "width": 152.1,
+      "height": 110.2
+    }
+  ],
+  "accentPill": {
+    "width": 110.6,
+    "height": 44.2,
+    "radius": 999
+  },
+  "pageHeight": 20243
+}

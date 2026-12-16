@@ -62,6 +62,7 @@
 .cs-head { padding: clamp(2.4rem, 7vw, 6rem) 0 clamp(1.8rem, 4vw, 3rem); }
 .cs-title {
   max-width: 13ch;
+  overflow-wrap: anywhere;
   margin: 0;
   font-family: var(--font-grotesk), var(--font-display), sans-serif;
   font-size: clamp(3.5rem, 11vw, 9rem);
@@ -80,7 +81,7 @@
 
 .cs-meta {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
   gap: 1rem 1.6rem;
   margin: clamp(1.8rem, 4vw, 3rem) 0 0;
   padding-top: 1rem;
@@ -112,20 +113,26 @@
 
 .cs-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: clamp(2.5rem, 6vw, 5rem);
   max-width: 70rem;
   margin: 0 auto;
 }
 .cs-sec {
   display: grid;
+  min-width: 0;
   grid-template-columns: minmax(8rem, 0.7fr) minmax(0, 1.3fr);
   gap: clamp(1rem, 5vw, 5rem);
   padding-top: 1.1rem;
   border-top: 1px solid var(--cs-line);
 }
-.cs-num { margin: 0; color: var(--cs-accent); }
+.cs-num { min-width: 0; margin: 0; color: var(--cs-accent); overflow-wrap: anywhere; }
+.cs-sec-in { min-width: 0; }
 .cs-sec-in h2 {
+  min-width: 0;
   max-width: 18ch;
+  overflow-wrap: anywhere;
   margin: 0 0 0.85rem;
   font-family: var(--font-grotesk), var(--font-display), sans-serif;
   font-size: clamp(2rem, 4.4vw, 4rem);
@@ -134,7 +141,9 @@
   line-height: 0.95;
 }
 .cs-sec-in p {
+  min-width: 0;
   max-width: 66ch;
+  overflow-wrap: anywhere;
   margin: 0 0 0.9rem;
   font-size: 1rem;
   line-height: 1.72;
@@ -336,10 +345,12 @@
   transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .cs-index li:nth-child(even) .cs-index-image { order: 2; }
-.cs-index-in { display: grid; gap: 0.65rem; min-width: 0; }
-.cs-index-kicker { color: var(--cs-accent); font-size: 0.82rem; line-height: 1.35; }
+.cs-index-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; min-width: 0; }
+.cs-index-kicker { min-width: 0; overflow-wrap: anywhere; color: var(--cs-accent); font-size: 0.82rem; line-height: 1.35; }
 .cs-index-title {
   display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-grotesk), var(--font-display), sans-serif;
   font-size: clamp(2.2rem, 5.5vw, 5.5rem);
   font-weight: 700;
@@ -349,12 +360,14 @@
   transition: color 0.2s ease;
 }
 .cs-index-stand {
+  min-width: 0;
+  overflow-wrap: anywhere;
   max-width: 55ch;
   color: var(--cs-soft);
   font-size: 0.94rem;
   line-height: 1.6;
 }
-.cs-index-meta { display: grid; gap: 0.3rem; color: var(--cs-muted); font-size: 0.72rem; }
+.cs-index-meta { display: grid; min-width: 0; overflow-wrap: anywhere; gap: 0.3rem; color: var(--cs-muted); font-size: 0.72rem; }
 .cs-index-go {
   justify-self: start;
   min-height: 2.75rem;
@@ -391,7 +404,7 @@
 @media (max-width: 48rem) {
   .cs-wrap { padding-inline: 1.1rem; }
   .cs-title { font-size: clamp(3.2rem, 16vw, 6rem); }
-  .cs-sec { grid-template-columns: 1fr; gap: 0.65rem; }
+  .cs-sec { grid-template-columns: minmax(0, 1fr); gap: 0.65rem; }
   .cs-num { padding-top: 0; }
   .cs-index-item { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
   .cs-index li:nth-child(even) .cs-index-image { order: 0; }
@@ -402,24 +415,8 @@
   .cs-foot { flex-direction: column; align-items: flex-start; }
 }
 
-/* This sheet is shared by the reader's case-study index and the standalone work
-   index. Reader Mode does not switch motion off (see ReaderMotionConfig, which
-   stamps the document root), so the fallback is scoped to everywhere else. */
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-rd-motion="full"]) .cs-clip-shot,
-  html:not([data-rd-motion="full"]) .cs-index-image img,
-  html:not([data-rd-motion="full"]) .cs-index-arrow { transition: none; }
-  html:not([data-rd-motion="full"]) .cs-index-item:hover .cs-index-image img,
-  html:not([data-rd-motion="full"]) .cs-index-item:focus-visible .cs-index-image img,
-  html:not([data-rd-motion="full"]) .cs-index-item:hover .cs-index-arrow,
-  html:not([data-rd-motion="full"]) .cs-index-item:focus-visible .cs-index-arrow { transform: none; }
-  /* The pull is a pointer gesture, and it is motion: a reader who asks for less
-     gets the row still and the spotlight alone. */
-  html:not([data-rd-motion="full"]) .cs-index-item {
-    transform: none;
-    transition: none;
-  }
-}
+/* This sheet is shared by the reader's case-study index and the standalone
+   work index. Motion always plays on both. */
 
 
 
@@ -462,10 +459,6 @@
 @media (max-width: 48rem) {
   .cs .rd-work-filter-count { flex-basis: 100%; margin: 0.2rem 0 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-rd-motion="full"]) .cs .rd-work-filter button { transition: none; }
-  html:not([data-rd-motion="full"]) .cs .rd-work-filter button:hover { transform: none; }
-}
 
 
 
@@ -497,12 +490,13 @@
   border-block: 1px solid var(--cs-line);
 }
 .cs-assets > .cs-mono { margin: 0 0 0.8rem; color: var(--cs-muted); }
-.cs-assets ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.cs-assets ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.cs-assets li { min-width: 0; overflow-wrap: anywhere; }
 .cs-assets li a { font-weight: 650; text-underline-offset: 0.2em; }
 .cs-assets li a:hover { color: var(--cs-accent); }
 .cs-assets li p { max-width: 45ch; margin: 0.35rem 0 0; color: var(--cs-muted); font-size: 0.78rem; line-height: 1.45; }
 .cs-gallery { margin: clamp(3rem, 7vw, 6rem) 0 0; }
-.cs-gallery-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.2rem; }
+.cs-gallery-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.2rem; }
 .cs-gallery-head .cs-mono { margin: 0 0 0.45rem; color: var(--cs-accent); }
 .cs-gallery-head h2 { margin: 0; font: 650 clamp(1.7rem, 4vw, 3rem)/0.98 var(--font-grotesk), var(--font-display), sans-serif; letter-spacing: -0.045em; }
 .cs-gallery-note { max-width: 34ch; margin: 0; color: var(--cs-muted); font-size: 0.78rem; line-height: 1.45; }
@@ -525,6 +519,18 @@
 }
 .cs-index-item:hover .cs-index-image img.cs-index-logo,
 .cs-index-item:focus-visible .cs-index-image img.cs-index-logo { transform: none; }
+.cs-index-plate {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 180px;
+  font-family: var(--font-mono);
+  font-size: clamp(2rem, 6vw, 4rem);
+  color: var(--line-strong);
+  background: repeating-linear-gradient(135deg, #fafafa 0 12px, #f3f3f3 12px 24px);
+}
+
 .cs-index-badge {
   position: absolute;
   top: 0.7rem;
@@ -533,10 +539,13 @@
   display: inline-flex;
   padding: 0.32rem 0.7rem;
   border-radius: 999px;
-  background: var(--cs-accent);
-  /* Ink on the accent, not white on it: white at this size is a 3:1 badge, and
-     the label is the one thing on the card that has to be read. */
-  color: #1a1a18;
+  /* The badge sits on a photograph, so it carries its own field rather than
+     trusting the picture behind it: a pill whose ink is picked from the card's
+     accent is 3.24:1 on half the accents this site uses. Near-black with a light
+     label is legible on every card, and the accent stays a decorative edge. */
+  background: #14120f;
+  color: #fffdf7;
+  border-left: 3px solid var(--cs-accent);
   font-size: 0.72rem;
   line-height: 1.25;
   pointer-events: none;
@@ -585,7 +594,7 @@
 .cs-index-details[open] summary span { transform: rotate(45deg); }
 .cs-index-details > div { max-width: 58rem; padding: 0 0 1rem; }
 .cs-index-details p { max-width: 65ch; margin: 0 0 0.85rem; color: var(--cs-soft); font-size: 0.85rem; line-height: 1.55; }
-.cs-index-details dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem 1rem; margin: 0 0 0.8rem; }
+.cs-index-details dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: 0.6rem 1rem; margin: 0 0 0.8rem; }
 .cs-index-details dl div { display: grid; gap: 0.2rem; }
 .cs-index-details dt { color: var(--cs-muted); font-size: 0.7rem; }
 .cs-index-details dd { margin: 0; font-size: 0.8rem; font-weight: 600; }
@@ -598,12 +607,6 @@
   .cs-photo-grid { grid-template-columns: 1fr; gap: 1rem; }
   .cs-photo-grid img { aspect-ratio: 1.38; }
   .cs-index-hover { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-rd-motion="full"]) .cs-photo-grid img,
-  html:not([data-rd-motion="full"]) .cs-index-hover,
-  html:not([data-rd-motion="full"]) .cs-index-image::after { transition: none; }
-  html:not([data-rd-motion="full"]) .cs-photo-grid figure:hover img { transform: none; }
 }
 
 
@@ -618,7 +621,7 @@
   border: 1px solid var(--rd-line, rgba(26, 26, 24, 0.18));
   text-decoration: none;
   color: inherit;
-  transition: background-color 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.2, 0.64, 1);
+  transition: background-color 0.3s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cs-next:hover,
 .cs-next:focus-visible {
@@ -637,11 +640,6 @@
   font-size: 0.86rem;
   line-height: 1.5;
   color: var(--rd-dusk, #666259);
-}
-@media (prefers-reduced-motion: reduce) {
-  .cs-next { transition: none; }
-  .cs-next:hover,
-  .cs-next:focus-visible { transform: none; }
 }
 
 
@@ -730,6 +728,10 @@
   font-family: var(--font-micro), monospace;
   font-size: 0.68rem;
 }
+@media (max-width: 30rem) {
+  .rd-work-search { flex-wrap: wrap; }
+  .rd-work-search label { flex-basis: 100%; }
+}
 
 
 
@@ -759,3 +761,76 @@
   cursor: pointer;
 }
 .cs .rd-work-search-clear:hover { border-color: var(--cs-accent); color: var(--cs-accent); }
+
+
+/* When this index last changed, from the same build stamp the studies carry.
+   Reader copy, case-study tokens: the marker is not a second orange. */
+.cs-fresh {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  font-size: 0.82rem;
+  color: var(--cs-muted, var(--dusk));
+}
+.cs-fresh i {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 999px;
+  background: var(--cs-accent, var(--tang));
+}
+
+/* ---------------------------------------------------------------------------
+   The floating preview
+
+   A row already carries its picture. This is the same picture, larger, under
+   the hand on a desktop: the one flourish the ledger allows itself. It is
+   pointer-events:none and aria-hidden, so it never intercepts a click and never
+   joins the reading order; it is absent on a coarse pointer, where there is no
+   hover to preview, and on request for reduced motion.
+   --------------------------------------------------------------------------- */
+.cs-hover-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  width: clamp(13rem, 22vw, 19rem);
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0.55rem 0.6rem;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: color-mix(in oklab, #0b0b0f 88%, transparent);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  backdrop-filter: blur(14px);
+  pointer-events: none;
+  will-change: transform;
+  animation: csCardIn 0.18s ease both;
+}
+.cs-hover-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 0.45rem;
+  filter: saturate(1.05) contrast(1.02);
+}
+.cs-hover-card span {
+  font-family: var(--font-micro), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rd-dusk, #a9a49a);
+}
+.cs-hover-card b {
+  font-size: 0.86rem;
+  line-height: 1.15;
+  color: #f4f2ec;
+}
+@keyframes csCardIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (pointer: coarse), (max-width: 48rem) {
+  .cs-hover-card { display: none; }
+}

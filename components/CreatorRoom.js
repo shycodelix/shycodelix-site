@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
+import { Button } from "./ShyUI";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import LiveMonitor from "./LiveMonitor";
+import { pushEscape } from "./escStack";
 import RigExploded from "./RigExploded";
 import Wordmark from "./Wordmark";
 import CopyButton from "./CopyButton";
@@ -50,7 +52,8 @@ function Panel({ id, close, eggs }) {
         </p>
         <p className="room-note">
           Monitor boots the old OS. The tower shows what is inside the case. Everything is a
-          button; nothing here is a render.
+          button; nothing here is a render. <Link href="/os/desktop">Open ROOM_07.EXE on the desktop →</Link>{" "}
+          <Link href="/os/desktop/?win=studio">Open Avante Studio →</Link>
         </p>
       </div>
     );
@@ -74,7 +77,7 @@ function Panel({ id, close, eggs }) {
         <p className="room-temp" role="status">
           GPU {gpu} °C · fan {fan}% · {hour}:00 in Cebu
         </p>
-        <Link className="room-cta" href="/os/desktop">Boot the old OS &rarr;</Link>
+        <Button as={Link} href="/os/desktop" tone="primary" size="sm">Boot the old OS &rarr;</Button>
       </div>
     );
   }
@@ -94,7 +97,7 @@ function Panel({ id, close, eggs }) {
           <li>Chat box and transition stings</li>
           <li>A PNGTuber model I talk through</li>
         </ul>
-        <a className="room-cta" href={mail}>Ask about the kit &rarr;</a>
+        <Button href={mail} tone="primary" size="sm">Ask about the kit &rarr;</Button>
       </div>
     );
   }
@@ -114,7 +117,7 @@ function Panel({ id, close, eggs }) {
             </li>
           ))}
         </ul>
-        <Link className="room-cta" href="/#verified">Reader mode: verified record &rarr;</Link>
+        <Button as={Link} href="/#verified" size="sm">Reader mode: verified record &rarr;</Button>
       </div>
     );
   }
@@ -129,7 +132,7 @@ function Panel({ id, close, eggs }) {
           work means I can talk to a floor of people and to a camera with the same voice.
         </p>
         <p className="room-note">Available for full-time or contract work. Replies within a day, Philippine time.</p>
-        <a className="room-cta" href={mail}>Email me &rarr;</a>
+        <Button href={mail} size="sm">Email me &rarr;</Button>
       </div>
     );
   }
@@ -141,7 +144,7 @@ function Panel({ id, close, eggs }) {
         <h2>{avante.name}</h2>
         <p>{avante.intro}</p>
         <p className="room-note">{avante.motto}</p>
-        <a className="room-cta" href={`mailto:${avante.cta.email}?cc=${avante.cta.cc}&subject=${encodeURIComponent(avante.cta.subject)}`}>Work with Avante &rarr;</a>
+        <Button href={`mailto:${avante.cta.email}?cc=${avante.cta.cc}&subject=${encodeURIComponent(avante.cta.subject)}`} size="sm">Work with Avante &rarr;</Button>
       </div>
     );
   }
@@ -154,7 +157,7 @@ function Panel({ id, close, eggs }) {
         <h2>{w.title}</h2>
         <p>{w.body}</p>
         <p className="room-note">Your clock, read as Cebu time · UTC+8. Remote-friendly.</p>
-        <button type="button" className="room-cta" onClick={close}>Back to the room</button>
+        <Button type="button" onClick={close} size="sm">Back to the room</Button>
       </div>
     );
   }
@@ -205,7 +208,7 @@ function Panel({ id, close, eggs }) {
             Ninety seconds in this chair without moving. Stand up, roll your shoulders, then come back to it.
           </p>
         )}
-        <a className="room-cta" href="/resume.pdf" target="_blank" rel="noreferrer">Résumé (PDF) &rarr;</a>
+        <a className="shy-btn" data-size="sm" href="/resume.pdf" target="_blank" rel="noreferrer">Résumé (PDF) &rarr;</a>
       </div>
     );
   }
@@ -359,14 +362,8 @@ export default function CreatorRoom() {
   // returns focus to the control that opened it. It only runs while a panel is
   // open, so it never touches the skip link or the rest of the page.
   useEffect(() => {
-    if (!pick) return;
-    const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      closePick();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    if (!pick) return undefined;
+    return pushEscape(() => closePick());
   }, [pick]);
 
   const props = [

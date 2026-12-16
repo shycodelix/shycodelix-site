@@ -11,8 +11,9 @@ const DESKTOP = "/os/desktop";
 let lastPath = null;
 let lastSurface = null;
 
-// The reader and the room are the two modes; every other route is neither.
-const surfaceOf = (path) => (path === "/" || path === "/os" ? path : null);
+// The reader is the only full surface left: the world is a window on the desk
+// now, so crossing into it is opening an app, not a mode change.
+const surfaceOf = (path) => (path === "/" ? path : null);
 
 /** The mode curtain: the arriving surface wipes the accent off the screen in
  *  240ms, but only when the move came from the other surface. A cold load, a

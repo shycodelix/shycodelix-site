@@ -1,6 +1,6 @@
 "use client";
 import Sprite from "./Sprite";
-import { icons } from "../app/sprites";
+import { spriteFor } from "../app/sprites";
 
 /* ---------------------------------------------------------------------------
    MEMES/ — the joke folder
@@ -11,6 +11,7 @@ import { icons } from "../app/sprites";
    --------------------------------------------------------------------------- */
 
 const LIST = [
+  ["skullmug", "SKULLMUG_TV.EXE", "Seven seconds of deadpan, in low-poly.", "skull"],
   ["notavirus", "NOT_A_VIRUS.EXE", "Harmless popups, all inside its own window.", "virus"],
   ["lookbusy", "LOOK_BUSY.XLS", "F9 covers the desk with a forecast nobody asked for.", "sheet"],
   ["saver", "SCREEN_SAVER.SYS", "Four savers on one canvas; any key wakes it.", "saver"],
@@ -38,7 +39,7 @@ export default function Memes({ open }) {
         {LIST.map(([id, name, note, icon]) => (
           <li key={id}>
             <button type="button" className="tools-item" onClick={() => open(id)}>
-              <span className="tools-icon" aria-hidden="true"><Sprite art={icons[icon]} size={22} /></span>
+              <span className="tools-icon" aria-hidden="true"><Sprite art={spriteFor(icon)} size={22} /></span>
               <b>{name}</b>
               <em>{note}</em>
             </button>
