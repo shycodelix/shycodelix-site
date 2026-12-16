@@ -51,7 +51,6 @@ const LAYOUT = [
   "scripts/engine-cache.mjs",
   "public/avante/avante_engine.wasm",
   "public/avante/build.json",
-  "public/avante/pkg",
   "scripts/build-avante.sh",
   "scripts/stamp-avante.mjs",
   "scripts/check-avante.mjs",
