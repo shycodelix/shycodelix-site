@@ -409,3 +409,29 @@ test("earlier turns of the one thread reach the prompt, oldest first", () => {
   assert.equal(botSystemPrompt(contextFromStatus({ ...STATUS, thread: [{ who: "andy" }] })).includes("What was said before"), false, "no turns, no block");
   assert.equal(botSystemPrompt(contextFromStatus({ ...STATUS, thread: [] })).includes("What was said before"), false, "an empty thread adds nothing");
 });
+
+test("provider credit failures do not tell Telegram users to enter another key", async () => {
+  installFetch();
+  nextChat = () => json({
+    mode: "local", hops: 1, route: { id: "local" },
+    attempts: [{ status: 402 }],
+  });
+  nextShell = () => json({
+    reply: "stock facts", source: "facts",
+    lane: "keyed lane failed — check OPENAI_API_KEY",
+  });
+  await POST(post("explain the routing choices", 424242));
+  const [text] = sentText();
+  assert.match(text, /credit limit/i);
+  assert.doesNotMatch(text, /OPENAI_API_KEY|stock facts|set.*key/i);
+});
+
+test("Telegram reports provider rate limits even when the shell returns facts", async () => {
+  installFetch();
+  nextChat = () => json({ mode: "local", route: { id: "local" }, attempts: [{ status: 429 }] });
+  nextShell = () => json({ reply: "stock facts", source: "facts", lane: "no lane" });
+  await POST(post("explain the free pool", 424242));
+  const [text] = sentText();
+  assert.match(text, /rate limit/i);
+  assert.doesNotMatch(text, /API_KEY|BASE_URL|stock facts/);
+});
