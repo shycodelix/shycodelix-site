@@ -139,7 +139,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -231,7 +231,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -280,7 +280,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -341,7 +341,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -462,7 +462,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
