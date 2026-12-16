@@ -1,0 +1,56 @@
+# The world layer (Phase 2)
+
+The Streamer Room (Room 07) is the spawn of a growing world. Phase 2 builds the
+model that world needs — pure, data-first modules under `lib/world/` — and lets
+the existing three.js room render it. The room is the renderer; the world layer
+is the model it reads. Nothing here imports three.js or touches the DOM, so it
+runs under `node --test` and proves its own rules.
+
+> **Where it lives, and why not `packages/avante-embedded`.** The plan named the
+> engine package. In the site, `packages/avante-embedded` is a *vendored* copy,
+> pinned by digest in `embedded.manifest.json` and checked by
+> `scripts/check-embedded.mjs` — adding files there would break that gate or be
+> overwritten on the next vendor. So the world layer lives in the site-owned
+> `lib/world/`, next to `lib/room07/`. It ships in the site patch set.
+
+## Subsystem 1 — the cell graph + streaming loader (`lib/world/cells.js`)
+
+The world is a graph of **cells**. Cell 0 is the Streamer Room, the spawn; from
+it a door leads to the tower corridor, the corridor to the lift lobby, the lobby
+to the street:
+
+    room07 ──door── corridor ──hall── lift-lobby ──lift── street
+
+A **streaming loader** keeps the active cell and its neighbours (to a radius)
+*live* and *frees* the rest, so the world can grow past one room without loading
+all of it. State is immutable: every function returns new state, never mutates.
+
+### API
+
+| function | does |
+| --- | --- |
+| `CELLS` | the four shipped cells, each `{ id, name, exits:[{to,via}] }`; the room carries `spawn:true` |
+| `assertWorld(cells)` | refuses a broken world: duplicate id, no/many spawn, an exit to an unknown cell |
+| `cellById(id, cells)` / `spawnCell(cells)` / `exitsOf(id, cells)` | lookups |
+| `neighbours(id, cells, radius)` | the cells within `radius` hops, by breadth first |
+| `streamAround(activeId, cells, {radius})` | `{ live, freed }` — the loader's snapshot; the active cell is always live |
+| `initWorld(cells, {radius})` | the starting state at the spawn |
+| `enter(state, toId, cells)` | move along an exit; `{ok:true,state}` or `{ok:false,line}` — never a teleport |
+| `serialize(state)` / `deserialize(blob, cells)` | the save blob; the live set is derived on load, never stored stale |
+
+### Invariants (proved in `scripts/test-world-cells.mjs`, 7/7)
+
+1. **exactly one spawn**, and it is the room (cell 0);
+2. **every exit points to a real cell** — no dangling door;
+3. the loader keeps **active + neighbours live and frees the rest**; the active
+   cell is always live, and live/freed partition the world with no overlap;
+4. a move is **honest** — you may only enter a cell an exit leads to, never
+   teleport to one the active cell does not touch (property over every pair);
+5. the **save round-trips** — `deserialize(serialize(state))` is the same state,
+   with the live set recomputed from the graph.
+
+### Next subsystems (planned)
+
+ECS → physics / collision honesty → game clock + time-of-day + weather →
+character controller → save system → cell-transition doors. Each lands as its
+own reviewable PR with property tests and named invariants.
