@@ -148,7 +148,29 @@ never passes through a wall.
 6. the camera is honest too — never inside a solid or past the bound (property);
 7. a step is deterministic.
 
-### Next subsystems (planned)
+## Subsystem 6 — the whole-world save (`lib/world/save.js`)
 
-whole-world save → cell-transition doors. Each lands as a clean commit on the
-Phase 2 branch with property tests and named invariants.
+One versioned blob holds everything that must survive a reload: the cell state,
+the ECS store, the clock, the character and the day/seed. `loadWorld` rebuilds
+the live state and **recomputes the cell loader's live set from the graph**,
+never trusting it from the blob.
+
+| function | does |
+| --- | --- |
+| `saveWorld(state)` | `{cells, ecs, clock, controller, elapsedDays, seed}` → a v1 blob string |
+| `loadWorld(blob, cells)` | back to full state; live set recomputed; refuses a bad/future version |
+| `liveFor(cellState, cells)` | the live set a loaded state should have |
+
+### Invariants (proved in `scripts/test-world-save.mjs`, 5/5)
+
+1. the whole world round-trips — same cell, trail, clock, character, day/seed;
+2. the ECS store round-trips — entities, components, and numeric ids (not the
+   JSON string keys); a random store too (property);
+3. the live set is derived on load, not read from the blob;
+4. a bad or future version is refused, never half-loaded.
+
+### Next subsystem (planned)
+
+cell-transition doors (room → corridor → lift lobby → street as entity-driven
+door triggers over the cell graph). Lands as a clean commit on the Phase 2
+branch with property tests and named invariants.
