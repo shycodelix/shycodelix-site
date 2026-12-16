@@ -16,6 +16,8 @@
     "./assets": "./src/assets.js",
     "./vehicles": "./src/vehicles.js",
     "./contracts": "./src/contracts.js",
+    "./web": "./src/web.js",
+    "./ui-rune": "./src/ui-rune.js",
     "./loop": "./src/loop.js",
     "./input": "./src/input.js",
     "./pool": "./src/pool.js",
