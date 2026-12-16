@@ -78,12 +78,12 @@ on demand), and `scripts/bench-record.mjs` rewrites the record between the
 markers below instead of appending forever.
 
 <!-- bench:start -->
-Recorded 2026-12-12 by the `Engine benchmark` job
-on commit `0aaf8cb975802449a50ce2aaacbef8f14a7c578a`:
+Recorded 2026-12-14 by the `Engine benchmark` job
+on commit `d00e3ed856eda68305600f3974a4aba2f3949c73`:
 
 | Fixture | JavaScript | Module (Rust) | Ratio |
 | --- | --- | --- | --- |
-| 640×480, block 3, blind 2, dither 2 | 10.8ms | 11.4ms | 0.9× |
+| 640×480, block 3, blind 2, dither 2 | 10.9ms | 14.5ms | 0.7× |
 
 Median of the job's rounds, on the runner the job chose — so the ratio is
 what the same machine thought of both roads, not two machines compared.

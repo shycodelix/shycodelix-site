@@ -1,4 +1,5 @@
 import DesktopShell from "../../../components/desktop/DesktopShell";
+import { SITE_URL } from "../../../lib/site/canonical";
 import "../../creator-room.css";
 import "../../pixel-os.css";
 import "../../desktop.css";
@@ -27,9 +28,9 @@ const breadcrumb = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "shycodelix", item: "https://shy-jble.freemilk.app/" },
-    { "@type": "ListItem", position: 2, name: "Desktop", item: "https://shy-jble.freemilk.app/os/desktop" },
-    { "@type": "ListItem", position: 3, name: "Creator room", item: "https://shy-jble.freemilk.app/os/creator" },
+    { "@type": "ListItem", position: 1, name: "shycodelix", item: `${SITE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "Desktop", item: `${SITE_URL}/os/desktop` },
+    { "@type": "ListItem", position: 3, name: "Creator room", item: `${SITE_URL}/os/creator` },
   ],
 };
 

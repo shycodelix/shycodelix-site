@@ -1,35 +1,48 @@
 "use client";
-/* --------------------------------------------------------------------------- 
+/* ---------------------------------------------------------------------------
    CornerBars — four bare corner labels, one per corner, no bar, no background.
-   Top left `shy*` goes home; top right `work` is the work experience page;
-   bottom left `lab` opens the Desktop OS at /os/desktop; bottom right `mail`
-   is the contact line. Fixed on every route, over the page, never on the h1.
+   Top left `shy*` goes home; top right `work` is the work index; bottom left
+   `about` is the about page; bottom right `play` opens the Desktop OS at
+   /play. The bottom pair sits the reference's way round (about left,
+   play right) and never says `lab`.
+
+   Every route carries all four. `lib/site/corners.js` holds the four as data,
+   and this component only places them, so a test can prove there are four on
+   every path. On an OS route the wrapper takes `data-os="yes"` and editorial.css
+   steps the labels inside the bar heights the desk publishes. On the home,
+   HomeTone adds `data-invert` when a corner is over the orange/black bands.
    --------------------------------------------------------------------------- */
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { cornersFor } from "../lib/site/corners.js";
 
 export default function CornerBars() {
   const pathname = usePathname() || "/";
+  const corners = cornersFor(pathname);
+  const onDesk = pathname.startsWith("/os") || pathname.startsWith("/play");
   // The mark turns on the reading routes only. On the desk the corner labels sit
   // over a blurred glass shell, and an animation on fixed chrome there forces a
   // re-blur every frame: measured 50 fps -> 11 fps at 1440 on /os/desktop. The
   // desk gets its own ambient from the wallpaper instead, which measured free.
-  const spin = pathname.startsWith("/os/") ? "" : "amb-spin";
-  // The OS owns its edges. Its menu bar and dock are the navigation there, so
-  // the four corner labels are not drawn on an OS route: a label on top of the
-  // bar was cut off, and a label on the dock covered it. One rule, both pages.
-  if (pathname.startsWith("/os/")) return null;
-  // The home is the reader, and the reader carries its own rail — the
-  // wordmark, `01 work / 02 about / 03 lab` and `selected work`. A second set
-  // of corner labels over that rail is two navigations for one page.
-  const onReader = pathname.startsWith("/reader-mode") || pathname === "/";
-  if (onReader) return null;
+  const spin = onDesk ? "" : "amb-spin";
   return (
-    <>
-      <Link href="/" className="cb cb-tl" aria-label="shy* — home" aria-current={pathname === "/" ? "page" : undefined}>shy<span className={spin} aria-hidden="true">*</span></Link>
-      <Link href="/work" className="cb cb-tr" aria-current={pathname.startsWith("/work") ? "page" : undefined}>work</Link>
-      <Link href="/os/desktop" className="cb cb-bl" aria-current={pathname.startsWith("/os") ? "page" : undefined}>lab</Link>
-      <a href="mailto:shycodelix@gmail.com" className="cb cb-br" aria-label="mail — contact">mail</a>
-    </>
+    <nav className="cb-set" data-os={onDesk ? "yes" : "no"} aria-label="Site">
+      {corners.map((corner) => (
+        <Link
+          key={corner.id}
+          href={corner.href}
+          className={`cb cb-${corner.corner}`}
+          data-corner={corner.id}
+          aria-label={corner.label}
+          aria-current={corner.current ? "page" : undefined}
+        >
+          {corner.id === "home" ? (
+            <>shy<span className={spin} aria-hidden="true">*</span></>
+          ) : (
+            corner.word
+          )}
+        </Link>
+      ))}
+    </nav>
   );
 }

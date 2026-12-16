@@ -8,8 +8,11 @@
 
 export function isTopWindow(el) {
   if (typeof document === "undefined" || !el) return false;
-  const win = el.closest?.(".win");
+  const win = el.closest?.(".desk-win") || el.closest?.(".win");
   if (!win) return true;
+  if (win.getAttribute?.("data-window") !== null && win.getAttribute?.("data-window") !== undefined) {
+    return win.getAttribute("data-focused") === "true";
+  }
   const open = Array.from(document.querySelectorAll(".win")).filter(
     (node) => !node.classList.contains("hid") && !node.classList.contains("out")
   );

@@ -388,7 +388,7 @@ test("the sponsor chip follows the topic", () => {
 
 const chat = (body, init = {}) =>
   handler.fetch(
-    new Request("https://shy-jble.freemilk.app/api/chat", {
+    new Request("https://shycodelix.vercel.app/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.9" },
       body: typeof body === "string" ? body : JSON.stringify(body),
@@ -425,13 +425,13 @@ test("chat refuses what it cannot validate, and only takes a POST", async () => 
   assert.equal((await chat("{not json")).status, 400);
   assert.equal((await chat({ messages: [] })).status, 400);
 
-  const get = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat"), {});
+  const get = await handler.fetch(new Request("https://shycodelix.vercel.app/api/chat"), {});
   assert.equal(get.status, 405);
   assert.equal(get.headers.get("allow"), "POST");
 });
 
 test("llm health reports the pool and refuses the methods it does not have", async () => {
-  const res = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/llm/health"), {});
+  const res = await handler.fetch(new Request("https://shycodelix.vercel.app/api/llm/health"), {});
   assert.equal(res.status, 200);
   assert.match(res.headers.get("cache-control"), /no-store/);
   const body = await res.json();
@@ -444,7 +444,7 @@ test("llm health reports the pool and refuses the methods it does not have", asy
   assert.equal(typeof body.checkedAt, "string");
 
   const post = await handler.fetch(
-    new Request("https://shy-jble.freemilk.app/api/llm/health", { method: "POST" }),
+    new Request("https://shycodelix.vercel.app/api/llm/health", { method: "POST" }),
     {}
   );
   assert.equal(post.status, 405);
@@ -458,7 +458,7 @@ test("the shell endpoint survives a pool that cannot answer", async () => {
   };
   try {
     const res = await handler.fetch(
-      new Request("https://shy-jble.freemilk.app/api/shell", {
+      new Request("https://shycodelix.vercel.app/api/shell", {
         method: "POST",
         headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.10", "x-shell-debug": "1" },
         body: JSON.stringify({ question: "are you available for hire?" }),

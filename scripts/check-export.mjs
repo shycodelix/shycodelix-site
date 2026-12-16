@@ -19,6 +19,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join, resolve, sep } from "node:path";
+import { SITE_URL } from "../lib/site/canonical.js";
 
 const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
@@ -29,7 +30,7 @@ const HEADING = /<h1[\s>]/g;
 const IMAGE = /<img\b[^>]*\ssrc="([^"]+)"/g;
 const SRCSET = /<img\b[^>]*\ssrcset="([^"]+)"/g;
 const META_OR_LINK = /<(?:meta|link)\b[^>]*>/gi;
-const CANONICAL_HOST = "https://shy-jble.freemilk.app";
+const CANONICAL_HOST = SITE_URL;
 
 function attribute(tag, name) {
   return tag.match(new RegExp(`\\b${name}="([^"]*)"`, "i"))?.[1] || "";
@@ -552,7 +553,20 @@ const ownership = [];
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
+// No link or reference to the layout source sneaks into the shipped build.
+const leakedSource = [];
+{
+  const files = [
+    ...(await htmlFiles(ROOT)),
+    ...(await cssFiles(ROOT)),
+    ...(existsSync(chunkDir) ? (await readdir(chunkDir)).filter((f) => f.endsWith(".js")).map((f) => join(chunkDir, f)) : []),
+  ];
+  for (const file of files) {
+    if ((await readFile(file, "utf8")).includes("yanxinzhang.com")) leakedSource.push(file.slice(ROOT.length + 1));
+  }
+}
+
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && !leakedSource.length && moreContrast) {
   // ---- The shell's own facts, which no other check can see -------------------
   //
   // Three things the desktop claims that only the build output can prove: the
@@ -676,6 +690,11 @@ if (carried.length) {
   for (const entry of carried) {
     console.error(`  ${entry.page}: ${Math.round(entry.share * 100)}% of ${Math.round(entry.total / 1024)} KiB is ${entry.chunks[0].name}`);
   }
+}
+
+if (leakedSource.length) {
+  console.error("These built files still carry a reference to yanxinzhang.com:");
+  for (const file of leakedSource) console.error(`  ${file}`);
 }
 
 if (overBudget.length) {

@@ -47,16 +47,20 @@ import {
   SAFETY,
 } from "../../packages/avante-engine/src/agent";
 import { browserRunner, runInWorker, RUN_TIMEOUT } from "../../lib/desktop/runner.js";
-import { REFERENCE_FILES, labStamp } from "../../packages/desktop/index.js";
+import Lab from "./Lab";
 
 const bytes = (text) => new TextEncoder().encode(text || "").length;
 const size = (n) => (n > 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : n > 1024 ? `${(n / 1024).toFixed(1)} kB` : `${n} B`);
 const isImage = (name) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name);
 
 /* ---------- Finder ---------- */
-export function Finder({ ctx }) {
+export function Finder({ ctx, win }) {
   const { tree, apply, openApp, notify } = ctx;
-  const [at, setAt] = useState(HOME);
+  // A Finder opened from Spotlight starts in the folder the hit came from.
+  const [at, setAt] = useState(win?.path || HOME);
+  useEffect(() => {
+    if (win?.path) setAt(win.path);
+  }, [win?.path]);
   const [pick, setPick] = useState(null);
   const [draft, setDraft] = useState(null);
   const [note, setNote] = useState("");
@@ -339,24 +343,9 @@ export function Finder({ ctx }) {
           }}
         >
           {at === "lab" ? (
-            <div className="lab-grid" aria-label="lab folder">
-              <p className="lab-stamp" aria-hidden="true">{labStamp()}</p>
-              {REFERENCE_FILES.map((f) => (
-                <span key={f.name} className="lab-file" data-kind="reference" title={`${f.name} — reference entry; bytes to be supplied`}>
-                  <span className="lab-thumb" aria-hidden="true"><ShyIcon name={/\.(mp4|gif)$/i.test(f.name) ? "play" : "image"} size="1.4em" /></span>
-                  <span className="lab-name">{f.name}</span>
-                  <span className="lab-note">reference — bytes awaited</span>
-                </span>
-              ))}
-              <p className="app-muted">Real media in public/media/ opens in Preview at native resolution. These eight are Andrew's lab grid, absorbed as labelled reference entries until he supplies the files — no broken images.</p>
-            </div>
+            <Lab ctx={ctx} embedded />
           ) : (
           <>
-          <div className="finder-head">
-            <span>Name</span>
-            <span>Size</span>
-            <span>Modified</span>
-          </div>
           {!rows.length && <p className="app-muted finder-empty">This folder is empty. Make a file or upload one.</p>}
           {rows.map((row) => (
             <button
@@ -366,6 +355,7 @@ export function Finder({ ctx }) {
               aria-selected={pick === row.path}
               className="finder-row"
               data-kind={row.kind}
+              title={`${row.name} · ${row.kind === "dir" ? "Folder" : size(row.bytes)}${row.updated ? ` · ${new Date(row.updated).toLocaleString()}` : ""}`}
               onClick={() => setPick(row.path)}
               onDoubleClick={() => open(row)}
               draggable
@@ -376,7 +366,9 @@ export function Finder({ ctx }) {
               }}
             >
               <span className="finder-name lab-file">
-                <ShyIcon name={row.kind === "dir" ? "folder" : isImage(row.name) ? "image" : "file"} size="0.95em" />
+                <span className="finder-thumb">
+                  <ShyIcon name={row.kind === "dir" ? "folder" : isImage(row.name) ? "image" : "file"} size="1.6em" />
+                </span>
                 {editing?.path === row.path ? (
                   <input
                     className="finder-rename"

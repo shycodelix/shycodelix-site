@@ -11,8 +11,10 @@ import ShyIcon from "../ShyIcon";
 import { APPS, DOCK_APPS, MENU_BAR, appById } from "../../lib/desktop/apps.js";
 import { SHORTCUTS, createState, moveFocusedWindow, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
 import { searchApps } from "../../lib/desktop/search.js";
-import { seedTree, search } from "../../lib/desktop/vfs.js";
+import { seedTree } from "../../lib/desktop/vfs.js";
+import { createHomeIndex, searchIndex } from "../../lib/desktop/fileindex.js";
 import { loadTree, quota, saveTree, storageMode } from "../../lib/desktop/idb.js";
+import { nextDisplay } from "../../lib/desktop/display.js";
 import { CHROME, clampWindow, minFor, nextTrapIndex, resizeRect, snapToPeers, spotFor, workArea } from "../../lib/desktop/layout.js";
 import { DESK_STORE_KEY, normalizeSettings, recalledWindow, rememberWindow, snapRect } from "../../packages/desktop/index.js";
 import { readSession, snapshotSession } from "../../lib/desktop/session.js";
@@ -242,6 +244,10 @@ export default function DesktopShell({ initialApp = "finder" }) {
   const [fromRoom, setFromRoom] = useState(false);
   const [query, setQuery] = useState("");
   const [activeRow, setActiveRow] = useState(0);
+  // The home tree, indexed once on the first open of Spotlight. One walk, one
+  // job: the indexer answers the same promise to every caller while it runs.
+  const [fileIndex, setFileIndex] = useState(null);
+  const [indexNote, setIndexNote] = useState("");
   const [brightness, setBrightness] = useState(100);
   const [volume, setVolume] = useState(65);
   const [fps, setFps] = useState(0);
@@ -437,6 +443,9 @@ export default function DesktopShell({ initialApp = "finder" }) {
   /* ---------- keys ---------- */
   const areaRef = useRef(null);
   areaRef.current = area;
+  // The desk itself, for the browser's fullscreen: the element asked for is this
+  // page's own shell, never the window's chrome.
+  const deskRef = useRef(null);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -493,6 +502,10 @@ export default function DesktopShell({ initialApp = "finder" }) {
       } else if (SHORTCUTS.cycle(event)) {
         event.preventDefault();
         dispatch({ type: "cycle", direction: event.shiftKey ? -1 : 1 });
+      } else if (SHORTCUTS.display(event)) {
+        // windowed → borderless → fullscreen, one setting, no reload.
+        event.preventDefault();
+        set("worldMode", nextDisplay(settings.worldMode));
       } else if (top && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
         event.preventDefault();
         const step = event.shiftKey ? 24 : 8;
@@ -516,6 +529,31 @@ export default function DesktopShell({ initialApp = "finder" }) {
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
   }, []);
+
+  /* The display mode is one setting in the desk's store, so a reload comes back
+     to the same desk. True fullscreen is the browser's own, asked for on the
+     desk element; the browser's Esc leaves it without telling the store, so the
+     change is followed back to windowed rather than asked for again. */
+  useEffect(() => {
+    const desk = deskRef.current;
+    if (!desk || typeof document === "undefined") return undefined;
+    const inFullscreen = document.fullscreenElement === desk;
+    if (settings.worldMode === "fullscreen" && !inFullscreen) {
+      const asked = desk.requestFullscreen?.();
+      // A refused request is a browser that will not go fullscreen; the desk
+      // stays windowed rather than showing a mode it is not in.
+      if (asked?.catch) asked.catch(() => set("worldMode", "windowed"));
+    }
+    if (settings.worldMode !== "fullscreen" && inFullscreen) {
+      const left = document.exitFullscreen?.();
+      if (left?.catch) left.catch(() => {});
+    }
+    const sync = () => {
+      if (!document.fullscreenElement && settings.worldMode === "fullscreen") set("worldMode", "windowed");
+    };
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, [settings.worldMode, set]);
 
   /* frame rate, for the menu bar */
   useEffect(() => {
@@ -542,21 +580,38 @@ export default function DesktopShell({ initialApp = "finder" }) {
   }, []);
 
   const appHits = useMemo(() => searchApps(query), [query]);
+
+  const indexer = useMemo(() => createHomeIndex({ get: () => tree }), [tree]);
+  useEffect(() => {
+    if (!spotlight) return undefined;
+    let live = true;
+    indexer.index().then((built) => {
+      if (!live) return;
+      setFileIndex(built);
+      setIndexNote(built.capped ? `File index stopped at ${built.cap.toLocaleString()} entries.` : "");
+    });
+    return () => {
+      live = false;
+    };
+  }, [spotlight, indexer]);
+
   const fileHits = useMemo(() => {
-    if (!tree || query.trim().length < 2) return [];
-    return search(tree, query).slice(0, 5);
-  }, [tree, query]);
+    if (!fileIndex || query.trim().length < 2) return [];
+    return searchIndex(fileIndex, query, 5);
+  }, [fileIndex, query]);
 
   const results = useMemo(
     () => [
       ...appHits.map((hit) => ({ ...hit, kind: hit.kind || "app" })),
       ...fileHits.map((row) => ({
         id: `file:${row.path}`,
-        title: row.path.split("/").pop(),
-        blurb: row.path,
+        title: row.name,
+        // The folder under each hit, not the whole path: the name is above it.
+        blurb: row.folder,
         path: row.path,
-        kind: "file",
-        appId: /\.(png|jpe?g|gif|webp|svg)$/i.test(row.path) ? "preview" : "textedit",
+        folder: row.folder,
+        kind: row.kind === "dir" ? "folder" : "file",
+        appId: row.kind === "dir" ? "finder" : /\.(png|jpe?g|gif|webp|svg)$/i.test(row.path) ? "preview" : "textedit",
       })),
     ],
     [appHits, fileHits],
@@ -653,7 +708,9 @@ export default function DesktopShell({ initialApp = "finder" }) {
       id="content"
       data-skip-target
       tabIndex={-1}
+      ref={deskRef}
       className="desk"
+      data-display={settings.worldMode}
       data-guide={guide ? "on" : "off"}
       data-theme={settings.theme}
       data-accent={settings.accent}
@@ -675,9 +732,13 @@ export default function DesktopShell({ initialApp = "finder" }) {
         <a className="room-back" href="/os">← Back to the room</a>
       )}
 
-      {/* The desktop's own icon, beside the wallpaper. The world is reachable
-          from here, from the Dock and from Launchpad, and from nowhere else. */}
+      {/* The desktop's own icon, beside the wallpaper. The lab grid opens from
+          here, from the play corner label and from the file browser. */}
       <div className="desk-icons">
+        <button type="button" className="desk-icon" aria-label="Open the lab folder" title="Open the lab folder" onClick={() => openApp("lab")}>
+          <ShyIcon name="image" size="1.6em" />
+          <span>lab</span>
+        </button>
       </div>
 
       {/* menu bar */}
@@ -770,6 +831,20 @@ export default function DesktopShell({ initialApp = "finder" }) {
           <div className="cc-row">
             <ShyIcon name="volume" size="1em" />
             <input type="range" min="0" max="100" value={volume} aria-label="Volume" onChange={(event) => setVolume(Number(event.target.value))} />
+          </div>
+          <div className="cc-head"><b>Windows</b><output>{settings.worldMode}</output></div>
+          <div className="cc-grid" role="group" aria-label="Display mode">
+            {["windowed", "borderless", "fullscreen"].map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className="cc-toggle"
+                aria-pressed={settings.worldMode === mode}
+                onClick={() => set("worldMode", mode)}
+              >
+                {mode === "windowed" ? "Windowed" : mode === "borderless" ? "Borderless" : "Fullscreen"}
+              </button>
+            ))}
           </div>
           <div className="cc-grid">
             <button type="button" className="cc-toggle" aria-pressed={settings.theme === "light"} onClick={() => set("theme", settings.theme === "light" ? "paper" : "light")}>
@@ -932,11 +1007,19 @@ export default function DesktopShell({ initialApp = "finder" }) {
                   event.preventDefault();
                   const hit = results[activeRow];
                   if (!hit) return;
-                  openApp(hit.appId, hit.kind === "file" ? { path: hit.path, title: hit.title } : {});
+                  // Enter on a file opens the folder that holds it, so the hit is
+                  // seen in its place; a click still opens the file itself.
+                  if (hit.kind === "file" || hit.kind === "folder") {
+                    openApp("finder", { path: hit.folder, title: "Finder" });
+                    setNotice(`Showing ${hit.folder} in Finder.`);
+                    return;
+                  }
+                  openApp(hit.appId, {});
                   if (hit.kind === "setting") setNotice(`${hit.title} is in Settings.`);
                 }
               }}
             />
+            {indexNote && <p className="spot-note">{indexNote}</p>}
             {results.length === 0 ? (
               <p className="spot-empty">Nothing matches “{query}”. Try an app name or a file: Finder, Terminal, Code, notes.txt.</p>
             ) : (
@@ -960,7 +1043,9 @@ export default function DesktopShell({ initialApp = "finder" }) {
                         <b>{hit.title}</b>
                         <small>{hit.blurb}</small>
                       </span>
-                      <small className="spot-kind">{hit.kind === "app" ? "App" : hit.kind === "file" ? "File" : "Setting"}</small>
+                      <small className="spot-kind">
+                        {hit.kind === "app" ? "App" : hit.kind === "file" ? "File" : hit.kind === "folder" ? "Folder" : "Setting"}
+                      </small>
                     </button>
                   </li>
                 ))}

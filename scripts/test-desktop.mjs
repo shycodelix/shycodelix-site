@@ -6,6 +6,8 @@ import { searchApps } from "../lib/desktop/search.js";
 import { DESK_DEFAULTS, normalizeSettings, readDeskSettings, recalledWindow, rememberWindow, snapRect, writeDeskSettings } from "../packages/desktop/index.js";
 import { guarded, resolveScale } from "../packages/motion/index.js";
 import { heroRow, numberedSection } from "../packages/editorial/index.js";
+import { isTopWindow } from "../components/desktopFocus.js";
+import fc from "fast-check";
 
 function memStorage() {
   const map = new Map();
@@ -73,6 +75,33 @@ test("motion always plays: no scale collapses, Full is the default", () => {
   assert.equal(resolveScale("nonsense"), "ultra");
   assert.equal(resolveScale(undefined), "ultra");
   assert.equal(normalizeSettings({ motionScale: "nonsense" }).motionScale, "ultra");
+});
+
+test("only the focused desk window owns the keyboard", () => {
+  // The old helper looked for `.win`, which the re-shelled desk no longer has:
+  // every game window then answered every key at once. The new shell carries
+  // its focus on `.desk-win[data-focused]`.
+  const previous = globalThis.document;
+  globalThis.document = { querySelectorAll: () => [] };
+  try {
+    const fake = (focused) => {
+      const attributes = { "data-window": "game", "data-focused": focused ? "true" : "false" };
+      const win = { getAttribute: (name) => attributes[name] ?? null, classList: { contains: () => false } };
+      return { closest: (selector) => (selector === ".desk-win" ? win : null) };
+    };
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 20 }), fc.integer({ min: 0, max: 20 }), (a, b) => {
+        const first = fake(a % 2 === 0);
+        const second = fake(b % 2 === 0);
+        assert.equal(isTopWindow(first), a % 2 === 0);
+        assert.equal(isTopWindow(second), b % 2 === 0);
+      }),
+      { numRuns: 100 },
+    );
+    assert.equal(isTopWindow(null), false);
+  } finally {
+    globalThis.document = previous;
+  }
 });
 
 test("editorial punctuation builders", () => {

@@ -1,4 +1,6 @@
-const host = "https://shy-jble.freemilk.app";
+import { SITE_URL } from "../lib/site/canonical";
+
+const host = SITE_URL;
 
 // The export serves every route as a file, so this one has to be a file too:
 // without the static marker the build refuses it as a route that never settles.

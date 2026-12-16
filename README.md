@@ -243,7 +243,7 @@ Six jobs run on every push, and a red run is only useful if it says what broke. 
 
 ## Publishing the canonical host
 
-The retired Worker on `shy-jble.freemilk.app` is not deployed by anything here. Its configuration was the OpenNext one, and the OpenNext build cannot package this app (it is a static export), so the host has been serving a November build with no `/api/*` routes since — retiring it is the honest state rather than a workflow that pretends to maintain it. The Worker that *is* maintained is `sites-static/serve.js`, deployed to Freebuff Sites through `deploy.json`. If the owned domain is ever pointed at that deployment, the canonical URL in `app/layout.js` and `scripts/check-export.mjs` moves with it in the same commit.
+The canonical host is now the Freebuff Sites production URL, read from `lib/site/canonical.js` in every page, feed, sitemap, robots file and share card; Vercel (`https://shycodelix.vercel.app`) mirrors the same build. The old freemilk Worker is retired and no longer referenced. The Worker that *is* maintained is `sites-static/serve.js`, deployed to Freebuff Sites.
 
 `.github/workflows/deploy.yml` closes that gap. It runs on every push to `main` and does nothing until the repository has two secrets:
 

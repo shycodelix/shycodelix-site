@@ -632,6 +632,7 @@ export const TELEGRAM_COMMANDS = [
   { id: "skills", summary: "The skill router: what a prompt auto-loads, by intent." },
   { id: "plugins", summary: "The seven runtime middleware plugins, with what each one decides." },
   { id: "awake", summary: "The keep-awake watchdog: /awake on, off or status." },
+  { id: "image", summary: "Make or edit an image (/image <prompt>, /image edit <link> <prompt>); off until a free or local lane is set." },
   { id: "clear", summary: "Reset this chat's session context." },
   { id: "reset", summary: "The same reset, by its plain-English name." },
 ];

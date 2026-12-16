@@ -64,8 +64,12 @@ a:focus-visible .alt-cut { display: inline; }
 .ow-exe:fullscreen { width: 100%; height: 100%; }
 .lab-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 16px; padding: 18px; }
 .lab-stamp { position: absolute; top: 8px; right: 12px; margin: 0; font-family: var(--font-ui); font-size: 12px; line-height: 1.4; text-align: right; opacity: 0.8; white-space: pre-line; }
-.lab-file { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-.lab-thumb { display: grid; place-items: center; width: 60px; height: 60px; border: 1px dashed var(--line-strong); border-radius: 6px; }
+.lab-file { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; transition: transform 160ms var(--ed-ease); }
+.lab-thumb { display: grid; place-items: center; width: 60px; height: 60px; border: 1px dashed var(--line-strong); border-radius: 6px; transition: border-color 160ms ease-out, border-style 160ms step-end, transform 160ms var(--ed-ease), background-color 160ms ease-out; }
+/* The lab grid is a file browser that reads as one: the tile lifts 2 px and its
+   dashed edge goes solid and accent, the same lift the desk's tiles use. */
+.lab-file:hover .lab-thumb, .lab-file:focus-within .lab-thumb { transform: translateY(-2px); border-style: solid; border-color: var(--signal); background: color-mix(in oklab, var(--signal) 8%, transparent); }
+.lab-file:hover .lab-name { text-decoration: underline; text-underline-offset: 2px; }
 .lab-name { font-family: var(--font-ui); font-size: 13px; word-break: break-word; }
 .lab-note { font-size: 11px; opacity: 0.7; }
 /* editorial.css — the site shell, on the reference measured 2026-12-11.
@@ -120,9 +124,11 @@ a:focus-visible .alt-cut { display: inline; }
 
 /* ---------- the four-corner quick nav ---------- */
 
+/* Above every desk layer (desktop.css tops out at 9600): the labels are never
+   covered by the menu bar, the dock or a window. */
 .cb {
   position: fixed;
-  z-index: 3;
+  z-index: 9700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -148,6 +154,28 @@ a:focus-visible .alt-cut { display: inline; }
 .cb-tr { top: 12px; right: 12px; }
 .cb-bl { bottom: 12px; left: 12px; }
 .cb-br { bottom: 12px; right: 12px; }
+
+/* ---------- four labels on every route, clear of the desk's own chrome ----------
+   The desk publishes its two bar heights; the labels step inside them instead of
+   being removed. Above the menu bar and the dock in z-order, but never on top of
+   them: the top pair starts below the menu bar, the bottom pair ends above the
+   dock. The 44 px box is unchanged, so a thumb still gets a target. */
+.cb-set { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.cb-set .cb { pointer-events: auto; }
+.cb-set[data-os="yes"] { z-index: 70; }
+.cb-set[data-os="yes"] .cb-tl,
+.cb-set[data-os="yes"] .cb-tr {
+  top: calc(var(--menubar-h, 28px) + 6px);
+}
+.cb-set[data-os="yes"] .cb-bl,
+.cb-set[data-os="yes"] .cb-br {
+  bottom: calc(var(--dock-h, 74px) + 6px + env(safe-area-inset-bottom, 0px));
+}
+/* A phone keeps the desk's 62 px dock; the label sits on the still, not on it. */
+@media (max-width: 640px) {
+  .cb-set[data-os="yes"] .cb-bl,
+  .cb-set[data-os="yes"] .cb-br { bottom: calc(var(--dock-h, 62px) + 6px + env(safe-area-inset-bottom, 0px)); }
+}
 
 .cb-mark,
 .cb-item {
@@ -1517,7 +1545,7 @@ a:focus-visible .alt-cut { display: inline; }
   color: var(--ed-faint);
 }
 
-/* ---------- yanxinzhang measured additions (2026-12-12) ---------- */
+/* ---------- reference measured additions (2026-12-12) ---------- */
 
 /* section rhythm */
 .ed-sec--intro { padding: 105px 40px 180px; }

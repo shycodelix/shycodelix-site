@@ -1,6 +1,17 @@
 import { clips } from "../videos";
+import { photoByName } from "../photo-set.js";
 
 import { moreStudies, moreStudyOrder } from "./more-studies";
+
+const leadFor = (name) => {
+  const p = photoByName[name];
+  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, focus: p.focus, width: p.width, height: p.height };
+};
+
+const frame = (name, caption) => {
+  const p = photoByName[name];
+  return { src: p.src, srcSet: p.srcSet, alt: p.alt, ar: p.ar, focus: p.focus, width: p.width, height: p.height, caption };
+};
 
 // The reading order: the rows the work index leads with (see ./rows.js), then
 // the studies the record already held, so no page is left without a way in.
@@ -382,6 +393,7 @@ export const caseStudies = {
       src: "/photos/archive/team-boom-01.webp",
       alt: "The BOOM Esports Dota 2 squad together in white jerseys before The International 2022",
       ar: 1.776,
+      objectPosition: "50% 30%",
     },
     sections: [
       {
@@ -406,6 +418,11 @@ export const caseStudies = {
           "A major runs on a pipeline, not heroics. Every deliverable has an owner, a deadline and a fallback. That is the same shape I now run Avante on — fixed scope, confirmed crew, one point of contact.",
         ],
       },
+    ],
+    gallery: [
+      frame("boom-bme01103.jpg", "BOOM Esports studio shoot · 2022"),
+      frame("boom-bme01127.jpg", "BOOM Esports white jersey portrait · 2022"),
+      frame("boom-bme01139.jpg", "BOOM Esports studio portrait · 2022"),
     ],
     clips: pick([
       "1q8YJmhxKM3Z_rNcRe0xVu_Wrr7R85iYW",
@@ -432,11 +449,7 @@ export const caseStudies = {
       ["Team", "Abaddon Esports"],
       ["Window", "Dec 2022 – Apr 2023"],
     ],
-    lead: {
-      src: "/photos/archive/team-abaddon-02.webp",
-      alt: "Abaddon Esports roster and staff smiling in purple and white jackets on a green screen",
-      ar: 1.5,
-    },
+    lead: leadFor("abaddon-4t1a0719.jpg"),
     sections: [
       {
         n: "01",
@@ -460,6 +473,11 @@ export const caseStudies = {
           "A qualified roster, a social calendar that survived a roster change, and the campaign work that made the org legible to people who had never watched a VCL match.",
         ],
       },
+    ],
+    gallery: [
+      frame("abaddon-4t1a0720.jpg", "Abaddon Esports group portrait · 2022"),
+      frame("abaddon-4t1a0721.jpg", "Abaddon Esports roster and staff · 2022"),
+      frame("abaddon-4t1a0687.jpg", "shycodelix on the Abaddon Esports green screen shoot · 2022"),
     ],
     clips: pick([
       "1e_6gqdKTu5FQWg4U1XW3LCE8IvLp0LN8",

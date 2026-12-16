@@ -1,0 +1,15 @@
+.cl-wrap { min-height: 100dvh; background: var(--shy-paper, #f4efe6); color: var(--shy-ink, #14110e); padding: calc(var(--ed-bar, 64px) + 48px) 24px calc(var(--ed-bar, 64px) + 48px); }
+.cl-in { max-width: 820px; margin: 0 auto; }
+.cl-kicker { font: 600 11px/1.4 var(--font-micro, monospace); letter-spacing: .12em; text-transform: uppercase; }
+.cl-in h1 { font: 800 clamp(48px, 10vw, 104px)/.95 var(--font-display, sans-serif); letter-spacing: -.04em; margin: 12px 0 20px; }
+.cl-lede { max-width: 56ch; font-size: 18px; line-height: 1.5; }
+.cl-cta a { display: inline-block; margin: 18px 0 40px; padding: 14px 20px; min-height: 44px; background: var(--shy-ink, #14110e); color: var(--shy-paper, #f4efe6); text-decoration: none; font-weight: 700; }
+.cl-release { border-top: 1px solid currentColor; padding-top: 22px; margin-top: 28px; }
+.cl-release h2 { font: 800 30px/1.1 var(--font-display, sans-serif); margin: 0 0 12px; }
+.cl-group h3 { font: 600 12px/1.4 var(--font-micro, monospace); letter-spacing: .1em; text-transform: uppercase; margin: 18px 0 6px; }
+.cl-group ul { margin: 0; padding-left: 20px; }
+.cl-group li { margin: 6px 0; line-height: 1.45; }
+.cl-group code { font-size: 12px; opacity: .7; }
+.cl-foot { display: flex; gap: 20px; flex-wrap: wrap; border-top: 1px solid currentColor; margin-top: 40px; padding-top: 20px; }
+.cl-foot a { color: inherit; min-height: 44px; display: inline-flex; align-items: center; }
+@media (prefers-contrast: more) { .cl-wrap { background: #fff; color: #000; } .cl-cta a { background: #000; color: #fff; } }

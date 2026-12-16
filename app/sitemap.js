@@ -1,8 +1,8 @@
 import { caseStudyOrder } from "./work/case-studies";
+import { SITE_URL } from "../lib/site/canonical";
 
-// The address the site is published from. It is repeated in app/layout.js, the
-// share card's taskbar text and the README; this is the one that a crawler reads.
-const host = "https://shy-jble.freemilk.app";
+// The address the site is published from, read from the one canonical module.
+const host = SITE_URL;
 
 export const dynamic = "force-static";
 
@@ -16,9 +16,11 @@ export default function sitemap() {
     { path: "/", changeFrequency: "monthly", priority: 1 },
     { path: "/work", changeFrequency: "monthly", priority: 0.8 },
     { path: "/about", changeFrequency: "monthly", priority: 0.8 },
+    { path: "/play", changeFrequency: "yearly", priority: 0.7 },
     { path: "/os/desktop", changeFrequency: "yearly", priority: 0.6 },
     { path: "/room", changeFrequency: "yearly", priority: 0.6 },
     { path: "/links", changeFrequency: "monthly", priority: 0.7 },
+    { path: "/changelog", changeFrequency: "weekly", priority: 0.5 },
     // No /os entry: the world has no door but AVANTE_OPEN_WORLD.EXE on the
     // desktop, so a direct world URL lands on the desktop with it closed.
   ].map(({ path, changeFrequency, priority }) => ({

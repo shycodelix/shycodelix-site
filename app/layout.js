@@ -1,4 +1,5 @@
 import localFont from "next/font/local";
+import { SITE_URL } from "../lib/site/canonical";
 import "./globals.css";
 // The design token layer: primitives and semantics every page reads.
 import "./tokens.css";
@@ -40,14 +41,11 @@ const grotesk = localFont({ src: "./fonts/outfit-latin.woff2", weight: "100 900"
 
 const description = "Esports operations, content creation and customer experience. Philippines.";
 
-// The canonical host: the site's own published address, which serves this build.
-// Canonical and og:image URLs are built from it, so it has to be a host that
-// serves the same build as the page it is stamped on. The Vercel project alias
-// still mirrors the site, but it is a mirror now, not the address anything is
-// published or shared from. Change this one line if the published subdomain
-// changes — the same host is repeated in app/reader.js (jsonLd url), the share
-// card's taskbar text, index.html and the README.
-const url = "https://shy-jble.freemilk.app";
+// The canonical host: the site's own published address on Freebuff Sites,
+// which serves this build. Vercel (https://shycodelix.vercel.app) mirrors the
+// same build. Canonical and og:image URLs are built from it. Every absolute URL
+// reads lib/site/canonical.js, so a host change is one line there.
+const url = SITE_URL;
 
 export const metadata = {
   metadataBase: new URL(url),

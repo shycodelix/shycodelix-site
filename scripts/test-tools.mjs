@@ -259,3 +259,13 @@ test("the banded Floyd–Steinberg answers byte for byte like one pass", () => {
   assert.deepEqual([...banded], [...one], "the banded dither changed a pixel");
   assert.equal(reported, 100, "the banded dither never reported completion");
 });
+
+test("every tool carries a one-line explainer (R-013 #25)", async () => {
+  const { TOOLS: toolList } = await import("../lib/tools.js");
+  assert.ok(toolList.length > 0);
+  for (const tool of toolList) {
+    assert.equal(typeof tool.note, "string", tool.id + " note");
+    assert.ok(tool.note.length >= 8 && tool.note.length <= 220, tool.id + " note is one line");
+    assert.ok(!tool.note.includes("\n"), tool.id + " note has no newline");
+  }
+});

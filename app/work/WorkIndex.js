@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import Reveal from "../../components/Reveal";
 import { FILTERS, WORK_ROWS } from "./rows";
+import { HOME_EMAIL } from "../../lib/home-data";
 
 const ALL = "all work";
 
@@ -137,6 +138,10 @@ export default function WorkIndex() {
         </ol>
       )}
 
+      <p className="ed-note" style={{ marginTop: "2rem" }}>
+        <a data-cta="primary" href={`mailto:${HOME_EMAIL}?subject=Let%27s%20work%20together`}>start a project — {HOME_EMAIL}</a>
+      </p>
+
       {/* The cursor follower: one cell per row, transform only, hidden on
           touch and under reduced motion (the sheet owns that). Media is the
           row's own archive frame at native resolution — never a derivative. */}
@@ -144,7 +149,7 @@ export default function WorkIndex() {
         {rows.map((row) => (
           <span key={row.slug} className="follow-cell" data-follow-cell data-active="no">
             {row.poster ? (
-              <img src={row.poster} alt="" width={row.posterWidth || 1600} height={row.posterHeight || 1000} loading="lazy" decoding="async" />
+              <img src={row.poster} alt="" width={row.posterWidth || 1600} height={row.posterHeight || 1000} loading="lazy" decoding="async" style={{ objectPosition: row.posterFocus || "50% 30%" }} />
             ) : (
               <span className="follow-cell-code" aria-hidden="true">{row.code}</span>
             )}

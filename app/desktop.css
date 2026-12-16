@@ -1067,10 +1067,15 @@
   min-height: 0;
 }
 
+/* Finder is a tile grid, on the reference's proportions: a 96 px tile, 12 px
+   between tiles, 12 px corners, the name under the tile at 11 px. Auto-fill
+   with a 140 px minimum at desk width; three columns on a phone. */
 .finder-list {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
   align-content: start;
-  gap: 1px;
+  padding: 12px;
   min-height: 0;
   max-height: 100%;
   overflow: auto;
@@ -1079,55 +1084,71 @@
   background: color-mix(in oklab, var(--paper-sunk) 60%, transparent);
 }
 
-.finder-head,
 .finder-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 74px 128px;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 9px;
-  text-align: left;
-}
-
-.finder-head {
-  position: sticky;
-  top: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--ink-dim);
-  background: var(--paper-raised);
-  border-bottom: 1px solid var(--line);
-  z-index: 1;
-}
-
-.finder-row {
-  border: 0;
+  justify-items: center;
+  align-content: start;
+  gap: 0;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: 11px;
+  text-align: center;
   cursor: pointer;
-  border-radius: var(--radius-xs);
+  transition: transform 140ms var(--ed-ease), border-color 140ms ease-out, background-color 140ms ease-out;
 }
 
 .finder-row:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
   background: color-mix(in oklab, var(--n-0) 8%, transparent);
 }
 
-.finder-row[aria-selected="true"] {
-  background: var(--signal);
-  color: var(--signal-ink);
+.finder-row:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  border-color: var(--signal);
 }
 
-.finder-row > span:not(.finder-name) {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  opacity: 0.8;
-  white-space: nowrap;
+.finder-row[aria-selected="true"] {
+  border-color: var(--signal);
+  background: color-mix(in oklab, var(--signal) 14%, transparent);
+}
+
+.finder-name {
+  display: grid;
+  grid-template-rows: 96px auto;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.finder-thumb {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--paper-raised) 80%, transparent);
+}
+
+.finder-row .finder-label {
+  width: 100%;
+  font-size: 11px;
+  line-height: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The size and the modified time are in the tile's tooltip now, not in a column. */
+.finder-row > span:not(.finder-name) {
+  display: none;
 }
 
 /* .lab-file-time uses editorial tokens that are too faint on the glass
@@ -1137,15 +1158,7 @@
   opacity: 1;
 }
 
-.finder-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 
 .finder-empty {
   padding: 12px;
@@ -1584,15 +1597,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .finder-head,
-  .finder-row {
-    grid-template-columns: minmax(0, 1fr) 62px;
-    gap: 6px;
-  }
-
-  .finder-head > span:nth-child(3),
-  .finder-row > span:nth-child(3) {
-    display: none;
+  .finder-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 10px;
   }
 
   .finder-actions {
@@ -1905,8 +1913,37 @@
 }
 
 @media (max-width: 640px) {
-  .desk-icons { display: none; }
+  .desk-icons { right: 8px; top: calc(var(--menubar-h) + 8px); gap: 6px; }
+  .desk-icon { width: 72px; min-height: 44px; padding: 6px 4px; font-size: 9px; }
 }
+
+/* ---------- the lab folder (app + Finder) ----------
+   Flat media grid: 60 px thumbs, 14/12.6 file names, 13/11.7 timestamps,
+   16 px gaps and 18 px padding. The tile lifts on hover and the grid reveals
+   in a stagger as it loads and scrolls; no motion is removed. */
+.desk .lab-app { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 14px 14px 10px; overflow: auto; color: var(--ink); }
+.desk .lab-app[data-embedded="true"] { height: auto; padding: 4px 0 12px; overflow: visible; }
+.desk .lab-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; }
+.desk .lab-kicker { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--glass-ink-dim); }
+.desk .lab-title { margin: 2px 0 0; font-family: var(--font-display, var(--font-grotesk)); font-size: clamp(28px, 5vw, 44px); line-height: 0.95; letter-spacing: -0.04em; font-weight: 600; }
+.desk .lab-title span { color: var(--signal); }
+.desk .lab-stamp { position: static; margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.35; text-align: right; white-space: pre-line; color: var(--glass-ink-dim); opacity: 1; }
+.desk .lab-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 16px; padding: 18px; align-content: start; }
+.desk .lab-grid .lab-file { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink); text-align: center; cursor: pointer; font-family: var(--ed-display, var(--font-display)); font-size: 14px; line-height: 12.6px; font-weight: 400; overflow-wrap: anywhere; }
+.desk .lab-grid .lab-thumb { display: grid; place-items: center; width: 60px; height: 60px; overflow: hidden; border: 1px solid var(--line); border-radius: 3px; background: color-mix(in oklab, var(--n-0) 7%, transparent); transition: transform 200ms var(--ed-ease), border-color 200ms var(--ed-ease), background 200ms var(--ed-ease); }
+.desk .lab-grid .lab-thumb .lab-media { display: block; width: 60px; height: 60px; object-fit: contain; border-radius: 3px; }
+.desk .lab-grid .lab-file:hover .lab-thumb, .desk .lab-grid .lab-file:focus-visible .lab-thumb { transform: translateY(-2px); border-color: var(--signal); background: color-mix(in oklab, var(--signal) 10%, transparent); }
+.desk .lab-grid .lab-file:hover .lab-name { text-decoration: underline; text-underline-offset: 2px; }
+.desk .lab-grid .lab-name { display: block; width: 100%; font-size: 14px; line-height: 12.6px; font-weight: 400; overflow-wrap: anywhere; }
+.desk .lab-grid .lab-file-time { display: block; width: 100%; font-size: 13px; line-height: 11.7px; font-weight: 500; color: var(--glass-ink-dim); opacity: 1; }
+.desk .lab-grid .lab-file:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.desk .lab-grid[data-armed="true"] .lab-file { opacity: 0; transform: translateY(14px); }
+.desk .lab-grid[data-armed="true"] .lab-file[data-in="true"] { opacity: 1; transform: none; transition: transform 600ms var(--ed-ease) calc(var(--lab-i, 0) * 45ms), opacity 600ms var(--ed-ease) calc(var(--lab-i, 0) * 45ms); }
+
+/* The room's window owns its whole pane: an opaque body keeps the glass blur
+   out of the WebGL compositing path. */
+.desk-win[data-window="openworld"] { background: #0f1110; backdrop-filter: none; }
+.desk-win[data-window="openworld"] .desk-win-body { background: #0f1110; }
 
 /* A window that holds a page: the creator room keeps its own layout, and the
    frame is the whole window body. */
@@ -2083,4 +2120,153 @@
 
 .desk-plate dd {
   margin: 0;
+}
+
+
+/* ---------- the display modes ----------
+   windowed is the desk as it is. borderless keeps every window where it is and
+   drops the title bar, the lights and the resizers, so the app is the whole pane.
+   fullscreen is the browser's own fullscreen, with the focused window filling the
+   desk. All three are one setting in the store: no route change, no reload. */
+.desk[data-display="borderless"] .desk-win,
+.desk[data-display="fullscreen"] .desk-win {
+  border-radius: 0;
+}
+
+.desk[data-display="borderless"] .desk-win-bar,
+.desk[data-display="borderless"] .desk-win-handle,
+.desk[data-display="fullscreen"] .desk-win-bar,
+.desk[data-display="fullscreen"] .desk-win-handle {
+  display: none;
+}
+
+/* The window's rect is inline (it follows the drag), so the mode has to win over
+   it; a focused window fills the work area, and the others stay behind it. */
+.desk[data-display="fullscreen"] .desk-win[data-focused="true"] {
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  box-shadow: none;
+}
+
+/* A borderless window still has to be closable: the desk's own keys do it, and
+   this row is the pointer's way in. */
+.desk[data-display="borderless"] .desk-win-body,
+.desk[data-display="fullscreen"] .desk-win-body {
+  padding: 0;
+}
+
+
+/* ---------- the library ----------
+   Dark and quiet, Steam-shaped: a grid of cover tiles, a panel for the selected
+   one, installed count and a clear Launch on every tile. Each tile carries its
+   own motion (stagger in, lift, cover zoom) and its Play/Playing state. */
+.lib { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; color: var(--ink); }
+.lib-bar { display: flex; align-items: center; gap: 10px; flex: none; }
+.lib-search { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
+  padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--n-950) 55%, transparent); }
+.lib-search svg { opacity: .6; flex: none; }
+.lib-search input { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none;
+  color: var(--ink); font: inherit; font-size: var(--text-sm); }
+.lib-search input:focus-visible { outline: none; }
+.lib-search:focus-within { border-color: var(--signal); }
+.lib-count { flex: none; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--glass-ink-dim);
+  font-variant-numeric: tabular-nums; }
+.lib-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); gap: 14px; min-height: 0; flex: 1; }
+.lib-grid { list-style: none; margin: 0; padding: 0 2px 0 0; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-content: start;
+  overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.lib-tile { display: grid; gap: 7px; width: 100%; min-height: 44px; padding: 8px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in oklab, var(--n-950) 45%, transparent);
+  color: var(--ink); animation: libIn 480ms var(--ease-out) calc(var(--lib-i, 0) * 35ms) both;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
+.lib-tile:hover, .lib-tile:focus-within { transform: translateY(-3px); border-color: var(--line-strong); }
+.lib-tile[data-running="true"] { border-color: var(--signal); background: color-mix(in oklab, var(--signal) 12%, transparent); }
+.lib-pick { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.lib-pick:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.lib-cover { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: var(--n-950); }
+.lib-cover img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--ease-out); }
+.lib-tile:hover .lib-cover img, .lib-tile:focus-within .lib-cover img { transform: scale(1.06); }
+.lib-info { display: grid; gap: 5px; }
+.lib-title { margin: 0; font-size: var(--text-sm); font-weight: 650; letter-spacing: .01em; }
+.lib-line { margin: 0; font-size: var(--text-2xs); line-height: 1.35; color: var(--glass-ink-dim); }
+.lib-meta { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--glass-ink-dim); }
+.lib-state { padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--signal);
+  font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: .06em; text-transform: uppercase; }
+.lib-state[data-state="playing"] { border-color: var(--signal); background: color-mix(in oklab, var(--signal) 18%, transparent); color: var(--ink); }
+.lib-launch { width: 100%; min-height: 44px; min-width: 44px; justify-content: center; }
+.lib-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 0;
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--n-950) 40%, transparent); overflow: auto; }
+.lib-kicker { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--signal); }
+.lib-name { margin: 0; font-size: var(--text-lg); font-weight: 650; letter-spacing: -.01em; }
+.lib-note { margin: 0; font-size: var(--text-sm); line-height: 1.45; }
+.lib-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: auto; padding-top: 6px; }
+.lib-play { min-height: 44px; }
+.lib-hint { margin: 0; font-size: var(--text-2xs); color: var(--glass-ink-dim); }
+.lib-credit { flex: none; margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--glass-ink-dim); }
+@keyframes libIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (max-width: 640px) {
+  .lib-bar { flex-wrap: wrap; }
+  .lib-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .lib-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .lib-tile { padding: 6px; }
+  .lib-panel { max-height: 40vh; }
+  .lib-launch { min-height: 44px; min-width: 44px; }
+}
+
+/* ---------- the extra game windows ---------- */
+.game-window { position: relative; overflow: auto; padding: 10px; }
+.game-window .px-game { max-width: 100%; margin: 0 auto; }
+.arcade-window { position: relative; min-height: 100%; }
+
+/* Avante Open World */
+.aow { display: flex; flex-direction: column; height: 100%; min-height: 0; background: #07090c; color: #f2ead6; }
+.aow-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px;
+  font-family: var(--font-mono); font-size: 11px; border-bottom: 1px solid rgba(242, 234, 214, .14); }
+.aow-stage { position: relative; flex: 1; min-height: 220px; }
+.aow-canvas { display: block; width: 100%; height: 100%; }
+.aow-pad { position: absolute; right: 10px; bottom: 10px; display: grid; grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(2, 44px); gap: 6px; }
+.aow-pad button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; display: grid; place-items: center;
+  background: rgba(11, 13, 16, .84); border: 1px solid rgba(242, 234, 214, .3); color: #f2ead6; cursor: pointer; }
+.aow-pad button:first-child { grid-column: 2; grid-row: 1; }
+.aow-pad button:nth-child(2) { grid-column: 1; grid-row: 2; }
+.aow-pad button:nth-child(3) { grid-column: 2; grid-row: 2; }
+.aow-pad button:nth-child(4) { grid-column: 3; grid-row: 2; }
+.aow-pad button:hover, .aow-pad button:focus-visible { border-color: #fe3c01; }
+.aow-line { margin: 0; padding: 7px 10px; border-top: 1px solid rgba(242, 234, 214, .14);
+  font-family: var(--font-mono); font-size: 10.5px; line-height: 1.4; color: rgba(242, 234, 214, .72); }
+
+/* clipfarm */
+.cfarm { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; overflow: auto; }
+.cfarm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cfarm-kicker { margin: 0 0 4px; font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--signal); }
+.cfarm-head h2 { margin: 0; font-size: var(--text-lg); font-weight: 650; letter-spacing: -.01em; }
+.cfarm-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.cfarm-tabs button { min-height: 44px; min-width: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--n-950) 40%, transparent); color: var(--ink); font: inherit; font-size: var(--text-xs); cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.cfarm-tabs button:hover, .cfarm-tabs button:focus-visible { transform: translateY(-2px); border-color: var(--line-strong); }
+.cfarm-tabs button[aria-pressed="true"] { border-color: var(--signal); background: color-mix(in oklab, var(--signal) 14%, transparent); }
+.cfarm-stage { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: #0b0d10; }
+.cfarm-stage img { display: block; width: 100%; height: auto; animation: cfarmIn 480ms var(--ease-out) both; }
+@keyframes cfarmIn {
+  from { opacity: 0; transform: scale(1.02); }
+  to { opacity: 1; transform: none; }
+}
+.cfarm-line { margin: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--glass-ink-dim); }
+.cfarm-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; }
+.cfarm-note { font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--glass-ink-dim); }
+@media (max-width: 640px) {
+  .aow-pad { right: 6px; bottom: 6px; }
+  .cfarm-head h2 { font-size: var(--text-lg); }
 }

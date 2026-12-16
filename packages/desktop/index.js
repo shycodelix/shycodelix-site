@@ -83,23 +83,5 @@ export function snapRect(rect, area, threshold = 16) {
   return { x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) };
 }
 
-/* The files the Files app shows with Andrew's file-name labels and the lab
-   date stamp. Real media ships at native resolution under public/media/;
-   the 8 reference files from his /lab grid are reference entries until the
-   bytes are supplied — listed, labelled, and never a broken image. */
-export const REFERENCE_FILES = Object.freeze([
-  "RenderModule.jpg",
-  "Potato.mp4",
-  "UberRide.mp4",
-  "Z08.gif",
-  "ByteEvents.gif",
-  "R02.gif",
-  "PanicCrew.jpg",
-  "PurpleCat.jpg",
-].map((name) => Object.freeze({ name, kind: "reference", needsBytes: true })));
-
-export function labStamp(date = new Date()) {
-  const day = date.toLocaleDateString([], { month: "short", day: "numeric" });
-  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return `${day}\n${time}`;
-}
+/* The files the lab app shows live in lib/desktop/lab.js and ship as real
+   bytes under public/media/. */

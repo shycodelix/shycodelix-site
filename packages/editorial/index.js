@@ -1,4 +1,4 @@
-/* packages/editorial — type and grid tokens measured from yanxinzhang.com.
+/* packages/editorial — type and grid tokens measured from the reference editorial site.
    Source of every number: REFERENCE-TOKENS.md (same folder), measured
    2026-12-12. The clamp() wrappers are our adaptation so the 1280px-viewport
    values survive at 390px; the desktop values are the measurements. */

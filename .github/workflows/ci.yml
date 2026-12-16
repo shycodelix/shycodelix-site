@@ -30,7 +30,9 @@ jobs:
     name: Build the export
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
         with:
           # Two commits of history so check:motion's `--changed` has a parent to
           # diff against; a one-commit checkout makes the gate walk the whole
@@ -102,6 +104,7 @@ jobs:
       # the chunk it asks for can come from two different builds. This fails the
       # push when any page in the export asks for a file the export has not got.
       - run: node scripts/check-export.mjs
+      - uses: actions/upload-artifact@v7
       # The publish manifest resolves against this tree: a module that moved, an
       # `out/` that was not built, or a secret sitting in the asset directory
       # fails here instead of turning into a refused publish request later.
@@ -118,6 +121,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -132,7 +137,9 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -206,6 +213,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -220,7 +229,9 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -253,7 +264,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -267,7 +278,9 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -326,7 +339,9 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -350,10 +365,10 @@ jobs:
       # the run's summary so the numbers are readable without unpacking a log.
       # `pipefail` is not decoration: without it the pipeline's status is `tee`'s,
       # and a parity failure would be recorded as a green job.
-      - name: Measure the home against the reference
+      - name: Measure the home against its measured targets
         run: |
           set -o pipefail
-          node scripts/measure-home.mjs | tee home-parity.txt
+          node scripts/measure-home-sections.mjs | tee home-parity.txt
       - name: Summarise the delta
         if: always()
         run: |
@@ -386,6 +401,7 @@ jobs:
             exit 0
           fi
           git commit -m "docs(home): record the measured home [skip ci]"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${{ github.ref_name }}"
 
   # Opt-in from the required path, and kept honest by the calendar: a benchmark
@@ -403,7 +419,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       # No Rust toolchain and no npm install here: the bench drives the
@@ -430,7 +446,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -444,7 +460,9 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -487,7 +505,7 @@ jobs:
         run: cat drift.json >> "$GITHUB_STEP_SUMMARY"
       # The summary is for the run that is open; the artifact is for the run
       # nobody was watching. A week of drift should be a file you can diff.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: engine-drift
@@ -528,6 +546,14 @@ jobs:
             cargo install wasm-bindgen-cli --version 0.2.130 --locked --force
           fi
           wasm-bindgen --version
+      - name: Install Binaryen 134
+        run: |
+          curl -fsSL -o binaryen.tar.gz \
+            https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz
+          echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  binaryen.tar.gz" | sha256sum -c -
+          tar -xzf binaryen.tar.gz
+          echo "$PWD/binaryen-version_134.a/bin" >> "$GITHUB_PATH"
+          "$PWD/binaryen-version_134.a/bin/wasm-opt" --version
       - name: Rebuild
         run: npm run engine:rebuild
       - name: The committed module is what the crate builds

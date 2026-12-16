@@ -2,9 +2,10 @@ import SmoothScroll from "../../components/SmoothScroll";
 import Reader from "../reader";
 import "./reader.css";
 /* The home's measured layer, after the reader's own sheet: it sets the numbers
-   read off yanxinzhang.com (refs/yxz-measured-1440.json) on this page. */
+   read off the reference (refs/yxz-measured-1440.json) on this page. */
 import "../home.css";
 import { FEED_TYPES } from "../../lib/feed";
+import { SITE_URL } from "../../lib/site/canonical";
 
 /* One home, two addresses. `/` mounts this page and is its canonical; this
    route is kept because it is in the reader's own footer and in every link
@@ -31,8 +32,8 @@ const breadcrumb = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Home", item: "https://shy-jble.freemilk.app/" },
-    { "@type": "ListItem", position: 2, name: "Reader mode", item: "https://shy-jble.freemilk.app/reader-mode" },
+    { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "Reader mode", item: `${SITE_URL}/reader-mode` },
   ],
 };
 

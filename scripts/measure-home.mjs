@@ -24,7 +24,11 @@
  * and ink — are reported as not carried, never as passed.
  *
  *   node scripts/serve-static.mjs out &
- *   node scripts/measure-home.mjs            # BASE=http://127.0.0.1:3001
+ *   node scripts/measure-home.mjs            # BASE=http://127.0.0.1:3001/reader-mode
+ *
+ * `/` is the editorial home now, measured by scripts/measure-home-sections.mjs
+ * (the Home parity job). This script still reads the reader view's type against
+ * the 2026-12-12 reference and expects a page that mounts `.rv-title`.
  *
  * `--no-shots` skips the screenshots.
  */
@@ -174,8 +178,9 @@ try {
 
   if (!mounted.reader) {
     throw new Error(
-      `measure-home: no .rv-title on ${BASE}/ (capture mount: ${mounted.capture}). ` +
-      "This script reads the reader home; point BASE at a build that mounts it.",
+      mounted.capture || (await page.evaluate(() => Boolean(document.querySelector(".ho-page"))))
+        ? "measure-home: / is the editorial home now. Run scripts/measure-home-sections.mjs (the Home parity job), or point BASE at /reader-mode."
+        : `measure-home: no .rv-title on ${BASE}/ and no editorial home either.`,
     );
   }
 
