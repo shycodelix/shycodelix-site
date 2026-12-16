@@ -104,6 +104,7 @@ jobs:
       # the chunk it asks for can come from two different builds. This fails the
       # push when any page in the export asks for a file the export has not got.
       - run: node scripts/check-export.mjs
+      - uses: actions/upload-artifact@v7
       # The publish manifest resolves against this tree: a module that moved, an
       # `out/` that was not built, or a secret sitting in the asset directory
       # fails here instead of turning into a refused publish request later.
@@ -138,7 +139,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -230,7 +231,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -279,7 +280,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -340,7 +341,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -461,7 +462,7 @@ jobs:
         run: npm ci
       - name: Drop the checked-out export so the fresh build replaces it
         run: rm -rf out
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
@@ -504,7 +505,7 @@ jobs:
         run: cat drift.json >> "$GITHUB_STEP_SUMMARY"
       # The summary is for the run that is open; the artifact is for the run
       # nobody was watching. A week of drift should be a file you can diff.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: engine-drift

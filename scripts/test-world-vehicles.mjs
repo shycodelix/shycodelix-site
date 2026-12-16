@@ -1,0 +1,116 @@
+/* ---------------------------------------------------------------------------
+   test-world-vehicles — Phase 3 feature 1: the arcade driving model.
+   --------------------------------------------------------------------------- */
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fc from "fast-check";
+import { rect, penetrates } from "../lib/world/physics.js";
+import { CARS, createCar, driveStep, topSpeed, enterCar, exitCar, DAMAGE_CAP } from "../lib/world/vehicles.js";
+
+const BIG = rect(-200, 200, -200, 200);
+const dt = 1 / 60;
+const drive = (car, input, seconds, world = { bound: BIG }) => {
+  let c = car;
+  for (let t = 0; t < seconds; t += dt) c = driveStep(c, input, dt, world);
+  return c;
+};
+
+test("INV1 — a car at rest with no throttle stays at rest; a rolling car coasts to a stop", () => {
+  let c = createCar("hatch");
+  c = drive(c, {}, 1);
+  assert.equal(c.speed, 0, "no throttle, no motion");
+  assert.equal(c.x, 0, "it did not move");
+  // get it rolling, then release everything: drag brings it to rest
+  c = drive(createCar("coupe"), { throttle: 1 }, 2);
+  assert.ok(c.speed > 1, "it accelerated");
+  c = drive(c, {}, 12);
+  assert.ok(c.speed < 0.05, `it coasted to a stop (${c.speed.toFixed(3)})`);
+});
+
+test("INV2 — speed is bounded; brake and handbrake only slow it", () => {
+  fc.assert(
+    fc.property(
+      fc.constantFrom("hatch", "coupe"),
+      fc.array(fc.record({ throttle: fc.double({ min: -1, max: 1, noNaN: true }), steer: fc.double({ min: -1, max: 1, noNaN: true }), brake: fc.double({ min: 0, max: 1, noNaN: true }), handbrake: fc.boolean() }), { minLength: 1, maxLength: 200 }),
+      (preset, inputs) => {
+        let c = createCar(preset);
+        for (const i of inputs) {
+          const before = Math.abs(c.speed);
+          c = driveStep(c, i, dt, { bound: BIG });
+          assert.ok(c.speed <= topSpeed(c) + 1e-6, `not over top (${c.speed} <= ${topSpeed(c)})`);
+          assert.ok(c.speed >= -c.spec.reverse - 1e-6, "not past reverse cap");
+          // with full brake and no throttle, the car cannot speed up
+          if (i.brake >= 1 && (i.throttle || 0) === 0) assert.ok(Math.abs(c.speed) <= before + 1e-6, "brake never adds speed");
+        }
+      },
+    ),
+    { numRuns: 120 },
+  );
+});
+
+test("INV3 — you cannot steer a parked car", () => {
+  const parked = createCar("hatch");
+  const turned = drive(parked, { steer: 1 }, 2); // steering hard, but no throttle
+  assert.equal(turned.heading, parked.heading, "heading unchanged while parked");
+  // once moving, the same steer does turn it
+  let c = drive(createCar("hatch"), { throttle: 1 }, 1);
+  const h0 = c.heading;
+  c = drive(c, { throttle: 1, steer: 1 }, 1);
+  assert.ok(Math.abs(c.heading - h0) > 0.1, "it turns once moving");
+});
+
+test("INV4 — the car never ends inside a solid or past the bound; a hit adds damage", () => {
+  const ROOM = rect(-10, 10, -10, 10);
+  const WALL = rect(-2, 2, 4, 5);
+  const world = { solids: [WALL], bound: ROOM };
+  // drive straight at the wall
+  let c = createCar("coupe", { x: 0, z: 0, heading: 0 }); // heading 0 => +z
+  let sawDamage = false;
+  for (let t = 0; t < 4; t += dt) {
+    c = driveStep(c, { throttle: 1 }, dt, world);
+    assert.ok(!penetrates(c.x, c.z, c.spec.half, WALL), "never inside the wall");
+    assert.ok(c.z <= ROOM.maxZ - c.spec.half + 1e-6, "inside the bound");
+    if (c.damage > 0) sawDamage = true;
+  }
+  assert.ok(sawDamage, "hitting the wall left damage");
+});
+
+test("INV5 — damage only rises, is capped at 1, and cuts the top speed", () => {
+  const WALL = rect(-3, 3, 3, 4);
+  const world = { solids: [WALL], bound: rect(-10, 10, -10, 10) };
+  let c = createCar("coupe", { heading: 0 });
+  const fresh = topSpeed(c);
+  let last = 0;
+  for (let t = 0; t < 8; t += dt) {
+    c = driveStep(c, { throttle: 1 }, dt, world);
+    assert.ok(c.damage >= last - 1e-9, "damage never decreases");
+    assert.ok(c.damage <= DAMAGE_CAP + 1e-9, "capped at 1");
+    last = c.damage;
+  }
+  assert.ok(c.damage > 0, "it got damaged");
+  assert.ok(topSpeed(c) < fresh, "a damaged car is slower");
+});
+
+test("INV6 — enter/exit: no entering an occupied car; exit drops you clear", () => {
+  const c0 = createCar("hatch");
+  const a = enterCar(c0, "player");
+  assert.ok(a.ok && a.car.driver === "player");
+  const b = enterCar(a.car, "npc");
+  assert.equal(b.ok, false, "a taken car refuses a second driver");
+  const out = exitCar(a.car);
+  assert.ok(out.ok && out.car.driver === null, "exit empties the seat");
+  assert.ok(Math.hypot(out.at.x - c0.x, out.at.z - c0.z) >= c0.spec.half, "dropped outside the car footprint");
+  assert.equal(exitCar(c0).ok, false, "cannot exit an empty car");
+});
+
+test("INV7 — a step is deterministic", () => {
+  const base = createCar("coupe", { x: 1, z: 2, heading: 0.5 });
+  const input = { throttle: 0.8, steer: -0.3, brake: 0.1 };
+  assert.deepEqual(driveStep(base, input, dt, { bound: BIG }), driveStep(base, input, dt, { bound: BIG }));
+});
+
+test("the two presets differ as a hatch and a coupe should", () => {
+  assert.ok(CARS.coupe.top > CARS.hatch.top, "the coupe is faster");
+  assert.ok(CARS.hatch.grip > CARS.coupe.grip, "the hatch turns tighter");
+});
