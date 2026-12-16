@@ -123,7 +123,32 @@ time, same sky.
 4. weather always gives a finite fog ≥ 0 and a known tint — it never blanks;
 5. determinism — same elapsed time, same time/sun/weather.
 
+## Subsystem 5 — the character controller (`lib/world/controller.js`)
+
+Third-person, model only. `controllerStep(state, input, dt, {solids, bound})`
+walks/runs/jumps/crouches the body on the floor, trails the camera with weight
+(it eases, never snaps) and pushes its FOV with speed, and keeps **both** the
+body and the camera honest through the subsystem-3 resolver — so the camera
+never passes through a wall.
+
+| piece | behaviour |
+| --- | --- |
+| speeds | `speedFor` orders crouch < walk < run; diagonals clamped to unit (not faster) |
+| jump | only from grounded; gravity returns it; lands on the floor, never through it |
+| camera | eases toward a point `CAM_DIST` behind the body; resolved honest each step |
+| FOV | pushes up with speed to `FOV_MAX`, eases back to `FOV_BASE`, clamped in range |
+
+### Invariants (proved in `scripts/test-world-controller.mjs`, 7/7)
+
+1. the body never ends inside a solid or past the bound (property, 120 runs × up to 120 steps);
+2. stance speeds order crouch < walk < run;
+3. a jump leaves the ground only when grounded, and lands back on the floor (no double jump, never falls through);
+4. the camera has weight — eases a fraction, never overshoots, converges at rest;
+5. FOV pushes with speed, eases back, always in `[FOV_BASE, FOV_MAX]`;
+6. the camera is honest too — never inside a solid or past the bound (property);
+7. a step is deterministic.
+
 ### Next subsystems (planned)
 
-character controller → whole-world save → cell-transition doors. Each lands as a
-clean commit on the Phase 2 branch with property tests and named invariants.
+whole-world save → cell-transition doors. Each lands as a clean commit on the
+Phase 2 branch with property tests and named invariants.
