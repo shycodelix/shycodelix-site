@@ -181,7 +181,7 @@ test("paid lanes are last, and a free lane still answers first", () => {
 
 test("a failure on a free lane does not touch the paid tier", () => {
   const circuit = createCircuit();
-  markFailure(circuit, "openrouter:z-ai/glm-5.4", Date.now(), { status: 500 });
+  markFailure(circuit, "openrouter:google/gemma-4-26b-a4b-it:free", Date.now(), { status: 500 });
   assert.equal(paidBlocked(circuit), null);
   assert.equal(noteBudgetRefusal(circuit, { id: "lane" }, 500), null);
   assert.equal(paidBlocked(circuit), null);

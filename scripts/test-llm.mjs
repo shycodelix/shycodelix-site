@@ -70,13 +70,6 @@ test("the local 9Router daemon is tier zero and only exists when it is given", (
 test("every configured provider contributes its free models, and the keyless lane is last", () => {
   const pool = buildPool(OPEN_LANES);
   const ids = pool.map((lane) => lane.id);
-  // OpenRouter's table carries only what the live catalogue named — nine
-  // lanes as of the last verification pass.
-  // Three, not nine. Every id here answered 200 on the live site; four `:free`
-  // slugs answered 404 and one alias never answered at all, so they are gone
-  // from the source instead of sitting in the pool to be cooled on every cycle.
-  // Four now: `meta/muse-ember-1.1:free` answered 200 with real text, so it
-  // joined the table ahead of the slower free lanes.
   const orLanes = pool.filter((lane) => lane.id.startsWith("openrouter:"));
   assert.equal(orLanes.filter((lane) => !lane.paid).length, 4);
   // Paid lanes exist in the table but never in a race without Paid Mode.
@@ -658,11 +651,11 @@ test("a 404 marks a lane dead for a day, and a dead alias is not in the pool at 
 test("the rule is the first lane that answers, and the order is measured time", async () => {
   const env = { OPENROUTER_API_KEY: "test-openrouter" };
   const circuit = createCircuit();
-  // The live numbers from Andy's probe: the free lane 3022 ms, glm-5.4 2102 ms.
+  // Simulate two lanes with different observed latencies.
   markSuccess(circuit, "openrouter:recursive/flint-v1.1:free", Date.now(), 3022);
-  markSuccess(circuit, "openrouter:z-ai/glm-5.4", Date.now(), 2102);
+  markSuccess(circuit, "openrouter:google/gemma-4-26b-a4b-it:free", Date.now(), 2102);
   const order = orderPool(buildPool(env), 0, null, circuit.stats).map((lane) => lane.id);
-  assert.equal(order[0], "openrouter:z-ai/glm-5.4", `the slow lane still leads: ${order.join(", ")}`);
+  assert.equal(order[0], "openrouter:google/gemma-4-26b-a4b-it:free", `the slow lane still leads: ${order.join(", ")}`);
 
   const seen = [];
   const fetchImpl = async (url, init) => {
@@ -671,9 +664,9 @@ test("the rule is the first lane that answers, and the order is measured time", 
     return reply("answered by " + body.model);
   };
   const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
-  assert.equal(out.route.id, "openrouter:z-ai/glm-5.4");
+  assert.equal(out.route.id, "openrouter:google/gemma-4-26b-a4b-it:free");
   assert.equal(out.hops, 1, `the winning lane was hop ${out.hops}, not the first`);
-  assert.deepEqual(seen, ["z-ai/glm-5.4"]);
+  assert.deepEqual(seen, ["google/gemma-4-26b-a4b-it:free"]);
 });
 
 test("a slow first lane is hedged, so a faster second answer wins the race", async () => {
@@ -681,7 +674,7 @@ test("a slow first lane is hedged, so a faster second answer wins the race", asy
   const env = { OPENROUTER_API_KEY: "test-openrouter" };
   const circuit = createCircuit();
   const slow = buildPool(env).find((lane) => lane.id === "openrouter:recursive/flint-v1.1:free");
-  const fast = buildPool(env).find((lane) => lane.id === "openrouter:z-ai/glm-5.4");
+  const fast = buildPool(env).find((lane) => lane.id === "openrouter:google/gemma-4-26b-a4b-it:free");
   const fetchImpl = async (url, init) => {
     const body = JSON.parse(init.body);
     if (body.model === slow.model) {
@@ -774,12 +767,12 @@ test("a lane this instance has not asked says unknown, never ok, and has no ms",
     assert.equal(provider.tried, false);
   }
   const now = Date.now();
-  markSuccess(circuit, "openrouter:z-ai/glm-5.4", now, 1400);
+  markSuccess(circuit, "openrouter:google/gemma-4-26b-a4b-it:free", now, 1400);
   const warm = healthSnapshot(env, circuit, now + 10);
-  const glm = warm.providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
+  const glm = warm.providers.find((provider) => provider.id === "openrouter:google/gemma-4-26b-a4b-it:free");
   assert.equal(glm.state, "ok");
   assert.equal(glm.ms, 1400);
-  const never = warm.providers.find((provider) => provider.id === "openrouter:amazon/ergo-1.0");
+  const never = warm.providers.find((provider) => provider.id === "openrouter:liquid/lfm-3-1.7b:free");
   assert.equal(never.state, "unknown", "one lane answering must not make the others look healthy");
 });
 
@@ -796,21 +789,21 @@ test("a hung transport ends at the deadline, and the next request skips the lane
     const model = JSON.parse(init.body).model;
     calls.push(model);
     // This lane never answers and ignores its abort signal.
-    if (model === "z-ai/glm-5.4") return new Promise(() => {});
+    if (model === "google/gemma-4-26b-a4b-it:free") return new Promise(() => {});
     return reply("answered by " + model);
   };
   const started = Date.now();
   // Pinned, so the hung lane is the one asked: that is the cycle Andy pays for.
-  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts", pinned: "openrouter:z-ai/glm-5.4" });
+  const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts", pinned: "openrouter:google/gemma-4-26b-a4b-it:free" });
   const took = Date.now() - started;
   assert.equal(out.fallback, true, "a pinned hung lane has no answer, and the fallback does");
   assert.ok(took < LANE_DEADLINE_MS + HEDGE_MS + 1500, `the answer took ${took} ms`);
-  const hung = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
+  const hung = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:google/gemma-4-26b-a4b-it:free");
   assert.equal(hung.state, "timeout");
   assert.ok(hung.retryInMs > 0);
   calls.length = 0;
   await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
-  assert.ok(!calls.includes("z-ai/glm-5.4"), `the hung lane was asked again: ${calls.join(", ")}`);
+  assert.ok(!calls.includes("google/gemma-4-26b-a4b-it:free"), `the hung lane was asked again: ${calls.join(", ")}`);
 });
 
 test("two 500s in a row put a lane out for an hour, three in a day remove it", () => {
@@ -842,18 +835,18 @@ test("a lane at more than twice the median is dropped from the race, not ranked 
   const env = { OPENROUTER_API_KEY: "test-openrouter" };
   const circuit = createCircuit();
   const now = Date.now();
-  markSuccess(circuit, "openrouter:z-ai/glm-5.4", now, 900);
+  markSuccess(circuit, "openrouter:google/gemma-4-26b-a4b-it:free", now, 900);
   markSuccess(circuit, "openrouter:recursive/flint-v1.1:free", now, 950);
-  markSuccess(circuit, "openrouter:amazon/ergo-1.0", now, 6000);
+  markSuccess(circuit, "openrouter:liquid/lfm-3-1.7b:free", now, 6000);
   const calls = [];
   const fetchImpl = async (url, init) => {
     calls.push(JSON.parse(init.body).model);
     return reply("ok.");
   };
   const out = await runChat({ env, circuit, messages: [{ role: "user", content: "hi" }], fetchImpl, fallback: () => "facts" });
-  assert.ok(!calls.includes("amazon/ergo-1.0"), `the slow lane was asked: ${calls.join(", ")}`);
-  assert.ok(out.attempts.some((attempt) => attempt.lane === "openrouter:amazon/ergo-1.0" && attempt.status === "slow"));
-  const health = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:amazon/ergo-1.0");
+  assert.ok(!calls.includes("liquid/lfm-3-1.7b:free"), `the slow lane was asked: ${calls.join(", ")}`);
+  assert.ok(out.attempts.some((attempt) => attempt.lane === "openrouter:liquid/lfm-3-1.7b:free" && attempt.status === "slow"));
+  const health = healthSnapshot(env, circuit).providers.find((provider) => provider.id === "openrouter:liquid/lfm-3-1.7b:free");
   assert.equal(health.state, "slow");
 });
 
@@ -930,18 +923,35 @@ test("a lane that answered is ready until it cools", async () => {
   assert.deepEqual(readyLanes(providers), ["a"], "a cooling lane is not ready, and an untried lane is not ready");
 
   const circuit = newCircuit();
-  recordOk(circuit, "openrouter:z-ai/glm-5.4", 900);
+  recordOk(circuit, "openrouter:google/gemma-4-26b-a4b-it:free", 900);
   // A key builds the pool; with no key there are no lanes to count.
   const env = { OPENROUTER_API_KEY: "test-key" };
   const health = snapshot(env, circuit);
-  assert.ok(health.ready.includes("openrouter:z-ai/glm-5.4"), "a lane that just answered is ready");
+  assert.ok(health.ready.includes("openrouter:google/gemma-4-26b-a4b-it:free"), "a lane that just answered is ready");
   assert.equal(health.ready.length, 1);
 
   // A 429 cools the lane; it may be asked again when the cooldown ends.
-  recordFail(circuit, "openrouter:z-ai/glm-5.4", Date.now(), { status: 429 });
+  recordFail(circuit, "openrouter:google/gemma-4-26b-a4b-it:free", Date.now(), { status: 429 });
   const after = snapshot(env, circuit, Date.now() + 1000);
-  assert.ok(!after.ready.includes("openrouter:z-ai/glm-5.4"), "a 429 lane is out while it cools");
+  assert.ok(!after.ready.includes("openrouter:google/gemma-4-26b-a4b-it:free"), "a 429 lane is out while it cools");
   const later = snapshot(env, circuit, Date.now() + 24 * 60 * 60 * 1000);
-  const lane = later.providers.find((provider) => provider.id === "openrouter:z-ai/glm-5.4");
+  const lane = later.providers.find((provider) => provider.id === "openrouter:google/gemma-4-26b-a4b-it:free");
   assert.equal(lane.retryInMs, 0, "the cooldown ends, so the lane may be asked again");
+});
+
+test("OpenRouter's public free pool never sends a billable model when paid mode is off", async () => {
+  const env = { OPENROUTER_API_KEY: "test-openrouter" };
+  const freeModels = buildPool(env).filter((lane) => !lane.paid).map((lane) => lane.model);
+  assert.ok(freeModels.length > 1, "the bot needs fallbacks");
+  assert.ok(freeModels.every((id) => id.endsWith(":free")), freeModels.join(", "));
+  assert.ok(!freeModels.includes("meta/muse-ember-1.1:free"), "retired model remained in rotation");
+  const seen = [];
+  await runChat({
+    env, circuit: createCircuit(), messages: [{ role: "user", content: "hello" }],
+    fetchImpl: async (_url, init) => {
+      seen.push(JSON.parse(init.body).model);
+      return new Response(null, { status: 429 });
+    },
+  });
+  assert.deepEqual(new Set(seen), new Set(freeModels));
 });
