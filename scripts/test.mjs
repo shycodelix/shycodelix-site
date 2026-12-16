@@ -17,7 +17,7 @@ const SUITES = [
   "test-desk-display", "test-desk-fileindex", "test-desk-filework", "test-desk-repair", "test-desk-session",
   "test-desk-store-io", "test-desk-windowmenu", "test-desktop", "test-desktop-wm", "test-engine-core",
   "test-engine-craft", "test-engine-design", "test-engine-revision", "test-engine-sandbox", "test-feed",
-  "test-highscores", "test-home-budget", "test-home-reveal", "test-home-sections", "test-image",
+  "test-highscores", "test-home-budget", "test-home-cards", "test-home-reveal", "test-home-sections", "test-image",
   "test-lab", "test-library", "test-licences", "test-llm", "test-mobile-first",
   "test-motion", "test-motion-all", "test-nerd", "test-one-cta", "test-os-chrome",
   "test-os-shell", "test-palette", "test-photo-crops", "test-photos", "test-physics",

@@ -273,6 +273,20 @@ test("the home's orange band, pill and closing block keep text at AA contrast", 
   assert.match(css, /\.page\.cr \.ho-close \.cr-close-lead\s*\{[^}]*color:\s*rgba\(11,\s*11,\s*11,\s*0\.72\)/s);
 });
 
+test("featured work rows clear the four fixed corner labels at 1440 and 390", () => {
+  // Measured label boxes on the live page (layout width excludes the 15px scrollbar):
+  //   1440: left labels end at 114, right labels start at 1322 (tl/tr/bl/br = 84/91/102/82).
+  //    390: left labels end at 101, right labels start at 283 (tl/tr/bl/br = 73/80/89/72).
+  assert.match(css, /\.ho-works\s*\{[^}]*padding:\s*0\s+48px/s);
+  assert.match(css, /@media \(max-width: 900px\)[\s\S]*?\.ho-works\s*\{[^}]*padding:\s*0\s+76px\s+0\s+84px/s);
+  const desktop = { left: 72 + 48, right: 1425 - (72 + 48) };
+  const phone = { left: 20 + 84, right: 375 - (20 + 76) };
+  assert.ok(desktop.left >= 114, `1440 row left ${desktop.left} clears left labels`);
+  assert.ok(desktop.right <= 1322, `1440 row right ${desktop.right} clears right labels`);
+  assert.ok(phone.left >= 101, `390 row left ${phone.left} clears left labels`);
+  assert.ok(phone.right <= 283, `390 row right ${phone.right} clears right labels`);
+});
+
 test("the kinetic strip tiles keep their own size after the shared tile rule", () => {
   // Regression: .ho-tile { width:100%; height:100% } came after .ho-strip-tile,
   // so at 1440 each strip tile grew to 1401px and pushed the collage off-canvas.

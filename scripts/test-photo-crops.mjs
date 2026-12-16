@@ -93,7 +93,7 @@ test("every home/CSS box uses cover or contain, and no rule forces both width an
     ),
     { numRuns: 200 },
   );
-  assert.match(homeView, /objectPosition: work\.mediaFocus \|\| focusOf\(work\.media\)/);
+  assert.match(homeView, /objectPosition: work\.media\.startsWith\("\/og\/"\) \? "50% 50%" : \(work\.mediaFocus \|\| focusOf\(work\.media\)\)/);
   assert.match(homeView, /objectPosition: focusOf\(item\.src\)/);
   assert.match(homeCss, /object-fit:\s*cover/);
   assert.match(homeCss, /object-fit:\s*contain/);

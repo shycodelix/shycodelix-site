@@ -578,11 +578,14 @@ body:has(.ho-page)::after {
   flex: none;
   margin: 0 0 20px;
 }
+/* Clear of the fixed corner labels: the section's 72px gutter plus 48px here
+   keeps every row inside x 120–1305 at 1440, away from the label boxes. */
 .ho-works {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-rows: repeat(13, minmax(0, 1fr));
+  padding: 0 48px;
 }
 .ho-work {
   display: grid;
@@ -1232,9 +1235,12 @@ body:has(.ho-page)::after {
   .ho-featured-head {
     margin-bottom: 22px;
   }
+  /* Clear of the corner labels at 390: 20px section gutter plus these keeps
+     every row inside x 104–279, away from the four fixed label boxes. */
   .ho-works {
     display: flex;
     flex-direction: column;
+    padding: 0 76px 0 84px;
   }
   .ho-work {
     grid-template-columns: 92px minmax(0, 1fr) 40px;
@@ -1370,5 +1376,27 @@ body:has(.ho-page)::after {
     align-self: flex-end;
     margin-right: 56px;
     font-size: 76px;
+  }
+}
+
+@media (max-width: 520px) {
+  /* With the corner gutters the row is narrow, so the card, title, skills and
+     arrow stack. The media matches the 1200×630 card ratio: the whole card is
+     visible, no cover crop. */
+  .ho-work {
+    grid-template-columns: minmax(0, 1fr) 40px;
+    grid-template-areas:
+      "media arrow"
+      "copy copy"
+      "skills skills";
+    row-gap: 8px;
+  }
+  .ho-work-media {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1200 / 630;
+  }
+  .ho-work-arrow {
+    align-self: center;
   }
 }

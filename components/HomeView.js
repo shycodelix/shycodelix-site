@@ -262,7 +262,7 @@ export default function HomeView() {
                     alt={`${work.name} — ${work.client}`}
                     loading={i < 2 ? "eager" : "lazy"}
                     decoding="async"
-                    style={{ objectPosition: work.mediaFocus || focusOf(work.media) }}
+                    style={{ objectPosition: work.media.startsWith("/og/") ? "50% 50%" : (work.mediaFocus || focusOf(work.media)) }}
                   />
                   <span className="ho-work-tag">{work.pill}</span>
                 </span>
