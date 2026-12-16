@@ -2,7 +2,8 @@
 
 The reader is the front door: `/` is the editorial, hiring-first version of the same person. `/os` is the retro desktop and the creator side of the site — the streaming rig, the overlay pack, the clips. `/links` is the link-in-bio page.
 
-Live: [shy-jble.freemilk.app](https://shy-jble.freemilk.app) — the canonical host; still mirrored at [shycodelix.vercel.app](https://shycodelix.vercel.app)
+Production: the Freebuff Sites project `shycodelix-site` — [production](https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site) and [preview](https://shycodelix-site-reader-motion-review-4e4c6q-preview.freebuff.site) — published from `deploy.json`.
+[`shy-jble.freemilk.app`](https://shy-jble.freemilk.app) is retired: it still answers, with a build from November, and nothing in this repository deploys it any more.
 
 `HANDOVER.md` sits beside this README: where the work stopped, what is uncommitted and why, and what has not been verified. It is linked from the foot of the site's own case study (`/work/shycodelix-site`, in "Source material"). This README explains how the site works; that file explains what it does not know yet.
 
@@ -242,7 +243,7 @@ Six jobs run on every push, and a red run is only useful if it says what broke. 
 
 ## Publishing the canonical host
 
-`shy-jble.freemilk.app` is a Cloudflare Worker built by `opennextjs-cloudflare` from this repo's `out/`. It does not deploy on its own: only a push to `main` reaches GitHub, Vercel picks that up by itself, and the Worker keeps serving whatever it was last given — which is how the canonical host fell behind the mirror twice.
+The canonical host is now the Freebuff Sites production URL, read from `lib/site/canonical.js` in every page, feed, sitemap, robots file and share card; Vercel (`https://shycodelix.vercel.app`) mirrors the same build. The old freemilk Worker is retired and no longer referenced. The Worker that *is* maintained is `sites-static/serve.js`, deployed to Freebuff Sites.
 
 `.github/workflows/deploy.yml` closes that gap. It runs on every push to `main` and does nothing until the repository has two secrets:
 
@@ -385,3 +386,16 @@ It fetches every public route, verifies canonical and social metadata, JSON-LD, 
 - **One number, one place.** Every duration, stagger and easing the reader uses is a token in `components/readerMotion.js`. `ReaderKinetic` publishes the beat's timing onto the page root as custom properties so the CSS and the JS throttle cannot drift apart; `ReaderHero`'s type shuffle and `LabMonitor`'s three clocks read their own blocks from the same file.
 - **Late and lazy by default.** The lab's canvas is a split chunk, fetched when the lab is within a screen and a half; the lab monitor's clocks only run while the card is on screen; the desktop's screen saver parks on a hidden tab and draws one frame under reduced motion; the headline shuffle paints at 30fps rather than at the display's rate.
 - **`npm run verify`** is the whole gate in one command: lint, typecheck, `check:content`, the suites, the build (which writes `public/content.json`) and `check:export`. The export check holds each route to its own compressed JavaScript budget (`280 kB` for the reader, `360 kB` default, `460 kB` for the desktop), requires a skip target and breadcrumb trail, and validates route metadata and share cards.
+
+## The engine's sandbox runtime
+
+`packages/avante-engine/src/datamodel.js` is the district's sandbox: the same shape as Roblox's `game`, with a Unity-style loop under it. It is renderer-agnostic on purpose — the Three.js view reads `workspace.children()` and draws it, and a test with no GPU can stream the same world and assert on it.
+
+- **Services.** `Workspace` (entities, sector streaming, `spawn`/`despawn`/`moveTo`/`raycast`), `ReplicatedStorage` (the validated prefab registry), `Lighting` (four presets), `Players`, `StarterCharacterScripts` and `StarterPlayerScripts`.
+- **Events.** `Spawned`, `Despawned`, `Touched`, `SectorLoaded`, `SectorUnloaded`, `StateChanged`, `PlayerAdded`, `LightingChanged`. A listener that throws cannot stop the others; `signal.js` reports it out of band instead.
+- **Loop.** `step(dtMs)` runs `FixedUpdate` at 120 Hz in whole substeps (capped at eight, so a backgrounded tab does not simulate a minute in a frame), then `Update` once with the real dt. `render()` is separate, because a HUD is not a physics tick.
+- **Memory.** Transforms live in packed `Float32Array`s indexed by slot. Handles carry a generation, so a despawned entity's stale handle cannot free a reused slot.
+- **Who lives here.** `population.js` turns `(worldSeed, sectorX, sectorZ, lod)` into people, traffic and street furniture — deterministically, clear of building footprints, the penthouse and each other, with cars on `city.js`'s `streetPath` lane. Prefabs and the modular wardrobe (`appearanceFromSeed`) are in `prefabs.js`; nothing needs a downloaded `.glb` to look like a person.
+
+`npm run check:craft` fails if the living district ever falls back from instanced meshes to one mesh per entity.
+# trigger

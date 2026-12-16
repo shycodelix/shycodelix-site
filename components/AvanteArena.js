@@ -54,6 +54,11 @@ export default function AvanteArena({ sound }) {
   const [note, setNote] = useState("");
 
   const rank = rankOf(record.mmr);
+  // The tier the engine is running at, under the name the picker shows it by.
+  // A frame budget is a setting until the player can see which one the scene is
+  // actually drawn at, and a device that picked its own on mount is exactly the
+  // case where the picker and the truth differ.
+  const quality = tierOptions().find((option) => option.id === tier) || { label: tier };
 
   useEffect(() => {
     setRecord(readRecord("arena"));
@@ -132,7 +137,7 @@ export default function AvanteArena({ sound }) {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return undefined;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = window.devicePixelRatio || 1;
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -284,6 +289,7 @@ export default function AvanteArena({ sound }) {
         <b>AVANTE_ARENA.EXE</b>
         <span className="ava-sub">
           {backend === "wasm" ? "avante engine · wasm" : backend === "js" ? "avante engine · js fallback" : "booting engine"}
+          {` · ${quality.label}`}
         </span>
       </div>
 

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#111310" />
+    <title>Meng To - Room 07</title>
+    <link rel="canonical" href="https://mengto.com/" />
+    <meta name="description" content="Explore my 3D apartment in Kanda, Tokyo. Flip through my books, browse my projects on the laptop, and follow the clues to find the password." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Meng To" />
+    <meta property="og:url" content="https://mengto.com/" />
+    <meta property="og:title" content="Room 07 — A 3D Mystery by Meng To" />
+    <meta property="og:description" content="Explore my 3D apartment in Kanda, Tokyo. Flip through my books, browse my projects on the laptop, and follow the clues to find the password." />
+    <meta property="og:image" content="https://mengto.com/social/room-07-kanda.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A glowing Japanese sign above the bed in Room 07, with a bonsai, a radio desk and a train passing the rain-streaked window." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@MengTo" />
+    <meta name="twitter:creator" content="@MengTo" />
+    <meta name="twitter:title" content="Room 07 — A 3D Mystery by Meng To" />
+    <meta name="twitter:description" content="Explore my 3D apartment in Kanda, Tokyo. Flip through my books, browse my projects on the laptop, and follow the clues to find the password." />
+    <meta name="twitter:image" content="https://mengto.com/social/room-07-kanda-x.jpg" />
+    <meta name="twitter:image:alt" content="A glowing Japanese sign above the bed in Room 07, with a bonsai, a radio desk and a train passing the rain-streaked window." />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%222%22%20fill%3D%22%23101a19%22%2F%3E%3Ctext%20x%3D%223%22%20y%3D%2223%22%20font-family%3D%22monospace%22%20font-weight%3D%22bold%22%20font-size%3D%2222%22%20fill%3D%22%23a9d3b7%22%3E%26gt%3B_%3C%2Ftext%3E%3C%2Fsvg%3E" />
+    <script type="module" crossorigin src="./assets/index-2Ndkexn_.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Co7YmPRY.css">
+  </head>
+  <body>
+    <div id="loading">
+      <div class="receiver">
+        <span class="receiver-glass" aria-hidden="true"></span>
+        <header class="receiver-id"><span>Kanda, Tokyo</span><span>Room 07</span></header>
+        <h1 lang="ja">夜間通信</h1>
+        <div class="receiver-dial" aria-hidden="true">
+          <div class="receiver-spectrum"><i></i></div>
+          <div class="receiver-scale"></div>
+          <div class="receiver-needle"></div>
+        </div>
+        <div class="receiver-marks" aria-hidden="true"><span>76</span><span>80</span><span>84</span><span>88 <small>MHz</small></span></div>
+        <div class="receiver-status">
+          <span id="entry-status" role="status">Tuning receiver</span>
+          <span id="entry-step" aria-hidden="true">01 / 05</span>
+        </div>
+        <div id="entry-progress" role="progressbar" aria-label="Room loading" aria-valuenow="0"></div>
+        <button id="entry-retry" type="button" hidden>Retry connection</button>
+      </div>
+    </div>
+    <main id="stage" inert aria-label="Explore the Tokyo radio apartment">
+      <canvas
+        id="room"
+        tabindex="0"
+        aria-label="Hover the chair to sit facing the laptop. Hover the laptop to look, then click to type. Hover a book to pull it forward, then click or tap to open it. Click the bed to sit. Scroll to change lens. Tap a large raindrop on the glass to release it. E sits or uses the laptop. Drag to look around. Use WASD or arrow keys to walk."
+      ></canvas>
+    <nav id="controls" aria-label="Room controls">
+      <button data-view="0" aria-pressed="true">Doorway</button>
+      <button data-view="1" aria-pressed="false">Workbench</button>
+      <button data-view="2" aria-pressed="false">Alcove</button>
+      <button id="sound" aria-pressed="true">Mute sound</button>
+      <i></i
+      ><button id="help" aria-controls="instructions" aria-expanded="false" aria-keyshortcuts="?">Graphics</button>
+    </nav>
+    <aside id="instructions" hidden>
+      <strong>Room 07 · Kanda</strong
+      ><span>Drag to look · WASD or arrows to walk</span
+      ><span>Tap a large raindrop on the glass to release it</span
+      ><span>Touch and hold the floor to walk forward</span
+      ><span>1–3 angles · L laptop · M sound · H hide</span
+      ><button id="inspect-library">Skill library</button><button id="read-volume">Open field manual</button><button id="inspect-station">Inspect laptop</button
+      ><button id="camera-focus" aria-pressed="false">Cinematic focus</button><button id="blind-control">Adjust blinds</button><button id="sit">Sit down</button
+      ><button id="use-terminal">Use terminal</button
+      ><button id="radio-control">Tune radio</button><button id="interact-control">Use centered object</button><button id="circuit" aria-pressed="false">Switch on task light</button>
+      <div role="group" aria-label="Graphics quality">
+        <output id="graphics-status">Graphics · Auto (Medium)</output>
+        <button data-graphics="Auto" aria-pressed="true">Auto</button>
+        <button data-graphics="Ultra" aria-pressed="false">Ultra</button>
+        <button data-graphics="High" aria-pressed="false">High</button>
+        <button data-graphics="Medium" aria-pressed="false">Medium</button>
+        <button data-graphics="Low" aria-pressed="false">Low</button>
+      </div>
+    </aside>
+    <div class="puzzle-sharing"><label><input id="share-counts" type="checkbox" checked> Count my puzzle progress</label><label><input id="share-puzzle" type="checkbox"> Share usage with Room 07 and Google Analytics</label></div>
+    <a id="project-visit" target="_blank" rel="noopener noreferrer">Visit project ↗</a>
+    <aside id="letter-pocket" aria-label="Collected items" hidden>
+      <span id="pocket-keys" hidden aria-label="Steel and brass keys"><img width="144" height="144" alt=""> KD–07</span>
+      <div class="letter-heading" hidden><span id="letter-count"></span><span>Drag to reorder</span></div>
+      <div id="letter-tiles" role="group" aria-label="Password letters, use arrow keys to reorder"></div>
+      <button id="try-letters" hidden>Try password ↵</button>
+    </aside>
+    <template id="paper-note">
+      <article class="paper-sheet">
+        <img class="paper-stock" alt="" draggable="false">
+        <div class="paper-ink">
+          <header><span class="paper-stamp"></span><span class="paper-serial"></span></header>
+          <div class="paper-message"></div>
+          <div class="paper-letters"></div>
+        </div>
+      </article>
+      <button class="pocket-note" data-n="0"></button>
+    </template>
+    <dialog id="game-viewer" aria-labelledby="game-name" aria-describedby="game-controls">
+      <strong id="game-name"></strong>
+      <div id="game-controls">
+        <span>Drag or use arrows to rotate</span>
+        <button type="button" data-reset>Reset</button>
+        <button type="button" data-return>Put back</button>
+      </div>
+    </dialog>
+    <dialog id="skill-reader" aria-label="Room 07 library">
+      <article class="folio-transcript">
+        <h1 class="folio-title"></h1><p class="folio-intro"></p>
+        <div class="folio-notes"></div>
+      </article>
+      <nav class="folio-tools" aria-label="Book controls">
+        <select id="folio-volume" aria-label="Book category"></select>
+        <select id="folio-contents" aria-label="Table of contents"></select>
+        <button id="previous-leaf" aria-label="Previous spread">←</button><span class="folio-progress" aria-live="polite"></span>
+        <button id="next-leaf" aria-label="Next spread">→</button>
+        <button id="folio-zoom" aria-label="Enlarge left page">Zoom page</button>
+        <a class="folio-source" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        <button id="folio-retry" hidden>Retry book</button>
+        <button id="folio-close">Close book</button>
+      </nav>
+    </dialog>
+    <dialog id="file-reader" aria-label="Document reader"></dialog>
+    <div id="object-controls">
+      <button id="leave-object" hidden>Back</button>
+      <span role="status" id="object-status"></span>
+      <input
+        id="command"
+        hidden
+        aria-label="Kanda terminal command"
+        enterkeyhint="send"
+        autocapitalize="off"
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="256"
+      />
+      <span id="terminal-suggestions" aria-live="polite" aria-atomic="true"></span>
+      <span id="terminal-output" aria-live="polite"></span>
+    </div>
+    </main>
+  </body>
+</html>

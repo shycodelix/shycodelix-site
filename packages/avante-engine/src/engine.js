@@ -128,8 +128,12 @@ class Mirror {
     this.player = { x: 0, y: 1.65, z: 0 };
     this.velocity = { x: 0, y: 0, z: 0 };
     this.radius = 0.35;
+    // The car is a body of its own: wider than the walker, and pointed by a
+    // heading the vehicle turns. Both match `World::car_radius` and
+    // `Vehicle::heading` in Rust, which is what a mirror is a mirror of.
+    this.carRadius = 1.05;
     this.driving = false;
-    this.car = { speed: 0, drift: 0, gear: 1, rpm: 900, boost: 0, top: 83, accel: 9.4, grip: 0.82, spool: 0.7, handbrake: false };
+    this.car = { speed: 0, drift: 0, heading: 0, gear: 1, rpm: 900, boost: 0, top: 83, accel: 9.4, grip: 0.82, spool: 0.7, handbrake: false };
     this.ticks = 0;
     this.fired = 0;
     this.hits = 0;
@@ -267,14 +271,30 @@ class Mirror {
       auto: input.auto_shift !== false,
       draft: input.draft || 0,
     }, car, this.fixed);
-    this.distance += car.speed * this.fixed;
+    // The nose follows the wheel, then the body follows the nose: the same yaw
+    // rule as `Vehicle::step`, wrapped so a car that circles all day keeps a
+    // heading a camera can read.
+    if (car.speed > 0.5) {
+      car.heading += car.drift * Math.min(1, car.speed / 30) * 1.9 * this.fixed;
+      if (car.heading > Math.PI) car.heading -= Math.PI * 2;
+      else if (car.heading < -Math.PI) car.heading += Math.PI * 2;
+    }
+    // The chassis moves along its heading, not along an axis, and it is wider
+    // than the walker: a wall costs the car the speed that ran into it, and a
+    // gap the feet fit through is still a wall to it.
+    const before = { x: this.player.x, z: this.player.z };
+    this.player.x += Math.sin(car.heading) * car.speed * this.fixed;
+    this.player.z -= Math.cos(car.heading) * car.speed * this.fixed;
+    let blocked = false;
     for (const box of this.boxes) {
-      const out = pushOut(box, this.player, this.radius);
+      const out = pushOut(box, this.player, this.carRadius);
       if (out) {
         Object.assign(this.player, out);
-        car.speed *= 0.86;
+        blocked = true;
       }
     }
+    if (blocked) car.speed *= 0.86;
+    this.distance += Math.hypot(this.player.x - before.x, this.player.z - before.z);
   }
 
   advance(dt, input = {}) {
@@ -314,7 +334,7 @@ class Mirror {
       player: [this.player.x, this.player.y, this.player.z],
       targets: this.targets.map((target) => ({ entity: target.id, p: [target.x, target.y, target.z], r: target.r, alive: target.alive })),
       boxes: this.boxes.map((box) => ({ entity: box.id, min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] })),
-      car: { speed: this.car.speed, gear: this.car.gear, boost: this.car.boost },
+      car: { speed: this.car.speed, gear: this.car.gear, boost: this.car.boost, heading: this.car.heading, reverse: this.car.speed < -0.05 },
       counters: { fired: this.fired, hits: this.hits, headshots: this.headshots, distance: this.distance },
     };
   }
@@ -410,7 +430,6 @@ class WasmBackend {
    a native module at runtime rather than bundled — a bundler that rewrote these
    paths would break the pair. If anything about that fails, the raw ABI below
    answers with the identical world. */
-const GLUE_URL = "/avante/pkg/avante_engine.js";
 const GLUE_WASM = "/avante/pkg/avante_engine_bg.wasm";
 
 class BindingsBackend {
@@ -496,8 +515,13 @@ class BindingsBackend {
   }
 }
 
+function loadModule(url) {
+  const target = globalThis.__AVANTE_GLUE_URL__ || url;
+  return import(/* webpackIgnore: true */ target);
+}
+
 async function loadBindings(seed) {
-  const glue = await import(/* webpackIgnore: true */ "/avante/pkg/avante_engine.js");
+  const glue = await loadModule("/avante/pkg/avante_engine.js");
   await glue.default({ module_or_path: GLUE_WASM });
   return new BindingsBackend(new glue.Avante(seed >>> 0));
 }
@@ -508,16 +532,19 @@ async function loadBindings(seed) {
  * Build an engine. Never throws: a missing module is a backend change, not an
  * error, because a game that cannot start is worse than a game on the mirror.
  */
-export async function createEngine({ seed = 0x5eed1234, tier = "high" } = {}) {
+export async function createEngine({ seed = 0x5eed1234, tier = "high", bindings = false } = {}) {
   let backend = null;
 
   // Three rungs, best first: the typed wasm-bindgen module, the raw ABI module,
-  // then the JavaScript mirror. Each failure is a step down, not an error — a
-  // game that cannot start is worse than a game on the mirror.
-  try {
-    backend = await loadBindings(seed);
-  } catch {
-    backend = null;
+  // then the JavaScript mirror. The typed rung is opt-in (`bindings: true`):
+  // the binding pair is not deployed (R-123), so the default path must not
+  // request `/avante/pkg/`, while the source feature stays available.
+  if (bindings) {
+    try {
+      backend = await loadBindings(seed);
+    } catch {
+      backend = null;
+    }
   }
 
   if (!backend) {

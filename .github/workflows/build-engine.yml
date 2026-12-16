@@ -1,21 +1,27 @@
 name: Build engine artifact
 
-# An engine bump is three files that have to move together: the pin in
-# engine.lock.json, the sources under crates/avante-engine, and the two committed
-# artifacts the page loads. Only the last one needs a Rust toolchain, which is why
-# it happens here: push the sources, dispatch this with the upstream revision, and
-# the artifacts land in the same commit as the pin. `wasm.yml` handles the case
-# where the sources moved on their own; this handles the case where the pin did.
+# An engine bump is two things that have to move together: the pin in
+# engine.lock.json and the two committed artifacts the page loads. The sources
+# are not in this repository — the build fetches the engine at the pin — so a
+# dispatch with an upstream revision is all it takes, and the artifacts land in
+# the same commit as the pin. `wasm.yml` handles the case where the engine moved
+# on its own; this handles the case where the pin did.
 on:
   workflow_dispatch:
     inputs:
       revision:
-        description: Full 40-character commit SHA of shycodelix/avante this build claims
-        required: true
+        description: Full 40-character commit SHA of shycodelix/avante this build claims (empty reads the newest green one)
+        required: false
       dry_run:
         description: Build and verify the artifacts without committing the pin
         type: boolean
         default: false
+  schedule:
+    # After the engine's own nightly build. A scheduled run resolves the newest
+    # revision whose `Avante Engine` workflow passed, so the pin and its
+    # artifacts move without a person and without a credential in another
+    # repository. Weekly, because this rebuild is the expensive one.
+    - cron: "11 6 * * 1"
 
 permissions:
   contents: write
@@ -35,12 +41,26 @@ jobs:
         with:
           node-version: 22
 
+      # One step answers "which revision", so the steps below read a single
+      # value whether it came from a person or from the engine's own CI.
+      - name: Resolve the revision
+        id: resolved
+        env:
+          REQUESTED: ${{ inputs.revision }}
+        run: |
+          if [ -n "$REQUESTED" ]; then
+            echo "revision=$REQUESTED" >> "$GITHUB_OUTPUT"
+            echo "Requested revision: $REQUESTED"
+            exit 0
+          fi
+          node scripts/engine-revision.mjs
+
       # The revision is checked against the upstream repository by fetching it,
       # not by matching a regular expression: a sha that no remote can serve
       # reads as pinned in every diff and fails on the machine that fetches it.
       - name: Validate the revision against shycodelix/avante
         env:
-          REV: ${{ inputs.revision }}
+          REV: ${{ steps.resolved.outputs.revision }}
         run: |
           node -e '
             const rev = process.env.REV || "";
@@ -60,7 +80,7 @@ jobs:
 
       - name: Move the pin
         env:
-          REV: ${{ inputs.revision }}
+          REV: ${{ steps.resolved.outputs.revision }}
         run: |
           node -e '
             const fs = require("fs");
@@ -87,13 +107,14 @@ jobs:
           # value of the whole script in addition to anything it logs, so
           # `VERSION` came out as "0.2.130\nundefined" and `cargo install` refused
           # it. The shape check below is the same mistake caught one step later.
+          ENGINE=$(bash scripts/fetch-engine.sh)
           VERSION=$(node -e '
             const fs = require("fs");
-            const toml = fs.readFileSync("crates/avante-engine/Cargo.toml", "utf8");
+            const toml = fs.readFileSync(process.argv[1], "utf8");
             const m = /wasm-bindgen\s*=\s*\{\s*version\s*=\s*"([0-9.]+)"/.exec(toml);
-            if (!m) { console.error("crates/avante-engine/Cargo.toml names no wasm-bindgen version"); process.exit(1); }
+            if (!m) { console.error("the engine crate names no wasm-bindgen version"); process.exit(1); }
             process.stdout.write(m[1]);
-          ')
+          ' "$ENGINE/crates/avante-engine/Cargo.toml")
           case "$VERSION" in
             [0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "::error::wasm-bindgen version read as '$VERSION'"; exit 1 ;;
@@ -105,7 +126,18 @@ jobs:
           wasm-bindgen --version
 
       - name: Test the crate natively
-        run: cargo test --manifest-path crates/avante-engine/Cargo.toml --locked
+        run: |
+          ENGINE=$(bash scripts/fetch-engine.sh)
+          cargo test --manifest-path "$ENGINE/crates/avante-engine/Cargo.toml" --locked
+
+      - name: Install Binaryen 134
+        run: |
+          curl -fsSL -o binaryen.tar.gz \
+            https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz
+          echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  binaryen.tar.gz" | sha256sum -c -
+          tar -xzf binaryen.tar.gz
+          echo "$PWD/binaryen-version_134.a/bin" >> "$GITHUB_PATH"
+          "$PWD/binaryen-version_134.a/bin/wasm-opt" --version
 
       - name: Build and stamp both artifacts
         run: bash scripts/build-avante.sh
@@ -132,5 +164,5 @@ jobs:
             echo "The committed artifacts already match this pin and these sources."
             exit 0
           fi
-          git commit -m "build(engine): rebuild the artifact against ${{ inputs.revision }}"
+          git commit -m "build(engine): rebuild the artifact against ${{ steps.resolved.outputs.revision }}"
           git push

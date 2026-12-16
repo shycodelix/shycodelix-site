@@ -110,7 +110,7 @@ export default function CommandPalette({ open, entries, onClose, onPick, label =
   return (
     <div className="cmdk" role="presentation" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div
-        className="cmdk-box"
+        className="cmdk-box ui-sheet"
         role="dialog"
         aria-modal="true"
         aria-label={`${label} palette`}
@@ -138,6 +138,7 @@ export default function CommandPalette({ open, entries, onClose, onPick, label =
         <ul className="cmdk-results" id="cmdk-results" role="listbox" ref={list} aria-label="Results">
           {results.map((entry, index) => (
             <li
+              className="ui-lift"
               key={entry.key}
               id={`cmdk-${entry.key}`}
               role="option"

@@ -113,7 +113,7 @@ export default function Tools({ open, handoff }) {
   const items = useMemo(() => searchTools(TOOLS, query, group), [query, group]);
   const nameOf = (id) => TOOLS.find((tool) => tool.id === id)?.name || id;
 
-  const visit = (id, handoff = null) => {
+  const visit = (id, handover = null) => {
     const tool = TOOLS.find((item) => item.id === id);
     if (!tool) {
       setNote("That tool is not in this folder.");
@@ -126,9 +126,9 @@ export default function Tools({ open, handoff }) {
     });
     if (tool.panel && PANELS[id]) {
       unlock("tools");
-      setIncoming(handoff);
+      setIncoming(handover);
       setPanel(id);
-    } else open(id, handoff);
+    } else open(id, handover);
   };
 
   // Smart drop and paste: the folder reads what it is given and opens the tool
@@ -146,9 +146,9 @@ export default function Tools({ open, handoff }) {
       setNote("Text files over 10 MiB are too large for the in-tab scratchpad.");
       return;
     }
-    const handoff = { ...routed, file, text: file ? "" : String(payload.text || ""), token: ++handoffCounter.current };
+    const arrival = { ...routed, file, text: file ? "" : String(payload.text || ""), token: ++handoffCounter.current };
     setNote(routed.label);
-    visit(routed.id, handoff);
+    visit(routed.id, arrival);
   };
 
   const paste = (event) => {

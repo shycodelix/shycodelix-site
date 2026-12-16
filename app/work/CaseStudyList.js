@@ -29,11 +29,11 @@ export default function CaseStudyList({ className = "cs-index" }) {
   const [active, setActive] = useState(ALL);
   const [query, setQuery] = useState("");
   // The floating preview: the row's own picture, following the hand on a
-  // desktop. It is the one motion on this list that a reduced-motion visitor
-  // never sees — the row already carries the picture, so nothing is lost.
+  // desktop. It is pointer-only by nature (a touch hand has no hover), not
+  // motion-gated: for every fine pointer it always follows.
   const [preview, setPreview] = useState(null);
   const previewCard = useRef(null);
-  const follow = useRef({ x: 0, y: 0, tx: 0, ty: 0, on: false, still: false });
+  const follow = useRef({ x: 0, y: 0, tx: 0, ty: 0, on: false });
   // The disciplines, the search and the studies one shows are decided outside
   // this component (`lib/work.js`), so the index holds two states of its own —
   // the chosen filter and the search — and the rest has a test.
@@ -43,14 +43,6 @@ export default function CaseStudyList({ className = "cs-index" }) {
   const field = useRef(null);
   const filterGroup = useRef(null);
   const writeClock = useRef(null);
-
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => { follow.current.still = query.matches; if (query.matches) setPreview(null); };
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
 
   // One rAF loop for the card, not one per pointer event: the card chases the
   // pointer with a spring-ish ease and the pointer only writes a target.
@@ -72,8 +64,9 @@ export default function CaseStudyList({ className = "cs-index" }) {
 
   const showPreview = (cs) => (event) => {
     if (event.pointerType !== "mouse") return;
+    // A study with no archive frame has no picture to follow the hand with.
+    if (!cs.lead) return;
     const point = follow.current;
-    if (point.still) return;
     point.tx = event.clientX;
     point.ty = event.clientY;
     if (!point.on) {
@@ -243,18 +236,24 @@ export default function CaseStudyList({ className = "cs-index" }) {
               onPointerLeave={(event) => { clearPointer(event); hidePreview(); }}
             >
               <span className="cs-index-image">
-                <img
-                  src={cs.lead.src}
-                  srcSet={cs.lead.srcSet}
-                  sizes="(max-width: 48rem) 42vw, 55vw"
-                  alt={cs.lead.alt}
-                  width={cs.lead.width || 1600}
-                  height={cs.lead.height || Math.round((cs.lead.width || 1600) / cs.lead.ar)}
-                  style={cs.lead.objectPosition ? { objectPosition: cs.lead.objectPosition } : undefined}
-                  loading="lazy"
-                  decoding="async"
-                />
-                {cs.lead.logo && <img className="cs-index-logo" src={cs.lead.logo} alt="" aria-hidden="true" loading="lazy" />}
+                {cs.lead ? (
+                  <img
+                    src={cs.lead.src}
+                    srcSet={cs.lead.srcSet}
+                    sizes="(max-width: 48rem) 42vw, 55vw"
+                    alt={cs.lead.alt}
+                    width={cs.lead.width || 1600}
+                    height={cs.lead.height || Math.round((cs.lead.width || 1600) / cs.lead.ar)}
+                    style={cs.lead.objectPosition ? { objectPosition: cs.lead.objectPosition } : undefined}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  // No archive frame on record: a typographic plate, not
+                  // another organisation's photograph.
+                  <span className="cs-index-plate" aria-hidden="true">{cs.slug.slice(0, 2).toUpperCase()}</span>
+                )}
+                {cs.lead?.logo && <img className="cs-index-logo" src={cs.lead.logo} alt="" aria-hidden="true" loading="lazy" />}
                 <span className="cs-index-badge">Case study</span>
                 <span className="cs-index-hover" aria-hidden="true">Open story <i>↗</i></span>
               </span>

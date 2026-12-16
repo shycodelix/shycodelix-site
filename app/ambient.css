@@ -1,0 +1,39 @@
+/* ---------------------------------------------------------------------------
+   Ambient motion: the one continuous animation every route carries, and the
+   scroll-linked hooks `Ambient` writes through transform only.
+
+   `amb-spin` turns the mark in the corner label (`shy*`) once a minute. It is
+   the slowest thing on the page on purpose: a mark that is alive, not a
+   decoration asking for attention. It is the one element in the layout on
+   every route, so no route is still.
+
+   `amb-drift` moves a wallpaper's light across the desk. `amb-float` lifts a
+   small dot on the record. All three are transform-only and run on the
+   compositor; none of them needs a frame from the main thread. Drift is a
+   translate, not a scale: scaling a full-screen gradient repaints it.
+
+   Durations come from the rune token table, and the loop periods are named
+   here because a continuous loop is a period, not an entrance.
+   --------------------------------------------------------------------------- */
+
+.amb-spin {
+  display: inline-block;
+  /* Its own layer: on the desk the corner label sits over a blurred glass
+     shell, and a fixed element that animates inside that shell makes the
+     browser re-blur the page every frame. Promoting the mark keeps the blur
+     still (measured: 11 fps -> 52 fps at 1440 on /os/desktop). */
+  animation: ambSpin 60s linear infinite;
+  transform-origin: 50% 52%;
+}
+@keyframes ambSpin { to { transform: rotate(1turn); } }
+
+.amb-drift { animation: ambDrift 74s linear infinite alternate; }
+@keyframes ambDrift {
+  from { transform: translate3d(-3%, -2%, 0); }
+  to { transform: translate3d(3%, 2%, 0); }
+}
+
+.amb-float { animation: ambFloat 9s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate; }
+@keyframes ambFloat { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -6px, 0); } }
+
+[data-ambient].is-amb { will-change: transform; }

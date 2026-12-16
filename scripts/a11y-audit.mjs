@@ -6,9 +6,9 @@
  * roles, form labels, heading order, `aria-*` that contradicts what is on
  * screen — the failures a screen reader meets before a colour does.
  *
- * It walks the four surfaces that are their own layout (the reader, the work
- * index, a case study, the desktop) and then opens the TOOLS window on the
- * desktop, because a folder of fourteen tools is where a label gets dropped.
+ * It walks the surfaces that are their own layout (the reader, the work
+ * index, a case study, the desktop) plus the walked room and the streamed
+ * world, where a label gets dropped.
  *
  * axe-core is not a dependency of this site — it is a check that runs in CI, so
  * it is installed there and resolved here at run time:
@@ -44,7 +44,8 @@ try {
 }
 
 const ROUTES = [
-  ["/", "the reader"],
+  ["/", "the reader home"],
+  ["/reader-mode/", "the reader"],
   ["/work/", "the work index"],
   ["/work/red-bull-wings-cup/", "Red Bull Wings Cup case study"],
   ["/work/pubg-mobile/", "PUBG Mobile case study"],
@@ -54,9 +55,13 @@ const ROUTES = [
   ["/work/vcl-ph/", "VCL Philippines case study"],
   ["/work/avante/", "Avante case study"],
   ["/links/", "the Links page"],
-  ["/os/", "the creator room"],
-  ["/os/?mode=room", "the walked creator room"],
-  ["/os/desktop/", "the desktop"],
+  ["/os/", "the world route, which redirects to the desk"],
+  ["/os/desktop/", "the desktop, with ROOM_07.EXE closed"],
+  // The agent terminal is the desk's window with the most chrome of its own: the
+  // permission pill, the lane pill that opens the picker, the profile pill and
+  // the picker's rows are labels inside the same surface the desk has always
+  // held, and a window inside a compliant shell is not compliant by inheritance.
+  ["/os/desktop/?app=terminal", "the desktop with the agent terminal open"],
 ];
 const VIEWPORTS = [
   { width: 320, height: 800 },
@@ -214,7 +219,7 @@ for (const [path, name] of ROUTES) {
     console.log(`\n${where} (${path})`);
     await page.setViewportSize(viewport);
     await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 45000 });
-    await page.waitForTimeout(path === "/os/desktop/" ? 2100 : 1400);
+    await page.waitForTimeout(path.startsWith("/os/desktop") ? 2100 : 1400);
     await audit(where);
     await checkReflow(where);
     if (viewport.width === 320) {
@@ -224,160 +229,50 @@ for (const [path, name] of ROUTES) {
   }
 }
 
-// The folder of tools is a window inside the desktop, and a link opens it by
-// name now, so the audit arrives the way a link does — `?win=tools` — instead
-// of hunting for an icon whose text the desk may not have rendered.
-for (const viewport of VIEWPORTS) {
-  const where = `the TOOLS window at ${viewport.width}×${viewport.height}`;
-  console.log(`\n${where} (/os/desktop/?win=tools)`);
-  await page.setViewportSize(viewport);
-  await page.goto(`${BASE}/os/desktop/?win=tools`, { waitUntil: "load", timeout: 45000 });
-  await page.waitForTimeout(2100);
-  if (await page.locator('.win[data-win="tools"]').count()) {
-    await audit(where);
-    await checkReflow(where);
-  } else {
-    failures.push({
-      where,
-      id: "surface-not-audited",
-      impact: "serious",
-      help: "The desktop did not open the TOOLS window from ?win=tools for the accessibility audit.",
-      helpUrl: "",
-      nodes: [],
-      count: 0,
-    });
-  }
-}
-
-// RASTER.TXT is the surface with chrome of its own — a divider, a Stop button
-// and a progress strip — so it is audited on its own at the narrowest width.
-{
-  const where = "RASTER.TXT at 320×800";
-  console.log(`\n${where} (/os/desktop/?win=tools&tool=raster)`);
-  await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(`${BASE}/os/desktop/?win=tools&tool=raster`, { waitUntil: "load", timeout: 45000 });
-  await page.waitForTimeout(2100);
-  if (await page.locator('.win[data-win="tools"]').count()) {
-    await audit(where);
-    await checkReflow(where);
-  } else {
-    failures.push({
-      where,
-      id: "surface-not-audited",
-      impact: "serious",
-      help: "The desktop did not open RASTER.TXT from the deep link for the accessibility audit.",
-      helpUrl: "",
-      nodes: [],
-      count: 0,
-    });
-  }
-}
-
-// The chat window is a live region on top of a live region: `role="log"` is
-// polite by default, and the status line announces the same reply. Two readers
-// for one sentence is worse than none, so the log is asked for `aria-live="off"`
-// here, at the width where the window is narrowest.
-{
-  const where = "FREEMILK_AI.EXE at 320×800";
-  console.log(`\n${where} (/os/desktop/?win=freemilk)`);
-  await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(`${BASE}/os/desktop/?win=freemilk`, { waitUntil: "load", timeout: 45000 });
-  await page.waitForTimeout(2100);
-  if (await page.locator('.win[data-win="freemilk"]').count()) {
-    await audit(where);
-    await checkReflow(where);
-    const live = await page.evaluate(() => {
-      const log = document.querySelector(".fmk-log");
-      const speaking = [...document.querySelectorAll('[role="status"]')]
-        .filter((el) => el.getAttribute("aria-live") !== "off");
-      return { logLive: log ? log.getAttribute("aria-live") : null, speaking: speaking.length };
-    });
-    if (live.logLive !== "off") {
-      failures.push({
-        where,
-        id: "live-region-double",
-        impact: "serious",
-        help: `The chat log is ${live.logLive ? `aria-live="${live.logLive}"` : "a live region by role"} while a status line announces the same reply, so one answer is read twice.`,
-        helpUrl: "",
-        nodes: [".fmk-log"],
-        count: 1,
-      });
-    }
-    if (live.speaking < 1) {
-      failures.push({
-        where,
-        id: "live-region-silent",
-        impact: "serious",
-        help: "The chat log is silent and no polite status region is left, so a reply is announced to nobody.",
-        helpUrl: "",
-        nodes: [".fmk-log"],
-        count: 1,
-      });
-    }
-  } else {
-    failures.push({
-      where,
-      id: "surface-not-audited",
-      impact: "serious",
-      help: "The desktop did not open FREEMILK_AI.EXE from ?win=freemilk for the accessibility audit.",
-      helpUrl: "",
-      nodes: [],
-      count: 0,
-    });
-  }
-}
+// The desk was re-shelled: `components/desktop/DesktopShell.js` is a new app
+// set (Finder, Terminal, Code, Preview, Settings…) whose windows carry
+// `data-window` and whose deep link is `?app=`, and the old `?win=…` tool
+// windows are gone with it. The plain desk is audited in ROUTES above; the
+// old TOOLS/RASTER/FREEMILK deep-link surfaces have no subject to audit, so
+// their sections are retired here rather than failing on windows that cannot
+// open. The re-shelled desk's logic gate is `scripts/check-desktop.mjs`.
 
 // The walked room is its own surface with controls of its own, so it gets the
 // same dedicated pass the tool windows get: axe, reflow, and the two facts
 // axe cannot see — that the sticks and Use are thumb-sized, and that the
 // canvas carries a name a screen reader can say.
-// Thumb-sized is 44px on a side: the target a finger lands on, measured on
-// the same boxes the audit's evaluate returns.
-const thumb = (box) => !box || (box.w >= 44 && box.h >= 44);
-
 {
-  const where = "the walked room at 320×800";
-  console.log(`\n${where} (/os/?mode=room)`);
+  // Room 07 is its own surface with its own controls, so it gets a dedicated
+  // pass: axe, reflow at 320, and the two facts axe cannot see — that the
+  // canvas carries a name a screen reader can say, and that the five skills it
+  // was built from are readable in the HUD.
+  const where = "Room 07 at 320×800";
+  console.log(`\n${where} (ROOM_07.EXE on the desk)`);
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(`${BASE}/os/?mode=room`, { waitUntil: "load", timeout: 45000 });
-  await page.waitForTimeout(2100);
-  if (await page.locator(".rw").count()) {
-    await audit(where);
-    await checkReflow(where);
-    const room = await page.evaluate(() => {
-      const named = (el) => el && (el.getAttribute("aria-label") || "").trim();
-      const stick = document.querySelector(".rw-stick-move");
-      const use = document.querySelector(".rw-use");
-      const box = (el) => el ? { w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height } : null;
-      return {
-        canvasName: named(document.querySelector(".rw-view")),
-        mapName: named(document.querySelector(".rw-map")),
-        stick: box(stick), use: box(use),
-        sticksNamed: Boolean(named(stick)),
-      };
-    });
-    if (!room.canvasName) {
-      failures.push({ where, id: "room-canvas-unnamed", impact: "serious", help: "The walked room's canvas has no accessible name.", helpUrl: "", nodes: [".rw-view"], count: 1 });
-    }
-    if (!room.mapName) {
-      failures.push({ where, id: "room-map-unnamed", impact: "serious", help: "The walked room's mini-map has no accessible name.", helpUrl: "", nodes: [".rw-map"], count: 1 });
-    }
-    if (!room.sticksNamed) {
-      failures.push({ where, id: "room-stick-unnamed", impact: "serious", help: "The movement stick has no accessible name.", helpUrl: "", nodes: [".rw-stick-move"], count: 1 });
-    }
-    if (!thumb(room.stick) || !thumb(room.use)) {
-      failures.push({ where, id: "room-touch-target", impact: "serious", help: `A touch control is smaller than 44px (stick ${JSON.stringify(room.stick)}, use ${JSON.stringify(room.use)}).`, helpUrl: "", nodes: [".rw-touch"], count: 1 });
-    }
-  } else {
-    failures.push({
-      where,
-      id: "surface-not-audited",
-      impact: "serious",
-      help: "The walked room did not mount from /os/?mode=room for the accessibility audit.",
-      helpUrl: "",
-      nodes: [],
-      count: 0,
-    });
+  const { openWorld } = await import("./lib/open-world.mjs");
+  await openWorld(page, { origin: BASE, timeout: 45000 });
+  await page.waitForSelector('[data-room="room07"][data-ready="true"]', { timeout: 45000 });
+  await page.waitForTimeout(1200);
+  await audit(where);
+  await checkReflow(where);
+  const room = await page.evaluate(() => {
+    const root = document.querySelector('[data-room="room07"]');
+    const named = (el) => el && (el.getAttribute("aria-label") || "").trim();
+    const skills = [...(root?.querySelectorAll("ul li") || [])].map((li) => li.textContent.trim());
+    return {
+      canvasName: named(root?.querySelector('[role="img"]')),
+      skills,
+      title: root?.querySelector("h2")?.textContent?.trim() || "",
+    };
+  });
+  if (!room.canvasName) {
+    failures.push({ where, id: "room-canvas-unnamed", impact: "serious", help: "The room's canvas has no accessible name.", helpUrl: "", nodes: ['[data-room="room07"] [role="img"]'], count: 1 });
+  }
+  if (room.skills.length !== 5) {
+    failures.push({ where, id: "room-skills-missing", impact: "serious", help: `The room lists ${room.skills.length} skills, not the five it was built from.`, helpUrl: "", nodes: ['[data-room="room07"] ul'], count: 1 });
+  }
+  if (!room.title) {
+    failures.push({ where, id: "room-title-missing", impact: "serious", help: "The room has no readable title.", helpUrl: "", nodes: ['[data-room="room07"] h2'], count: 1 });
   }
 }
 
@@ -400,4 +295,10 @@ if (failures.length) {
 
 if (consoleErrors.length) console.error(`\nBrowser console errors:\n  ${consoleErrors.join("\n  ")}`);
 if (httpErrors.length) console.error(`\nHTTP error responses:\n  ${httpErrors.join("\n  ")}`);
-process.exit(failures.length || consoleErrors.length ? 1 : 0);
+// The home page's own gate: a reveal that is visible, opaque sections, the chip
+// inside its line, a real portrait, no plate drawn empty. It prints its numbers
+// here, in the job that already has a browser and a served export.
+const { runHomeReaderGate } = await import("./home-reader-gate.mjs");
+const homeFailures = await runHomeReaderGate(`${BASE}/`);
+
+process.exit(failures.length || consoleErrors.length || homeFailures ? 1 : 0);

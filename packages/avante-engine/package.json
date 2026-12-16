@@ -17,16 +17,29 @@
     "./vehicles": "./src/vehicles.js",
     "./contracts": "./src/contracts.js",
     "./web": "./src/web.js",
-    "./ui-rune": "./src/ui-rune.js"
+    "./ui-rune": "./src/ui-rune.js",
+    "./loop": "./src/loop.js",
+    "./input": "./src/input.js",
+    "./pool": "./src/pool.js",
+    "./camera": "./src/camera.js",
+    "./design": "./src/design.js",
+    "./interactions": "./src/interactions.js",
+    "./craft": "./src/craft.js",
+    "./media-compute": "./src/media-compute.js",
+    "./room": "./src/room.js",
+    "./licences": "./src/licences.js"
   },
   "sideEffects": false,
   "scripts": {
-    "export": "node scripts/export.mjs"
+    "export": "node scripts/export.mjs",
+    "vendor:media": "node scripts/vendor-media.mjs",
+    "test:vendor": "node --test ../../scripts/test-avante-vendor.mjs"
   },
   "files": [
     "src",
     "scripts/export.mjs",
     "README.md",
-    "EXTRACTION.md"
+    "EXTRACTION.md",
+    "VENDOR.md"
   ]
 }

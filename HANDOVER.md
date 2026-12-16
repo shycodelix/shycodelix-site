@@ -223,30 +223,324 @@ target, and wasm-bindgen 0.2.130 installed, `cargo clean` plus
 `scripts/build-avante.sh` reproduces the committed module exactly — 63 350 B,
 `9dab1bee` — so the served artifact really is this repo's Rust and nothing else.
 
-The pin is the part that was wrong. `crates/avante-engine` is a **fork**: it has
-`gates.rs` and `sens.rs`, upstream has `broadphase.rs`, and its `[profile.release]`
-is sized and stripped where upstream's is default. Upstream at the pinned
-`4e3edd33` publishes 84 339 B / `c518c825`; this fork cannot produce those bytes.
-Every re-pin since `fb41fc81` (`90a085aa`, `5c9beb0`, `4e3edd3`) moved the
-revision and restamped `build.json` without changing a single byte of Rust, which
-is why the drift job stayed red through all of them.
+The pin was the part that was wrong, and the copy was why. `crates/avante-engine`
+was a **fork** — its own `gates.rs`, an older `device.rs`, no `model.rs` — and the
+build compiled the fork, not the pin. Every re-pin moved the revision and
+restamped `build.json` without changing a byte of Rust.
 
-So the lock now says both things: `revision` is the upstream contract this fork
-follows, and `artifact.origin: "site-fork"` with `artifact.sources` is what is
-actually served. `stamp-avante.mjs` records the toolchain that made the bytes,
-and `check:avante` fails if the lock's source hash, digest or byte count is not
-the module's. Equalling upstream's digest requires vendoring upstream's crate
-instead of this fork — a real migration, tracked in `docs/engine.md`.
-
-**Upstream's digest reproduces, so the migration is proven before it starts.**
-A scratch checkout of `avante@d92a46af` built with the workspace manifest on
-rustc 1.100.1 yields 84 406 B / `90cefa95` — the published artifact, byte for
-byte. The profile is identical to this crate's, so the size difference is code
-(`broadphase.rs`, `av_biome`, `av_height`, `av_sector`) and not flags. One trap
-worth remembering: copying only `crates/avante-engine` drops the workspace
-`[profile.release]` and produces 105 280 B, which reads as irreproducible.
+**2026-12-09: the fork is gone.** The crate is deleted, `scripts/fetch-engine.sh`
+checks out `shycodelix/avante` at the pin under `.cache/avante-engine/<sha>`, and
+the build compiles it in the engine's own workspace. At `b323d3c` the module is
+88 971 B / `c2dc6ba8…` — the engine's published artifact, byte for byte — and
+`check:avante` holds the committed module against the engine's own manifest.
+`artifact.origin` is `upstream`. `docs/engine.md` carries the migration note.
 
 `rust-toolchain.toml` now pins 1.100.1 plus the wasm target, `npm run
 engine:rebuild` names the build, and the `Engine rebuild` CI job rebuilds from
 source on every push and fails if `public/avante` or `engine.lock.json` changed
 — the only check that catches Rust edited without a rebuild.
+
+## Publishing to Freebuff Sites
+
+The desktop's Publish button takes the Next.js path, which builds with
+`opennextjs-cloudflare`. That build refused this app at Next **15.5.29** — past
+Next's two-year support window — so it never produced `.open-next/worker.js` and
+the publish request had nothing to upload ("Invalid publish request").
+
+Both halves are fixed:
+
+* **Next is 16.5.0.** The build, the export and the whole browser gate pass on it,
+  so the supported-major path is open again.
+* **The OpenNext scaffolding is gone** (`open-next.config.ts`, the root
+  `wrangler.jsonc`, the `preview`/`deploy`/`upload`/`cf-typegen` scripts, the
+  dependency, the dev hook in `next.config.mjs`, and the Cloudflare deploy
+  workflow). This app is a static export: the Worker it needs is
+  `sites-static/serve.js` — the export plus `/api/shell`, `/api/chat`,
+  `/api/llm/health` and `/api/health` — and that is what production serves.
+
+`deploy.json` declares that Worker, and `npm run check:deploy` resolves every path
+in it against the tree before a publish instead of during one: a module that
+moved, an `out/` that was never built, an entrypoint missing from the module list,
+an absolute or escaping path, a secret sitting in the asset directory. CI runs it
+straight after the export check, so a bad manifest fails a build rather than a
+release.
+
+Next 16 changed two things the checks noticed, and both are settled:
+
+* the not-found page is exported as `_not-found/` as well as `404.html`; the
+  export check now treats `_not-found` as the framework's copy of the same page
+  (no breadcrumbs, no skip target — it is not a destination);
+* `app/opengraph-image.png` and a generated `opengraph-image` route both
+  registered, so the home page carried two `og:image` tags. The card is now one
+  committed PNG at `public/opengraph-image.png`, named in the layout's metadata,
+  and the generated route is gone.
+
+## The legacy host, settled
+
+`shy-jble.freemilk.app` is **retired**: no workflow deploys it, and none was added.
+It answers 200 with a build from November and 404s `/api/health`, because its last
+deployment was the OpenNext Worker — the build this project cannot produce. A
+wrangler workflow for it would have to guess the Worker name that owns the custom
+domain (it is not recorded anywhere in this repo) and could only ever create a
+second Worker beside it, so a workflow would be a claim of maintenance that the
+repo cannot honour.
+
+What is maintained is `sites-static/serve.js`, published to Freebuff Sites from
+`deploy.json` for both environments. The one open consequence is recorded rather
+than hidden: `app/layout.js` and `scripts/check-export.mjs` still name
+`shy-jble.freemilk.app` as the canonical host, so canonical and Open Graph URLs
+point at a host serving a stale copy until either the domain is pointed at the
+Sites deployment (a dashboard action) or the canonical constant moves in the same
+commit as the metadata it feeds.
+
+## Why the Publish button still cannot build this project
+
+Four blockers were cleared, and the fifth is not ours to clear:
+
+1. Next 15.5.29 was outside the supported window — **fixed**, the app is on 16.5.0.
+2. OpenNext needs `.next/standalone` — **fixed**, the server build now sets
+   `output: "standalone"` and the static export is asked for by name.
+3. The engine's `import("/avante/pkg/avante_engine.js")` was folded to a literal in
+   the SSR chunk and esbuild tried to resolve it — **fixed** by routing the import
+   through a helper whose specifier comes from a global, so neither bundler can
+   fold it.
+4. `output: "export"` cannot carry a `force-dynamic` route — **fixed** for the
+   experiment by naming the API route `route.server.js` and adding it to
+   `pageExtensions` only in server mode.
+
+The build then completes (`Worker saved in .open-next/worker.js`), and the Sites
+deployer refuses the result: *"Wrangler produced an unsupported Worker module."*
+The module list is `deploy-entry.js`, `yoga.wasm`, `resvg.wasm` and
+`Geist-Regular.ttf.bin` — the last three come from `next/og`, which every
+`app/**/opengraph-image.js` route uses. Clearing that means taking the OG routes
+out of the runtime build, which is a real change: `scripts/og-sync.mjs` and
+`scripts/test-cards.mjs` both read those files as the source of the committed
+`public/og/*.png` cards. It is a scoped pass of its own, not a step to smuggle into
+a publish.
+
+## Handover: the sandbox runtime, and the order a publish happens in
+
+The engine grew four modules — `signal.js`, `prefabs.js`, `population.js` and `datamodel.js` — exported from `packages/avante-engine/src/index.js`. This is a JS-only surface: no new `av_[a-z_]+` export, so `engine.lock.json`, `public/avante/build.json` and the ABI list `check:avante` reads are unchanged, and the checked-in `.wasm` still matches its source.
+
+One trap worth keeping written down. `out/` is tracked, so a peer's rebuild and a local rebuild are mutually destructive in a rebase. The order that works, every pass:
+
+1. Commit the source changes while `out/` is untouched.
+2. `git fetch`, then `git rebase FETCH_HEAD`.
+3. Rebuild (`npm run build:export`) on the **merged** source, run the checks, commit `out/` on its own, and push.
+
+Rebuilding before the rebase is how a deploy ships the previous peer's feature set with your tests passing. And because `deploy.json` publishes `./out` through `sites-static/serve.js`, a stale `out/` is not a cosmetic problem — it is the site.
+
+## Handover: publishing is OpenNext now, and one line of it has to be patched
+
+`deploy.json` still describes the static worker, and Sites no longer accepts it: the environment answers `This environment uses Next.js caching. Run sites_prepare_next and deploy the OpenNext manifest it writes.` So publishing is three steps, in this order:
+
+1. `npm run build` must be `next build --webpack`. The Turbopack server build produces a worker bundle that dies at the first request with `ReferenceError: e is not defined` inside Next's own manifest loader; the webpack build of the same source does not. This is why `package.json`'s `build` script carries the flag.
+2. `sites_prepare_next` builds and bundles, writing `freebuff-sites-build/manifest.json` (the path `sites_deploy` wants) and `freebuff.wrangler.jsonc` (the local preview config).
+3. `npm run patch:opennext`, then `sites_deploy` with the manifest.
+
+Step 3 exists because of a real adapter gap, not a local quirk. Next 16.5 writes `server/functions-config-manifest.json` as soon as the build has a route handler — here `app/api/[...path]/route.server.js` — and `@opennextjs/cloudflare@1.20.12` does not bundle it. `NextNodeServer.getMiddlewareConfig()` reads it with `require()`, and inside workerd that throws an error with no `code`, so the method's own `catch` rethrows and **every route 500s**, including `/api/health`. That is what a 502 on the Sites URL looks like from outside.
+
+`scripts/patch-opennext-bundle.mjs` turns that one guard into `if (false)` in `freebuff-sites-build/worker/deploy-entry.js`. This site has no middleware, so the lookup has nothing to find and `undefined` is the answer Node gives a site without middleware anyway. Nothing else in the bundle is touched, and the script refuses to run if the guard is not exactly where it expects — a silent no-op there is a production 502.
+
+Two more things learned the hard way. The webpack build needs roughly 3 GB: leftover `wrangler dev` / `workerd` processes from a previous preview are enough to have it SIGKILLed mid-compile (exit 137), so kill them before `sites_prepare_next`. And `wrangler dev` re-bundles the entry, so its local output is not the file that ships; verify a patched bundle by pointing a temporary config's `main` at `freebuff-sites-build/worker/deploy-entry.js` itself.
+
+## Handover: the district stands on the pavement now
+
+This pass finished the items the last two briefs left open. In the engine:
+
+- `city.js` grew `sidewalkPath(path, { side, width })` — the lane offset to one kerb, in the same shape `streetPath` returns, so `pointOnStreet` walks it unchanged.
+- `population.js` places people on a pavement first and only falls back to a free cell (a walker in the lane reads as a bug even when the car beside them is a coincidence), vehicles carry a `span`, and `LOD_DETAIL` / `detailDistance(part, lod)` put the detail bands on the same budgets that decide how many people a ring draws.
+- `prefabs.js` gained a `seat` component (each vehicle's driver position, in the car's own space). `datamodel.js` spawns a driver in that seat for every cruising car, and the new `FixedUpdate` system drives cars on the 120 Hz clock (ping-pong inside their own chunk, so the streamer can drop the chunk safely) with drivers placed from the seat after the cars move.
+- `interactables.js` is the engine-side registry a HUD asks "what can I press E on, nearest first". Distance decides; action priority only breaks a near-tie.
+- The pause menu's Engine tab has the sandbox drawer: the registry's prefabs, spawnable at your feet through `renderer3d.spawn()`, which gives the entity the same `npc`/`vehicle`/`prop` shape a streamed one has (otherwise it exists in the DataModel and is invisible on screen).
+
+`check:craft` now fails if the crowd's detail bands stop coming from `LOD_DETAIL`, or if any LOD budget grows outward.
+
+The two draw-cost items this section used to list as open are closed:
+
+- **The crowd draw is SoA.** `district3d.js` keeps walker state in packed `Float32Array`s (anchor x/z, yaw, speed, span, scale, phase) instead of one object per walker, and `writeInstanceMatrix()` composes `Rx·Ry·Rz` scale and translation straight into each `InstancedMesh`'s `instanceMatrix.array`. No `Object3D`, no `Matrix4`, no `setMatrixAt` per body part on the hot path. The maths is held to Three's own `Object3D.updateMatrix` by a numeric test in `test-openworld.mjs` (five poses, all 16 elements, 1e-6), and `check:craft` now fails if the crowd goes back to copying through `setMatrixAt`.
+- **Prefab clones are pooled on stream-out.** `datamodel.js` keeps a per-prefab bucket of released, already-validated `components` and hands one to the next spawn of that prefab, so a ring swap no longer pays a `zod` parse per pedestrian. Entity objects are never recycled — a stale handle has to stay stale — and a spawn that overrode its components keeps its bespoke clone out of the bucket. `workspace.stats().reused` counts the reuses; `test-engine-sandbox.mjs` covers reuse, entity identity and the custom-components exemption.
+
+**Still open, honestly:** the Rust mirror plus its parity check — blocked, not skipped: this host has no `cargo`, `rustc` or `wasm-pack`, so `crates/avante-engine` cannot be built or verified here.
+
+### The pass after that: the draw cost and the streaming cost
+
+- **Traffic joined the crowd on the direct path.** `trafficField` now keeps anchor/yaw/speed/span/phase in packed arrays and writes body, cabin, occupants and both lamps straight into the instance buffers, so the district has no per-part `Matrix4` on the frame at all. `check:craft` refuses `setMatrixAt` in either builder.
+- **Detail fades instead of popping.** Hair and limbs leave over 4 and 6 metres off their `LOD_DETAIL` bands, so a crowd does not shed its arms in unison at one radius.
+- **The clone pool has a ceiling.** A bucket stops at `recycleLimit` (default 200) per prefab; `stats().retained` reports what is held, and `stats().reused` what came back. A drive cannot keep a clone per pedestrian ever spawned.
+- **The ring no longer rebuilds for nothing.** `render3d.stream()` streams the ring unforced and only rebuilds the living layer when the sector set actually changed; a walker inside the same ring survives a chunk swap.
+- **`buffers().dirty`** is the transform generation counter — compare it with the value you drew and a still frame needs no redraw.
+- **`packages/avante-engine/src/crowd.js`** exports `describeCrowd(buffers, { eye })`: walkers, nearest distance, dirty counter, and the kind table, with no Three and no prefab registry in the import graph. `npm run check:crowd` is the standalone gate for the crowd and the pool (131 walkers, 130 clones reused across a ring swap, bucket capped at 32 of 32).
+- **The Engine tab** now prints `N clones reused`, and `check:boot` asserts the snapshot carries the counter.
+- **`check:craft`** prints which path the crowd draws through, refuses an instanced builder it has no budget for, and requires a `cap` in every live builder's signature. `check:a11y` now sweeps `/os/?mode=world&debug=1`, and `patch:opennext` prints each patched file's line count.
+
+**Two roadmap items were deliberately not built:** per-sector mesh splitting for culling (it costs ~4× the draw calls to save instanced writes on a ring that is already one pass — a real trade, but one that needs a frame-budget review, not a checkbox) and a per-walker wardrobe seeded from the sector (the appearance already comes from the sector's own population seed, so a rebuilt ring reproduces the same wardrobe; there is nothing left to add).
+
+**A regression this pass found the hard way:** the crowd's fade first read its per-walker scale before that `const` was initialised, so `update()` threw a TDZ error on the first frame and the whole WebGL view silently fell back to the 2D canvas (the promise rejects inside `.then`, so nothing reaches the console). `npm test`, `lint` and `typecheck` were all green. `test-openworld.mjs` now drives `crowd()` and `trafficField()` headlessly with real `THREE` objects for two frames and asserts finite, changing matrices, which is the check that would have caught it. **The deployed page is the only place this class of failure shows up**, so the browser check after a deploy is not optional.
+
+Baseline for the next pass: `npm test` 377+ tests, `check:crowd` 131 walkers / 130 reuses, live district 251 entities across 25 sectors (crowd 115, traffic 32, props 88), zero console errors on the deployed world page.
+
+**Publishing:** `npm run patch:opennext` is now also `postbuild`, so `sites_prepare_next`'s own `npm run build` patches Next's manifest require in `node_modules` *before* OpenNext bundles, and the bundle ships fixed without anyone remembering a second command. The script still patches an already-built `worker/deploy-entry.js` when it finds one, and exits non-zero if either target's shape has moved.
+
+Production URL: `https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site`. Production is the OpenNext Worker, so `/api/*` (health, shell, chat) runs there now — `deploy.json` and `sites-static/serve.js` describe the static worker that Sites no longer accepts, and are kept only because `check:deploy` reads them.
+
+### The pass after that: the car slot
+
+The character slot was already a real rigged model when this pass started; the
+car slot was the last thing still drawn from boxes, and its roadmap note had the
+right diagnosis but the wrong asset. `ToyCar.glb` is one welded mesh (its wheels
+live inside the body), at a 734-unit showcase scale, so it can neither roll nor
+be resprayed as a coupe. So the slot is closed with a model shaped for it:
+
+- `public/assets/open-world/vehicles/CityCar.glb` — CC0, Innerscene, 46628
+  bytes, 4.09 × 1.37 × 2.02 m, 22 parts with separate tyre and hub nodes and
+  named kit materials. A manifest row the build gate verifies, plus a notices
+  row; `prebuild` and `build:export` refuse to ship without it.
+- `components/openworld/gltf.js` grows three helpers. `fitVehicle` turns a
+  nose-along-Z car onto the district's +X heading, scales the longest run to the
+  coupe's 1.9 m, puts the tyres on y = 0 and centres the body. `tagVehiclePaint`
+  derives the respray tag from material names (`Kit white`, `Kit blue`) and
+  refuses glass, tyres, lamps and chrome, so `setVehicle` colours a body instead
+  of nothing. `wheelSpinNodes` keeps only the wheels that can spin in place — a
+  node whose geometry is off its own origin would orbit a point beside the car,
+  so it is left static, which is a smaller artefact than a wheel on a leash.
+- `render3d.js` binds it: the procedural coupe parts are hidden (not disposed —
+  they are the fallback), the underglow survives, the wheels turn by distance
+  over the 0.16 m tyre rather than on a clock, and `stats().carPaint` reports how
+  many materials a respray would reach. Tests hold all three behaviours.
+
+`npm test` 393/393, `check:3d` 4 assets, `lint`/`typecheck` 0, `build:export` 0
+with `CityCar.glb` in the export. **Not verified visually:** the car's heading
+and wheel roll are geometry, checked by numbers only — the deployed page is the
+first place this pass can see the car in the street.
+
+### The pass after that: the build that would not deploy
+
+The Vercel failure was one rule in Next 16.5 and one file name in this repo.
+`app/api/[...path]/route.server.js` carries `.server` so the static export omits
+the route; that makes the webpack entry `app/api/[...path]/route.server`, and
+`flight-manifest-plugin.js` emits a client reference manifest only for an entry
+matching `/\/route$/`. The trace still listed `route_client-reference-manifest.js`,
+Next's standalone copy warned, and Vercel's collector failed the build — eighteen
+times. `patch-opennext-bundle.mjs` now writes the empty manifest the route would
+have had into both trees and fails loudly if a traced one is still missing.
+
+`/api/health` was a second, quieter bug: it handed the static worker a 404 ASSETS
+mock, so Vercel answered 503 for a healthy site. The route proxies to its own
+origin on a Node host, and the home probe accepts either `/` or `/index.html`.
+
+The CC-BY character rows are gone (CesiumMan, Fox); the CC0 hero stands in, found
+by `role`, playing its walk clip. Not started, honestly: the site's photographic
+and icon upscaling, the mobile HUD pass, the drive-in garage bay, and the Rust
+mirror (no toolchain here). Freemilk is retired and deploys nothing.
+
+### Engine propagation, for whoever has the credentials
+
+This workspace can read `github.com/shycodelix/avante` (public clone) and push
+only `shycodelix-site`; `gh` is not installed and no token for the other repos
+exists here. To propagate: clone `avante`, copy
+`packages/avante-engine/src/{procgen,population,assets,datamodel,gates}.js` and
+`components/openworld/{gltf,district3d,stream}.js` changes upstream first, bump
+`avante.manifest.json`, then mirror the same files into `avanteesports` and
+`clipfarm` (their only difference is the mount path), and run each repo's
+`npm test` plus `node scripts/verify-3d-assets.mjs` before pushing. Internal
+handover notes belong in `avante/.internal/HANDOVER_SUMMARY.md`, untracked, per
+the brief.
+
+
+### The room route's metadata and skip contract
+
+`/room` is a route like any other to the crawler and to `check-export.mjs`, and its
+contract is written down here because it was learned three red runs in a row:
+
+- **One share card.** `app/room/page.js` points `openGraph.images` and
+  `twitter.images` at `/og/os.png` — the penthouse is the district's card, and a
+  route may reuse a card that exists rather than ship a second PNG nobody drew.
+- **The trail.** Two stops: Reader mode at `/`, The creator room at `/room`, in
+  the same `BreadcrumbList` shape `/os` uses, plus a `Place` node describing the
+  room itself. `check-export` requires `BreadcrumbList` on every deep route and
+  `check-seo-live.mjs` names `/room` in its route table, so the audit fails if
+  the page falls out of the index.
+- **The skip target is three things at once.** The element the skip link lands in
+  must carry `id="content"` (the link's own href), `data-skip-target` (the marker
+  `check-export` reads), and `tabIndex={-1}` so focus can actually land; the room
+  root in `components/CreatorRoom3D.js` carries all three, and
+  `app/room/room.css` paints its `:focus-visible` ring.
+- **Touch targets.** The room's two corner buttons and its action pill are 44 px
+  squares, the same floor the walked room's sticks and Use button are held to.
+  The pause and licences windows both live inside `.croom-window`, which caps at
+  `min(76vh, 620px)` and scrolls — a long credit list scrolls inside the window
+  rather than pushing its close button off a phone.
+
+- **Touch targets.** The room's two corner buttons and its action pill are 44 px
+  squares, the same floor the walked room's sticks and Use button are held to.
+  The pause and licences windows both live inside `.croom-window`, which caps at
+  `min(76vh, 620px)` and scrolls — a long credit list scrolls inside the window
+  rather than pushing its close button off a phone.
+
+### The desk terminal's agent contract
+
+`components/desktop/Apps.js`'s `Terminal` is the desk's shell with the vendored
+agent layer behind it. What a reader of the code needs to know, learned across
+this pass:
+
+- **One model pick per render.** `activePick` is a `useMemo` over the session's
+  pinned model, and the pill, the turn, the allowance check and the picker all
+  read it — a pill and the turn it labels can never disagree about which lane
+  was spent.
+- **The lane pill is a control.** It opens `term-picker`, the pool plus the edge
+  profile as rows inside the window (not a floating menu), with the pinned one
+  named by `aria-pressed`. The profile pill cycles `PROMPT_PROFILES`; `/prompt`
+  names and sets the same four, and prints `SAFETY` with them.
+- **An answer is three parts.** `parseStructured` splits it, the scrollback
+  prints the prose, then a `reasoning ·` line and a `patch · <lang> · n lines`
+  heading with the patch under it — a cached or on-record fallback keeps its
+  label on the prose exactly as before.
+- **The rail is aged, not captioned.** `/sessions` groups `rail` — the desk's
+  own rows, whose `updatedAt` is the moment they were last touched; the turn
+  that just ran updates the live row. The ages are `relativeAge`'s, so they tick
+  like the app shell's.
+- **The sponsor slot is one card a turn.** `sponsorFor(session.turn)` is called
+  once in `prompt()` and only when `adsEnabled({ ads })`; `/ads` off renders no
+  card at all. `scripts/test-agent.mjs` holds the whole layer to that contract,
+  and its export-set test is the parity gate against upstream's `ai-cli.js` —
+  copy the agent half there first, then let this suite name what is missing
+  (`packages/avante-engine/VENDOR.md` records the rule).
+- **The sponsor slot is one card a turn.** `sponsorFor(session.turn)` is called
+  once in `prompt()` and only when `adsEnabled({ ads })`; `/ads` off renders no
+  card at all. `scripts/test-agent.mjs` holds the whole layer to that contract,
+  and its export-set test is the parity gate against upstream's `ai-cli.js` —
+  copy the agent half there first, then let this suite name what is missing
+  (`packages/avante-engine/VENDOR.md` records the rule).
+
+### The Telegram bridge, and how it stays one bot
+
+`@avanteenginebot` has two transports and one pure half, and the split is the
+whole point:
+
+- **The pure half is vendored.** `packages/avante-engine/src/agent.js` carries
+  the five commands (`/start`, `/buffy <task>`, `/model <lane>`, `/status`,
+  `/clear`), `chunkReply` (4,000 chars, split on a blank line, then a line,
+  then hard, never dropping a tail), `sameSecret`, the fail-closed allowlist
+  (`TELEGRAM_ALLOWED_CHAT_IDS`; an unset env allows nobody), `tg:<chatId>` and
+  `/status`. `crates/avante-engine/src/telegram.rs` mirrors it in std Rust.
+- **The webhook is a transport, not a brain.**
+  `app/api/telegram/webhook/route.server.js` — the `.server.js` suffix keeps it
+  out of the static export, so it exists only on the server build the webhook
+  URL points at, and `api-docs.mjs` stays the four routes the worker serves.
+  It verifies `X-Telegram-Bot-Api-Secret-Token` with `timingSafeEqual`
+  (`TELEGRAM_WEBHOOK_SECRET`), dedupes `update_id` in a bounded set, answers
+  through `askShell` with this deployment's own origin, and heartbeats
+  `sendChatAction: typing`. `TELEGRAM_BOT_TOKEN` and the two other secrets come
+  from the environment only; none is logged.
+- **The rail is where a chat lands.** `kind: "telegram"` is the first group a
+  session qualifies for, so the desk's `/sessions` shows `TELEGRAM` rows of the
+  same sessions the phone started. The absorption gate
+  (`inspect → license → distill → verify`) rides in the same layer, and Buffy's
+  `/buffy` answer carries the `VerifyBeforeClose` checklist with it.
+- **Not wired yet, honestly:** the `teloxide` long-polling binary (a token and
+  a network are runtime things no CI can verify), and the Rust half of the
+  absorb pipeline. The webhook needs `TELEGRAM_BOT_TOKEN`,
+  `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_ALLOWED_CHAT_IDS` set on the host
+  that serves `/api/*`, plus `setWebhook` pointed at that URL with the same
+  secret.

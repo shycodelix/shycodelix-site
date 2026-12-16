@@ -151,6 +151,7 @@ export default function AvanteStudio({ open }) {
                 <button
                   type="button"
                   className={selected === target.entity ? "on" : ""}
+                  aria-current={selected === target.entity ? "true" : undefined}
                   onClick={() => setSelected(target.entity)}
                 >
                   <b>Sphere_{String(target.entity).padStart(3, "0")}</b>
@@ -176,6 +177,10 @@ export default function AvanteStudio({ open }) {
           {selectedTarget ? (
             <>
               <p className="studio-id">Sphere_{String(selectedTarget.entity).padStart(3, "0")}</p>
+              {/* Three sliders labelled X, Y and Z say nothing to a screen
+                  reader on their own: the entity they belong to is only in the
+                  heading above them, and a keyboard user tabbing straight here
+                  never passes it. */}
               {["x", "y", "z"].map((axis, index) => (
                 <label key={axis} className="studio-field">
                   <span>{axis.toUpperCase()}</span>
@@ -185,6 +190,7 @@ export default function AvanteStudio({ open }) {
                     max={index === 1 ? 4 : 12}
                     step="0.1"
                     value={selectedTarget.p[index]}
+                    aria-label={`${axis.toUpperCase()} of Sphere_${String(selectedTarget.entity).padStart(3, "0")}`}
                     onChange={(event) => move(index, event.target.value)}
                   />
                   <b>{selectedTarget.p[index].toFixed(1)}</b>

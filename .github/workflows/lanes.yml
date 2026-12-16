@@ -1,0 +1,41 @@
+name: Ask every model in the pool
+
+# The free-model pool is the product: a model id that stops answering must be
+# found by a check, not by a person waiting on a reply. This asks OpenRouter's
+# own catalogue which ids answer, then asks each pool id the same tiny prompt.
+#
+# It is its own workflow on purpose: the worker that applies patch sets pushes
+# with GITHUB_TOKEN, and GitHub does not let that token change a workflow file,
+# so a CI edit cannot ride in a patch set.
+
+on:
+  schedule:
+    - cron: "23 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lanes:
+    name: Ask every model in the pool, for real
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The pool, asked for real
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "OPENROUTER_API_KEY is not set, so the lane check did not run." >> "$GITHUB_STEP_SUMMARY"
+            echo "OPENROUTER_API_KEY is not set, so the lane check did not run."
+            exit 0
+          fi
+          if [ ! -f scripts/check-lanes.mjs ]; then
+            echo "scripts/check-lanes.mjs is not on this tree yet, so nothing was asked." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node scripts/check-lanes.mjs --strict
