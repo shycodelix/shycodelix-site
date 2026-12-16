@@ -19,6 +19,7 @@ import { timingSafeEqual } from "node:crypto";
 // static export never compiles a `*.server.js` route, so CI did not catch the
 // depth: the server build did, and the deploy failed on it twice.
 import { askShell } from "../../../../lib/ask.js";
+import { avaCodingSystem } from "../../../../lib/llm/ava-coding.js";
 import {
   ackFor,
   applyJobCommand,
@@ -277,18 +278,23 @@ async function coalesceWindow(chatId, text) {
  * hops) is not a model answering, so the shell's keyed
  * lane gets the turn before any diagnostic is rendered.
  */
-async function askChatRouter(prompt, origin, system = "") {
+async function askChatRouter(prompt, origin, facts = null) {
   const clock = new AbortController();
   const timer = setTimeout(() => clock.abort(), 20_000);
   try {
     // The facts ride as a system message when the deployment has them, so a
     // lane answers about the work from the same file the facts answer comes
     // from. Without them the prompt is unchanged.
-    const body = system
+    const promptContext = avaCodingSystem(
+      prompt,
+      facts ? botSystemPrompt(facts) : "",
+      facts ? statusBrief(facts) : "",
+    );
+    const body = promptContext
       ? {
           bot: "freemilk",
           messages: [
-            { role: "system", content: system },
+            { role: "system", content: promptContext },
             { role: "user", content: prompt },
           ],
           rtk: false,
@@ -719,7 +725,7 @@ export async function POST(request) {
   // weak-lane bit, and a total failure gets the red one.
   const seed = update.update_id;
   let reply = "";
-  const routed = await askChatRouter(askText, request.url, facts ? botSystemPrompt(facts) : "");
+  const routed = await askChatRouter(askText, request.url, facts);
   if (routed?.reply) {
     rememberLane(chatId, routed.lane, routed.model);
     reply = `${composeReply({ ack: ackFor(askText, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: askText })}\n\nlane: ${routed.lane}`;
