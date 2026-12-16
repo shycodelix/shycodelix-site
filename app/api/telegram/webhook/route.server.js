@@ -65,6 +65,7 @@ import {
 } from "../../../../packages/avante-engine/src/policy.js";
 import MODEL_POLICY from "../../../../packages/avante-engine/registry/models.js";
 import { createPluginHost, pluginsReply } from "../../../../packages/avante-engine/src/plugins/index.js";
+import { imageCommand } from "../../../../packages/avante-engine/src/image.js";
 
 /**
  * The money state and the paid gate for the bot's own answers. One cached read a
@@ -546,6 +547,11 @@ async function answer(parsed, prompt, status = null) {
         "refusals: a licence off the permissive list, or an upstream commit shorter than 40 characters, is a refusal, not a review.",
       ].join("\n");
     }
+    case "image":
+      // Off until a free or local image lane is set in the env. With none, this
+      // returns one honest line and makes nothing; an edit keeps the original at
+      // full size. No endpoint or key is ever printed.
+      return imageCommand(parsed.arg, process.env);
     case "clear":
     case "reset": {
       chats.delete(telegramSessionKey(prompt.chat.id));
