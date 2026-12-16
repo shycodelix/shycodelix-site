@@ -33,8 +33,11 @@ export default function MotionSwitch() {
   }
 
   return (
-    <button className="yx-motion-switch" type="button" aria-pressed={paused} onClick={toggle}>
-      <span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span> Background motion
+    <button className="yx-motion-switch" type="button" aria-label="Background motion" aria-pressed={paused} onClick={toggle}>
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        {paused ? <path d="M5 3v10l8-5z" /> : <path d="M4 3h3v10H4zm5 0h3v10H9z" />}
+      </svg>
+      <span data-yx-label>Background motion</span>
     </button>
   );
 }

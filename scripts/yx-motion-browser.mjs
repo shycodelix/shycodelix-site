@@ -64,6 +64,10 @@ try {
     await page.keyboard.press("Enter");
     const close = page.locator(".desk-win").getByRole("button", { name: /^Close / });
     await close.waitFor({ state: "visible" });
+    await page.waitForFunction(() => {
+      const image = document.querySelector(".desk-win .preview-stage img");
+      return image?.complete && image.naturalWidth > 0;
+    });
     if (captures) await page.screenshot({ path: join(captures, `lab-preview-${width}.png`) });
     await close.click();
     assert.equal(await page.locator(".desk-win").count(), 0);

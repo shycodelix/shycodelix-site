@@ -2381,3 +2381,5 @@ body:has(.desk[data-surface="lab"]) .cb-set { display: none; }
 .desk .lab-desktop-links nav a { color: var(--n-900); font-size: 13px; font-weight: 650; padding-block: 10px; }
 .desk .lab-desktop-links nav a:focus-visible { outline: 2px solid var(--n-900); outline-offset: 3px; }
 [data-yx-paused] .lab-desktop-art { animation-play-state: paused; }
+/* Keep the direct workspace visible while the generic route wrapper settles. */
+.rt:has(.desk[data-surface="lab"]) { opacity: 1 !important; transform: none !important; }
