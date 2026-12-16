@@ -71,6 +71,8 @@
     "fast-check": "^3.23.2",
     "playwright": "^1.65.2",
     "typescript": "5.9.3",
+    "wrangler": "4.169.1"
+  }
     "wrangler": "4.148.0"
   },
   "overrides": {
