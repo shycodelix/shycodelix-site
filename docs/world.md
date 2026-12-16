@@ -321,7 +321,26 @@ effective gain 0 while muted; one toggle unmutes, effective = master × channel;
 channel gains clamp to `[0,1]`, unknown channel ignored (property); the four
 channels always exist; deterministic, input untouched.
 
-### Next features (planned)
+### Feature 7 — local high scores (`lib/world/progress.js`)
 
-high-scores/progress → minimap/compass. Each a model + property tests here,
-render/UI in CI.
+A top-ten leaderboard kept on the machine: a cleaned name and a number each,
+always sorted high → low. A score qualifies when the board is not full or beats
+the lowest; `addScore` returns the rank so the UI can prompt for a name. Saves to
+a versioned blob and round-trips (whole-world save is subsystem 6; this sits
+beside it).
+
+| function | does |
+| --- | --- |
+| `cleanName` / `createBoard` / `qualifies` | name hygiene; board; gate |
+| `addScore(board, name, score)` → `{board, rank}` | add, returns rank or null |
+| `topScore` / `saveBoard` / `loadBoard` | read; serialise; load |
+
+Invariants (proved in `scripts/test-world-progress.mjs`, 5/5): always sorted and
+within the cap (property); qualifies iff not full or beats the lowest, a reject
+changes nothing; names trimmed/capped/upper/non-empty (property); round-trips,
+bad version refused, load re-sorts/cleans; deterministic, input untouched.
+
+### Next feature (planned)
+
+minimap/compass (and interaction prompts hidden by default). A model + property
+tests here, render/UI in CI.
