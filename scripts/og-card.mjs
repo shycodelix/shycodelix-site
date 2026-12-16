@@ -19,7 +19,7 @@ export const CARD_SAFE = { x: 250, y: 260, width: 700, height: 240 };
 export const ROW_BOXES = [
   { name: "desktop", width: 330, height: 108 },
   { name: "phone", width: 92, height: 78 },
-  { name: "phone-stacked", width: 121, height: 64 },
+  { name: "phone-stacked", width: 190, height: 100 },
 ];
 
 /** Wrap a card's element in the scale frame and render it at the full pixel size. */

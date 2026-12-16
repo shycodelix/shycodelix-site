@@ -1386,9 +1386,9 @@ body:has(.ho-page)::after {
   .ho-work {
     grid-template-columns: minmax(0, 1fr) 40px;
     grid-template-areas:
-      "media arrow"
+      "media media"
       "copy copy"
-      "skills skills";
+      "skills arrow";
     row-gap: 8px;
   }
   .ho-work-media {
