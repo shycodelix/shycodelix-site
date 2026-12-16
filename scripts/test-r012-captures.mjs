@@ -29,11 +29,11 @@ test("R-012 sandbox perf hook is read-only and never assigned", () => {
 test("R-012 tall full pages tile below 8192 device px instead of repeating content", () => {
   assert.match(src, /TILE_LIMIT/);
   assert.match(src, /pageBox\.height \* DPR > TILE_LIMIT/);
-  assert.match(src, /Page\.captureScreenshot/);
-  assert.match(src, /captureBeyondViewport: true/);
-  assert.match(src, /clip: \{ x: 0, y, width: pageBox\.width, height: h, scale: DPR \}/);
+  assert.match(src, /window\.scrollTo\(0, sy\)/);
+  assert.match(src, /cropTop = Math\.round\(\(y - scrollY\) \* DPR\)/);
+  assert.match(src, /facts\.stats = pageStats/);
   assert.match(src, /composite\(pieces\)/);
-  assert.match(src, /\.png\(\)/);
+  assert.doesNotMatch(src, /Page\.captureScreenshot/);
 });
 
 test("R-012 list includes the four routes and skips the missing /pro route", () => {

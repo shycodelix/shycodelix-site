@@ -327,6 +327,8 @@ try {
   // longer than two minutes to encode once. The clip is the app window when the
   // desk has one: the rest of the desk is the same in every capture, and a
   // smaller rectangle is a cheaper one to encode.
+  // stats() is read at the shutter, before tiling scrolls or hides fixed chrome.
+  const pageStats = await stats();
   const win = await page.locator(".desk-win").first().boundingBox().catch(() => null);
   const shot = !FULL_PAGE && win && win.width > 0
     ? { clip: { x: Math.round(win.x), y: Math.round(win.y), width: Math.round(win.width), height: Math.round(win.height) } }
@@ -336,32 +338,45 @@ try {
   const pageBox = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }));
   if (FULL_PAGE && pageBox.height * DPR > TILE_LIMIT) {
     // The single fullPage shutter repeats the top of the page past 8192 device
-    // pixels on SwiftShader, so take clipped tiles and stitch them 1:1 at DPR 2.
+    // pixels on SwiftShader. Scroll one viewport at a time and stitch the
+    // viewport shots 1:1 at DPR 2: native pixels, no downscale.
     const sharp = (await import("sharp")).default;
-    const cdp = await page.context().newCDPSession(page);
     const pieces = [];
     let top = 0;
     let outW = Math.round(pageBox.width * DPR);
-    for (let y = 0; y < pageBox.height; y += TILE_CSS) {
-      const h = Math.min(TILE_CSS, pageBox.height - y);
-      const { data } = await cdp.send("Page.captureScreenshot", {
-        format: "png",
-        captureBeyondViewport: true,
-        clip: { x: 0, y, width: pageBox.width, height: h, scale: DPR },
-      });
-      const buf = Buffer.from(data, "base64");
+    const maxY = Math.max(0, pageBox.height - H);
+    let hidFixed = false;
+    for (let y = 0; y < pageBox.height; y += H) {
+      const h = Math.min(H, pageBox.height - y);
+      const scrollY = Math.min(y, maxY);
+      await page.evaluate((sy) => window.scrollTo(0, sy), scrollY);
+      await page.waitForTimeout(300);
+      if (!hidFixed && y > 0) {
+        // Fixed labels belong once at the top of the full page, not in every tile.
+        await page.addStyleTag({ content: ".cb-set,.progress,.cur-dot,.cur-ring{visibility:hidden !important}" });
+        hidFixed = true;
+        await page.waitForTimeout(80);
+      }
+      await page.evaluate(() => Promise.all([...document.images].map((img) => (img.complete ? 0 : new Promise((r) => { img.onload = img.onerror = r; })))));
+      const buf = await page.screenshot({ timeout: 300000 });
       const meta = await sharp(buf).metadata();
       if (!pieces.length) outW = meta.width;
-      pieces.push({ input: buf, left: 0, top });
-      top += meta.height;
+      const cropTop = Math.round((y - scrollY) * DPR);
+      const cropH = Math.min(Math.round(h * DPR), meta.height - cropTop);
+      let tile = buf;
+      if (cropTop !== 0 || cropH !== meta.height) {
+        tile = await sharp(buf).extract({ left: 0, top: cropTop, width: meta.width, height: cropH }).png().toBuffer();
+      }
+      pieces.push({ input: tile, left: 0, top });
+      top += cropH;
     }
-    await cdp.detach().catch(() => {});
     await sharp({ create: { width: outW, height: top, channels: 3, background: "#ffffff" } })
       .composite(pieces)
       .png()
       .toFile(outPng);
+    await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
     facts.tiles = pieces.length;
-    facts.tileMode = `${pieces.length} clipped tiles at DPR ${DPR}, stitched to ${outW}x${top}`;
+    facts.tileMode = `${pieces.length} scrolled viewport tiles at DPR ${DPR}, stitched to ${outW}x${top}`;
   } else {
     await page.screenshot({ path: outPng, timeout: 300000, fullPage: FULL_PAGE, ...shot });
   }
@@ -369,7 +384,7 @@ try {
   facts.file = outPng;
   facts.bytes = statSync(outPng).size;
   // R-012: stats() is written next to the PNG, not only logged.
-  facts.stats = await stats();
+  facts.stats = pageStats;
   await writeFile(join(DIR, `${NAME}.json`), `${JSON.stringify(facts, null, 2)}\n`);
   facts.ok = facts.bytes > 20000;
 } catch (error) {
