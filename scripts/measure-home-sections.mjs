@@ -168,7 +168,7 @@ async function readView(width, height, mobile, shots) {
     check(geom.corners[0].word === "shy*" && geom.corners[0].href === "/", "top-left is shy* -> /");
     check(geom.corners[1].word === "work" && geom.corners[1].href === "/work", "top-right is work -> /work");
     check(geom.corners[2].word === "about" && geom.corners[2].href === "/about", "bottom-left is about -> /about");
-    check(geom.corners[3].word === "play" && geom.corners[3].href === "/os/desktop", "bottom-right is play -> /os/desktop");
+    check(geom.corners[3].word === "play" && /^\/play\/?\?app=lab$/.test(geom.corners[3].href), "bottom-right is play -> /play?app=lab");
     console.log(`  page height ${geom.pageHeight}; images ${geom.images}; videos ${geom.videos}; corners ${cornerMap}`);
   }
 

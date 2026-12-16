@@ -3,6 +3,7 @@ import Sprite from "../../components/Sprite";
 import { icons, mascot } from "../sprites";
 import { profile, avante, lookingFor } from "../data";
 import { Button, Hairline } from "../../components/ShyUI";
+import { SITE_URL } from "../../lib/site/canonical";
 import "../shy.css";
 
 export const metadata = {
@@ -37,8 +38,8 @@ const breadcrumb = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
-    { "@type": "ListItem", position: 2, name: "Links", item: "https://shy-jble.freemilk.app/links" },
+    { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "Links", item: `${SITE_URL}/links` },
   ],
 };
 
@@ -62,7 +63,7 @@ export default function Links() {
           </div>
         </div>
 
-        <Button href={`mailto:${profile.email}?subject=Let%27s%20work%20together`} tone="primary" size="block">
+        <Button href={`mailto:${profile.email}?subject=Let%27s%20work%20together`} tone="primary" size="block" data-cta="primary">
           <b>Open to work</b>
           <span>{lookingFor.role}</span>
         </Button>

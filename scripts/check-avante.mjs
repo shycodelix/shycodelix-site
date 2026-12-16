@@ -8,7 +8,7 @@
    --------------------------------------------------------------------------- */
 
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { engineCheckout, engineManifest, engineSourceDigest } from "./engine-cache.mjs";
 
 const WASM = "public/avante/avante_engine.wasm";
@@ -206,28 +206,32 @@ try {
   note(`${SHIM} is missing`);
 }
 
-// The bindings artifact: a typed module plus the glue that carries it. The raw
-// module must stay import-free and the typed one must not, or the two artifacts
-// have been confused and the fallback chain is lying.
-try {
-  const bytes = readFileSync(BIND_WASM);
-  const module = new WebAssembly.Module(bytes);
-  const imported = WebAssembly.Module.imports(module).length;
-  const exported = WebAssembly.Module.exports(module).map((entry) => entry.name);
-  if (!imported) note(`${BIND_WASM} has no imports; that is the raw module, not the bindings one`);
-  for (const name of ["__wbg_avante_free"]) {
-    if (!exported.includes(name)) note(`${BIND_WASM} is missing the generated ${name}`);
+// R-123: no browser flow requested /avante/pkg/, so the typed pair is no longer
+// deployed. If a fork deploys it again, the same checks still apply; absent is
+// the expected state and must not be an error.
+if (existsSync(BIND_WASM) || existsSync(BIND_GLUE)) {
+  try {
+    const bytes = readFileSync(BIND_WASM);
+    const module = new WebAssembly.Module(bytes);
+    const imported = WebAssembly.Module.imports(module).length;
+    const exported = WebAssembly.Module.exports(module).map((entry) => entry.name);
+    if (!imported) note(`${BIND_WASM} has no imports; that is the raw module, not the bindings one`);
+    for (const name of ["__wbg_avante_free"]) {
+      if (!exported.includes(name)) note(`${BIND_WASM} is missing the generated ${name}`);
+    }
+    if (!exported.includes("av_state")) note(`${BIND_WASM} lost the raw ABI exports`);
+    const glue = readFileSync(BIND_GLUE, "utf8");
+    for (const token of ["export class Avante", "avante_engine_bg.wasm", "function __wbg_init"]) {
+      if (!glue.includes(token)) note(`${BIND_GLUE} no longer contains ${token}`);
+    }
+    if (stamp && (!stamp.bindings || stamp.bindings.sha256 !== createHash("sha256").update(bytes).digest("hex"))) {
+      note(`${STAMP} does not describe the current bindings module — rerun scripts/build-avante.sh`);
+    }
+  } catch (error) {
+    note(`bindings artifact unreadable: ${error.message}`);
   }
-  if (!exported.includes("av_state")) note(`${BIND_WASM} lost the raw ABI exports`);
-  const glue = readFileSync(BIND_GLUE, "utf8");
-  for (const token of ["export class Avante", "avante_engine_bg.wasm", "function __wbg_init"]) {
-    if (!glue.includes(token)) note(`${BIND_GLUE} no longer contains ${token}`);
-  }
-  if (stamp && (!stamp.bindings || stamp.bindings.sha256 !== createHash("sha256").update(bytes).digest("hex"))) {
-    note(`${STAMP} does not describe the current bindings module — rerun scripts/build-avante.sh`);
-  }
-} catch (error) {
-  note(`bindings artifact unreadable: ${error.message}`);
+} else {
+  console.log(`check:avante: bindings pair not deployed (R-123), raw module is the shipped artifact`);
 }
 
 if (problems.length) {

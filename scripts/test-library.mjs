@@ -33,6 +33,20 @@ test("the library is a complete, playable catalogue", () => {
   );
 });
 
+test("versions are real: source versions where a game declares one, patch for changed cartridges", () => {
+  const row = (id) => LIBRARY.find((entry) => entry.id === id);
+  const tauri = JSON.parse(read("src-tauri/tauri.conf.json"));
+  assert.equal(row("avante-open-world").version, tauri.version, "Avante Open World reads its Tauri app version");
+  assert.equal(tauri.productName, "AVANTE_OPEN_WORLD");
+  assert.equal(row("clipfarm").version, "0.2.1", "clipfarm is the v0.2.1 release");
+  assert.match(read("components/desktop/Clipfarm.js"), /clipfarm · v0\.2\.1/, "the clipfarm window shows the same release");
+  assert.equal(row("wangan").version, "1.0.0", "Wangan is its shipped cabinet build; card schema 2 is not a product version");
+  for (const id of ["night-run", "block-stack", "last-light"]) {
+    assert.equal(row(id).version, "1.0.1", `${id} keeps the patch for the direct-launch Arcade change`);
+  }
+  assert.equal(read("lib/wangan/card.js").includes("CARD_VERSION = 2"), true, "the card save version is 2, separate from the game version");
+});
+
 /* One test per entry: its Launch button resolves to an app with a body, and
    opening it creates a real window — no dead link, no preview. */
 for (const row of LIBRARY) {
@@ -136,7 +150,7 @@ test("a best score is a positive whole number or nothing", () => {
   fc.assert(
     fc.property(fc.anything(), (junk) => {
       const value = bestOf({ racer: junk }, "racer");
-      assert.ok(Number.isInteger(value) && value >= 0, `${String(junk)} reads as ${value}`);
+      assert.ok(Number.isInteger(value) && value >= 0, `a stored best reads as ${value}`);
     }),
     { numRuns: 200 },
   );

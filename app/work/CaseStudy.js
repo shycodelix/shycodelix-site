@@ -3,6 +3,8 @@ import CaseVideo from "../../components/CaseVideo";
 import GhostParallax from "../../components/GhostParallax";
 import { caseStudies, caseStudyOrder } from "./case-studies";
 import { rowOf } from "./rows";
+import { SITE_URL } from "../../lib/site/canonical";
+import { HOME_EMAIL } from "../../lib/home-data";
 import "./case-study.css";
 
 /* ---------------------------------------------------------------------------
@@ -33,12 +35,12 @@ export default function CaseStudy({ slug }) {
     "@type": "Article",
     headline: cs.title,
     description: cs.standfirst,
-    url: `https://shy-jble.freemilk.app/work/${cs.slug}`,
-    author: { "@type": "Person", name: "shycodelix", url: "https://shy-jble.freemilk.app/" },
+    url: `${SITE_URL}/work/${cs.slug}`,
+    author: { "@type": "Person", name: "shycodelix", url: `${SITE_URL}/` },
     about: cs.tags || [],
     datePublished: (cs.meta.find(([label]) => label === "Year") || [])[1] || "2026",
     dateModified: process.env.CONTENT_STAMP || new Date().toISOString(),
-    publisher: { "@type": "Organization", name: "shycodelix", url: "https://shy-jble.freemilk.app/" },
+    publisher: { "@type": "Organization", name: "shycodelix", url: `${SITE_URL}/` },
   };
 
   // The trail the page draws, said to a crawler too: home → work → story.
@@ -46,9 +48,9 @@ export default function CaseStudy({ slug }) {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://shy-jble.freemilk.app/" },
-      { "@type": "ListItem", position: 2, name: "Work", item: "https://shy-jble.freemilk.app/work" },
-      { "@type": "ListItem", position: 3, name: cs.title, item: `https://shy-jble.freemilk.app/work/${cs.slug}` },
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Work", item: `${SITE_URL}/work` },
+      { "@type": "ListItem", position: 3, name: cs.title, item: `${SITE_URL}/work/${cs.slug}` },
     ],
   };
 
@@ -149,6 +151,10 @@ export default function CaseStudy({ slug }) {
             <em>{next.kicker}</em>
           </Link>
         )}
+
+        <p className="ed-note" style={{ marginTop: "2rem" }}>
+          <a data-cta="primary" href={`mailto:${HOME_EMAIL}?subject=Let%27s%20work%20together`}>start a project — {HOME_EMAIL}</a>
+        </p>
 
         <footer className="cs-foot">
           {cs.verify && (

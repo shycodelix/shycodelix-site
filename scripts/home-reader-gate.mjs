@@ -48,7 +48,8 @@ import { chromium } from "playwright";
 const WIDTHS = [390, 1440];
 const HEIGHT = (w) => (w < 600 ? 844 : 900);
 const URL_ARG = process.argv.find((a) => a.startsWith("http")) || "http://127.0.0.1:3001/";
-const SECTIONS = ["#work", "#skills", "#career", "#verified", "#experience", "#about", "#avante", "#setup", "#lab", "#contact"];
+/* The editorial home's seven reveal sections, in reading order. */
+const SECTIONS = ["#intro", "#play", "#work", "#skills", "#clients", "#contact", ".ho-foot"];
 
 export async function runHomeReaderGate(url = URL_ARG) {
   const browser = await chromium.launch();
@@ -114,10 +115,19 @@ export async function runHomeReaderGate(url = URL_ARG) {
         return { base, media: fills.some((f) => f.hasImage) };
       };
 
-      const reveals = [...document.querySelectorAll(".rv-title > span, .rv h2")].map((el) => ({
+      const editorial = Boolean(document.querySelector(".ho-page"));
+      const headingSelector = editorial
+        ? ".ho-kinetic, .ho-k-word, .ho-head, .ho-do h3, .ho-close .cr-close-line"
+        : ".rv-title > span, .rv h2";
+      const reveals = [...document.querySelectorAll(headingSelector)].map((el) => ({
         opacity: Number(getComputedStyle(el).opacity),
         box: box(el),
         name: `${el.tagName.toLowerCase()}.${String(el.className).replace(/\s+/g, ".").slice(0, 34)}`,
+      }));
+      const revealSections = [...document.querySelectorAll(".reveal")].map((el) => ({
+        cls: String(el.className).replace(/\s+/g, ".").slice(0, 44),
+        inClass: el.classList.contains("in"),
+        opacity: Number(getComputedStyle(el).opacity),
       }));
 
       const pageRoot = document.querySelector(".page.rd") || document.body;
@@ -233,6 +243,7 @@ export async function runHomeReaderGate(url = URL_ARG) {
       return {
         pageHeight: document.documentElement.scrollHeight,
         reveals,
+        revealSections,
         sections,
         band: band ? box(band) : null,
         bandSection: bandSection ? box(bandSection) : null,
@@ -258,6 +269,12 @@ export async function runHomeReaderGate(url = URL_ARG) {
     }
     console.log(`  ${data.reveals.length - hidden} at opacity 1, ${hidden} still hidden`);
     if (!data.reveals.length) failures.push(`${width}: no headings found`);
+
+    console.log(`reveal sections: ${data.revealSections.length} found`);
+    for (const r of data.revealSections) {
+      console.log(`  .in ${r.inClass ? "yes" : "no "}  opacity ${r.opacity.toFixed(2)}  ${r.cls}`);
+      if (!r.inClass || r.opacity < 0.999) failures.push(`${width}: reveal section ${r.cls} is not visible at rest (in=${r.inClass}, opacity=${r.opacity})`);
+    }
 
     console.log("sections (worst text pair, composited down the ancestors):");
     for (const s of data.sections) {

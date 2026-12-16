@@ -19,6 +19,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join, resolve, sep } from "node:path";
+import { SITE_URL } from "../lib/site/canonical.js";
 
 const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
@@ -29,7 +30,7 @@ const HEADING = /<h1[\s>]/g;
 const IMAGE = /<img\b[^>]*\ssrc="([^"]+)"/g;
 const SRCSET = /<img\b[^>]*\ssrcset="([^"]+)"/g;
 const META_OR_LINK = /<(?:meta|link)\b[^>]*>/gi;
-const CANONICAL_HOST = "https://shy-jble.freemilk.app";
+const CANONICAL_HOST = SITE_URL;
 
 function attribute(tag, name) {
   return tag.match(new RegExp(`\\b${name}="([^"]*)"`, "i"))?.[1] || "";

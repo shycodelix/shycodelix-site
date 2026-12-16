@@ -1,4 +1,5 @@
 import WorldRedirect from "./WorldRedirect";
+import { SITE_URL } from "../../lib/site/canonical";
 import "../creator-room.css";
 import "../shy.css";
 
@@ -28,8 +29,8 @@ const breadcrumb = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
-    { "@type": "ListItem", position: 2, name: "Desktop", item: "https://shy-jble.freemilk.app/os/desktop" },
+    { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "Desktop", item: `${SITE_URL}/os/desktop` },
   ],
 };
 

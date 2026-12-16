@@ -47,7 +47,7 @@ const env = {
 };
 
 const call = (path, init = {}, envOverride = env) =>
-  handler.fetch(new Request(`https://shy-jble.freemilk.app${path}`, init), envOverride);
+  handler.fetch(new Request(`https://shycodelix.vercel.app${path}`, init), envOverride);
 
 test("a URL becomes the file the export wrote", () => {
   assert.equal(assetPathFor("/"), "/index.html");
@@ -89,7 +89,7 @@ test("health is degraded when the export cannot answer for itself", async () => 
       ? new Response("<h1>home</h1>", { status: 200 })
       : new Response("Not found", { status: 404 });
   } } };
-  const res = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/health"), broken);
+  const res = await handler.fetch(new Request("https://shycodelix.vercel.app/api/health"), broken);
   assert.equal(res.status, 503);
   const body = await res.json();
   assert.equal(body.status, "degraded");
@@ -258,7 +258,7 @@ test("a chat request hands its circuit write to the runtime once, and only with 
   const saved = [];
   const cache = { match: async () => undefined, put: async (_url, res) => { saved.push(await res.text()); } };
   const original = globalThis.caches;
-  const post = (ctx, ip) => handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+  const post = (ctx, ip) => handler.fetch(new Request("https://shycodelix.vercel.app/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json", "cf-connecting-ip": ip },
     body: JSON.stringify({ bot: "freemilk", prompt: "hello there", pinned: "no-such-lane" }),
@@ -298,7 +298,7 @@ test("the shell retries a 5xx once and never retries a refusal", async () => {
       calls.push(String(url));
       return new Response("no", { status });
     };
-    return handler.fetch(new Request("https://shy-jble.freemilk.app/api/shell", {
+    return handler.fetch(new Request("https://shycodelix.vercel.app/api/shell", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": ip },
       body: JSON.stringify({ question: `retry-${status}` }),
@@ -333,7 +333,7 @@ test("the shell retries a 5xx once and never retries a refusal", async () => {
 
 test("a throttled chat still answers with the chip row's fields", async () => {
   resetThrottle();
-  const post = () => handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+  const post = () => handler.fetch(new Request("https://shycodelix.vercel.app/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.99" },
     body: JSON.stringify({ bot: "freemilk", prompt: "hi", pinned: "no-such-lane" }),
@@ -345,7 +345,7 @@ test("a throttled chat still answers with the chip row's fields", async () => {
   assert.ok(body.error);
   // No network, no chip: the row is empty until AVANTE_ADS_LIVE is true.
   assert.equal(body.sponsor, null, "a chip with no network behind it");
-  const live = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+  const live = await handler.fetch(new Request("https://shycodelix.vercel.app/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.98" },
     body: JSON.stringify({ bot: "freemilk", prompt: "hi", pinned: "no-such-lane" }),
@@ -373,7 +373,7 @@ test("the hop trace survives an isolate that was recycled", async () => {
     const keyedEnv = { ...env, OPENAI_API_KEY: "test-key", OPENAI_LANE_VERIFIED: "1" };
     const first = await import("../sites-static/serve.js?isolate=1");
     const waits = [];
-    await first.default.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+    await first.default.fetch(new Request("https://shycodelix.vercel.app/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.90" },
       body: JSON.stringify({ bot: "freemilk", prompt: "hello", pinned: "openai:gpt-4o-mini" }),
@@ -383,7 +383,7 @@ test("the hop trace survives an isolate that was recycled", async () => {
 
     const second = await import("../sites-static/serve.js?isolate=2");
     const res = await second.default.fetch(
-      new Request("https://shy-jble.freemilk.app/api/llm/health"),
+      new Request("https://shycodelix.vercel.app/api/llm/health"),
       keyedEnv
     );
     const body = await res.json();
@@ -398,7 +398,7 @@ test("the hop trace survives an isolate that was recycled", async () => {
 
 test("a degraded deployment still reports the model pool", async () => {
   const broken = { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } };
-  const res = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/health"), broken);
+  const res = await handler.fetch(new Request("https://shycodelix.vercel.app/api/health"), broken);
   assert.equal(res.status, 503);
   const body = await res.json();
   assert.equal(body.status, "degraded");

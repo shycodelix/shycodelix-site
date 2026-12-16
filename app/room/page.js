@@ -1,24 +1,25 @@
-import CreatorRoom3D from "../../components/CreatorRoom3D";
+import SandboxRoom from "../../components/sandbox/SandboxRoom";
+import { SITE_URL } from "../../lib/site/canonical";
 import "./room.css";
 
 export const metadata = {
-  title: "The creator room — shy penthouse",
+  title: "Room 07 — Streamer Room and Kanda Street sandbox",
   description:
-    "One room, first person, at eye height: real proportions, PBR surfaces, a window onto the shy district, a door you can push and five props that open work, about, lab, links and games.",
+    "The Streamer Room finished on MengTo Room 07's five skills: readable books, real cartridges and retro consoles, a moving station sign, working hotspots, and one exit door into the Kanda Street sandbox with a phone, a mission and a saved world.",
   alternates: { canonical: "/room" },
   openGraph: {
-    title: "The creator room — shy penthouse",
-    description: "The penthouse studio, walked in first person. Five props, five ways out of the room.",
+    title: "Room 07 — Streamer Room and Kanda Street sandbox",
+    description: "Step out of Room 07 into Kanda Street: phone, mission, car and saved world.",
     url: "/room",
     siteName: "shycodelix",
     type: "article",
     locale: "en_PH",
-    images: [{ url: "/og/os.png", width: 1200, height: 630, alt: "The penthouse studio, walked in first person" }],
+    images: [{ url: "/og/os.png", width: 1200, height: 630, alt: "Room 07 and the Kanda Street sandbox" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "The creator room — shy penthouse",
-    description: "The penthouse studio, walked in first person. Five props, five ways out of the room.",
+    title: "Room 07 — Streamer Room and Kanda Street sandbox",
+    description: "Step out of Room 07 into Kanda Street: phone, mission, car and saved world.",
     images: ["/og/os.png"],
   },
 };
@@ -31,18 +32,18 @@ const breadcrumb = {
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
-        { "@type": "ListItem", position: 2, name: "The creator room", item: "https://shy-jble.freemilk.app/room" },
+        { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name: "Room 07 — Streamer Room", item: `${SITE_URL}/room` },
       ],
     },
     {
-      // The room is a place, so it is described as one: a penthouse studio at
-      // real proportions, with the district outside its window.
+      // The room is a place, so it is described as one: the streamer room and
+      // the first street of the Kanda sandbox it opens into.
       "@type": "Place",
-      name: "The creator room — shy penthouse",
+      name: "Room 07 — Streamer Room and Kanda Street sandbox",
       description:
-        "A penthouse studio walked in first person: PBR surfaces, a window onto the shy district, and five props that open the rest of the site.",
-      url: "https://shy-jble.freemilk.app/room",
+        "A streamer room built on MengTo Room 07's five skills, with one exit door into a small saved open-world sandbox: Kanda Street, Meridian Plaza, Dock Market and Radio Row.",
+      url: `${SITE_URL}/room`,
     },
   ],
 };
@@ -51,7 +52,7 @@ export default function RoomPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
-      <CreatorRoom3D />
+      <SandboxRoom />
     </>
   );
 }

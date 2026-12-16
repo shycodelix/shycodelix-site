@@ -1,4 +1,5 @@
 import DesktopShell from "../../components/desktop/DesktopShell";
+import { SITE_URL } from "../../lib/site/canonical";
 // The editorial shell and the desk share one sheet order so the fourth corner
 // label, `play`, lands on the same site, not a different product.
 import "../creator-room.css";
@@ -32,14 +33,14 @@ const structuredData = [
     description: "An interactive desktop with real window management, local tools and a terminal.",
     applicationCategory: "EntertainmentApplication",
     operatingSystem: "Any",
-    url: "https://shy-jble.freemilk.app/play",
+    url: `${SITE_URL}/play`,
   },
   {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://shy-jble.freemilk.app/" },
-      { "@type": "ListItem", position: 2, name: "Play", item: "https://shy-jble.freemilk.app/play" },
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Play", item: `${SITE_URL}/play` },
     ],
   },
 ];

@@ -9,6 +9,11 @@ const context = await browser.newContext({ reducedMotion: "reduce", acceptDownlo
 const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
 const pageErrors = [];
 const pageConsole = [];
+const pageRequests = [];
+page.on("request", (request) => {
+  const path = new URL(request.url()).pathname;
+  if (path.includes("/avante/")) pageRequests.push(`${request.method()} ${path}`);
+});
 page.on("pageerror", (error) => pageErrors.push(error.message));
 page.on("console", (message) => {
   // A boundary-swallowed crash is invisible to pageerror alone: React logs the
@@ -216,7 +221,7 @@ try {
     try {
       await labPage.goto(`${base}/`, { waitUntil: "domcontentloaded" });
       const playHref = await labPage.locator(".cb-br").getAttribute("href");
-      assert.match(playHref || "", /\/play\?app=lab/, "the play corner label opens the lab grid");
+      assert.match(playHref || "", /\/play\/?\?app=lab/, "the play corner label opens the lab grid");
       await labPage.locator(".cb-br").click();
       await labPage.locator('.desk-win[data-window="lab"]').waitFor({ timeout: 20000 });
       await labPage.locator('.desk-win[data-window="lab"] .lab-file').first().waitFor({ timeout: 20000 });
@@ -263,6 +268,35 @@ try {
   assert.equal(after.rooms, 0, "the room unmounts with the route");
   assert.equal(after.debug, false, "the room's debug handle is deleted on unmount");
   assert.equal(after.pick, false, "the room's pick handle is deleted on unmount");
+
+  /* ---------- R-123: no profile asks for /avante/pkg/ ---------- */
+  for (const profile of ["low", "balanced", "high", "ultra"]) {
+    const ctx = await browser.newContext({ reducedMotion: "reduce" });
+    await ctx.addInitScript((value) => {
+      try {
+        localStorage.setItem("shycodelix.motion-scale", value);
+        localStorage.setItem("shy.desk.settings.v2", JSON.stringify({ motionScale: value }));
+      } catch {}
+    }, profile);
+    const p = await ctx.newPage();
+    const requests = [];
+    p.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.includes("/avante/")) requests.push(`${request.method()} ${path}`);
+    });
+    try {
+      await openWorld(p, { origin: base });
+      await p.waitForSelector('[data-room="room07"] canvas', { timeout: 30000 });
+      await p.waitForTimeout(500);
+      const attr = await p.evaluate(() => document.documentElement.getAttribute("data-motion-scale"));
+      assert.deepEqual(requests.filter((entry) => entry.includes("/avante/pkg/")), [], `${profile}: page requested /avante/pkg/`);
+      console.log(`profile ${profile} (${attr}): avante network entries ${JSON.stringify(requests)}`);
+    } finally {
+      await ctx.close();
+    }
+  }
+  assert.deepEqual(pageRequests.filter((entry) => entry.includes("/avante/pkg/")), [], "the desk/room flow requested /avante/pkg/");
+  console.log(`workbench avante network entries: ${JSON.stringify(pageRequests)}`);
 
   /* ---------- the flow's own verdict ---------- */
   assert.deepEqual(pageErrors, [], `the page threw nothing: ${pageErrors.join(" | ")}`);

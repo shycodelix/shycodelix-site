@@ -38,7 +38,7 @@
     "check:fidelity": "node scripts/check-fidelity.mjs",
     "gen:ui": "node scripts/gen-interactions.mjs",
     "check:craft": "node scripts/check-craft.mjs",
-    "check:vendor": "node --test scripts/test-avante-vendor.mjs",
+    "check:vendor": "node --test scripts/test-avante-vendor.mjs scripts/test-avante-deploy.mjs",
     "patch:opennext": "node scripts/patch-opennext-bundle.mjs",
     "postbuild": "node scripts/patch-opennext-bundle.mjs",
     "check:glb": "node scripts/verify-glb-parse.mjs",
@@ -63,7 +63,7 @@
     "next": "^16.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "^0.180.0",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

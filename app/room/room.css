@@ -405,3 +405,41 @@
 }
 .croom-go-item:hover { background: rgba(255, 255, 255, 0.12); }
 .croom-go-item:focus-visible { outline: 2px solid #ffcf6e; outline-offset: 2px; }
+
+/* R-124 — /room is full-bleed under the site's four corner labels, so its own
+   HUD and controls step inside the corner-bar band on every width. */
+[data-sandbox-shell] [data-room="room07"] header {
+  top: calc(var(--ed-bar, 64px) + 8px) !important;
+  left: 12px !important;
+  right: 12px !important;
+}
+[data-sandbox-shell] [data-room="room07"] nav {
+  top: calc(var(--ed-bar, 64px) + 42px) !important;
+  right: 12px !important;
+}
+[data-sandbox-shell] [data-room="room07"] footer {
+  bottom: calc(var(--ed-bar, 64px) + 10px) !important;
+  left: 12px !important;
+  right: 12px !important;
+}
+[data-sandbox-shell] [data-sandbox="world"] header {
+  top: calc(var(--ed-bar, 64px) + 8px) !important;
+}
+[data-sandbox-shell] [data-sandbox="world"] nav[aria-label="Sandbox controls"] {
+  bottom: calc(var(--ed-bar, 64px) + 36px) !important;
+}
+[data-sandbox-shell] [data-sandbox="world"] [aria-label="Walk controls"] {
+  bottom: calc(var(--ed-bar, 64px) + 36px) !important;
+}
+[data-sandbox-shell] [data-sandbox="world"] p:last-child {
+  bottom: calc(var(--ed-bar, 64px) + 8px) !important;
+}
+@media (max-width: 640px) {
+  [data-sandbox-shell] [data-room="room07"] header { top: calc(var(--ed-bar, 50px) + 6px) !important; }
+  [data-sandbox-shell] [data-room="room07"] nav { top: calc(var(--ed-bar, 50px) + 38px) !important; right: 8px !important; }
+  [data-sandbox-shell] [data-room="room07"] footer { bottom: calc(var(--ed-bar, 50px) + 8px) !important; }
+  [data-sandbox-shell] [data-sandbox="world"] header { top: calc(var(--ed-bar, 50px) + 6px) !important; }
+  [data-sandbox-shell] [data-sandbox="world"] nav[aria-label="Sandbox controls"] { bottom: calc(var(--ed-bar, 50px) + 34px) !important; }
+  [data-sandbox-shell] [data-sandbox="world"] [aria-label="Walk controls"] { bottom: calc(var(--ed-bar, 50px) + 34px) !important; }
+  [data-sandbox-shell] [data-sandbox="world"] p:last-child { bottom: calc(var(--ed-bar, 50px) + 8px) !important; }
+}

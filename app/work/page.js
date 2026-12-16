@@ -2,6 +2,7 @@ import WorkIndex from "./WorkIndex";
 import RouteEnter from "../../components/RouteEnter";
 import { WORK_ROWS } from "./rows";
 import { FEED_TYPES } from "../../lib/feed";
+import { SITE_URL } from "../../lib/site/canonical";
 import "./case-study.css";
 
 const description =
@@ -14,13 +15,13 @@ const list = {
   "@type": "ItemList",
   name: "Selected work",
   description,
-  url: "https://shy-jble.freemilk.app/work",
+  url: `${SITE_URL}/work`,
   numberOfItems: WORK_ROWS.length,
   itemListElement: WORK_ROWS.map((row, i) => ({
     "@type": "ListItem",
     position: i + 1,
     name: row.name,
-    url: `https://shy-jble.freemilk.app/work/${row.slug}`,
+    url: `${SITE_URL}/work/${row.slug}`,
   })),
 };
 
@@ -28,8 +29,8 @@ const breadcrumb = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Home", item: "https://shy-jble.freemilk.app/" },
-    { "@type": "ListItem", position: 2, name: "Work", item: "https://shy-jble.freemilk.app/work" },
+    { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "Work", item: `${SITE_URL}/work` },
   ],
 };
 

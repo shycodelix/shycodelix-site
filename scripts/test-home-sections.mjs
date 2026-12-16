@@ -264,6 +264,15 @@ test("the measured boxes, colours and 129px headings are stated at 1440", () => 
   assert.match(css, /body:has\(\.ho-page\) \.cb\[data-invert="true"\]\s*\{[^}]*color:\s*#ffffff/s);
 });
 
+test("the home's orange band, pill and closing block keep text at AA contrast", () => {
+  // Ink on the accent pill: 5.4:1. The faint .56 alpha was 4.54:1; the darker
+  // .88 on the orange band is ~5.8:1. The closing line is ink, not accent orange.
+  assert.match(css, /\.ho-stmt-pill\s*\{[^}]*background:\s*var\(--ed-accent\)[^}]*color:\s*var\(--ed-ink\)/s);
+  assert.match(css, /\.ho-do-list\s*\{[^}]*color:\s*rgba\(11,\s*11,\s*11,\s*0\.88\)/s);
+  assert.match(css, /\.page\.cr \.ho-close \.cr-close-line\s*\{[^}]*color:\s*var\(--ed-ink\)/s);
+  assert.match(css, /\.page\.cr \.ho-close \.cr-close-lead\s*\{[^}]*color:\s*rgba\(11,\s*11,\s*11,\s*0\.72\)/s);
+});
+
 test("the kinetic strip tiles keep their own size after the shared tile rule", () => {
   // Regression: .ho-tile { width:100%; height:100% } came after .ho-strip-tile,
   // so at 1440 each strip tile grew to 1401px and pushed the collage off-canvas.
