@@ -4,6 +4,7 @@ import GhostParallax from "../../components/GhostParallax";
 import { caseStudies, caseStudyOrder } from "./case-studies";
 import { rowOf } from "./rows";
 import { SITE_URL } from "../../lib/site/canonical";
+import { HOME_EMAIL } from "../../lib/home-data";
 import "./case-study.css";
 
 /* ---------------------------------------------------------------------------
@@ -150,6 +151,10 @@ export default function CaseStudy({ slug }) {
             <em>{next.kicker}</em>
           </Link>
         )}
+
+        <p className="ed-note" style={{ marginTop: "2rem" }}>
+          <a data-cta="primary" href={`mailto:${HOME_EMAIL}?subject=Let%27s%20work%20together`}>start a project — {HOME_EMAIL}</a>
+        </p>
 
         <footer className="cs-foot">
           {cs.verify && (
