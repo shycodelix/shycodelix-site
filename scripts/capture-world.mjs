@@ -347,7 +347,7 @@ try {
       const { data } = await cdp.send("Page.captureScreenshot", {
         format: "png",
         captureBeyondViewport: true,
-        clip: { x: 0, y, width: pageBox.width, height: h, scale: 1 },
+        clip: { x: 0, y, width: pageBox.width, height: h, scale: DPR },
       });
       const buf = Buffer.from(data, "base64");
       const meta = await sharp(buf).metadata();
