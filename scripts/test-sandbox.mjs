@@ -19,12 +19,11 @@ import {
   saveState, movePlayer, enterNode, canTravel, toggleVehicle, stepVehicle, interact, raiseWanted,
   clearWanted, policeUnits, talkTo, cycleRadio, toggleRadio, togglePhone, openPhoneApp, togglePause,
   takePhoto, advanceClock, dayPhase, weatherAt, clockLabel, npcSchedule, mapRows, phoneSummary,
-  featureRows, nodeById,
+  featureRows,
 } from "../lib/sandbox/world.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(join(HERE, rel), "utf8");
-const ROOT = join(HERE, "..");
 
 function memoryStore() {
   const map = new Map();
