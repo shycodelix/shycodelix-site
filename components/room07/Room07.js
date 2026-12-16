@@ -696,7 +696,7 @@ export default function Room07({ onExit } = {}) {
           </button>
         ))}
         {exitRef.current ? (
-          <button type="button" className={styles.control} data-control="exit" onClick={() => run("exit")}>
+          <button type="button" className={styles.control} data-control="exit" data-cta="primary" onClick={() => run("exit")}>
             Exit to street
             <kbd aria-hidden="true">E</kbd>
           </button>

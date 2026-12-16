@@ -227,7 +227,7 @@ export default function HomeView() {
               );
             })}
           </p>
-          <a className="ho-pill" href={mail}>
+          <a className="ho-pill" href={mail} data-cta="primary">
             let&rsquo;s talk
           </a>
         </Reveal>
