@@ -304,7 +304,24 @@ floored above black day and night (property) — the sky never blanks; sun warm 
 the horizon, neutral at noon; fog ≥ the weather's, colour in `[0,1]` (property);
 every value continuous across the day (no pop at sunrise); deterministic.
 
+### Feature 6 — sound mixer (`lib/world/audio.js`)
+
+The mixer state only: a master, four channels (room tone, footsteps, engine, one
+radio) and a mute. It starts **muted** — Web Audio silent by default behind one
+pause-menu toggle. The Web Audio graph (CI/render) reads `effectiveGain`.
+
+| function | does |
+| --- | --- |
+| `CHANNELS` / `createMixer()` | the four channels; a muted mixer |
+| `toggleMute` / `setMaster` / `setChannel` | the controls |
+| `effectiveGain(mixer, name)` / `mixSnapshot(mixer)` | gain the graph applies |
+
+Invariants (proved in `scripts/test-world-audio.mjs`, 5/5): starts muted, every
+effective gain 0 while muted; one toggle unmutes, effective = master × channel;
+channel gains clamp to `[0,1]`, unknown channel ignored (property); the four
+channels always exist; deterministic, input untouched.
+
 ### Next features (planned)
 
-sound → high-scores/progress → minimap/compass. Each a model + property tests
-here, render/UI in CI.
+high-scores/progress → minimap/compass. Each a model + property tests here,
+render/UI in CI.
