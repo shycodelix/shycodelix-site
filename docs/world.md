@@ -197,6 +197,39 @@ street, and back.
 All seven subsystems are built and proved — **41/41** across the seven
 `test-world-*` suites. The model is complete: a growing cell world with
 streaming, an ECS, honest collision, a day/weather clock, a third-person
-controller, a whole-world save, and doors out of the room. **Phase 3** wires
-this model into the three.js room (render, HDRI/sun/ACES, before/after frame
-numbers at 390 and 1440) and layers the GTA-6 features on top.
+controller, a whole-world save, and doors out of the room.
+
+## Phase 3 — GTA-6 features (models first, render in CI)
+
+Phase 3 wires the model into the three.js room (render, one HDRI/sun/ACES,
+before/after frame numbers at 390 and 1440 — that part runs in the browser
+workbench/CI) and layers the GTA-6 features on top, in the brief's order. Each
+feature follows the Phase 2 pattern: a pure, data-first model in `lib/world/`
+with property tests that run under `node --test`, then render/UI on top.
+
+### Feature 1 — arcade vehicles (`lib/world/vehicles.js`)
+
+A car is a point with a heading, speed and damage. `driveStep` applies throttle,
+steering, brakes and the handbrake, moves along the heading, and stays honest
+through the subsystem-3 resolver (a wall stops it and adds damage). Two CC0
+presets (`hatch`, `coupe`) give the numbers; the glTF bodies are pending in
+`docs/assets-ledger.md`.
+
+| function | does |
+| --- | --- |
+| `CARS` / `createCar(preset, at)` | two presets; a car instance |
+| `driveStep(car, input, dt, {solids,bound})` | one tick; `input {throttle,steer,brake,handbrake}` |
+| `topSpeed(car)` | top speed after damage |
+| `enterCar(car, who)` / `exitCar(car)` | occupancy; exit drops you clear |
+
+Invariants (proved in `scripts/test-world-vehicles.mjs`, 8/8): rest stays at
+rest + drag coasts to a stop; speed bounded, brake/handbrake only slow; no
+steering a parked car; never inside a solid/past the bound, a hit adds damage;
+damage only rises, capped, cuts top speed; enter/exit occupancy; deterministic;
+the two presets differ as a hatch and a coupe should.
+
+### Next features (planned)
+
+streets + pedestrians/traffic → in-game phone → missions → day/night render →
+sound → high-scores/progress → minimap/compass. Each a model + property tests
+here, render/UI in CI.
