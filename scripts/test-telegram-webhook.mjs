@@ -192,7 +192,7 @@ test("a real prompt is answered by the lane that answered it", async () => {
   assert.equal(res.status, 204);
   assert.equal(chatRequests.length, 1, "the prompt went to the multi-lane router");
   assert.equal(chatRequests[0].messages[1].content, "is the engine up?", "the question is the user message");
-  assert.match(chatRequests[0].messages[0].content, /Avante Engine's assistant/, "the facts ride as a system message");
+  assert.match(chatRequests[0].messages[0].content, /Workspace snapshot/, "the facts ride as a system message");
   const [text] = sentText();
   assert.match(text, /the engine is up/);
   // Section 22.5's one line: the resolved model, written once, last.
@@ -434,4 +434,70 @@ test("Telegram reports provider rate limits even when the shell returns facts", 
   const [text] = sentText();
   assert.match(text, /rate limit/i);
   assert.doesNotMatch(text, /API_KEY|BASE_URL|stock facts/);
+});
+
+test("Ava brings a real model exchange into the next Telegram turn only in that chat", async () => {
+  installFetch();
+  nextChat = laneAnswer("The sample label is indigo.");
+  await POST(post("Use indigo as our sample label.", 939393));
+  nextChat = laneAnswer("I used it in the heading.");
+  await POST(post("Now use it in the heading.", 939393));
+  await POST(post("What was the sample label?", 929292));
+  const [, followUp, other] = chatRequests;
+  assert.equal(followUp.bot, "ava");
+  assert.deepEqual(followUp.messages.slice(-3), [
+    { role: "user", content: "Use indigo as our sample label." },
+    { role: "assistant", content: "The sample label is indigo." },
+    { role: "user", content: "Now use it in the heading." },
+  ]);
+  assert.doesNotMatch(JSON.stringify(other), /indigo/i);
+  await POST(post("/reset", 939393));
+  await POST(post("What was the sample label?", 939393));
+  assert.equal(chatRequests.at(-1).messages.length, 2);
+});
+
+test("bare courtesies save a model call but greeting plus task gets a model answer", async () => {
+  installFetch();
+  nextChat = laneAnswer("Git rebase replays commits on a new base.");
+  await POST(post("hey!", 979797));
+  assert.equal(chatRequests.length, 0);
+  assert.deepEqual(sentText(), ["hey"]);
+  sends = [];
+  await POST(post("Hey, explain git rebase.", 979797));
+  assert.equal(chatRequests.length, 1);
+  assert.match(sentText()[0], /replays commits/);
+});
+
+test("a failed follow-up never cites yesterday's model or asks a stateless fallback", async () => {
+  installFetch();
+  nextChat = laneAnswer("First model answer.", "recursive/flint-v1.1:free");
+  await POST(post("Give me a sample sentence.", 969696));
+  sends = [];
+  nextChat = () => json({ mode: "local", route: { id: "local" }, attempts: [{ status: 429 }] });
+  nextShell = laneAnswer("a stateless answer should not be used");
+  await POST(post("Now shorten it.", 969696));
+  assert.equal(shellRequests.length, 0);
+  assert.match(sentText()[0], /rate limit/i);
+  assert.doesNotMatch(sentText()[0], /model:|stateless answer/);
+});
+
+test("Ava's recent context is bounded and does not replay likely credentials", async () => {
+  const { modelExchange, modelHistory } = await import("../lib/llm/ava-conversation.js");
+  const now = 100_000_000;
+  assert.equal(modelExchange("api key: test-secret", "noted", now), null);
+  assert.equal(modelExchange("try this", "Bearer abcdefghijklmnop", now), null);
+  const rows = Array.from({ length: 8 }, (_, i) => ({ exchange: modelExchange(`prompt ${i}`, `answer ${i}`, now - i) }));
+  assert.equal(modelHistory(rows, now).length, 6);
+  assert.deepEqual(modelHistory(rows, now + 31 * 60_000), []);
+  const long = [{ exchange: modelExchange("x".repeat(800), "y".repeat(800), now) }];
+  assert.ok(modelHistory(long, now).every((row) => row.content.length <= 600));
+});
+
+test("known skills supply reference hints, not a claim that a check ran", async () => {
+  installFetch();
+  nextChat = laneAnswer("Here is a plan for checking the build.");
+  await POST(post("Help me fix a Rust wasm build.", 989898));
+  const system = chatRequests[0].messages[0].content;
+  assert.match(system, /Suggested checks: cargo check/);
+  assert.match(system, /not executed tools/);
 });
