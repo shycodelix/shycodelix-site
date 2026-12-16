@@ -340,7 +340,30 @@ within the cap (property); qualifies iff not full or beats the lowest, a reject
 changes nothing; names trimmed/capped/upper/non-empty (property); round-trips,
 bad version refused, load re-sorts/cleans; deterministic, input untouched.
 
-### Next feature (planned)
+### Feature 8 — minimap, compass, prompts (`lib/world/minimap.js`)
 
-minimap/compass (and interaction prompts hidden by default). A model + property
-tests here, render/UI in CI.
+The HUD maths: a compass heading + cardinal, a radar projection of a world point
+onto a round minimap (past the edge pins to the rim, never beyond), and
+interaction prompts hidden by default (shown only next to something).
+
+| function | does |
+| --- | --- |
+| `headingDegrees(yaw)` / `cardinal(deg)` / `compass(yaw)` | the compass |
+| `minimapProject(point, center, {scale, radius})` | radar projection, edge-pinned |
+| `interactionPrompt(target)` | hidden unless a target is given |
+
+Invariants (proved in `scripts/test-world-minimap.mjs`, 4/4): heading wraps into
+`[0,360)`, right cardinal at the eight points (property); centre → middle, linear
+in range, past-edge pins to exactly the rim (property); prompts hidden by
+default; deterministic.
+
+## Phase 3 status (model layer)
+
+All eight GTA-6 features now have their **model** built and proved in `lib/world/`
+with property tests: vehicles, traffic, phone, missions, day/night+weather
+(`sky.js`), sound, high scores, minimap. These run under `node --test`.
+
+**What remains for Phase 3 is the render/UI + CI pass** (not runnable on this
+box): wire the models into the three.js room and HUD, vendor the CC0 assets into
+`docs/assets-ledger.md`, and capture the before/after draw-call, triangle and
+frame-time numbers at 390 and 1440 through `workbench-browser.mjs` in CI.
