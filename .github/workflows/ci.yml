@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "home/**"]
     # A note or a trends brief is not the site: a docs push should not cancel
     # the run that is still testing the last code change.
     paths-ignore:
@@ -30,7 +30,14 @@ jobs:
     name: Build the export
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          # Two commits of history so check:motion's `--changed` has a parent to
+          # diff against; a one-commit checkout makes the gate walk the whole
+          # tree and fail on history it never wrote.
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -74,11 +81,30 @@ jobs:
       - run: npm run check:llm
       # Unit coverage includes the storage schemas and workbench utilities.
       - run: npm test
+      # The desk, design tokens, components and free-asset gates are pure node
+      # (no browser, no network): the desk's logic gate drives the same reducer,
+      # registry and search the UI dispatches, and the re-shelled desk's old
+      # browser flows retired with the DOM they tested. The world and HUD gates
+      # stay in their own browser jobs, because their wrappers skip (exit 2)
+      # where no Chromium can launch.
+      - run: npm run check:design
+      # The motion gate is incremental by design: --changed holds only what this
+      # commit touched, so adopting it does not turn the tree's history red. It
+      # needs the checkout above to carry a parent for the diff.
+      - run: npm run check:motion
+      - run: npm run check:components
+      - run: npm run check:desktop
+      - run: npm run check:motion
+      - run: npm run check:licences
+      - run: npm run check:craft
+      - run: npm run check:glb
+      - run: npm run check:images
       - run: npm run build:export
       # A build on its own can be fine while the mirror is broken: the HTML and
       # the chunk it asks for can come from two different builds. This fails the
       # push when any page in the export asks for a file the export has not got.
       - run: node scripts/check-export.mjs
+      - uses: actions/upload-artifact@v7
       # The publish manifest resolves against this tree: a module that moved, an
       # `out/` that was not built, or a secret sitting in the asset directory
       # fails here instead of turning into a refused publish request later.
@@ -95,6 +121,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -109,11 +137,29 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
-      - run: npx playwright install --with-deps chromium
+      # The browsers are the same set as long as the lockfile pins the same
+      # playwright: a cache hit skips the download the cold runs spent minutes
+      # on, and a lockfile change replaces it.
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Browser and its system libraries
+        run: |
+          npx playwright install chromium
+          # The system extras are advisory: the newest runner images ship without
+          # the font packages install-deps asks for (fonts-unifont and friends are
+          # gone from their apt sources), and the audits read Latin text — the
+          # browser itself launches on the image's own libraries. A failure is a
+          # warning, not a red job.
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
       - name: Serve the export
         run: |
           node scripts/serve-static.mjs out &
@@ -127,15 +173,12 @@ jobs:
       # The higher-contrast tokens are declared in the sheets; this sweep is
       # what proves they are actually more contrasted, not just different.
       - run: node scripts/contrast-audit.mjs --contrast-more
-      # The desk is the same collector on a second root: the workbench's own
-      # text held to AA in the three CRT settings.
+      # The desk's own text on the glass shell: the same collector, one surface
+      # — the re-shelled desk has no scanline settings to walk.
       - run: node scripts/contrast-audit.mjs --desk
-      # The chat window is a window like any other, so it is reached the way a
-      # link reaches it and held to the same AA sweep: its badges, its notes and
-      # its sponsored-tool chip are all text on a desk surface.
-      # The sponsor chip is a <details>, so its note is text only after the
-      # click that opens it: this sweep sends a message first.
-      - run: node scripts/contrast-audit.mjs --desk --open-details "http://127.0.0.1:3001/os/desktop/?win=freemilk"
+      # And the agent terminal inside that shell: its pill bar, the picker it
+      # opens and the trace line are text the shell's own sweep never reaches.
+      - run: node scripts/contrast-audit.mjs --desk --desk-app=terminal
       # 320px is where the rail drops the place name and keeps the clock, so it
       # is the tightest the cluster ever gets.
       - run: node scripts/contrast-audit.mjs --width=320
@@ -153,6 +196,14 @@ jobs:
       # never loses.
       - run: node scripts/contrast-audit.mjs --rail --width=320 --zoom=200
       - run: node scripts/zone-text-contrast.mjs
+      # The same composite at the phone width the veil was decided at: below
+      # 48rem the rail folds, the bands are narrowest and the field's bloom sits
+      # behind nearly all of the copy, so one width is not the other.
+      - run: node scripts/zone-text-contrast.mjs --width=393
+      # And on the light surface, where the field rides at alpha 0.46 over
+      # near-white paper — the opposite direction from the dark sweep, and the
+      # surface a reader who does not choose a theme lands on.
+      - run: node scripts/zone-text-contrast.mjs --theme=light
       - run: node scripts/caption-contrast.mjs
 
 
@@ -162,6 +213,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -176,11 +229,24 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
-      - run: npx playwright install --with-deps chromium
+      # The browsers are the same set as long as the lockfile pins the same
+      # playwright: a cache hit skips the download the cold runs spent minutes
+      # on, and a lockfile change replaces it.
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Browser and its system libraries
+        run: |
+          npx playwright install chromium
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
       - name: Serve the export
         run: |
           node scripts/serve-static.mjs out &
@@ -198,7 +264,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -212,11 +278,24 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
-      - run: npx playwright install --with-deps chromium
+      # The browsers are the same set as long as the lockfile pins the same
+      # playwright: a cache hit skips the download the cold runs spent minutes
+      # on, and a lockfile change replaces it.
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Browser and its system libraries
+        run: |
+          npx playwright install chromium
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
       # axe-core is a check, not something the site ships, so it is installed
       # here rather than added to package.json: a dependency that only CI needs
       # is one more line to keep in step in the lockfile by hand.
@@ -232,7 +311,101 @@ jobs:
       # the motion contract both read past.
       - run: node scripts/a11y-audit.mjs --strict
 
+  # The home is built to numbers read off yanxinzhang.com at 1440×900, and a
+  # number nobody re-reads is a claim. This job renders the export at the two
+  # sizes the pass is judged on, diffs every measured value against
+  # refs/yxz-measured-1440.json, fails when any delta is past 1px, and writes
+  # the screenshots the pass is judged on at the display's own pixel ratio.
+  # It commits what it measured back to the branch it ran on, so the file next
+  # to the reference is a render and not a transcription; the commit carries
+  # `[skip ci]` because it is the record of a run, not a new change.
+  home:
+    name: Home parity
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
+        with:
+          name: out
+          path: out
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Browser and its system libraries
+        run: |
+          npx playwright install chromium
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
+      - name: Serve the export
+        run: |
+          node scripts/serve-static.mjs out &
+          for _ in $(seq 1 40); do
+            curl -sf -o /dev/null http://127.0.0.1:3001/ && break
+            sleep 0.25
+          done
+      # The table is the deliverable: it is printed to the log, and appended to
+      # the run's summary so the numbers are readable without unpacking a log.
+      # `pipefail` is not decoration: without it the pipeline's status is `tee`'s,
+      # and a parity failure would be recorded as a green job.
+      - name: Measure the home against its measured targets
+        run: |
+          set -o pipefail
+          node scripts/measure-home-sections.mjs | tee home-parity.txt
+      - name: Summarise the delta
+        if: always()
+        run: |
+          if [ -f home-parity.txt ]; then
+            {
+              echo "### Home parity at 1440×900"
+              echo '```'
+              cat home-parity.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the measurement and the two shots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-parity
+          path: |
+            refs/shy-measured.json
+            qa/home-1440.png
+            qa/home-390.png
+          if-no-files-found: warn
+      - name: Record it on the branch
+        if: always() && github.event_name == 'push'
+        run: |
+          git config user.name "home parity"
+          git config user.email "actions@users.noreply.github.com"
+          git add refs/shy-measured.json qa/home-1440.png qa/home-390.png 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "The measurement already matches this render."
+            exit 0
+          fi
+          git commit -m "docs(home): record the measured home [skip ci]"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${{ github.ref_name }}"
+
   # Opt-in from the required path, and kept honest by the calendar: a benchmark
+
   # on every push is noise, and a number nobody reads is not a check. The
   # Monday schedule runs it beside the drift audit and records the numbers in
   # docs/engine.md, so the ratio exists without the owner's hand; a manual
@@ -246,7 +419,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       # No Rust toolchain and no npm install here: the bench drives the
@@ -273,7 +446,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -287,11 +460,24 @@ jobs:
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - uses: actions/download-artifact@v4
+      - name: Drop the checked-out export so the fresh build replaces it
+        run: rm -rf out
+      - uses: actions/download-artifact@v8
         with:
           name: out
           path: out
-      - run: npx playwright install --with-deps chromium firefox webkit
+      # The browsers are the same set as long as the lockfile pins the same
+      # playwright: a cache hit skips the download the cold runs spent minutes
+      # on, and a lockfile change replaces it.
+      - name: Restore the browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Browsers and their system libraries
+        run: |
+          npx playwright install chromium firefox webkit
+          npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
       - name: Serve the export
         run: |
           node scripts/serve-static.mjs out &
@@ -319,7 +505,7 @@ jobs:
         run: cat drift.json >> "$GITHUB_STEP_SUMMARY"
       # The summary is for the run that is open; the artifact is for the run
       # nobody was watching. A week of drift should be a file you can diff.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: engine-drift
@@ -348,8 +534,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/bin/wasm-bindgen
-            crates/avante-engine/target
-          key: engine-rebuild-${{ runner.os }}-wb0.2.130-${{ hashFiles('rust-toolchain.toml', 'crates/avante-engine/Cargo.lock') }}
+            .cache/avante-engine
+          key: engine-rebuild-${{ runner.os }}-wb0.2.130-${{ hashFiles('rust-toolchain.toml', 'engine.lock.json') }}
       # The cache restores whatever wasm-bindgen it saved, and a glue produced by
       # another version differs byte for byte — which is exactly what a red
       # rebuild guard reported while a fresh build elsewhere was green. Ask for
@@ -360,11 +546,19 @@ jobs:
             cargo install wasm-bindgen-cli --version 0.2.130 --locked --force
           fi
           wasm-bindgen --version
+      - name: Install Binaryen 134
+        run: |
+          curl -fsSL -o binaryen.tar.gz \
+            https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz
+          echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  binaryen.tar.gz" | sha256sum -c -
+          tar -xzf binaryen.tar.gz
+          echo "$PWD/binaryen-version_134.a/bin" >> "$GITHUB_PATH"
+          "$PWD/binaryen-version_134.a/bin/wasm-opt" --version
       - name: Rebuild
         run: npm run engine:rebuild
       - name: The committed module is what the crate builds
         run: |
           if ! git diff --exit-code -- public/avante engine.lock.json; then
-            echo "::error::public/avante does not match a fresh build of crates/avante-engine — run npm run engine:rebuild and commit the result"
+            echo "::error::public/avante does not match a fresh build of the engine at the pin — run npm run engine:rebuild and commit the result"
             exit 1
           fi

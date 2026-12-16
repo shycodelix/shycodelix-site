@@ -60,7 +60,7 @@ async function json(url, attempt = 1) {
     // Two retries, then the drop is reported as unavailable. A flaky network is
     // not a reason to fail a pass that has a procedural fallback for this file.
     if (attempt >= 3) throw error;
-    await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+    await new Promise((done) => setTimeout(done, 250 * attempt));
     return json(url, attempt + 1);
   }
 }
@@ -72,7 +72,7 @@ async function bytes(url, attempt = 1) {
     return Buffer.from(await response.arrayBuffer());
   } catch (error) {
     if (attempt >= 3) throw error;
-    await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+    await new Promise((done) => setTimeout(done, 250 * attempt));
     return bytes(url, attempt + 1);
   }
 }

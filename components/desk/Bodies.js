@@ -3,6 +3,7 @@ import PixelImg from "../PixelImg";
 import Sprite from "../Sprite";
 import CopyButton from "../CopyButton";
 import { SAVERS } from "../savers";
+import { formatElapsed } from "../../lib/engine-log";
 import { fine } from "../../app/sprites";
 import {
   profile,
@@ -174,7 +175,7 @@ function BinBody({ bins = [], restore, emptyBin, titles = {} }) {
           {bins.map((entry) => (
             entry.kind === "task" ? (
               <li key={`task-${entry.op}-${entry.at}`}>
-                <b>A stopped run · {entry.op}</b>
+                <b>A stopped run · {entry.op}{formatElapsed(entry.ms) ? ` · stopped after ${formatElapsed(entry.ms)}` : ""}</b>
                 <button type="button" className="btn" onClick={() => restore(entry)}>Reopen the tool</button>
               </li>
             ) : (

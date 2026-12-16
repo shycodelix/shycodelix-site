@@ -89,7 +89,7 @@ test("the stylesheet carries the theme, the scale and every spring", () => {
     assert.ok(css.includes(`--rune-duration-${name}: ${spring.ms}ms;`), `${name} has a duration`);
     assert.ok(css.includes(`--rune-spring-${name}: linear(`), `${name} has an easing`);
   }
-  assert.match(css, /prefers-reduced-motion: reduce/, "and a reader who asked for less motion is answered");
+  assert.ok(!/prefers-reduced-motion/.test(css), "no reduced-motion downgrade in the token sheet — motion always plays");
   assert.deepEqual(Object.keys(accentRamp(true)), ["blue", "purple", "pink", "orange", "green", "graphite"]);
 });
 

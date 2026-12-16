@@ -19,6 +19,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join, resolve, sep } from "node:path";
+import { SITE_URL } from "../lib/site/canonical.js";
 
 const ROOT = resolve(process.argv[2] || "out");
 const REF = /["(](\/_next\/static\/[^"')]+\.(?:js|css|woff2?|ttf))["')\s]/g;
@@ -29,7 +30,7 @@ const HEADING = /<h1[\s>]/g;
 const IMAGE = /<img\b[^>]*\ssrc="([^"]+)"/g;
 const SRCSET = /<img\b[^>]*\ssrcset="([^"]+)"/g;
 const META_OR_LINK = /<(?:meta|link)\b[^>]*>/gi;
-const CANONICAL_HOST = "https://shy-jble.freemilk.app";
+const CANONICAL_HOST = SITE_URL;
 
 function attribute(tag, name) {
   return tag.match(new RegExp(`\\b${name}="([^"]*)"`, "i"))?.[1] || "";
@@ -111,7 +112,10 @@ async function shareCardIssue(pathname) {
       if (bytes.length < 24 || !bytes.subarray(0, 8).equals(png)) return "not a PNG";
       const width = bytes.readUInt32BE(16);
       const height = bytes.readUInt32BE(20);
-      return width === 1200 && height === 630 ? "" : `${width}×${height}, expected 1200×630`;
+      // Cards are cut at 2× the 1200×630 share box so a 2× display gets native
+      // pixels. Both sizes are valid; anything else is not a share card.
+      const ok = (width === 2400 && height === 1260) || (width === 1200 && height === 630);
+      return ok ? "" : `${width}×${height}, expected 2400×1260 (or 1200×630)`;
     })();
     shareCardCache.set(pathname, result);
   }
@@ -172,7 +176,8 @@ for (const page of pages) {
   // framework's copy of `404.html`, not a second page with its own metadata.
   const isNotFound = /^\/_?(?:404|not-found)\/?$/i.test(route)
     || /(?:^|\/)_?(?:404|not-found)(?:\/index)?\.html$/i.test(at);
-  if (!isNotFound) {
+  const isRedirect = route === "/lab";
+  if (!isNotFound && !isRedirect) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));
     if (canonicals.length !== 1) metadataIssues.push("one canonical link");
@@ -263,13 +268,13 @@ for (const page of pages) {
 
   // Every page below the root is a stop on a trail; the structured data check
   // above additionally enforces the route-specific types where they are known.
-  const deep = !isNotFound && at !== "index.html" && !at.includes("/opengraph-image");
+  const deep = !isNotFound && !isRedirect && at !== "index.html" && !at.includes("/opengraph-image");
   if (deep && !html.includes("BreadcrumbList")) structuredIssues.push("BreadcrumbList");
   if (structuredIssues.length) missingStructured.set(at, [...new Set(structuredIssues)].join(", "));
 
   // The skip link points at `#content`; every real page needs a target for the
   // first keyboard stop to land somewhere useful.
-  if (!isNotFound && (!/data-skip-target/.test(html) || !/id="content"/.test(html))) {
+  if (!isNotFound && !isRedirect && (!/data-skip-target/.test(html) || !/id="content"/.test(html))) {
     missingSkip.set(at, !/id="content"/.test(html) ? "id=\"content\"" : "data-skip-target");
   }
 
@@ -383,7 +388,10 @@ const toolEngine = [];
 // two different units and flagged every page the moment that was noticed.
 // The budget is the reader's measured 196 kB with room to grow; the ceiling is
 // what no page should ever reach by accident.
-const SCRIPT = /<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
+/* A `noModule` script is a nomodule fallback: a modern browser never fetches it,
+   so it is not part of the JavaScript a visitor downloads. Counting it made the
+   home route read 215.2 KiB when a real load measured 181.7 KiB. */
+const SCRIPT = /<script\b(?![^>]*\bnoModule\b)[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"/g;
 const STYLE = /<link\b[^>]*\bhref="(\/_next\/static\/[^\"]+\.css)"/g;
 // Route budgets keep the reader tight while allowing the interactive desktop
 // room. Unlisted routes use the default and are still measured.
@@ -462,7 +470,7 @@ for (const chunk of heaviest.chunks) {
 // nothing on the first screen links. Those are counted and named separately, so
 // "271 KiB" is read as the desk's first paint and not as the whole desk.
 const chunkDir = join(ROOT, "_next/static/chunks");
-let deferred = { count: 0, bytes: 0 };
+const deferred = { count: 0, bytes: 0 };
 if (existsSync(chunkDir)) {
   const files = (await readdir(chunkDir, { recursive: true })).filter((file) => file.endsWith(".js"));
   for (const file of files) {
@@ -511,6 +519,13 @@ const moreContrast = await declared();
 // share elements with that scrub; none of them may name transform (or
 // translate/rotate/scale). This is the check for the glitch nobody can see in a
 // diff: it reads the built sheets, not the source.
+//
+// What it guards, stated the other way round: a keyframe these sheets define
+// must not be the one the scrub depends on. The reader that shipped with the
+// component stack is gone — `components/ReaderView.js` scrubs one title by
+// hand and defines no beat — so the names are checked when the sheets carry
+// them, and their absence is not a failure: requiring them would have kept the
+// dead sheets, and the dead sheets, alive.
 const SCRUBBED = ["rdKinetic", "rdSectionWipe", "rdBrandIn"];
 function keyframeBody(css, name) {
   const at = css.indexOf(`@keyframes ${name}`);
@@ -532,14 +547,26 @@ const ownership = [];
   for (const file of await cssFiles(ROOT)) all += await readFile(file, "utf8");
   for (const name of SCRUBBED) {
     const body = keyframeBody(all, name);
-    if (body === null) ownership.push(`@keyframes ${name} is not in the built sheets`);
-    else if (/(^|[\s;{])(?:transform|translate|rotate|scale)\s*:/.test(body)) {
+    if (body !== null && /(^|[\s;{])(?:transform|translate|rotate|scale)\s*:/.test(body)) {
       ownership.push(`@keyframes ${name} writes a transform, which the scrub owns`);
     }
   }
 }
 
-if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && moreContrast) {
+// No link or reference to the layout source sneaks into the shipped build.
+const leakedSource = [];
+{
+  const files = [
+    ...(await htmlFiles(ROOT)),
+    ...(await cssFiles(ROOT)),
+    ...(existsSync(chunkDir) ? (await readdir(chunkDir)).filter((f) => f.endsWith(".js")).map((f) => join(chunkDir, f)) : []),
+  ];
+  for (const file of files) {
+    if ((await readFile(file, "utf8")).includes("yanxinzhang.com")) leakedSource.push(file.slice(ROOT.length + 1));
+  }
+}
+
+if (!missingChunks.size && !deadLinks.size && !doubleHeadings.size && !missingStructured.size && !missingImages.size && !badShareImages.size && !badMetadata.size && !missingSkip.size && !overBudget.length && !carried.length && !ownership.length && !badFeeds.length && !toolEngine.length && !leakedSource.length && moreContrast) {
   // ---- The shell's own facts, which no other check can see -------------------
   //
   // Three things the desktop claims that only the build output can prove: the
@@ -627,7 +654,7 @@ if (missingImages.size) {
 }
 
 if (badShareImages.size) {
-  console.error("These local share cards are not 1200×630 PNGs:");
+  console.error("These local share cards are not 2400×1260 PNGs:");
   for (const [page, refs] of badShareImages) {
     console.error(`  ${page}`);
     refs.forEach((ref) => console.error(`    ${ref}`));
@@ -663,6 +690,11 @@ if (carried.length) {
   for (const entry of carried) {
     console.error(`  ${entry.page}: ${Math.round(entry.share * 100)}% of ${Math.round(entry.total / 1024)} KiB is ${entry.chunks[0].name}`);
   }
+}
+
+if (leakedSource.length) {
+  console.error("These built files still carry a reference to yanxinzhang.com:");
+  for (const file of leakedSource) console.error(`  ${file}`);
 }
 
 if (overBudget.length) {

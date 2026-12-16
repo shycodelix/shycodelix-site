@@ -38,7 +38,17 @@ export default function Photos() {
         {shots.map((p) => (
           <figure key={p.src}>
             <span className="lib-img" style={{ aspectRatio: p.ar }}>
-              <img src={p.src} alt={p.alt} loading="lazy" decoding="async" width="900" height={Math.round(900 / p.ar)} />
+              <img
+                src={p.src}
+                srcSet={p.srcSet}
+                sizes={p.srcSet ? "(max-width: 720px) 92vw, 320px" : undefined}
+                alt={p.alt}
+                loading="lazy"
+                decoding="async"
+                width={p.width || 900}
+                height={p.height || Math.round(900 / p.ar)}
+                style={{ objectPosition: p.focus || "50% 25%" }}
+              />
             </span>
             <figcaption>
               <b>{p.label}</b>

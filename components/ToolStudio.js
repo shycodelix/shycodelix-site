@@ -170,14 +170,14 @@ export default function ToolStudio({ onBack, initialPayload }) {
   // Side by side: the same rows, paired into a left and a right column, with a
   // gap where the other side has nothing. The engine's rows are unchanged.
   const paired = useMemo(() => {
-    const left = [];
-    const right = [];
+    const lefts = [];
+    const rights = [];
     for (const row of diff) {
-      if (row.kind === "same") { left.push(row); right.push(row); }
-      else if (row.kind === "del") { left.push(row); right.push(null); }
-      else { left.push(null); right.push(row); }
+      if (row.kind === "same") { lefts.push(row); rights.push(row); }
+      else if (row.kind === "del") { lefts.push(row); rights.push(null); }
+      else { lefts.push(null); rights.push(row); }
     }
-    return left.map((l, i) => [l, right[i]]);
+    return lefts.map((l, i) => [l, rights[i]]);
   }, [diff]);
 
   async function copyDiff() {

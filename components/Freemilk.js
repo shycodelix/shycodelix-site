@@ -326,7 +326,14 @@ export default function Freemilk({ say }) {
             {lanes.map((lane) => (
               <option key={lane.id} value={lane.id}>
                 {lane.label} · {lane.model}
-                {lane.state === "cooling" ? " (cooling)" : ""}
+                {/* A lane that is out says why, in the same one word health
+                    uses; a lane this instance has not asked says so rather
+                    than looking ready. */}
+                {lane.retryInMs > 0
+                  ? ` (${lane.state})`
+                  : lane.state === "unknown"
+                    ? " (not tried)"
+                    : ""}
               </option>
             ))}
           </select>

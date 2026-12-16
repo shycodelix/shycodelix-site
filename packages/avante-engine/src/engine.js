@@ -430,7 +430,6 @@ class WasmBackend {
    a native module at runtime rather than bundled — a bundler that rewrote these
    paths would break the pair. If anything about that fails, the raw ABI below
    answers with the identical world. */
-const GLUE_URL = "/avante/pkg/avante_engine.js";
 const GLUE_WASM = "/avante/pkg/avante_engine_bg.wasm";
 
 class BindingsBackend {
@@ -533,16 +532,19 @@ async function loadBindings(seed) {
  * Build an engine. Never throws: a missing module is a backend change, not an
  * error, because a game that cannot start is worse than a game on the mirror.
  */
-export async function createEngine({ seed = 0x5eed1234, tier = "high" } = {}) {
+export async function createEngine({ seed = 0x5eed1234, tier = "high", bindings = false } = {}) {
   let backend = null;
 
   // Three rungs, best first: the typed wasm-bindgen module, the raw ABI module,
-  // then the JavaScript mirror. Each failure is a step down, not an error — a
-  // game that cannot start is worse than a game on the mirror.
-  try {
-    backend = await loadBindings(seed);
-  } catch {
-    backend = null;
+  // then the JavaScript mirror. The typed rung is opt-in (`bindings: true`):
+  // the binding pair is not deployed (R-123), so the default path must not
+  // request `/avante/pkg/`, while the source feature stays available.
+  if (bindings) {
+    try {
+      backend = await loadBindings(seed);
+    } catch {
+      backend = null;
+    }
   }
 
   if (!backend) {

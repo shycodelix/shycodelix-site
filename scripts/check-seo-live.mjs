@@ -4,7 +4,7 @@ const caseStudyOrder = ["red-bull-wings-cup", "pubg-mobile", "lilith", "ti11", "
 
 const input = process.argv[2];
 if (!input) {
-  console.error("Usage: npm run check:seo:live -- https://shy-jble.freemilk.app");
+  console.error("Usage: npm run check:seo:live -- https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site");
   process.exit(2);
 }
 
@@ -20,6 +20,7 @@ const routes = [
   ["/work", ["ItemList", "BreadcrumbList"]],
   ["/os", ["BreadcrumbList"]],
   ["/os/desktop", ["WebApplication", "BreadcrumbList"]],
+  ["/room", ["BreadcrumbList"]],
   ...caseStudyOrder.map((slug) => [`/work/${slug}`, ["Article", "BreadcrumbList"]]),
 ];
 const failures = [];

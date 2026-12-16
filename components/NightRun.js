@@ -37,7 +37,7 @@ function fresh() {
   };
 }
 
-export default function NightRun({ sound, beep, say, celebrate }) {
+export default function NightRun({ sound, say, celebrate }) {
   const canvasRef = useRef(null);
   const game = useRef(fresh());
   const audio = useRef(null);
@@ -104,7 +104,7 @@ export default function NightRun({ sound, beep, say, celebrate }) {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return undefined;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = window.devicePixelRatio || 1;
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

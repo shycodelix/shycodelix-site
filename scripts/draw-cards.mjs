@@ -25,8 +25,8 @@ const CARDS = {
   }),
   "os-desktop": () => desktopCard(),
   work: () => caseStudyCard({
-    label: "The index", kicker: "Selected work", title: "Seven case studies",
-    stat: "07", statLabel: "In reading order",
+    label: "The index", kicker: "Selected work", title: "The work index",
+    stat: "16", statLabel: "Rows, four lanes, in reading order",
     meta: ["Live events", "Esports operations", "Creator campaigns"],
     eyebrow: "Work / the index", foot: "Read the work index",
   }),
@@ -69,6 +69,60 @@ const CARDS = {
     statLabel: "Split 2 Open Qualifier, after a mid-season rebuild",
     meta: ["Valorant", "2024 season", "Head of Socials"],
   }),
+  "acadarena": () => caseStudyCard({
+    label: "AcadArena", kicker: "Senior Event Marshal",
+    title: "The floor is the product", stat: "Jun 2023",
+    statLabel: "Alliance Games · Campus ACES",
+    meta: ["Live events","Floor ops","Recap cuts"],
+  }),
+  "abaddon": () => caseStudyCard({
+    label: "Abaddon", kicker: "Operations Director & Head of Socials",
+    title: "One desk for ops and socials", stat: "Dec 22 – Apr 23",
+    statLabel: "Rosters, ops, socials and brand",
+    meta: ["Socials","Operations","Brand systems"],
+  }),
+  "lionne": () => caseStudyCard({
+    label: "Lionne", kicker: "COO & Team Manager",
+    title: "A short season, run properly", stat: "Jun – Aug 2022",
+    statLabel: "Daily operations and team logistics",
+    meta: ["Team ops","Talent management","Partner work"],
+  }),
+  "polaris": () => caseStudyCard({
+    label: "Polaris", kicker: "Social Media Manager",
+    title: "The feed as the front door", stat: "Jan – Apr 2022",
+    statLabel: "Brand strategy and social campaigns",
+    meta: ["Social media","Campaigns","Community"],
+  }),
+  "drippy-lab": () => caseStudyCard({
+    label: "Drippy Lab", kicker: "VALORANT Team Manager",
+    title: "A roster, managed", stat: "VALORANT",
+    statLabel: "Schedule, scrims, player needs",
+    meta: ["Team management","Talent","Season to be dated"],
+  }),
+  "glitch-agency": () => caseStudyCard({
+    label: "Glitch Agency", kicker: "Talent Acquisition Agent SEA",
+    title: "Sourcing creators across SEA", stat: "Dec 2026",
+    statLabel: "Brief, screen, sign, onboard",
+    meta: ["Talent sourcing","Onboarding","SEA market"],
+  }),
+  "axa": () => caseStudyCard({
+    label: "AXA", kicker: "Agency Unit Head",
+    title: "Running an agency unit", stat: "Nov 2026",
+    statLabel: "Recruit, onboard, coach, hold",
+    meta: ["Team leadership","Recruitment","Coaching"],
+  }),
+  "clipfarm": () => caseStudyCard({
+    label: "clipfarm", kicker: "The clipping studio",
+    title: "A studio for clips that travel", stat: "Rust",
+    statLabel: "Tauri shell · desk plugins",
+    meta: ["Rust","Tauri","Video"],
+  }),
+  "reels-shorts": () => caseStudyCard({
+    label: "Reels", kicker: "@shycodelix",
+    title: "The vertical habit", stat: "9:16",
+    statLabel: "Reels · TikTok · Shorts",
+    meta: ["Short-form","On camera","Retention"],
+  }),
 };
 
 // links stat: profile.links.length — read from data module at runtime.
@@ -80,7 +134,7 @@ try {
     meta: ["Verified profiles", "Avante Esports"], eyebrow: "Links / shycodelix",
     foot: "Open the page",
   });
-} catch (e) {
+} catch {
   // fall back to hardcoded 12 above
 }
 

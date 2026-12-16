@@ -1,4 +1,7 @@
 {
+  "rewrites": [
+    { "source": "/api/health", "destination": "/api/health/" }
+  ],
   "headers": [
     {
       "source": "/og/:slug.png",

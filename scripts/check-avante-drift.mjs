@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* ---------------------------------------------------------------------------
    check:avante:drift — `engine.lock.json` is a promise, and a promise nobody
-   reads rots. The engine is vendored, so nothing fails when upstream moves on
-   or when a second consumer pins a different commit than this one: the site
-   keeps building against a snapshot while the SDK contract it was extracted
-   from drifts underneath it.
+   reads rots. The engine is built from the pin, so nothing fails when upstream
+   moves on or when a second consumer pins a different commit than this one: the
+   site keeps building against a snapshot while the SDK contract it was
+   extracted from drifts underneath it.
 
    This reads all four sides and prints them side by side:
 
@@ -148,8 +148,13 @@ if (unreachable) {
   if (!wasmDigest) {
     note(`${WASM} is missing`);
   } else if (upstreamDigest && upstreamDigest !== wasmDigest) {
+    // The module is built from the pin, so it has to be the module the pin
+    // publishes. There is no fork to explain a difference away any more.
     report.artifact.matchesUpstream = false;
-    note(`WASM digest differs from upstream's manifest: ${short(wasmDigest)} vs ${short(upstreamDigest)}`);
+    note(
+      `WASM digest differs from upstream's manifest: ${short(wasmDigest)} vs ${short(upstreamDigest)} — ` +
+        `the pin and the artifact do not describe one build`,
+    );
   } else if (upstreamDigest) {
     report.artifact.matchesUpstream = true;
     lines.push(`  WASM digest        matches upstream (${short(wasmDigest)})`);

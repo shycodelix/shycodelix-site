@@ -8,7 +8,8 @@
    --------------------------------------------------------------------------- */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { engineCheckout, engineManifest, engineSourceDigest } from "./engine-cache.mjs";
 
 const WASM = "public/avante/avante_engine.wasm";
 const STAMP = "public/avante/build.json";
@@ -18,23 +19,6 @@ const BIND_GLUE = "public/avante/pkg/avante_engine.js";
 const SDK = "packages/avante-engine/src/engine.js";
 const FACADE = "packages/avante-engine/src/facade.js";
 const SHIM = "lib/avante/engine.js";
-const SRC = "crates/avante-engine/src";
-
-const SOURCES = [
-  "crates/avante-engine/Cargo.toml",
-  "crates/avante-engine/src/lib.rs",
-  "crates/avante-engine/src/ecs.rs",
-  "crates/avante-engine/src/physics.rs",
-  "crates/avante-engine/src/gates.rs",
-  "crates/avante-engine/src/vehicle.rs",
-  "crates/avante-engine/src/abi.rs",
-  // The three the digest used to miss: a change to any of them moved the module
-  // without anything demanding a rebuild, so the hash missed them too. This list
-  // is `stamp-avante.mjs`'s list, in the same order, entry for entry.
-  "crates/avante-engine/src/bindings.rs",
-  "crates/avante-engine/src/procgen.rs",
-  "crates/avante-engine/src/sens.rs",
-];
 
 const ABI_SOURCES = [SDK, FACADE, SHIM];
 
@@ -81,23 +65,6 @@ for (const name of ABI) {
 }
 if (!exports.includes("memory")) note("ABI export missing: memory");
 
-// The digest only guards the files it is handed, so a source file that is not
-// in `SOURCES` is Rust that can change without anything demanding a rebuild:
-// `bindings.rs`, `procgen.rs` and `sens.rs` were all added to that list by hand
-// after they had already drifted. This makes the list self-checking.
-try {
-  const listed = new Set(SOURCES);
-  for (const entry of readdirSync(SRC).filter((name) => name.endsWith(".rs"))) {
-    const file = `${SRC}/${entry}`;
-    if (!listed.has(file)) note(`${file} is not in SOURCES, so the digest cannot catch it changing`);
-  }
-  for (const file of SOURCES) {
-    if (!existsSync(file)) note(`SOURCES lists ${file}, which does not exist`);
-  }
-} catch (error) {
-  note(`the source list could not be checked: ${error.message}`);
-}
-
 // The float block is a contract between two languages and both sides live in
 // this repository: the module says how long it is, and the SDK's `STATE` says
 // what each index means. A Rust build that added a float without the SDK, or
@@ -127,6 +94,7 @@ try {
 }
 
 let lock = null;
+let sourcesChecked = false;
 try {
   lock = JSON.parse(readFileSync(LOCK, "utf8"));
   if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revision)) {
@@ -184,16 +152,25 @@ if (stamp) {
     const actual = [...exports].sort().join(" ");
     if (recorded !== actual) note(`${STAMP}'s export list is not the module's — rerun scripts/build-avante.sh`);
   } else note(`${STAMP} records no export list`);
-  // The source hash is what catches the dangerous case: Rust edited, module not
-  // rebuilt. Byte and digest checks pass happily in that world.
-  const sources = createHash("sha256");
-  for (const file of SOURCES) {
-    sources.update(file);
-    sources.update(readFileSync(file));
-  }
-  const current = sources.digest("hex").slice(0, 16);
-  if (stamp.sources && stamp.sources !== current) {
-    note(`${STAMP} was built from other sources (${stamp.sources} ≠ ${current}) — run scripts/build-avante.sh`);
+  // The sources are the engine's, at the pin, not this repository's. When the
+  // checkout is on disk the digest is recomputed, and the module is held against
+  // the one the engine publishes for that commit — the check that a pin bump
+  // cannot pass without a rebuild. Without the checkout there is nothing local
+  // to hash, and the summary says so instead of implying it was verified.
+  const engine = lock ? engineCheckout(lock.revision) : { dir: null, present: false };
+  if (engine.present) {
+    const current = engineSourceDigest(engine.dir);
+    if (stamp.sources && stamp.sources !== current) {
+      note(`${STAMP} was built from other sources (${stamp.sources} ≠ ${current}) — run scripts/build-avante.sh`);
+    }
+    const published = engineManifest(engine.dir)?.artifacts?.raw?.sha256 ?? null;
+    if (published && stamp.sha256 !== published) {
+      note(
+        `${WASM} is not the module shycodelix/avante@${String(lock.revision).slice(0, 12)} publishes ` +
+          `(${stamp.sha256.slice(0, 12)} ≠ ${published.slice(0, 12)}) — run scripts/build-avante.sh`,
+      );
+    }
+    sourcesChecked = true;
   }
 }
 
@@ -229,28 +206,32 @@ try {
   note(`${SHIM} is missing`);
 }
 
-// The bindings artifact: a typed module plus the glue that carries it. The raw
-// module must stay import-free and the typed one must not, or the two artifacts
-// have been confused and the fallback chain is lying.
-try {
-  const bytes = readFileSync(BIND_WASM);
-  const module = new WebAssembly.Module(bytes);
-  const imported = WebAssembly.Module.imports(module).length;
-  const exported = WebAssembly.Module.exports(module).map((entry) => entry.name);
-  if (!imported) note(`${BIND_WASM} has no imports; that is the raw module, not the bindings one`);
-  for (const name of ["__wbg_avante_free"]) {
-    if (!exported.includes(name)) note(`${BIND_WASM} is missing the generated ${name}`);
+// R-123: no browser flow requested /avante/pkg/, so the typed pair is no longer
+// deployed. If a fork deploys it again, the same checks still apply; absent is
+// the expected state and must not be an error.
+if (existsSync(BIND_WASM) || existsSync(BIND_GLUE)) {
+  try {
+    const bytes = readFileSync(BIND_WASM);
+    const module = new WebAssembly.Module(bytes);
+    const imported = WebAssembly.Module.imports(module).length;
+    const exported = WebAssembly.Module.exports(module).map((entry) => entry.name);
+    if (!imported) note(`${BIND_WASM} has no imports; that is the raw module, not the bindings one`);
+    for (const name of ["__wbg_avante_free"]) {
+      if (!exported.includes(name)) note(`${BIND_WASM} is missing the generated ${name}`);
+    }
+    if (!exported.includes("av_state")) note(`${BIND_WASM} lost the raw ABI exports`);
+    const glue = readFileSync(BIND_GLUE, "utf8");
+    for (const token of ["export class Avante", "avante_engine_bg.wasm", "function __wbg_init"]) {
+      if (!glue.includes(token)) note(`${BIND_GLUE} no longer contains ${token}`);
+    }
+    if (stamp && (!stamp.bindings || stamp.bindings.sha256 !== createHash("sha256").update(bytes).digest("hex"))) {
+      note(`${STAMP} does not describe the current bindings module — rerun scripts/build-avante.sh`);
+    }
+  } catch (error) {
+    note(`bindings artifact unreadable: ${error.message}`);
   }
-  if (!exported.includes("av_state")) note(`${BIND_WASM} lost the raw ABI exports`);
-  const glue = readFileSync(BIND_GLUE, "utf8");
-  for (const token of ["export class Avante", "avante_engine_bg.wasm", "function __wbg_init"]) {
-    if (!glue.includes(token)) note(`${BIND_GLUE} no longer contains ${token}`);
-  }
-  if (stamp && (!stamp.bindings || stamp.bindings.sha256 !== createHash("sha256").update(bytes).digest("hex"))) {
-    note(`${STAMP} does not describe the current bindings module — rerun scripts/build-avante.sh`);
-  }
-} catch (error) {
-  note(`bindings artifact unreadable: ${error.message}`);
+} else {
+  console.log(`check:avante: bindings pair not deployed (R-123), raw module is the shipped artifact`);
 }
 
 if (problems.length) {
@@ -261,5 +242,6 @@ if (problems.length) {
 
 console.log(
   `check:avante ok: ${exports.length} exports, ${Math.round(wasm.length / 1024)} kB of ${stamp.budgetKb} kB, ` +
-    `${ABI.length} ABI calls, four quality tiers`,
+    `${ABI.length} ABI calls, four quality tiers, ${stamp.files} engine sources ` +
+    `${sourcesChecked ? "verified" : "not cached (run scripts/build-avante.sh to verify them)"}`,
 );

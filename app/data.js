@@ -1,3 +1,5 @@
+import { newPortraits, newTeamPhotos, photoByName } from "./photo-set.js";
+
 export const profile = {
   name: "shycodelix",
   status: "Open to work",
@@ -190,11 +192,25 @@ export const experience = [
   { role: "Assistant Secretary", org: "Bertulfo-Piasidad Law Firm", period: "Sep 2014 – May 2015", type: "Part-time", place: "Cebu City", desc: "Handled calls, schedules, meeting minutes and notary and filing work for legal staff." },
 ];
 
-// Career strip in reader mode
+// Career strip in reader mode. The new Drive photos come first; the old
+// placeholders stay after them as the last-resort fallback.
+const careerNew = [
+  "abaddon-4t1a0717.jpg",
+  "boom-bme01103.jpg",
+  "lionne-73_03856.jpg",
+  "lionne-wacky-poster.jpg",
+  "abaddon-4t1a0687.jpg",
+  "boom-bme01127.jpg",
+].map((name) => {
+  const photo = photoByName[name];
+  return { ...photo, team: photo.label };
+});
+
 export const photos = [
+  ...careerNew,
   { src: "/photos/lionne.jpg", ar: 0.667, team: "Lionne Esports", note: "2022", alt: "shycodelix in a black and white Lionne Esports jersey, arms crossed" },
   { src: "/photos/boom-team.jpg", ar: 1.776, team: "BOOM Esports", note: "2022 – 2023", alt: "BOOM Esports roster and staff posing together in white jerseys" },
-  { src: "/photos/boom-solo.jpg", ar: 0.563, team: "BOOM Esports", note: "The International 2022", alt: "shycodelix leaning forward in a BOOM Esports jersey at the TI11 shoot" },
+  { src: "/photos/boom-solo.jpg", ar: 0.563, focus: "50% 20%", team: "BOOM Esports", note: "The International 2022", alt: "shycodelix leaning forward in a BOOM Esports jersey at the TI11 shoot" },
   { src: "/photos/abaddon-team.jpg", ar: 1.501, team: "Abaddon Esports", note: "2022 – 2023", alt: "Abaddon Esports team in purple and white jackets" },
   { src: "/photos/abaddon-solo.jpg", ar: 0.666, team: "Abaddon Esports", note: "Operations Director", alt: "shycodelix in a purple and white Abaddon Esports jacket" },
   { src: "/photos/studio.jpg", ar: 0.776, team: "Studio portrait", note: "Esports shoot", alt: "shycodelix in a black hooded jacket, arms crossed" },
@@ -203,20 +219,22 @@ export const photos = [
 // Photo folder: two tabs. "me" is only the frames I can verify are him.
 export const archive = {
   me: [
-    { src: "/photos/main.jpg", ar: 0.69, label: "Off-duty", note: "2024", alt: "Close-up selfie of shycodelix" },
-    { src: "/photos/boom-solo.jpg", ar: 0.563, label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "shycodelix leaning forward in a white BOOM Esports jersey at the TI11 shoot" },
-    { src: "/photos/archive/me-studio-01.webp", ar: 0.776, label: "Studio", note: "2022", alt: "shycodelix in a black jacket, arms crossed, studio backdrop" },
-    { src: "/photos/archive/me-abaddon-01.webp", ar: 0.666, label: "Abaddon Esports", note: "2022", alt: "shycodelix in a purple and white Abaddon Esports jacket on a green screen" },
+    ...newPortraits,
+    { src: "/photos/main.jpg", ar: 0.69, focus: "50% 22%", label: "Off-duty", note: "2024", alt: "Close-up selfie of shycodelix" },
+    { src: "/photos/boom-solo.jpg", ar: 0.563, focus: "50% 20%", label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "shycodelix leaning forward in a white BOOM Esports jersey at the TI11 shoot" },
+    { src: "/photos/archive/me-studio-01.webp", ar: 0.776, focus: "50% 18%", label: "Studio", note: "2022", alt: "shycodelix in a black jacket, arms crossed, studio backdrop" },
+    { src: "/photos/archive/me-abaddon-01.webp", ar: 0.666, focus: "50% 24%", label: "Abaddon Esports", note: "2022", alt: "shycodelix in a purple and white Abaddon Esports jacket on a green screen" },
   ],
   team: [
-    { src: "/photos/archive/team-abaddon-01.webp", ar: 1.5, label: "Abaddon Esports", note: "Roster & staff · 2022", credit: "Green screen shoot", alt: "Abaddon Esports roster and staff posing on a green screen in purple jackets" },
-    { src: "/photos/archive/team-abaddon-02.webp", ar: 1.5, label: "Abaddon Esports", note: "Roster & staff · 2022", credit: "Green screen shoot", alt: "Abaddon Esports team group photo on a green screen" },
-    { src: "/photos/archive/team-boom-01.webp", ar: 1.776, label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports team gathered in white jerseys in a studio" },
-    { src: "/photos/archive/team-boom-02.webp", ar: 1.776, label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports players huddled arm in arm with heads down" },
-    { src: "/photos/archive/team-boom-03.webp", ar: 1.776, label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports players huddled together laughing" },
-    { src: "/photos/archive/team-boom-04.webp", ar: 1.776, label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports lineup standing in a row on a white studio floor" },
-    { src: "/photos/archive/team-boom-05.webp", ar: 1.776, label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports group photo in dark navy jerseys" },
-    { src: "/photos/archive/team-boom-06.webp", ar: 1.776, label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports lineup seen from behind with player names on jerseys" },
+    ...newTeamPhotos,
+    { src: "/photos/archive/team-abaddon-01.webp", ar: 1.5, focus: "50% 32%", label: "Abaddon Esports", note: "Roster & staff · 2022", credit: "Green screen shoot", alt: "Abaddon Esports roster and staff posing on a green screen in purple jackets" },
+    { src: "/photos/archive/team-abaddon-02.webp", ar: 1.5, focus: "50% 32%", label: "Abaddon Esports", note: "Roster & staff · 2022", credit: "Green screen shoot", alt: "Abaddon Esports team group photo on a green screen" },
+    { src: "/photos/archive/team-boom-01.webp", ar: 1.776, focus: "50% 32%", label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports team gathered in white jerseys in a studio" },
+    { src: "/photos/archive/team-boom-02.webp", ar: 1.776, focus: "50% 32%", label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports players huddled arm in arm with heads down" },
+    { src: "/photos/archive/team-boom-03.webp", ar: 1.776, focus: "50% 32%", label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports players huddled together laughing" },
+    { src: "/photos/archive/team-boom-04.webp", ar: 1.776, focus: "50% 32%", label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports lineup standing in a row on a white studio floor" },
+    { src: "/photos/archive/team-boom-05.webp", ar: 1.776, focus: "50% 32%", label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports group photo in dark navy jerseys" },
+    { src: "/photos/archive/team-boom-06.webp", ar: 1.776, focus: "50% 32%", label: "BOOM Esports", note: "Pre-TI shoot · 2022", credit: "EZZ Studio", alt: "BOOM Esports lineup seen from behind with player names on jerseys" },
   ],
 };
 
