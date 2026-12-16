@@ -112,8 +112,23 @@ function buildShell() {
   boxAt(0.55, 0.45, -0.72, 0.5, 0.06, 0.5, [0.13, 0.12, 0.11]);
   boxAt(0.55, 0.24, -0.72, 0.06, 0.42, 0.06, [0.1, 0.1, 0.09]);
   boxAt(0.55, 0.72, -0.95, 0.5, 0.5, 0.05, [0.14, 0.13, 0.12]);
-  // the shelf the books stand on
+  // the shelf the books stand on, with a spine rail under the four books
   boxAt(-0.6, 1.28, -1.72, 1.15, 0.032, 0.26, [0.24, 0.17, 0.12]);
+  boxAt(-0.6, 1.245, -1.58, 1.08, 0.03, 0.018, [0.62, 0.56, 0.46]);
+  // the berth along the left wall: a low frame, quilt and pillow
+  boxAt(-1.42, 0.27, 0.45, 1.15, 0.34, 2.1, [0.25, 0.2, 0.17]);
+  boxAt(-1.42, 0.47, 0.5, 1.02, 0.1, 1.88, [0.2, 0.23, 0.34]);
+  boxAt(-1.42, 0.57, -0.36, 0.78, 0.12, 0.5, [0.56, 0.52, 0.48]);
+  boxAt(-1.42, 0.56, 1.0, 0.82, 0.08, 0.5, [0.74, 0.28, 0.18]);
+  // the cyberpunk shell: magenta and cyan tubes on the walls, a poster wall
+  boxAt(W / 2 - 0.08, 2.08, -0.85, 0.035, 0.055, 1.55, [0.95, 0.18, 0.55]);
+  boxAt(-W / 2 + 0.1, 2.32, 0.6, 0.04, 0.045, 1.45, [0.18, 0.78, 0.95]);
+  boxAt(1.25, 1.62, -D / 2 + 0.04, 0.42, 0.56, 0.02, [0.1, 0.09, 0.12]);
+  boxAt(1.25, 1.72, -D / 2 + 0.055, 0.32, 0.26, 0.015, [0.75, 0.2, 0.52]);
+  boxAt(1.25, 1.36, -D / 2 + 0.055, 0.32, 0.03, 0.015, [0.14, 0.7, 0.85]);
+  boxAt(-0.7, 1.7, -D / 2 + 0.04, 0.34, 0.44, 0.02, [0.12, 0.1, 0.1]);
+  boxAt(-0.7, 1.78, -D / 2 + 0.055, 0.24, 0.18, 0.015, [0.82, 0.65, 0.16]);
+  boxAt(0.1, 2.35, 0.2, 0.04, 0.05, 1.2, [0.88, 0.88, 0.82]);
   // the warm service tube, and the desk lamp
   boxAt(1.5, 1.58, -1.3, 0.19, 0.24, 0.19, [0.28, 0.22, 0.16]);
   boxAt(1.5, 1.48, -1.3, 0.07, 0.07, 0.07, LIGHTS.service.color);
@@ -152,9 +167,12 @@ function buildShell() {
       [0.085, 0.085, 0.085],
     );
   }
-  // the door behind the shelf: it is part of the room, not an action
+  // the door behind the shelf: a lit exit strip marks it as the way out
   boxAt(-1.95, 1.02, -1.06, 0.06, 2.04, 0.86, [0.13, 0.12, 0.11]);
   boxAt(-1.93, 1.02, -1.06, 0.04, 1.92, 0.74, [0.09, 0.085, 0.08]);
+  boxAt(-1.88, 2.13, -1.06, 0.04, 0.1, 0.56, [0.18, 0.9, 0.48]);
+  boxAt(-1.86, 1.02, -1.6, 0.08, 1.78, 0.08, [0.3, 0.26, 0.2]);
+  boxAt(-1.86, 1.02, -0.52, 0.08, 1.78, 0.08, [0.3, 0.26, 0.2]);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -198,8 +216,11 @@ function paintSign(g, w, h, frame) {
   g.fillRect(w * 0.06, h * 0.72, w * 0.16, h * 0.07);
 }
 
-export default function Room07() {
+export default function Room07({ onExit } = {}) {
   const host = useRef(null);
+  // The exit door is live only when a caller hands the room a world to enter.
+  const exitRef = useRef(onExit);
+  exitRef.current = onExit;
   const [ui, setUi] = useState({
     ready: false, hover: "", mode: "room", book: null, spread: 0, cart: null, cartId: null, angle: 0,
     fps: 0, calls: 0, tris: 0,
@@ -328,12 +349,15 @@ export default function Room07() {
         if (hit.object === carts) return { kind: "cart", id: hit.instanceId, distance: hit.distance, action: "inspect-cart" };
         if (hit.object === sign) return { kind: "sign", id: 0, distance: hit.distance, action: "read-sign" };
         if (hit.object === screen) return { kind: "console", id: 0, distance: hit.distance, action: "use-console" };
-        return { kind: "door", id: 0, distance: hit.distance, solid: true };
+        return exitRef.current
+          ? { kind: "door", id: 0, distance: hit.distance, action: "exit-door" }
+          : { kind: "door", id: 0, distance: hit.distance, solid: true };
       });
     };
-    const label = (a) => (a ? (a.kind === "book" ? BOOKS[a.id].title : a.kind === "cart" ? CARTRIDGES[a.id].title : a.kind === "sign" ? "station sign" : a.kind === "console" ? "console screen" : "") : "");
+    const label = (a) => (a ? (a.kind === "book" ? BOOKS[a.id].title : a.kind === "cart" ? CARTRIDGES[a.id].title : a.kind === "sign" ? "station sign" : a.kind === "console" ? "console screen" : a.kind === "door" ? "exit to Kanda Street" : "") : "");
 
     const open = (action, id) => {
+      if (action === "exit-door") { exitRef.current?.(); return; }
       walk.target = 1;
       if (action === "open-book") setUi((s) => ({ ...s, mode: "book", book: BOOKS[id], spread: 0, cart: null, cartId: null, hover: BOOKS[id].title }));
       else if (action === "inspect-cart") setUi((s) => ({ ...s, mode: "cart", cart: CARTRIDGES[id], cartId: id, angle: 0, book: null, hover: CARTRIDGES[id].title }));
@@ -389,7 +413,10 @@ export default function Room07() {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       wantRatio = dpr;
       roomTarget = window.innerWidth <= 640 ? 35 : 60;
-      pixelRatio = pixelRatioFor({ width: w, height: h, dpr, maxPixels: 240000, min: 0.4 });
+      // R-124: resolution is never lowered. The helper is called with no pixel
+      // cap so it returns the native ratio up to 2x, and the loop below no
+      // longer trades ratio for frame rate. Motion stays on for everyone.
+      pixelRatio = pixelRatioFor({ width: w, height: h, dpr, maxPixels: Infinity, min: 1 });
       renderer.setPixelRatio(pixelRatio);
       renderer.setSize(w, h, true);
       const aspect = w / h;
@@ -504,19 +531,9 @@ export default function Room07() {
       if (now - fpsT >= 800) {
         const span = now - fpsT;
         const fps = Math.round((fpsN * 1000) / span);
-        // Keep the room at its target by trading internal resolution, never by
-        // stopping the motion. On a GPU this stays at the device's own ratio.
-        if (fps > 0 && hidden === false) {
-          if (fps < roomTarget * 0.92 && pixelRatio > 0.4) {
-            pixelRatio = Math.max(0.4, pixelRatio * 0.85);
-            renderer.setPixelRatio(pixelRatio);
-            renderer.setSize(el.clientWidth || 1, el.clientHeight || 1, true);
-          } else if (fps > roomTarget * 1.04 && pixelRatio < wantRatio) {
-            pixelRatio = Math.min(wantRatio, pixelRatio * 1.08);
-            renderer.setPixelRatio(pixelRatio);
-            renderer.setSize(el.clientWidth || 1, el.clientHeight || 1, true);
-          }
-        }
+        // No adaptive resolution: the pixel ratio stays at the native ratio
+        // (up to 2x) and motion stays on. Fewer draws and baked light are the
+        // speed tools; a soft frame is not hidden by shrinking the buffer.
         const tris = renderer.info.render.triangles;
         const out = {
           owner, fps, calls: renderer.info.render.calls, tris, triangles: tris,
@@ -557,6 +574,7 @@ export default function Room07() {
 
   /* The same five actions the pointer reaches, for a keyboard and a thumb. */
   const run = (id) => {
+    if (id === "exit") { exitRef.current?.(); return; }
     // The desk is reached by walking the route; the doorway button walks back.
     walkRef.current.target = id === "doorway" ? 0 : 1;
     setUi((s) => {
@@ -624,11 +642,13 @@ export default function Room07() {
         const isArrow = key === "arrowright" || key === "arrowleft";
         const isWalk = key === "w" || key === "arrowup" || key === "arrowdown";
         const control = CONTROLS.find((c) => c.key === key);
-        const ours = key === "escape" || Boolean(control) || (isArrow && uiRef.current.mode !== "room") || (isWalk && uiRef.current.mode === "room");
+        const exitKey = key === "e" && Boolean(exitRef.current);
+        const ours = key === "escape" || exitKey || Boolean(control) || (isArrow && uiRef.current.mode !== "room") || (isWalk && uiRef.current.mode === "room");
         if (!ours) return;
         ev.preventDefault();
         ev.stopPropagation();
         if (key === "escape") { close(); return; }
+        if (exitKey) { run("exit"); return; }
         if (control) { run(control.id); return; }
         if (isWalk) {
           walkRef.current.target = key === "arrowdown" ? 0 : 1;
@@ -655,7 +675,7 @@ export default function Room07() {
         <p className={styles.hint}>
           {book ? "arrow keys turn the page · Esc closes the book"
             : cart ? "arrow keys turn it · Back puts it in its slot"
-            : "click a book, a cartridge, the console or the sign · W walks to the desk · ↓ steps back"}
+            : "click a book, a cartridge, the console, the sign or the exit door · E exits to Kanda Street · W walks to the desk · ↓ steps back"}
         </p>
       </footer>
 
@@ -675,6 +695,12 @@ export default function Room07() {
             <kbd aria-hidden="true">{control.key.toUpperCase()}</kbd>
           </button>
         ))}
+        {exitRef.current ? (
+          <button type="button" className={styles.control} data-control="exit" onClick={() => run("exit")}>
+            Exit to street
+            <kbd aria-hidden="true">E</kbd>
+          </button>
+        ) : null}
       </nav>
 
       {book ? (
