@@ -15,8 +15,12 @@
 /** Cells per chunk side. A chunk is 16×16 world cells, at 1 unit per cell. */
 export const CHUNK_SIZE = 16;
 
-/** The four zoning archetypes the city draws from. */
-export const ZONE_IDS = ["beach", "downtown", "port", "keys"];
+/**
+ * The zoning archetypes the city draws from: the neon core, the bayshore ring,
+ * the dockyards, the causeway keys, and the switchbacks that climb out of town.
+ * A drive out of downtown is a drive through all five.
+ */
+export const ZONE_IDS = ["beach", "downtown", "port", "keys", "hills"];
 
 /** A short, readable name per zone, used by the HUD and the pause menu. */
 export const ZONE_LABELS = Object.freeze({
@@ -24,6 +28,7 @@ export const ZONE_LABELS = Object.freeze({
   downtown: "Downtown Neon",
   port: "Industrial Docks",
   keys: "Causeway Keys",
+  hills: "Hillside Switchbacks",
 });
 
 /** Palette and density per zone. The renderer reads `accent`, the sim reads `density`. */
@@ -32,6 +37,9 @@ export const ZONE_STYLE = Object.freeze({
   downtown: Object.freeze({ accent: "#38e1ff", ground: "#141821", baseHeight: 6, heightSpread: 14, kinds: ["tower", "storefront", "skybridge"], palms: 1, traffic: 3, peds: 6 }),
   port: Object.freeze({ accent: "#ffb347", ground: "#2a2b30", baseHeight: 3, heightSpread: 5, kinds: ["warehouse", "container", "crane"], palms: 0, traffic: 2, peds: 2 }),
   keys: Object.freeze({ accent: "#7cf0c0", ground: "#1c2c2a", baseHeight: 1, heightSpread: 3, kinds: ["stilt", "jetty", "marina"], palms: 3, traffic: 1, peds: 2 }),
+  // The hills are the quiet end of the map on purpose: chalets and vineyards
+  // instead of towers, almost no traffic, and the road doing the talking.
+  hills: Object.freeze({ accent: "#c48bff", ground: "#2b2f24", baseHeight: 1, heightSpread: 2, kinds: ["chalet", "switchback", "vineyard"], palms: 2, traffic: 1, peds: 1 }),
 });
 
 /** The three shipped seeds, plus whatever a visitor types. */
@@ -123,7 +131,11 @@ export function zoneAt(seed, cx, cz) {
   const distance = Math.hypot(cx, cz);
   if (distance <= 1.4) return jitter < 0.82 ? "downtown" : "beach";
   if (distance <= 3.2) return jitter < 0.42 ? "beach" : jitter < 0.78 ? "downtown" : "port";
-  return jitter < 0.55 ? "keys" : "port";
+  // Past the ring the city breaks up: causeways on the water side, the hills
+  // climbing inland, and the docks wherever the jitter puts them.
+  if (jitter < 0.38) return "keys";
+  if (jitter < 0.72) return "port";
+  return "hills";
 }
 
 /**

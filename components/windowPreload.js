@@ -12,6 +12,17 @@
  * promise. A failed warm is forgotten, so a flaky connection can try again.
  */
 
+// One cabinet, renamed: `wmmtd` was the expressway's window id before it became
+// `wangan`. A saved desktop, a link from last year and an old taskbar tab all
+// still say the old name, so the name resolves to the new window rather than
+// opening nothing.
+const RENAMED = { wmmtd: "wangan" };
+
+/** The window a saved layout or an address actually names. */
+export function modernWindowId(id) {
+  return RENAMED[id] || id;
+}
+
 const LOADERS = {
   freemilk: () => import("./Freemilk"),
   tools: () => import("./Tools"),
@@ -28,7 +39,7 @@ const LOADERS = {
   breakout: () => import("./Breakout"),
   tetris: () => import("./Tetris"),
   mines: () => import("./Minesweeper"),
-  wmmtd: () => import("./Wangan"),
+  wangan: () => import("./Wangan"),
   arena: () => import("./AvanteArena"),
   clash: () => import("./LaneClash"),
   studio: () => import("./AvanteStudio"),
@@ -51,7 +62,8 @@ const LOADERS_BY_MODULE = {
 const warmed = new Set();
 
 /** Ask for one window's chunk. Safe to call on every pointer event. */
-export function preloadWindow(id) {
+export function preloadWindow(name) {
+  const id = modernWindowId(name);
   if (!id || warmed.has(id)) return;
   const load = LOADERS[id] || LOADERS_BY_MODULE[id];
   if (!load) return;

@@ -1,0 +1,8 @@
+{
+  "pass": "R-013",
+  "order": "390 first, 1440 second",
+  "captures": [
+    { "page": "home", "width": 390, "height": 844, "file": "home-390.png", "dpr": 2, "gate": "scripts/test-mobile-first.mjs", "commit": "c7f2a959" },
+    { "page": "home", "width": 1440, "height": 900, "file": "home-1440.png", "dpr": 2, "gate": "scripts/test-mobile-first.mjs", "commit": "c7f2a959" }
+  ]
+}

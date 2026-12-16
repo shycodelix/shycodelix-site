@@ -158,8 +158,3 @@
 @media print {
   .rd-palette { display: none !important; }
 }
-
-
-@media (prefers-reduced-motion: reduce) {
-  .rd-palette-panel { animation: none; }
-}

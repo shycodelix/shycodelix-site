@@ -18,6 +18,8 @@
 
 export const WASM_URL = "/avante/avante_engine.wasm";
 
+import { stepVehicle } from "./physics.js";
+
 /* The float block `av_state` returns. This order is the ABI; `crates/avante-engine/src/abi.rs`
    writes it and nothing else may change it without changing both sides. */
 export const STATE = {
@@ -41,8 +43,6 @@ export const TIERS = {
 
 const FIXED = 1 / 120;
 const MAX_STEPS = 8;
-const GEARS = [3.42, 2.31, 1.66, 1.28, 1.05, 0.86];
-const FINAL_DRIVE = 3.9;
 
 /* ---------- the mirror ---------- */
 
@@ -119,15 +119,6 @@ function pushOut(box, p, radius) {
   return { x: p.x + dx * scale, y: p.y + dy * scale, z: p.z + dz * scale };
 }
 
-function torque(rpm) {
-  const x = (rpm - 5200) / 2600;
-  return Math.min(1, Math.max(0.32, 1 - x * x * 0.55));
-}
-
-function speedOf(gear) {
-  return (7600 / (GEARS[gear - 1] * FINAL_DRIVE)) * 0.075 / 0.32 * 0.42;
-}
-
 class Mirror {
   constructor(seed) {
     this.backend = "js";
@@ -137,8 +128,12 @@ class Mirror {
     this.player = { x: 0, y: 1.65, z: 0 };
     this.velocity = { x: 0, y: 0, z: 0 };
     this.radius = 0.35;
+    // The car is a body of its own: wider than the walker, and pointed by a
+    // heading the vehicle turns. Both match `World::car_radius` and
+    // `Vehicle::heading` in Rust, which is what a mirror is a mirror of.
+    this.carRadius = 1.05;
     this.driving = false;
-    this.car = { speed: 0, drift: 0, gear: 1, rpm: 900, boost: 0, top: 83, accel: 9.4, grip: 0.82, spool: 0.7, handbrake: false };
+    this.car = { speed: 0, drift: 0, heading: 0, gear: 1, rpm: 900, boost: 0, top: 83, accel: 9.4, grip: 0.82, spool: 0.7, handbrake: false };
     this.ticks = 0;
     this.fired = 0;
     this.hits = 0;
@@ -266,33 +261,40 @@ class Mirror {
   stepDrive(input) {
     const car = this.car;
     car.handbrake = Boolean(input.handbrake);
-    car.rpm = 900 + (car.speed / car.top) * 6600;
-    car.speed += (input.throttle || 0) * car.accel * torque(car.rpm) * this.fixed;
-    car.speed -= (input.brake || 0) * 9 * this.fixed;
-    car.speed -= car.speed * 0.012 * this.fixed * (1 + car.speed / car.top);
-    if ((input.throttle || 0) > 0.1) car.boost = Math.min(1, car.boost + car.spool * this.fixed * 0.9);
-    else car.boost = Math.max(0, car.boost - this.fixed * 0.8);
-    car.speed += car.boost * 2.4 * this.fixed;
-
-    if (input.auto_shift !== false) {
-      if (car.speed > speedOf(car.gear) * 0.97 && car.gear < 6) car.gear += 1;
-      else if (car.gear > 1 && car.speed < speedOf(Math.max(1, car.gear - 1)) * 0.62) car.gear -= 1;
+    // The car is the engine's one vehicle solver, the same one the cabinet and
+    // the district step: the mirror has no private physics to drift from it.
+    stepVehicle(car, {
+      throttle: input.throttle || 0,
+      brake: input.brake || 0,
+      steer: input.steer || 0,
+      handbrake: car.handbrake,
+      auto: input.auto_shift !== false,
+      draft: input.draft || 0,
+    }, car, this.fixed);
+    // The nose follows the wheel, then the body follows the nose: the same yaw
+    // rule as `Vehicle::step`, wrapped so a car that circles all day keeps a
+    // heading a camera can read.
+    if (car.speed > 0.5) {
+      car.heading += car.drift * Math.min(1, car.speed / 30) * 1.9 * this.fixed;
+      if (car.heading > Math.PI) car.heading -= Math.PI * 2;
+      else if (car.heading < -Math.PI) car.heading += Math.PI * 2;
     }
-
-    const limit = (0.65 + car.grip * 0.35) * (1 - Math.min(1, car.speed / car.top) * 0.35);
-    const wanted = (input.steer || 0) * (car.handbrake ? 1.35 : 0.95);
-    car.drift += (wanted - car.drift) * (this.fixed * 6) * limit;
-    if (car.handbrake) car.speed -= car.speed * 0.004;
-    const scrub = 1 - Math.min(0.35, Math.abs(car.drift) * 0.06);
-    car.speed = Math.min(car.top * 1.02, Math.max(0, car.speed * scrub));
-    this.distance += car.speed * this.fixed;
+    // The chassis moves along its heading, not along an axis, and it is wider
+    // than the walker: a wall costs the car the speed that ran into it, and a
+    // gap the feet fit through is still a wall to it.
+    const before = { x: this.player.x, z: this.player.z };
+    this.player.x += Math.sin(car.heading) * car.speed * this.fixed;
+    this.player.z -= Math.cos(car.heading) * car.speed * this.fixed;
+    let blocked = false;
     for (const box of this.boxes) {
-      const out = pushOut(box, this.player, this.radius);
+      const out = pushOut(box, this.player, this.carRadius);
       if (out) {
         Object.assign(this.player, out);
-        car.speed *= 0.86;
+        blocked = true;
       }
     }
+    if (blocked) car.speed *= 0.86;
+    this.distance += Math.hypot(this.player.x - before.x, this.player.z - before.z);
   }
 
   advance(dt, input = {}) {
@@ -332,7 +334,7 @@ class Mirror {
       player: [this.player.x, this.player.y, this.player.z],
       targets: this.targets.map((target) => ({ entity: target.id, p: [target.x, target.y, target.z], r: target.r, alive: target.alive })),
       boxes: this.boxes.map((box) => ({ entity: box.id, min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] })),
-      car: { speed: this.car.speed, gear: this.car.gear, boost: this.car.boost },
+      car: { speed: this.car.speed, gear: this.car.gear, boost: this.car.boost, heading: this.car.heading, reverse: this.car.speed < -0.05 },
       counters: { fired: this.fired, hits: this.hits, headshots: this.headshots, distance: this.distance },
     };
   }
@@ -428,7 +430,6 @@ class WasmBackend {
    a native module at runtime rather than bundled — a bundler that rewrote these
    paths would break the pair. If anything about that fails, the raw ABI below
    answers with the identical world. */
-const GLUE_URL = "/avante/pkg/avante_engine.js";
 const GLUE_WASM = "/avante/pkg/avante_engine_bg.wasm";
 
 class BindingsBackend {
@@ -514,8 +515,13 @@ class BindingsBackend {
   }
 }
 
+function loadModule(url) {
+  const target = globalThis.__AVANTE_GLUE_URL__ || url;
+  return import(/* webpackIgnore: true */ target);
+}
+
 async function loadBindings(seed) {
-  const glue = await import(/* webpackIgnore: true */ "/avante/pkg/avante_engine.js");
+  const glue = await loadModule("/avante/pkg/avante_engine.js");
   await glue.default({ module_or_path: GLUE_WASM });
   return new BindingsBackend(new glue.Avante(seed >>> 0));
 }
@@ -526,16 +532,19 @@ async function loadBindings(seed) {
  * Build an engine. Never throws: a missing module is a backend change, not an
  * error, because a game that cannot start is worse than a game on the mirror.
  */
-export async function createEngine({ seed = 0x5eed1234, tier = "high" } = {}) {
+export async function createEngine({ seed = 0x5eed1234, tier = "high", bindings = false } = {}) {
   let backend = null;
 
   // Three rungs, best first: the typed wasm-bindgen module, the raw ABI module,
-  // then the JavaScript mirror. Each failure is a step down, not an error — a
-  // game that cannot start is worse than a game on the mirror.
-  try {
-    backend = await loadBindings(seed);
-  } catch {
-    backend = null;
+  // then the JavaScript mirror. The typed rung is opt-in (`bindings: true`):
+  // the binding pair is not deployed (R-123), so the default path must not
+  // request `/avante/pkg/`, while the source feature stays available.
+  if (bindings) {
+    try {
+      backend = await loadBindings(seed);
+    } catch {
+      backend = null;
+    }
   }
 
   if (!backend) {

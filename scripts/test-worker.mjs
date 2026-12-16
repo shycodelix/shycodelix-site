@@ -10,9 +10,19 @@
  *
  * Usage:  npm test
  */
+import { banned } from "../lib/llm/policy.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import handler, { assetPathFor, cachedAnswer, clearAnswerCache, limit, offlineAnswer, rememberAnswer, resetThrottle } from "../sites-static/serve.js";
+import {
+  RECEIPT_KEY,
+  clearReceipt,
+  formatElapsed,
+  readReceipt,
+  stopDetail,
+  storeOrNull,
+  writeReceipt,
+} from "../lib/engine-log.js";
 
 // What the export actually wrote, path for path: `trailingSlash` means a route
 // is a folder with an index.html, and everything else is a file. The fake
@@ -36,8 +46,8 @@ const env = {
   },
 };
 
-const call = (path, init = {}) =>
-  handler.fetch(new Request(`https://shy-jble.freemilk.app${path}`, init), env);
+const call = (path, init = {}, envOverride = env) =>
+  handler.fetch(new Request(`https://shycodelix.vercel.app${path}`, init), envOverride);
 
 test("a URL becomes the file the export wrote", () => {
   assert.equal(assetPathFor("/"), "/index.html");
@@ -79,7 +89,7 @@ test("health is degraded when the export cannot answer for itself", async () => 
       ? new Response("<h1>home</h1>", { status: 200 })
       : new Response("Not found", { status: 404 });
   } } };
-  const res = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/health"), broken);
+  const res = await handler.fetch(new Request("https://shycodelix.vercel.app/api/health"), broken);
   assert.equal(res.status, 503);
   const body = await res.json();
   assert.equal(body.status, "degraded");
@@ -109,7 +119,12 @@ test("a page the export does not have is a 404", async () => {
 });
 
 test("the facts answer covers availability and skills", () => {
-  assert.match(offlineAnswer("are you available for hire?"), /@/);
+  // It asserted the address, and Andy banned the bot from giving one, so the
+  // claim it makes now is the one that is still true: an answer, and no banned
+  // line in it.
+  const availability = offlineAnswer("are you available for hire?");
+  assert.match(availability, /work/i);
+  assert.equal(banned(availability), null);
   assert.match(offlineAnswer("what are your skills"), /video editing/i);
   assert.match(offlineAnswer("where are you based?"), /Cebu/i);
 });
@@ -159,11 +174,14 @@ test("upstream answers are shape-checked and returned with source timestamps", a
     });
   };
   try {
+    // There is no keyless lane to answer any more, so this test carries the key
+    // its own keyed lane needs. The shape check is what is under test here.
+    const keyed = { ...env, OPENAI_API_KEY: "test-key" };
     const res = await call("/api/shell", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.41" },
       body: JSON.stringify({ question: "a fresh question" }),
-    });
+    }, keyed);
     const answer = await res.json();
     assert.equal(res.status, 200);
     assert.equal(answer.reply, "model reply");
@@ -174,7 +192,7 @@ test("upstream answers are shape-checked and returned with source timestamps", a
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.42" },
       body: JSON.stringify({ question: "  A   fresh QUESTION " }),
-    });
+    }, keyed);
     const cachedAnswerBody = await cached.json();
     assert.equal(cachedAnswerBody.source, "cache");
     assert.equal(cachedAnswerBody.cachedAt, answer.cachedAt);
@@ -230,7 +248,9 @@ test("health answers for the model pool as well as the files", async () => {
   const res = await call("/api/health");
   const body = await res.json();
   assert.ok(body.llm, "the health check carries the pool's own state");
-  assert.ok(body.llm.lanes >= 1, "the keyless lane always exists");
+  // No key in this environment and no keyless lane any more: the pool is empty,
+  // and the health check says so rather than inventing a provider.
+  assert.equal(body.llm.lanes, 0, "no key, no lane");
   assert.ok(Array.isArray(body.llm.cooling) && Array.isArray(body.llm.hops));
 });
 
@@ -238,7 +258,7 @@ test("a chat request hands its circuit write to the runtime once, and only with 
   const saved = [];
   const cache = { match: async () => undefined, put: async (_url, res) => { saved.push(await res.text()); } };
   const original = globalThis.caches;
-  const post = (ctx, ip) => handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+  const post = (ctx, ip) => handler.fetch(new Request("https://shycodelix.vercel.app/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json", "cf-connecting-ip": ip },
     body: JSON.stringify({ bot: "freemilk", prompt: "hello there", pinned: "no-such-lane" }),
@@ -254,8 +274,8 @@ test("a chat request hands its circuit write to the runtime once, and only with 
     assert.equal(waits.length, 1, "one waitUntil covers both writes");
     await Promise.all(waits);
     assert.equal(saved.length, 2, "the circuit and the hop trace are both kept");
-    assert.ok(saved.some((body) => body.includes('"lastOk"')), "one is the rotation");
-    assert.ok(saved.some((body) => body.includes('"hops"')), "one is the trace");
+    assert.ok(saved.some((entry) => entry.includes('"lastOk"')), "one is the rotation");
+    assert.ok(saved.some((entry) => entry.includes('"hops"')), "one is the trace");
 
     // No cache on the host: the request still answers, and nothing is scheduled.
     delete globalThis.caches;
@@ -278,7 +298,7 @@ test("the shell retries a 5xx once and never retries a refusal", async () => {
       calls.push(String(url));
       return new Response("no", { status });
     };
-    return handler.fetch(new Request("https://shy-jble.freemilk.app/api/shell", {
+    return handler.fetch(new Request("https://shycodelix.vercel.app/api/shell", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": ip },
       body: JSON.stringify({ question: `retry-${status}` }),
@@ -313,7 +333,7 @@ test("the shell retries a 5xx once and never retries a refusal", async () => {
 
 test("a throttled chat still answers with the chip row's fields", async () => {
   resetThrottle();
-  const post = () => handler.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+  const post = () => handler.fetch(new Request("https://shycodelix.vercel.app/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.99" },
     body: JSON.stringify({ bot: "freemilk", prompt: "hi", pinned: "no-such-lane" }),
@@ -323,7 +343,15 @@ test("a throttled chat still answers with the chip row's fields", async () => {
   assert.equal(last.status, 429);
   const body = await last.json();
   assert.ok(body.error);
-  assert.ok(body.sponsor?.label, "the chip row still has a sponsor to show");
+  // No network, no chip: the row is empty until AVANTE_ADS_LIVE is true.
+  assert.equal(body.sponsor, null, "a chip with no network behind it");
+  const live = await handler.fetch(new Request("https://shycodelix.vercel.app/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.98" },
+    body: JSON.stringify({ bot: "freemilk", prompt: "hi", pinned: "no-such-lane" }),
+  }), { ...env, AVANTE_ADS_LIVE: "true" });
+  const liveBody = await live.json();
+  assert.ok(liveBody.sponsor?.label, "a wired network shows a chip");
   assert.ok(body.checkedAt, "and a timestamp for the badge");
 });
 
@@ -340,24 +368,27 @@ test("the hop trace survives an isolate that was recycled", async () => {
   try {
     // A second import is a second module instance: a new isolate with the same
     // cache, which is the only way to test what a recycle actually keeps.
+    // No keyless lane any more, so this test gives the pool one keyed lane. The
+    // hop it records is the point: a recycled isolate must still report it.
+    const keyedEnv = { ...env, OPENAI_API_KEY: "test-key", OPENAI_LANE_VERIFIED: "1" };
     const first = await import("../sites-static/serve.js?isolate=1");
     const waits = [];
-    await first.default.fetch(new Request("https://shy-jble.freemilk.app/api/chat", {
+    await first.default.fetch(new Request("https://shycodelix.vercel.app/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.90" },
-      body: JSON.stringify({ bot: "freemilk", prompt: "hello", pinned: "pollinations" }),
-    }), env, { waitUntil: (promise) => waits.push(promise) });
+      body: JSON.stringify({ bot: "freemilk", prompt: "hello", pinned: "openai:gpt-4o-mini" }),
+    }), keyedEnv, { waitUntil: (promise) => waits.push(promise) });
     await Promise.all(waits);
     assert.ok(store.size >= 2, "the circuit and the trace are both written");
 
     const second = await import("../sites-static/serve.js?isolate=2");
     const res = await second.default.fetch(
-      new Request("https://shy-jble.freemilk.app/api/llm/health"),
-      env
+      new Request("https://shycodelix.vercel.app/api/llm/health"),
+      keyedEnv
     );
     const body = await res.json();
     assert.ok(body.recent.length >= 1, "a recycled isolate still reports what happened");
-    assert.equal(body.recent[0].lane, "pollinations");
+    assert.equal(body.recent[0].lane, "openai:gpt-4o-mini");
     assert.equal(body.recent[0].status, 503);
   } finally {
     globalThis.caches = originalCaches;
@@ -367,10 +398,73 @@ test("the hop trace survives an isolate that was recycled", async () => {
 
 test("a degraded deployment still reports the model pool", async () => {
   const broken = { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } };
-  const res = await handler.fetch(new Request("https://shy-jble.freemilk.app/api/health"), broken);
+  const res = await handler.fetch(new Request("https://shycodelix.vercel.app/api/health"), broken);
   assert.equal(res.status, 503);
   const body = await res.json();
   assert.equal(body.status, "degraded");
   assert.equal(body.snapshot, "missing");
-  assert.ok(body.llm && body.llm.lanes >= 1, "a broken mirror still says whether a lane could answer");
+  assert.ok(body.llm && body.llm.lanes === 0, "a broken mirror still says whether a lane could answer");
+});
+
+
+/* ---------- the engine's receipts: what ran, and how far a stop got ---------- */
+
+// A session store, which is what `sessionStorage` is to the engine client: one
+// tab's memory that a reload finds again and a new tab does not.
+function memoryStore(seed = {}) {
+  const map = new Map(Object.entries(seed));
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => { map.set(key, String(value)); },
+    removeItem: (key) => { map.delete(key); },
+    get size() { return map.size; },
+  };
+}
+
+test("the engine's last task survives the reload it used to lose to", () => {
+  const tab = memoryStore();
+  assert.equal(readReceipt(tab), null, "an empty tab has no receipt");
+  const written = writeReceipt(tab, { op: "image.pipeline", ms: 41, engine: "wasm" });
+  assert.deepEqual(written, { op: "image.pipeline", ms: 41, engine: "wasm" });
+  // A reload is the same store read again by a fresh module: the panel's line
+  // must be the one the closed page wrote.
+  assert.deepEqual(readReceipt(tab), { op: "image.pipeline", ms: 41, engine: "wasm" });
+  assert.ok(tab.getItem(RECEIPT_KEY), "the receipt is in the tab, not only in memory");
+});
+
+test("a receipt the page cannot trust is not printed", () => {
+  const tab = memoryStore();
+  for (const bad of ["{not json", "null", '"image.pipeline"', '{"op":"","ms":3,"engine":"wasm"}', '{"op":"text.diff","ms":"slow","engine":"worker"}', '{"op":"text.diff","ms":3}']) {
+    tab.setItem(RECEIPT_KEY, bad);
+    assert.equal(readReceipt(tab), null, `rejected: ${bad}`);
+  }
+  assert.equal(writeReceipt(tab, { op: "", ms: 1, engine: "wasm" }), null);
+  assert.equal(tab.size, 1, "a bad shape writes nothing over the last good one");
+});
+
+test("a store that refuses every write is not a crash", () => {
+  const blocked = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("quota"); } };
+  assert.doesNotThrow(() => writeReceipt(blocked, { op: "audio.wav", ms: 2, engine: "main" }));
+  assert.equal(readReceipt(blocked), null);
+  assert.doesNotThrow(() => clearReceipt(blocked));
+  assert.equal(storeOrNull("noSuchStoreAnywhere"), null, "a store this environment does not have is a null store");
+});
+
+test("clearing the receipt is what reset and a new tab do", () => {
+  const tab = memoryStore();
+  writeReceipt(tab, { op: "text.diff", ms: 9, engine: "worker" });
+  assert.equal(clearReceipt(tab), null);
+  assert.equal(readReceipt(tab), null);
+  assert.equal(tab.getItem(RECEIPT_KEY), null, "the key is gone, not blank");
+});
+
+test("a stopped run says how far it got", () => {
+  assert.deepEqual(stopDetail("image.pipeline", 1000, 1320), { op: "image.pipeline", ms: 320 });
+  // A clock that went backwards is not a negative duration to print.
+  assert.equal(stopDetail("text.diff", 1000, 900).ms, 0);
+  assert.equal(stopDetail("text.diff", null, 900).ms, 0);
+  assert.equal(stopDetail(null, 1, 2).op, null);
+  assert.equal(formatElapsed(320), "320 ms");
+  assert.equal(formatElapsed(6420), "6.4 s");
+  assert.equal(formatElapsed(0), null, "nothing ran, so there is no number to print");
 });

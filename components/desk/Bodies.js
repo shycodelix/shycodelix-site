@@ -3,6 +3,7 @@ import PixelImg from "../PixelImg";
 import Sprite from "../Sprite";
 import CopyButton from "../CopyButton";
 import { SAVERS } from "../savers";
+import { formatElapsed } from "../../lib/engine-log";
 import { fine } from "../../app/sprites";
 import {
   profile,
@@ -174,7 +175,7 @@ function BinBody({ bins = [], restore, emptyBin, titles = {} }) {
           {bins.map((entry) => (
             entry.kind === "task" ? (
               <li key={`task-${entry.op}-${entry.at}`}>
-                <b>A stopped run · {entry.op}</b>
+                <b>A stopped run · {entry.op}{formatElapsed(entry.ms) ? ` · stopped after ${formatElapsed(entry.ms)}` : ""}</b>
                 <button type="button" className="btn" onClick={() => restore(entry)}>Reopen the tool</button>
               </li>
             ) : (
@@ -240,7 +241,7 @@ function WelcomeBody({ open, close }) {
         <li>it_was_lag.mp4 — where the clips actually live</li>
         <li>Work.exe — the day-job history, quietly in the Start menu</li>
         <li>cmd.exe — type <b>help</b>, then <b>ask</b> it something</li>
-        <li>GAMES/ — seven games, <b>WMMTD_XYZ.EXE</b> the cabinet, every score kept here</li>
+        <li>GAMES/ — seven games, <b>WANGAN.EXE</b> the cabinet, every score kept here</li>
       </ul>
       <div className="row2">
         <button type="button" className="btn primary" onClick={() => { close(); open("kit"); }}>Open stream_kit.exe</button>
@@ -256,11 +257,12 @@ function WelcomeBody({ open, close }) {
 // own frame — the desk and every other window outlive it. It throws once per
 // page load, so "Reload this app" remounts a working window, the way a real
 // transient fault behaves. Without the query this is the joke dialog.
-let faulted = false;
-
 function ErrorBody({ close }) {
-  if (!faulted && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fault") === "1") {
-    faulted = true;
+  // The fixture is the query parameter, so it throws for as long as the address
+  // asks it to. "Reload this app" drops the parameter from the address before it
+  // remounts the body, which is what makes the fault one crash rather than a
+  // window that can never open.
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fault") === "1") {
     throw new Error("the error window threw, on purpose");
   }
   return <div className="stack"><p className="pixel px-note">Task failed successfully.</p><button type="button" className="btn primary" onClick={close}>OK</button></div>;

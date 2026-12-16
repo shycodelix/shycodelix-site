@@ -1,0 +1,151 @@
+/* Reader mode — one sheet. Dark field, one accent, moving type. */
+
+.page.rd.rv {
+  --accent: #FE3C01;
+  position: relative;
+  min-height: 100svh;
+  padding: clamp(4.5rem, 12vh, 9rem) clamp(1.1rem, 6vw, 6rem) 8rem;
+  background: #0b0c0b;
+  color: #f2ead6;
+  overflow-x: clip;
+}
+html:has(.rv), body:has(.rv) { background: #0b0c0b; }
+/* body::after reads its ground from the root, so the reader sets it there:
+   the fixed bottom band is the reading surface, not the site paper. */
+html:has(.rv) { --cb-ground: #0b0c0b; --cb-band: 2.75rem; }
+html[data-rd-theme="light"]:has(.rv) { --cb-ground: #f4f0e6; }
+
+.rv-theme.rd-rail-actions { display: flex; gap: 0.4rem; }
+/* The chips are chrome, not content. A bare .rv-theme lost its fixed position
+   to `.rv > *:not(.rv-field)`, so it fell into the flow and landed on the small
+   label. The selector now outranks that rule and the pair keeps its own corner. */
+.page.rd.rv > .rv-theme {
+  position: fixed;
+  top: 4.2rem;
+  right: 0.9rem;
+  left: auto;
+  z-index: 31;
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  max-width: none;
+}
+@media (max-width: 640px) {
+  .page.rd.rv > .rv-theme { top: 3.4rem; right: 0.7rem; }
+}
+.rd-theme-chip { background: #0b0c0b; border: 1px solid rgba(242, 234, 214, 0.3); color: inherit; font: 500 0.7rem/1 var(--font-micro, monospace); padding: 0.35rem 0.5rem; border-radius: 2rem; cursor: pointer; }
+.rd-theme-chip:focus-visible { outline: 2px solid #FE3C01; outline-offset: 2px; }
+.rd-motion-title { margin: 0 0 1rem; max-width: calc(100% - clamp(7rem, 16vw, 11rem)); font: 400 clamp(1.1rem, 2.4vw, 1.8rem)/1 var(--font-micro, monospace); color: rgba(242, 234, 214, 0.45); letter-spacing: 0.08em; white-space: nowrap; will-change: transform; }
+.rd-desktop-door { position: fixed; right: 1.2rem; bottom: 3.4rem; z-index: 3; }
+.rv-field { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
+.rv > *:not(.rv-field) { position: relative; z-index: 1; max-width: 62rem; }
+
+.rv-title {
+  margin: 0;
+  font: 600 clamp(2.6rem, 9vw, 7rem)/0.92 var(--font-grotesk, system-ui), sans-serif;
+  letter-spacing: -0.035em;
+  text-transform: lowercase;
+}
+.rv-title span { display: block; }
+.rv-title span:nth-child(1) { animation: rvIn 900ms var(--ease-out) both; }
+.rv-title span:nth-child(2) { animation: rvIn 900ms var(--ease-out) 110ms both; }
+.rv-title span:nth-child(3) { animation: rvIn 900ms var(--ease-out) 220ms both; }
+.rv-title span:nth-child(3) i { font-style: normal; color: #FE3C01; }
+@keyframes rvIn { from { opacity: 0; transform: translateY(0.5em); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+.rv-lead {
+  margin: clamp(1.2rem, 3vh, 2rem) 0 0;
+  max-width: 34rem;
+  font: 400 clamp(0.98rem, 1.6vw, 1.12rem)/1.55 var(--font-body, system-ui), sans-serif;
+  color: rgba(242, 234, 214, 0.78);
+}
+.rv-meta {
+  display: flex; align-items: center; gap: 0.5rem;
+  margin: 1.1rem 0 0;
+  font: 500 0.72rem/1 var(--font-micro, monospace);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgba(242, 234, 214, 0.62);
+}
+.rv-dot { width: 0.5rem; height: 0.5rem; border-radius: 1rem; background: #FE3C01; }
+
+.rv-links { display: flex; flex-wrap: wrap; gap: 1.1rem; margin: 1.6rem 0 0; font: 500 0.85rem/1 var(--font-micro, monospace); }
+.rv-links a { color: rgba(242, 234, 214, 0.8); text-decoration: none; border-bottom: 1px solid rgba(242, 234, 214, 0.25); }
+.rv-links a { padding-bottom: 0.15rem; }
+.rv-links a:hover, .rv-links a:focus-visible { border-bottom-color: #FE3C01; }
+.rv-links a:hover, .rv-links a:focus-visible { color: #FE3C01; border-color: #FE3C01; }
+.rv-mail { color: #FE3C01 !important; border-color: #FE3C01 !important; }
+
+.rv-sec { margin-top: clamp(3.5rem, 9vh, 7rem); padding-top: clamp(1.2rem, 3vh, 2rem); border-top: 1px solid rgba(242, 234, 214, 0.14); }
+.rv-eyebrow { display: flex; gap: 0.7rem; margin: 0 0 0.8rem; font: 500 0.7rem/1 var(--font-micro, monospace); letter-spacing: 0.16em; text-transform: uppercase; color: rgba(242, 234, 214, 0.5); }
+.rv-eyebrow b { color: #FE3C01; font-weight: 500; }
+
+.rv h2 {
+  margin: 0 0 1.4rem;
+  font: 600 clamp(1.5rem, 3.4vw, 2.6rem)/1.05 var(--font-grotesk, system-ui), sans-serif;
+  letter-spacing: -0.02em;
+  color: color-mix(in oklab, #f2ead6 calc(var(--fill, 1) * 100%), rgba(242, 234, 214, 0.28));
+}
+
+.rv-work { list-style: none; margin: 0; padding: 0; }
+.rv-work li { border-bottom: 1px solid rgba(242, 234, 214, 0.12); }
+.rv-work a { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; color: #f2ead6; text-decoration: none; font: 500 clamp(1rem, 2vw, 1.35rem)/1.2 var(--font-grotesk, system-ui), sans-serif; transition: transform var(--dur-base, 240ms) var(--ease-out), color var(--dur-base, 240ms) var(--ease-out); }
+.rv-work a:hover, .rv-work a:focus-visible { transform: translateX(0.4rem); color: #FE3C01; }
+.rv-work a { padding: 1rem 0; }
+.rv-work em { font: 400 0.75rem/1 var(--font-micro, monospace); color: rgba(242, 234, 214, 0.5); font-style: normal; }
+
+.rv-list { margin: 0; }
+.rv-list > div { display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr; gap: 1rem 1.6rem; padding: 0.9rem 0; border-bottom: 1px solid rgba(242, 234, 214, 0.1); }
+.rv-list dt { font: 600 0.95rem/1.3 var(--font-grotesk, system-ui), sans-serif; }
+.rv-list dd { margin: 0; font: 400 0.9rem/1.5 var(--font-body, system-ui), sans-serif; color: rgba(242, 234, 214, 0.72); }
+
+.rv-rows { list-style: none; margin: 0; padding: 0; }
+.rv-rows li { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; padding: 0.85rem 0; border-bottom: 1px solid rgba(242, 234, 214, 0.1); }
+.rv-rows b { font: 600 0.95rem/1.3 var(--font-grotesk, system-ui), sans-serif; }
+.rv-rows span { grid-column: 1; font: 400 0.82rem/1.4 var(--font-body, system-ui), sans-serif; color: rgba(242, 234, 214, 0.6); }
+.rv-rows em { grid-row: 1; font: 400 0.72rem/1 var(--font-micro, monospace); color: rgba(242, 234, 214, 0.55); font-style: normal; }
+
+.rv-body { margin: 0 0 0.8rem; max-width: 44rem; font: 400 0.95rem/1.6 var(--font-body, system-ui), sans-serif; color: rgba(242, 234, 214, 0.76); }
+
+@media (max-width: 640px) {
+  .page.rd.rv { padding-top: 4rem; }
+  .rv-list > div { grid-template-columns: 1fr; gap: 0.3rem; }
+  .rv-rows li { grid-template-columns: 1fr; }
+  .rv-rows em { grid-row: auto; }
+}
+
+/* Light surface, same accent. The chips switch it; nothing here lowers motion. */
+html[data-rd-theme="light"] { background: #F4F0E6; }
+html[data-rd-theme="light"] .page.rd.rv { background: #F4F0E6; color: #14110e; }
+html[data-rd-theme="light"] .page.rd.rv .rv-lead,
+html[data-rd-theme="light"] .page.rd.rv .rv-body,
+html[data-rd-theme="light"] .page.rd.rv .rv-list dd,
+html[data-rd-theme="light"] .page.rd.rv .rv-rows span { color: rgba(20, 17, 14, 0.82); }
+html[data-rd-theme="light"] .page.rd.rv .rd-motion-title { color: rgba(20, 17, 14, 0.5); }
+html[data-rd-theme="light"] .page.rd.rv .rd-theme-chip { border-color: rgba(20, 17, 14, 0.35); }
+html[data-rd-theme="light"] .page.rd.rv .rv-sec { border-top-color: rgba(20, 17, 14, 0.18); }
+/* Light surface: every text run is ink, not paper. The accent stays on the
+   marks (dot, borders, focus), where it is not read as a word. */
+html[data-rd-theme="light"] .page.rd.rv .rv-title,
+html[data-rd-theme="light"] .page.rd.rv h2,
+html[data-rd-theme="light"] .page.rd.rv .rv-meta,
+html[data-rd-theme="light"] .page.rd.rv .rv-eyebrow,
+html[data-rd-theme="light"] .page.rd.rv .rv-work a,
+html[data-rd-theme="light"] .page.rd.rv .rv-list dt,
+html[data-rd-theme="light"] .page.rd.rv .rv-rows b,
+html[data-rd-theme="light"] .page.rd.rv .rv-rows em,
+html[data-rd-theme="light"] .page.rd.rv .rv-work em,
+html[data-rd-theme="light"] .page.rd.rv .rv-links a,
+html[data-rd-theme="light"] .page.rd.rv .rd-desktop-door { color: #14110e; }
+html[data-rd-theme="light"] .page.rd.rv .rv-eyebrow b,
+html[data-rd-theme="light"] .page.rd.rv .rv-title span:nth-child(3) i { color: #b32a00; }
+html[data-rd-theme="light"] .page.rd.rv .rv-links a.rv-mail { color: #b32a00; border-color: #b32a00; }
+html[data-rd-theme="light"] .page.rd.rv .rv-work a:hover { color: #b32a00; }
+html[data-rd-theme="light"] .page.rd.rv .rv-field { opacity: 0.1; }
+html[data-rd-theme="light"] .page.rd.rv .rv-links a.rv-mail { color: #b32a00 !important; border-color: #b32a00 !important; }
+/* No band behind the corner labels on the reader either: the page keeps the
+   clearance below its text (padding above), and the labels sit on the page. */
+.page.rd.rv { padding-bottom: calc(2.75rem + 2.5rem); }
+.page.rd.rv main { padding-bottom: 2rem; }
+/* The chips keep their own dark ground on the light surface, so the label on
+   them is read against that ground, not against paper. */
+html[data-rd-theme="light"] .page.rd.rv .rd-theme-chip { background: #0b0c0b; color: #f2ead6; border-color: rgba(242, 234, 214, 0.3); }
