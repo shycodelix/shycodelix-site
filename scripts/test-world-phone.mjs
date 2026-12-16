@@ -49,7 +49,7 @@ test("INV3 — next/prev cycle and wrap, never out of range", () => {
 });
 
 test("INV4 — an unknown tab id is a no-op", () => {
-  let p = phoneReducer(createPhone(), { type: "tab", id: "music" });
+  const p = phoneReducer(createPhone(), { type: "tab", id: "music" });
   assert.equal(activeTab(p).id, "music");
   const same = phoneReducer(p, { type: "tab", id: "camera" });
   assert.deepEqual(same, p, "unknown tab changes nothing");

@@ -23,7 +23,7 @@ test("INV1 — always sorted high → low, never longer than the cap", () => {
 });
 
 test("INV2 — qualifies iff not full or beats the lowest; a reject changes nothing", () => {
-  let board = fill(createBoard(), [50, 40, 30, 20, 10, 9, 8, 7, 6, 5]); // full (10)
+  const board = fill(createBoard(), [50, 40, 30, 20, 10, 9, 8, 7, 6, 5]); // full (10)
   assert.equal(board.scores.length, MAX_SCORES);
   assert.equal(qualifies(board, 4), false, "below the lowest, no");
   const rejected = addScore(board, "LOW", 4);
