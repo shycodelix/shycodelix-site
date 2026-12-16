@@ -211,7 +211,7 @@ function lastLane(chatId) {
 }
 
 /** Describe the failure without showing credentials, upstream bodies or the shell's stock bio. */
-function modelAnswer(out, routerFailure) {
+function modelAnswer(out, routingIssue) {
   if (out.reply && out.status !== "facts" && out.status !== "lastKnownGood") {
     const source = out.status === "cached" ? "cached" : out.status === "ok" ? "model" : out.status;
     return [out.reply, out.lane ? `lane: ${out.lane}` : `source: ${source}`].join("\n");
@@ -226,7 +226,7 @@ function modelAnswer(out, routerFailure) {
     timeout: "the model service timed out",
     blank: "the prompt was empty",
   };
-  const reason = (out.status === "limited" ? reasons.limited : routerFailure)
+  const reason = (out.status === "limited" ? reasons.limited : routingIssue)
     || reasons[out.status] || "none of the configured providers returned a usable reply";
   return `No model lane answered: ${reason}.\nYour prompt was kept in this chat. Try again shortly.`;
 }
