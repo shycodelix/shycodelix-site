@@ -120,9 +120,16 @@ jobs:
         run: |
           rustup toolchain install --profile minimal
           rustup target add wasm32-unknown-unknown
+      - name: Install Binaryen 134 for the Avante engine
+        run: |
+          curl -fsSL -o binaryen-avante.tar.gz \
+            https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz
+          echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  binaryen-avante.tar.gz" | sha256sum -c -
+          tar -xzf binaryen-avante.tar.gz
       - id: avante-fresh
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          WASM_OPT: ${{ github.workspace }}/binaryen-version_134.a/bin/wasm-opt
         run: |
           if ! command -v wasm-bindgen >/dev/null 2>&1; then
             cargo install wasm-bindgen-cli --version 0.2.130 --locked
@@ -143,6 +150,8 @@ jobs:
           cargo test --manifest-path "$ENGINE/crates/avante-engine/Cargo.toml" --locked
       - name: Build Avante Engine artifacts
         if: steps.avante-fresh.outputs.skip != 'true'
+        env:
+          WASM_OPT: ${{ github.workspace }}/binaryen-version_134.a/bin/wasm-opt
         run: bash scripts/build-avante.sh
       - name: Verify Avante Engine artifacts and mirror
         if: steps.avante-fresh.outputs.skip != 'true'

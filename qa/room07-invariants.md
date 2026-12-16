@@ -9,7 +9,7 @@ Each invariant is stated, then what proves it. Run the tests with:
 | invariant | verdict | proof |
 | --- | --- | --- |
 | every object is reachable | **proved** | `nothing behind a wall is reachable` and `picking takes the nearest solid hit` (properties over random hits), plus the browser sweep in `workbench-browser.mjs`: a 32×29 grid of real client points through the room's own raycast finds at least five ids (`sign`, `cartridge-gold`, `book-a`, `book-b`, `console-front`). |
-| the scene loads in every desk theme | **not proved** | The room is a canvas plus a HUD inside the window; the desk's glass/classic shell only swaps `.desk` classes and tokens, and the room reads none of them. Reasoned, not tested: no test drives each shell variant into the room. |
+| the scene loads in every desk theme | **proved** (2026-12-16) | `the scene loads in every desk theme (the room reads no desk theme)` in `test-room07-phase1.mjs`: `components/room07/Room07.js` and `Room07.module.css` subscribe to no theme context or hook, take no theme/variant/shell prop, set no `data-theme`, and reference none of the desk shell's `--desk-*` tokens or `.desk--` classes — so the mount is identical whatever shell frames the window. Was "reasoned, not tested". |
 | no WebGL context leak on route change | **proved** | `workbench-browser.mjs` navigates to `/links/` after the room: `[data-room="room07"]` count 0, `window.__room07` and `window.__room07Pick` deleted. The unmount path disposes geometries, textures and materials, `renderer.dispose()` and `forceContextLoss()`. |
 | assets are credited | **proved** | `npm run check:licences` (licences.json entry `mengto-room07-skills`, MIT, with URLs) and `licenses.txt` lines for the five skills and the mengto.com capture; `npm test` includes `test-licences`, which fails on an unlisted kind or a missing URL. |
 | no accent outside `#FE3C01` | **proved** | `the room uses the one accent and no second orange`: scans every file in `components/room07/` for `#FE3C01` and for four neighbouring oranges; the HUD's dot and the spine mark both use `ACCENT`. |
@@ -31,6 +31,13 @@ Each invariant is stated, then what proves it. Run the tests with:
 | the canvas keeps its pixel budget and never drops below the floor | **proved** | `pixelRatioFor` property over 200 random box/dpr pairs: ratio ≥ 0.4, ≤ min(2, dpr), buffer ≤ 240 000 px unless clamped at the floor; the browser flow reads dpr, buffer and target from `window.__room07`. |
 | every library tile launches a real window | **proved** | `test-library.mjs` — one test per entry opens a window through the reducer, checks its app has a body and its tile reads Playing; browser flow launches Open World and Streamer Room by their own Launch buttons. |
 | the lab grid opens from the desktop, the play corner and Finder | **proved** | `test-lab.mjs` checks all three doors and the real `public/media/` files; browser flow clicks the bottom-right play corner on `/` and lands on `/play?app=lab` with eight stamped tiles, then opens Finder's lab folder. |
+
+## 2026-12-16 pass — Phase 1 gaps closed
+
+| invariant | verdict | proof |
+| --- | --- | --- |
+| a camera never leaves the room through a wall | **proved** | `a camera never leaves the room through a wall` in `test-room07-phase1.mjs` — property over 300 random progress values that `routeAt(ROUTE, p)` is `inside()` the room (and within the `ROOM` footprint), plus the doorway it opens on, the desk end, the no-progress fallback and every declared route point. The camera rides the route, so an eye inside at every point cannot clip a wall. Makes first-class the property the walk test already carried. |
+| the scene loads in every desk theme | **proved** | See the row above — `test-room07-phase1.mjs` proves the room reads no desk theme, so it mounts identically under glass and classic. |
 
 ## Broken, with the counterexample
 
