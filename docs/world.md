@@ -73,8 +73,37 @@ iteration follows a table's insertion order, sorted ascending by id.
 4. despawn leaves no component data behind — no dangling row;
 5. iteration is deterministic — ascending id, stable across calls.
 
+## Subsystem 3 — collision honesty (`lib/world/physics.js`)
+
+A mover is a floor point with a radius; solids are axis-aligned rectangles in
+X–Z (walls, desk, shelf); a bound is the rectangle the mover must stay inside
+(the room). `resolve`/`step` return a position that is never inside a solid and
+never past the bound, and that **slides** along a wall rather than stopping
+dead. This is the Phase-1 "camera never leaves the room through a wall"
+invariant at world scale, and the floor of the character controller to come.
+
+| function | does |
+| --- | --- |
+| `rect(minX,maxX,minZ,maxZ)` | a solid or bound rectangle |
+| `penetrates(x,z,r,solid)` | is the mover inside the solid (radius-inflated)? |
+| `clampToBound(x,z,r,bound)` | keep the mover inside the bound |
+| `resolve(x,z,r,solids,bound)` | push out of solids + clamp to bound; bound-aware so a wall-flush solid never shoves the mover through the wall |
+| `step(from,to,r,solids,bound)` | move then resolve; `hit` true when a wall/bound changed the move |
+
+### Invariants (proved in `scripts/test-world-physics.mjs`, 6/6)
+
+1. after a step the mover overlaps no solid (property, 400 runs);
+2. after a step the mover is inside the bound — never through a wall (property);
+3. a clear move is unchanged (no false stop);
+4. a blocked axis still slides on the other;
+5. resolve is deterministic and idempotent.
+
+> INV2 is also the fails-before/passes-after test for a real bug: the first
+> resolver pushed a mover off a wall-flush solid straight through the room wall.
+> The bound-aware `pushOut` fixes it, and the property pins it.
+
 ### Next subsystems (planned)
 
-physics / collision honesty → game clock + time-of-day + weather → character
-controller → save system → cell-transition doors. Each lands as a clean commit
-on the Phase 2 branch with property tests and named invariants.
+game clock + time-of-day + weather → character controller → save system →
+cell-transition doors. Each lands as a clean commit on the Phase 2 branch with
+property tests and named invariants.
