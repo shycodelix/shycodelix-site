@@ -102,8 +102,28 @@ invariant at world scale, and the floor of the character controller to come.
 > resolver pushed a mover off a wall-flush solid straight through the room wall.
 > The bound-aware `pushOut` fixes it, and the property pins it.
 
+## Subsystem 4 — clock, time of day, weather (`lib/world/clock.js`)
+
+The model the sky reads. Game minutes in `[0, 1440)`; default start is a warm
+late afternoon (17:00), then a real cycle. Pure and deterministic — same elapsed
+time, same sky.
+
+| function | does |
+| --- | --- |
+| `createClock({start,speed})` / `advance(clock, dtSeconds)` | game minutes, speed in minutes/second; advance is pure and wraps at midnight |
+| `timeOfDay(clock)` | `{hour, minute, frac}` |
+| `phaseOf(frac)` / `sunAt(frac)` / `sunFor(clock)` | phase name; sun `{elevation, azimuth, light, warmth, up}` |
+| `WEATHERS` / `fogFor(kind)` / `weatherForDay(day,seed)` / `weatherFor(clock,{elapsedDays,seed})` | weather kinds + fog; deterministic per day |
+
+### Invariants (proved in `scripts/test-world-clock.mjs`, 5/5)
+
+1. the clock advances continuously and wraps cleanly at the day boundary;
+2. the sun is up by day, below at night; light 0 at night, peaks at noon; elevation continuous;
+3. the default start is the warm late afternoon the brief asks for;
+4. weather always gives a finite fog ≥ 0 and a known tint — it never blanks;
+5. determinism — same elapsed time, same time/sun/weather.
+
 ### Next subsystems (planned)
 
-game clock + time-of-day + weather → character controller → save system →
-cell-transition doors. Each lands as a clean commit on the Phase 2 branch with
-property tests and named invariants.
+character controller → whole-world save → cell-transition doors. Each lands as a
+clean commit on the Phase 2 branch with property tests and named invariants.
