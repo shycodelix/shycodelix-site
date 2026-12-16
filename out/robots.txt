@@ -1,0 +1,5 @@
+User-Agent: *
+Allow: /
+
+Host: https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site
+Sitemap: https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/sitemap.xml

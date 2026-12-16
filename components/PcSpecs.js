@@ -1,5 +1,7 @@
 "use client";
+import { useEffect, useState } from "react";
 import { gear, profile } from "../app/data";
+import { engineLabel, engineState } from "../lib/wasm/client";
 
 /* ---------------------------------------------------------------------------
    PC_SPECS.SYS
@@ -7,11 +9,23 @@ import { gear, profile } from "../app/data";
    The rig the stream actually runs on, read from the same gear record the reader
    prints. It is the honest answer to "what do you stream with", in a window that
    looks like a hardware monitor.
+
+   The Engine row is the same discipline as the RAM count in the tray: it reads
+   the machine that is answering (the Rust module, the JS fallback in a worker,
+   or this thread), not a number chosen to look good.
    --------------------------------------------------------------------------- */
 
 export default function PcSpecs() {
   const pc = gear.PC || [];
   const peripherals = gear.Peripherals || [];
+  const [engine, setEngine] = useState(() => engineState());
+
+  useEffect(() => {
+    const update = () => setEngine(engineState());
+    window.addEventListener("shy:engine", update);
+    update();
+    return () => window.removeEventListener("shy:engine", update);
+  }, []);
 
   return (
     <div className="px-game specs">
@@ -33,6 +47,13 @@ export default function PcSpecs() {
             {pc.map(([key, value]) => (
               <div key={key}><dt>{key}</dt><dd>{value}</dd></div>
             ))}
+            <div>
+              <dt>Engine</dt>
+              <dd>
+                {engineLabel(engine.engine)}
+                {engine.last ? ` · ${engine.last.ms}ms` : ""}
+              </dd>
+            </div>
           </dl>
         </div>
         <div>

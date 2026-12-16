@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import FileDrop from "./FileDrop";
+import { mediaType } from "../lib/tools";
 
 /* ---------------------------------------------------------------------------
    TOOLS/ — IMAGE.TXT
@@ -70,10 +72,9 @@ export default function ToolImage({ say }) {
     urls.current.forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
-  const pick = (event) => {
-    const file = event.target.files && event.target.files[0];
+  const pick = (file) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (!mediaType(file).startsWith("image/")) {
       setError("That is not an image. The picker lies sometimes.");
       return;
     }
@@ -143,8 +144,13 @@ export default function ToolImage({ say }) {
         <span>zero uploads</span>
       </div>
 
-      <label className="tool-label" htmlFor="tool-image-file">Image: resize and convert</label>
-      <input id="tool-image-file" className="tool-input" type="file" accept="image/*" onChange={pick} />
+      <FileDrop
+        title="Image input"
+        description="Image formats · up to 100 MiB"
+        buttonLabel="Choose an image"
+        accept={["image/*"]}
+        onFiles={(files) => pick(files[0])}
+      />
       {natural && (
         <p className="tool-meta">
           {natural.w} × {natural.h} · {kb(natural.size)} · {natural.type || "unknown type"}

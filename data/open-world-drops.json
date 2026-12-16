@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "note": "Curated free-asset catalog for Avante Open World. Licence-verified by hand, checksums pinned by scripts/sync-openworld-assets.mjs --fetch --pin. Bytes are fetched on demand into a gitignored cache; nothing here is required for a build, and every drop has a procedural fallback in packages/avante-engine.",
+  "kits": [
+    {
+      "id": "polyhaven",
+      "label": "Poly Haven",
+      "license": "CC0",
+      "url": "https://polyhaven.com",
+      "authors": [
+        "Poly Haven contributors"
+      ],
+      "dropMethod": "api",
+      "note": "api.polyhaven.com lists every file with a url, an md5 and a byte count, so a drop can be pinned and re-checked without trusting a download."
+    },
+    {
+      "id": "kenney-city",
+      "label": "Kenney City Kit",
+      "license": "CC0",
+      "url": "https://kenney.nl/assets/city-kit-commercial",
+      "authors": [
+        "Kenney Vleugels"
+      ],
+      "dropMethod": "manual",
+      "note": "kenney.nl answers 403 to a scripted GET, and the pack is a single zip with no per-file index: a human drops the extracted .glb in and this catalog records where it came from."
+    },
+    {
+      "id": "quaternius-city",
+      "label": "Quaternius Modular City",
+      "license": "CC0",
+      "url": "https://quaternius.com/packs/ultimatemodularcity.html",
+      "authors": [
+        "Quaternius"
+      ],
+      "dropMethod": "manual",
+      "note": "Same shape as Kenney: a zip pack with no file-level API, so the drop is manual and the fallback carries the district."
+    }
+  ],
+  "drops": [
+    {
+      "id": "road-asphalt-02-diffuse",
+      "kit": "polyhaven",
+      "asset": "asphalt_02",
+      "slot": "Diffuse",
+      "resolution": "1k",
+      "format": "jpg",
+      "category": "surface",
+      "target": "/assets/open-world/asphalt_02_diff_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg",
+      "md5": "fa19772d4817754c3efab708c651f5a8",
+      "bytes": 731707
+    },
+    {
+      "id": "road-asphalt-02-rough",
+      "kit": "polyhaven",
+      "asset": "asphalt_02",
+      "slot": "Rough",
+      "resolution": "1k",
+      "format": "jpg",
+      "category": "surface",
+      "target": "/assets/open-world/asphalt_02_rough_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_rough_1k.jpg",
+      "md5": "ec80a2929797c1b3ffc121c4f665585a",
+      "bytes": 544032
+    },
+    {
+      "id": "track-asphalt-pit-lane-diffuse",
+      "kit": "polyhaven",
+      "asset": "asphalt_pit_lane",
+      "slot": "Diffuse",
+      "resolution": "1k",
+      "format": "jpg",
+      "category": "surface",
+      "target": "/assets/open-world/asphalt_pit_lane_diff_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_pit_lane/asphalt_pit_lane_diff_1k.jpg",
+      "md5": "4052f5d5ad91124fd3feb855acdb3f89",
+      "bytes": 1015369
+    },
+    {
+      "id": "plaza-concrete-diffuse",
+      "kit": "polyhaven",
+      "asset": "anti_slip_concrete",
+      "slot": "Diffuse",
+      "resolution": "1k",
+      "format": "jpg",
+      "category": "surface",
+      "target": "/assets/open-world/anti_slip_concrete_diff_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/anti_slip_concrete/anti_slip_concrete_diff_1k.jpg",
+      "md5": "14c4c298c0f3d466ce7f5732e5ae190b",
+      "bytes": 1059399
+    },
+    {
+      "id": "plaza-concrete-rough",
+      "kit": "polyhaven",
+      "asset": "anti_slip_concrete",
+      "slot": "Rough",
+      "resolution": "1k",
+      "format": "jpg",
+      "category": "surface",
+      "target": "/assets/open-world/anti_slip_concrete_rough_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/anti_slip_concrete/anti_slip_concrete_rough_1k.jpg",
+      "md5": "2aad520c7dd4568e8a719405f8227820",
+      "bytes": 268502
+    },
+    {
+      "id": "port-metal-plate-diffuse",
+      "kit": "polyhaven",
+      "asset": "blue_metal_plate",
+      "slot": "Diffuse",
+      "resolution": "1k",
+      "format": "jpg",
+      "category": "surface",
+      "target": "/assets/open-world/blue_metal_plate_diff_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_diff_1k.jpg",
+      "md5": "a906d0e554596fb76c6969f2f644c5e6",
+      "bytes": 395923
+    }
+  ]
+}

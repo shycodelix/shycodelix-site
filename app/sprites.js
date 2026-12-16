@@ -299,3 +299,34 @@ export const bot = `
 ...kbbbbk...
 ....kkkk....
 `;
+
+
+// The skull with a mug for a head: SKULLMUG_TV.EXE's face, ten rows so it reads
+// at 22px in the folder's list and at 16 in a window's title bar.
+export const skull = `
+..kkkkkkkk..
+.kwwwwwwwwk.
+kwwwwwwwwwwk
+kwkkwwwwkkwk
+kwkkwwwwkkwk
+kwwwwkkwwwwk
+.kwwwwwwwwk.
+..kwkwwkwk..
+..kwwwwwwk..
+...kkkkkk...
+`;
+
+/**
+ * Resolve an icon by the key a window or a folder stores. Most sprites live in
+ * `icons`; the skull mug is exported on its own, and `icons.skull` being
+ * undefined is what crashed the desktop (the title bar's <Sprite> threw on
+ * `.trim()`). A function keeps the lookup in one place and evaluates after
+ * every sprite is initialised.
+ *
+ * @param {string} key
+ * @returns {string | undefined}
+ */
+export function spriteFor(key) {
+  if (key === "skull") return skull;
+  return icons[key];
+}

@@ -129,6 +129,9 @@ test("a search with no words does not mark anything", () => {
 });
 
 test("a character a pattern would read as syntax is a character", () => {
-  assert.deepEqual(matchParts("a+b (ops)", "a+b").map((p) => p.match), [true]);
-  assert.deepEqual(matchParts("a+b (ops)", "(").map((p) => p.match), [true]);
+  const parts = matchParts("a+b (ops)", "a+b");
+  assert.equal(parts.map((p) => p.text).join(""), "a+b (ops)", "the copy is untouched");
+  assert.equal(parts.filter((p) => p.match).map((p) => p.text).join(""), "a+b");
+  const paren = matchParts("a+b (ops)", "(");
+  assert.equal(paren.filter((p) => p.match).map((p) => p.text).join(""), "(");
 });

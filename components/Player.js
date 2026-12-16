@@ -3,9 +3,11 @@ import { useMemo, useState } from "react";
 import { clips } from "../app/videos";
 
 const MONTHS = ["All", ...new Set(clips.map((c) => c.month))];
-const preview = (id) => `https://drive.google.com/file/d/${id}/preview`;
 const poster = (id) => `/thumbs/${id}.webp`;
 
+/* The edits archive, browsed as stills. The cuts themselves are not hosted in
+   this repo, so the window shows the poster and the title and links nowhere:
+   an embedded player pointed at another host is a link out of the site. */
 export default function Player() {
   const [month, setMonth] = useState("All");
   const [i, setI] = useState(0);
@@ -21,20 +23,13 @@ export default function Player() {
   return (
     <div className="wmp">
       <div className="wmp-screen">
-        <iframe
-          key={clip.id}
-          src={preview(clip.id)}
-          title={clip.title}
-          allow="autoplay; fullscreen; encrypted-media"
-          allowFullScreen
-          loading="lazy"
-        />
+        <img src={poster(clip.id)} alt={`Still from ${clip.title}`} loading="lazy" />
       </div>
 
       <div className="wmp-now">
         <span className="wmp-dot" aria-hidden="true" />
         <b>{clip.title}</b>
-        <span className="wmp-meta">{clip.month} · edits archive</span>
+        <span className="wmp-meta">{clip.month} · poster still</span>
       </div>
 
       <div className="wmp-filters" role="group" aria-label="Filter by month">
@@ -55,7 +50,7 @@ export default function Player() {
       </ol>
 
       <p className="note">
-        {clips.length} clips from the edits archive, playing in place. Nothing here is downloadable.
+        {clips.length} clips in the edits archive, kept here as stills. The cuts themselves live off this site.
       </p>
     </div>
   );

@@ -7,20 +7,22 @@
    ========================================================================== */
 
 .room {
-  --room-bg: #0c0a14;
-  --room-wall: #171226;
-  --room-wall-2: #201935;
-  --room-desk: #2f2440;
-  --room-desk-2: #1b1527;
-  --room-line: rgba(246, 243, 234, 0.16);
-  --room-bone: #f6f3ea;
-  --room-dim: #a79fbe;
+  /* The room's palette is the site's palette. These five roles were violet and
+     orange; they now resolve through app/tokens.css, so the stage, wall, desk,
+     panel and chrome read as the same site as the reader and the desk. What
+     stays its own colour is the art: the poster, the monitor's pixels and the
+     fictional minigame window, which are the product rather than the chrome. */
+  --room-bg: var(--paper);
+  --room-wall: var(--paper-raised);
+  --room-wall-2: var(--paper-sunk);
+  --room-desk: color-mix(in oklab, var(--paper-raised) 68%, var(--n-700));
+  --room-desk-2: var(--paper-sunk);
+  --room-line: var(--line);
+  --room-bone: var(--ink);
+  --room-dim: var(--ink-dim);
   min-height: 100vh;
   overflow-x: clip;
-  background:
-    radial-gradient(90rem 45rem at 50% -10%, rgba(255, 122, 26, 0.14), transparent 60%),
-    radial-gradient(60rem 40rem at 85% 20%, rgba(207, 224, 247, 0.07), transparent 65%),
-    var(--room-bg);
+  background: var(--paper);
   color: var(--room-bone);
   font-family: var(--font-body), system-ui, sans-serif;
 }
@@ -497,8 +499,8 @@
 .lm-scenes { display: flex; gap: 0.2rem; }
 .lm-scenes button {
   border: 1px solid rgba(246, 243, 234, 0.24);
-  background: rgba(12, 10, 20, 0.7);
-  color: #c9c0da;
+  background: var(--paper-sunk);
+  color: var(--ink-dim);
   font-family: var(--font-micro), monospace;
   font-size: 0.55rem;
   text-transform: uppercase;
@@ -506,8 +508,8 @@
   padding: 0.2rem 0.34rem;
   cursor: pointer;
 }
-.lm-scenes button:hover { color: #f6f3ea; border-color: var(--tang); }
-.lm-scenes button[aria-pressed="true"] { background: #ff7a1a; color: #1e1633; border-color: #ff7a1a; }
+.lm-scenes button:hover { color: var(--ink); border-color: var(--signal); }
+.lm-scenes button[aria-pressed="true"] { background: var(--signal); color: var(--signal-ink); border-color: var(--signal); }
 .lm-play {
   font-family: var(--font-micro), monospace !important;
   font-size: 0.58rem !important;
@@ -603,10 +605,10 @@
   max-height: calc(100vh - 1.6rem);
   overflow: auto;
   padding: 1.1rem 1.1rem 1.3rem;
-  background: linear-gradient(180deg, rgba(36, 29, 54, 0.9), rgba(20, 16, 31, 0.94));
-  border: 2px solid var(--room-line);
-  border-radius: 4px;
-  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35);
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: none;
 }
 .room-panel-in { display: grid; gap: 0.6rem; }
 .room-kicker {
@@ -625,15 +627,15 @@
   text-transform: uppercase;
   line-height: 0.95;
 }
-.room-panel p { margin: 0; font-size: 0.82rem; line-height: 1.55; color: #d7d1e6; }
+.room-panel p { margin: 0; font-size: 0.82rem; line-height: 1.55; color: var(--ink-dim); }
 .room-note { color: var(--room-dim) !important; font-size: 0.72rem !important; }
-.room-honest { margin: 0; padding-left: 1rem; display: grid; gap: 0.2rem; font-size: 0.78rem; color: #d7d1e6; }
+.room-honest { margin: 0; padding-left: 1rem; display: grid; gap: 0.2rem; font-size: 0.78rem; color: var(--ink-dim); }
 .room-wins { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
 .room-wins li { display: grid; gap: 0.1rem; font-size: 0.78rem; border-top: 1px solid var(--room-line); padding-top: 0.4rem; }
 .room-wins li.is-award {
   border-top-color: var(--tang);
   box-shadow: inset 2px 0 0 var(--tang);
-  background: rgba(255, 122, 26, 0.08);
+  background: color-mix(in oklab, var(--signal) 8%, transparent);
   padding: 0.4rem 0.4rem 0.35rem 0.5rem;
 }
 .room-wins b { color: var(--tang); font-family: var(--font-micro), monospace; font-size: 0.64rem; text-transform: uppercase; }
@@ -641,26 +643,26 @@
 .room-wins a:hover { border-color: var(--tang); }
 .room-wins small { color: var(--room-dim); font-size: 0.64rem; }
 .room-rows { margin: 0; display: grid; gap: 0.2rem; font-family: var(--font-micro), monospace; font-size: 0.62rem; }
-.room-rows > div { display: flex; justify-content: space-between; gap: 0.6rem; border-bottom: 1px dotted rgba(246, 243, 234, 0.12); padding-bottom: 0.15rem; }
+.room-rows > div { display: flex; justify-content: space-between; gap: 0.6rem; border-bottom: 1px dotted var(--line); padding-bottom: 0.15rem; }
 .room-rows dt { color: var(--room-dim); }
-.room-rows dd { margin: 0; text-align: right; color: #e9e5f5; }
+.room-rows dd { margin: 0; text-align: right; color: var(--ink); }
 .room-cta {
   justify-self: start;
   display: inline-block;
   margin-top: 0.25rem;
   padding: 0.4rem 0.7rem;
-  background: #ff7a1a;
-  color: #1e1633;
+  background: var(--signal);
+  color: var(--signal-ink);
   font-family: var(--font-micro), monospace;
   font-size: 0.62rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   text-decoration: none;
-  border: 2px solid #1e1633;
-  box-shadow: 3px 3px 0 #1e1633;
+  border: 1px solid color-mix(in oklab, var(--signal) 70%, var(--n-0));
+  box-shadow: none;
   cursor: pointer;
 }
-.room-cta:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #1e1633; }
+.room-cta:hover { transform: none; box-shadow: none; background: var(--mint-200); }
 
 /* ---------- Prop list + footer ---------- */
 .room-picks {
@@ -673,14 +675,14 @@
   display: grid; gap: 0.1rem;
   text-align: left;
   padding: 0.5rem 0.6rem;
-  background: rgba(36, 29, 54, 0.55);
-  border: 1px solid var(--room-line);
+  background: var(--paper-sunk);
+  border: 1px solid var(--line);
   color: inherit;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, transform 0.12s;
 }
-.room-picks button:hover { border-color: var(--tang); transform: translateY(-1px); }
-.room-picks button[aria-pressed="true"] { background: rgba(255, 122, 26, 0.14); border-color: var(--tang); }
+.room-picks button:hover { border-color: var(--signal); transform: none; }
+.room-picks button[aria-pressed="true"] { background: color-mix(in oklab, var(--signal) 14%, var(--paper-sunk)); border-color: var(--signal); }
 .room-picks b { font-family: var(--font-micro), monospace; font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--room-bone); }
 .room-picks span { font-size: 0.7rem; color: var(--room-dim); line-height: 1.4; }
 
@@ -703,13 +705,13 @@
   left: 50%;
   bottom: 1.2rem;
   transform: translateX(-50%);
-  z-index: 60;
+  z-index: 9999;
   max-width: min(28rem, 90vw);
   padding: 0.55rem 0.85rem;
-  background: #f6f3ea;
-  color: #1e1633;
-  border: 2px solid #1e1633;
-  box-shadow: 4px 4px 0 rgba(30, 22, 51, 0.55);
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--elev-2);
   font-family: var(--font-micro), monospace;
   font-size: 0.64rem;
   text-transform: uppercase;
@@ -814,8 +816,8 @@
 }
 .room-flat-item > button:hover { border-color: var(--tang); }
 .room-flat-item > button[aria-pressed="true"] {
-  background: rgba(255, 122, 26, 0.14);
-  border-color: var(--tang);
+  background: color-mix(in oklab, var(--signal) 14%, var(--paper-sunk));
+  border-color: var(--signal);
 }
 .room-flat-item b {
   font-family: var(--font-micro), monospace;
@@ -827,37 +829,23 @@
 .room-flat-item span { font-size: 0.74rem; color: var(--room-dim); line-height: 1.4; }
 .room-flat-panel {
   padding: 0.9rem 0.9rem 1rem;
-  background: linear-gradient(180deg, rgba(36, 29, 54, 0.9), rgba(20, 16, 31, 0.94));
-  border: 2px solid var(--room-line);
+  /* The setup card is part of the site's chrome, not the room's art: paper on
+     ink, hairline edge, no gradient. */
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
   border-top: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .room-brand i,
-  .lm-air,
-  .rig-fan,
-  .lm-chat li { animation: none; }
-  .room-toast { animation: none; }
-  .lm-scene { transition: none; }
 }
 
 
 
 /* Phase 3: turn the monitor into a small broadcast motion-graphics surface and
    give the room its own slow, low-contrast light field. */
+/* The soft orange / blue / violet wash behind the room was the last glow on the
+   site, and it is the reason the room read as a different product. Removed at
+   the source: the stage is the paper colour, and the light comes from the
+   monitor that is actually in the room. */
 .room-atmos {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  background:
-    radial-gradient(34% 54% at 15% 35%, rgba(255, 122, 26, 0.2), transparent 100%),
-    radial-gradient(32% 48% at 84% 29%, rgba(71, 137, 255, 0.17), transparent 100%),
-    radial-gradient(40% 26% at 50% 100%, rgba(191, 84, 255, 0.1), transparent 100%);
-  mix-blend-mode: screen;
-  opacity: 0.72;
-  animation: roomAtmos 18s ease-in-out infinite alternate;
+  display: none;
 }
 
 .lm-scene-stack { z-index: 0; }
@@ -929,22 +917,6 @@
   50% { opacity: 1; transform: scale(1.12); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .room-atmos,
-  .lm-scene[data-on="true"],
-  .lm-vector-frame,
-  .lm-vector-route,
-  .lm-vector-orbit,
-  .lm-vector-node,
-  .lm-vector-scan,
-  .lm-cam,
-  .room-panel-in,
-  .room-flat-panel,
-  .aim-cell.on i { animation: none; }
-  .lm-vector { transition: none; transform: none; will-change: auto; }
-  .lm-boot-hint { transition: none; }
-}
-
 
 /* ---------- The monitor reads the real hour ----------
    The room is a dark room, so the hour is a glow on it, and it sits under the
@@ -956,12 +928,847 @@
   transform: translateX(-50%);
   margin: 0;
   padding: 0.18rem 0.45rem;
-  border: 1px solid rgba(191, 230, 255, 0.35);
-  background: rgba(10, 20, 34, 0.6);
-  color: #bfe6ff;
+  border: 1px solid var(--line);
+  background: var(--paper-sunk);
+  color: var(--ink-dim);
   font-family: var(--font-micro), monospace;
   font-size: 0.74rem;
   letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+
+
+/* ==========================================================================
+   RoomWalk — the lab walked in first person. The canvas is 320×200
+   nearest-neighbour upscaled, so the pixels stay pixels at every size.
+   ========================================================================== */
+.rw { position: fixed; inset: 0; z-index: 60; display: grid; background: #05060a; overflow: hidden; }
+.rw-view {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; image-rendering: pixelated; cursor: crosshair; touch-action: none;
+}
+/* Modern draws through WebGL: no pixel upscale. The 2D canvas stays in the DOM
+   on top and transparent so it keeps receiving the pointer (lock, drag, touch)
+   without painting over the 3D picture. */
+.rw-view-3d { image-rendering: auto; }
+.rw-view-2d[data-hidden="true"] { opacity: 0; }
+.rw-reticle {
+  position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+  transform: translate(-50%, -50%); border: 2px solid rgba(255, 253, 247, 0.85);
+  border-radius: 50%; pointer-events: none;
+  /* steps(2, end) already painted the reticle in two jumps; the transition on
+     width and height asked for a layout pass per jump. Colour only now. */
+  transition: border-color 0.12s steps(2, end);
+}
+/* The reticle answers the aim: over a prop it opens into a diamond mark, the
+   way a console HUD tells you the thing in front of you is the thing. */
+.rw[data-aim="on"] .rw-reticle {
+  width: 16px; height: 16px; border-radius: 2px; border-color: #ffd76a;
+}
+.rw-hint {
+  position: absolute; top: 0.7rem; left: 0.8rem; margin: 0;
+  font-family: var(--font-micro), monospace; font-size: 0.66rem; letter-spacing: 0.06em;
+  color: #cfd6e4; background: rgba(5, 6, 10, 0.78); padding: 0.3rem 0.5rem;
+  border: 1px solid rgba(207, 214, 228, 0.35);
+}
+@media (max-width: 30rem) { .rw-hint { display: none; } }
+
+/* The controls and the radar live in `.rw-hud` now; the badge they used to sit
+   beside went with the HUD rebuild, so its rules are gone rather than left to
+   match nothing. */
+.rw-buttons { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: flex-end; max-width: 22rem; }
+.rw-btn {
+  font-family: var(--font-micro), monospace; font-size: 0.68rem;
+  background: rgba(20, 18, 15, 0.9); color: #fffdf7; border: 2px solid #fffdf7;
+  padding: 0.42rem 0.6rem; cursor: pointer; min-height: 32px;
+}
+.rw-btn[aria-pressed="true"] { background: #ffd76a; color: #14120f; border-color: #ffd76a; }
+.rw-map {
+  display: block; width: 80px; height: 40px; image-rendering: pixelated;
+  border: 2px solid rgba(207, 214, 228, 0.5); background: #0b0b12;
+  flex: none; margin-top: 0.15rem;
+}
+@media (max-width: 48rem) {
+  .rw-buttons { max-width: none; }
+  .rw-map { position: absolute; top: 0.7rem; right: 0.8rem; margin-top: 0; }
+  /* The radar sits clear of the wrapped buttons on a thumb-width screen. */
+  .rw-buttons { padding-right: 5.6rem; }
+}
+
+.rw-prompt {
+  position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); margin: 0;
+  display: flex; gap: 0.5rem; align-items: baseline; max-width: calc(100% - 2rem);
+  font-family: var(--font-pixel), monospace; font-size: 0.72rem; line-height: 1.6;
+  color: #fffdf7; background: #14120f; border: 2px solid #fffdf7; padding: 0.55rem 0.8rem;
+}
+.rw-prompt b { color: #ffd76a; flex: none; }
+.rw-note {
+  position: absolute; top: 3.4rem; left: 50%; transform: translateX(-50%); margin: 0;
+  font-family: var(--font-micro), monospace; font-size: 0.72rem; color: #14120f;
+  background: #ffd76a; border: 2px solid #14120f; padding: 0.35rem 0.6rem;
+  max-width: calc(100% - 2rem);
+}
+.rw-dialog {
+  position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%);
+  width: min(34rem, calc(100% - 2rem)); background: #f6f0df; color: #1a160c;
+  border: 3px solid #14120f; box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.6);
+  padding: 0.8rem 1rem; display: grid; gap: 0.4rem;
+}
+.rw-dialog p { margin: 0; font-size: 0.95rem; line-height: 1.5; min-height: 3em; }
+.rw-dialog-speaker {
+  min-height: 0 !important; font-family: var(--font-micro), monospace;
+  font-size: 0.62rem !important; letter-spacing: 0.08em; color: #6b3f14; text-transform: uppercase;
+}
+.rw-caret { color: #b9552f; }
+.rw-dialog button {
+  justify-self: end; font-family: var(--font-micro), monospace;
+  border: 2px solid #14120f; background: #f6f0df; color: #1a160c;
+  padding: 0.35rem 0.7rem; cursor: pointer; min-height: 44px; min-width: 44px;
+}
+
+/* A switch that is off says so in more than its word: the border goes dim, so
+   the two states are distinguishable at a glance and not only by reading. */
+.rw-btn[aria-pressed="false"] {
+  color: #b9b2a3; border-color: rgba(255, 253, 247, 0.45);
+}
+
+/* The touch layer: movement under the left thumb, look under the right, and
+   Use between them. The sticks are buttons with pointer capture, so they work
+   with a finger, a stylus or an assistive pointer, and none of it shows on a
+   device with a real mouse and room for a keyboard. */
+.rw-touch {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 0 0.9rem 1rem;
+  display: none; align-items: flex-end; justify-content: space-between; gap: 0.7rem;
+}
+/* The sticks appear at tablet width as well as on a touch pointer: a 1024px
+   landscape tablet has no keyboard, and a rule that waits for 768px hides them
+   on exactly the device that needs them most. */
+@media (pointer: coarse), (max-width: 64rem) { .rw-touch { display: flex; } }
+.rw-stick {
+  width: 7rem; height: 7rem; border-radius: 50%;
+  background: rgba(20, 18, 15, 0.55); border: 2px solid rgba(255, 253, 247, 0.6);
+  touch-action: none; cursor: grab; position: relative; padding: 0;
+  -webkit-user-select: none; user-select: none;
+}
+.rw-stick-knob {
+  position: absolute; left: 50%; top: 50%; width: 2.6rem; height: 2.6rem;
+  border-radius: 50%; background: rgba(255, 253, 247, 0.92);
+  transform: translate(calc(-50% + var(--stick-x, 0px)), calc(-50% + var(--stick-y, 0px)));
+  pointer-events: none;
+}
+.rw-use {
+  font-family: var(--font-micro), monospace; font-size: 0.8rem;
+  min-height: 3.4rem; min-width: 4.4rem; padding: 0.5rem 0.8rem;
+  background: #ffd76a; color: #14120f; border: 3px solid #14120f;
+  cursor: pointer; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+}
+.rw-use:disabled { opacity: 0.45; }
+.rw-jump, .rw-crouch {
+  font-family: var(--font-micro), monospace; font-size: 0.72rem;
+  background: rgba(20, 18, 15, 0.88); color: #fffdf7; border: 2px solid #fffdf7;
+  min-height: 44px; min-width: 44px; padding: 0.4rem 0.6rem; cursor: pointer;
+}
+.rw-crouch[aria-pressed="true"] { color: #14120f; background: #ffd76a; border-color: #14120f; }
+.rw-btn:focus-visible, .rw-use:focus-visible, .rw-stick:focus-visible,
+.rw-jump:focus-visible, .rw-crouch:focus-visible, .rw-dialog button:focus-visible {
+  outline: 2px solid #ffd76a; outline-offset: 2px;
+}
+/* On a thumb the top row wraps, so the hint is dropped — the sticks, Use and
+   the prompt already say everything it would. The note drops below the wrapped
+   controls rather than under them. */
+@media (max-width: 48rem) {
+  .rw-hint { display: none; }
+  .rw-note { top: 5.4rem; }
+}
+
+/* The Dutch angle is the dialogue's camera. The canvas leans, the HUD does
+   not: the words stay level while the room tilts under them. */
+.rw-view { transition: transform 260ms ease-out; }
+.rw[data-dutch] .rw-view { transform: rotate(-2.2deg) scale(1.05); }
+
+
+/* ---------- the district HUD ---------- */
+/* Corner cards, translucent, readable over a moving picture. The room moved to
+   a modern read: glass instead of bevels, a circular heading-up radar instead
+   of a rectangle, and a clock that says which district's clock it is. */
+.rw-hud { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.rw-hud button, .rw-hud select, .rw-hud label { pointer-events: auto; }
+.rw-card {
+  background: linear-gradient(180deg, rgba(10, 14, 22, 0.84), rgba(8, 10, 17, 0.92));
+  border: 1px solid rgba(186, 206, 236, 0.2);
+  border-radius: 0.65rem;
+  padding: 0.35rem 0.55rem;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.rw-card-label {
+  margin: 0; font: 600 0.58rem/1.3 var(--font-micro), monospace;
+  letter-spacing: 0.18em; color: #9fb0c8;
+}
+.rw-card-sub {
+  margin: 0; font: 0.6rem/1.35 var(--font-micro), monospace;
+  letter-spacing: 0.06em; color: #c8d4e6; font-variant-numeric: tabular-nums;
+}
+.rw-district { position: absolute; top: 0.75rem; left: 0.85rem; }
+.rw-district .rw-card-label { color: #fff; font-size: 0.68rem; letter-spacing: 0.2em; }
+.rw-radar { position: absolute; top: 0.75rem; right: 0.85rem; display: grid; gap: 0.4rem; justify-items: end; }
+.rw-clockcard { text-align: right; }
+.rw-clock-time {
+  margin: 0; font: 0.95rem/1.2 var(--font-micro), monospace;
+  letter-spacing: 0.12em; color: #fff; font-variant-numeric: tabular-nums;
+}
+.rw-hud .rw-map {
+  display: block; width: 112px; height: 112px; border: 0; border-radius: 50%;
+  background: #060910; image-rendering: auto;
+  box-shadow: 0 0 0 1px rgba(190, 210, 240, 0.35), 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+.rw-hype { position: absolute; left: 0.85rem; bottom: 6.2rem; width: 11rem; display: grid; gap: 0.2rem; }
+.rw-hype-bar { display: block; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.rw-hype-bar i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #7cf0c0, #ffd76a 60%, #ff7a1a);
+  transform-origin: 0 50%;
+  /* scaleX, not width: a bar that is read at a glance does not need a layout
+     pass to grow. */
+  transition: transform 0.3s ease;
+}
+.rw-side { position: absolute; right: 0.85rem; bottom: 6.2rem; display: grid; gap: 0.35rem; justify-items: end; max-width: 17rem; }
+/* The clean HUD is the default: the four cards that narrate the world — heat,
+   activity, radio, protagonist — and the quality picker are one setting away
+   (`Pause → Settings → Engine → HUD detail`), and the key-hint line over the
+   picture is off unless asked for. What is left is what a driver reads at
+   speed, plus the interaction pill. The cards keep their place in the DOM, so a
+   screen reader and a check read the same room in either mode. */
+.rw[data-hud="clean"] .rw-hype,
+.rw[data-hud="clean"] .rw-mission-card,
+.rw[data-hud="clean"] .rw-radio,
+.rw[data-hud="clean"] .rw-persona,
+.rw[data-hud="clean"] .rw-quality { display: none; }
+/* Clean mode's one speed readout. In full detail the radio card carries the
+   same gear and speed, so this one steps aside rather than saying it twice. */
+.rw-drive { text-align: right; }
+.rw[data-hud="full"] .rw-drive { display: none; }
+/* The entry plate: the district's name in chrome, up for a moment when you
+   arrive and gone again. The font here is the plate's font — `ChromePlate`
+   reads the parent's computed `font` back for its canvas, so the metal and the
+   readable copy are one declaration. */
+.rw-banner {
+  position: absolute; top: 1.4rem; left: 50%; transform: translateX(-50%);
+  z-index: 4; pointer-events: none; margin: 0;
+  font: 700 clamp(1.05rem, 3.4vw, 1.9rem)/1.1 var(--font-body), system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.6));
+  animation: rw-banner-in 0.5s ease-out both;
+}
+.rw-chrome { display: block; }
+@keyframes rw-banner-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@media (max-width: 48rem) {
+  .rw-banner { top: 0.9rem; }
+}
+.rw-radio button {
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: right;
+  font: 600 0.6rem/1.3 var(--font-micro), monospace; letter-spacing: 0.14em; color: #ffd76a;
+}
+.rw-quality { display: flex; align-items: center; gap: 0.35rem; }
+.rw-quality select {
+  font: 0.6rem/1.2 var(--font-micro), monospace; color: #e8eef8; background: #0b111c;
+  border: 1px solid rgba(186, 206, 236, 0.24); border-radius: 0.35rem; padding: 0.12rem 0.25rem;
+}
+.rw-actions { display: flex; flex-wrap: wrap; gap: 0.28rem; justify-content: flex-end; pointer-events: auto; }
+.rw-prompt { font: inherit; cursor: pointer; text-align: left; }
+@media (max-width: 48rem) {
+  .rw-hud .rw-map { width: 84px; height: 84px; }
+  .rw-district .rw-card-sub { display: none; }
+  .rw-hype { bottom: 8.6rem; width: 9rem; }
+  .rw-side { bottom: 8.6rem; max-width: 11rem; }
+  .rw-radio, .rw-quality { display: none; }
+  .rw-mission-card { bottom: 15rem; width: 9rem; }
+  /* The era toggles are desktop indulgences; the actions are not. */
+  .rw-actions .rw-btn:nth-child(n + 6) { display: none; }
+  /* A touch target is a thumb, not a cursor. Every button in the row is at
+     least 44 px square, and the key glyphs go: a phone has no P, Q or M. */
+  .rw-actions .rw-btn, .rw-prompt, .rw-dialog button { min-height: 44px; min-width: 44px; }
+  .rw-actions kbd, .rw-wheel kbd { display: none; }
+}
+
+/* ==========================================================================
+   Avante Open World — the pause menu, the settings window, the tool wheel,
+   the photo frame, and the low-poly mode as a *look* rather than a default.
+
+   The palette is the HUD's: glass panels, amber for the active thing, one
+   accent per protagonist. Every control is at least 32px tall on a desktop and
+   44px on a thumb, and every label is a real label rather than a placeholder.
+   ========================================================================== */
+
+/* The low-poly mode keeps the raycaster and adds the two things a PS1 signal
+   had that a modern one does not: a hard scanline and a slight colour bite. */
+.rw[data-look="psx"] .rw-view { filter: contrast(1.1) saturate(0.85); }
+.rw[data-look="psx"]::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0 1px, rgba(0, 0, 0, 0) 1px 3px);
+  opacity: 0.5; mix-blend-mode: multiply;
+}
+
+/* The protagonist chip in the HUD column. It is a button, so it reads like one
+   on hover and focus, but it keeps the card's glass. */
+.rw-persona {
+  display: grid; gap: 0.05rem; text-align: left; cursor: pointer; color: inherit;
+  font-family: var(--font-micro), monospace; border-radius: 0.65rem;
+  min-height: 44px; align-content: center;
+}
+.rw-persona b { font-size: 0.68rem; letter-spacing: 0.12em; }
+.rw-persona em { font-style: normal; font-size: 0.54rem; letter-spacing: 0.1em; color: #9fb0c8; }
+.rw-persona:hover em { color: #ffd76a; }
+.rw-btn-key kbd, .rw-actions kbd, .rw-wheel kbd, .rw-photo kbd {
+  font-family: var(--font-micro), monospace; font-size: 0.58rem;
+  border: 1px solid currentColor; border-radius: 0.2rem; padding: 0 0.18rem;
+  margin-left: 0.25rem; opacity: 0.85;
+}
+.rw-drift { color: #7cf0c0; letter-spacing: 0.08em; }
+
+/* ---------- the tool wheel ---------- */
+.rw-wheel {
+  position: absolute; left: 50%; bottom: 5.6rem; transform: translateX(-50%);
+  z-index: 6; width: min(30rem, calc(100% - 2rem));
+  background: linear-gradient(180deg, rgba(10, 14, 22, 0.94), rgba(6, 8, 13, 0.96));
+  border: 1px solid rgba(186, 206, 236, 0.28); border-radius: 0.8rem;
+  padding: 0.6rem 0.7rem 0.7rem; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+.rw-wheel-title {
+  margin: 0 0 0.45rem; font: 600 0.58rem/1.3 var(--font-micro), monospace;
+  letter-spacing: 0.16em; color: #9fb0c8;
+}
+.rw-wheel ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; }
+.rw-wheel li { display: block; }
+.rw-wheel button {
+  width: 100%; min-height: 3.6rem; display: grid; gap: 0.1rem; justify-items: center;
+  align-content: center; cursor: pointer; border-radius: 0.5rem;
+  background: #121a28; color: #e8eef8; border: 1px solid rgba(186, 206, 236, 0.24);
+  font-family: var(--font-micro), monospace;
+}
+.rw-wheel button b { font-size: 0.6rem; color: #ffd76a; letter-spacing: 0.1em; }
+.rw-wheel button span { font-size: 0.58rem; letter-spacing: 0.08em; }
+.rw-wheel button em { font-style: normal; font-size: 0.5rem; letter-spacing: 0.06em; color: #93a2b8; }
+.rw-wheel button[aria-pressed="true"], .rw-wheel button:hover { background: #ffd76a; color: #14120f; }
+.rw-wheel button[aria-pressed="true"] b, .rw-wheel button:hover b,
+.rw-wheel button[aria-pressed="true"] em, .rw-wheel button:hover em { color: #3a2f14; }
+
+/* ---------- photo mode ---------- */
+.rw-photo { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: grid; place-items: end center; padding-bottom: 8.5rem; }
+.rw-photo-frame {
+  position: absolute; inset: 7% 6%; border: 1px solid rgba(255, 253, 247, 0.5);
+  box-shadow: inset 0 0 0 9999px rgba(2, 3, 6, 0.16);
+}
+.rw-photo-frame::before, .rw-photo-frame::after {
+  content: ""; position: absolute; width: 18px; height: 18px;
+  border: 2px solid #ffd76a;
+}
+.rw-photo-frame::before { left: -2px; top: -2px; border-right: 0; border-bottom: 0; }
+.rw-photo-frame::after { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
+.rw-photo p {
+  margin: 0; font: 0.6rem/1.4 var(--font-micro), monospace; letter-spacing: 0.12em;
+  color: #ffd76a; background: rgba(5, 6, 10, 0.8); padding: 0.3rem 0.55rem;
+  border: 1px solid rgba(255, 215, 106, 0.4);
+}
+.rw[data-photo] .rw-reticle { display: none; }
+
+/* ---------- touch: the extra world buttons ---------- */
+.rw-touch .rw-pause-btn, .rw-touch .rw-camera, .rw-touch .rw-persona-btn {
+  position: absolute; right: 1rem; font-family: var(--font-micro), monospace;
+  font-size: 0.66rem; min-height: 44px; min-width: 44px; padding: 0.4rem 0.6rem;
+  background: rgba(20, 18, 15, 0.9); color: #fffdf7; border: 2px solid #fffdf7;
+  cursor: pointer;
+}
+.rw-touch .rw-pause-btn { top: -3.4rem; }
+.rw-touch .rw-camera { top: -7.4rem; }
+.rw-touch .rw-persona-btn { top: -11.4rem; }
+.rw-touch .rw-camera[aria-pressed="true"] { background: #ffd76a; color: #14120f; }
+.rw-touch > *:focus-visible { outline: 2px solid #ffd76a; outline-offset: 2px; }
+
+/* ---------- the pause menu ---------- */
+.ow-pause {
+  position: absolute; inset: 0; z-index: 40;
+  display: grid; place-items: center; padding: 1rem;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(12, 18, 30, 0.86), rgba(3, 4, 8, 0.94));
+  backdrop-filter: blur(6px);
+}
+.ow-pause-box {
+  width: min(46rem, 100%); max-height: calc(100vh - 2rem); overflow: auto;
+  background: linear-gradient(180deg, #0b1019, #070a11);
+  border: 1px solid rgba(186, 206, 236, 0.26); border-radius: 0.9rem;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
+  color: #e8eef8; font-family: var(--font-micro), monospace;
+}
+.ow-pause-head { padding: 1rem 1.1rem 0.6rem; border-bottom: 1px solid rgba(186, 206, 236, 0.16); }
+.ow-kicker { margin: 0; font-size: 0.56rem; letter-spacing: 0.24em; color: #ffd76a; }
+.ow-pause-head h2 {
+  margin: 0.15rem 0 0.2rem; font-family: var(--font-pixel), monospace;
+  font-size: 1.5rem; letter-spacing: 0.06em; color: #fff;
+}
+.ow-pause-sub { margin: 0; font-size: 0.66rem; letter-spacing: 0.06em; color: #a9b8cd; font-variant-numeric: tabular-nums; }
+.ow-pause-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; padding: 0.9rem 1.1rem 1rem; }
+/* Licences and Credits are one sheet across the box, not a two-column grid. */
+.ow-pause-body.ow-pause-sheet { display: block; }
+.ow-pause-body.ow-pause-sheet .ow-back { width: auto; margin-bottom: 0.6rem; padding-inline: 0.9rem; }
+.ow-pause-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.ow-primary, .ow-btn {
+  font-family: var(--font-micro), monospace; font-size: 0.7rem; letter-spacing: 0.08em;
+  min-height: 40px; padding: 0.5rem 0.85rem; cursor: pointer; border-radius: 0.4rem;
+  background: #141d2b; color: #e8eef8; border: 1px solid rgba(186, 206, 236, 0.3);
+}
+.ow-primary { background: #ffd76a; color: #14120f; border-color: #ffd76a; font-weight: 700; }
+.ow-quiet { margin-left: auto; }
+.ow-pause-panel { border: 1px solid rgba(186, 206, 236, 0.16); border-radius: 0.6rem; padding: 0.6rem 0.7rem; }
+.ow-pause-panel h3 {
+  margin: 0 0 0.45rem; font-size: 0.58rem; letter-spacing: 0.18em;
+  color: #9fb0c8; text-transform: uppercase;
+}
+.ow-travel { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.ow-travel button {
+  width: 100%; text-align: left; cursor: pointer; display: grid; gap: 0.05rem;
+  background: #101825; color: #e8eef8; border: 1px solid rgba(186, 206, 236, 0.2);
+  border-radius: 0.4rem; padding: 0.4rem 0.55rem; min-height: 40px;
+  font-family: var(--font-micro), monospace;
+}
+.ow-travel button:hover, .ow-travel button:focus-visible { border-color: #ffd76a; }
+.ow-travel b { font-size: 0.66rem; letter-spacing: 0.08em; }
+.ow-travel em { font-style: normal; font-size: 0.56rem; color: #93a2b8; }
+.ow-status { margin: 0; display: grid; gap: 0.22rem; }
+.ow-status > div { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.6rem; }
+.ow-status dt { color: #93a2b8; }
+.ow-status dd { margin: 0; color: #e8eef8; font-variant-numeric: tabular-nums; text-align: right; }
+.ow-status-inline { margin: 0.2rem 0 0.6rem; padding: 0.45rem 0.55rem; border: 1px dashed rgba(186, 206, 236, 0.24); border-radius: 0.4rem; }
+.ow-pause-foot { margin: 0; padding: 0.55rem 1.1rem 0.75rem; font-size: 0.56rem; color: #93a2b8; letter-spacing: 0.06em; }
+.ow-pause-foot kbd, .ow-window-foot kbd {
+  border: 1px solid rgba(186, 206, 236, 0.4); border-radius: 0.2rem;
+  padding: 0 0.2rem; color: #cfd9e8;
+}
+
+/* ---------- the settings window inside the pause menu ---------- */
+.ow-window {
+  margin: 0.75rem 1.1rem 0.9rem; border: 1px solid rgba(186, 206, 236, 0.3);
+  border-radius: 0.55rem; background: #080d15; overflow: hidden;
+}
+.ow-window-bar {
+  display: flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.55rem;
+  background: linear-gradient(180deg, #1a2536, #101a28);
+  border-bottom: 1px solid rgba(186, 206, 236, 0.24);
+}
+.ow-window-bar p { margin: 0; font-size: 0.6rem; letter-spacing: 0.16em; color: #e8eef8; }
+.ow-window-dot { width: 8px; height: 8px; border-radius: 50%; background: #7cf0c0; }
+.ow-window-close {
+  margin-left: auto; min-height: 28px; min-width: 28px; cursor: pointer;
+  background: transparent; color: #e8eef8; border: 1px solid rgba(186, 206, 236, 0.32);
+  border-radius: 0.3rem; font-size: 0.7rem;
+}
+.ow-window-close:hover { background: #ffd76a; color: #14120f; border-color: #ffd76a; }
+.ow-tabs { display: flex; flex-wrap: wrap; gap: 0.2rem; padding: 0.4rem 0.45rem 0; }
+.ow-tab {
+  font-family: var(--font-micro), monospace; font-size: 0.6rem; letter-spacing: 0.06em;
+  padding: 0.4rem 0.5rem; min-height: 34px; cursor: pointer;
+  background: transparent; color: #a9b8cd; border: 0; border-bottom: 2px solid transparent;
+}
+.ow-tab[aria-selected="true"] { color: #ffd76a; border-bottom-color: #ffd76a; }
+.ow-tab:hover { color: #fff; }
+.ow-panel { padding: 0.5rem 0.75rem 0.75rem; display: grid; gap: 0.15rem; }
+.ow-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.42rem 0; border-bottom: 1px solid rgba(186, 206, 236, 0.1);
+}
+.ow-row:last-of-type { border-bottom: 0; }
+.ow-row-text { display: grid; gap: 0.1rem; }
+.ow-row-text b { font-size: 0.64rem; letter-spacing: 0.06em; color: #eef3fb; }
+.ow-row-text em { font-style: normal; font-size: 0.56rem; line-height: 1.4; color: #93a2b8; max-width: 24rem; }
+.ow-row select, .ow-row input[type="range"] {
+  font-family: var(--font-micro), monospace; font-size: 0.62rem;
+  background: #101825; color: #e8eef8; border: 1px solid rgba(186, 206, 236, 0.3);
+  border-radius: 0.3rem; padding: 0.3rem 0.4rem; min-height: 34px; min-width: 8rem;
+}
+.ow-row input[type="range"] { accent-color: #ffd76a; min-width: 9rem; }
+.ow-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0 0.6rem 0.6rem; }
+.ow-chip {
+  padding: 0.28rem 0.5rem; border: 1px solid rgba(186, 206, 236, 0.3); border-radius: 999px;
+  background: transparent; color: #cfe0f5; font: inherit; font-size: 0.56rem; letter-spacing: 0.04em;
+  cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.ow-chip:hover { border-color: #ffd76a; color: #ffd76a; }
+.ow-chip[aria-pressed="true"] { background: #ffd76a; border-color: #ffd76a; color: #14120f; }
+.ow-row input[type="text"] {
+  min-width: 9rem; padding: 0.25rem 0.4rem; border: 1px solid rgba(186, 206, 236, 0.3);
+  border-radius: 0.3rem; background: #0d1018; color: #eef3fb; font: inherit; font-size: 0.6rem;
+}
+.ow-subhead { margin: 0.5rem 0.6rem 0.2rem; font-family: var(--font-micro), monospace; font-size: 0.58rem; letter-spacing: 0.14em; color: #93a2b8; }
+.ow-contracts { list-style: none; margin: 0 0 0.5rem; padding: 0 0.6rem; display: grid; gap: 0.3rem; }
+.ow-contracts li { border: 1px solid rgba(186, 206, 236, 0.16); border-radius: 0.35rem; padding: 0.35rem 0.45rem; display: grid; gap: 0.1rem; }
+.ow-contracts li[aria-current="step"] { border-color: #ffd76a; }
+.ow-contracts li[data-done="true"] { opacity: 0.6; }
+.ow-contracts b { font-size: 0.62rem; color: #eef3fb; }
+.ow-contracts span { font-size: 0.56rem; color: #ffd76a; font-variant-numeric: tabular-nums; }
+.ow-contracts em { font-style: normal; font-size: 0.54rem; line-height: 1.45; color: #93a2b8; }
+.ow-row input[type="number"] {
+  min-width: 7rem; padding: 0.25rem 0.4rem; border: 1px solid rgba(186, 206, 236, 0.3);
+  border-radius: 0.3rem; background: #0d1018; color: #eef3fb; font: inherit; font-size: 0.6rem;
+}
+.ow-switch {
+  font-family: var(--font-micro), monospace; font-size: 0.62rem; letter-spacing: 0.08em;
+  min-height: 34px; min-width: 3.6rem; cursor: pointer; border-radius: 999px;
+  background: #101825; color: #a9b8cd; border: 1px solid rgba(186, 206, 236, 0.3);
+}
+.ow-switch[aria-checked="true"] { background: #ffd76a; color: #14120f; border-color: #ffd76a; font-weight: 700; }
+.ow-reset { justify-self: start; margin-top: 0.5rem; border-color: #ff7a1a; color: #ffb07a; }
+.ow-reset:hover { background: #ff7a1a; color: #14120f; }
+.ow-note { margin: 0.45rem 0 0; font-size: 0.54rem; line-height: 1.45; color: #93a2b8; }
+.ow-window-foot {
+  display: flex; gap: 0.8rem; margin: 0; padding: 0.4rem 0.75rem;
+  border-top: 1px solid rgba(186, 206, 236, 0.16);
+  font-size: 0.54rem; letter-spacing: 0.05em; color: #93a2b8;
+}
+.ow-window-foot span:last-child { margin-left: auto; color: #ffd76a; }
+.ow-primary:focus-visible, .ow-btn:focus-visible, .ow-tab:focus-visible, .ow-switch:focus-visible,
+.ow-window-close:focus-visible, .ow-travel button:focus-visible, .ow-panel:focus-visible {
+  outline: 2px solid #ffd76a; outline-offset: 2px;
+}
+
+@media (max-width: 48rem) {
+  .ow-pause-body { grid-template-columns: 1fr; }
+  .ow-pause-box { max-height: calc(100vh - 1rem); }
+  .ow-quiet { margin-left: 0; }
+  .rw-wheel ul { grid-template-columns: repeat(3, 1fr); }
+  .rw-wheel { bottom: 9.5rem; }
+  .rw-photo { padding-bottom: 12rem; }
+}
+.rw[data-look="psx"]::after { opacity: 0.35; }
+
+/* ---------- side activities, the reel frame ---------- */
+.rw-mission-card { position: absolute; left: 0.85rem; bottom: 12.3rem; width: 11rem; display: grid; gap: 0.18rem; }
+.rw-mission-bar { display: block; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.rw-mission-bar i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #38e1ff, #7cf0c0);
+  transform-origin: 0 50%;
+  transition: transform 0.3s ease;
+}
+/* The reel frame: the same picture, cropped to the shape a vertical clip wants.
+   It is a framing aid, not a second renderer. */
+.rw[data-reel="true"] .rw-photo-frame { inset: 2.5% 27%; }
+.rw-photo-reel {
+  position: absolute; right: 7%; bottom: 7.6rem; pointer-events: auto;
+  font-family: var(--font-micro), monospace; font-size: 0.6rem; letter-spacing: 0.1em;
+  min-height: 36px; padding: 0.4rem 0.6rem; cursor: pointer;
+  color: #14120f; background: #ffd76a; border: 2px solid #14120f; border-radius: 0.3rem;
+}
+.rw-photo-reel[aria-pressed="true"] { background: #38e1ff; }
+
+.ow-contracts .ow-contract-state {
+  margin-left: 0.4rem;
+  font-family: var(--font-micro, monospace);
+  font-style: normal;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.ow-contracts li[aria-current="step"] .ow-contract-state { opacity: 1; color: var(--tang, #ff7a1a); }
+.ow-contracts li[data-done="true"] .ow-contract-state { color: #7cf0c0; }
+
+.rw-contract-bar {
+  display: block;
+  height: 3px;
+  margin: 0.35rem 0 0.25rem;
+  background: rgba(124, 240, 192, 0.16);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.rw-contract-bar i {
+  display: block;
+  height: 100%;
+  background: var(--tang, #ff7a1a);
+}
+.rw-trial-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.45rem;
+}
+.rw-trial-clock {
+  font-family: var(--font-micro), monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  color: #7cf0c0;
+  font-variant-numeric: tabular-nums;
+}
+.rw-trial-pace {
+  display: block;
+  height: 2px;
+  margin: 0.1rem 0 0.05rem;
+  border-radius: 2px;
+  background: rgba(124, 240, 192, 0.16);
+  overflow: hidden;
+}
+/* The fill is a transform, not a width: a per-second width change would put the
+   card back on the layout path for a decorative scale. */
+.rw-trial-pace i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #7cf0c0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.3s ease;
+}
+.rw-trial-best {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28rem;
+  font-variant-numeric: tabular-nums;
+}
+.rw-trial-delta {
+  font-style: normal;
+  color: #ffb347;
+}
+.rw-trial-delta[data-ahead="true"] { color: #7cf0c0; }
+.ow-trials {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 0.3rem;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-micro), monospace;
+  font-size: 0.68rem;
+  color: #7cf0c0;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-contrast: more) {
+  .rw-trial-clock,
+  .rw-trial-best,
+  .rw-trial-delta { color: #d8fff1; }
+  .rw-trial-pace { background: rgba(216, 255, 241, 0.3); }
+  .rw-trial-pace i { background: #d8fff1; }
+  .ow-trials { color: #d8fff1; }
+}
+
+/* ---------- the phone ----------
+   A small glass slab over the district. Same tokens as the pause menu, because
+   it is the same machine showing a different screen, and the map is drawn from
+   the generator rather than an image so it cannot drift from the road. */
+.ow-phone {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: radial-gradient(120% 90% at 50% 100%, rgba(8, 12, 20, 0.72), rgba(2, 3, 6, 0.86));
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.ow-phone-shell {
+  position: relative;
+  width: min(27rem, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 0.9rem 0.95rem 0.8rem;
+  border: 1px solid rgba(186, 206, 236, 0.28);
+  border-radius: 1.4rem;
+  background: linear-gradient(180deg, rgba(16, 23, 36, 0.96), rgba(6, 9, 15, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #e8eef8;
+  font-family: var(--font-micro), monospace;
+  display: grid;
+  gap: 0.55rem;
+}
+.ow-phone-head h2 {
+  margin: 0.1rem 0 0.15rem;
+  font-family: var(--font-pixel), monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.05em;
+  color: #fff;
+}
+.ow-phone-sub {
+  margin: 0;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: #a9b8cd;
+  font-variant-numeric: tabular-nums;
+}
+.ow-phone-glass {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem;
+  border-radius: 1rem;
+  background: radial-gradient(80% 70% at 50% 0, rgba(124, 240, 192, 0.08), transparent 70%), #04060b;
+  border: 1px solid rgba(186, 206, 236, 0.16);
+}
+.ow-phone-map {
+  display: block;
+  width: 224px;
+  height: 224px;
+  max-width: 100%;
+  border-radius: 0.75rem;
+}
+.ow-phone-panel h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #9fb0c8;
+}
+.ow-phone-foot {
+  margin: 0;
+  font-size: 0.54rem;
+  line-height: 1.5;
+  color: #93a2b8;
+}
+.ow-phone-foot kbd {
+  border: 1px solid rgba(186, 206, 236, 0.4);
+  border-radius: 0.2rem;
+  padding: 0 0.2rem;
+  color: #cfd9e8;
+}
+.ow-phone-close {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  min-height: 32px;
+  min-width: 32px;
+  cursor: pointer;
+  background: transparent;
+  color: #e8eef8;
+  border: 1px solid rgba(186, 206, 236, 0.32);
+  border-radius: 0.5rem;
+}
+.ow-phone-close:hover,
+.ow-phone-close:focus-visible {
+  background: #ffd76a;
+  color: #14120f;
+  border-color: #ffd76a;
+}
+@media (max-width: 30rem) {
+  .ow-phone-map { width: 180px; height: 180px; }
+}
+
+/* ---------- motion, from the token layer ----------
+   The springs are Rune's (see lib/motion.js): a surface arrives on `settle`, the
+   slab that carries it on `pop`, and the controls inside answer on `snap`. The
+   durations and the easings are the generated custom properties, so a reader
+   who asked for less motion gets the same layout in one millisecond instead. */
+.ow-pause { animation: runeSettle var(--rune-duration-settle) var(--rune-spring-settle) both; }
+.ow-pause-box { animation: runePop var(--rune-duration-pop) var(--rune-spring-pop) both; }
+.ow-phone { animation: runeSettle var(--rune-duration-settle) var(--rune-spring-settle) both; }
+.ow-phone-shell { animation: runePop var(--rune-duration-pop) var(--rune-spring-pop) both; }
+.ow-travel button {
+  transition:
+    border-color var(--rune-duration-snap) var(--rune-spring-snap),
+    background var(--rune-duration-snap) var(--rune-spring-snap),
+    transform var(--rune-duration-snap) var(--rune-spring-snap);
+}
+.ow-travel button:hover,
+.ow-travel button:focus-visible { transform: translateY(-1px); }
+.ow-btn,
+.ow-primary,
+.ow-phone-close {
+  transition:
+    background var(--rune-duration-snap) var(--rune-spring-snap),
+    color var(--rune-duration-snap) var(--rune-spring-snap),
+    border-color var(--rune-duration-snap) var(--rune-spring-snap);
+}
+@keyframes runeSettle {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes runePop {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- the phone, on the token layer ----------
+   The slab and its type come from Rune's theme now instead of from hexes copied
+   out of the pause menu: one surface, one line colour, one muted ink, and the
+   accent for the kicker. The map settles on `glide` so the glass lands after the
+   slab, and a press answers on `instant`. */
+.ow-phone-shell {
+  background: linear-gradient(180deg, var(--rune-surface) 0%, var(--rune-bg) 100%);
+  border-color: var(--rune-line);
+  color: var(--rune-text);
+}
+.ow-phone .ow-kicker { color: var(--rune-accent-orange); }
+.ow-phone-sub,
+.ow-phone-foot,
+.ow-phone-panel h3 { color: var(--rune-muted); }
+.ow-phone-close { border-color: var(--rune-line); color: var(--rune-text); }
+.ow-phone-map { animation: runeGlide var(--rune-duration-glide) var(--rune-spring-glide) both; }
+.ow-travel button:active {
+  transform: translateY(1px);
+  transition-duration: var(--rune-duration-instant);
+}
+@keyframes runeGlide {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* One tip at a time, over the room and never under the notch. The probe carries
+   the device's safe-area insets as padding so the script can read them. */
+.rw-safe-probe {
+  position: fixed;
+  inset: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}
+.rw-tip {
+  position: absolute;
+  /* The touch HUD is a sibling at z-index 6; a tip drawn under it reads as part
+     of the chip it covers. One above, and it reads on its own. */
+  z-index: 7;
+  margin: 0;
+  max-width: min(18rem, 70vw);
+  padding: 0.3rem 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0.35rem;
+  background: rgba(10, 12, 14, 0.94);
+  color: #f2efe6;
+  font: 500 0.72rem/1.35 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* Three sections, one at a time. The row is a thumb's width of buttons and it
+   respects the safe area, so a tab is not under the notch or the home bar. */
+.ow-phone-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0 0 0.7rem;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+.ow-phone-tabs button {
+  flex: 1 1 0;
+  min-height: 44px;
+  font: inherit;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(226, 236, 250, 0.78);
+  background: rgba(10, 14, 20, 0.7);
+  border: 1px solid rgba(186, 206, 236, 0.22);
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+.ow-phone-tabs button[aria-selected="true"] {
+  color: #10141a;
+  background: #ffd76a;
+  border-color: #ffd76a;
+}
+.ow-phone-tabs button:focus-visible { outline: 2px solid #ffd76a; outline-offset: 2px; }
+.ow-phone-empty {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: rgba(226, 236, 250, 0.72);
 }

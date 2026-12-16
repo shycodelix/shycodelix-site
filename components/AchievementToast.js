@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { all, subscribe } from "./achievements";
+import { all, subscribe } from "./achievementStore";
 
 /* ---------------------------------------------------------------------------
    The moment a secret is found, wherever it was found.

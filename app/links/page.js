@@ -2,11 +2,30 @@ import Link from "next/link";
 import Sprite from "../../components/Sprite";
 import { icons, mascot } from "../sprites";
 import { profile, avante, lookingFor } from "../data";
+import { Button, Hairline } from "../../components/ShyUI";
+import { SITE_URL } from "../../lib/site/canonical";
+import "../shy.css";
 
 export const metadata = {
   title: "Links",
   description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
   alternates: { canonical: "/links" },
+  // A page-level `openGraph` replaces the layout's object rather than extending
+  // it, so a page that names its own title and URL also has to name the card.
+  openGraph: {
+    title: "Links — shycodelix",
+    description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
+    url: "/links",
+    siteName: "shycodelix",
+    type: "website",
+    images: [{ url: "/og/links.png", width: 1200, height: 630, alt: "shycodelix — every link in one place" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Links — shycodelix",
+    description: "Every shycodelix link in one place: streams, socials, tips and Avante Esports.",
+    images: ["/og/links.png"],
+  },
 };
 
 const ext = { target: "_blank", rel: "noreferrer" };
@@ -19,8 +38,8 @@ const breadcrumb = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Reader mode", item: "https://shy-jble.freemilk.app/" },
-    { "@type": "ListItem", position: 2, name: "Links", item: "https://shy-jble.freemilk.app/links" },
+    { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "Links", item: `${SITE_URL}/links` },
   ],
 };
 
@@ -44,40 +63,40 @@ export default function Links() {
           </div>
         </div>
 
-        <a className="lb-cta" href={`mailto:${profile.email}?subject=Let%27s%20work%20together`}>
+        <Button href={`mailto:${profile.email}?subject=Let%27s%20work%20together`} tone="primary" size="block" data-cta="primary">
           <b>Open to work</b>
           <span>{lookingFor.role}</span>
-        </a>
+        </Button>
 
         <p className="lb-lab">Live on all four, at the same time</p>
         <div className="lb-grid">
           {L("stream").map((l) => (
-            <a key={l.href} className="lb-btn live" href={l.href} {...ext}>
-              <i aria-hidden="true" />{l.label}
-            </a>
+            <Button key={l.href} href={l.href}>
+              <i className="lb-live-dot" aria-hidden="true" />{l.label}
+            </Button>
           ))}
         </div>
 
         {tip && (
-          <a className="lb-tip" href={tip.href} {...ext}>
+          <Button href={tip.href} tone="ghost" size="block">
             <span className="lb-tip-tag">Tip jar</span>
             <b>Send a tip</b>
             <span className="lb-tip-sub">One-off, no account needed. It pays for the next edit.</span>
-          </a>
+          </Button>
         )}
 
         <p className="lb-lab">Follow</p>
         <div className="lb-grid two">
           {L("social").map((l) => (
-            <a key={l.href} className="lb-btn" href={l.href} {...ext}>{l.label}</a>
+            <Button key={l.href} href={l.href}>{l.label}</Button>
           ))}
         </div>
 
         <p className="lb-lab">Avante Esports</p>
-        <a className="lb-btn gold" href={avante.links[0].href} {...ext}>
+        <Button href={avante.links[0].href} size="row">
           <Sprite art={icons.star} size={18} />
           Avante Esports
-        </a>
+        </Button>
         <div className="lb-chips">
           {avante.links.map((l) => <a key={l.href} href={l.href} {...ext}>{l.label === "Discord" ? "Discord" : l.label}</a>)}
         </div>
@@ -90,8 +109,9 @@ export default function Links() {
           {L("other").map((l) => <a key={l.href} href={l.href} {...ext}>{l.label}</a>)}
         </div>
 
+        <Hairline className="lb-rule" />
         <div className="lb-foot">
-          <Link href="/os">My room &rarr;</Link>
+          <Link href="/os/desktop">Desktop &rarr;</Link>
           <Link href="/">Reader mode &rarr;</Link>
           <a href={mail}>{profile.email}</a>
         </div>
