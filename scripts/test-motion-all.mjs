@@ -1,7 +1,7 @@
 /* The motion rules, as tests that fail on the old code:
    - no route ships a reduced-motion switch, and the motion system never lowers
      itself; a rule that hides `.marquee`/`.curtain` must be a print rule only.
-   - the ambient loop is one requestAnimationFrame call site, writes transform
+   - ambient movement schedules one frame on scroll, writes transform
      only, and its arithmetic is bounded and monotonic.
    - `/lab` is a door to the desk, not a page.
    - the corner mark turns on the reading routes and not over the desk's glass.
@@ -39,10 +39,14 @@ test("the motion system never lowers itself and has no reduce branch (67b6f710)"
   assert.doesNotMatch(src, /matchMedia\(|prefers-reduced-motion/);
 });
 
-test("one requestAnimationFrame loop, and it writes transform only (ambient)", () => {
+test("ambient scroll schedules one frame and writes transform only", () => {
   const src = readFileSync(join(root, "components/Ambient.js"), "utf8");
   const callbacks = [...src.matchAll(/requestAnimationFrame\(([A-Za-z]+)\)/g)].map((m) => m[1]);
-  assert.deepEqual([...new Set(callbacks)], ["frame"], "one loop, one callback");
+  assert.deepEqual(callbacks, ["update"], "one scheduler callback");
+  const update = src.slice(src.indexOf("function update()"), src.indexOf("function schedule()"));
+  assert.doesNotMatch(update, /requestAnimationFrame|schedule\(/, "do not enqueue another frame when the page is idle");
+  assert.match(src, /addEventListener\("scroll", schedule, \{ passive: true \}/);
+  assert.match(src, /\}, \[path\]\)/, "re-measure route changes");
   assert.match(src, /style\.transform = `translate3d\(/);
   assert.doesNotMatch(src, /style\.(width|height|top|left|margin) =/);
 });

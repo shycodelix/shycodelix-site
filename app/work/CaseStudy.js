@@ -1,3 +1,4 @@
+import MotionField from "../../components/MotionField";
 import Link from "next/link";
 import CaseVideo from "../../components/CaseVideo";
 import GhostParallax from "../../components/GhostParallax";
@@ -64,6 +65,7 @@ export default function CaseStudy({ slug }) {
         </p>
 
         <header className="st-head">
+        <MotionField scene="case" />
           <GhostParallax className="st-ghost">{cs.title}</GhostParallax>
           <h1 className="st-title" style={{ viewTransitionName: `case-${cs.slug}` }}>{cs.title}</h1>
           <p className="st-lead">{cs.standfirst}</p>

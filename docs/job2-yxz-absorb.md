@@ -102,3 +102,20 @@ top-left `yx` (ours `shy*`), top right `work`, bottom-left `about`, bottom-right
 4. Invariants: the labels are assumed to sit clear of the OS menu bar and dock
    by z-index alone. That is written here as a limit, not proven: a window
    dragged under a label is not checked.
+
+## Follow-up: visible motion and Lab navigation
+
+The reference for the Lab interaction is [Yanxin Zhang's Lab](https://yanxinzhang.com/lab).
+The implementation uses Shy artwork and original CSS: translucent colour washes,
+orbit linework, and direct file previews. It does not bundle the source site's
+art, media or implementation.
+
+The editorial field is behind content on Home (intro, services and clients),
+Work, every case-study header, About, Links and the Changelog. Existing Reader
+canvas and room/game motion keep their own treatment. Decorative layers are
+non-interactive, pause offscreen, and have a persistent background-motion
+toggle. Scroll-linked accents no longer request frames while the page is idle.
+
+To verify actual animation, narrow layouts and the pause control on a deployed
+preview, run `node scripts/yx-motion-browser.mjs https://<preview>`. Local tests
+and a preview are separate from confirmation that production has shipped.

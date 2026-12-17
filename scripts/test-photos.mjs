@@ -1,6 +1,7 @@
 /* Property tests for the real event photographs and their fallback placeholders. */
 import "./import-shim.mjs";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
@@ -88,10 +89,10 @@ test("every photo path on the page resolves to an existing file", () => {
   assert.deepEqual(missing, [], `missing photo files: ${missing.join(", ")}`);
 });
 
-test("all 35 new photos have native originals and web copies no larger than the original", () => {
-  assert.equal(Object.keys(photoByName).length, 35);
-  assert.equal(newPortraits.length, 28);
-  assert.equal(newTeamPhotos.length, 6);
+test("all 58 new photos have native originals and web copies no larger than the original", () => {
+  assert.equal(Object.keys(photoByName).length, 58);
+  assert.equal(newPortraits.length, 46);
+  assert.equal(newTeamPhotos.length, 11);
   assert.equal(newEventPhotos.length, 1);
   for (const [name, photo] of Object.entries(photoByName)) {
     const original = publicFile(`/photos/${name}`);
@@ -143,6 +144,62 @@ test("the old placeholder set and entries remain as the last-resort fallback", (
   assert.ok(archive.me.some((photo) => photo.src === "/photos/main.jpg"));
   assert.ok(archive.team.some((photo) => photo.src === "/photos/archive/team-abaddon-01.webp"));
   assert.ok(archive.team.some((photo) => photo.src === "/photos/archive/team-boom-01.webp"));
+});
+
+test("invariant: photo names and the 2026-12-17 Drive IDs are unique, old-only photos stay, and every batch photo has an original and web copy", () => {
+  const all = [...newPortraits, ...newTeamPhotos, ...newEventPhotos];
+  assert.equal(all.length, 58);
+  assert.equal(Object.keys(photoByName).length, 58, "no duplicate photo file name");
+  assert.equal(new Set(all.map((photo) => photo.src)).size, 58, "no duplicate photo src");
+
+  const batch = {
+    "abaddon-4t1a0688.jpg": "1L0bUiH6ypra9mlm9VM3S8hTRGo7Mp5qQ",
+    "abaddon-4t1a0695.jpg": "1_xv7i8rThOnduFSO9AUJ6da4L1nU5dNp",
+    "abaddon-4t1a0696.jpg": "1_9rEaWKC2JfKs8LixekcJ47Wa7iP6FJW",
+    "boom-bme01104.jpg": "1sD5xp1-envyF5hwzQAIAvg7BAnd9ijXo",
+    "boom-bme01110.jpg": "17g0s6jralH8FcQ4g6CyZAIOi6IIxJnMt",
+    "boom-bme01112.jpg": "1RB7sCdBoNsf4-aDVxDJi8uYBuIJ7nYdy",
+    "boom-bme01114.jpg": "1c7lerrKJ_vgK05_upRxFeEk38hH4lg4a",
+    "boom-bme01118.jpg": "1gnBfuQfsnl5zpUFju8yCDwX7G5Yn9p_4",
+    "boom-bme01121.jpg": "1iDZm9rBMyqvcVT81uAleavl3jE6TEbbW",
+    "boom-bme01125.jpg": "14HVhwgkXvTMooUKj3AsqUXHOZEtLYZ3O",
+    "boom-bme01126.jpg": "1X1ROWq2qjFKt53iATyOaVDpaxjdiDTw5",
+    "boom-bme01134.jpg": "13Fd3WjkQ8UnZRo8sqcRUXQV1YNDWw9uZ",
+    "boom-bme01135.jpg": "1D37Z2lsEONEwWeSRmKYNiEJw5csufc9Q",
+    "boom-bme01137.jpg": "1taR-fGz6tJ3BGk8AQSLCBmVh-xUX_uyl",
+    "boom-bme01141.jpg": "1nrf-v1iVnaEovpmSDOeGYhAMyAxewT2G",
+    "boom-bme01143.jpg": "1vhRnI7g114ybALY0tdWneslDCra8l7Hu",
+    "boom-bme01146.jpg": "1cPUnRlTAhc3w7K4tMg4JmT9ztZPJ3ah5",
+    "boom-bme01445.jpg": "1TidS8TOoFfVtiVm0zHD0izXUfOF3l6tE",
+    "boom-bme01446.jpg": "1JQoLHgfn31vBb1LVT43L4ttF5siX0UgT",
+    "boom-bme01447.jpg": "1JGiVyTJYH2NXVS75366kgdc-Nf6-CCNK",
+    "boom-bme01448.jpg": "1smvlwT-4Gkpy55h377NbfF0adCuc3pnQ",
+    "boom-bme01449.jpg": "1nwwg90NBvc9jsxYe92aRwS78N4Ad6vFq",
+    "lionne-73_03062.jpg": "1y_0NV8dd28Z9sdCghB7fBTTyrsh_W_qJ",
+  };
+  const driveIds = all.map((photo) => photo.driveId).filter(Boolean);
+  assert.equal(driveIds.length, 23, "the 2026-12-17 batch carries one Drive ID per added photo");
+  assert.equal(new Set(driveIds).size, 23, "Drive IDs are unique");
+  for (const [name, id] of Object.entries(batch)) {
+    assert.equal(photoByName[name]?.driveId, id, `${name}: Drive ID matches the manifest`);
+    assert.match(id, /^[A-Za-z0-9_-]{20,}$/, `${name}: valid Drive ID shape`);
+    assert.ok(existsSync(publicFile(`/photos/${name}`)), `${name}: original missing`);
+    assert.ok(existsSync(publicFile(`/photos/web/${name}`)), `${name}: web copy missing`);
+  }
+  assert.equal(photoByName["lionne-73_03094.jpg"], undefined, "byte-identical 73_03094 is not added twice");
+  assert.equal(existsSync(publicFile("/photos/lionne-73_03094.jpg")), false, "no duplicate original for 73_03094");
+  assert.equal(existsSync(publicFile("/photos/web/lionne-73_03094.jpg")), false, "no duplicate web copy for 73_03094");
+  assert.ok(photoByName["lionne-wacky-poster.jpg"], "the existing poster copy stays");
+  for (const name of ["abaddon-4t1a0689.jpg", "abaddon-4t1a0693.jpg", "abaddon-4t1a0694.jpg", "abaddon-4t1a0717.jpg", "boom-bme01142.jpg"]) {
+    assert.ok(photoByName[name], `old-only photo remains: ${name}`);
+  }
+  const hashes = new Set();
+  for (const name of Object.keys(photoByName)) {
+    const hash = createHash("sha256").update(readFileSync(publicFile(`/photos/${name}`))).digest("hex");
+    assert.ok(!hashes.has(hash), `${name}: duplicate original bytes`);
+    hashes.add(hash);
+  }
+  assert.equal(hashes.size, 58, "all 58 originals are byte-unique");
 });
 
 test("new photos are wired into portraits, team slots and the work pages with team-named alt text", () => {

@@ -23,9 +23,11 @@ import { about, desktopBuild } from "../../lib/desktop/about.js";
 import { layerKey, pointOutside, returnTarget } from "../../lib/desktop/focus.js";
 import { resolveScale } from "../../packages/motion/index.js";
 import AppBody from "./AppBody";
+import Lab from "./Lab";
 
 const SETTINGS_KEY = DESK_STORE_KEY;
 const DEFAULT_SETTINGS = normalizeSettings();
+const LAB_DOCK_APPS = ["finder", "preview", "terminal", "settings"];
 
 function useClock() {
   const [now, setNow] = useState(null);
@@ -242,6 +244,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
   // rendered it and the re-shell kept its styles but dropped the element, so
   // the room's own flow had no way back.
   const [fromRoom, setFromRoom] = useState(false);
+  const [labSurface, setLabSurface] = useState(false);
   const [query, setQuery] = useState("");
   const [activeRow, setActiveRow] = useState(0);
   // The home tree, indexed once on the first open of Spotlight. One walk, one
@@ -434,7 +437,9 @@ export default function DesktopShell({ initialApp = "finder" }) {
     // ?panel=licences is a shareable door into Settings, on the licences
     // section, so the pause menu and a link land on the same screen.
     const licences = params.get("panel") === "licences";
-    openApp(licences ? "settings" : wanted && appById(wanted) ? wanted : initialApp);
+    const directLab = wanted === "lab" && !licences;
+    setLabSurface(directLab);
+    if (!directLab) openApp(licences ? "settings" : wanted && appById(wanted) ? wanted : initialApp);
     if (licences) {
       setTimeout(() => document.getElementById("settings-licences")?.scrollIntoView({ block: "start" }), 420);
     }
@@ -710,6 +715,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
       tabIndex={-1}
       ref={deskRef}
       className="desk"
+      data-surface={labSurface ? "lab" : "desk"}
       data-display={settings.worldMode}
       data-guide={guide ? "on" : "off"}
       data-theme={settings.theme}
@@ -734,12 +740,16 @@ export default function DesktopShell({ initialApp = "finder" }) {
 
       {/* The desktop's own icon, beside the wallpaper. The lab grid opens from
           here, from the play corner label and from the file browser. */}
-      <div className="desk-icons">
-        <button type="button" className="desk-icon" aria-label="Open the lab folder" title="Open the lab folder" onClick={() => openApp("lab")}>
-          <ShyIcon name="image" size="1.6em" />
-          <span>lab</span>
-        </button>
-      </div>
+      {labSurface ? (
+        <Lab desktop onOpen={(file) => openApp("preview", { path: file.src, title: file.name })} />
+      ) : (
+        <div className="desk-icons">
+          <button type="button" className="desk-icon" aria-label="Open the lab folder" title="Open the lab folder" onClick={() => openApp("lab")}>
+            <ShyIcon name="image" size="1.6em" />
+            <span>lab</span>
+          </button>
+        </div>
+      )}
 
       {/* menu bar */}
       {/* No `role="menubar"`: a menubar requires `menu`/`menuitem` children and
@@ -942,6 +952,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
           role="toolbar"
           aria-label="Dock"
           onPointerMove={(event) => {
+            if (labSurface || event.pointerType !== "mouse") return;
             event.currentTarget.querySelectorAll(".desk-dock-item").forEach((item) => {
               const rect = item.getBoundingClientRect();
               const distance = Math.abs(event.clientX - (rect.left + rect.width / 2));
@@ -957,7 +968,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
             });
           }}
         >
-          {DOCK_APPS.map((id) => {
+          {(labSurface ? LAB_DOCK_APPS : DOCK_APPS).map((id) => {
             const app = appById(id);
             return (
               <button

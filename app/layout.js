@@ -9,6 +9,8 @@ import "./rune-tokens.css";
 import "./ui-motion.css";
 // The continuous motion every route carries, and the scroll-link `Ambient` drives.
 import "./ambient.css";
+import "./yx-motion.css";
+import MotionSwitch from "../components/MotionSwitch";
 // The shared furniture: plates, hairlines, buttons, fields, cards, tickers.
 // Loaded once here so every page reads the same component sheet.
 import "./shy-ui.css";
@@ -124,6 +126,7 @@ export default function RootLayout({ children }) {
         {/* The four-corner quick nav: the same four items at both edges, and
             `lab` pulls the Desktop OS up without leaving the page. */}
         <CornerBars />
+        <MotionSwitch />
         <Curtain />
         {/* One toast for the whole site: a secret found in the desktop or in
             the reader is announced in the same place, and it is the live region
