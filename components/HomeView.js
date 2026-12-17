@@ -1,3 +1,4 @@
+import MotionField from "./MotionField";
 import Link from "next/link";
 import Reveal from "./Reveal";
 import { photoByName } from "../app/photo-set.js";
@@ -173,6 +174,7 @@ export default function HomeView() {
       />
       <main id="content" data-skip-target tabIndex={-1}>
         <section className="ho-hero" aria-label="Introduction">
+          <MotionField scene="home" />
           <div className="ho-hero-pieces" aria-hidden="true">
             <span className="ho-piece ho-piece-a"><img src="/photos/abaddon-solo.jpg" alt="" style={{ objectPosition: focusOf("/photos/abaddon-solo.jpg") }} /></span>
             <span className="ho-piece ho-piece-b"><Reel poster="/photos/boom-solo.jpg" /></span>
@@ -286,6 +288,7 @@ export default function HomeView() {
         </Reveal>
 
         <Reveal as="section" className="ho-what" id="skills" aria-label="What I do" data-cb-invert="true">
+          <MotionField scene="orange" />
           <h2 className="ed-head ho-head">
             what i do<span className="ed-star" aria-hidden="true">*</span>
           </h2>
@@ -313,6 +316,7 @@ export default function HomeView() {
         </Reveal>
 
         <Reveal as="section" className="ho-clients" id="clients" aria-label="Clients" data-cb-invert="true">
+          <MotionField scene="black" />
           <h2 className="ed-head ho-head">
             clients<span className="ed-star" aria-hidden="true">*</span>
           </h2>

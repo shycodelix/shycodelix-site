@@ -1,3 +1,4 @@
+import MotionField from "../../components/MotionField";
 import Link from "next/link";
 import Sprite from "../../components/Sprite";
 import { icons, mascot } from "../sprites";
@@ -48,6 +49,7 @@ export default function Links() {
 
   return (
     <main id="content" data-skip-target tabIndex={-1} className="lb">
+        <MotionField scene="links" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
       <div className="lb-card">
         <div className="lb-top">

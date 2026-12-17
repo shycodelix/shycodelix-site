@@ -7,7 +7,11 @@
 import { useEffect, useRef, useState } from "react";
 import { LAB_FILES, labStamp } from "../../lib/desktop/lab.js";
 
-function Thumb({ file }) {
+function Thumb({ file, desktop }) {
+  if (desktop) {
+    const stem = file.name.replace(/\.[^.]+$/, "");
+    return <img className="lab-media" src={`/media/lab-thumbs/${stem}.webp`} alt="" width="60" height="60" decoding="async" />;
+  }
   if (file.kind === "video") {
     return (
       <video className="lab-media" src={file.src} muted loop playsInline preload="metadata" aria-hidden="true" />
@@ -16,7 +20,7 @@ function Thumb({ file }) {
   return <img className="lab-media" src={file.src} alt="" width="60" height="60" loading="lazy" />;
 }
 
-export default function Lab({ ctx, embedded = false, onOpen }) {
+export default function Lab({ ctx, embedded = false, desktop = false, onOpen }) {
   const gridRef = useRef(null);
   const [stamp, setStamp] = useState("");
   const [armed, setArmed] = useState(false);
@@ -28,6 +32,7 @@ export default function Lab({ ctx, embedded = false, onOpen }) {
   /* Tiles are visible without JS; once mounted, each one reveals as it enters
      the scroll box, with the initial screen staggered by its index. */
   useEffect(() => {
+    if (desktop) return undefined;
     const grid = gridRef.current;
     if (!grid) return undefined;
     const tiles = [...grid.querySelectorAll(".lab-file")];
@@ -48,7 +53,7 @@ export default function Lab({ ctx, embedded = false, onOpen }) {
     tiles.forEach((tile) => io.observe(tile));
     setArmed(true);
     return () => io.disconnect();
-  }, []);
+  }, [desktop]);
 
   const open = (file) => {
     if (onOpen) return onOpen(file);
@@ -56,17 +61,23 @@ export default function Lab({ ctx, embedded = false, onOpen }) {
   };
 
   return (
-    <section className="lab-app" data-embedded={embedded ? "true" : "false"} aria-label="lab media">
+    <section className="lab-app" data-embedded={embedded ? "true" : "false"} data-layout={desktop ? "desktop" : "folder"} aria-label="lab media">
+      {desktop ? <span className="lab-desktop-art" aria-hidden="true">✳</span> : null}
       <header className="lab-heading">
         <div>
-          <p className="lab-kicker">lab folder</p>
+          <p className="lab-kicker">{desktop ? "shycodelix / experiments" : "lab folder"}</p>
           <h2 className="lab-title">
             lab<span aria-hidden="true">*</span>
           </h2>
         </div>
-        <p className="lab-stamp" aria-label="Current lab timestamp">
-          {stamp}
-        </p>
+        {desktop ? <div className="lab-desktop-links">
+          <nav aria-label="Portfolio">
+            <a href="/">Home</a><a href="/work/">Work</a><a href="/about/">About</a>
+          </nav>
+          <p className="lab-stamp">{LAB_FILES.length} files · select to preview</p>
+        </div> : (
+          <p className="lab-stamp" aria-label="Current lab timestamp">{stamp}</p>
+        )}
       </header>
 
       <div className="lab-grid" ref={gridRef} data-armed={armed ? "true" : "false"} aria-label="lab folder">
@@ -81,7 +92,7 @@ export default function Lab({ ctx, embedded = false, onOpen }) {
             onClick={() => open(file)}
           >
             <span className="lab-thumb" aria-hidden="true">
-              <Thumb file={file} />
+              <Thumb file={file} desktop={desktop} />
             </span>
             <span className="lab-name">{file.name}</span>
             <span className="lab-file-time">{file.stamp}</span>

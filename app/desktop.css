@@ -2270,3 +2270,116 @@
   .aow-pad { right: 6px; bottom: 6px; }
   .cfarm-head h2 { font-size: var(--text-lg); }
 }
+
+
+/* Lab is the desktop, not a window the visitor must dismiss first.
+   A paper workspace, Shy's own mark, and lightweight stills in one layer.
+   The existing window, menu and focus layers remain above this canvas. */
+.desk[data-surface="lab"] .desk-wall {
+  background: radial-gradient(ellipse at 50% 47%, color-mix(in oklab, var(--signal) 16%, var(--n-50)), transparent 57%), var(--n-50);
+}
+.desk[data-surface="lab"] .desk-scrim,
+.desk[data-surface="lab"] .desk-wall::after { display: none; }
+.desk[data-surface="lab"] .mb {
+  background: var(--n-50);
+  color: var(--n-900);
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.desk[data-surface="lab"] :is(.mb-trigger, .mb-icon) { color: var(--n-900); }
+.desk[data-surface="lab"] .desk-dock { gap: 3px; padding: 3px 5px; }
+.desk[data-surface="lab"] .desk-dock-item { background: transparent; }
+.desk[data-surface="lab"] .desk-dock-item:hover:not(:active) { transform: translateY(-3px); }
+.desk[data-surface="lab"] .lab-app[data-layout="desktop"] {
+  position: absolute;
+  inset: calc(var(--menubar-h) + 30px) 0 calc(var(--dock-h) + var(--safe-bottom, 0px) + 12px);
+  height: auto;
+  z-index: 2;
+  isolation: isolate;
+  color: var(--n-900);
+  padding: 10px clamp(16px, 5vw, 72px);
+}
+.desk .lab-app[data-layout="desktop"] .lab-heading { position: relative; z-index: 1; align-items: end; }
+.desk .lab-app[data-layout="desktop"] :is(.lab-kicker, .lab-stamp, .lab-file-time) { color: var(--n-700); }
+.desk .lab-app[data-layout="desktop"] .lab-title { font-size: clamp(36px, 7vw, 78px); }
+.desk .lab-app[data-layout="desktop"] .lab-title span { color: var(--orange-700, var(--n-900)); }
+.desk .lab-desktop-art {
+  position: absolute;
+  z-index: -1;
+  inset: 46% auto auto 50%;
+  width: max-content;
+  color: color-mix(in oklab, var(--red-400) 67%, var(--amber-400));
+  font-family: var(--font-display, sans-serif);
+  font-size: clamp(220px, min(60vw, 78vh), 760px);
+  line-height: .8;
+  user-select: none;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  opacity: .75;
+  animation: desk-lab-drift 12s var(--ease-out, ease-in-out) infinite alternate;
+}
+@keyframes desk-lab-drift {
+  to { transform: translate(-50%, -47%) rotate(3deg); opacity: .61; }
+}
+.desk .lab-app[data-layout="desktop"] .lab-grid {
+  flex: 1;
+  align-content: center;
+  align-items: center;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(87px, 1fr));
+  padding: 0;
+  gap: 12px;
+}
+.desk .lab-app[data-layout="desktop"] .lab-file {
+  max-width: 150px;
+  justify-self: center;
+  width: 100%;
+  padding: 5px 4px;
+  color: var(--n-900);
+}
+.desk .lab-app[data-layout="desktop"] :is(.lab-name, .lab-file-time) {
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 4px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--n-50) 94%, transparent);
+  line-height: 1.15;
+}
+.desk .lab-app[data-layout="desktop"] .lab-file-time { font-size: 11px; }
+.desk .lab-app[data-layout="desktop"] .lab-thumb { background: var(--n-0); }
+@media (min-width: 761px) and (min-height: 621px) {
+  .desk .lab-app[data-layout="desktop"] .lab-file:nth-child(1) { grid-area: 1 / 1; }
+  .desk .lab-app[data-layout="desktop"] .lab-file:nth-child(2) { grid-area: 1 / 3; }
+  .desk .lab-app[data-layout="desktop"] .lab-file:nth-child(3) { grid-area: 1 / 6; }
+  .desk .lab-app[data-layout="desktop"] .lab-file:nth-child(4) { grid-area: 2 / 2; }
+  .desk .lab-app[data-layout="desktop"] .lab-file:nth-child(5) { grid-area: 2 / 5; }
+  .desk .lab-app[data-layout="desktop"] .lab-file:nth-child(6) { grid-area: 3 / 1; }
+  .desk .lab-app[data-layout="desktop"] .lab-file:nth-child(7) { grid-area: 3 / 4; }
+  .desk .lab-app[data-layout="desktop"] .lab-file:nth-child(8) { grid-area: 3 / 6; }
+}
+@media (max-width: 760px), (max-height: 620px) {
+  .desk .lab-app[data-layout="desktop"] .lab-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: none;
+    align-content: start;
+  }
+  .desk .lab-desktop-art { opacity: .36; }
+  .desk .lab-app[data-layout="desktop"] .lab-name { font-size: 11px; }
+}
+@media (max-width: 420px) {
+  .desk .lab-app[data-layout="desktop"] { padding-inline: 8px; }
+  .desk .lab-app[data-layout="desktop"] .lab-grid { gap: 6px; }
+  .desk .lab-app[data-layout="desktop"] .lab-file-time { font-size: 10px; }
+}
+
+
+/* One compact way back to the portfolio from Lab, not a second corner rail. */
+body:has(.desk[data-surface="lab"]) .cb-set { display: none; }
+.desk .lab-desktop-links { display: grid; justify-items: end; gap: 9px; }
+.desk .lab-desktop-links nav { display: flex; flex-wrap: wrap; justify-content: end; gap: 4px 14px; }
+.desk .lab-desktop-links nav a { color: var(--n-900); font-size: 13px; font-weight: 650; padding-block: 10px; }
+.desk .lab-desktop-links nav a:focus-visible { outline: 2px solid var(--n-900); outline-offset: 3px; }
+[data-yx-paused] .lab-desktop-art { animation-play-state: paused; }
+/* Keep the direct workspace visible while the generic route wrapper settles. */
+.rt:has(.desk[data-surface="lab"]) { opacity: 1 !important; transform: none !important; }

@@ -1,3 +1,4 @@
+import MotionField from "../../components/MotionField";
 import WorkIndex from "./WorkIndex";
 import RouteEnter from "../../components/RouteEnter";
 import { WORK_ROWS } from "./rows";
@@ -54,6 +55,7 @@ export default function Page() {
   return (
     <RouteEnter>
     <div id="content" data-skip-target tabIndex={-1} className="ab-wrap">
+        <MotionField scene="work" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([list, breadcrumb]) }} />
       <div className="ab-in">
         <h1 className="ed-head" data-ambient="14">

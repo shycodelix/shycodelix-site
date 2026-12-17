@@ -53,7 +53,7 @@ test("the lab grid opens from the desktop, the play* corner label and the file b
   // Play corner label
   const play = CORNERS.find((corner) => corner.id === "play");
   assert.ok(play, "the play corner exists");
-  assert.match(play.href, /^\/play\?app=lab/, "play opens the desk with the lab folder");
+  assert.match(play.href, /^\/play\?app=lab/, "play opens the Lab desktop");
   assert.match(read("app/lab/page.js"), /redirect\("\/play\?app=lab"\)/, "the old /lab URL lands on the lab grid");
   // File browser
   assert.match(read("components/desktop/Apps.js"), /at === "lab" \?[\s\S]*?<Lab ctx=\{ctx\} embedded/, "Finder's lab folder renders the same grid");
@@ -80,4 +80,19 @@ test("a stamp always has a day and a time", () => {
     }),
     { numRuns: 50 },
   );
+});
+
+
+test("Lab deep links render eight direct previews on the desktop without auto-opening a folder", () => {
+  const shell = read("components/desktop/DesktopShell.js");
+  assert.match(shell, /const directLab = wanted === "lab" && !licences/);
+  assert.match(shell, /if \(!directLab\) openApp/);
+  assert.match(shell, /<Lab desktop onOpen=\{\(file\) => openApp\("preview", \{ path: file.src, title: file.name \}\)/);
+  assert.match(shell, /labSurface \? LAB_DOCK_APPS : DOCK_APPS/);
+  assert.match(lab, /data-layout=\{desktop \? "desktop" : "folder"\}/);
+  for (const file of LAB_FILES) {
+    const stem = file.name.replace(/\.[^.]+$/, "");
+    const path = new URL(`../public/media/lab-thumbs/${stem}.webp`, import.meta.url);
+    assert.ok(statSync(path).size < 12_000, `${stem} desktop shortcut must stay small`);
+  }
 });

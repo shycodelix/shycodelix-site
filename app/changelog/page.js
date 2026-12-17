@@ -1,3 +1,4 @@
+import MotionField from "../../components/MotionField";
 import Link from "next/link";
 import { CHANGELOG } from "../../data/changelog";
 import { SITE_URL } from "../../lib/site/canonical";
@@ -43,6 +44,7 @@ export const metadata = {
 export default function ChangelogPage() {
   return (
     <main id="content" data-skip-target tabIndex={-1} className="cl-wrap">
+        <MotionField scene="record" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured) }} />
       <div className="cl-in">
         <p className="cl-kicker">shycodelix / record</p>
