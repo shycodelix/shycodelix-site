@@ -439,6 +439,18 @@ test("Telegram reports provider rate limits without asking the shell", async () 
   assert.doesNotMatch(text, /API_KEY|BASE_URL|stock facts/);
 });
 
+test("Telegram distinguishes confirmed daily free quota from a transient model limit", async () => {
+  installFetch();
+  nextChat = () => json({ mode: "local", route: { id: "local" }, attempts: [
+    { status: 429 }, { lane: "openrouter:free-quota", status: "daily-free-quota-exhausted" },
+  ] });
+  await POST(post("explain rain in one sentence", 424242));
+  const [text] = sentText();
+  assert.match(text, /daily free request limit/i);
+  assert.match(text, /00:00 UTC/);
+  assert.doesNotMatch(text, /try again shortly|API_KEY|set.*key/i);
+});
+
 test("Ava brings a real model exchange into the next Telegram turn only in that chat", async () => {
   installFetch();
   nextChat = laneAnswer("The sample label is indigo.");

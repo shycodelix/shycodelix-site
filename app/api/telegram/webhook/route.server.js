@@ -189,6 +189,7 @@ function avaModelReport(chatId) {
 
 function routerFailure(status, attempts = []) {
   const statuses = new Set([status, ...attempts.map((item) => item?.status)]);
+  if (statuses.has("daily-free-quota-exhausted")) return "daily-free-quota-exhausted";
   if (statuses.has(402)) return "a provider reported a credit limit";
   if (statuses.has(429)) return "a provider hit its rate limit";
   if (statuses.has(401) || statuses.has(403)) return "a provider refused the configured access";
@@ -642,7 +643,9 @@ export async function POST(request) {
     reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: presentationPrompt });
   } else {
     const reason = routed?.failure ? ` (${routed.failure})` : "";
-    const body = `No model lane answered. No verified free lane is available${reason}.\nYour prompt was kept in this chat. Try again shortly.`;
+    const body = routed?.failure === "daily-free-quota-exhausted"
+      ? "OpenRouter’s daily free request limit is exhausted. It resets at 00:00 UTC. Your prompt was kept in this chat."
+      : `No model lane answered. No verified free lane is available${reason}.\nYour prompt was kept in this chat. Try again shortly.`;
     reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body, quip: quipFor("red", { seed }), prompt: presentationPrompt });
   }
   if (buffyNote) reply = `${reply}\n${buffyNote}`;

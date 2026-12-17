@@ -982,19 +982,22 @@ const avaMessages = [
 function avaReply(model, content = "Indigo.", finish_reason = "stop") {
   return Response.json({ model, choices: [{ message: { content }, finish_reason }] });
 }
-function avaFixture(answer, catalog = avaCatalog) {
-  const calls = [];
+function avaFixture(answer, catalog = avaCatalog, quota = () => Response.json({ data: { limit_remaining: 100 } })) {
+  const calls = [], quotaCalls = [];
   const fetchImpl = async (url, init = {}) => {
     if (url === "https://openrouter.ai/api/v1/models") return Response.json({ data: catalog });
+    if (url === "https://openrouter.ai/api/v1/key") {
+      quotaCalls.push({ url, init });
+      return quota();
+    }
     const body = JSON.parse(init.body || "{}");
     calls.push({ url, body, redirect: init.redirect });
-    if (url.endsWith("/key")) return Response.json({ data: { limit_remaining: 100 } });
     return answer(body.model, calls.length);
   };
   const circuit = createCircuit();
   const run = (opts = {}) => runChat({ bot: "ava", env: avaEnv, messages: avaMessages,
     paidOn: true, circuit, fetchImpl, ...opts });
-  return { calls, circuit, fetchImpl, run };
+  return { calls, quotaCalls, circuit, fetchImpl, run };
 }
 
 test("Ava HTTP routing ignores manual paid pins and funded overflow, preserves history and never probes balance", async t => {
@@ -1103,4 +1106,34 @@ test("Ava rejects an unverified resolution and a provider error inside a 200", a
   assert.equal(out.reply, "Indigo.");
   assert.equal(calls.length, 3);
   assert.equal(out.route.model, avaModels[2]);
+});
+
+
+test("Ava stops rotating after OpenRouter confirms the daily free counter is exhausted", async () => {
+  const { calls, quotaCalls, run } = avaFixture(() => new Response(null, {status:429}), avaCatalog, () =>
+    Response.json({ data: { label:"never echo this", limit_remaining:900, free_model_daily_requests:{remaining:0} } }));
+  const out = await run();
+  assert.equal(calls.length, 1, "other models on the same provider cannot bypass daily quota");
+  assert.equal(quotaCalls.length, 1);
+  assert.equal(quotaCalls[0].init.method, "GET");
+  assert.equal(new Headers(quotaCalls[0].init.headers).get("authorization"), "Bearer test-only");
+  assert.equal(quotaCalls[0].init.body, undefined);
+  assert.equal(quotaCalls[0].init.redirect, "error");
+  assert.match(out.reply, /daily free request limit/i);
+  assert.equal(out.attempts.at(-1).status, "daily-free-quota-exhausted");
+  assert.doesNotMatch(JSON.stringify(out), /test-only|never echo this|900/);
+});
+
+test("Ava still rotates when quota details are positive, missing, or unavailable", async () => {
+  for (const quota of [
+    () => Response.json({ data: { limit_remaining:0, free_model_daily_requests:{remaining:12} } }),
+    () => Response.json({ data: { limit_remaining:0 } }),
+    () => new Response(null, {status:503}),
+  ]) {
+    const { calls, quotaCalls, run } = avaFixture((id, n) => n < 3 ? new Response(null, {status:429}) : avaReply(id), avaCatalog, quota);
+    const out = await run();
+    assert.equal(out.reply, "Indigo.");
+    assert.equal(calls.length, 3);
+    assert.equal(quotaCalls.length, 1, "at most one private diagnostic per turn");
+  }
 });
