@@ -322,3 +322,27 @@ test("the lounge ball cannot roll through the penthouse facade", () => {
   }
   assert.ok(orb.velocity[0] > 0, "wall contact does not reverse tangential velocity");
 });
+
+test("CAD skyline roof is a closed, indexed metre-space mesh within the mobile triangle budget", () => {
+  const asset = JSON.parse(readFileSync(new URL("../lib/penthouse/skyline-roof.json", import.meta.url)));
+  const { positions, indices } = asset;
+  assert.equal(asset.schema, 1);
+  assert.ok(positions.every(Number.isFinite));
+  assert.equal(positions.length % 3, 0);
+  assert.ok(indices.length >= 36 && indices.length <= 384 && indices.length % 3 === 0);
+  assert.ok(indices.every(i => Number.isInteger(i) && i >= 0 && i < positions.length / 3));
+  const edges = new Map();
+  for (let k = 0; k < indices.length; k += 3) {
+    const [a,b,c] = indices.slice(k,k+3);
+    assert.equal(new Set([a,b,c]).size, 3);
+    for (const [u,v] of [[a,b],[b,c],[c,a]]) {
+      const edge = u < v ? `${u}:${v}` : `${v}:${u}`;
+      edges.set(edge, (edges.get(edge) || 0) + 1);
+    }
+  }
+  assert.ok([...edges.values()].every(n=>n===2), "watertight roof casing");
+  const y = positions.filter((_,i)=>i%3===1);
+  assert.ok(Math.min(...y) >= -.001 && Math.max(...y) <= 1);
+  const scene = readFileSync(new URL("../lib/penthouse/scene.js", import.meta.url), "utf8");
+  assert.match(scene, /InstancedMesh\(roofGeometry,/);
+});
