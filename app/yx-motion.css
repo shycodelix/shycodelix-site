@@ -127,3 +127,66 @@ body:has(.yx-field, .desk[data-surface="lab"]) .yx-motion-switch { display: inli
   .yx-motion-switch { inset-inline-end: 12px; inline-size: 44px; justify-content: center; padding: 0; }
   .yx-motion-switch [data-yx-label] { display: none; }
 }
+
+/* Follow one arc through the collage into the work index. Rotate a masked
+   circle inside the flattened track, without repainting the gradient. */
+.yx-track {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform: scaleY(calc(1 / 2.3));
+}
+.yx-track::before {
+  content: "";
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(transparent 62%, rgb(var(--yx-ink) / .9) 92%, transparent 92.2%);
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 5px), black calc(100% - 4px), black calc(100% - 1px), transparent);
+  animation: yxSweep 7s linear infinite;
+}
+@keyframes yxSweep { to { transform: rotate(1turn); } }
+[data-yx-scene="work"] .yx-track::before {
+  --yx-ink: var(--yx-echo);
+  animation-direction: reverse;
+}
+:is([data-yx-paused], [data-yx-offscreen]) .yx-track::before,
+[data-yx-paused] .ho-hero :is(.ho-strip-tile,.ho-k-chip,.ho-piece,.ho-k-star) { animation-play-state: paused; }
+
+/* One entrance per route. Keep headings readable from first paint. */
+.ho-hero .ho-strip,
+.ab-wrap:has(> [data-yx-scene="work"]) :is(.wx-filter,.wx-rows) {
+  animation: yxSettle var(--dur-base) var(--ed-ease) backwards;
+}
+.ho-hero .ho-strip { animation-delay: 120ms; }
+.ab-wrap:has(> [data-yx-scene="work"]) .wx-rows { animation-delay: 80ms; }
+.route-enter:has([data-yx-scene="work"]) { animation: none; }
+.ab-wrap:has(> [data-yx-scene="work"]) .ed-head {
+  animation: yxTitle var(--dur-base) var(--ed-ease) backwards;
+}
+@keyframes yxSettle {
+  from { opacity: .52; transform: translate3d(0, min(3vw, 24px), 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes yxTitle {
+  from { opacity: .68; transform: translate3d(min(4vw, 48px), 0, 0); }
+}
+@media (max-width: 640px) {
+  .yx-field[data-yx-scene="work"] { --yx-orbit-x: 62%; --yx-orbit-y: 26%; }
+  .yx-field[data-yx-scene="home"] { --yx-orbit-x: 55%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(.yx-track) :is(.rt, .rt *, .cb-set *, .curtain),
+  body:has(.yx-track) .rt *::before,
+  body:has(.yx-track) .rt *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  body:has(.yx-track) :is(.reveal, [data-ambient]) {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  body:has(.yx-track) :is(.ho-reel, .yx-motion-switch, .follow-box, .curtain) { display: none; }
+}

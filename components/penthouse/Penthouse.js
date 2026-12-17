@@ -43,6 +43,7 @@ export default function Penthouse({win, start="entry"}) {
   function returnFromArchive() { archiveVisible.current=false;setArchive(false); }
 
   function setCamera() {
+    state.current.inspect=null;
     camera.current=camera.current==="third"?"first":camera.current==="first"?"portrait":"third";setView(camera.current);
   }
   action.current=(hand=false)=>{
@@ -123,18 +124,18 @@ export default function Penthouse({win, start="entry"}) {
       if(event.code==="KeyV"){setCamera();event.preventDefault();}
     };
     const up=(event)=>{const key=keysFor[event.code];if(key)held.current[key]=false;};
-    const clear=()=>{if(document.hidden)sound.current?.suspend();held.current={};turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
+    const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current={};turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
     const startDrag=(event)=>{
-      if(event.button>0)return;
-      dragging=true;drag.current={x:event.clientX,y:event.clientY};node.setPointerCapture?.(event.pointerId);
+      if(event.button>0 || dragging)return;
+      dragging=true;drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};node.setPointerCapture?.(event.pointerId);
     };
     const pointer=(event)=>{
-      if(!dragging||!drag.current)return;
+      if(!dragging||drag.current?.id!==event.pointerId)return;
       turn.current.yaw+=(event.clientX-drag.current.x)*0.005;
       turn.current.pitch=Math.max(-0.2,Math.min(0.2,(drag.current.y-event.clientY)*0.004));
-      drag.current={x:event.clientX,y:event.clientY};
+      drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};
     };
-    const endDrag=()=>{dragging=false;drag.current=null;};
+    const endDrag=(e)=>{if(e.pointerId===drag.current?.id){dragging=false;drag.current=null;}};
     window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
     document.addEventListener("visibilitychange",clear);
     node.addEventListener("pointerdown",startDrag);node.addEventListener("pointermove",pointer);

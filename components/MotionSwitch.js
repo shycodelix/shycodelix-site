@@ -25,6 +25,23 @@ export default function MotionSwitch() {
     return () => io.disconnect();
   }, [path]);
 
+  useEffect(() => {
+    if (!document.querySelector('.yx-track')) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const videos = document.querySelectorAll("video.ho-reel");
+    function sync() {
+      for (const video of videos) {
+        const stop = preference.matches || paused;
+        video.autoplay = !stop;
+        if (stop) video.pause();
+        else video.play().catch(() => {});
+      }
+    }
+    sync();
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, [path, paused]);
+
   function toggle() {
     const next = !paused;
     document.documentElement.toggleAttribute("data-yx-paused", next);

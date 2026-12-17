@@ -14,7 +14,9 @@ export default function Template({ children }) {
 
   useEffect(() => {
     const el = node.current;
-    if (!el) return;
+    // These pages choreograph their own entry. A second document fade
+    // on hydration used to blank out already visible text.
+    if (!el || path === "/" || /^\/work\/?$/.test(path)) return;
     el.animate(
       [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
       { duration: 380, easing: "ease-out" },

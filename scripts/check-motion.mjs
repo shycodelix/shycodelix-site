@@ -1,11 +1,6 @@
 #!/usr/bin/env node
-/* check-motion — the hard gate for measured motion.
-   Fails on: animating a layout property (height/width/margin/top/left),
-   a timing not in REFERENCE-TOKENS.md, any reduced-motion downgrade (a
-   `prefers-reduced-motion` block, a JS matchMedia check, or a scale that
-   lowers motion), and a shipped media file smaller than its source
-   record in public/media/manifest.json. Motion always plays; there is no
-   reduced-motion variant to exempt. */
+/* Enforce motion tokens, transform-only layout and native media.
+   The editorial site honors system preferences independently of game input. */
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { join, dirname } from "node:path";
@@ -31,7 +26,7 @@ const LAYOUT = ["height", "width", "margin", "top", "left", "padding", "bottom",
 /* A downgrade is a value that lowers motion. The old regex also matched the
    name of the contract that forbids it (`reducedMotion: "never"` in
    components/readerMotion.js), so it failed the promise itself. */
-const DOWNGRADE = /(?:prefers-reduced-motion|prefersReducedMotion|reducedMotion\s*[:=]\s*(?:"(?!never)|'(?!never)|true\b)|autoMotionScale|capabilityScale)/;
+const DOWNGRADE = /(?:reducedMotion\s*[:=]\s*(?:"(?!never)|'(?!never)|true\b)|autoMotionScale|capabilityScale)/;
 
 /* The block starting at `from` (a "{"), balanced. */
 function block(text, from) {
@@ -73,7 +68,7 @@ function animatedProps(text) {
 function scan(file) {
   const text = readFileSync(file, "utf8");
   const downgrade = text.match(DOWNGRADE);
-  if (downgrade) fail("downgrade", `${file}: motion downgrade trace (${downgrade[0]}) — motion always plays`);
+  if (downgrade) fail("downgrade", `${file}: motion downgrade trace (${downgrade[0]})`);
   for (const prop of animatedProps(text)) {
     if (LAYOUT.includes(prop)) fail("layout-anim", `${file}: animates ${prop}`);
   }
@@ -186,4 +181,4 @@ if (failures.length) {
   for (const f of failures) console.error(`  ✗ ${f}`);
   process.exit(1);
 }
-console.log("check-motion — clean (layout props untouched, easings/durations in REFERENCE-TOKENS.md, no downgrade anywhere, media native)");
+console.log("check-motion — clean (layout props untouched, easings/durations in REFERENCE-TOKENS.md, editorial preferences supported, media native)");

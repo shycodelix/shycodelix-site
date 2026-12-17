@@ -49,7 +49,11 @@ The old `/room/` route selects `?room=studio`. This starts near the shelf.
 - Walk to the west end of the kitchen. Press E at the fridge and G to take
   the tray. Close the fridge, move to the adjacent microwave, open it, put
   the meal in and start it. Eight seconds **of simulation time** after the
-  hatch shuts, the chime sounds. Open the oven to collect the hot meal.
+  hatch shuts, the chime sounds and the display reads READY. Take the
+  steaming tray and close the oven. G at the open fridge stores the meal.
+  Leave it on the shelf for eight simulation seconds to chill it for another
+  cycle. Opening an appliance brings it into view. Walk, turn or change
+  view to release the camera. Jog overrides the slower pace in the aisle.
   Focus changes and visiting the CRT pause the apartment.
 - G grabs the tray, journal or ceramic mug. G places the held prop on a
   free nearby surface, or drops it under gravity. The on-screen controls
@@ -57,7 +61,7 @@ The old `/room/` route selects `?room=studio`. This starts near the shelf.
 - The drawers, island cabinets, kitchen tap and espresso machine are separate
   stations. In the lounge the remote works from the sofa. Lower the blinds by
   the north glass. Both lamps have switches and the left light can be used
-  from bed. E gets up. The wardrobe slides along the wall.
+  from bed. The quilt unfolds when you lie down. E gets up. The wardrobe slides along the wall.
 - The bathroom has running water, a shower pan and glass, and a flushing
   toilet. The studio desk switches the monitors and mic indicator on air.
   Audio is locally synthesized with Web Audio after a user gesture.
