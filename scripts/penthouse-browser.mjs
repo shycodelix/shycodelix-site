@@ -55,6 +55,27 @@ async function walkFoyer(page, scene) {
   console.log("PASS touch hold/release, sunrise and dusk, sealed elevator", atLift);
 }
 
+async function rollLoungeBall(page, scene) {
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction(() =>
+      document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < 60);
+  } finally {
+    await page.keyboard.up("w");
+  }
+  const roll = scene.getByRole("button", { name: /Roll the lounge ball/ });
+  await page.keyboard.down("a");
+  try {
+    await roll.waitFor();
+  } finally {
+    await page.keyboard.up("a");
+  }
+  assert.equal(await scene.getAttribute("data-zone"), "lounge");
+  await roll.click();
+  assert.match(await scene.getByRole("status").innerText(), /Ball rolled/);
+  console.log("PASS walked to lounge and rolled the ball");
+}
+
 try {
   for (const width of [1440, 390]) {
     const mobile = width === 390;
@@ -70,6 +91,7 @@ try {
       await page.keyboard.down("w");
       await page.waitForFunction((z) => document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < (z + 8) * 10 - 6, start.z);
       await page.keyboard.up("w");
+      await rollLoungeBall(page, scene);
     }
     for (const [before, after] of [["Chase", "Eye"], ["Eye", "Portrait"]]) {
       const view = scene.getByRole("button", { name: "View: " + before });
