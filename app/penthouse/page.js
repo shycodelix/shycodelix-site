@@ -18,6 +18,7 @@ export const metadata = {
     url: path,
     siteName: "shycodelix",
     type: "website",
+    locale: "en_PH",
     images: [{ url: image, width: 2400, height: 1260, alt: "shycodelix OS" }],
   },
   twitter: { card: "summary_large_image", title, description, images: [image] },
@@ -25,10 +26,20 @@ export const metadata = {
 
 const breadcrumb = {
   "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
-    { "@type": "ListItem", position: 2, name: "Kanda Skyhouse", item: `${SITE_URL}${path}` },
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name: "Kanda Skyhouse", item: `${SITE_URL}${path}` },
+      ],
+    },
+    {
+      "@type": "Place",
+      name: title,
+      description,
+      url: `${SITE_URL}${path}`,
+    },
   ],
 };
 
