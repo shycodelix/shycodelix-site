@@ -254,13 +254,20 @@ try {
       assert.ok(tiles >= 8 && launches === tiles, `every library tile has a Launch button (${launches}/${tiles})`);
       const installed = await labPage.locator(".lib-count").innerText();
       assert.match(installed, new RegExp(`${tiles} installed`), "the installed count is shown");
-      await labPage.locator(".lib-launch").first().click();
-      await labPage.locator('.desk-win[data-window="aow"]').waitFor({ timeout: 20000 });
-      await labPage.locator('.desk-win[data-window="aow"] [data-engine="avante-room-step"][data-zone="entry"][data-ready="ready"] canvas').waitFor({ timeout: 30000 });
-      await labPage.locator('.desk-win[data-window="aow"] .desk-win-light[data-kind="close"]').click();
-      await labPage.locator('.desk-win[data-window="aow"]').waitFor({ state: "detached", timeout: 8000 });
-      await labPage.locator(".lib-launch").nth(1).click();
-      await labPage.locator('.desk-win[data-window="openworld"] [data-engine="avante-room-step"][data-zone="studio"][data-ready="ready"] canvas').waitFor({ timeout: 30000 });
+      const launch = labPage.locator(".lib-grid").getByRole("button", { name: "Launch s&box", exact: true });
+      assert.equal(await launch.count(), 1, "one s&box tile");
+      assert.equal(await labPage.getByRole("button", { name: /^Launch (avante open world|streamer room|room 07)$/i }).count(), 0);
+      await launch.click();
+      const game = labPage.locator('.desk-win[data-window="sbox"]');
+      await game.locator('[data-engine="avante-room-step"][data-zone="entry"][data-ready="ready"] canvas').waitFor({ timeout: 30000 });
+      await game.locator('.desk-win-light[data-kind="close"]').click();
+      await game.waitFor({ state: "detached", timeout: 8000 });
+      // Existing links enter the same app in the promised room.
+      for (const [alias, zone] of [["aow", "entry"], ["openworld", "studio"]]) {
+        await labPage.goto(`${base}/play/?app=${alias}`, { waitUntil: "domcontentloaded" });
+        await game.locator(`[data-zone="${zone}"][data-ready="ready"] canvas`).waitFor({ timeout: 30000 });
+        assert.equal(await labPage.locator(".desk-win").count(), 1);
+      }
     } finally {
       await labPage.close();
     }

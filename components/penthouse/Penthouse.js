@@ -2,19 +2,25 @@
 
 import { useEffect,useRef,useState } from "react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { isTopWindow } from "../desktopFocus";
 import { ROOM_STEP } from "../../packages/avante-engine/src/room.js";
 import { currentRoom, createPenthouse, interact, movePenthouse, nearestTarget } from "../../lib/penthouse/runtime.js";
 import { ROOMS } from "../../lib/penthouse/layout.js";
 import styles from "./Penthouse.module.css";
 
-const Room07=dynamic(()=>import("../room07/Room07"),{ssr:false,loading:()=> <p role="status">Loading Room 07 archive…</p>});
+const Room07=dynamic(()=>import("../room07/Room07"),{ssr:false,loading:()=> <p role="status">Loading Room 07…</p>});
 const boot={room:"entry",target:"",x:0,z:0,steps:0};
 const keysFor = {
   KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",
   KeyD:"right",ArrowRight:"right",KeyQ:"turnLeft",KeyR:"turnRight",ShiftLeft:"run",ShiftRight:"run",
 };
 const keyMap=[["up","Forward","↑"],["left","Left","←"],["down","Back","↓"],["right","Right","→"]];
+
+export function StandalonePenthouse() {
+  const room = useSearchParams().get("room");
+  return <Penthouse key={room} start={room === "studio" ? "studio" : "entry"} />;
+}
 
 export default function Penthouse({win, start="entry"}) {
   const panel=useRef(null),canvas=useRef(null), state=useRef(null);
@@ -23,7 +29,10 @@ export default function Penthouse({win, start="entry"}) {
   const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 07 on the east side.");
   const [avatar,setAvatar]=useState("loading"),[view,setView]=useState("third"),[archive,setArchive]=useState(false);
   const archiveVisible=useRef(false);
-  if(!state.current)state.current=createPenthouse(win?.path==="studio"?"studio":start);
+  if (!state.current) {
+    const studio = win?.path === "studio";
+    state.current = createPenthouse(studio ? "studio" : start);
+  }
 
   function returnFromArchive() { archiveVisible.current=false;setArchive(false); }
 
@@ -128,9 +137,9 @@ export default function Penthouse({win, start="entry"}) {
   });
   const location=ROOMS.find((r)=>r.id===hud.room)?.label||"Elevator foyer";
   return (
-    <section ref={panel} className={styles.shell} aria-label="Avante Penthouse" data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps}>
+    <section ref={panel} className={styles.shell} aria-label="s&amp;box · Kanda Skyhouse" data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps}>
       <header className={styles.header}>
-        <div><span>AVANTE OPEN WORLD / 01</span><h1>Kanda Skyhouse</h1></div>
+        <div><span>s&amp;box / 01</span><h1>Kanda Skyhouse</h1></div>
         <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>
       </header>
       <div className={styles.stage}>
@@ -152,7 +161,7 @@ export default function Penthouse({win, start="entry"}) {
         <p role="status">{notice}</p>
         <span>WASD · drag to look · Q/R turn · E use · V camera</span>
       </footer>
-      {archive&&<div className={styles.archive} role="dialog" aria-label="Original Room 07 studio archive">
+      {archive&&<div className={styles.archive} role="dialog" aria-label="Room 07 studio">
         <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>
         <Room07 inStudio onExit={returnFromArchive} />
       </div>}

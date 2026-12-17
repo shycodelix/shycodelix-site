@@ -24,9 +24,7 @@ const Wangan = dynamic(() => import("../Wangan"), {
 const WanganGame = () => <Wangan sound={() => {}} say={() => {}} />;
 
 const loading = (label) => () => <p className="app-loading">{label}</p>;
-const AvanteOpenWorld = dynamic(() => import("./AvanteOpenWorld"), { ssr: false, loading: loading("booting the district") });
 const Penthouse = dynamic(() => import("../penthouse/Penthouse"), { ssr: false, loading: loading("loading the penthouse") });
-const OpenWorldWindow = (props) => props.win?.path === "district-archive" ? <AvanteOpenWorld /> : <Penthouse {...props} />;
 const Clipfarm = dynamic(() => import("./Clipfarm"), { ssr: false, loading: loading("loading clipfarm") });
 const Arcade = dynamic(() => import("../room07/Arcade"), { ssr: false, loading: loading("warming the CRT") });
 const Arena = dynamic(() => import("../AvanteArena"), { ssr: false, loading: loading("booting AVANTE_ARENA") });
@@ -78,7 +76,7 @@ const Capsules = () => <AvanteCapsules framed />;
 const BODIES = {
   library: Library,
   lab: Lab,
-  aow: OpenWorldWindow,
+  sbox: Penthouse,
   clipfarm: Clipfarm,
   arcade: ArcadeGame,
   arena: ArenaGame,
@@ -104,7 +102,6 @@ const BODIES = {
   achievements: OldAchievements,
   capsules: Capsules,
   trash: TrashApp,
-  openworld: (props) => <Penthouse {...props} start="studio" />,
   creator: CreatorRoom,
 };
 

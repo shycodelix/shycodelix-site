@@ -1,8 +1,9 @@
-import Penthouse from "../../components/penthouse/Penthouse";
+import { Suspense } from "react";
+import { StandalonePenthouse } from "../../components/penthouse/Penthouse";
 import { SITE_URL } from "../../lib/site/canonical";
 import styles from "./penthouse.module.css";
 
-const title = "Kanda Skyhouse · Avante Open World";
+const title = "s&box · Kanda Skyhouse";
 const description = "Explore an original interactive penthouse with its own Room 07 studio, powered by Avante Engine.";
 const path = "/penthouse";
 const image = "/og/os.png";
@@ -35,7 +36,7 @@ export default function PenthousePage() {
   return (
     <main id="content" data-skip-target tabIndex={-1} className={styles.page}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
-      <Penthouse />
+      <Suspense fallback={<p>Loading Kanda Skyhouse…</p>}><StandalonePenthouse /></Suspense>
     </main>
   );
 }

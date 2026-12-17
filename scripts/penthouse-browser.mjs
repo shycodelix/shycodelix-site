@@ -84,8 +84,9 @@ try {
   }
 
   const desk = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const response = await desk.goto(new URL("/play/?app=openworld", origin).href, { waitUntil: "domcontentloaded" });
+  const response = await desk.goto(new URL("/room/", origin).href, { waitUntil: "domcontentloaded" });
   assert.ok(response?.ok(), "the original Room 07 launcher is still live");
+  await desk.waitForURL("**/penthouse/?room=studio");
   const { studio, archive, room, position } = await enterRoom07(desk);
   assert.doesNotMatch(await room.innerText(), /street/i);
   await room.locator('[data-control="cartridges"]').click();

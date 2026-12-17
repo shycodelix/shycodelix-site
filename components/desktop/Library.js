@@ -94,7 +94,7 @@ export default function Library({ ctx }) {
 
         {selected ? (
           <section className="lib-panel" aria-label={`${selected.title} details`}>
-            <p className="lib-kicker">{selected.world ? "open world" : selected.tags[0]}</p>
+            <p className="lib-kicker">{selected.world ? "indoor world" : selected.tags[0]}</p>
             <h3 className="lib-name">{selected.title}</h3>
             <p className="lib-note">{selected.note}</p>
             <p className="lib-meta">

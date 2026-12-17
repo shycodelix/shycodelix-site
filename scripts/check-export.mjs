@@ -62,7 +62,7 @@ function normalizedPath(path) {
 
 function requiredStructuredTypes(route) {
   if (route === "/") return ["Person"];
-  if (route === "/links" || route === "/os") return ["BreadcrumbList"];
+  if (route === "/links" || route === "/os" || route === "/penthouse") return ["BreadcrumbList"];
   if (route === "/work") return ["ItemList", "BreadcrumbList"];
   if (route === "/os/desktop") return ["WebApplication", "BreadcrumbList"];
   if (route.startsWith("/work/")) return ["Article", "BreadcrumbList"];
@@ -176,7 +176,10 @@ for (const page of pages) {
   // framework's copy of `404.html`, not a second page with its own metadata.
   const isNotFound = /^\/_?(?:404|not-found)\/?$/i.test(route)
     || /(?:^|\/)_?(?:404|not-found)(?:\/index)?\.html$/i.test(at);
-  const isRedirect = route === "/lab";
+  const isRedirect = route === "/lab" || route === "/room";
+  if (route === "/room" && !html.includes("NEXT_REDIRECT;replace;/penthouse/?room=studio;")) {
+    throw new Error("The old room link must take players into the s&box studio");
+  }
   if (!isNotFound && !isRedirect) {
     const canonicals = tagsFor(html, "rel", "canonical");
     const expected = normalizedPath(pagePath(at));

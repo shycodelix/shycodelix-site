@@ -280,12 +280,13 @@ test("the feature list covers every required GTA 6 feature and marks extras out 
   assert.equal(featureRows().length, FEATURE_LIST.length + OUT_OF_SCOPE.length);
 });
 
-test("the /room route starts at Room 07 and has a real exit into the world", () => {
+test("the old room URL enters the indoor studio and the legacy sandbox stays unmounted", () => {
   const page = read("../app/room/page.js");
   const shell = read("../components/sandbox/SandboxRoom.js");
   const world = read("../components/sandbox/SandboxWorld.js");
   const room = read("../components/room07/Room07.js");
-  assert.match(page, /SandboxRoom/);
+  assert.ok(page.includes('redirect("/penthouse/#studio")'));
+  assert.doesNotMatch(page, /SandboxRoom|SandboxWorld/);
   assert.ok(!/CreatorRoom3D/.test(page), "/room no longer mounts the old creator room");
   assert.match(shell, /Room07/);
   assert.match(shell, /SandboxWorld/);

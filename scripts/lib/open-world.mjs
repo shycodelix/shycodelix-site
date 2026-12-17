@@ -15,14 +15,14 @@ export async function floorPosition(scene) {
   }, steps);
 }
 
-// ROOM_07.EXE spawns in the studio. Walk to the shelf and wait for the
+// The old Room 07 link starts s&box in the studio. Walk to the shelf and wait for the
 // original room to render, not just the archive dialog's loading state.
 export async function enterRoom07(page, timeout = 30000) {
   const studio = page.locator('[data-engine="avante-room-step"][data-zone="studio"][data-ready="ready"]');
   await studio.waitFor({ timeout });
   // A restored Terminal can still own the keyboard. Focus the walkable canvas.
   await studio.locator("canvas").click({ timeout });
-  const open = studio.getByRole("button", { name: /Open the original Room 07/ });
+  const open = studio.getByRole("button", { name: /Enter Room 07/ });
   await page.keyboard.down("w");
   try {
     await open.waitFor({ timeout });
@@ -31,7 +31,7 @@ export async function enterRoom07(page, timeout = 30000) {
   }
   const position = await floorPosition(studio);
   await open.click({ timeout });
-  const archive = studio.getByRole("dialog", { name: "Original Room 07 studio archive" });
+  const archive = studio.getByRole("dialog", { name: "Room 07 studio" });
   const room = archive.locator('[data-room="room07"][data-ready="true"]');
   await room.locator("canvas").waitFor({ timeout });
   return { studio, archive, room, position };

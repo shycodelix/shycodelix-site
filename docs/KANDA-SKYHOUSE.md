@@ -1,12 +1,14 @@
-# Kanda Skyhouse — penthouse first
+# s&box · Kanda Skyhouse
 
-Kanda Skyhouse is an original interior-first chapter of Avante Open World.
-Launch **AVANTE OPEN WORLD** from the desktop Library or visit `/penthouse/`.
-The **Streamer Room** tile launches the same runtime, spawning in the studio.
-The old 2D district remains available to old callers that pass the
-`district-archive` app path; the existing standalone Room 07 and its CRT games
-are not deleted. A studio interaction in the new penthouse opens that same
-Room 07 module and returns the player to the preserved interior position.
+**s&box** is the working title. Launch it from the desktop Library or
+visit `/penthouse/`. Kanda Skyhouse and Room 07 share one game window.
+The former Avante link (`?app=aow`) starts in the foyer. The old Room 07
+links (`/room/`, `?app=openworld` and `#openworld`) start in the studio.
+The old district and street sandbox have no game launchers.
+
+From the foyer, walk north to the studio door on the east wall, open it,
+then walk east to the shelf. Enter Room 07 to read a book, turn a cartridge
+or play a CRT game. Returning resumes the same indoor position.
 
 ## Interior and actions
 
@@ -15,7 +17,7 @@ Room 07 module and returns the player to the preserved interior position.
 - Panorama lounge: TV, radio that plays original synthesized notes, movable ball, and skyline.
 - Primary suite: bed, bedside lamp and opening wardrobe.
 - Spa bath: shower activation and glass, vanity, and bath fixtures.
-- Room 07 studio: on-air desk and the preserved book, cartridge, and arcade experience through the studio archive.
+- Room 07 studio: on-air desk and the preserved book, cartridge, and arcade experience at the media shelf.
 - Every room boundary and player movement runs through Avante Engine’s public
   JavaScript room solver at fixed 60Hz. The published engine has no Rust room solver
   yet; the renderer is Three.js, not a replacement physics engine.
@@ -29,7 +31,7 @@ Content is not a replication of a Rockstar property or its art.
 - WASD/arrows or the touch pad to walk; Shift to jog.
 - Drag the scene or use Q/R to turn. E or the onscreen Use button operates the nearest fixture.
 - V cycles Chase, Eye, and Portrait. Portrait lets you inspect the character without moving.
-- Select “Open the original Room 07” in the studio and use “Return to penthouse” to go back.
+- Select “Enter Room 07” in the studio and use “Return to penthouse” to go back.
 
 ## Assets and verification
 

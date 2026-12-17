@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
-import { APPS, DOCK_APPS, MENU_BAR, appById } from "../../lib/desktop/apps.js";
+import { APPS, DOCK_APPS, MENU_BAR, appById, desktopLink } from "../../lib/desktop/apps.js";
 import { SHORTCUTS, createState, moveFocusedWindow, topWindow, windowsReducer } from "../../lib/desktop/windows.js";
 import { searchApps } from "../../lib/desktop/search.js";
 import { seedTree } from "../../lib/desktop/vfs.js";
@@ -359,7 +359,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
       setSettings(normalizeSettings(saved));
       // One app in the URL means one window: the session is not restored over it.
       const params = new URLSearchParams(window.location.search);
-      if (params.get("app") && appById(params.get("app"))) return;
+      if (appById(desktopLink(params.get("app") || window.location.hash.slice(1)).id)) return;
       // The desk you left, put back inside the screen you are on now. A window
       // whose app is gone is dropped here, not restored as a blank frame.
       const restored = readSession(saved, {
@@ -433,13 +433,13 @@ export default function DesktopShell({ initialApp = "finder" }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setFromRoom(params.get("from") === "room");
-    const wanted = params.get("app") || window.location.hash.slice(1);
+    const { id: wanted, path } = desktopLink(params.get("app") || window.location.hash.slice(1));
     // ?panel=licences is a shareable door into Settings, on the licences
     // section, so the pause menu and a link land on the same screen.
     const licences = params.get("panel") === "licences";
     const directLab = wanted === "lab" && !licences;
     setLabSurface(directLab);
-    if (!directLab) openApp(licences ? "settings" : wanted && appById(wanted) ? wanted : initialApp);
+    if (!directLab) openApp(licences ? "settings" : wanted && appById(wanted) ? wanted : initialApp, { path: licences ? undefined : path });
     if (licences) {
       setTimeout(() => document.getElementById("settings-licences")?.scrollIntoView({ block: "start" }), 420);
     }
@@ -702,7 +702,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
     notify,
     resetFiles,
     area,
-    // An app can close its own window: ROOM_07.EXE does, on Esc.
+    // An app can close its own window.
     closeWindow: (id) => dispatch({ type: "close", id }),
   };
 

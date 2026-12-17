@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { APPS, appById } from "../lib/desktop/apps.js";
+import { appById } from "../lib/desktop/apps.js";
 import { SHORTCUTS, createState, moveFocusedWindow, windowsReducer } from "../lib/desktop/windows.js";
 import { searchApps } from "../lib/desktop/search.js";
 import { DESK_DEFAULTS, normalizeSettings, readDeskSettings, recalledWindow, rememberWindow, snapRect, writeDeskSettings } from "../packages/desktop/index.js";
@@ -52,9 +52,10 @@ test("settings persistence across reload, one shared store", () => {
   assert.equal(DESK_DEFAULTS.eightBit, false);
 });
 
-test("launcher search finds apps, settings and the EXE", () => {
-  assert.ok(APPS.some((a) => a.id === "openworld"));
-  assert.ok(searchApps("ROOM 07").some((h) => h.appId === "openworld"));
+test("launcher search finds the same game by its new and old names", () => {
+  for (const query of ["s&box", "ROOM 07", "Avante Open World"]) {
+    assert.equal(searchApps(query)[0].appId, "sbox", query);
+  }
   assert.ok(searchApps("Finder").some((h) => h.appId === "finder"));
   assert.ok(searchApps("zzzzqqq").length === 0);
 });
