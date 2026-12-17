@@ -154,7 +154,7 @@ export default function Penthouse({win, start="entry"}) {
       </footer>
       {archive&&<div className={styles.archive} role="dialog" aria-label="Original Room 07 studio archive">
         <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>
-        <Room07 onExit={returnFromArchive} />
+        <Room07 inStudio onExit={returnFromArchive} />
       </div>}
     </section>
   );

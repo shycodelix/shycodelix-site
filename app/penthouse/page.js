@@ -1,12 +1,41 @@
 import Penthouse from "../../components/penthouse/Penthouse";
+import { SITE_URL } from "../../lib/site/canonical";
 import styles from "./penthouse.module.css";
 
-export const metadata={
-  title:"Kanda Skyhouse · Avante Open World",
-  description:"Explore an original interactive penthouse with its own Room 07 studio, powered by Avante Engine.",
-  alternates:{canonical:"/penthouse"},
+const title = "Kanda Skyhouse · Avante Open World";
+const description = "Explore an original interactive penthouse with its own Room 07 studio, powered by Avante Engine.";
+const path = "/penthouse";
+const image = "/og/os.png";
+
+export const metadata = {
+  title,
+  description,
+  alternates: { canonical: path },
+  openGraph: {
+    title,
+    description,
+    url: path,
+    siteName: "shycodelix",
+    type: "website",
+    images: [{ url: image, width: 2400, height: 1260, alt: "shycodelix OS" }],
+  },
+  twitter: { card: "summary_large_image", title, description, images: [image] },
 };
 
-export default function PenthousePage(){
-  return <main id="content" data-skip-target tabIndex={-1} className={styles.page}><Penthouse /></main>;
+const breadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "Kanda Skyhouse", item: `${SITE_URL}${path}` },
+  ],
+};
+
+export default function PenthousePage() {
+  return (
+    <main id="content" data-skip-target tabIndex={-1} className={styles.page}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
+      <Penthouse />
+    </main>
+  );
 }

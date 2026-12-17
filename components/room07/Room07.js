@@ -216,7 +216,7 @@ function paintSign(g, w, h, frame) {
   g.fillRect(w * 0.06, h * 0.72, w * 0.16, h * 0.07);
 }
 
-export default function Room07({ onExit } = {}) {
+export default function Room07({ onExit, inStudio = false } = {}) {
   const host = useRef(null);
   // The exit door is live only when a caller hands the room a world to enter.
   const exitRef = useRef(onExit);
@@ -354,7 +354,7 @@ export default function Room07({ onExit } = {}) {
           : { kind: "door", id: 0, distance: hit.distance, solid: true };
       });
     };
-    const label = (a) => (a ? (a.kind === "book" ? BOOKS[a.id].title : a.kind === "cart" ? CARTRIDGES[a.id].title : a.kind === "sign" ? "station sign" : a.kind === "console" ? "console screen" : a.kind === "door" ? "exit to Kanda Street" : "") : "");
+    const label = (a) => (a ? (a.kind === "book" ? BOOKS[a.id].title : a.kind === "cart" ? CARTRIDGES[a.id].title : a.kind === "sign" ? "station sign" : a.kind === "console" ? "console screen" : a.kind === "door" ? (inStudio ? "return to studio" : "exit to Kanda Street") : "") : "");
 
     const open = (action, id) => {
       if (action === "exit-door") { exitRef.current?.(); return; }
@@ -570,7 +570,7 @@ export default function Room07({ onExit } = {}) {
       if (window.__room07Pick === pickHandle) delete window.__room07Pick;
       if (window.__room07State === stateHandle) delete window.__room07State;
     };
-  }, []);
+  }, [inStudio]);
 
   /* The same five actions the pointer reaches, for a keyboard and a thumb. */
   const run = (id) => {
@@ -675,6 +675,7 @@ export default function Room07({ onExit } = {}) {
         <p className={styles.hint}>
           {book ? "arrow keys turn the page · Esc closes the book"
             : cart ? "arrow keys turn it · Back puts it in its slot"
+            : inStudio ? "E returns to the studio · W walks to the desk · ↓ steps back"
             : "click a book, a cartridge, the console, the sign or the exit door · E exits to Kanda Street · W walks to the desk · ↓ steps back"}
         </p>
       </footer>
@@ -697,7 +698,7 @@ export default function Room07({ onExit } = {}) {
         ))}
         {exitRef.current ? (
           <button type="button" className={styles.control} data-control="exit" data-cta="primary" onClick={() => run("exit")}>
-            Exit to street
+            {inStudio ? "Return to studio" : "Exit to street"}
             <kbd aria-hidden="true">E</kbd>
           </button>
         ) : null}

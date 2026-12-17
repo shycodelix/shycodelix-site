@@ -1,17 +1,46 @@
-/* The one door, for the checks.
-
-   The room has one way in: the desk, then ROOM_07.EXE. The desk reads `#openworld`
-   on first paint (and `?app=openworld`), so the door is a link that cannot 404,
-   and no dock click is needed — ROOM_07.EXE is reached from Launchpad and
-   Spotlight, not from the seven-item dock. */
-
 export const WORLD_DOOR = "/os/desktop/";
 
-export async function openWorld(page, { origin, search = "", app = "openworld", waitFor = '[data-room="room07"] canvas', timeout = 30000 } = {}) {
-  // A hash, not a query: the static router cannot turn it into a 404, and the
-  // shell opens the named app on first paint.
+// The map projects x and z in metres at ten SVG units per metre. Wait for a
+// fresh simulation sample so a frozen HUD can't pass a return-position check.
+export async function floorPosition(scene) {
+  const steps = Number(await scene.getAttribute("data-steps"));
+  return scene.evaluate(async (el, start) => {
+    const deadline = performance.now() + 10000;
+    while (Number(el.dataset.steps) < start + 8) {
+      if (performance.now() > deadline) throw new Error("The penthouse stopped stepping");
+      await new Promise(requestAnimationFrame);
+    }
+    const point = el.querySelector('svg[aria-label="Floor plan"] circle');
+    return { x: point.cx.baseVal.value / 10 - 9, z: point.cy.baseVal.value / 10 - 8 };
+  }, steps);
+}
+
+// ROOM_07.EXE spawns in the studio. Walk to the shelf and wait for the
+// original room to render, not just the archive dialog's loading state.
+export async function enterRoom07(page, timeout = 30000) {
+  const studio = page.locator('[data-engine="avante-room-step"][data-zone="studio"][data-ready="ready"]');
+  await studio.waitFor({ timeout });
+  // A restored Terminal can still own the keyboard. Focus the walkable canvas.
+  await studio.locator("canvas").click({ timeout });
+  const open = studio.getByRole("button", { name: /Open the original Room 07/ });
+  await page.keyboard.down("w");
+  try {
+    await open.waitFor({ timeout });
+  } finally {
+    await page.keyboard.up("w");
+  }
+  const position = await floorPosition(studio);
+  await open.click({ timeout });
+  const archive = studio.getByRole("dialog", { name: "Original Room 07 studio archive" });
+  const room = archive.locator('[data-room="room07"][data-ready="true"]');
+  await room.locator("canvas").waitFor({ timeout });
+  return { studio, archive, room, position };
+}
+
+export async function openWorld(page, { origin, search = "", app = "openworld", waitFor, timeout = 30000 } = {}) {
   const query = search ? `?${search}` : "";
   await page.goto(`${origin}${WORLD_DOOR}${query}#${app}`, { waitUntil: "domcontentloaded", timeout });
-  await page.waitForSelector(waitFor, { timeout });
+  if (app === "openworld" && !waitFor) await enterRoom07(page, timeout);
+  else await page.waitForSelector(waitFor || '[data-engine="avante-room-step"] canvas', { timeout });
   return page;
 }
