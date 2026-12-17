@@ -62,7 +62,21 @@ separately before enabling a new lane.
 | [InstantMesh](https://github.com/TencentARC/InstantMesh) | Offline alternative for consented single-image prototypes, subject to separate weights and dependency review. |
 | [Trimesh](https://github.com/mikedh/trimesh) | **Used offline on geometry QA.** No runtime package. |
 
-Next production-facing slice: build a close-up furniture or appliance asset
-with the same offline geometry checkpoints and match its existing interaction
-and collider in the actual penthouse. Use splats for backgrounds only if a
-measured device budget justifies their added renderer cost.
+Use splats for backgrounds only if a measured device budget justifies their
+added renderer cost. Give each close-up appliance or furniture asset the same
+offline geometry checks and verify its interaction and collider in the game.
+
+## Espresso fixture
+
+The same authoring flow now bakes an original recessed espresso machine shell.
+It has a metre-space support box on the island, a cup that fills in real time,
+and a camera close-up. Brew completes after 180 fixed simulation ticks (three
+seconds of simulation), with explicit cancel and reset actions. The browser
+uses the baked shell and small procedural hardware; neither Python library is
+loaded at runtime.
+
+```sh
+/tmp/skyhouse-asset-env/bin/python scripts/asset-authoring/skyhouse_espresso.py
+/tmp/skyhouse-asset-env/bin/python scripts/asset-authoring/skyhouse_espresso.py --check
+CHROME_PATH=/path/to/chromium node scripts/skyhouse-espresso-browser.mjs http://127.0.0.1:3416
+```

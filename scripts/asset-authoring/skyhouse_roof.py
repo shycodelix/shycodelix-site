@@ -24,15 +24,19 @@ def bake():
     cap = block(-.307, .485, -.267, .505, .065, .435)
     vents = block(.20, .102, -.23, .15, .225, .32)
     model = plinth + (curb - opening) + housing + cap + vents
+    return encode(model, 128, (-.501, -.001, -.501), (.501, 1, .501))
+
+
+def encode(model, limit, floor, ceiling):
     data = model.to_mesh()
     positions = data.vert_properties[:, :3].round(6).tolist()
     faces = data.tri_verts.tolist()
     mesh = trimesh.Trimesh(vertices=positions, faces=faces, process=False)
     assert mesh.is_watertight and mesh.is_winding_consistent and mesh.volume > 0
     assert len(mesh.split(only_watertight=True)) == 1, "loose geometry"
-    assert len(faces) <= 128, "mobile per-instance geometry budget"
-    assert all(minimum >= limit for minimum, limit in zip(mesh.bounds[0], (-.501, -.001, -.501)))
-    assert all(maximum <= limit for maximum, limit in zip(mesh.bounds[1], (.501, 1, .501)))
+    assert len(faces) <= limit, "mobile per-instance geometry budget"
+    assert all(a >= b for a, b in zip(mesh.bounds[0], floor))
+    assert all(a <= b for a, b in zip(mesh.bounds[1], ceiling))
     out = dict(schema=1, positions=[round(v, 6) or 0 for vertex in positions for v in vertex],
                indices=[i for face in faces for i in face])
     return json.dumps(out, separators=(",", ":")) + "\n"
