@@ -174,9 +174,9 @@ test("a seed that is not a number still gives a run", () => {
   fc.assert(
     fc.property(fc.anything(), (junk) => {
       const seed = seedFor(junk);
-      assert.ok(Number.isInteger(seed) && seed >= 0, `${String(junk)} seeds to ${seed}`);
+      assert.ok(Number.isInteger(seed) && seed >= 0);
     }),
-    { numRuns: 100 },
+    { numRuns: 100, examples: [[{ toString: {} }]] },
   );
 });
 

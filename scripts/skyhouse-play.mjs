@@ -87,12 +87,14 @@ try{
       await go("z",.8);await use(/Run kitchen tap/);await use(/Stop kitchen tap/);
       await visit();
       await go("z",-4.64);await use(/Suite door/);await delay(66);
-      await go("x",5.82);await shot("suite");await use(/Lie down/);await delay(50);
+      // The bed frame can stop the player before a fixed x, already within reach.
+      await hold("right",()=>scene.getByRole("button",{name:/Lie down/}).waitFor());
+      await shot("suite");await use(/Lie down/);await delay(50);
       assert.equal(await scene.getAttribute("data-pose"),"bed");
       await shot("rest");await use(/Bedside lamp/,"g");await shot("bed");
       await use(/Get up/);await delay(40);
       assert.equal(await scene.getAttribute("data-pose"),null);
-      await go("x",7.45);await use(/Open wardrobe/);await delay(37);await use(/Close wardrobe/);
+      await go("z",-3.9);await go("x",7.45);await use(/Open wardrobe/);await delay(37);await use(/Close wardrobe/);
       console.log(width,"drawers, tap, suite, lie down, lamp, get up and wardrobe passed");
       await visit();await go("z",-.42);await use(/Bath door/);await delay(66);
       await go("x",5.53);await use(/Run basin/);
