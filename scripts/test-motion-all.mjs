@@ -1,13 +1,12 @@
 /* The motion rules, as tests that fail on the old code:
-   - no route ships a reduced-motion switch, and the motion system never lowers
-     itself; a rule that hides `.marquee`/`.curtain` must be a print rule only.
+   - Home and Work honor reduced motion while the simulation remains independent.
    - ambient movement schedules one frame on scroll, writes transform
      only, and its arithmetic is bounded and monotonic.
    - `/lab` is a door to the desk, not a page.
    - the corner mark turns on the reading routes and not over the desk's glass.
    Each assertion names the commit it guards. */
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import fc from "fast-check";
 import test from "node:test";
@@ -15,21 +14,16 @@ import { offsetFor } from "../lib/ambientMath.js";
 
 const root = new URL("../", import.meta.url).pathname;
 
-function files(dir, out = []) {
-  for (const name of readdirSync(join(root, dir))) {
-    const rel = join(dir, name);
-    const st = statSync(join(root, rel));
-    if (st.isDirectory()) files(rel, out);
-    else if (/\.(css|js)$/.test(name)) out.push(rel);
-  }
-  return out;
-}
-
-const sheets = files("app").concat(files("components"), files("lib"));
-
-test("no stylesheet or module switches motion off for prefers-reduced-motion (aafb556d)", () => {
-  const offenders = sheets.filter((f) => /prefers-reduced-motion/.test(readFileSync(join(root, f), "utf8")));
-  assert.deepEqual(offenders, []);
+test("Home and Work settle without drifting or autoplay when reduced motion is requested", () => {
+  const css=readFileSync(join(root,"app/yx-motion.css"),"utf8");
+  const reduced=css.split("@media (prefers-reduced-motion: reduce)")[1];
+  assert.ok(reduced);
+  assert.match(reduced,/animation: none/);
+  assert.match(reduced,/\.reveal/);
+  assert.match(reduced,/\.ho-reel/);
+  const controller=readFileSync(join(root,"components/MotionSwitch.js"),"utf8");
+  assert.match(controller,/prefers-reduced-motion: reduce/);
+  assert.match(controller,/video.pause\(\)/);
 });
 
 test("the motion system never lowers itself and has no reduce branch (67b6f710)", async () => {

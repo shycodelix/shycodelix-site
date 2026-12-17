@@ -198,7 +198,7 @@ console.log("check:design — clean");
 console.log(`  colour literals outside ${TOKENS}: 0`);
 console.log(`  tokens read in app/shy.css: ${new Set([...shy.matchAll(/var\((--[a-z0-9-]+)/gi)].map((m) => m[1])).size}, all defined`);
 console.log(`  images compared against intrinsic size: ${checkedImages}`);
-console.log("  motion: no downgrade anywhere, pause control present");
+console.log("  motion: shared tokens unchanged, pause control present");
 if (notes.length) {
   console.log("  cannot verify here (no renderer in this container):");
   for (const line of notes) console.log(`  · ${line}`);
