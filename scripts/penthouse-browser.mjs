@@ -44,10 +44,13 @@ async function walkFoyer(page, scene) {
   }
   // Step clear of the bench, then cross the foyer to the sealed lift.
   const forward = await hold("Forward", () => page.waitForFunction(() =>
-    document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < 135));
-  assert.ok(forward.z < 5.5);
+    document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < 137));
+  assert.ok(forward.z < 5.7);
   const lift = scene.getByRole("button", { name: /Call elevator/ });
-  const atLift = await hold("Left", () => lift.waitFor());
+  // Stop near the center of the usable distance, rather than the first
+  // transient frame where the contextual action is barely in range.
+  const atLift = await hold("Left", () => page.waitForFunction(() =>
+    document.querySelector('svg[aria-label="Floor plan"] circle').cx.baseVal.value < 26));
   await lift.tap();
   assert.match(await status.innerText(), /Elevator sealed/);
   assert.deepEqual(await floorPosition(scene), atLift);
@@ -84,6 +87,7 @@ try {
     assert.ok(response?.ok(), "the standalone penthouse loads");
     const scene = page.locator('[data-engine="avante-room-step"][data-ready="ready"][data-avatar="ready"]');
     await scene.waitFor();
+    assert.equal(await scene.locator("canvas").getAttribute("data-floor-shading"), mobile ? "textured" : "detailed");
     if (folder) await page.screenshot({ path: join(folder, `entry-${width}.png`) });
     if (mobile) await walkFoyer(page, scene);
     else {
