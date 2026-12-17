@@ -1,0 +1,109 @@
+// Walk the exported home using Chromium input. No world state is injected.
+import {chromium} from "playwright";
+import assert from "node:assert/strict";
+import {mkdirSync} from "node:fs";
+import {floorPosition} from "./lib/open-world.mjs";
+const origin=process.argv[2]||"http://127.0.0.1:3425", folder=process.argv[3];
+if(folder)mkdirSync(folder,{recursive:true});
+const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+try{
+  for(const width of (process.argv[4]?[Number(process.argv[4])]:[900,390])){
+    const mobile=width===390;
+    const page=await browser.newPage({viewport:{width,height:mobile?820:660},hasTouch:mobile,isMobile:mobile});
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    const session=await page.context().newCDPSession(page);
+    const scene=page.locator('[data-engine="avante-room-step"][data-avatar="ready"]');
+    const shot=async name=>{if(folder)await page.screenshot({path:folder+"/"+name+"-"+width+".png",timeout:30000});};
+    const delay=async steps=>{
+      const goal=Number(await scene.getAttribute("data-steps"))+steps;
+      await page.waitForFunction(n=>+document.querySelector("[data-steps]").dataset.steps>=n,goal,{timeout:65000});
+    };
+    const visit=async()=>{
+      await page.goto(origin+"/penthouse/");
+      await scene.waitFor();
+      await delay(8);
+    };
+    async function hold(dir,until){
+      const key={up:"w",down:"s",left:"a",right:"d"}[dir];
+      const send=(type,touchPoints=[])=>session.send("Input.dispatchTouchEvent",{type,touchPoints});
+      if(mobile){
+        const b=await scene.locator('[data-direction="'+dir+'"]').boundingBox();
+        await send("touchStart",[{x:b.x+b.width/2,y:b.y+b.height/2}]);
+      }else await page.keyboard.down(key);
+      try{await until();}
+      finally{if(mobile)await send("touchEnd");else await page.keyboard.up(key);}
+    }
+    async function go(axis,value){
+      const from=await floorPosition(scene);
+      console.log(width,"walk",from,"toward",axis,value);
+      if(Math.abs(from[axis]-value)<.18)return;
+      const inc=from[axis]<value;
+      const dir=axis==="x"?(inc?"right":"left"):(inc?"down":"up");
+      const goal=value+(inc?-.23:.23);
+      await hold(dir,()=>page.waitForFunction(([key,increasing,stop])=>{
+        const c=document.querySelector('svg[aria-label="Floor plan"] circle');
+        const pos=key==="x"?c.cx.baseVal.value/10-9:c.cy.baseVal.value/10-8;
+        return increasing?pos>=stop:pos<=stop;
+      },[axis,inc,goal],{timeout:30000}));
+    }
+    async function use(name,key="e"){
+      const button=scene.getByRole("button",{name});
+      await button.waitFor({timeout:6000});
+      if(mobile)await button.tap();
+      else if(key==="mouse")await button.click();
+      else await page.keyboard.press(key);
+      await delay(9);
+    }
+    try{
+      await visit();
+      await go("z",6.05);await go("x",-7.12);await go("z",3.76);
+      await use(/Open fridge/);await delay(40);
+      await use(/Grab meal/,"g");
+      assert.equal(await scene.getAttribute("data-held"),"meal");
+      await use(/Close fridge/);await delay(40);
+      await go("z",2.66);
+      await use(/Open microwave/);await delay(45);
+      await use(/Put meal inside/);
+      assert.equal(await scene.getAttribute("data-meal"),"oven");
+      await use(/Start · 8s/,"mouse");
+      await scene.getByRole("button",{name:/Heating/}).waitFor();
+      await page.waitForSelector('[data-hot="true"]',{timeout:110000});
+      await use(/Open microwave/);await delay(45);await use(/Take hot meal/);
+      assert.equal(await scene.getAttribute("data-held"),"meal");
+      await use(/Drop meal|Place on/,"g");await delay(54);
+      assert.equal(await scene.getAttribute("data-held"),null);
+      console.log(width,"fridge, carry, microwave timer, retrieve and release passed");
+      await go("z",1.68);await use(/Open drawers/);await delay(32);await use(/Close drawers/);
+      await go("z",.8);await use(/Run kitchen tap/);await use(/Stop kitchen tap/);
+      await visit();
+      await go("z",-4.62);await use(/Suite door/);await delay(66);
+      await go("x",5.82);await use(/Lie down/);await delay(50);
+      assert.equal(await scene.getAttribute("data-pose"),"bed");
+      await use(/Bedside lamp/,"g");await shot("bed");
+      await use(/Get up/);await delay(40);
+      assert.equal(await scene.getAttribute("data-pose"),null);
+      await go("x",7.45);await use(/Open wardrobe/);await delay(37);await use(/Close wardrobe/);
+      console.log(width,"drawers, tap, suite, lie down, lamp, get up and wardrobe passed");
+      await visit();await go("z",-.42);await use(/Bath door/);await delay(66);
+      await go("x",5.53);await use(/Run basin/);
+      await go("z",-1.29);await go("x",6.76);await use(/Start the rain/);await delay(28);await shot("shower");
+      await use(/Stop shower/);await go("z",-.3);await go("x",7.86);await use(/Flush/);
+      console.log(width,"basin, shower and flush passed");
+      await visit();await go("z",3.8);await use(/Studio door/);await delay(66);
+      await go("x",5.41);await go("z",5.26);await use(/Switch the studio/);
+      await go("z",3.65);await go("x",6.92);const shelf=scene.getByRole("button",{name:/Enter Room 07/});if(mobile)await shelf.tap();else await shelf.click();
+      const room=scene.locator('[data-room="room07"][data-ready="true"]');
+      await room.waitFor();
+      const back=scene.getByRole("button",{name:/Return to penthouse/});
+      if(mobile)await back.tap();else await back.click();
+      await room.waitFor({state:"detached"});
+      await delay(12);
+      console.log(width,"studio door, desk and original Room 07 passed");
+      assert.deepEqual(errors,[]);
+    }catch(err){
+      console.error(page.url(),await floorPosition(scene),await scene.innerText(),errors);
+      await shot("failed");throw err;
+    }finally{await page.close();}
+  }
+}finally{await browser.close();}

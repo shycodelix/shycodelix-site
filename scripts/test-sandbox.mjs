@@ -285,7 +285,7 @@ test("the old room URL enters the indoor studio and the legacy sandbox stays unm
   const shell = read("../components/sandbox/SandboxRoom.js");
   const world = read("../components/sandbox/SandboxWorld.js");
   const room = read("../components/room07/Room07.js");
-  assert.ok(page.includes('redirect("/penthouse/#studio")'));
+  assert.ok(page.includes('redirect("/penthouse/?room=studio")'));
   assert.doesNotMatch(page, /SandboxRoom|SandboxWorld/);
   assert.ok(!/CreatorRoom3D/.test(page), "/room no longer mounts the old creator room");
   assert.match(shell, /Room07/);

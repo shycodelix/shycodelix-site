@@ -5,7 +5,8 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { isTopWindow } from "../desktopFocus";
 import { ROOM_STEP } from "../../packages/avante-engine/src/room.js";
-import { currentRoom, createPenthouse, interact, movePenthouse, nearestTarget } from "../../lib/penthouse/runtime.js";
+import { currentRoom, createPenthouse, interact, movePenthouse, nearestTarget, grab, handAction } from "../../lib/penthouse/runtime.js";
+import { roomAudio } from "../../lib/penthouse/audio";
 import { ROOMS } from "../../lib/penthouse/layout.js";
 import styles from "./Penthouse.module.css";
 
@@ -29,24 +30,31 @@ export default function Penthouse({win, start="entry"}) {
   const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 07 on the east side.");
   const [avatar,setAvatar]=useState("loading"),[view,setView]=useState("third"),[archive,setArchive]=useState(false);
   const archiveVisible=useRef(false);
+  const jog=useRef(false);
   if (!state.current) {
     const studio = win?.path === "studio";
     state.current = createPenthouse(studio ? "studio" : start);
   }
 
+  const sound=useRef(null);
+  function listen() {
+    try { sound.current??=roomAudio();sound.current?.resume(); } catch { /* muted browser */ }
+  }
   function returnFromArchive() { archiveVisible.current=false;setArchive(false); }
 
   function setCamera() {
     camera.current=camera.current==="third"?"first":camera.current==="first"?"portrait":"third";setView(camera.current);
   }
-  action.current=()=>{
+  action.current=(hand=false)=>{
     if(archiveVisible.current)return;
-    const out=interact(state.current);setNotice(out.message);
+    listen();
+    const out=hand?grab(state.current):interact(state.current);
+    setNotice(out.message);sound.current?.click(out.ok);
     if(out.effect==="radio"){
       if(out.on)stopAudio.current=startRadio();else {stopAudio.current?.();stopAudio.current=null;}
     }
     if(out.handoff==="room07"){
-      archiveVisible.current=true;setArchive(true);
+      archiveVisible.current=true;held.current={};setArchive(true);
     }
   };
   useEffect(()=>{
@@ -66,40 +74,56 @@ export default function Penthouse({win, start="entry"}) {
         sceneUp.current=true;setReady("ready");
       }catch{setReady("map");}
     }).catch(()=>{if(!ended)setReady("map");});
+    let audible=true,previousTimer=0,previousBrew=0;
     function tick(now){
       frame=requestAnimationFrame(tick);
-      const dt=previous?Math.min(0.055,(now-previous)/1000):ROOM_STEP;
+      const dt=previous?Math.min(0.09,(now-previous)/1000):ROOM_STEP;
       previous=now;
-      if(document.hidden||!isActive()||archiveVisible.current){acc=0;held.current={};return;}
-      const input=camera.current==="portrait"?{}:held.current;
+      if(document.hidden||!isActive()||archiveVisible.current){
+        if(audible)sound.current?.suspend();
+        audible=false;acc=0;held.current={};return;
+      }
+      if(!audible)sound.current?.resume();
+      audible=true;
+      const portrait=camera.current==="portrait"&&!world.rest;
+      const input=portrait?{}:held.current;
+      let spin=0;
       acc+=dt;
       while(acc>=ROOM_STEP){
         const t=turn.current;
+        if(portrait)spin+=t.yaw+(Number(!!held.current.turnRight)-Number(!!held.current.turnLeft))*ROOM_STEP*1.55;
         movePenthouse(world,{
           forward:Number(!!input.up)-Number(!!input.down),
           right:Number(!!input.right)-Number(!!input.left),
-          turn:t.yaw+(Number(!!input.turnRight)-Number(!!input.turnLeft))*ROOM_STEP*1.95,
-          look:t.pitch,run:!!input.run,
+          turn:portrait?0:t.yaw+(Number(!!input.turnRight)-Number(!!input.turnLeft))*ROOM_STEP*1.95,
+          look:portrait?0:t.pitch,run:!!input.run||jog.current,
         });
         t.yaw=0;t.pitch=0;acc-=ROOM_STEP;
       }
       const target=nearestTarget(world);
-      if(sceneUp.current)paint.current?.draw(dt,camera.current,target);
+      if(sceneUp.current)paint.current?.draw(dt,camera.current,target,spin);
+      sound.current?.update(world);
+      if(previousTimer&&!world.timer)setNotice("Chime · the meal is ready");
+      if(previousBrew&&!world.brew&&world.flags.coffee)setNotice("Espresso poured");
+      previousTimer=world.timer;previousBrew=world.brew;
       if(now-lastHUD>110){
         const p=world.room.player;
-        lastHUD=now;setHud({room:currentRoom(world),target:target?.label||"",x:p.x,z:p.z,steps:world.room.steps});
+        lastHUD=now;setHud({room:currentRoom(world),target:target?.label||"",hand:handAction(world)?.label,
+          jog:jog.current,pose:world.rest,held:world.held,hot:world.hot,meal:world.meal,yaw:p.yaw,walk:world.moving?(world.running?"run":"walk"):"idle",x:p.x,z:p.z,steps:world.room.steps});
       }
     }
     const down=(event)=>{
       if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest?.("input,textarea,select,[contenteditable=true]")||!isActive()||archiveVisible.current)return;
+      if(keysFor[event.code])listen();
       const key=keysFor[event.code];
       if(key){held.current[key]=true;event.preventDefault();return;}
       if(event.repeat)return;
+      if(event.code==="KeyG"){action.current(true);event.preventDefault();}
       if(event.code==="KeyE"){action.current();event.preventDefault();}
       if(event.code==="KeyV"){setCamera();event.preventDefault();}
     };
     const up=(event)=>{const key=keysFor[event.code];if(key)held.current[key]=false;};
-    const clear=()=>{held.current={};turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
+    const clear=()=>{if(document.hidden)sound.current?.suspend();held.current={};turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
     const startDrag=(event)=>{
       if(event.button>0)return;
       dragging=true;drag.current={x:event.clientX,y:event.clientY};node.setPointerCapture?.(event.pointerId);
@@ -117,6 +141,7 @@ export default function Penthouse({win, start="entry"}) {
     node.addEventListener("pointerup",endDrag);node.addEventListener("pointercancel",endDrag);node.addEventListener("lostpointercapture",endDrag);
     frame=requestAnimationFrame(tick);
     return ()=>{
+      sound.current?.dispose();sound.current=null;
       ended=true;cancelAnimationFrame(frame);stopAudio.current?.();stopAudio.current=null;
       sceneUp.current=false;paint.current?.dispose();paint.current=null;
       window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);
@@ -127,7 +152,7 @@ export default function Penthouse({win, start="entry"}) {
   },[]);
 
   const press=(key)=>({
-    onPointerDown:(e)=>{e.currentTarget.setPointerCapture?.(e.pointerId);held.current[key]=true;},
+    onPointerDown:(e)=>{listen();e.currentTarget.setPointerCapture?.(e.pointerId);held.current[key]=true;},
     onPointerUp:()=>{held.current[key]=false;},
     onPointerCancel:()=>{held.current[key]=false;},
     onLostPointerCapture:()=>{held.current[key]=false;},
@@ -137,7 +162,7 @@ export default function Penthouse({win, start="entry"}) {
   });
   const location=ROOMS.find((r)=>r.id===hud.room)?.label||"Elevator foyer";
   return (
-    <section ref={panel} className={styles.shell} aria-label="s&amp;box · Kanda Skyhouse" data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps}>
+    <section ref={panel} className={styles.shell} aria-label="s&amp;box · Kanda Skyhouse" data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot}>
       <header className={styles.header}>
         <div><span>s&amp;box / 01</span><h1>Kanda Skyhouse</h1></div>
         <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>
@@ -150,16 +175,18 @@ export default function Penthouse({win, start="entry"}) {
         <div className={styles.where}><span>LEVEL 07 / INTERIOR</span><strong>{location}</strong></div>
         <PenthouseMap hud={hud} large={ready==="map"}/>
         <div className={styles.pad} aria-label="Movement">
+          <button type="button" className={styles.jog} aria-pressed={!!hud.jog} onClick={()=>{jog.current=!jog.current;}}>Jog</button>
           {keyMap.map(([key,label,glyph])=><button key={key} type="button" aria-label={label} data-direction={key} {...press(key)}>{glyph}</button>)}
         </div>
         <div className={styles.actions}>
           <button type="button" onClick={setCamera}>View: {view==="third"?"Chase":view==="first"?"Eye":"Portrait"}</button>
+          {hud.hand&&<button type="button" onClick={()=>action.current(true)}>{hud.hand} <kbd>G</kbd></button>}
           <button type="button" onClick={()=>action.current()} aria-disabled={!hud.target} className={styles.use}>{hud.target||"Move near a fixture"} <kbd>E</kbd></button>
         </div>
       </div>
       <footer className={styles.footer}>
         <p role="status">{notice}</p>
-        <span>WASD · drag to look · Q/R turn · E use · V camera</span>
+        <span>WASD · drag or Q/R turn · E use · G grab/drop · V view</span>
       </footer>
       {archive&&<div className={styles.archive} role="dialog" aria-label="Room 07 studio">
         <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>
@@ -171,6 +198,7 @@ export default function Penthouse({win, start="entry"}) {
 function PenthouseMap({hud,large}){
   return <svg viewBox="0 0 180 160" className={large?styles.largeMap:styles.map} aria-label="Floor plan">
     {ROOMS.map(({id,bounds:[x0,x1,z0,z1]})=><rect key={id} x={(x0+9)*10} y={(z0+8)*10} width={(x1-x0)*10} height={(z1-z0)*10} data-current={hud.room===id}/>)}
+    <path d="M-3 0L0 -9L3 0Z" fill="#ffc189" transform={`translate(${(hud.x+9)*10} ${(hud.z+8)*10}) rotate(${(hud.yaw||0)*180/Math.PI})`}/>
     <circle cx={(hud.x+9)*10} cy={(hud.z+8)*10} r="4.3"/>
   </svg>;
 }

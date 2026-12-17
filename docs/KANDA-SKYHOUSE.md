@@ -40,3 +40,58 @@ Content is not a replication of a Rockstar property or its art.
 - Run `node scripts/verify-3d-assets.mjs` and `node --test scripts/test-penthouse.mjs scripts/test-room07*.mjs scripts/test-sandbox.mjs`.
 - Verify the actual rendered rig, movement, controls and layouts at desktop and phone sizes with `node scripts/penthouse-browser.mjs https://<preview>`. A missing model is reported; it is not silently replaced with a box.
 - Shader/WebGL-unavailable hosts retain the real simulation and a floor-plan view rather than claiming to render 3D.
+
+## Living in the apartment
+
+The Library launcher and `/penthouse/` use the same scene and room step.
+The old `/room/` route selects `?room=studio`. This starts near the shelf.
+
+- Walk to the west end of the kitchen. Press E at the fridge and G to take
+  the tray. Close the fridge, move to the adjacent microwave, open it, put
+  the meal in and start it. Eight seconds **of simulation time** after the
+  hatch shuts, the chime sounds. Open the oven to collect the hot meal.
+  Focus changes and visiting the CRT pause the apartment.
+- G grabs the tray, journal or ceramic mug. G places the held prop on a
+  free nearby surface, or drops it under gravity. The on-screen controls
+  show the same actions. Jog toggles faster touch movement.
+- The drawers, island cabinets, kitchen tap and espresso machine are separate
+  stations. In the lounge the remote works from the sofa. Lower the blinds by
+  the north glass. Both lamps have switches and the left light can be used
+  from bed. E gets up. The wardrobe slides along the wall.
+- The bathroom has running water, a shower pan and glass, and a flushing
+  toilet. The studio desk switches the monitors and mic indicator on air.
+  Audio is locally synthesized with Web Audio after a user gesture.
+- In Portrait, drag or hold Q/R to orbit. The playable character uses the
+  existing CC0 mesh below the collar, skeleton, and locomotion clips.
+  `portrait.js` builds an original head, eyes, hair, hoop and collar in
+  geometry. It binds to the Head joint. The seat and reclining poses are
+  procedural. The game loads no photos as textures.
+
+### Portrait references
+
+Only existing Shy photos were used for visual study. The files are not
+redistributed as game assets or relicensed. The current fringe and nose ring
+follow [main.jpg](/photos/main.jpg). The About portraits and portfolio
+provide additional views in [Lionne](/photos/web/lionne-img_4795.jpg),
+[Abaddon](/photos/web/abaddon-4t1a0694.jpg), and
+[BOOM](/photos/web/boom-bme01139.jpg) and a
+[standing reference](/photos/web/boom-bme01127.jpg). Those shoots show
+older hairstyles. The side profile, back of the newer hair, and parts of
+the silhouette obscured by clothing are estimates. The result is a stylized
+game likeness. It is not a scan.
+
+### Reproduction
+
+After building the export and serving it at the origin in `BASE`, run
+
+```sh
+node --test scripts/test-penthouse.mjs
+node scripts/skyhouse-play.mjs "$BASE" /tmp/skyhouse
+node scripts/skyhouse-portrait.mjs "$BASE" /tmp/portrait
+node scripts/penthouse-browser.mjs "$BASE"
+node scripts/workbench-browser.mjs "$BASE"
+```
+
+The scripts use Chromium with software WebGL. They produce test evidence
+for desktop and emulated touch input. Real phone GPU performance and audio
+output require separate device checks.
