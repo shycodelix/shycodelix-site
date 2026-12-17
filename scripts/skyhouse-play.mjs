@@ -7,14 +7,14 @@ const origin=process.argv[2]||"http://127.0.0.1:3425", folder=process.argv[3];
 if(folder)mkdirSync(folder,{recursive:true});
 const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
-  for(const width of (process.argv[4]?[Number(process.argv[4])]:[900,390])){
+  for(const width of (process.argv[4]?[Number(process.argv[4])]:[390,900])){
     const mobile=width===390;
     const page=await browser.newPage({viewport:{width,height:mobile?820:660},hasTouch:mobile,isMobile:mobile});
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     const session=await page.context().newCDPSession(page);
     const scene=page.locator('[data-engine="avante-room-step"][data-avatar="ready"]');
-    const shot=async name=>{if(folder)await page.screenshot({path:folder+"/"+name+"-"+width+".png",timeout:30000});};
+    const shot=async name=>{if(folder)await page.screenshot({path:folder+"/"+name+"-"+width+".png",timeout:60000});};
     const delay=async steps=>{
       const goal=Number(await scene.getAttribute("data-steps"))+steps;
       await page.waitForFunction(n=>+document.querySelector("[data-steps]").dataset.steps>=n,goal,{timeout:65000});
@@ -40,12 +40,15 @@ try{
       if(Math.abs(from[axis]-value)<.18)return;
       const inc=from[axis]<value;
       const dir=axis==="x"?(inc?"right":"left"):(inc?"down":"up");
-      const goal=value+(inc?-.23:.23);
+      // Leave braking room for touchEnd to reach the next simulation frame.
+      const aisle=from.x < -6.36 && value>.2 && value<4.68;
+      const lead=mobile?(aisle?.32:.52):.17;
+      const goal=value+(inc?-1:1)*Math.min(lead,Math.abs(from[axis]-value)*.65);
       await hold(dir,()=>page.waitForFunction(([key,increasing,stop])=>{
         const c=document.querySelector('svg[aria-label="Floor plan"] circle');
         const pos=key==="x"?c.cx.baseVal.value/10-9:c.cy.baseVal.value/10-8;
         return increasing?pos>=stop:pos<=stop;
-      },[axis,inc,goal],{timeout:30000}));
+      },[axis,inc,goal],{timeout:60000}));
     }
     async function use(name,key="e"){
       const button=scene.getByRole("button",{name});
@@ -57,30 +60,36 @@ try{
     }
     try{
       await visit();
-      await go("z",6.05);await go("x",-7.12);await go("z",3.76);
-      await use(/Open fridge/);await delay(40);
-      await use(/Grab meal/,"g");
+      await go("x",-6.98);await go("z",3.89);
+      await use(/Open fridge/);await delay(40);await shot("fridge");
+      await use(/Grab meal/,"g");await shot("empty-shelf");
       assert.equal(await scene.getAttribute("data-held"),"meal");
       await use(/Close fridge/);await delay(40);
-      await go("z",2.66);
+      await go("z",2.73);
       await use(/Open microwave/);await delay(45);
       await use(/Put meal inside/);
       assert.equal(await scene.getAttribute("data-meal"),"oven");
+      await shot("loaded");
       await use(/Start · 8s/,"mouse");
       await scene.getByRole("button",{name:/Heating/}).waitFor();
+      await delay(60);await shot("cooking");
       await page.waitForSelector('[data-hot="true"]',{timeout:110000});
-      await use(/Open microwave/);await delay(45);await use(/Take hot meal/);
+      await use(/Open microwave/);await delay(45);await shot("ready");await use(/Take hot meal/);
       assert.equal(await scene.getAttribute("data-held"),"meal");
-      await use(/Drop meal|Place on/,"g");await delay(54);
+      await use(/Close microwave/);
+      await go("z",3.72);await use(/Open fridge/);await delay(43);
+      await use(/Store meal/,"g");
+      assert.equal(await scene.getAttribute("data-meal"),"fridge");
+      await use(/Close fridge/);await delay(42);
       assert.equal(await scene.getAttribute("data-held"),null);
-      console.log(width,"fridge, carry, microwave timer, retrieve and release passed");
+      console.log(width,"fridge, carry, microwave timer, retrieve and store passed");
       await go("z",1.68);await use(/Open drawers/);await delay(32);await use(/Close drawers/);
       await go("z",.8);await use(/Run kitchen tap/);await use(/Stop kitchen tap/);
       await visit();
-      await go("z",-4.62);await use(/Suite door/);await delay(66);
-      await go("x",5.82);await use(/Lie down/);await delay(50);
+      await go("z",-4.64);await use(/Suite door/);await delay(66);
+      await go("x",5.82);await shot("suite");await use(/Lie down/);await delay(50);
       assert.equal(await scene.getAttribute("data-pose"),"bed");
-      await use(/Bedside lamp/,"g");await shot("bed");
+      await shot("rest");await use(/Bedside lamp/,"g");await shot("bed");
       await use(/Get up/);await delay(40);
       assert.equal(await scene.getAttribute("data-pose"),null);
       await go("x",7.45);await use(/Open wardrobe/);await delay(37);await use(/Close wardrobe/);
@@ -88,17 +97,20 @@ try{
       await visit();await go("z",-.42);await use(/Bath door/);await delay(66);
       await go("x",5.53);await use(/Run basin/);
       await go("z",-1.29);await go("x",6.76);await use(/Start the rain/);await delay(28);await shot("shower");
-      await use(/Stop shower/);await go("z",-.3);await go("x",7.86);await use(/Flush/);
+      await use(/Stop shower/);await go("z",-.42);await go("x",7.32);await use(/Flush/);
       console.log(width,"basin, shower and flush passed");
       await visit();await go("z",3.8);await use(/Studio door/);await delay(66);
       await go("x",5.41);await go("z",5.26);await use(/Switch the studio/);
-      await go("z",3.65);await go("x",6.92);const shelf=scene.getByRole("button",{name:/Enter Room 07/});if(mobile)await shelf.tap();else await shelf.click();
+      await go("z",3.65);await go("x",6.92);
+      const before=await floorPosition(scene);
+      const shelf=scene.getByRole("button",{name:/Enter Room 07/});if(mobile)await shelf.tap();else await shelf.click();
       const room=scene.locator('[data-room="room07"][data-ready="true"]');
       await room.waitFor();
       const back=scene.getByRole("button",{name:/Return to penthouse/});
       if(mobile)await back.tap();else await back.click();
       await room.waitFor({state:"detached"});
       await delay(12);
+      assert.deepEqual(await floorPosition(scene),before,"studio x/z after returning");
       console.log(width,"studio door, desk and original Room 07 passed");
       assert.deepEqual(errors,[]);
     }catch(err){

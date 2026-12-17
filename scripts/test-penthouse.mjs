@@ -135,6 +135,10 @@ test("a single meal goes from the lit fridge into a closed timed oven and comes 
   interact(s);
   steps(s,50);
   assert.match(interact(s).message,/hot/i);
+  assert.equal(nearestTarget(s).label,"Close microwave");
+  interact(s);steps(s,55);
+  assert.equal(s.panels.microwave.angle,0);
+  assert.equal(s.timer,0);
   assert.equal(s.held,"meal");
   assert.equal(s.room.bodies.filter(b=>b.id==="meal").length,1);
 });
@@ -204,4 +208,68 @@ test("the custom face has finite indexed surfaces and a real profile, without ph
   g.computeBoundingBox();
   assert.ok(g.boundingBox.max.z>97);
   assert.ok(g.boundingBox.min.z< -93);
+});
+
+test("an open fridge can take the same tray back for another heating cycle", async () => {
+  const {grab,handAction}=await import("../lib/penthouse/runtime.js");
+  const s=createPenthouse();
+  walkTo(s,"fridge");
+  interact(s);steps(s,50);
+  grab(s);
+  s.hot=true;
+  assert.equal(handAction(s).label,"Store meal");
+  grab(s);steps(s,1);
+  assert.equal(s.held,null);
+  assert.equal(s.meal,"fridge");
+  assert.ok(s.hot,"storing does not instantly chill it");
+  steps(s,480);
+  assert.equal(s.hot,false);
+  assert.equal(handAction(s).label,"Grab meal");
+  assert.equal(s.room.bodies.filter(b=>b.id==="meal").length,1);
+});
+
+test("appliance close-ups yield to movement and looking without changing the player's heading",()=>{
+  for(const id of ["fridge","microwave"]){
+    for(const key of ["forward","turn","look","right"]){
+      const s=createPenthouse();
+      walkTo(s,id);
+      const {yaw}=s.room.player;
+      interact(s);steps(s,40);
+      assert.equal(s.inspect,id);
+      assert.equal(s.room.player.yaw,yaw);
+      movePenthouse(s,{[key]:.15});
+      assert.equal(s.inspect,null);
+    }
+  }
+});
+
+test("a short press cannot reopen the lid, claim to cook or grab through a closed fridge",async()=>{
+  const {grab}=await import("../lib/penthouse/runtime.js");
+  const s=createPenthouse();
+  walkTo(s,"fridge");
+  assert.equal(grab(s).ok,false);
+  walkTo(s,"microwave");
+  interact(s);
+  assert.match(nearestTarget(s).label,/Opening/);
+  assert.equal(interact(s).ok,false);
+  steps(s,50);interact(s);
+  assert.match(nearestTarget(s).label,/Closing/);
+  assert.equal(s.timer,0);
+});
+
+test("an opening fridge cannot hand its use button to the neighboring microwave", async()=>{
+  const {handAction}=await import("../lib/penthouse/runtime.js");
+  for(const x of [-7.53,-7.46,-7.24,-7.03]){
+    for(const z of [3.23,3.33,3.51,3.69,3.84,4.05,4.11,4.19,4.41]){
+      const s=createPenthouse();
+      Object.assign(s.room.player,{x,z});
+      assert.equal(nearestTarget(s).id,"fridge");
+      interact(s);steps(s,60);
+      assert.equal(nearestTarget(s).id,"fridge");
+      assert.equal(handAction(s)?.label,"Grab meal");
+      interact(s);
+      assert.equal(s.flags.fridge,false);
+      assert.ok(!s.flags.microwave);
+    }
+  }
 });
