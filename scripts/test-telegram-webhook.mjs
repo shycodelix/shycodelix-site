@@ -117,6 +117,7 @@ function laneAnswer(reply = "the engine is up", model = "recursive/flint-v1.1:fr
     json({
       reply,
       hops: 1,
+      bot: "ava", paidMode: { on: false, reason: "ava-free-only" },
       mode: "auto-rotate",
       route: { id: "openrouter", label: "OpenRouter", model, tier: 1 },
     });
@@ -232,20 +233,22 @@ test("when every lane fails the reply is a diagnostic, never the bio", async () 
   await POST(post("explain the pin guard", 717171));
   const [text] = sentText();
   assert.match(text, /No model lane answered/);
-  assert.match(text, /rate-limited/, "the reason is named");
+  assert.match(text, /free lane/i);
+  assert.equal(shellRequests.length, 0);
   assert.match(text, /Your prompt was kept/, "the prompt is not lost");
   assert.equal(text.includes("a stock persona line"), false, "the persona fallback is never presented as an answer");
 });
 
-test("a prompt the router refuses falls to the shell lane, and still names no fake", async () => {
+test("a rejected first turn never asks the shell or attributes a model", async () => {
   installFetch();
   nextChat = () => json({ error: "busy" }, 429);
   nextShell = () => json({ reply: "answered by the shell lane" });
   await POST(post("explain the lane order", 818181));
   const [text] = sentText();
-  assert.match(text, /answered by the shell lane/);
-  assert.equal(shellRequests.length, 1, "the second lane was asked");
-  assert.equal(text.includes("No model lane answered"), false);
+  assert.equal(shellRequests.length, 0);
+  assert.match(text, /free lane/i);
+  assert.match(text, /rate limit/i);
+  assert.doesNotMatch(text, /shell lane|model:|API_KEY/);
 });
 
 test("a question about the work is answered from the status file, not a lane", async () => {
@@ -426,7 +429,7 @@ test("provider credit failures do not tell Telegram users to enter another key",
   assert.doesNotMatch(text, /OPENAI_API_KEY|stock facts|set.*key/i);
 });
 
-test("Telegram reports provider rate limits even when the shell returns facts", async () => {
+test("Telegram reports provider rate limits without asking the shell", async () => {
   installFetch();
   nextChat = () => json({ mode: "local", route: { id: "local" }, attempts: [{ status: 429 }] });
   nextShell = () => json({ reply: "stock facts", source: "facts", lane: "no lane" });
@@ -500,4 +503,16 @@ test("known skills supply reference hints, not a claim that a check ran", async 
   const system = chatRequests[0].messages[0].content;
   assert.match(system, /Suggested checks: cargo check/);
   assert.match(system, /not executed tools/);
+});
+
+test("Ava never promises a paid model pin or counts a non-free response as success", async () => {
+  installFetch();
+  await POST(post("/model z-ai/glm-5.3-flash", 818181));
+  assert.match(sentText()[0], /free lanes only/i);
+  assert.doesNotMatch(sentText()[0], /pinned z-ai|paid lanes: on/i);
+  nextChat = laneAnswer("unverified", "z-ai/glm-5.3-flash");
+  await POST(post("Tell me about sorting.", 818181));
+  assert.match(sentText().at(-1), /free lane/i);
+  assert.doesNotMatch(sentText().at(-1), /unverified|model:/);
+  assert.equal(shellRequests.length, 0);
 });
