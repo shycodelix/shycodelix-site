@@ -273,3 +273,24 @@ test("an opening fridge cannot hand its use button to the neighboring microwave"
     }
   }
 });
+
+test("room-specific floor materials are deterministic and differ in texture and roughness", async () => {
+  const { floorSurface } = await import("../lib/penthouse/surfaces.js");
+  const foyer = floorSurface("entry"), bath = floorSurface("bath");
+  assert.deepEqual(floorSurface("entry"), foyer);
+  assert.equal(foyer.kind, "travertine");
+  assert.equal(bath.kind, "tile");
+  assert.equal(floorSurface("bedroom").kind, "walnut");
+  assert.equal(floorSurface("studio").kind, "concrete");
+  assert.equal(foyer.pixels.length, foyer.resolution ** 2 * 4);
+  assert.ok(new Set(foyer.pixels).size > 8);
+  assert.notDeepEqual(bath.pixels, foyer.pixels);
+  assert.notEqual(bath.roughness, foyer.roughness);
+});
+
+test("floor texture UV repeats by metres, not by the size of the room", async () => {
+  const { floorSurface, surfaceRepeat } = await import("../lib/penthouse/surfaces.js");
+  const material = floorSurface("lounge");
+  assert.deepEqual(surfaceRepeat(material, 4, 8), [2, 4]);
+  assert.deepEqual(surfaceRepeat(material, 6, 3), [3, 1.5]);
+});
