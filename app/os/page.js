@@ -4,18 +4,18 @@ import "../creator-room.css";
 import "../shy.css";
 
 /* The world route used to boot the game. It boots nothing now: it sends the
-   visitor to the desktop, where AVANTE_OPEN_WORLD.EXE is the one door, and the
+   visitor to the desktop, where the game lives in the Library, and the
    canonical says so, so a crawler indexes the desk and not a dead scene. */
 
 export const metadata = {
   title: "Desktop — shycodelix OS",
   description:
-    "The shycodelix desktop. Avante Open World runs from AVANTE_OPEN_WORLD.EXE, one window on this desk.",
+    "The shycodelix desktop. Open s&box from the Library to visit Kanda Skyhouse.",
   alternates: { canonical: "/os" },
   robots: { index: false, follow: true },
   openGraph: {
     title: "Desktop — shycodelix OS",
-    description: "Avante Open World runs from AVANTE_OPEN_WORLD.EXE on this desk.",
+    description: "Explore Kanda Skyhouse in s&box from the desktop Library.",
     url: "/os",
     siteName: "shycodelix",
     type: "website",

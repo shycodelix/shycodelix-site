@@ -65,7 +65,7 @@ const structuredData = [
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Reader mode", item: `${SITE_URL}/` },
-      { "@type": "ListItem", position: 2, name: "Avante Open World", item: `${SITE_URL}/os` },
+      { "@type": "ListItem", position: 2, name: "shycodelix OS", item: `${SITE_URL}/os` },
       { "@type": "ListItem", position: 3, name: "Desktop", item: `${SITE_URL}/os/desktop` },
     ],
   },

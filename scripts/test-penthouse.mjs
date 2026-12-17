@@ -1,0 +1,207 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { PLAYER, ROOM_STEP, resolvePlayer } from "../packages/avante-engine/src/room.js";
+import { PENTHOUSE, ROOMS, PROPS, DOORS, TARGETS, AVATAR } from "../lib/penthouse/layout.js";
+import { createPenthouse, movePenthouse, currentRoom, interact, nearestTarget } from "../lib/penthouse/runtime.js";
+
+test("the penthouse uses Avante's step and never allows outdoor walking", () => {
+  const state = createPenthouse();
+  assert.equal(state.room.steps, 0);
+  assert.equal(currentRoom(state), "entry");
+  const original = state.room.player.z;
+  for (let i = 0; i < 25; i++) movePenthouse(state, { forward: 1 });
+  assert.ok(state.room.player.z < original, "W moves forward in view, toward -z");
+  for (let i = 0; i < 1800; i++) movePenthouse(state, { forward: 1, right: -1 });
+  const { x, z } = state.room.player;
+  assert.ok(x >= -PENTHOUSE.halfWidth + PLAYER.radius - 1e-8);
+  assert.ok(z >= -PENTHOUSE.halfDepth + PLAYER.radius - 1e-8);
+  assert.equal(state.room.steps, 1825);
+  assert.ok(Math.abs(state.room.elapsed - 1825 * ROOM_STEP) < 1e-7);
+});
+
+test("all six defined zones have fixtures and practicable use points", () => {
+  const state = createPenthouse();
+  assert.deepEqual(ROOMS.map((x) => x.id), ["entry","kitchen","lounge","bedroom","bath","studio"]);
+  for (const room of ROOMS) {
+    assert.ok(PROPS.some((x) => x.room === room.id), room.id);
+    assert.ok(TARGETS.some((x) => x.room === room.id), room.id);
+  }
+  for (const target of TARGETS) {
+    if (target.action.startsWith("door:")) continue;
+    const before = { x: target.at[0], y: 0, z: target.at[1] };
+    const resolved = resolvePlayer({ ...before }, state.room.boxes);
+    assert.ok(Math.hypot(resolved.x - before.x, resolved.z - before.z) < 0.04, target.id);
+    assert.equal(currentRoom({room:{player:before}}), target.room, target.id);
+  }
+});
+
+test("bedroom, bath and studio doors block then actually open in the engine", () => {
+  for (const door of DOORS) {
+    const s = createPenthouse();
+    Object.assign(s.room.player, { x: 1.0, z: door.z, yaw: Math.PI / 2 });
+    for (let i = 0; i < 45; i++) movePenthouse(s, { forward: 1 });
+    assert.ok(s.room.player.x <= door.x - PLAYER.radius + 0.03, `${door.id} must block`);
+    assert.equal(nearestTarget(s)?.id, door.id);
+    assert.ok(interact(s, door.id).ok);
+    for (let i = 0; i < 90; i++) movePenthouse(s, { forward: i > 32 ? 1 : 0 });
+    assert.ok(s.room.player.x > door.x + PLAYER.radius, `${door.id} must be passable`);
+    assert.equal(currentRoom(s), door.room);
+  }
+});
+
+test("fixture actions change state, Room 07 preserves its handoff and the elevator remains locked", () => {
+  const state = createPenthouse();
+  for (const [id, name] of [["lights","lights"],["espresso","coffee"],["television","tv"],["receiver","radio"],["lamp","bedLamp"],["shower","shower"],["stream","onAir"]]) {
+    const target = TARGETS.find((t) => t.id === id);
+    Object.assign(state.room.player, { x: target.at[0], z: target.at[1] });
+    assert.ok(interact(state, id).ok, id);
+    assert.equal(state.flags[name], true, id);
+  }
+  const enter = TARGETS.find((t) => t.id === "room07");
+  Object.assign(state.room.player, { x: enter.at[0], z: enter.at[1] });
+  assert.equal(interact(state, "room07").handoff, "room07");
+  assert.equal(interact(state, "elevator").ok, false, "cannot operate through walls");
+  Object.assign(state.room.player, { x: -6.7, z: 6.2 });
+  assert.match(interact(state, "elevator").message, /sealed|locked/i);
+});
+
+test("the actor is a licensed, real rig with walk and run clips", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../public/assets/open-world/manifest.json", import.meta.url)));
+  const row = manifest.assets.find((a) => a.path === AVATAR.url);
+  assert.equal(row.license, "CC0-1.0");
+  assert.equal(row.skinned, true);
+  const bytes = readFileSync(new URL("../public" + AVATAR.url, import.meta.url));
+  const data = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+  assert.ok(data.skins.length);
+  assert.ok(data.animations.some((a) => /walk/i.test(a.name)));
+  assert.ok(data.animations.some((a) => /run/i.test(a.name)));
+});
+
+function walkTo(state, id) {
+  const { at:[x,z] } = TARGETS.find(t => t.id === id);
+  Object.assign(state.room.player, {x,z,yaw:-Math.PI/2});
+  assert.equal(nearestTarget(state)?.id, id);
+}
+function steps(state, count, input) {
+  for (let i=0;i<count;i++) movePenthouse(state,input);
+}
+test("lying down blends onto the mattress, locks locomotion and returns to the same clear spot", () => {
+  const s=createPenthouse();
+  walkTo(s,"bed");
+  const {x,z}=s.room.player;
+  interact(s);
+  steps(s,18,{forward:1});
+  assert.ok(s.pose>0 && s.pose<1);
+  steps(s,60,{right:1});
+  assert.equal(s.pose,1);
+  assert.equal(s.rest,"bed");
+  assert.equal(interact(s,"room07").ok,false);
+  assert.match(nearestTarget(s).label,/Get up/);
+  interact(s);
+  steps(s,70);
+  assert.equal(s.pose,0);
+  assert.equal(s.rest,null);
+  assert.deepEqual([s.room.player.x,s.room.player.z],[x,z]);
+});
+test("a single meal goes from the lit fridge into a closed timed oven and comes back hot", async () => {
+  const {grab, handAction, COOK_STEPS}=await import("../lib/penthouse/runtime.js");
+  const s=createPenthouse();
+  walkTo(s,"fridge");
+  assert.equal(handAction(s),null);
+  assert.equal(interact(s).on,true);
+  steps(s,50);
+  assert.equal(s.panels.fridge.angle,s.panels.fridge.open);
+  assert.match(handAction(s).label,/meal/);
+  grab(s);
+  assert.equal(s.held,"meal");
+  interact(s);
+  walkTo(s,"microwave");
+  interact(s);
+  steps(s,50);
+  interact(s);
+  assert.equal(s.held,null);
+  assert.equal(s.meal,"oven");
+  interact(s);
+  steps(s,50);
+  assert.ok(s.timer>0 && s.timer<=COOK_STEPS);
+  assert.equal(s.panels.microwave.angle,0);
+  assert.equal(interact(s).ok,false);
+  steps(s,s.timer-1);
+  assert.equal(s.hot,false);
+  steps(s,1);
+  assert.equal(s.hot,true);
+  assert.equal(s.timer,0);
+  interact(s);
+  steps(s,50);
+  assert.match(interact(s).message,/hot/i);
+  assert.equal(s.held,"meal");
+  assert.equal(s.room.bodies.filter(b=>b.id==="meal").length,1);
+});
+
+test("all switches reverse, hinged doors clear the player and seat controls work in place",async()=>{
+  const {grab}=await import("../lib/penthouse/runtime.js");
+  for(const t of TARGETS.filter(target=>target.action.startsWith("toggle:"))){
+    const s=createPenthouse();
+    walkTo(s,t.id);
+    assert.equal(interact(s).on,true,t.id);
+    steps(s,130);
+    const key=t.action.slice(7);
+    const slide=s.room.slides.find(v=>v.id===key);
+    if(slide)assert.equal(slide.offset,1);
+    assert.equal(nearestTarget(s).id,t.id);
+    assert.equal(interact(s).on,false);
+    steps(s,130);
+    if(slide)assert.equal(slide.offset,0);
+  }
+  const s=createPenthouse();
+  walkTo(s,"sofa");
+  interact(s);steps(s,42);
+  assert.equal(s.pose,1);
+  assert.equal(grab(s).effect,"tv");
+  assert.equal(s.flags.tv,true);
+  interact(s);steps(s,42);
+  walkTo(s,"flush");interact(s);
+  assert.equal(s.flush,120);steps(s,120);assert.equal(s.flush,0);
+});
+
+test("gravity and actual Avante surfaces support all three portable objects",async()=>{
+  const {grab,handAction}=await import("../lib/penthouse/runtime.js");
+  for(const id of ["book","cup","meal"]){
+    const s=createPenthouse();
+    const b=s.room.bodies.find(item=>item.id===id);
+    if(id==="meal"){walkTo(s,"fridge");interact(s);steps(s,55);}
+    else Object.assign(s.room.player,id==="book"?{x:-4.77,z:-5.55}:{x:-3.42,z:.24});
+    assert.equal(handAction(s)?.id,id);
+    grab(s);steps(s,3);
+    assert.equal(s.held,id);
+    Object.assign(s.room.player,{x:.31,z:1.26,yaw:0});
+    grab(s);steps(s,5);
+    assert.ok(b.velocity[1]<0&&b.position[1]>0);
+    steps(s,100);
+    assert.equal(b.position[1],b.size[1]/2);
+    assert.ok(b.sleeping);
+    grab(s);
+    Object.assign(s.room.player,{x:-7.18,z:5.32});
+    assert.match(handAction(s).label,/entry table/);
+    grab(s);steps(s,100);
+    assert.equal(b.position[1],.86+b.size[1]/2);
+    assert.ok(b.sleeping);
+  }
+});
+
+test("the custom face has finite indexed surfaces and a real profile, without photo maps",async()=>{
+  const {sculptPortrait}=await import("../lib/penthouse/portrait.js");
+  const head=sculptPortrait();
+  assert.ok(head.children.length>=4);
+  for(const mesh of head.children){
+    const g=mesh.geometry;
+    for(const key of ["position","normal","color"])assert.ok(g.attributes[key].array.every(Number.isFinite));
+    assert.ok(g.index.array.every(i=>i<g.attributes.position.count));
+    assert.equal(mesh.material.map,null);
+  }
+  const g=head.children[0].geometry;
+  g.computeBoundingBox();
+  assert.ok(g.boundingBox.max.z>97);
+  assert.ok(g.boundingBox.min.z< -93);
+});

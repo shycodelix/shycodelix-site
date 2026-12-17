@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { enterRoom07, floorPosition } from "./lib/open-world.mjs";
+
+const origin = process.argv[2] || "http://127.0.0.1:35043";
+const folder = process.argv[3];
+if (folder) mkdirSync(folder, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || undefined,
+  headless: true,
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+
+// Playwright's tap releases immediately. Hold a real browser touch point
+// until the map moves, then check the simulation keeps ticking in place.
+async function walkFoyer(page, scene) {
+  const session = await page.context().newCDPSession(page);
+  async function hold(name, until) {
+    const button = scene.getByRole("button", { name, exact: true });
+    const { x, y, width, height } = await button.boundingBox();
+    const from = await floorPosition(scene);
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+    });
+    try {
+      await until();
+    } finally {
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    const stopped = await floorPosition(scene);
+    assert.notDeepEqual(stopped, from, name + " moves while held");
+    assert.deepEqual(await floorPosition(scene), stopped, name + " stops on release");
+    return stopped;
+  }
+
+  const lights = scene.getByRole("button", { name: /Change house lighting/ });
+  await hold("Left", () => lights.waitFor());
+  const status = scene.getByRole("status");
+  for (const mode of ["sunrise", "dusk"]) {
+    await lights.tap();
+    assert.equal(await status.innerText(), "House lighting · " + mode);
+  }
+  // Step clear of the bench, then cross the foyer to the sealed lift.
+  const forward = await hold("Forward", () => page.waitForFunction(() =>
+    document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < 135));
+  assert.ok(forward.z < 5.5);
+  const lift = scene.getByRole("button", { name: /Call elevator/ });
+  const atLift = await hold("Left", () => lift.waitFor());
+  await lift.tap();
+  assert.match(await status.innerText(), /Elevator sealed/);
+  assert.deepEqual(await floorPosition(scene), atLift);
+  assert.equal(await scene.getAttribute("data-zone"), "entry");
+  console.log("PASS touch hold/release, sunrise and dusk, sealed elevator", atLift);
+}
+
+try {
+  for (const width of [1440, 390]) {
+    const mobile = width === 390;
+    const page = await browser.newPage({ viewport: { width, height: mobile ? 820 : 900 }, isMobile: mobile, hasTouch: mobile });
+    const response = await page.goto(new URL("/penthouse/", origin).href, { waitUntil: "domcontentloaded" });
+    assert.ok(response?.ok(), "the standalone penthouse loads");
+    const scene = page.locator('[data-engine="avante-room-step"][data-ready="ready"][data-avatar="ready"]');
+    await scene.waitFor();
+    if (folder) await page.screenshot({ path: join(folder, `entry-${width}.png`) });
+    if (mobile) await walkFoyer(page, scene);
+    else {
+      const start = await floorPosition(scene);
+      await page.keyboard.down("w");
+      await page.waitForFunction((z) => document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < (z + 8) * 10 - 6, start.z);
+      await page.keyboard.up("w");
+    }
+    for (const [before, after] of [["Chase", "Eye"], ["Eye", "Portrait"]]) {
+      const view = scene.getByRole("button", { name: "View: " + before });
+      if (mobile) await view.tap();
+      else await view.click();
+      await scene.getByRole("button", { name: "View: " + after }).waitFor();
+      if (folder) await page.screenshot({ path: join(folder, `${after.toLowerCase()}-${width}.png`) });
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "no horizontal overflow");
+    console.log(`PASS ${width}: CC0 rig, movement, chase/eye/portrait views and no overflow`);
+    await page.close();
+  }
+
+  const desk = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const response = await desk.goto(new URL("/room/", origin).href, { waitUntil: "domcontentloaded" });
+  assert.ok(response?.ok(), "the original Room 07 launcher is still live");
+  await desk.waitForURL("**/penthouse/?room=studio");
+  const { studio, archive, room, position } = await enterRoom07(desk);
+  assert.doesNotMatch(await room.innerText(), /street/i);
+  await room.locator('[data-control="cartridges"]').click();
+  await room.getByRole("dialog", { name: /cartridge in the hand/ }).waitFor();
+  await room.getByRole("button", { name: "Turn right" }).click();
+  assert.ok(Number(await room.getAttribute("data-angle")) > 0);
+  await room.getByRole("button", { name: "Put it back" }).click();
+  await room.locator('[data-control="console"]').click();
+  const pc = room.getByRole("dialog", { name: "The room's PC" });
+  await pc.getByRole("button", { name: /block stack/i }).click();
+  await pc.getByRole("button", { name: "Start" }).click();
+  await pc.locator('[data-status="playing"]').waitFor();
+  await pc.getByRole("button", { name: "Drop" }).click();
+  await pc.getByRole("button", { name: "Pause" }).click();
+  await pc.locator('[data-status="paused"]').waitFor();
+  await pc.getByRole("button", { name: "Back to the room" }).click();
+  await archive.getByRole("button", { name: "Return to penthouse" }).click();
+  await archive.waitFor({ state: "detached" });
+  const returned = await floorPosition(studio);
+  assert.deepEqual(returned, position);
+  console.log("PASS original Room 07, cartridge, Block Stack, studio x/z before and after", position, returned);
+} finally {
+  await browser.close();
+}

@@ -1,0 +1,97 @@
+# s&box · Kanda Skyhouse
+
+**s&box** is the working title. Launch it from the desktop Library or
+visit `/penthouse/`. Kanda Skyhouse and Room 07 share one game window.
+The former Avante link (`?app=aow`) starts in the foyer. The old Room 07
+links (`/room/`, `?app=openworld` and `#openworld`) start in the studio.
+The old district and street sandbox have no game launchers.
+
+From the foyer, walk north to the studio door on the east wall, open it,
+then walk east to the shelf. Enter Room 07 to read a book, turn a cartridge
+or play a CRT game. Returning resumes the same indoor position.
+
+## Interior and actions
+
+- Elevator foyer: sealed lift, whole-home dusk/sunrise controls and entry bench.
+- Kitchen/bar: slatted island, stools, dining furniture and a working in-world espresso prop.
+- Panorama lounge: TV, radio that plays original synthesized notes, movable ball, and skyline.
+- Primary suite: bed, bedside lamp and opening wardrobe.
+- Spa bath: shower activation and glass, vanity, and bath fixtures.
+- Room 07 studio: on-air desk and the preserved book, cartridge, and arcade experience at the media shelf.
+- Every room boundary and player movement runs through Avante Engine’s public
+  JavaScript room solver at fixed 60Hz. The published engine has no Rust room solver
+  yet; the renderer is Three.js, not a replacement physics engine.
+
+The deck glimpsed from the glass remains scenery. The elevator is sealed and no
+outdoor gameplay was added. In-world controls are simulations; going on air is not a real livestream.
+Content is not a replication of a Rockstar property or its art.
+
+## Controls
+
+- WASD/arrows or the touch pad to walk; Shift to jog.
+- Drag the scene or use Q/R to turn. E or the onscreen Use button operates the nearest fixture.
+- V cycles Chase, Eye, and Portrait. Portrait lets you inspect the character without moving.
+- Select “Enter Room 07” in the studio and use “Return to penthouse” to go back.
+
+## Assets and verification
+
+- The character is the existing Grab3D clothed male `/assets/open-world/characters/q-toonshooter-runner-casual-male.glb` in the checked-in Open World manifest (CC0 1.0, skin and real walk/run animation clips). [Original source](https://grab3d.com/models/characters/man-in-t-shirt/).
+- The interior structure, furnishing mesh designs, skyline and effects are new original geometry; no third-party game textures, models or audio are imported.
+- Run `node scripts/verify-3d-assets.mjs` and `node --test scripts/test-penthouse.mjs scripts/test-room07*.mjs scripts/test-sandbox.mjs`.
+- Verify the actual rendered rig, movement, controls and layouts at desktop and phone sizes with `node scripts/penthouse-browser.mjs https://<preview>`. A missing model is reported; it is not silently replaced with a box.
+- Shader/WebGL-unavailable hosts retain the real simulation and a floor-plan view rather than claiming to render 3D.
+
+## Living in the apartment
+
+The Library launcher and `/penthouse/` use the same scene and room step.
+The old `/room/` route selects `?room=studio`. This starts near the shelf.
+
+- Walk to the west end of the kitchen. Press E at the fridge and G to take
+  the tray. Close the fridge, move to the adjacent microwave, open it, put
+  the meal in and start it. Eight seconds **of simulation time** after the
+  hatch shuts, the chime sounds. Open the oven to collect the hot meal.
+  Focus changes and visiting the CRT pause the apartment.
+- G grabs the tray, journal or ceramic mug. G places the held prop on a
+  free nearby surface, or drops it under gravity. The on-screen controls
+  show the same actions. Jog toggles faster touch movement.
+- The drawers, island cabinets, kitchen tap and espresso machine are separate
+  stations. In the lounge the remote works from the sofa. Lower the blinds by
+  the north glass. Both lamps have switches and the left light can be used
+  from bed. E gets up. The wardrobe slides along the wall.
+- The bathroom has running water, a shower pan and glass, and a flushing
+  toilet. The studio desk switches the monitors and mic indicator on air.
+  Audio is locally synthesized with Web Audio after a user gesture.
+- In Portrait, drag or hold Q/R to orbit. The playable character uses the
+  existing CC0 mesh below the collar, skeleton, and locomotion clips.
+  `portrait.js` builds an original head, eyes, hair, hoop and collar in
+  geometry. It binds to the Head joint. The seat and reclining poses are
+  procedural. The game loads no photos as textures.
+
+### Portrait references
+
+Only existing Shy photos were used for visual study. The files are not
+redistributed as game assets or relicensed. The current fringe and nose ring
+follow [main.jpg](/photos/main.jpg). The About portraits and portfolio
+provide additional views in [Lionne](/photos/web/lionne-img_4795.jpg),
+[Abaddon](/photos/web/abaddon-4t1a0694.jpg), and
+[BOOM](/photos/web/boom-bme01139.jpg) and a
+[standing reference](/photos/web/boom-bme01127.jpg). Those shoots show
+older hairstyles. The side profile, back of the newer hair, and parts of
+the silhouette obscured by clothing are estimates. The result is a stylized
+game likeness. It is not a scan.
+
+### Reproduction
+
+After building the export and serving it at the origin in `BASE`, run
+
+```sh
+node --test scripts/test-penthouse.mjs
+node scripts/skyhouse-play.mjs "$BASE" /tmp/skyhouse
+node scripts/skyhouse-portrait.mjs "$BASE" /tmp/portrait
+node scripts/penthouse-browser.mjs "$BASE"
+node scripts/workbench-browser.mjs "$BASE"
+```
+
+The scripts use Chromium with software WebGL. They produce test evidence
+for desktop and emulated touch input. Real phone GPU performance and audio
+output require separate device checks.

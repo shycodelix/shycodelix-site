@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-// The world has one door now: the desk, then AVANTE_OPEN_WORLD.EXE.
 import { openWorld } from "./lib/open-world.mjs";
 
 const base = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
@@ -107,7 +106,7 @@ try {
   assert.deepEqual(pageErrors, [], `the desk threw nothing: ${pageErrors.join(" | ")}`);
 
   /* ---------- Room 07 ---------- */
-  // The room is the only world now: the desk's ROOM_07.EXE opens it, the five
+  // ROOM_07.EXE opens the studio. Inside its archive, the five
   // skills are named in the HUD, the canvas runs at the device's own ratio and
   // every object the HUD lists can be picked up by a pointer.
   await openWorld(page, { origin: base });
@@ -163,11 +162,14 @@ try {
       await p.waitForFunction(() => window.__room07?.ready, null, { timeout: 60000 });
       await p.waitForTimeout(2500);
       const frame = await p.evaluate(() => ({ ...window.__room07 }));
-      const buttons = await p.locator('[data-room="room07"] [data-control]').evaluateAll((els) => els.map((e) => {
+      const archiveRoom = p.locator('[data-room="room07"]');
+      assert.doesNotMatch(await archiveRoom.innerText(), /street/i, "the studio exit stays indoors");
+      const buttons = await archiveRoom.locator('[data-control]').evaluateAll((els) => els.map((e) => {
         const r = e.getBoundingClientRect();
         return { id: e.dataset.control, w: Math.round(r.width), h: Math.round(r.height) };
       }));
-      assert.equal(buttons.length, 6, `${width}: display + five room controls`);
+      assert.deepEqual(buttons.map((b) => b.id), ["display", "books", "cartridges", "console", "sign", "doorway", "exit"],
+        `${width}: display, five original controls and the indoor return`);
       for (const b of buttons) assert.ok(b.w >= 44 && b.h >= 44, `${width}: ${b.id} is ${b.w}x${b.h}, under 44`);
 
       // walk from the doorway to the desk and back, with the keyboard
@@ -196,6 +198,7 @@ try {
 
       await p.locator('[data-control="cartridges"]').click();
       await p.waitForSelector('[data-room="room07"][data-mode="cart"]', { timeout: 8000 });
+      assert.ok(await archiveRoom.locator("nav").isHidden(), "the room controls do not cover the cartridge");
       await p.locator('[data-room="room07"]').focus();
       await p.keyboard.press("ArrowRight");
       await p.keyboard.press("ArrowRight");
@@ -251,13 +254,20 @@ try {
       assert.ok(tiles >= 8 && launches === tiles, `every library tile has a Launch button (${launches}/${tiles})`);
       const installed = await labPage.locator(".lib-count").innerText();
       assert.match(installed, new RegExp(`${tiles} installed`), "the installed count is shown");
-      await labPage.locator(".lib-launch").first().click();
-      await labPage.locator('.desk-win[data-window="aow"]').waitFor({ timeout: 20000 });
-      await labPage.locator(".aow-canvas").waitFor({ timeout: 20000 });
-      await labPage.locator('.desk-win[data-window="aow"] .desk-win-light[data-kind="close"]').click();
-      await labPage.locator('.desk-win[data-window="aow"]').waitFor({ state: "detached", timeout: 8000 });
-      await labPage.locator(".lib-launch").nth(1).click();
-      await labPage.locator('.desk-win[data-window="openworld"]').waitFor({ timeout: 20000 });
+      const launch = labPage.locator(".lib-grid").getByRole("button", { name: "Launch s&box", exact: true });
+      assert.equal(await launch.count(), 1, "one s&box tile");
+      assert.equal(await labPage.getByRole("button", { name: /^Launch (avante open world|streamer room|room 07)$/i }).count(), 0);
+      await launch.click();
+      const game = labPage.locator('.desk-win[data-window="sbox"]');
+      await game.locator('[data-engine="avante-room-step"][data-zone="entry"][data-ready="ready"] canvas').waitFor({ timeout: 30000 });
+      await game.locator('.desk-win-light[data-kind="close"]').click();
+      await game.waitFor({ state: "detached", timeout: 8000 });
+      // Existing links enter the same app in the promised room.
+      for (const [alias, zone] of [["aow", "entry"], ["openworld", "studio"]]) {
+        await labPage.goto(`${base}/play/?app=${alias}`, { waitUntil: "domcontentloaded" });
+        await game.locator(`[data-zone="${zone}"][data-ready="ready"] canvas`).waitFor({ timeout: 30000 });
+        assert.equal(await labPage.locator(".desk-win").count(), 1);
+      }
     } finally {
       await labPage.close();
     }

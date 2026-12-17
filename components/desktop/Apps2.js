@@ -462,7 +462,7 @@ export function Scenes() {
       <figure className="app-pane" style={{ margin: 0 }}>
         <img src={still.path} alt={still.note} style={{ width: "100%", height: "auto", borderRadius: 6 }} />
         <figcaption className="app-muted">
-          {still.note}. Open ROOM_07.EXE on this desk to step inside.
+          {still.note}. Open s&amp;box in the Library to step inside.
         </figcaption>
       </figure>
     </div>

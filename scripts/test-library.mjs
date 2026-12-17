@@ -8,7 +8,7 @@ import {
   LIBRARY, GENRES, searchLibrary, selectedOf, playTarget, playable, bestOf,
   installedCount, tileState,
 } from "../lib/desktop/library.js";
-import { APPS, DOCK_APPS, appById } from "../lib/desktop/apps.js";
+import { APPS, DOCK_APPS, appById, desktopLink } from "../lib/desktop/apps.js";
 import { createState, windowsReducer } from "../lib/desktop/windows.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -17,13 +17,13 @@ const bodyBlock = appBody.slice(appBody.indexOf("const BODIES = {"), appBody.ind
 const bodyIds = new Set([...bodyBlock.matchAll(/^\s+([a-zA-Z0-9_-]+):/gm)].map((m) => m[1]));
 
 test("the library is a complete, playable catalogue", () => {
-  assert.equal(LIBRARY[0].world, true, "Avante Open World leads");
+  assert.equal(LIBRARY[0].world, true, "s&box leads");
   assert.equal(LIBRARY.filter((row) => row.world).length, 1, "one world, one tile");
   assert.equal(playable(), true, "every row names an app, a cover, a version and a line");
   assert.equal(installedCount(), LIBRARY.length, "every listed game is installed");
-  assert.ok(LIBRARY.some((row) => row.id === "streamer-room"), "the Streamer Room is listed");
+  assert.equal(LIBRARY[0].title, "s&box");
   assert.ok(LIBRARY.some((row) => row.id === "clipfarm"), "clipfarm is listed");
-  assert.ok(LIBRARY.some((row) => row.id === "avante-open-world"), "Avante Open World is listed");
+  assert.equal(LIBRARY.filter((row) => row.app === "sbox").length, 1);
   fc.assert(
     fc.property(fc.array(fc.anything(), { maxLength: 20 }), (junk) => {
       const count = installedCount(junk);
@@ -36,7 +36,7 @@ test("the library is a complete, playable catalogue", () => {
 test("versions are real: source versions where a game declares one, patch for changed cartridges", () => {
   const row = (id) => LIBRARY.find((entry) => entry.id === id);
   const tauri = JSON.parse(read("src-tauri/tauri.conf.json"));
-  assert.equal(row("avante-open-world").version, tauri.version, "Avante Open World reads its Tauri app version");
+  assert.equal(row("sbox").version, tauri.version, "the game retains its engine version");
   assert.equal(tauri.productName, "AVANTE_OPEN_WORLD");
   assert.equal(row("clipfarm").version, "0.2.1", "clipfarm is the v0.2.1 release");
   assert.match(read("components/desktop/Clipfarm.js"), /clipfarm · v0\.2\.1/, "the clipfarm window shows the same release");
@@ -73,8 +73,20 @@ for (const row of LIBRARY) {
   });
 }
 
-test("Avante Open World has one door: its library tile and the app it opens", () => {
-  assert.match(appBody, /aow: AvanteOpenWorld/, "the world is an app on the desk");
+test("all game links open one s&box window, with Room 07 inside", () => {
+  assert.deepEqual(APPS.filter(({ id }) => ["sbox", "aow", "openworld", "room07"].includes(id)).map(a => a.title), ["s&box"]);
+  assert.ok(!LIBRARY.some(row => ["avante-open-world", "streamer-room"].includes(row.id)));
+  assert.doesNotMatch(appBody, /AvanteOpenWorld|district-archive/);
+  let state = createState();
+  for (const alias of ["sbox", "aow", "openworld", "room07", "s&box"]) {
+    const { id, path } = desktopLink(alias);
+    assert.equal(id, "sbox");
+    assert.equal(path === "studio", ["openworld", "room07"].includes(alias));
+    state = windowsReducer(state, { type: "open", app: appById(id), options: { path } });
+    assert.equal(state.windows.length, 1);
+    assert.equal(tileState(LIBRARY[0], state.windows), "Playing");
+  }
+  assert.match(appBody, /sbox: Penthouse/, "the penthouse is the open-world app on the desk");
   const library = read("components/desktop/Library.js");
   assert.match(library, /ctx\?\.openApp\?\.\(target\.id/, "the library is the one launcher");
   for (const file of ["components/desktop/Apps.js", "components/desktop/Apps2.js", "components/desktop/DesktopShell.js"]) {
@@ -85,7 +97,7 @@ test("Avante Open World has one door: its library tile and the app it opens", ()
   assert.match(read("app/os/WorldRedirect.js"), /\/os\/desktop/, "the old /os route carries no app query");
   assert.ok(!/app=aow/.test(read("app/os/WorldRedirect.js")));
   const row = LIBRARY.find((entry) => entry.world);
-  assert.equal(row.app, "aow");
+  assert.equal(row.app, "sbox");
 });
 
 test("Play resolves to a real target for every row, including a cartridge path", () => {
