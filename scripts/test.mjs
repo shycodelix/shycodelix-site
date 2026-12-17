@@ -21,7 +21,7 @@ const SUITES = [
   "test-lab", "test-library", "test-licences", "test-llm", "test-mobile-first",
   "test-motion", "test-motion-all", "test-nerd", "test-one-cta", "test-os-chrome",
   "test-os-shell", "test-palette", "test-photo-crops", "test-photos", "test-physics",
-  "test-r012-captures", "test-reader", "test-room-overlap", "test-penthouse", "test-penthouse-audio", "test-room-sign", "test-room07", "test-room07-arcade",
+  "test-r012-captures", "test-reader", "test-room-overlap", "test-penthouse", "test-penthouse-audio", "test-penthouse-reach", "test-room-sign", "test-room07", "test-room07-arcade",
   "test-room07-phase1", "test-room07-skills", "test-route-manifest", "test-sandbox", "test-self-review",
   "test-storage", "test-tools", "test-tools-sens", "test-wangan", "test-warm",
   "test-wasm", "test-waves", "test-work", "test-worker", "test-world-audio",
