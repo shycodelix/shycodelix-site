@@ -73,6 +73,14 @@ for (const row of LIBRARY) {
   });
 }
 
+test("Clipfarm directs new users to Avante and preserves the archived installer", () => {
+  const clipfarm = read("components/desktop/Clipfarm.js");
+  assert.match(clipfarm, /avante\/blob\/master\/docs\/video-editing\.md/);
+  assert.match(clipfarm, /clipfarm\/releases\/tag\/v0\.2\.1/);
+  assert.match(clipfarm, /Archived v0\.2\.1 installers/);
+  assert.doesNotMatch(read("scripts/check-avante-drift.mjs"), /shycodelix\/clipfarm/);
+});
+
 test("all game links open one Kanda Afterlight window, with Room 07 inside", () => {
   assert.deepEqual(APPS.filter(({ id }) => ["sbox", "aow", "openworld", "room07"].includes(id)).map(a => a.title), ["Kanda Afterlight"]);
   assert.ok(!LIBRARY.some(row => ["avante-open-world", "streamer-room"].includes(row.id)));
