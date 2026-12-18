@@ -1,11 +1,11 @@
 {
-  "measuredAt": "2026-12-18T14:34:03.598Z",
+  "measuredAt": "2026-12-18T15:48:07.727Z",
   "base": "http://127.0.0.1:3001",
   "views": {
     "desktop": {
       "width": 1440,
       "height": 900,
-      "loadMs": 1990,
+      "loadMs": 1963,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -90,7 +90,7 @@
         }
       },
       "wheel": {
-        "ms": 16,
+        "ms": 49,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -103,7 +103,7 @@
         }
       },
       "reload": {
-        "scrollY": 6200,
+        "scrollY": 6213,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -116,7 +116,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6200,
+        "scrollY": 6228,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -236,7 +236,7 @@
           }
         ],
         "h1Count": 1,
-        "images": 65,
+        "images": 63,
         "videos": 12,
         "videoSources": [
           "http://127.0.0.1:3001/avante/lower-thirds.webm",
@@ -285,7 +285,7 @@
           "x": 120,
           "w": 1200
         },
-        "workRows": 13,
+        "workRows": 11,
         "workSkilLines": true,
         "workTitleLines": true
       },
@@ -295,7 +295,7 @@
     "phone": {
       "width": 390,
       "height": 844,
-      "loadMs": 2051,
+      "loadMs": 2042,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -380,7 +380,7 @@
         }
       },
       "wheel": {
-        "ms": 33,
+        "ms": 24,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
