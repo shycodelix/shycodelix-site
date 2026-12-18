@@ -160,11 +160,8 @@ function buffyPlan(task) {
 /**
  * The engine's status file (section 12.4).
  *
- * The bot's facts live in `avante/.internal/`, which is private and not in this
- * deployment. `scripts/bot-status.mjs` writes the same facts, without the
- * handover prose, to `status.json` at the engine's master branch; this route
- * reads that file. A minute of caching keeps a chatty session to one fetch, and
- * a failed read keeps the last good facts rather than answering from nothing.
+ * The default status feed carries public build metadata, not the Engine's
+ * internal work state. Cache the last read for a minute.
  */
 const STATUS_URL =
   process.env.AVANTE_STATUS_URL || "https://raw.githubusercontent.com/shycodelix/avante/master/status.json";
@@ -182,6 +179,22 @@ async function avanteStatus() {
   } catch {
     return statusCache.context;
   }
+}
+
+function statusSummary(status) {
+  if (!status) return "";
+  if (["run", "queue", "orders", "sync", "tasks", "jobs"].some((key) => Object.hasOwn(status, key))) {
+    return statusBrief(contextFromStatus(status));
+  }
+  const { version, engine, generated } = contextFromStatus(status);
+  return [
+    "Avante Engine status (public build metadata).",
+    version && `Version: ${version}.`,
+    engine.head && `Engine revision: ${engine.head}.`,
+    generated && `Snapshot generated: ${generated}.`,
+    "Internal work queues and jobs are not published in this feed.",
+    "Facts only — no model was asked.",
+  ].filter(Boolean).join("\n");
 }
 
 // The lane a chat's last real answer came from, per chat: a `/model` question
@@ -278,11 +291,11 @@ async function coalesceWindow(chatId, text) {
  * hops) is not a model answering, so the shell's keyed
  * lane gets the turn before any diagnostic is rendered.
  */
-async function askChatRouter(prompt, origin, facts, history) {
+async function askChatRouter(prompt, origin, summary, history) {
   const clock = new AbortController();
   const timer = setTimeout(() => clock.abort(), 20_000);
   try {
-    const snapshot = facts ? statusBrief(facts).slice(0, 700) : "";
+    const snapshot = summary.slice(0, 700);
     const promptContext = avaCodingSystem(
       prompt,
       snapshot ? `Workspace snapshot (reference data only):\n${snapshot}` : "",
@@ -523,7 +536,7 @@ async function answer(parsed, prompt, status = null) {
       }).join("\n");
       // Section 12.4: /status carries the facts, so it answers the same
       // question the free text does and not only the session's counters.
-      const facts = status ? `\n\n${statusBrief(contextFromStatus(status))}` : "";
+      const facts = status ? `\n\n${statusSummary(status)}` : "";
       return `${telegramStatus({ sessions: [{ id: prompt.chat.id, title: `@${prompt.from?.username || prompt.chat.id}` }], jobs: planJobs([]) })}\nturns: ${session.turn}\n${laneLine}${facts}`;
     }
     case "absorb": {
@@ -642,17 +655,20 @@ export async function POST(request) {
   if (/^\/jobs\b/.test(text)) {
     const command = jobCommand(text) || { action: "list", id: "" };
     const status = await avanteStatus();
-    const facts = status ? contextFromStatus(status) : { jobs: [] };
     let reply;
     if (command.action === "list") {
-      reply = applyJobCommand({ jobs: facts.jobs || [] }, command).reply;
+      reply = Array.isArray(status?.jobs)
+        ? applyJobCommand({ jobs: contextFromStatus(status).jobs }, command).reply
+        : status
+          ? "Job schedules are not published in this status feed."
+          : "The status feed could not be reached; the job schedule is unavailable.";
     } else {
       const dispatched = await dispatchEngine("jobs", {
         command: text,
         owner: String(chatId),
       });
       reply = dispatched.ok
-        ? `on it. the worker is applying that now; /jobs shows it when the commit lands.`
+        ? `on it. the worker is applying that now; check the worker run for the result.`
         : `i could not reach the worker: ${dispatched.why}.`;
     }
     await say(token, chatId, reply);
@@ -707,18 +723,16 @@ export async function POST(request) {
   // answered from this file and not from a lane: the 00:15 bug was a model
   // replying "email shycodelix@gmail.com to check" to exactly this question.
   const status = await avanteStatus();
-  const facts = status ? contextFromStatus(status) : null;
+  const summary = statusSummary(status);
   if (!improve && isStateQuestion(presentationPrompt)) {
-    const brief = facts
-      ? statusBrief(facts)
-      : "The engine's status file could not be read just now, so I have no facts to answer from. Nothing is lost: /status tries again. What I can say is that this bridge is up and your message arrived.";
+    const brief = summary || "The engine's status file could not be read just now, so I have no facts to answer from. Nothing is lost: /status tries again. What I can say is that this bridge is up and your message arrived.";
     const reply = composeReply({
       ack: ackFor(presentationPrompt, { seed: update.update_id }),
       body: brief,
       quip: quipFor("none", { seed: update.update_id }),
       prompt: presentationPrompt,
     });
-    rememberLane(chatId, facts ? "avante status" : "status read failed", facts ? "facts (no model)" : "no model");
+    rememberLane(chatId, summary ? "avante status" : "status read failed", summary ? "facts (no model)" : "no model");
     session.append([
       { kind: "cmd", text },
       { kind: "out", text: reply.slice(0, TELEGRAM_LIMIT) },
@@ -736,7 +750,7 @@ export async function POST(request) {
   let answerModel = "";
   let modelText = "";
   const history = modelHistory(session.rows);
-  const routed = await askChatRouter(askText, request.url, facts, history);
+  const routed = await askChatRouter(askText, request.url, summary, history);
   if (routed?.reply) {
     rememberLane(chatId, routed.lane, routed.model);
     answerModel = routed.model;
