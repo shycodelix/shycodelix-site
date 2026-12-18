@@ -20,7 +20,7 @@ const SUITES = [
   "test-highscores", "test-home-budget", "test-home-cards", "test-home-reveal", "test-home-sections", "test-image",
   "test-lab", "test-library", "test-licences", "test-llm", "test-mobile-first",
   "test-motion", "test-motion-all", "test-nerd", "test-one-cta", "test-os-chrome",
-  "test-os-shell", "test-palette", "test-photo-crops", "test-photos", "test-physics",
+  "test-os-shell", "test-palette", "test-pause-prefs", "test-photo-crops", "test-photos", "test-physics",
   "test-r012-captures", "test-reader", "test-room-overlap", "test-penthouse", "test-penthouse-audio", "test-penthouse-radio", "test-skyhouse-props", "test-skyhouse-pc", "test-skyhouse-portrait", "test-penthouse-reach", "test-room-sign", "test-room07", "test-room07-arcade",
   "test-room07-phase1", "test-room07-skills", "test-route-manifest", "test-sandbox", "test-self-review",
   "test-storage", "test-tools", "test-tools-sens", "test-wangan", "test-warm",

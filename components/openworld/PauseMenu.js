@@ -371,6 +371,20 @@ export default function PauseMenu({
                       onChange={(event) => onChange({ frameCap: Number(event.target.value) })}
                     />
                   </Row>
+                  <Row label="Field of view" hint="55° is a console strafe; 105° is a wide drive-through.">
+                    <input
+                      type="range" min="55" max="105" step="1"
+                      value={settings.fov}
+                      onChange={(event) => onChange({ fov: Number(event.target.value) })}
+                    />
+                  </Row>
+                  <Row label="Time of day" hint="Auto follows the local clock; the other choices pin the lighting preset.">
+                    <select value={settings.timeOfDay} onChange={(event) => onChange({ timeOfDay: event.target.value })}>
+                      {["auto", "DAWN", "DAY", "DUSK", "NIGHT"].map((id) => (
+                        <option key={id} value={id}>{id === "auto" ? "Auto · local time" : id}</option>
+                      ))}
+                    </select>
+                  </Row>
                 </>
               )}
 
@@ -615,6 +629,13 @@ export default function PauseMenu({
                     <div><dt>Frame</dt><dd>{status.fps} fps · cap {settings.frameCap}</dd></div>
                   </dl>
                   <Switch label="HUD" hint="District callout, meter and prompts." checked={settings.hud} onChange={(value) => onChange({ hud: value })} />
+                  <Row label="HUD detail" hint="Clean keeps the radar, district card and prompts; full adds heat, radio and protagonist cards.">
+                    <select value={settings.hudDetail} onChange={(event) => onChange({ hudDetail: event.target.value })}>
+                      <option value="clean">Clean</option>
+                      <option value="full">Full</option>
+                    </select>
+                  </Row>
+                  <Switch label="Hints" hint="Show key hints in the world; off by default." checked={settings.hints} onChange={(value) => onChange({ hints: value })} />
                   <Switch label="Radar" checked={settings.radar} onChange={(value) => onChange({ radar: value })} />
                   <button type="button" className="ow-btn ow-reset" onClick={onReset}>Reset all settings</button>
                   <p className="ow-note">Settings persist in this browser only. Reset forgets them; scores and found props are untouched.</p>
