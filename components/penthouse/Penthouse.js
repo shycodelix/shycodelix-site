@@ -7,6 +7,7 @@ import { isTopWindow } from "../desktopFocus";
 import { ROOM_STEP } from "../../packages/avante-engine/src/room.js";
 import { currentRoom, createPenthouse, espressoState, interact, movePenthouse, nearestTarget, grab, handAction } from "../../lib/penthouse/runtime.js";
 import { roomAudio } from "../../lib/penthouse/audio";
+import { SKYHOUSE_TITLE, WORLD_TITLE } from "../../lib/penthouse/identity";
 import { ROOMS } from "../../lib/penthouse/layout.js";
 import styles from "./Penthouse.module.css";
 
@@ -163,9 +164,9 @@ export default function Penthouse({win, start="entry"}) {
   });
   const location=ROOMS.find((r)=>r.id===hud.room)?.label||"Elevator foyer";
   return (
-    <section ref={panel} className={styles.shell} aria-label="s&amp;box · Kanda Skyhouse" data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
+    <section ref={panel} className={styles.shell} aria-label={`${WORLD_TITLE} · ${SKYHOUSE_TITLE}`} data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
       <header className={styles.header}>
-        <div><span>s&amp;box / 01</span><h1>Kanda Skyhouse</h1></div>
+        <div><span>{WORLD_TITLE} / 01</span><h1>{SKYHOUSE_TITLE}</h1></div>
         <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>
       </header>
       <div className={styles.stage}>

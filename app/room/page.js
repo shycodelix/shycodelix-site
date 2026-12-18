@@ -1,7 +1,8 @@
+import { WORLD_TITLE } from "../../lib/penthouse/identity";
 import { redirect } from "next/navigation";
 
 export const metadata = {
-  title: "Room 07 · s&box",
+  title: `Room 07 · ${WORLD_TITLE}`,
   alternates: { canonical: "/penthouse" },
   robots: { index: false, follow: true },
 };
