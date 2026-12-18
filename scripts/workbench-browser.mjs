@@ -254,8 +254,8 @@ try {
       assert.ok(tiles >= 8 && launches === tiles, `every library tile has a Launch button (${launches}/${tiles})`);
       const installed = await labPage.locator(".lib-count").innerText();
       assert.match(installed, new RegExp(`${tiles} installed`), "the installed count is shown");
-      const launch = labPage.locator(".lib-grid").getByRole("button", { name: "Launch s&box", exact: true });
-      assert.equal(await launch.count(), 1, "one s&box tile");
+      const launch = labPage.locator(".lib-grid").getByRole("button", { name: "Launch Kanda Afterlight", exact: true });
+      assert.equal(await launch.count(), 1, "one Kanda Afterlight tile");
       assert.equal(await labPage.getByRole("button", { name: /^Launch (avante open world|streamer room|room 07)$/i }).count(), 0);
       await launch.click();
       const game = labPage.locator('.desk-win[data-window="sbox"]');

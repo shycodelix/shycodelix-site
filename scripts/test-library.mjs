@@ -17,11 +17,11 @@ const bodyBlock = appBody.slice(appBody.indexOf("const BODIES = {"), appBody.ind
 const bodyIds = new Set([...bodyBlock.matchAll(/^\s+([a-zA-Z0-9_-]+):/gm)].map((m) => m[1]));
 
 test("the library is a complete, playable catalogue", () => {
-  assert.equal(LIBRARY[0].world, true, "s&box leads");
+  assert.equal(LIBRARY[0].world, true, "Kanda Afterlight leads");
   assert.equal(LIBRARY.filter((row) => row.world).length, 1, "one world, one tile");
   assert.equal(playable(), true, "every row names an app, a cover, a version and a line");
   assert.equal(installedCount(), LIBRARY.length, "every listed game is installed");
-  assert.equal(LIBRARY[0].title, "s&box");
+  assert.equal(LIBRARY[0].title, "Kanda Afterlight");
   assert.ok(LIBRARY.some((row) => row.id === "clipfarm"), "clipfarm is listed");
   assert.equal(LIBRARY.filter((row) => row.app === "sbox").length, 1);
   fc.assert(
@@ -73,12 +73,12 @@ for (const row of LIBRARY) {
   });
 }
 
-test("all game links open one s&box window, with Room 07 inside", () => {
-  assert.deepEqual(APPS.filter(({ id }) => ["sbox", "aow", "openworld", "room07"].includes(id)).map(a => a.title), ["s&box"]);
+test("all game links open one Kanda Afterlight window, with Room 07 inside", () => {
+  assert.deepEqual(APPS.filter(({ id }) => ["sbox", "aow", "openworld", "room07"].includes(id)).map(a => a.title), ["Kanda Afterlight"]);
   assert.ok(!LIBRARY.some(row => ["avante-open-world", "streamer-room"].includes(row.id)));
   assert.doesNotMatch(appBody, /AvanteOpenWorld|district-archive/);
   let state = createState();
-  for (const alias of ["sbox", "aow", "openworld", "room07", "s&box"]) {
+  for (const alias of ["sbox", "aow", "openworld", "room07", "s&box", "kanda-afterlight"]) {
     const { id, path } = desktopLink(alias);
     assert.equal(id, "sbox");
     assert.equal(path === "studio", ["openworld", "room07"].includes(alias));

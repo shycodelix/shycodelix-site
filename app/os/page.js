@@ -1,3 +1,4 @@
+import { WORLD_TITLE } from "../../lib/penthouse/identity";
 import WorldRedirect from "./WorldRedirect";
 import { SITE_URL } from "../../lib/site/canonical";
 import "../creator-room.css";
@@ -10,12 +11,12 @@ import "../shy.css";
 export const metadata = {
   title: "Desktop — shycodelix OS",
   description:
-    "The shycodelix desktop. Open s&box from the Library to visit Kanda Skyhouse.",
+    `The shycodelix desktop. Open ${WORLD_TITLE} from the Library to visit Kanda Skyhouse.`,
   alternates: { canonical: "/os" },
   robots: { index: false, follow: true },
   openGraph: {
     title: "Desktop — shycodelix OS",
-    description: "Explore Kanda Skyhouse in s&box from the desktop Library.",
+    description: `Explore Kanda Skyhouse in ${WORLD_TITLE} from the desktop Library.`,
     url: "/os",
     siteName: "shycodelix",
     type: "website",
