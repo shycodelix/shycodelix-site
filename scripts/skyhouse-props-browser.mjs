@@ -10,11 +10,11 @@ async function hold(page,key,wait){
   await page.keyboard.down(key);
   try { await wait(); } finally { await page.keyboard.up(key); }
 }
-async function walkUntil(page, axis, limit, less){
+async function walkUntil(page, property, threshold, below){
   return page.waitForFunction(({axis,limit,less})=>{
     const value = document.querySelector('svg[aria-label="Floor plan"] circle')[axis].baseVal.value;
     return less ? value < limit : value > limit;
-  },{axis,limit,less});
+  },{axis:property,limit:threshold,less:below});
 }
 async function handleProp(page,scene,id,label){
   const pick = scene.getByRole("button", {name: new RegExp("Grab " + label)});
