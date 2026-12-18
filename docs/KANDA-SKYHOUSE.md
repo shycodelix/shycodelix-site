@@ -58,7 +58,7 @@ The old `/room/` route selects `?room=studio`. This starts near the shelf.
   view to release the camera. Jog overrides the slower pace in the aisle.
   Switching desktop windows or visiting Room 07 pauses the apartment,
   including its radio.
-- G grabs the tray, journal or ceramic mug. G places the held prop on a
+- G grabs the tray, journal, ceramic mug, studio camera or foyer valet key. G places the held prop on a
   free nearby surface, or drops it under gravity. The on-screen controls
   show the same actions. Jog toggles faster touch movement.
 - The drawers, island cabinets, kitchen tap and espresso machine are separate

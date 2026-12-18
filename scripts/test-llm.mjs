@@ -1064,6 +1064,26 @@ for (const [name, failed] of [
   });
 }
 
+test("Ava discovers replacement text lanes without loosening zero-price or retry limits", async () => {
+  const text = { input_modalities: ["text"], output_modalities: ["text"] };
+  const record = (id, architecture = text, pricing = { prompt: "0", completion: "0" }) =>
+    ({ id, architecture, pricing });
+  const models = ["alpha/one:free", "beta/two:free", "gamma/three:free"];
+  const catalog = [
+    record("unsafe/paid:free", text, {prompt:"0", completion:"0", request:"0.1"}),
+    record("image/renders:free", {input_modalities:["text"],output_modalities:["image"]}),
+    record("unsuffixed/free"),
+    ...models.map(id => record(id)),
+  ];
+  const {calls, run} = avaFixture((model,n) => n===1 ? new Response(null,{status:503}) : avaReply(model), catalog);
+  assert.equal((await run()).route.model, models[1]);
+  assert.deepEqual(calls.map(c=>c.body.model), models.slice(0,2));
+  assert.ok(calls.every(c=>Object.values(c.body.provider.max_price).every(value=>value===0)));
+  const exhausted = avaFixture(() => new Response(null,{status:503}), catalog);
+  assert.equal((await exhausted.run()).fallback, true);
+  assert.deepEqual(exhausted.calls.map(c=>c.body.model), models.slice(0,2));
+});
+
 test("Ava names the model resolved by the free router", async () => {
   const {run} = avaFixture((model,n) => n === 1 ? new Response(null, {status:429}) : avaReply(avaModels[0]), [avaCatalog.at(-1), avaCatalog[0]]);
   const out = await run({pinned:"openrouter/free"});

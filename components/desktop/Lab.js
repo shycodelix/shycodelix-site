@@ -55,8 +55,8 @@ export default function Lab({ ctx, embedded = false, desktop = false, onOpen }) 
     return () => io.disconnect();
   }, [desktop]);
 
-  const open = (file) => {
-    if (onOpen) return onOpen(file);
+  const open = (file, trigger) => {
+    if (onOpen) return onOpen(file, trigger);
     ctx?.openApp?.("preview", { path: file.src, title: file.name });
   };
 
@@ -89,7 +89,7 @@ export default function Lab({ ctx, embedded = false, desktop = false, onOpen }) 
             data-kind={file.kind}
             style={{ "--lab-i": index }}
             title={`${file.name} · ${file.stamp}`}
-            onClick={() => open(file)}
+            onClick={(event) => open(file, event.currentTarget)}
           >
             <span className="lab-thumb" aria-hidden="true">
               <Thumb file={file} desktop={desktop} />
