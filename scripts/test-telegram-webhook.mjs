@@ -23,6 +23,7 @@ import assert from "node:assert/strict";
 
 import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
 import { botSystemPrompt, contextFromStatus } from "../packages/avante-engine/src/agent.js";
+import MODEL_POLICY from "../packages/avante-engine/registry/models.js";
 
 const ORIGIN = "https://site.test";
 const SECRET = "s3cret-webhook-value";
@@ -210,6 +211,17 @@ test("after an answer, /model reports the provider's real model id", async () =>
   const [text] = sentText();
   assert.match(text, /nvidia\/nemotron-3-ultra-550b-a55b:free/);
   assert.match(text, /OpenRouter/, "the lane is named beside the model");
+});
+
+test("/model lists every enabled free lane from the engine model policy", async () => {
+  installFetch();
+  sends = [];
+  await POST(post("/model", 515151));
+  const [text] = sentText();
+  const lanes = MODEL_POLICY.models.filter((lane) => lane.enabled && lane.tier === "free");
+  assert.ok(lanes.length >= 3, "the engine policy has enabled free lanes");
+  for (const lane of lanes) assert.ok(text.includes(lane.id), `/model is missing the policy lane ${lane.id}`);
+  assert.match(text, new RegExp(`engine model policy v${MODEL_POLICY.version}`, "i"));
 });
 
 test("two updates inside the coalesce window become one prompt and one answer", async () => {

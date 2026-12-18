@@ -59,6 +59,7 @@ import {
 import { defectPrompt, dispatchLine, runVerdict, singleLane } from "../../../../lib/llm/improve.js";
 import { createPluginHost, pluginsReply } from "../../../../packages/avante-engine/src/plugins/index.js";
 import { imageCommand } from "../../../../packages/avante-engine/src/image.js";
+import MODEL_POLICY from "../../../../packages/avante-engine/registry/models.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -187,12 +188,15 @@ function lastLane(chatId) {
   return lanes.get(telegramSessionKey(chatId)) || null;
 }
 
+const POLICY_FREE_LANES = MODEL_POLICY.models.filter((lane) => lane.enabled && lane.tier === "free");
+
 function avaModelReport(chatId) {
   const last = lastLane(chatId);
   const description = last?.model?.endsWith(":free")
     ? `Answered by ${last.model} on ${last.lane}.`
     : "No model to report for the last answer.";
-  return `${description}\nFree lanes only. Ava rotates automatically. Manual pins are disabled.`;
+  const policy = POLICY_FREE_LANES.map((lane) => lane.id).join(", ");
+  return `${description}\nFree lanes only. Ava rotates automatically. Manual pins are disabled.\nEngine model policy v${MODEL_POLICY.version} (enabled free lanes): ${policy}`;
 }
 
 function routerFailure(status, attempts = []) {
