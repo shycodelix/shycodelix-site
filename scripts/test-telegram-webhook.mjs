@@ -545,3 +545,39 @@ test("Ava never promises a paid model pin or counts a non-free response as succe
   assert.doesNotMatch(sentText().at(-1), /unverified|model:/);
   assert.equal(shellRequests.length, 0);
 });
+
+test("Ava's /review delegates one narrow read-only prompt then synthesizes a free reply", async ()=>{
+  installFetch();
+  let calls=0;
+  nextChat=()=>++calls===1 ? laneAnswer("Check for keyboard traps.")() : laneAnswer("Verify Tab and Escape.")();
+  const response=await POST(post("/review Check the modal accessibility"));
+  assert.equal(response.status,204);
+  assert.equal(chatRequests.length,2);
+  assert.ok(chatRequests.every((body)=>body.bot==="ava"));
+  assert.deepEqual(chatRequests[0].messages.map(m=>m.role),["system","user"],"no chat history or snapshot goes to the reviewer");
+  assert.match(chatRequests[0].messages[0].content,/read-only reviewer/i);
+  assert.match(chatRequests[1].messages.at(-2).content,/keyboard traps/);
+  assert.equal(chatRequests[1].messages.at(-1).content,"Check the modal accessibility");
+  assert.ok(sends.some(({method,body})=>method==="sendMessage"&&/Verify Tab and Escape/.test(body.text)));
+  assert.equal(shellRequests.length,0);
+});
+
+test("Ava makes one ordinary attempt if the review lane is unavailable",async ()=>{
+  installFetch();
+  let calls=0;
+  nextChat=()=>++calls===1 ? json({},503) : laneAnswer("Review contrast and focus.")();
+  await POST(post("/review Check the modal's keyboard controls"));
+  assert.equal(chatRequests.length,2);
+  assert.equal(chatRequests[1].messages.at(-1).content,"Check the modal's keyboard controls");
+  assert.ok(sends.some(({method,body})=>method==="sendMessage"&&/couldn.t get a second look/i.test(body.text)));
+});
+
+
+test("Ava refuses secrets or oversized requests before calling either review role",async ()=>{
+  for (const text of ["/review api_key=secret-for-test-only", "/review "+"x".repeat(2001)]) {
+    installFetch();
+    await POST(post(text));
+    assert.equal(chatRequests.length,0);
+    assert.ok(sends.some(({method,body})=>method==="sendMessage"&&/credential|too long|characters/i.test(body.text)));
+  }
+});

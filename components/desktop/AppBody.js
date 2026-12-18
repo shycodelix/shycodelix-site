@@ -56,7 +56,7 @@ const GrassGame = game(TouchGrass);
 function ArcadeGame({ ctx, win }) {
   return (
     <div className="app-shell arcade-window">
-      <Arcade key={win?.path || "list"} initial={win?.path || null} onExit={() => ctx?.closeWindow?.(win?.id)} />
+      <Arcade key={win?.path || "list"} initial={win?.path || null} embedded={!!win?.embedded} onExit={() => ctx?.closeWindow?.(win?.id)} />
     </div>
   );
 }
