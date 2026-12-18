@@ -79,6 +79,46 @@ async function rollLoungeBall(page, scene) {
   console.log("PASS walked to lounge and rolled the ball");
 }
 
+async function recoverGraphics(page) {
+  // Use the real GPU context-loss event, not a synthetic event that leaves GL intact.
+  await page.evaluate(() => {
+    const canvas = document.querySelector('[data-engine="avante-room-step"] canvas');
+    window.skyhouseContextTest = canvas.getContext("webgl2").getExtension("WEBGL_lose_context");
+    if (!window.skyhouseContextTest) throw new Error("WebGL loss simulation is unavailable");
+    window.skyhouseContextTest.loseContext();
+  });
+  const map = page.locator('[data-engine="avante-room-step"][data-ready="map"]');
+  await map.waitFor();
+  assert.match(await map.getByText(/3D isn’t available/).innerText(), /floor plan/);
+  const before = await floorPosition(map);
+  await page.keyboard.down("d");
+  try {
+    await page.waitForFunction(x =>
+      document.querySelector('svg[aria-label="Floor plan"] circle').cx.baseVal.value > (x + 9) * 10 + 4,
+    before.x);
+  } finally {
+    await page.keyboard.up("d");
+  }
+  await map.and(page.locator('[data-gait="idle"]')).waitFor();
+  const moved = await floorPosition(map);
+  const steps = Number(await map.getAttribute("data-steps"));
+  await page.evaluate(() => {
+    // Clear old diagnostics so the assertion requires a freshly drawn frame.
+    const canvas = document.querySelector('[data-engine="avante-room-step"] canvas');
+    delete canvas.dataset.calls;
+    window.skyhouseContextTest.restoreContext();
+    delete window.skyhouseContextTest;
+  });
+  const restored = page.locator('[data-engine="avante-room-step"][data-ready="ready"]');
+  await restored.waitFor({ timeout: 8000 });
+  await page.waitForFunction(() =>
+    Number(document.querySelector('[data-engine="avante-room-step"] canvas').dataset.calls) > 0);
+  assert.deepEqual(await floorPosition(restored), moved);
+  assert.ok(Number(await restored.getAttribute("data-steps")) > steps);
+  assert.match(await restored.getByRole("status").innerText(), /Ball rolled/);
+  console.log("PASS WebGL loss, movement in map mode and actual rendering restored in the same room");
+}
+
 try {
   for (const width of [1440, 390]) {
     const mobile = width === 390;
@@ -96,6 +136,7 @@ try {
       await page.waitForFunction((z) => document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < (z + 8) * 10 - 6, start.z);
       await page.keyboard.up("w");
       await rollLoungeBall(page, scene);
+      await recoverGraphics(page);
     }
     for (const [before, after] of [["Chase", "Eye"], ["Eye", "Portrait"]]) {
       const view = scene.getByRole("button", { name: "View: " + before });

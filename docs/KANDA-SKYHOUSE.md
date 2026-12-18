@@ -1,7 +1,8 @@
-# s&box · Kanda Skyhouse
+# Kanda Afterlight · Kanda Skyhouse
 
-**s&box** is the working title. Launch it from the desktop Library or
-visit `/penthouse/`. Kanda Skyhouse and Room 07 share one game window.
+**Kanda Afterlight** is the browser game; **Kanda Skyhouse** is its first
+playable interior. Launch it from the desktop Library or visit `/penthouse/`.
+Kanda Skyhouse and Room 07 share one game window.
 The former Avante link (`?app=aow`) starts in the foyer. The old Room 07
 links (`/room/`, `?app=openworld` and `#openworld`) start in the studio.
 The old district and street sandbox have no game launchers.
@@ -40,6 +41,7 @@ Content is not a replication of a Rockstar property or its art.
 - Run `node scripts/verify-3d-assets.mjs` and `node --test scripts/test-penthouse.mjs scripts/test-room07*.mjs scripts/test-sandbox.mjs`.
 - Verify the actual rendered rig, movement, controls and layouts at desktop and phone sizes with `node scripts/penthouse-browser.mjs https://<preview>`. A missing model is reported; it is not silently replaced with a box.
 - Shader/WebGL-unavailable hosts retain the real simulation and a floor-plan view rather than claiming to render 3D.
+  If the browser restores WebGL, 3D returns without resetting the room.
 
 ## Living in the apartment
 
@@ -54,7 +56,8 @@ The old `/room/` route selects `?room=studio`. This starts near the shelf.
   Leave it on the shelf for eight simulation seconds to chill it for another
   cycle. Opening an appliance brings it into view. Walk, turn or change
   view to release the camera. Jog overrides the slower pace in the aisle.
-  Focus changes and visiting the CRT pause the apartment.
+  Switching desktop windows or visiting Room 07 pauses the apartment,
+  including its radio.
 - G grabs the tray, journal or ceramic mug. G places the held prop on a
   free nearby surface, or drops it under gravity. The on-screen controls
   show the same actions. Jog toggles faster touch movement.
