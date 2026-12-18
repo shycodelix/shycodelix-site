@@ -273,3 +273,52 @@ test("an opening fridge cannot hand its use button to the neighboring microwave"
     }
   }
 });
+
+test("room-specific floor materials are deterministic and differ in texture and roughness", async () => {
+  const { floorSurface } = await import("../lib/penthouse/surfaces.js");
+  const foyer = floorSurface("entry"), bath = floorSurface("bath");
+  assert.deepEqual(floorSurface("entry"), foyer);
+  assert.equal(foyer.kind, "travertine");
+  assert.equal(bath.kind, "tile");
+  assert.equal(floorSurface("bedroom").kind, "walnut");
+  assert.equal(floorSurface("studio").kind, "concrete");
+  assert.equal(foyer.pixels.length, foyer.resolution ** 2 * 4);
+  assert.ok(new Set(foyer.pixels).size > 8);
+  assert.notDeepEqual(bath.pixels, foyer.pixels);
+  assert.notEqual(bath.roughness, foyer.roughness);
+});
+
+test("floor texture UV repeats by metres, not by the size of the room", async () => {
+  const { floorSurface, surfaceRepeat } = await import("../lib/penthouse/surfaces.js");
+  const material = floorSurface("lounge");
+  assert.deepEqual(surfaceRepeat(material, 4, 8), [2, 4]);
+  assert.deepEqual(surfaceRepeat(material, 6, 3), [3, 1.5]);
+});
+
+test("the lounge ball rebounds off furniture without popping onto it", () => {
+  const s = createPenthouse();
+  const orb = s.room.bodies.find(b => b.id === "orb");
+  const sofa = s.room.boxes.find(b => b.name === "sofa");
+  orb.position = [-3.25, orb.radius, -2.35];
+  orb.velocity = [0, 0, -2];
+  let rebounded = false;
+  for (let i = 0; i < 30; i++) {
+    movePenthouse(s);
+    assert.ok(orb.position[2] >= sofa.max[2] + orb.radius - 1e-6);
+    assert.ok(orb.position[1] <= orb.radius + 1e-6, "side contact is not top support");
+    if (orb.velocity[2] > 0) rebounded = true;
+  }
+  assert.ok(rebounded);
+});
+
+test("the lounge ball cannot roll through the penthouse facade", () => {
+  const s = createPenthouse();
+  const orb = s.room.bodies.find(b => b.id === "orb");
+  orb.position = [-1.4, orb.radius, -7.55];
+  orb.velocity = [.3, 0, -3];
+  for (let i = 0; i < 48; i++) {
+    movePenthouse(s);
+    assert.ok(orb.position[2] >= -PENTHOUSE.halfDepth + orb.radius - 1e-6);
+  }
+  assert.ok(orb.velocity[0] > 0, "wall contact does not reverse tangential velocity");
+});

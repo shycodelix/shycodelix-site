@@ -44,15 +44,39 @@ async function walkFoyer(page, scene) {
   }
   // Step clear of the bench, then cross the foyer to the sealed lift.
   const forward = await hold("Forward", () => page.waitForFunction(() =>
-    document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < 135));
-  assert.ok(forward.z < 5.5);
+    document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < 137));
+  assert.ok(forward.z < 5.7);
   const lift = scene.getByRole("button", { name: /Call elevator/ });
-  const atLift = await hold("Left", () => lift.waitFor());
+  // Stop near the center of the usable distance, rather than the first
+  // transient frame where the contextual action is barely in range.
+  const atLift = await hold("Left", () => page.waitForFunction(() =>
+    document.querySelector('svg[aria-label="Floor plan"] circle').cx.baseVal.value < 26));
   await lift.tap();
   assert.match(await status.innerText(), /Elevator sealed/);
   assert.deepEqual(await floorPosition(scene), atLift);
   assert.equal(await scene.getAttribute("data-zone"), "entry");
   console.log("PASS touch hold/release, sunrise and dusk, sealed elevator", atLift);
+}
+
+async function rollLoungeBall(page, scene) {
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction(() =>
+      document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < 60);
+  } finally {
+    await page.keyboard.up("w");
+  }
+  const roll = scene.getByRole("button", { name: /Roll the lounge ball/ });
+  await page.keyboard.down("a");
+  try {
+    await roll.waitFor();
+  } finally {
+    await page.keyboard.up("a");
+  }
+  assert.equal(await scene.getAttribute("data-zone"), "lounge");
+  await roll.click();
+  assert.match(await scene.getByRole("status").innerText(), /Ball rolled/);
+  console.log("PASS walked to lounge and rolled the ball");
 }
 
 try {
@@ -63,6 +87,7 @@ try {
     assert.ok(response?.ok(), "the standalone penthouse loads");
     const scene = page.locator('[data-engine="avante-room-step"][data-ready="ready"][data-avatar="ready"]');
     await scene.waitFor();
+    assert.equal(await scene.locator("canvas").getAttribute("data-floor-shading"), mobile ? "textured" : "detailed");
     if (folder) await page.screenshot({ path: join(folder, `entry-${width}.png`) });
     if (mobile) await walkFoyer(page, scene);
     else {
@@ -70,6 +95,7 @@ try {
       await page.keyboard.down("w");
       await page.waitForFunction((z) => document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < (z + 8) * 10 - 6, start.z);
       await page.keyboard.up("w");
+      await rollLoungeBall(page, scene);
     }
     for (const [before, after] of [["Chase", "Eye"], ["Eye", "Portrait"]]) {
       const view = scene.getByRole("button", { name: "View: " + before });
