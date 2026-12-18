@@ -87,7 +87,8 @@ test("Lab deep links render eight direct previews on the desktop without auto-op
   const shell = read("components/desktop/DesktopShell.js");
   assert.match(shell, /const directLab = wanted === "lab" && !licences/);
   assert.match(shell, /if \(!directLab\) openApp/);
-  assert.match(shell, /<Lab desktop onOpen=\{\(file\) => openApp\("preview", \{ path: file.src, title: file.name \}\)/);
+  assert.match(shell, /<Lab desktop onOpen=\{openLabPreview\}/);
+  assert.match(shell, /openApp\("preview", \{ path: file.src, title: file.name \}\)/);
   assert.match(shell, /labSurface \? LAB_DOCK_APPS : DOCK_APPS/);
   assert.match(lab, /data-layout=\{desktop \? "desktop" : "folder"\}/);
   for (const file of LAB_FILES) {

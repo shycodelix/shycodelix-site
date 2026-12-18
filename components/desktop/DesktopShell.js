@@ -264,6 +264,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
   const treeRef = useRef(null);
   const saveTimer = useRef(null);
   const layer = useRef(null);
+  const labPreviewOrigin = useRef(null);
   const clock = useClock();
   // The About plate. `openedFrom` is the id to hand focus back to, which is the
   // menu bar's own trigger: a dialog that drops focus on the body is a dialog
@@ -625,6 +626,27 @@ export default function DesktopShell({ initialApp = "finder" }) {
   const runningIds = useMemo(() => new Set(state.windows.map((win) => win.appId)), [state.windows]);
   const focused = topWindow(state);
 
+  const openLabPreview = (file, trigger) => {
+    labPreviewOrigin.current = { trigger, path: file.src, id: null };
+    openApp("preview", { path: file.src, title: file.name });
+  };
+  useEffect(() => {
+    const origin = labPreviewOrigin.current;
+    if (!origin) return;
+    if (!origin.id) {
+      if (focused?.appId !== "preview" || focused.path !== origin.path) return;
+      origin.id = focused.id;
+      layer.current?.querySelector('.desk-win[data-window="preview"][data-focused="true"] [data-kind="close"]')
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    const previous = state.windows.find(win => win.id === origin.id);
+    if (!previous || previous.min || previous.path !== origin.path) {
+      labPreviewOrigin.current = null;
+      if (!focused && origin.trigger.isConnected) origin.trigger.focus({ preventScroll: true });
+    }
+  }, [focused, state.windows]);
+
   const openAbout = useCallback(() => {
     // The element itself, not its id: the row that opened this lives inside a
     // menu that closes at the same moment, and an id is no use once the node it
@@ -741,7 +763,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
       {/* The desktop's own icon, beside the wallpaper. The lab grid opens from
           here, from the play corner label and from the file browser. */}
       {labSurface ? (
-        <Lab desktop onOpen={(file) => openApp("preview", { path: file.src, title: file.name })} />
+        <Lab desktop onOpen={openLabPreview} />
       ) : (
         <div className="desk-icons">
           <button type="button" className="desk-icon" aria-label="Open the lab folder" title="Open the lab folder" onClick={() => openApp("lab")}>
@@ -931,7 +953,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
               onGuide={setGuide}
               onGeometry={(appId, rect) => setSettings((prev) => rememberWindow(prev, appId, rect))}
             >
-              <AppBody appId={win.appId} ctx={ctx} win={win} />
+              <AppBody key={win.appId === "preview" ? win.path : undefined} appId={win.appId} ctx={ctx} win={win} />
             </WindowFrame>
           ))}
         {/* The snap guide: one line, only while a drag is stuck to an edge. */}
