@@ -346,3 +346,39 @@ test("CAD skyline roof is a closed, indexed metre-space mesh within the mobile t
   const scene = readFileSync(new URL("../lib/penthouse/scene.js", import.meta.url), "utf8");
   assert.match(scene, /InstancedMesh\(roofGeometry,/);
 });
+
+test("espresso starts empty, fills on simulation ticks, finishes and resets", async () => {
+  const { espressoState, ESPRESSO_BREW_STEPS } = await import("../lib/penthouse/runtime.js");
+  const s = createPenthouse();
+  assert.deepEqual(espressoState(s), {phase:"idle",fill:0});
+  assert.equal(interact(s,"espresso").ok,false, "can’t run it from the foyer");
+  walkTo(s,"espresso");
+  assert.equal(interact(s).effect,"coffee");
+  assert.deepEqual(espressoState(s), {phase:"brewing",fill:0});
+  assert.equal(nearestTarget(s).label,"Cancel espresso");
+  steps(s,ESPRESSO_BREW_STEPS/2);
+  assert.deepEqual(espressoState(s), {phase:"brewing",fill:.5});
+  steps(s,ESPRESSO_BREW_STEPS/2);
+  assert.deepEqual(espressoState(s), {phase:"ready",fill:1});
+  assert.equal(nearestTarget(s).label,"Clear espresso");
+  interact(s);
+  assert.deepEqual(espressoState(s), {phase:"idle",fill:0});
+  interact(s); steps(s,7);
+  assert.equal(interact(s).message,"Espresso canceled");
+  assert.deepEqual(espressoState(s), {phase:"idle",fill:0});
+  assert.equal(s.inspect,"espresso");
+  movePenthouse(s,{forward:-1});
+  assert.equal(s.inspect,null,"movement releases the close-up");
+});
+
+test("the CAD espresso shell is small and anchored to its island collider", () => {
+  const data = JSON.parse(readFileSync(new URL("../lib/penthouse/espresso-shell.json", import.meta.url)));
+  assert.ok(data.indices.length > 36 && data.indices.length <= 576);
+  assert.ok(data.indices.every(i=>Number.isInteger(i) && i>=0 && i<data.positions.length/3));
+  const s=createPenthouse();
+  const machine=s.room.boxes.find(b=>b.name==="espresso-machine");
+  const island=s.room.boxes.find(b=>b.name==="bar");
+  assert.ok(machine.min[1]<=island.max[1]+.01 && machine.max[1]>1.5);
+  assert.ok(machine.min[0]>island.min[0] && machine.max[0]<island.max[0]);
+  assert.ok(machine.min[2]>island.min[2] && machine.max[2]<island.max[2]);
+});
