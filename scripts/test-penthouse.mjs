@@ -462,3 +462,19 @@ test("the interior finish maps are opaque, reproducible and shared by the uphols
     assert.ok(group.children.some(o=>o.material.map===finishes.cloth&&o.geometry.type==="RoundedBoxGeometry"));
   }
 });
+
+test("permanent walls shade the floor without darkening an open threshold",async()=>{
+  const {floorLight,finishSurface}=await import("../lib/penthouse/surfaces.js");
+  const {walls}=createPenthouse();
+  for(const door of DOORS){
+    const threshold=floorLight(door.x,door.z,walls);
+    const wall=floorLight(door.x,door.z+door.width*.7,walls);
+    assert.ok(threshold.every((n,i)=>n>wall[i]&&Number.isFinite(n)));
+  }
+  for(const kind of ["marble","dawn","dusk"]){
+    const {pixels}=finishSurface(kind);
+    assert.deepEqual(pixels,finishSurface(kind).pixels);
+    assert.ok(new Set(pixels).size>30);
+  }
+  assert.notDeepEqual(finishSurface("dawn").pixels,finishSurface("dusk").pixels);
+});

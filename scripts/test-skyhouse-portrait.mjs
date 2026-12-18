@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Box3, Vector3 } from "three";
+import {readFileSync} from "node:fs";
+import {AVATAR} from "../lib/penthouse/layout.js";
+import {mountAvatar} from "../lib/penthouse/avatar.js";
 import { sculptPortrait } from "../lib/penthouse/portrait.js";
 
 test("the sculpt keeps its original rig scale and draw-call budget with eye and ear detail",()=>{
@@ -29,4 +32,39 @@ test("the chase mesh keeps the portrait silhouette and materials below 20k trian
   assert.deepEqual(chase.children.map(p=>p.name),full.children.map(p=>p.name));
   assert.ok(chase.children.every(p=>p.geometry.attributes.normal.array.every(Number.isFinite)));
   assert.ok(chase.children.reduce((n,p)=>n+p.geometry.index.count/3,0)<20000);
+});
+
+test("chase reduces the real skinned rig and portrait restores its full mesh without swapping bones",async()=>{
+  const T=await import("three");
+  // Provide browser loading APIs in Node. The GLB, weights and both
+  // triangle buffers are real. No image decoding is needed for this check.
+  globalThis.self=globalThis;
+  globalThis.ProgressEvent??=Event;
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+  const glb=readFileSync(new URL("../public"+AVATAR.url,import.meta.url));
+  const avatar=await mountAvatar(T,"data:model/gltf-binary;base64,"+glb.toString("base64"));
+  try{
+    const body=avatar.root.getObjectByName("char1"),rig=body.skeleton;
+    const pose={x:0,y:0,z:0,yaw:0,velocity:[0,-2],pace:.8};
+    const show=portraitView=>{
+      avatar.update({...pose,moving:!portraitView,portraitView},1/60);
+      avatar.root.updateMatrixWorld();
+      let heads=0;
+      avatar.root.traverseVisible(o=>{if(o.name==="Skyhouse portrait")heads++;});
+      assert.equal(heads,1);
+      assert.equal(body.skeleton,rig);
+      const indices=body.geometry.index.array;
+      const v=new Vector3();
+      for(let i=0;i<indices.length;i+=71){
+        body.getVertexPosition(indices[i],v).applyMatrix4(body.matrixWorld);
+        assert.ok(v.toArray().every(Number.isFinite));
+      }
+      return indices;
+    };
+    const chase=show(false),full=show(true);
+    assert.ok(chase.length<full.length*.6, "reduce body triangles by at least 40%");
+    assert.ok(full.length>90000);
+    assert.equal(show(false),chase);
+    assert.equal(show(true),full);
+  }finally{avatar.dispose();}
 });
