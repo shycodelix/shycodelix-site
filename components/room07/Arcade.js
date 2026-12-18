@@ -114,7 +114,7 @@ function drawShooter(g, s) {
 
 const DRAW = { racer: drawRacer, stack: drawStack, shooter: drawShooter };
 
-export default function Arcade({ onExit, initial = null }) {
+export default function Arcade({ onExit, initial = null, embedded = false }) {
   const [best, setBest] = useState({});
   const [pick, setPick] = useState(null);
   const [view, setView] = useState(null);
@@ -306,14 +306,14 @@ export default function Arcade({ onExit, initial = null }) {
               <button type="button" className={styles.control} onClick={leave}>Games</button>
             </>
           ) : null}
-          <button type="button" className={styles.control} onClick={onExit}>Back to the room</button>
+          <button type="button" className={styles.control} onClick={onExit}>{embedded?"Back to installed games":"Back to the room"}</button>
         </div>
       </div>
 
       <p className={styles.pcCredit}>
         {/* The desk the monitor is part of, one hop away and out of the games'
             way: the games stay in this panel, the OS is a route. */}
-        <a className={styles.pcDesk} href="/os/desktop">Desktop OS ↗</a>
+        {!embedded&&<a className={styles.pcDesk} href="/os/desktop">Desktop OS ↗</a>}
         <span>games: original code, MIT · room: MengTo/Skills (MIT) · one accent {ACCENT}</span>
       </p>
     </div>

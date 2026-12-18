@@ -68,6 +68,10 @@ The old `/room/` route selects `?room=studio`. This starts near the shelf.
 - The bathroom has running water, a shower pan and glass, and a flushing
   toilet. The studio desk switches the monitors and mic indicator on air.
   Audio is locally synthesized with Web Audio after a user gesture.
+- Carry the studio camera and press P or tap Take photo to capture the current 3D view
+  without interface overlays. Switch to Eye to frame a first-person shot. Save photo downloads a
+  PNG to your device; nothing is uploaded. The shutter is unavailable in floor-plan mode.
+- Walk to the studio PC and press E or tap Use Studio PC. It launches the 12 existing Shy games in a separate keyboard scope. Back to penthouse closes the PC without moving your character.
 - In Portrait, drag or hold Q/R to orbit. The playable character uses the
   existing CC0 mesh below the collar, skeleton, and locomotion clips.
   `portrait.js` builds an original head, eyes, hair, hoop and collar in

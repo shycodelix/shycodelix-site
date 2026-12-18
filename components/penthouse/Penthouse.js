@@ -9,6 +9,7 @@ import { currentRoom, createPenthouse, espressoState, interact, movePenthouse, n
 import { roomAudio } from "../../lib/penthouse/audio";
 import { SKYHOUSE_TITLE, WORLD_TITLE } from "../../lib/penthouse/identity";
 import { ROOMS } from "../../lib/penthouse/layout.js";
+import StudioPC from "./StudioPC";
 import styles from "./Penthouse.module.css";
 
 const Room07=dynamic(()=>import("../room07/Room07"),{ssr:false,loading:()=> <p role="status">Loading Room 07…</p>});
@@ -30,7 +31,10 @@ export default function Penthouse({win, start="entry"}) {
   const drag=useRef(null),turn=useRef({yaw:0,pitch:0});
   const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 07 on the east side.");
   const [avatar,setAvatar]=useState("loading"),[view,setView]=useState("third"),[archive,setArchive]=useState(false);
-  const archiveVisible=useRef(false);
+  const [photo,setPhoto]=useState(null),[takingPhoto,setTakingPhoto]=useState(false);
+  const photoUrl=useRef(null),shutterBusy=useRef(false);
+  const [pc,setPC]=useState(false);
+  const archiveVisible=useRef(false),pcVisible=useRef(false);
   const jog=useRef(false);
   if (!state.current) {
     const studio = win?.path === "studio";
@@ -43,15 +47,40 @@ export default function Penthouse({win, start="entry"}) {
   }
   function returnFromArchive() { archiveVisible.current=false;setArchive(false); }
 
+  function returnFromPC() { pcVisible.current=false;setPC(false);requestAnimationFrame(()=>canvas.current?.focus()); }
+
   function setCamera() {
     state.current.inspect=null;
     camera.current=camera.current==="third"?"first":camera.current==="first"?"portrait":"third";setView(camera.current);
   }
+  async function takePhoto() {
+    const mounted=paint.current;
+    if(state.current.held!=="camera"||archiveVisible.current||pcVisible.current||shutterBusy.current)return;
+    if(!sceneUp.current||!mounted){setNotice("The camera needs the live 3D view.");return;}
+    shutterBusy.current=true;setTakingPhoto(true);
+    try{
+      const blob=await mounted.capturePhoto();
+      if(paint.current!==mounted)return;
+      if(!blob||!sceneUp.current){setNotice("Photo unavailable. Try again in the live 3D view.");return;}
+      const url=URL.createObjectURL(blob);
+      if(photoUrl.current)URL.revokeObjectURL(photoUrl.current);
+      photoUrl.current=url;
+      setPhoto({url,name:"kanda-afterlight-"+new Date().toISOString().replace(/[:.]/g,"-")+".png"});
+      setNotice("Photo ready to save.");
+    }catch{
+      if(paint.current===mounted)setNotice("Couldn’t capture this frame. Try again.");
+    }finally{
+      if(paint.current===mounted){shutterBusy.current=false;setTakingPhoto(false);}
+    }
+  }
   action.current=(hand=false)=>{
-    if(archiveVisible.current)return;
+    if(archiveVisible.current||pcVisible.current)return;
     listen();
     const out=hand?grab(state.current):interact(state.current);
     setNotice(out.message);sound.current?.click(out.ok);
+    if(out.handoff==="studio-pc"){
+      pcVisible.current=true;held.current={};sound.current?.suspend();setPC(true);
+    }
     if(out.handoff==="room07"){
       archiveVisible.current=true;held.current={};sound.current?.suspend();setArchive(true);
     }
@@ -79,7 +108,7 @@ export default function Penthouse({win, start="entry"}) {
       frame=requestAnimationFrame(tick);
       const dt=previous?Math.min(0.09,(now-previous)/1000):ROOM_STEP;
       previous=now;
-      if(document.hidden||!isActive()||archiveVisible.current){
+      if(document.hidden||!isActive()||archiveVisible.current||pcVisible.current){
         if(audible)sound.current?.suspend();
         audible=false;acc=0;held.current={};return;
       }
@@ -113,7 +142,7 @@ export default function Penthouse({win, start="entry"}) {
       }
     }
     const down=(event)=>{
-      if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest?.("input,textarea,select,[contenteditable=true]")||!isActive()||archiveVisible.current)return;
+      if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest?.("input,textarea,select,[contenteditable=true]")||!isActive()||archiveVisible.current||pcVisible.current)return;
       if(keysFor[event.code])listen();
       const key=keysFor[event.code];
       if(key){held.current[key]=true;event.preventDefault();return;}
@@ -121,6 +150,7 @@ export default function Penthouse({win, start="entry"}) {
       if(event.code==="KeyG"){action.current(true);event.preventDefault();}
       if(event.code==="KeyE"){action.current();event.preventDefault();}
       if(event.code==="KeyV"){setCamera();event.preventDefault();}
+      if(event.code==="KeyP"&&world.held==="camera"){void takePhoto();event.preventDefault();}
     };
     const up=(event)=>{const key=keysFor[event.code];if(key)held.current[key]=false;};
     const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current={};turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
@@ -144,6 +174,8 @@ export default function Penthouse({win, start="entry"}) {
       sound.current?.dispose();sound.current=null;
       ended=true;cancelAnimationFrame(frame);
       sceneUp.current=false;paint.current?.dispose();paint.current=null;
+      if(photoUrl.current)URL.revokeObjectURL(photoUrl.current);
+      photoUrl.current=null;shutterBusy.current=false;
       window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);
       document.removeEventListener("visibilitychange",clear);
       node.removeEventListener("pointerdown",startDrag);node.removeEventListener("pointermove",pointer);
@@ -180,14 +212,17 @@ export default function Penthouse({win, start="entry"}) {
         </div>
         <div className={styles.actions}>
           <button type="button" onClick={setCamera}>View: {view==="third"?"Chase":view==="first"?"Eye":"Portrait"}</button>
+          {hud.held==="camera"&&<button type="button" onClick={takePhoto} disabled={ready!=="ready"||takingPhoto}>Take photo <kbd>P</kbd></button>}
           {hud.hand&&<button type="button" onClick={()=>action.current(true)}>{hud.hand} <kbd>G</kbd></button>}
           <button type="button" onClick={()=>action.current()} aria-disabled={!hud.target} className={styles.use}>{hud.target||"Move near a fixture"} <kbd>E</kbd></button>
         </div>
       </div>
       <footer className={styles.footer}>
         <p role="status">{notice}</p>
+        {photo&&<a className={styles.savePhoto} href={photo.url} download={photo.name}>Save photo</a>}
         <span>WASD · drag or Q/R turn · E use · G grab/drop · V view</span>
       </footer>
+      {pc&&<StudioPC onExit={returnFromPC} />}
       {archive&&<div className={styles.archive} role="dialog" aria-label="Room 07 studio">
         <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>
         <Room07 inStudio onExit={returnFromArchive} />
