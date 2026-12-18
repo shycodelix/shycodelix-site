@@ -14,6 +14,25 @@ Three.js draws the 22 copies with one instanced draw. All variants use the same
 not a walkable outdoor map. The new asset is original game source, not an
 upstream model or a generated image trained on third-party assets.
 
+## Review a visual change on the hosted build
+
+Use the [Avante Engine visual review loop](https://github.com/shycodelix/avante/blob/master/docs/KANDA-VISUAL-REVIEW.md) for the shared brief and reviewer handoff. Keep the game in its existing Three.js and Avante fixed-step stack unless a measured problem warrants a change.
+
+Run the same browser harness against a baseline and the preview under review. Pass deployment origins with no trailing slash and save the captures in separate, fresh folders outside the checkout:
+
+```sh
+node scripts/penthouse-browser.mjs "$BASELINE" /tmp/kanda-baseline
+node scripts/penthouse-browser.mjs "$CANDIDATE" /tmp/kanda-candidate
+BASE="$CANDIDATE" node scripts/workbench-browser.mjs
+node --test scripts/test-penthouse.mjs scripts/test-room07*.mjs scripts/test-sandbox.mjs
+```
+
+Compare matching `entry`, `eye` and `portrait` images at 1440 px and 390 px. For a specific motion or physics issue, record the starting room, camera and lighting, exact input and simulation step so the reviewer can repeat it. Keep the browser and rendering backend the same. Animated pixels can differ even when the interaction is correct; inspect the frames and the test results rather than treating a byte match as the goal.
+
+Check the player path from [Shy Play](https://shycodelix.vercel.app/play/): Kanda is visible on a phone-sized viewport, opens borderless, and Back to Play returns to the launcher. Keep the legacy studio links, Room 07 and the in-world PC working. The existing penthouse browser check plays one PC game as a smoke test, not the whole catalogue. For a release, verify the actual deployed commit and run the route checks against production. Phone-size Chromium results do not establish iPhone GPU performance.
+
+If a second reviewer is available, hand them the two build revisions, matching screenshots and observed test result. Their job is to point out regressions, not edit the change. [Ava’s playbook](ava-coding-playbook.md) uses that same workflow without changing provider or tool access.
+
 ## Rebuild and audit
 
 Use Python 3.12 in a separate authoring environment. Only the resulting JSON is
