@@ -30,6 +30,8 @@ export default function Penthouse({win, start="entry"}) {
   const drag=useRef(null),turn=useRef({yaw:0,pitch:0});
   const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 07 on the east side.");
   const [avatar,setAvatar]=useState("loading"),[view,setView]=useState("third"),[archive,setArchive]=useState(false);
+  const [photo,setPhoto]=useState(null),[takingPhoto,setTakingPhoto]=useState(false);
+  const photoUrl=useRef(null),shutterBusy=useRef(false);
   const archiveVisible=useRef(false);
   const jog=useRef(false);
   if (!state.current) {
@@ -46,6 +48,26 @@ export default function Penthouse({win, start="entry"}) {
   function setCamera() {
     state.current.inspect=null;
     camera.current=camera.current==="third"?"first":camera.current==="first"?"portrait":"third";setView(camera.current);
+  }
+  async function takePhoto() {
+    const mounted=paint.current;
+    if(state.current.held!=="camera"||archiveVisible.current||shutterBusy.current)return;
+    if(!sceneUp.current||!mounted){setNotice("The camera needs the live 3D view.");return;}
+    shutterBusy.current=true;setTakingPhoto(true);
+    try{
+      const blob=await mounted.capturePhoto();
+      if(paint.current!==mounted)return;
+      if(!blob||!sceneUp.current){setNotice("Photo unavailable. Try again in the live 3D view.");return;}
+      const url=URL.createObjectURL(blob);
+      if(photoUrl.current)URL.revokeObjectURL(photoUrl.current);
+      photoUrl.current=url;
+      setPhoto({url,name:"kanda-afterlight-"+new Date().toISOString().replace(/[:.]/g,"-")+".png"});
+      setNotice("Photo ready to save.");
+    }catch{
+      if(paint.current===mounted)setNotice("Couldn’t capture this frame. Try again.");
+    }finally{
+      if(paint.current===mounted){shutterBusy.current=false;setTakingPhoto(false);}
+    }
   }
   action.current=(hand=false)=>{
     if(archiveVisible.current)return;
@@ -121,6 +143,7 @@ export default function Penthouse({win, start="entry"}) {
       if(event.code==="KeyG"){action.current(true);event.preventDefault();}
       if(event.code==="KeyE"){action.current();event.preventDefault();}
       if(event.code==="KeyV"){setCamera();event.preventDefault();}
+      if(event.code==="KeyP"&&world.held==="camera"){void takePhoto();event.preventDefault();}
     };
     const up=(event)=>{const key=keysFor[event.code];if(key)held.current[key]=false;};
     const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current={};turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
@@ -144,6 +167,8 @@ export default function Penthouse({win, start="entry"}) {
       sound.current?.dispose();sound.current=null;
       ended=true;cancelAnimationFrame(frame);
       sceneUp.current=false;paint.current?.dispose();paint.current=null;
+      if(photoUrl.current)URL.revokeObjectURL(photoUrl.current);
+      photoUrl.current=null;shutterBusy.current=false;
       window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);
       document.removeEventListener("visibilitychange",clear);
       node.removeEventListener("pointerdown",startDrag);node.removeEventListener("pointermove",pointer);
@@ -180,12 +205,14 @@ export default function Penthouse({win, start="entry"}) {
         </div>
         <div className={styles.actions}>
           <button type="button" onClick={setCamera}>View: {view==="third"?"Chase":view==="first"?"Eye":"Portrait"}</button>
+          {hud.held==="camera"&&<button type="button" onClick={takePhoto} disabled={ready!=="ready"||takingPhoto}>Take photo <kbd>P</kbd></button>}
           {hud.hand&&<button type="button" onClick={()=>action.current(true)}>{hud.hand} <kbd>G</kbd></button>}
           <button type="button" onClick={()=>action.current()} aria-disabled={!hud.target} className={styles.use}>{hud.target||"Move near a fixture"} <kbd>E</kbd></button>
         </div>
       </div>
       <footer className={styles.footer}>
         <p role="status">{notice}</p>
+        {photo&&<a className={styles.savePhoto} href={photo.url} download={photo.name}>Save photo</a>}
         <span>WASD · drag or Q/R turn · E use · G grab/drop · V view</span>
       </footer>
       {archive&&<div className={styles.archive} role="dialog" aria-label="Room 07 studio">
