@@ -37,7 +37,7 @@ let shellRequests = [];
 let nextChat = () => new Response("{}", { status: 500 });
 let nextShell = () => new Response("{}", { status: 500 });
 
-// The engine's `status.json`, as `scripts/bot-status.mjs` writes it.
+// Legacy rich status shape, kept for compatibility tests.
 const STATUS = {
   schema: 1,
   version: "0.1.0",
@@ -56,14 +56,14 @@ function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-function installFetch() {
+function installFetch(status = STATUS) {
   sends = [];
   chatRequests = [];
   shellRequests = [];
   globalThis.fetch = async (url, init = {}) => {
     const href = typeof url === "string" ? url : url?.href || String(url);
     if (href.startsWith("https://raw.githubusercontent.com/")) {
-      return json(STATUS);
+      return json(status);
     }
     if (href.startsWith("https://api.telegram.org/")) {
       const method = href.split("/").pop();
@@ -280,6 +280,23 @@ test("/status carries the facts beside the session counters", async () => {
   const [text] = sentText();
   assert.match(text, /Last recorded run: Pass 20/);
   assert.match(text, /Queue, as last written/);
+});
+
+test("the public build status does not imply that private jobs or work queues are empty", async () => {
+  const head = "0123456789abcdef".repeat(2) + "01234567";
+  installFetch({ version: "0.4.0", engine: { head }, generated: "2026-12-18T03:26:15.958Z" });
+  const { POST: freshPost } = await import("../app/api/telegram/webhook/route.server.js?public-status-test");
+  for (const command of ["/status", "are you doing the updates"]) {
+    assert.equal((await freshPost(post(command, 939393))).status, 204);
+    const text = sentText().at(-1);
+    assert.ok(text.includes(head));
+    assert.match(text, /0\.4\.0/);
+    assert.match(text, /not published/i);
+    assert.doesNotMatch(text, /none right now|nothing written/i);
+  }
+  assert.equal((await freshPost(post("/jobs", 939393))).status, 204);
+  assert.match(sentText().at(-1), /not published/i);
+  assert.equal(chatRequests.length, 0);
 });
 
 test("a model answer opens with an ack, holds one bit and ends with the lane", async () => {
