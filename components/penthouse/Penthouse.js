@@ -27,7 +27,7 @@ export function StandalonePenthouse() {
 export default function Penthouse({win, start="entry"}) {
   const panel=useRef(null),canvas=useRef(null), state=useRef(null);
   const held=useRef({}), paint=useRef(null), camera=useRef("third"), action=useRef(null), sceneUp=useRef(false);
-  const drag=useRef(null),turn=useRef({yaw:0,pitch:0}),stopAudio=useRef(null);
+  const drag=useRef(null),turn=useRef({yaw:0,pitch:0});
   const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 07 on the east side.");
   const [avatar,setAvatar]=useState("loading"),[view,setView]=useState("third"),[archive,setArchive]=useState(false);
   const archiveVisible=useRef(false);
@@ -52,11 +52,8 @@ export default function Penthouse({win, start="entry"}) {
     listen();
     const out=hand?grab(state.current):interact(state.current);
     setNotice(out.message);sound.current?.click(out.ok);
-    if(out.effect==="radio"){
-      if(out.on)stopAudio.current=startRadio();else {stopAudio.current?.();stopAudio.current=null;}
-    }
     if(out.handoff==="room07"){
-      archiveVisible.current=true;held.current={};setArchive(true);
+      archiveVisible.current=true;held.current={};sound.current?.suspend();setArchive(true);
     }
   };
   useEffect(()=>{
@@ -72,6 +69,7 @@ export default function Penthouse({win, start="entry"}) {
         paint.current=mountPenthouseScene(node,world,{
           onAvatar:(v)=>{if(!ended)setAvatar(v);},
           onContextLost:()=>{sceneUp.current=false;setReady("map");},
+          onContextRestored:()=>{sceneUp.current=true;setReady("ready");},
         });
         sceneUp.current=true;setReady("ready");
       }catch{setReady("map");}
@@ -144,7 +142,7 @@ export default function Penthouse({win, start="entry"}) {
     frame=requestAnimationFrame(tick);
     return ()=>{
       sound.current?.dispose();sound.current=null;
-      ended=true;cancelAnimationFrame(frame);stopAudio.current?.();stopAudio.current=null;
+      ended=true;cancelAnimationFrame(frame);
       sceneUp.current=false;paint.current?.dispose();paint.current=null;
       window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);
       document.removeEventListener("visibilitychange",clear);
@@ -203,23 +201,4 @@ function PenthouseMap({hud,large}){
     <path d="M-3 0L0 -9L3 0Z" fill="#ffc189" transform={`translate(${(hud.x+9)*10} ${(hud.z+8)*10}) rotate(${(hud.yaw||0)*180/Math.PI})`}/>
     <circle cx={(hud.x+9)*10} cy={(hud.z+8)*10} r="4.3"/>
   </svg>;
-}
-function startRadio(){
-  const Controller=window.AudioContext||window.webkitAudioContext;
-  if(!Controller)return ()=>{};
-  let audio;
-  try{audio=new Controller();}catch{return ()=>{};}
-  audio.resume().catch(()=>{});
-  const notes=[146.83,174.61,196,220,196,174.61,130.81,164.81];
-  let beat=0;
-  function play(){
-    if(audio.state!=="running")return;
-    const tone=audio.createOscillator(), level=audio.createGain(), now=audio.currentTime;
-    tone.type="sine";tone.frequency.value=notes[beat++%notes.length];
-    level.gain.setValueAtTime(0,now);level.gain.linearRampToValueAtTime(0.05,now+0.025);
-    level.gain.exponentialRampToValueAtTime(0.0003,now+0.33);
-    tone.connect(level);level.connect(audio.destination);tone.start(now);tone.stop(now+0.36);
-  }
-  play();const timer=window.setInterval(play,450);
-  return ()=>{window.clearInterval(timer);audio.close().catch(()=>{});};
 }

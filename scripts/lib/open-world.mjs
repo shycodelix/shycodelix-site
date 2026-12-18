@@ -15,7 +15,7 @@ export async function floorPosition(scene) {
   }, steps);
 }
 
-// The old Room 07 link starts s&box in the studio. Walk to the shelf and wait for the
+// The old Room 07 link starts Kanda Afterlight in the studio. Walk to the shelf and wait for the
 // original room to render, not just the archive dialog's loading state.
 export async function enterRoom07(page, timeout = 30000) {
   const studio = page.locator('[data-engine="avante-room-step"][data-zone="studio"][data-ready="ready"]');
