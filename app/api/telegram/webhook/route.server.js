@@ -19,6 +19,7 @@ import { timingSafeEqual } from "node:crypto";
 // static export never compiles a `*.server.js` route, so CI did not catch the
 // depth: the server build did, and the deploy failed on it twice.
 import { MAX_CONTENT } from "../../../../lib/llm/router.js";
+import { createStatusReader } from "../../../../lib/llm/ava-status-cache.js";
 import { REVIEW_COMMAND, withAvaReview } from "../../../../lib/llm/ava-review.js";
 import { avaCodingSystem } from "../../../../lib/llm/ava-coding.js";
 import { containsLikelySecret,isSocialOnly, modelExchange, modelHistory, taskWithoutGreeting } from "../../../../lib/llm/ava-conversation.js";
@@ -149,29 +150,20 @@ function buffyPlan(task) {
  */
 const STATUS_URL =
   process.env.AVANTE_STATUS_URL || "https://raw.githubusercontent.com/shycodelix/avante/master/status.json";
-let statusCache = { at: 0, context: null };
+const avanteStatus = createStatusReader(async () => {
+  const res = await fetch(STATUS_URL, { signal: AbortSignal.timeout(2000), headers: { accept: "application/json" } });
+  return res.ok ? res.json() : null;
+});
 
-async function avanteStatus() {
-  if (statusCache.context && Date.now() - statusCache.at < 60_000) return statusCache.context;
-  try {
-    const res = await fetch(STATUS_URL, { signal: AbortSignal.timeout(2000), headers: { accept: "application/json" } });
-    if (!res.ok) return statusCache.context;
-    const data = await res.json().catch(() => null);
-    if (!data) return statusCache.context;
-    statusCache = { at: Date.now(), context: data };
-    return data;
-  } catch {
-    return statusCache.context;
-  }
-}
-
-function statusSummary(status) {
+function statusSummary(snapshot) {
+  const status = snapshot?.body;
   if (!status) return "";
+  const prefix = snapshot.stale ? "Live status unavailable; showing the last cached snapshot.\n" : "";
   if (["run", "queue", "orders", "sync", "tasks", "jobs"].some((key) => Object.hasOwn(status, key))) {
-    return statusBrief(contextFromStatus(status));
+    return prefix + statusBrief(contextFromStatus(status));
   }
   const { version, engine, generated } = contextFromStatus(status);
-  return [
+  return prefix + [
     "Avante Engine status (public build metadata).",
     version && `Version: ${version}.`,
     engine.head && `Engine revision: ${engine.head}.`,
@@ -568,11 +560,11 @@ export async function POST(request) {
   // engine's jobs workflow writes plans/jobs.json and pushes it.
   if (/^\/jobs\b/.test(text)) {
     const command = jobCommand(text) || { action: "list", id: "" };
-    const status = await avanteStatus();
+    const {body: status, stale} = await avanteStatus();
     let reply;
     if (command.action === "list") {
       reply = Array.isArray(status?.jobs)
-        ? applyJobCommand({ jobs: contextFromStatus(status).jobs }, command).reply
+        ? (stale ? "Live status unavailable; showing cached jobs.\n" : "") + applyJobCommand({ jobs: contextFromStatus(status).jobs }, command).reply
         : status
           ? "Job schedules are not published in this status feed."
           : "The status feed could not be reached; the job schedule is unavailable.";

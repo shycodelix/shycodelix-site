@@ -49,7 +49,7 @@ export default function PlayPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-      <DesktopShell />
+      <DesktopShell initialLab />
     </>
   );
 }

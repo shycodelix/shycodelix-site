@@ -586,7 +586,7 @@ body:has(.ho-page)::after {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-rows: repeat(13, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--work-count, 11), minmax(0, 1fr));
   padding: 0 48px;
 }
 .ho-work {
@@ -1034,6 +1034,17 @@ body:has(.ho-page)::after {
   width: max-content;
   animation: ho-marquee 34s linear infinite;
 }
+.ho-brand-strip { min-width: 0; overflow: hidden; position: relative; flex: none; }
+.ho-brand-strip[data-running="no"] .ho-brands-track,
+[data-yx-paused] .ho-brand-strip .ho-brands-track { animation-play-state: paused; }
+.ho-brands-toggle {
+  display: block; margin: 3px 0 0 auto; min-height: 44px; padding: 0 8px;
+  border: 1px solid transparent; background: transparent; color: #dedbd7;
+  font: 600 12px var(--ed-text); cursor: pointer;
+}
+.ho-brands-toggle:is(:hover,:focus-visible,[aria-pressed="true"]) { border-color: currentColor; }
+[data-yx-paused] .ho-brands-toggle { display: none; }
+.ho-work-media[data-art="mark"] img { box-sizing: border-box; object-fit: contain; padding: 12%; background: #17181d; }
 .ho-brands-group {
   display: inline-flex;
   align-items: center;

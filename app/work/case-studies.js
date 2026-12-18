@@ -1,3 +1,4 @@
+import { newestWorkFirst } from "../../lib/work-chronology.js";
 import { clips } from "../videos";
 import { photoByName } from "../photo-set.js";
 
@@ -24,7 +25,7 @@ export const caseStudyOrder = [
   "vcl-ph",
   "lilith",
   "red-bull-wings-cup",
-];
+].sort(newestWorkFirst);
 
 // Clips are looked up from the edits archive so the case studies never carry a
 // second copy of a Drive id. A missing id drops out rather than breaking a page.

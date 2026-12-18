@@ -5,6 +5,7 @@
    loads in a stagger and reveals each tile as it scrolls into view. */
 
 import { useEffect, useRef, useState } from "react";
+import { WORLD_TITLE } from "../../lib/penthouse/identity.js";
 import { LAB_FILES, labStamp } from "../../lib/desktop/lab.js";
 
 function Thumb({ file, desktop }) {
@@ -79,6 +80,11 @@ export default function Lab({ ctx, embedded = false, desktop = false, onOpen }) 
           <p className="lab-stamp" aria-label="Current lab timestamp">{stamp}</p>
         )}
       </header>
+
+      {desktop && <a className="lab-kanda" href="/penthouse/">
+        <img src="/covers/streamer-room.svg" alt="" width={96} height={54} />
+        <span><strong>{WORLD_TITLE}</strong><small>Open game · full viewport</small></span>
+      </a>}
 
       <div className="lab-grid" ref={gridRef} data-armed={armed ? "true" : "false"} aria-label="lab folder">
         {LAB_FILES.map((file, index) => (

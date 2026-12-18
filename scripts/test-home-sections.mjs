@@ -1,13 +1,12 @@
 /* The editorial home's invariants, as data and source properties.
    Run: node --test scripts/test-home-sections.mjs
 
-   Guards the parts a screenshot cannot: thirteen real works in order, every
+   Guards the parts a screenshot cannot: eleven real works in chronology, every
    missing metric left as the literal marker rather than invented, every work
    row carrying a pill, two title lines, three real skills and existing media,
    the three pillars numbered continuously from (01.01) to (03.06), the 21
    client wall names, the seven reveal sections in reading order, one h1, the
-   measured boxes and colours, no link to the reference site, and no
-   reduced-motion branch. */
+   measured boxes and colours, no link to the reference site, and a reduced-motion-safe ticker. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -25,30 +24,20 @@ import {
 
 const root = new URL("../", import.meta.url).pathname;
 const view = readFileSync(root + "components/HomeView.js", "utf8");
+const ticker = readFileSync(root + "components/BrandTicker.js", "utf8");
 const css = readFileSync(root + "app/home.css", "utf8");
 const data = readFileSync(root + "lib/home-data.js", "utf8");
 const brandWall = readFileSync(root + "app/brandWall.js", "utf8");
 
 const EXPECTED_SLUGS = [
-  "pubg-mobile",
-  "acadarena",
-  "abaddon",
-  "ti11",
-  "lionne",
-  "polaris",
-  "avante",
-  "drippy-lab",
-  "glitch-agency",
-  "axa",
-  "shycodelix-site",
-  "clipfarm",
-  "reels-shorts",
+  "glitch-agency", "axa", "reels-shorts", "avante", "pubg-mobile", "acadarena",
+  "abaddon", "ti11", "lionne", "polaris", "drippy-lab",
 ];
 
-test("thirteen real works, in the map's order, each with real media and row fields", () => {
-  assert.equal(HOME_WORKS.length, 13);
+test("eleven featured works newest first, undated last, with real media and fields", () => {
+  assert.equal(HOME_WORKS.length, 11);
   assert.deepEqual(HOME_WORKS.map((work) => work.slug), EXPECTED_SLUGS);
-  assert.equal(new Set(HOME_WORKS.map((work) => work.slug)).size, 13);
+  assert.equal(new Set(HOME_WORKS.map((work) => work.slug)).size, 11);
   fc.assert(
     fc.property(fc.constantFrom(...HOME_WORKS), (work) => {
       assert.ok(existsSync(root + "public" + work.og), `${work.slug}: ${work.og} missing`);
@@ -70,7 +59,7 @@ test("thirteen real works, in the map's order, each with real media and row fiel
 
 test("a work without a measured number keeps the (fill: numbers) marker in data", () => {
   const marked = HOME_WORKS.filter((work) => work.metric === "(fill: numbers)");
-  assert.equal(marked.length, 12);
+  assert.equal(marked.length, 10);
   assert.ok(data.includes("(fill: numbers)"));
   assert.equal(HOME_WORKS.find((work) => work.slug === "ti11").metric, "9–12th · The International 2022");
   assert.ok(!view.includes("(fill: numbers)"), "the marker is not printed on the home");
@@ -149,7 +138,7 @@ test("the 21 clients follow WALL_ORDER and each name resolves to exactly one mar
 test("each client name shows in exactly one visible list on the home, and every WALL_ORDER name resolves to a mark or a wordmark", () => {
   // One wall and one marquee; the rolling names list and footer mark/word wall are gone.
   assert.equal((view.match(/className="ho-clients-wall"/g) || []).length, 1, "one clients wall");
-  assert.equal((view.match(/className="ho-brands-marquee"/g) || []).length, 1, "one brands marquee");
+  assert.equal((view.match(/<BrandTicker/g) || []).length, 1, "one brands marquee");
   assert.doesNotMatch(view, /ho-client-roll|ho-client-name|ho-foot-wall|ho-foot-mark|ho-foot-word/);
   assert.doesNotMatch(css, /\.ho-client-roll|\.ho-client-name|\.ho-foot-wall|\.ho-foot-mark|\.ho-foot-word/);
   const wallBlock = view.slice(view.indexOf('className="ho-clients-wall"'), view.indexOf('className="ho-clients-media"'));
@@ -161,14 +150,14 @@ test("each client name shows in exactly one visible list on the home, and every 
   const clientsStart = view.indexOf('className="ho-clients"');
   const clientsEnd = view.indexOf('</Reveal>', clientsStart);
   const clientsBlock = view.slice(clientsStart, clientsEnd);
-  const marqueeAt = clientsBlock.indexOf('className="ho-brands-marquee"');
+  const marqueeAt = clientsBlock.indexOf('<BrandTicker brands={HOME_CLIENTS}');
   assert.ok(marqueeAt > -1, "marquee is inside the clients section");
   assert.ok(marqueeAt < clientsBlock.indexOf('className="ho-clients-wall"'), "marquee sits above the logo grid");
-  assert.equal((view.match(/ho-brands-marquee/g) || []).length, 1, "kinetic strip appears exactly once");
+  assert.equal((view.match(/<BrandTicker/g) || []).length, 1, "kinetic strip appears exactly once");
   assert.equal((view.match(/ho-foot-marquee/g) || []).length, 0, "old footer strip is removed");
-  const marqueeBlock = clientsBlock.slice(marqueeAt, clientsBlock.indexOf('className="ho-clients-wall"'));
+  const marqueeBlock = ticker;
   assert.match(marqueeBlock, /\[0, 1\]\.map/, "brands marquee has two loop copies");
-  assert.match(marqueeBlock, /HOME_CLIENTS\.map/);
+  assert.match(marqueeBlock, /brands\.map/);
   assert.deepEqual(HOME_CLIENTS, WALL_ORDER);
   const wallSlots = WALL_ORDER.map((name) => {
     if (MARKS.filter((mark) => mark.name === name).length === 1) return { kind: "mark", name };
@@ -218,7 +207,7 @@ test("the home carries its named design parts: kinetic hero, inline statement, w
   assert.match(view, /ho-do-chips/);
   // clients and footer: big type and logo wall
   assert.match(view, /ho-clients-wall/);
-  assert.match(view, /ho-brands-marquee/);
+  assert.match(ticker, /ho-brands-marquee/);
   assert.doesNotMatch(view, /ho-client-roll|ho-foot-wall/);
   // nav: bottom corners are about left and play right, with the old labels gone
   assert.doesNotMatch(view + data, /href="\/os\/desktop">lab/);
@@ -255,8 +244,7 @@ test("the measured boxes, colours and 129px headings are stated at 1440", () => 
     if (name === "ho-foot") assert.match(css, /\.page\.cr \.ho-foot\s*\{[^}]*height:\s*573px/s);
     else assert.match(css, new RegExp(`\\.${name}\\s*\\{[^}]*height:\\s*${height}px`, "s"), `${name} height ${height}px`);
   }
-  // motion stays on everywhere; no reduced-motion branch
-  assert.doesNotMatch(view + css + data, /prefers-reduced-motion/);
+  assert.match(readFileSync(root + "app/yx-motion.css", "utf8"), /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.ho-brands-toggle/);
   // labels invert on the orange and black sections
   assert.match(view, /className="ho-what"[^>]*data-cb-invert="true"/);
   assert.match(view, /className="ho-clients"[^>]*data-cb-invert="true"/);

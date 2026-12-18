@@ -10,11 +10,19 @@
    entry of its own.
    --------------------------------------------------------------------------- */
 import { useEffect, useRef, useState } from "react";
+import { caseStudies } from "./case-studies";
 import Reveal from "../../components/Reveal";
 import { FILTERS, WORK_ROWS } from "./rows";
-import { HOME_EMAIL } from "../../lib/home-data";
+import { HOME_EMAIL, HOME_WORKS } from "../../lib/home-data";
 
 const ALL = "all work";
+
+function previewOf(slug) {
+  const work = HOME_WORKS.find((entry) => entry.slug === slug);
+  if (work) return { src: work.media, focus: work.mediaFocus, fit: work.mediaFit };
+  const lead = caseStudies[slug]?.lead;
+  return { src: lead?.src || `/og/${slug}.png`, focus: lead?.focus };
+}
 
 function readLane() {
   try {
@@ -110,8 +118,9 @@ export default function WorkIndex() {
         </p>
       ) : (
         <ol className="wx-rows">
-          {rows.map((row, index) => (
-            <Reveal as="li" key={row.slug} delay={Math.min(index, 8) * 35}>
+          {rows.map((row, index) => {
+            const preview = previewOf(row.slug);
+            return <Reveal as="li" key={row.slug} delay={Math.min(index, 8) * 35}>
               <a
                 className="wx-row"
                 href={`/work/${row.slug}/`}
@@ -120,6 +129,9 @@ export default function WorkIndex() {
                 onFocus={() => showFollower(index)}
                 onBlur={() => showFollower(-1)}
               >
+                <span className="wx-row-preview" data-art={preview.fit}>
+                  <img src={preview.src} alt="" loading="lazy" decoding="async" style={{ objectPosition: preview.focus || "center" }} />
+                </span>
                 <span className="wx-row-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                 <span>
                   <span className="wx-name" style={{ viewTransitionName: `case-${row.slug}` }}>
@@ -133,8 +145,8 @@ export default function WorkIndex() {
                 <span className="wx-tags">{row.tags.join(" · ")}</span>
                 <span className="wx-go">Case Study</span>
               </a>
-            </Reveal>
-          ))}
+            </Reveal>;
+          })}
         </ol>
       )}
 
@@ -146,15 +158,12 @@ export default function WorkIndex() {
           touch and under reduced motion (the sheet owns that). Media is the
           row's own archive frame at native resolution — never a derivative. */}
       <div ref={followerRef} className="follow-box" data-shown="no" aria-hidden="true">
-        {rows.map((row) => (
-          <span key={row.slug} className="follow-cell" data-follow-cell data-active="no">
-            {row.poster ? (
-              <img src={row.poster} alt="" width={row.posterWidth || 1600} height={row.posterHeight || 1000} loading="lazy" decoding="async" style={{ objectPosition: row.posterFocus || "50% 30%" }} />
-            ) : (
-              <span className="follow-cell-code" aria-hidden="true">{row.code}</span>
-            )}
-          </span>
-        ))}
+        {rows.map((row) => {
+          const preview = previewOf(row.slug);
+          return <span key={row.slug} className="follow-cell" data-follow-cell data-active="no">
+            <img src={preview.src} data-art={preview.fit} alt="" width={1600} height={1000} loading="lazy" decoding="async" style={{ objectPosition: preview.focus || "center" }} />
+          </span>;
+        })}
       </div>
     </>
   );

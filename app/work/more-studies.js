@@ -36,6 +36,7 @@ export const moreStudies = {
       ["Role", "Senior Event Marshal"],
       ["Check", "(fill: numbers) — events worked, players on the floor"],
     ],
+    verify: { label: "CONQuest Festival 2023", href: "https://www.smxconventioncenter.com/events/conquest-festival-2023/" },
     sections: [
       {
         n: "01",
@@ -216,6 +217,7 @@ export const moreStudies = {
       ["Role", "Talent Acquisition Agent SEA"],
       ["Check", "(fill: numbers) — creators signed"],
     ],
+    verify: { label: "Visit Glitch Agency", href: "https://glitch.inc/" },
     sections: [
       {
         n: "01",
@@ -249,6 +251,7 @@ export const moreStudies = {
       ["Role", "Agency Unit Head"],
       ["Check", "(fill: numbers) — unit size and production"],
     ],
+    verify: { label: "About AXA Philippines", href: "https://www.axa.com.ph/about-us" },
     sections: [
       {
         n: "01",

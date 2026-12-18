@@ -22,10 +22,10 @@ const keyMap=[["up","Forward","↑"],["left","Left","←"],["down","Back","↓"]
 
 export function StandalonePenthouse() {
   const room = useSearchParams().get("room");
-  return <Penthouse key={room} start={room === "studio" ? "studio" : "entry"} />;
+  return <Penthouse key={room} start={room === "studio" ? "studio" : "entry"} standalone />;
 }
 
-export default function Penthouse({win, start="entry"}) {
+export default function Penthouse({win, start="entry", standalone=false}) {
   const panel=useRef(null),canvas=useRef(null), state=useRef(null);
   const held=useRef({}), paint=useRef(null), camera=useRef("third"), action=useRef(null), sceneUp=useRef(false);
   const drag=useRef(null),turn=useRef({yaw:0,pitch:0});
@@ -197,7 +197,7 @@ export default function Penthouse({win, start="entry"}) {
     <section ref={panel} className={styles.shell} aria-label={`${WORLD_TITLE} · ${SKYHOUSE_TITLE}`} data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
       <header className={styles.header}>
         <div><span>{WORLD_TITLE} / 01</span><h1>{SKYHOUSE_TITLE}</h1></div>
-        <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>
+        {standalone ? <a className={styles.backToPlay} href="/play/">Back to Play</a> : <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>}
       </header>
       <div className={styles.stage}>
         <canvas ref={canvas} tabIndex={0} className={styles.canvas} aria-label="Walkable first and third person penthouse. Use W A S D or movement buttons." />

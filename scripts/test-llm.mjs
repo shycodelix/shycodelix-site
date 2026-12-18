@@ -1205,3 +1205,25 @@ test("cancelled Ava requests release the catalogue, model and quota fetches with
     assert.ok(!out.attempts.some(({ status }) => status === 0 || status === -1));
   }
 });
+
+test("Ava's Engine status coalesces refresh, labels stale data and expires it", async () => {
+  const { createStatusReader } = await import("../lib/llm/ava-status-cache.js");
+  let now = 0, calls = 0, value = {version: "1", engine: {head: "abc"}};
+  const read = createStatusReader(async () => {
+    calls++;
+    if (value instanceof Error) throw value;
+    return value;
+  }, () => now);
+  const [first, joined] = await Promise.all([read(), read()]);
+  assert.deepEqual(first, {body: value, stale: false});
+  assert.deepEqual(joined, first);
+  assert.equal(calls, 1);
+  now = 60_000;
+  value = ["not a status document"];
+  assert.deepEqual(await read(), {body: first.body, stale: true});
+  now = 300_000;
+  value = new Error("temporary outage");
+  assert.deepEqual(await read(), {body: null, stale: false});
+  value = {version: "2", engine: {head:"def"}};
+  assert.deepEqual(await read(), {body: value, stale: false});
+});
