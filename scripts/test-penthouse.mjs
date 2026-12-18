@@ -400,3 +400,81 @@ test("carried props stay inside the room and a walking drop keeps bounded moment
   movePenthouse(state);
   assert.ok(camera.position[2] < z);
 });
+
+test("foot speed builds over a stride, respects carried weight and stops on release",()=>{
+  const pace = (load, run) => {
+    const s=createPenthouse();
+    s.held=load;
+    const start=s.room.player.z;
+    movePenthouse(s,{forward:1,run});
+    const first=start-s.room.player.z;
+    steps(s,12,{forward:1,run});
+    const before=s.room.player.z;
+    movePenthouse(s,{forward:1,run});
+    const last=before-s.room.player.z;
+    assert.ok(first>0 && first<last);
+    const stop=s.room.player.z;
+    steps(s,5);
+    assert.equal(s.room.player.z,stop);
+    assert.equal(s.moving,false);
+    assert.equal(s.room.player.bob,0);
+    return last;
+  };
+  assert.ok(pace("cup",false)<pace(null,false));
+  assert.ok(pace(null,false)<pace(null,true));
+});
+
+test("loose props slide along walls and furniture without climbing their sides",()=>{
+  for(const id of ["book","camera","cup","key-fob","meal"]){
+    for(const obstacle of ["partition-bed-door","sofa","wall-east"]){
+      const s=createPenthouse();
+      s.meal="free";
+      const item=s.room.bodies.find(b=>b.id===id);
+      const wall=s.room.boxes.find(b=>b.name===obstacle);
+      const edge=wall.min[0]-item.size[0]/2;
+      const z=(wall.min[2]+wall.max[2])/2;
+      item.position=[edge-.01,.35,z];item.velocity=[1.2,0,.3];item.sleeping=false;
+      steps(s,18);
+      assert.ok(item.position[0]<=edge+1e-6,id+" entered "+obstacle);
+      assert.ok(item.position[1]<.35);
+      assert.ok(item.position[2]>z);
+    }
+  }
+});
+
+test("the interior finish maps are opaque, reproducible and shared by the upholstered furniture",async()=>{
+  const {finishSurface}=await import("../lib/penthouse/surfaces.js");
+  const {buildFurnishing}=await import("../lib/penthouse/furnishings.js");
+  const THREE=await import("three");
+  const finishes={};
+  for(const kind of ["oak","rug","cloth","plaster"]){
+    const {pixels,resolution}=finishSurface(kind);
+    assert.deepEqual(pixels,finishSurface(kind).pixels);
+    assert.equal(pixels.length,resolution**2*4);
+    assert.ok(pixels.every((v,i)=>i%4!==3||v===255));
+    assert.ok(new Set(pixels).size>32);
+    finishes[kind]=new THREE.DataTexture(pixels,resolution,resolution);
+  }
+  finishes.linen=finishes.cloth;
+  for(const kind of ["bed","couch"]){
+    const group=buildFurnishing(THREE,kind,[1,1],1,finishes);
+    assert.ok(group.children.some(o=>o.material.map===finishes.oak));
+    assert.ok(group.children.some(o=>o.material.map===finishes.cloth&&o.geometry.type==="RoundedBoxGeometry"));
+  }
+});
+
+test("permanent walls shade the floor without darkening an open threshold",async()=>{
+  const {floorLight,finishSurface}=await import("../lib/penthouse/surfaces.js");
+  const {walls}=createPenthouse();
+  for(const door of DOORS){
+    const threshold=floorLight(door.x,door.z,walls);
+    const wall=floorLight(door.x,door.z+door.width*.7,walls);
+    assert.ok(threshold.every((n,i)=>n>wall[i]&&Number.isFinite(n)));
+  }
+  for(const kind of ["marble","dawn","dusk"]){
+    const {pixels}=finishSurface(kind);
+    assert.deepEqual(pixels,finishSurface(kind).pixels);
+    assert.ok(new Set(pixels).size>30);
+  }
+  assert.notDeepEqual(finishSurface("dawn").pixels,finishSurface("dusk").pixels);
+});

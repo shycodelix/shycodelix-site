@@ -43,6 +43,25 @@ Content is not a replication of a Rockstar property or its art.
 - Shader/WebGL-unavailable hosts retain the real simulation and a floor-plan view rather than claiming to render 3D.
   If the browser restores WebGL, 3D returns without resetting the room.
 
+### Interior rendering and movement
+
+The paired ink landscapes, marble, oak grain, limewash, cloth and woven runner are original 128 × 128
+procedural maps in `lib/penthouse/surfaces.js`. The upholstery uses the
+rounded box geometry bundled with Three.js. The lounge window light is
+a stylized projection that fades with the blind travel. Contact shadows
+follow the simulated support under each prop. No external media is required.
+
+The chase view samples the same sculpt at a lower resolution. Its body
+uses the MIT-licensed meshoptimizer simplifier bundled with Three.js.
+It reuses the rig's vertex attributes with a smaller triangle index. When
+WebAssembly is unavailable, the full body remains usable. Portrait mode
+restores the full body and creates the close-up sculpt on first use. The knit collar covers the cut at the original
+shirt. While walking, the rig turns toward actual travel and scales its
+animation to the distance covered. Walking builds to full speed over eight
+fixed steps. Carrying reduces speed by 16%. Releasing the controls stops
+movement immediately. A loose item checks both horizontal axes against
+solid obstacles before the engine resolves gravity and support.
+
 ## Living in the apartment
 
 The Library launcher and `/penthouse/` use the same scene and room step.

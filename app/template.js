@@ -26,7 +26,7 @@ export default function Template({ children }) {
   useEffect(() => {
     const warm = (event) => {
       const a = event.target.closest?.("a[href]");
-      if (!a || a.target === "_blank" || a.origin !== window.location.origin) return;
+      if (!a || a.hasAttribute("download") || a.target === "_blank" || a.origin !== window.location.origin) return;
       const url = a.pathname + a.search;
       if (url !== window.location.pathname + window.location.search) router.prefetch(url);
     };
