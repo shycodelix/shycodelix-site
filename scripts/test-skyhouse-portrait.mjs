@@ -21,3 +21,12 @@ test("the sculpt keeps its original rig scale and draw-call budget with eye and 
     assert.equal(part.geometry.attributes.color.count,part.geometry.attributes.position.count);
   }
 });
+
+test("the chase mesh keeps the portrait silhouette and materials below 20k triangles",()=>{
+  const full=sculptPortrait(), chase=sculptPortrait(true);
+  const bounds=new Box3().setFromObject(full), reduced=new Box3().setFromObject(chase);
+  for(const end of ["min","max"])assert.ok(bounds[end].distanceTo(reduced[end])<.012);
+  assert.deepEqual(chase.children.map(p=>p.name),full.children.map(p=>p.name));
+  assert.ok(chase.children.every(p=>p.geometry.attributes.normal.array.every(Number.isFinite)));
+  assert.ok(chase.children.reduce((n,p)=>n+p.geometry.index.count/3,0)<20000);
+});
