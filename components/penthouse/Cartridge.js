@@ -10,7 +10,7 @@ export default function Cartridge() {
   const row=query.getAll("game").length===1?studioGame(query.get("game")):null;
   if(!row)return <p role="status">No game selected.</p>;
   const target=playTarget(row);
-  return <main data-cartridge={row.id} style={{minHeight:"100dvh",background:"#171923",color:"#fff2de"}}>
+  return <div data-cartridge={row.id}>
     <AppBody key={row.id} appId={target.id} win={{path:target.path,embedded:true}} ctx={{closeWindow:()=>window.parent.postMessage("kanda:game-library",window.location.origin)}} />
-  </main>;
+  </div>;
 }
