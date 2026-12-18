@@ -1,7 +1,7 @@
 "use client";
 /* CLIPFARM.EXE — the clipping studio, in a desk window. The four real app
    views from the clipfarm repository (MIT) switch between the farm and the
-   clips room, dark and light, with the release link one click away. */
+   clips room, dark and light, with the current guide and archived download. */
 
 import { useState } from "react";
 import { PIPELINE_NOTE, PIPELINE_RUNS, pipelinePanel } from "../../lib/desktop/clip-pipeline.js";
@@ -63,7 +63,7 @@ export default function Clipfarm() {
 
       <p className="cfarm-line">
         A Rust desktop clipping studio: the 60-second wall, burned-in captions, 9:16 export and a raw trim bypass.
-        No cloud, no credits — FFmpeg, ffprobe and yt-dlp ship with it.
+        Clipfarm’s source now lives in Avante Engine. The standalone v0.2.1 installers remain available in the archive.
       </p>
 
       <PipelinePanel />
@@ -76,10 +76,12 @@ export default function Clipfarm() {
             </button>
           ))}
         </div>
-        <a className="shy-btn" data-size="sm" href="https://github.com/shycodelix/clipfarm/releases/latest" target="_blank" rel="noreferrer">
-          Download clipfarm
+        <a className="shy-btn" data-size="sm" href="https://github.com/shycodelix/avante/blob/master/docs/video-editing.md" target="_blank" rel="noreferrer">
+          Video editing in Avante
         </a>
-        <span className="cfarm-note">MIT · runs on your machine</span>
+        <a className="cfarm-note" href="https://github.com/shycodelix/clipfarm/releases/tag/v0.2.1" target="_blank" rel="noreferrer">
+          Archived v0.2.1 installers
+        </a>
       </footer>
     </div>
   );

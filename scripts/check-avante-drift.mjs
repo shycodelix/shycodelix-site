@@ -16,9 +16,8 @@
 
    A consumer pins the engine in one of two shapes, and the audit has to know
    both or it invents drift that is not there: `engine.lock.json` (this repo,
-   `avanteesports`) and `avante.manifest.json` (`clipfarm`, which stamps its
-   adapter contract beside the revision). The second one is why a report that
-   only knew the first called clipfarm unpinned.
+   `avanteesports`) and `avante.manifest.json` (for older consumers that stamp the
+   adapter digest beside their revision).
 
    It also hashes the committed WASM and compares it with the digest in
    upstream's manifest, which is the one check that can tell "the pin is old"
@@ -44,7 +43,6 @@ const WASM = "public/avante/avante_engine.wasm";
 // constant is only the fallback for a lock written before the ledger existed.
 const FALLBACK_CONSUMERS = [
   { repository: "shycodelix/avanteesports", branches: ["main", "master"] },
-  { repository: "shycodelix/clipfarm", branches: ["main", "master"] },
 ];
 
 const strict = process.argv.includes("--strict");
@@ -78,7 +76,7 @@ async function discoverPin(repository, branches) {
     }
     const manifest = await getJson(raw(repository, branch, MANIFEST));
     if (manifest?.engine?.revision) {
-      // `clipfarm` stamps a digest of its adapter contract body beside the
+      // Older consumers stamp a digest of the adapter contract beside the
       // revision, so the audit can report three states, not two: same revision,
       // same bytes, same contract.
       return { revision: manifest.engine.revision, source: MANIFEST, branch, digest: manifest.digest ?? null };
