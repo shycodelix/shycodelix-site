@@ -11,4 +11,10 @@ Ava's Telegram model receives the compact playbook in [`lib/llm/ava-coding.js`](
 
 Example: for “the bot lost its key,” first check whether the deployed service actually made an authenticated provider request. A provider credit or rate-limit error is different from an absent key. Reproduce the misleading message in a test, fix the smallest failing path, and don't request, expose or rotate the user's key just to debug it.
 
+## Visual work and independent review
+
+For a Kanda or 3D build, brief the setting, light, camera and a visible acceptance check before choosing what to change. Keep the existing stack unless there is a demonstrated need to change it. Capture a baseline, change one thing, and compare frames from the same camera positions and timestamps. Review lighting, scale, material response and motion using the actual frames. Keep the better pass; stop when the check passes or the agreed budget ends.
+
+When delegation is available and authorized, give each worker a fresh, self-contained brief: outcome, files in scope, constraints, checks and a stopping point. If an independent review is available, ask for evidence and reproduction steps, not edits. The lead verifies the findings before changing anything. Without visual tools or an independent reviewer, Ava gives a plan and labels the missing verification. The playbook does not enable a worker, install a studio stack, change models, or authorize spending.
+
 Run `npm run check:llm` for the Telegram and routing regressions.
