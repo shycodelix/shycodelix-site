@@ -1084,6 +1084,27 @@ test("Ava discovers replacement text lanes without loosening zero-price or retry
   assert.deepEqual(exhausted.calls.map(c=>c.body.model), models.slice(0,2));
 });
 
+test("Ava skips cooling replacements before spending the next turn's attempt budget", async () => {
+  const models = ["alpha/one:free", "beta/two:free", "gamma/three:free", "delta/four:free"];
+  const catalog = models.map(id => ({
+    id,
+    architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+    pricing: { prompt: "0", completion: "0" },
+  }));
+  const { calls, circuit, run } = avaFixture((model, attempt) =>
+    attempt <= 2 ? new Response(null, { status: 503 }) : avaReply(model), catalog);
+  assert.equal((await run()).fallback, true);
+  assert.deepEqual(calls.map(c => c.body.model), models.slice(0, 2));
+  for (const model of models.slice(0, 2)) assert.ok(coolingFor(circuit, "openrouter:" + model));
+
+  const out = await run();
+  assert.equal(out.reply, "Indigo.");
+  assert.equal(out.route.model, models[2]);
+  assert.equal(out.hops, 1, "cooling models do not use up hops");
+  assert.deepEqual(calls.map(c => c.body.model), models.slice(0, 3));
+  assert.deepEqual(calls.at(-1).body.provider.max_price, { prompt: 0, completion: 0, request: 0, image: 0 });
+});
+
 test("Ava names the model resolved by the free router", async () => {
   const {run} = avaFixture((model,n) => n === 1 ? new Response(null, {status:429}) : avaReply(avaModels[0]), [avaCatalog.at(-1), avaCatalog[0]]);
   const out = await run({pinned:"openrouter/free"});
