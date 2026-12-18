@@ -4,6 +4,7 @@
    clips room, dark and light, with the release link one click away. */
 
 import { useState } from "react";
+import { PIPELINE_NOTE, PIPELINE_RUNS, pipelinePanel } from "../../lib/desktop/clip-pipeline.js";
 
 const VIEWS = [
   ["farm", "The farm"],
@@ -13,6 +14,28 @@ const THEMES = [
   ["dark", "Dark"],
   ["light", "Light"],
 ];
+
+function PipelinePanel() {
+  const panel = pipelinePanel(PIPELINE_RUNS);
+  return (
+    <section className="cfarm-pipeline" aria-label="Clip pipeline numbers">
+      <div className="cfarm-pipeline-head">
+        <h3>{panel.title}</h3>
+        <span className="cfarm-note">first cut · render per output minute</span>
+      </div>
+      <p className="cfarm-pipeline-line">{panel.line}</p>
+      <ul className="cfarm-pipeline-rows">
+        {panel.rows.map((row) => (
+          <li key={row.id}>
+            <span className="cfarm-pipeline-id">{row.id} · {row.kind} · {row.status}</span>
+            <span>{row.line}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="cfarm-note">{PIPELINE_NOTE}</p>
+    </section>
+  );
+}
 
 export default function Clipfarm() {
   const [view, setView] = useState("farm");
@@ -42,6 +65,8 @@ export default function Clipfarm() {
         A Rust desktop clipping studio: the 60-second wall, burned-in captions, 9:16 export and a raw trim bypass.
         No cloud, no credits — FFmpeg, ffprobe and yt-dlp ship with it.
       </p>
+
+      <PipelinePanel />
 
       <footer className="cfarm-foot">
         <div className="cfarm-tabs" role="group" aria-label="clipfarm palette">
