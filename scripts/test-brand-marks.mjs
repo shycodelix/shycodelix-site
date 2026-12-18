@@ -89,13 +89,13 @@ test("the Avante mark is the complete source mark with equal 9% padding", () => 
 });
 
 test("the kinetic brand strip appears exactly once, inside the clients section", () => {
-  assert.equal((view.match(/ho-brands-marquee/g) || []).length, 1);
+  assert.equal((view.match(/<BrandTicker/g) || []).length, 1);
   assert.equal((view.match(/ho-foot-marquee/g) || []).length, 0);
   const clientsStart = view.indexOf('className="ho-clients"');
   const clientsEnd = view.indexOf("</Reveal>", clientsStart);
   const clients = view.slice(clientsStart, clientsEnd);
-  assert.ok(clients.includes('className="ho-brands-marquee"'), "strip is inside clients");
-  assert.ok(clients.indexOf('className="ho-brands-marquee"') < clients.indexOf('className="ho-clients-wall"'), "strip sits above the logo grid");
+  assert.ok(clients.includes('<BrandTicker brands={HOME_CLIENTS}'), "strip is inside clients");
+  assert.ok(clients.indexOf('<BrandTicker brands={HOME_CLIENTS}') < clients.indexOf('className="ho-clients-wall"'), "strip sits above the logo grid");
   assert.match(css, /\.ho-brands-track\s*\{[^}]*animation:\s*ho-marquee/s, "strip keeps its motion");
   assert.match(css, /@keyframes ho-marquee/);
 });

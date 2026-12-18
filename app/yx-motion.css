@@ -229,6 +229,7 @@ body:has(.yx-field, .desk[data-surface="lab"]) .yx-motion-switch { display: inli
 
 @media (prefers-reduced-motion: reduce) {
   .yx-signature { animation: none; }
+  .ho-brands-toggle { display: none; }
   body:has(.yx-track) :is(.rt, .rt *, .cb-set *, .curtain),
   body:has(.yx-track) .rt *::before,
   body:has(.yx-track) .rt *::after {

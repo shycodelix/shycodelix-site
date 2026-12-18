@@ -232,7 +232,7 @@ function WindowFrame({ win, area, peers, focused, dispatch, onGeometry, onGuide,
 }
 
 /* ---------- the desk ---------- */
-export default function DesktopShell({ initialApp = "finder" }) {
+export default function DesktopShell({ initialApp = "finder", initialLab = false }) {
   const [state, dispatch] = useReducer(windowsReducer, undefined, () => createState());
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [openMenu, setOpenMenu] = useState(null);
@@ -244,7 +244,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
   // rendered it and the re-shell kept its styles but dropped the element, so
   // the room's own flow had no way back.
   const [fromRoom, setFromRoom] = useState(false);
-  const [labSurface, setLabSurface] = useState(false);
+  const [labSurface, setLabSurface] = useState(initialLab);
   const [query, setQuery] = useState("");
   const [activeRow, setActiveRow] = useState(0);
   // The home tree, indexed once on the first open of Spotlight. One walk, one
@@ -358,6 +358,8 @@ export default function DesktopShell({ initialApp = "finder" }) {
     try {
       const saved = JSON.parse(window.localStorage.getItem(DESK_STORE_KEY) || "{}");
       setSettings(normalizeSettings(saved));
+      // The play lab starts with visible files, not a window covering the canvas.
+      if (initialLab) return;
       // One app in the URL means one window: the session is not restored over it.
       const params = new URLSearchParams(window.location.search);
       if (appById(desktopLink(params.get("app") || window.location.hash.slice(1)).id)) return;
@@ -394,6 +396,11 @@ export default function DesktopShell({ initialApp = "finder" }) {
 
   const openApp = useCallback(
     (id, options = {}) => {
+      if (id === "sbox") {
+        const path = options.path === "studio" ? "/penthouse/?room=studio" : "/penthouse/";
+        window.location.assign(path);
+        return;
+      }
       const app = appById(id);
       if (!app) {
         setNotice(`No app called “${id}”.`);
@@ -438,7 +445,7 @@ export default function DesktopShell({ initialApp = "finder" }) {
     // ?panel=licences is a shareable door into Settings, on the licences
     // section, so the pause menu and a link land on the same screen.
     const licences = params.get("panel") === "licences";
-    const directLab = wanted === "lab" && !licences;
+    const directLab = !licences && (wanted === "lab" || (initialLab && !appById(wanted)));
     setLabSurface(directLab);
     if (!directLab) openApp(licences ? "settings" : wanted && appById(wanted) ? wanted : initialApp, { path: licences ? undefined : path });
     if (licences) {

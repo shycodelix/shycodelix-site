@@ -382,3 +382,21 @@ test("the CAD espresso shell is small and anchored to its island collider", () =
   assert.ok(machine.min[0]>island.min[0] && machine.max[0]<island.max[0]);
   assert.ok(machine.min[2]>island.min[2] && machine.max[2]<island.max[2]);
 });
+
+test("carried props stay inside the room and a walking drop keeps bounded momentum", async () => {
+  const { grab } = await import("../lib/penthouse/runtime.js");
+  const state = createPenthouse();
+  const camera = state.room.bodies.find(({id}) => id === "camera");
+  state.held = camera.id;
+  Object.assign(state.room.player, {x:0,z:-PENTHOUSE.halfDepth+PLAYER.radius,yaw:0});
+  movePenthouse(state);
+  assert.ok(camera.position[2]-camera.size[2]/2 >= -PENTHOUSE.halfDepth-1e-8);
+  Object.assign(state.room.player,{x:.3,z:1.25,yaw:0});
+  movePenthouse(state,{forward:1,run:true});
+  const dropped = grab(state);
+  assert.match(dropped.message,/Released/);
+  assert.ok(camera.velocity[2] < 0 && camera.velocity[2] >= -1.25);
+  const z = camera.position[2];
+  movePenthouse(state);
+  assert.ok(camera.position[2] < z);
+});

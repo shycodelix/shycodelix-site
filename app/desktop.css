@@ -2390,3 +2390,17 @@ body:has(.desk[data-surface="lab"]) .cb-set { display: none; }
 [data-yx-paused] .lab-desktop-art { animation-play-state: paused; }
 /* Keep the direct workspace visible while the generic route wrapper settles. */
 .rt:has(.desk[data-surface="lab"]) { opacity: 1 !important; transform: none !important; }
+
+
+.desk .lab-kanda {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 12px;
+  box-sizing: border-box; width: fit-content; min-height: 52px; margin: 0 0 14px;
+  padding: 4px 14px 4px 4px; border-radius: 9px;
+  background: var(--n-900); color: var(--n-50); text-decoration: none;
+}
+.desk .lab-kanda img { display: block; width: 68px; height: 42px; object-fit: cover; border-radius: 6px; }
+.desk .lab-kanda span { display: grid; gap: 2px; }
+.desk .lab-kanda small { color: #deddd9; font-size: 11px; }
+.desk .lab-kanda:hover { background: #33332f; }
+.desk .lab-kanda:active { background: #4a483f; }
+.desk .lab-kanda:focus-visible { outline: 2px solid var(--n-900); outline-offset: 3px; }

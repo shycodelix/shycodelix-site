@@ -1594,3 +1594,14 @@ a:focus-visible .alt-cut { display: inline; }
 /* play pill and the featured cards live in app/creator.css: one page's
    composition belongs in that page's sheet, where its measured widths can be
    read next to the markup that uses them. */
+
+
+/* Touch has no hover preview. Show the real image in the work row instead. */
+.wx-row-preview { display: none; }
+.wx-row-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+:is(.wx-row-preview[data-art="mark"] img, .follow-cell img[data-art="mark"]) {
+  box-sizing: border-box; object-fit: contain; padding: 8%; background: #17181d;
+}
+@media (hover: none), (max-width: 600px) {
+  .wx-row-preview { grid-column: 1 / -1; display: block; aspect-ratio: 2.3; overflow: hidden; }
+}

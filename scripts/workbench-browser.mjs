@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { openWorld } from "./lib/open-world.mjs";
 
 const base = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
-const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ["--autoplay-policy=no-user-gesture-required"] });
 const context = await browser.newContext({ reducedMotion: "reduce", acceptDownloads: true });
 const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
 const pageErrors = [];
@@ -246,7 +246,7 @@ try {
       await labPage.getByRole("button", { name: "lab", exact: true }).click();
       await labPage.locator(".desk-win .lab-grid .lab-file").first().waitFor({ timeout: 8000 });
       assert.equal(await labPage.locator(".desk-win .lab-grid .lab-file").count(), labTiles, "Finder's lab folder shows the same tiles");
-      // Library: every tile has one Launch button, and Launch opens a real window
+      // Library: every tile has a Launch button; Kanda opens without desk chrome.
       await labPage.goto(`${base}/os/desktop/?app=library`, { waitUntil: "domcontentloaded" });
       await labPage.locator(".lib-tile").first().waitFor({ timeout: 20000 });
       const tiles = await labPage.locator(".lib-tile").count();
@@ -257,16 +257,23 @@ try {
       const launch = labPage.locator(".lib-grid").getByRole("button", { name: "Launch Kanda Afterlight", exact: true });
       assert.equal(await launch.count(), 1, "one Kanda Afterlight tile");
       assert.equal(await labPage.getByRole("button", { name: /^Launch (avante open world|streamer room|room 07)$/i }).count(), 0);
+      await labPage.bringToFront();
       await launch.click();
-      const game = labPage.locator('.desk-win[data-window="sbox"]');
-      await game.locator('[data-engine="avante-room-step"][data-zone="entry"][data-ready="ready"] canvas').waitFor({ timeout: 30000 });
-      await game.locator('.desk-win-light[data-kind="close"]').click();
-      await game.waitFor({ state: "detached", timeout: 8000 });
-      // Existing links enter the same app in the promised room.
+      const game = (zone) => labPage.locator(`main#content [data-engine="avante-room-step"][data-ready="ready"][data-zone="${zone}"] canvas`);
+      await game("entry").waitFor({ timeout: 30000 });
+      assert.equal(new URL(labPage.url()).pathname, "/penthouse/");
+      assert.equal(new URL(labPage.url()).searchParams.has("room"), false, "Library launches the foyer");
+      assert.equal(await labPage.locator(".desk-win").count(), 0);
+      await labPage.getByRole("link", {name:"Back to Play"}).click();
+      await labPage.getByRole("link", {name:/Kanda Afterlight/}).waitFor();
+      // Old routes still start in their documented room, now with no desk.
       for (const [alias, zone] of [["aow", "entry"], ["openworld", "studio"]]) {
         await labPage.goto(`${base}/play/?app=${alias}`, { waitUntil: "domcontentloaded" });
-        await game.locator(`[data-zone="${zone}"][data-ready="ready"] canvas`).waitFor({ timeout: 30000 });
-        assert.equal(await labPage.locator(".desk-win").count(), 1);
+        await game(zone).waitFor({ timeout: 30000 });
+        const landed = new URL(labPage.url());
+        assert.equal(landed.pathname, "/penthouse/");
+        assert.equal(landed.searchParams.get("room"), zone === "studio" ? "studio" : null);
+        assert.equal(await labPage.locator(".desk-win").count(), 0);
       }
     } finally {
       await labPage.close();

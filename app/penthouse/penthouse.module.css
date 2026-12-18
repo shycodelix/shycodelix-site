@@ -1,1 +1,2 @@
-.page{box-sizing:border-box;height:100dvh;min-height:550px;background:#17161a;padding:55px clamp(8px,2vw,28px);color:#f5e5d3}
+.page{position:fixed;inset:0;z-index:1000;box-sizing:border-box;width:100%;height:100dvh;overflow:hidden;background:#17161a;color:#f5e5d3}
+.page section[data-engine]{min-height:0}

@@ -10,7 +10,7 @@ import { HOME_WORKS } from "../lib/home-data.js";
 import { CARDS } from "../lib/cards.js";
 
 const view = readFileSync(new URL("../components/HomeView.js", import.meta.url), "utf8");
-const ogWorks = HOME_WORKS.filter((work) => work.media.startsWith("/og/"));
+const ogWorks = HOME_WORKS.map((work) => ({ media: work.og }));
 
 function visibleCrop(box) {
   const scale = Math.max(box.width / CARD.width, box.height / CARD.height);
@@ -41,7 +41,7 @@ test("the card text safe box fits every featured-work row cover crop", () => {
 });
 
 test("every row card is in the card set, is a full share-card PNG, and is centered in its row", () => {
-  assert.ok(ogWorks.length >= 8, "the featured rows still use the /og cards");
+  assert.ok(ogWorks.length >= 8, "featured work retains its separate share cards");
   assert.match(view, /work\.media\.startsWith\("\/og\/"\)\s*\?\s*"50% 50%"/, "rows center the /og card crop");
   fc.assert(
     fc.property(fc.constantFrom(...ogWorks), (work) => {

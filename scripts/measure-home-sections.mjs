@@ -17,6 +17,7 @@
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { HOME_WORKS } from "../lib/home-data.js";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const BASE = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
@@ -35,7 +36,7 @@ const TARGETS = {
   "ho-foot": { y: 7019, h: 573, bg: "rgb(0, 0, 0)" },
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 const measured = { measuredAt: new Date().toISOString(), base: BASE, views: {} };
 const failures = [];
 const fail = (msg) => { failures.push(msg); console.log(`  ✗ ${msg}`); };
@@ -155,7 +156,7 @@ async function readView(width, height, mobile, shots) {
     check(geom.h1Count === 1, `h1 count ${geom.h1Count}`);
     check(geom.images >= 34, `images ${geom.images}, target at least 34`);
     check(geom.videos >= 6, `videos ${geom.videos}, target at least 6`);
-    check(geom.workRows === 13, `work rows ${geom.workRows}, target 13`);
+    check(geom.workRows === HOME_WORKS.length, `work rows ${geom.workRows}, target ${HOME_WORKS.length}`);
     check(geom.workSkilLines, "every work row has three skill lines");
     check(geom.workTitleLines, "every work row has a two-line title");
     for (const h of geom.heads) {

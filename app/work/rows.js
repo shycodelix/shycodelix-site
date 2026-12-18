@@ -9,6 +9,8 @@
    are two letters for the client and `01` for the first project with them.
    --------------------------------------------------------------------------- */
 
+import { newestWorkFirst } from "../../lib/work-chronology.js";
+
 export const LANES = ["video edits", "talent management", "creator drops", "live / events"];
 
 // The filter labels read as they are written in the reference, the filter keys
@@ -151,6 +153,6 @@ export const WORK_ROWS = [
     tags: ["Personality-Led Cuts", "Highlights"],
     lanes: ["video edits", "creator drops"],
   },
-];
+].sort((a, b) => newestWorkFirst(a.slug, b.slug));
 
 export const rowOf = (slug) => WORK_ROWS.find((row) => row.slug === slug) || null;

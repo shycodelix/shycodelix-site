@@ -1,3 +1,4 @@
+import BrandTicker from "./BrandTicker";
 import MotionField from "./MotionField";
 import Link from "next/link";
 import Reveal from "./Reveal";
@@ -33,7 +34,7 @@ const FOCUS = {
   "/work/pubg/pmgc-qualifier.webp": "50% 30%",
   "/work/lilith/running-gun.webp": "50% 25%",
   "/og/avante.png": "50% 45%",
-  "/og/reels-shorts.png": "50% 35%",
+  "/work/reels-shorts/first-frame.webp": "50% 35%",
 };
 const focusOf = (src) => FOCUS[src] || focusFor(src);
 const rowSrc = (src) => (src.startsWith("/og/") ? `${src}?v=2` : src);
@@ -52,7 +53,7 @@ const HERO_STRIP = [
 const DO_CHIPS = [
   [
     { kind: "img", src: "/work/pubg/pmgc-qualifier.webp", alt: "PUBG Mobile Esports qualifier" },
-    { kind: "video", poster: "/og/reels-shorts.png" },
+    { kind: "video", poster: "/work/reels-shorts/first-frame.webp" },
     { kind: "img", src: "/photos/studio.jpg", alt: "Studio portrait in a black jacket" },
   ],
   [
@@ -238,7 +239,7 @@ export default function HomeView() {
         <Reveal as="section" className="ho-play-sec" id="play" aria-label="Reels and Shorts">
           <div className="ho-play-tiles" aria-hidden="true">
             <Tile item={{ kind: "img", src: "/photos/boom-solo.jpg", alt: "" }} className="ho-play-tile ho-play-tile-a" />
-            <Tile item={{ kind: "video", poster: "/og/reels-shorts.png" }} className="ho-play-tile ho-play-tile-b" />
+            <Tile item={{ kind: "video", poster: "/work/reels-shorts/first-frame.webp" }} className="ho-play-tile ho-play-tile-b" />
             <Tile item={{ kind: "img", src: "/work/lilith/running-gun.webp", alt: "" }} className="ho-play-tile ho-play-tile-c" />
           </div>
           <Link className="ho-play" href="/work/reels-shorts" aria-label="Play — Reels and Shorts">
@@ -254,10 +255,10 @@ export default function HomeView() {
           <h2 className="ed-head ho-head ho-featured-head">
             featured work<span className="ed-star" aria-hidden="true">*</span>
           </h2>
-          <div className="ho-works">
+          <div className="ho-works" style={{ "--work-count": HOME_WORKS.length }}>
             {HOME_WORKS.map((work, i) => (
               <Link className="ho-work" href={`/work/${work.slug}`} key={work.slug}>
-                <span className="ho-work-media">
+                <span className="ho-work-media" data-art={work.mediaFit}>
                   <img
                     src={rowSrc(work.media)}
                     srcSet={work.mediaSrcSet}
@@ -321,17 +322,7 @@ export default function HomeView() {
             clients<span className="ed-star" aria-hidden="true">*</span>
           </h2>
           <p className="ho-clients-line">* Teams, brands and organisers on the record.</p>
-          <div className="ho-brands-marquee" aria-hidden="true">
-            <div className="ho-brands-track">
-              {[0, 1].map((copy) => (
-                <span className="ho-brands-group" key={copy}>
-                  {HOME_CLIENTS.map((client) => (
-                    <span className="ho-brands-name" key={`${copy}-${client}`}>{client}<i>*</i></span>
-                  ))}
-                </span>
-              ))}
-            </div>
-          </div>
+          <BrandTicker brands={HOME_CLIENTS} />
           <div className="ho-clients-wall" aria-label="Client logos">
             {WALL_ORDER.map((name) => {
               const mark = MARKS.find((entry) => entry.name === name);

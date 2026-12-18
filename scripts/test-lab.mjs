@@ -85,7 +85,7 @@ test("a stamp always has a day and a time", () => {
 
 test("Lab deep links render eight direct previews on the desktop without auto-opening a folder", () => {
   const shell = read("components/desktop/DesktopShell.js");
-  assert.match(shell, /const directLab = wanted === "lab" && !licences/);
+  assert.match(shell, /const directLab = !licences && \(wanted === "lab" \|\| \(initialLab/);
   assert.match(shell, /if \(!directLab\) openApp/);
   assert.match(shell, /<Lab desktop onOpen=\{openLabPreview\}/);
   assert.match(shell, /openApp\("preview", \{ path: file.src, title: file.name \}\)/);

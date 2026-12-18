@@ -55,3 +55,7 @@
 .gameList button{display:grid;width:100%;height:100%;gap:6px;padding:7px;text-align:left;align-content:start}
 .gameList img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
 .gameList small{color:#dec8b4;font-size:11px;line-height:1.3}
+
+.backToPlay{display:inline-flex;align-items:center;min-height:44px;padding-inline:8px;color:#ffe2bb;text-underline-offset:4px;white-space:nowrap;font-size:12px}
+.backToPlay:hover,.backToPlay:active{color:#fff}
+.backToPlay:focus-visible{outline:2px solid #ffb994;outline-offset:2px}
