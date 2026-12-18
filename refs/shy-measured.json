@@ -1,11 +1,11 @@
 {
-  "measuredAt": "2026-12-18T12:50:19.444Z",
+  "measuredAt": "2026-12-18T14:34:03.598Z",
   "base": "http://127.0.0.1:3001",
   "views": {
     "desktop": {
       "width": 1440,
       "height": 900,
-      "loadMs": 2102,
+      "loadMs": 1990,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -90,7 +90,7 @@
         }
       },
       "wheel": {
-        "ms": 95,
+        "ms": 16,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -295,7 +295,7 @@
     "phone": {
       "width": 390,
       "height": 844,
-      "loadMs": 2106,
+      "loadMs": 2051,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
