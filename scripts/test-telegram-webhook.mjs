@@ -385,6 +385,31 @@ test("a coding request puts the playbook first and keeps the engine facts", asyn
   assert.match(system, /Facts:/);
 });
 
+test("a Kanda visual build gets the studio loop at the Telegram entry point", async () => {
+  installFetch();
+  nextChat = laneAnswer("Compare the same camera frame before and after.");
+  await POST(post("Improve Kanda's lighting and materials", 424242));
+  const system = chatRequests[0].messages[0].content;
+  assert.match(system, /^Ava coding playbook/);
+  assert.match(system, /reuse the same camera and timestamps/i);
+  assert.match(system, /keep the better pass/i);
+  assert.match(system, /reviewer reports evidence but never edits/i);
+  assert.match(system, /Facts:/);
+});
+
+test("studio guidance stays scoped and survives the router cap", async () => {
+  const { avaCodingSystem } = await import("../lib/llm/ava-coding.js");
+  const { readChatBody } = await import("../lib/llm/router.js");
+  const content = avaCodingSystem("Build a realistic 3D scene", "", "Fact: checked. " + "x".repeat(3000));
+  const read = readChatBody({ messages: [{ role: "system", content }, { role: "user", content: "build" }] });
+  assert.match(read.messages[0].content, /keep the better pass/i);
+  assert.match(read.messages[0].content, /Fact: checked/);
+  assert.doesNotMatch(avaCodingSystem("Debug the billing API"), /Visual work:/);
+  assert.equal(avaCodingSystem("That Kanda lighting looks good", "Normal voice"), "Normal voice");
+  assert.equal(avaCodingSystem("How do I open Kanda?", "Normal voice"), "Normal voice");
+  assert.equal(avaCodingSystem("Improve the 3D chart in my sponsor deck", "Normal voice"), "Normal voice");
+});
+
 test("a normal non-coding chat does not pay for the coding playbook", async () => {
   installFetch();
   nextChat = laneAnswer("Hey.");
