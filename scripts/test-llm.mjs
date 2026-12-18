@@ -1137,3 +1137,30 @@ test("Ava still rotates when quota details are positive, missing, or unavailable
     assert.equal(quotaCalls.length, 1, "at most one private diagnostic per turn");
   }
 });
+
+test("cancelled Ava requests release the catalogue, model and quota fetches without cooling a lane", async () => {
+  for (const target of ["models", "completions", "key"]) {
+    const controller = new AbortController();
+    const circuit = createCircuit();
+    const seen = [];
+    let liveSignal;
+    const out = await runChat({
+      bot: "ava", env: avaEnv, messages: avaMessages, signal: controller.signal, circuit, deadlineMs: 350,
+      fetchImpl: async (url, { signal }) => {
+        const path = url.split("/").at(-1);
+        seen.push(path);
+        if (path === target) {
+          liveSignal = signal;
+          controller.abort();
+          return new Promise(() => {}); // A mock that never reacts to abort.
+        }
+        if (path === "models") return Response.json({ data: avaCatalog });
+        return new Response(null, { status: 429 });
+      },
+    });
+    assert.equal(liveSignal?.aborted, true, target);
+    assert.match(out.reply, /cancelled/i, target);
+    assert.deepEqual(seen, { models: ["models"], completions: ["models", "completions"], key: ["models", "completions", "key"] }[target]);
+    assert.ok(!out.attempts.some(({ status }) => status === 0 || status === -1));
+  }
+});

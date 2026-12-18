@@ -534,6 +534,7 @@ async function chat(request, env, ctx) {
     bot: read.bot,
     env,
     circuit,
+    signal: ava ? request.signal : undefined,
     messages: packed.messages,
     pinned: read.pinned,
     onAttempt: noteHop,
