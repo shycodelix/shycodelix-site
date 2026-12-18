@@ -3058,6 +3058,10 @@ html.has-cursor .px-cursor { display: none !important; }
   border-radius: 0.55rem; border: 1px solid #1e2839; background: #06080d;
   cursor: crosshair; image-rendering: auto;
 }
+.ava-canvas { touch-action: none; }
+.ava-strafe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+.ava-strafe .px-chip { min-height: 44px; touch-action: none; user-select: none; }
+.ava-strafe .px-chip:not(:disabled):active { background: #223452; color: #e7f1ff; }
 .ava-overlay {
   position: absolute; inset: 0; display: grid; place-content: center; gap: 0.45rem;
   text-align: center; padding: 1rem;

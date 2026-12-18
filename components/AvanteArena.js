@@ -46,6 +46,11 @@ export default function AvanteArena({ sound }) {
   const engineTicks = useRef(0);
   const aim = useRef({ yaw: 0, pitch: 0, recoil: 0 });
   const duel = useRef(null);
+  const strafePointers = useRef(new Map());
+  const clearMovement = useCallback(() => {
+    strafePointers.current.clear();
+    if (duel.current) duel.current.keys = {};
+  }, []);
   const [record, setRecord] = useState(() => readRecord("arena"));
   const [mode, setMode] = useState("flick");
   const [phase, setPhase] = useState("ready"); // ready | live | over
@@ -89,6 +94,7 @@ export default function AvanteArena({ sound }) {
   const start = useCallback(async () => {
     const engine = engineRef.current || (await boot());
     if (!engine) return;
+    clearMovement();
     duel.current = {
       startedAt: performance.now(),
       spawnAt: performance.now(),
@@ -110,13 +116,14 @@ export default function AvanteArena({ sound }) {
     setPhase("live");
     setNote("");
     play?.("level");
-  }, [boot, play]);
+  }, [boot, clearMovement, play]);
 
   const togglePause = useCallback(() => {
     const state = duel.current;
     if (!state || state.over) return;
     const now = performance.now();
     if (!state.paused) {
+      clearMovement();
       state.paused = true;
       state.pausedAt = now;
       setPaused(true);
@@ -126,11 +133,12 @@ export default function AvanteArena({ sound }) {
       state.paused = false;
       setPaused(false);
     }
-  }, []);
+  }, [clearMovement]);
 
   const finish = useCallback((reason) => {
     const state = duel.current;
     if (!state || state.over) return;
+    clearMovement();
     state.over = true;
     state.paused = false;
     setPaused(false);
@@ -152,7 +160,7 @@ export default function AvanteArena({ sound }) {
     setPhase("over");
     setNote(reason);
     play?.(won ? "coin" : "crash");
-  }, [mode, play]);
+  }, [mode, clearMovement, play]);
 
   // The loop: fixed steps through the engine, then one paint.
   useEffect(() => {
@@ -182,14 +190,23 @@ export default function AvanteArena({ sound }) {
         top = isTopWindow(canvas);
         topAt = now;
       }
-      if (!top || document.hidden) return;
+      if (!top || document.hidden) {
+        clearMovement();
+        return;
+      }
       if (state.paused) { last = now; return; }
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
 
       // Movement: in a duel the feet matter as much as the aim.
       const keys = state.keys || {};
-      const right = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+      let leftHeld = keys.a;
+      let rightHeld = keys.d;
+      for (const key of strafePointers.current.values()) {
+        if (key === "a") leftHeld = true;
+        if (key === "d") rightHeld = true;
+      }
+      const right = Number(!!rightHeld) - Number(!!leftHeld);
       engineTicks.current += engine.advance(dt, { right, fire: false });
 
       if (mode === "strafe" && now > state.rivalAt) {
@@ -227,7 +244,7 @@ export default function AvanteArena({ sound }) {
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [phase, mode, finish, play]);
+  }, [phase, mode, finish, play, clearMovement]);
 
   useEffect(() => {
     if (phase !== "live") return undefined;
@@ -250,11 +267,26 @@ export default function AvanteArena({ sound }) {
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("blur", clearMovement);
+    document.addEventListener("visibilitychange", clearMovement);
     return () => {
+      clearMovement();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clearMovement);
+      document.removeEventListener("visibilitychange", clearMovement);
     };
-  }, [phase, finish, togglePause]);
+  }, [phase, finish, togglePause, clearMovement]);
+
+  const holdStrafe = (event, key) => {
+    if (event.button !== 0 || phase !== "live" || paused || !isTopWindow(canvasRef.current)) return;
+    event.preventDefault(); // Keep a second touch on the canvas free to aim and fire.
+    event.currentTarget.setPointerCapture(event.pointerId);
+    strafePointers.current.set(event.pointerId, key);
+  };
+  const releaseStrafe = (event) => {
+    strafePointers.current.delete(event.pointerId);
+  };
 
   const aimAt = (event) => {
     const canvas = canvasRef.current;
@@ -382,6 +414,25 @@ export default function AvanteArena({ sound }) {
         <button type="button" className="px-chip" onClick={() => finish("Withdrawn.")} disabled={phase !== "live"}>End round</button>
       </div>
 
+      {mode === "strafe" && (
+        <div className="ava-strafe" role="group" aria-label="Strafe controls">
+          {[["a", "left"], ["d", "right"]].map(([key, direction]) => (
+            <button
+              key={key}
+              type="button"
+              className="px-chip"
+              disabled={phase !== "live" || paused}
+              onPointerDown={(event) => holdStrafe(event, key)}
+              onPointerUp={releaseStrafe}
+              onPointerCancel={releaseStrafe}
+              onLostPointerCapture={releaseStrafe}
+            >
+              Strafe {direction}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="ava-row">
         <label className="ava-tier">
           <span>Quality</span>
@@ -397,8 +448,8 @@ export default function AvanteArena({ sound }) {
       </div>
 
       <p className="px-help">
-        Pointer aims, click fires. In a strafe duel, A and D keep you alive between shots — standing still is a
-        decision the rival notices. Rounds are 30 seconds or first to 100 damage.
+        Aim and fire by tapping the arena. In a strafe duel, hold Strafe left or right (or A/D) between shots.
+        Rounds are 30 seconds or first to 100 damage.
       </p>
       <p className="sr-only" role="status" aria-live="polite">
         {phase === "live" ? `${hud.score} kills, ${hud.acc} percent accuracy` : phase === "over" ? note : "Ready."}
