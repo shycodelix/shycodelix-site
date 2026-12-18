@@ -259,8 +259,8 @@ try {
       assert.equal(await labPage.getByRole("button", { name: /^Launch (avante open world|streamer room|room 07)$/i }).count(), 0);
       await launch.click();
       const game = labPage.locator('main#content [data-engine="avante-room-step"]');
-      await labPage.waitForURL("**/penthouse/?room=studio");
-      await game.locator('canvas').waitFor({ timeout: 30000 });
+      await labPage.waitForFunction(() => location.pathname === "/penthouse/" && new URLSearchParams(location.search).get("room") === "studio");
+      await labPage.waitForSelector('main [data-engine="avante-room-step"][data-zone="studio"][data-ready="ready"] canvas', {timeout:30000});
       assert.equal(await labPage.locator(".desk-win").count(), 0);
       await labPage.getByRole("link", {name:"Back to Play"}).click();
       await labPage.getByRole("link", {name:/Kanda Afterlight/}).waitFor();
