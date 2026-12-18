@@ -65,6 +65,15 @@ try{
     assert.equal(shot.type,"image/png");
     assert.ok(shot.width>=200 && shot.colors>25,JSON.stringify(shot));
     assert.match(shot.name,/^kanda-afterlight-.*\.png$/);
+    // The camera's in-memory photo must never be prefetched as a site route.
+    const photo = new URL(await download.getAttribute("href"));
+    assert.equal(photo.protocol, "blob:");
+    const route = new URL(photo.pathname).pathname;
+    const requests = [];
+    page.on("request", req => {
+      const url = new URL(req.url());
+      if (url.origin === photo.origin && url.pathname.startsWith(route)) requests.push(url.pathname);
+    });
     const file=page.waitForEvent("download");
     await download.click();
     assert.equal((await file).suggestedFilename(),shot.name);
@@ -83,6 +92,7 @@ try{
     const before=await download.getAttribute("href");
     await page.keyboard.press("p");
     assert.equal(await download.getAttribute("href"),before);
+    assert.deepEqual(requests, [], "Saving a local photo should not request a page");
   });
   assert.equal(await scene.getByRole("button",{name:/Take photo/}).count(),0);
   console.log("PASS "+(mobile?"mobile touch":"desktop keyboard")+": original props picked up and released; nonblank PNG downloaded; map mode blocks shutter");
