@@ -489,7 +489,6 @@ async function shell(request, env) {
    in rotation. Nothing here throws: with no lane reachable the persona in
    lib/llm/bots.js answers and the response says so. */
 async function chat(request, env, ctx) {
-  await ready();
   const ip =
     request.headers.get("cf-connecting-ip") ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -525,13 +524,14 @@ async function chat(request, env, ctx) {
   const raw = [{ role: "system", content: systemFor(read.bot) }, ...read.messages];
   const packed = read.rtk ? compressMessages(raw) : { messages: raw, tokensSaved: 0 };
 
-  const circuit = circuitFor();
-  // One cached read a minute, and only when a key exists: the money line and
-  // the paid gate come from the same fact.
-  const balance = env.OPENROUTER_API_KEY ? await readBalance(env) : null;
-  const gate = paidMode(env, balance);
-  const blocked = paidBlocked(circuit);
+  const ava = read.bot === "ava";
+  if (!ava) await ready();
+  const circuit = ava ? undefined : circuitFor();
+  const balance = !ava && env.OPENROUTER_API_KEY ? await readBalance(env) : null;
+  const gate = ava ? { on: false, reason: "ava-free-only" } : paidMode(env, balance);
+  const blocked = !ava && paidBlocked(circuit);
   const out = await runChat({
+    bot: read.bot,
     env,
     circuit,
     messages: packed.messages,
@@ -544,7 +544,7 @@ async function chat(request, env, ctx) {
 
   // The cooldown outlives this request, not this isolate. A cache that is
   // absent, disabled or refusing writes costs nothing but the write.
-  const cache = cacheBucket();
+  const cache = ava ? null : cacheBucket();
   if (cache) {
     const now = Date.now();
     const writeTrace = now - lastTraceWrite >= TRACE_WRITE_MS;

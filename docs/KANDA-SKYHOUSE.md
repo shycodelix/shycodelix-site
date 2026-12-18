@@ -99,3 +99,7 @@ node scripts/workbench-browser.mjs "$BASE"
 The scripts use Chromium with software WebGL. They produce test evidence
 for desktop and emulated touch input. Real phone GPU performance and audio
 output require separate device checks.
+
+See [the Skyhouse 3D pipeline](SKYHOUSE-3D-PIPELINE.md) for the original CAD
+skyline mesh, its offline verification, and which outside tools are safe
+candidates for follow-on assets.

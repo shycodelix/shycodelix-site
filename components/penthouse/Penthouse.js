@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { isTopWindow } from "../desktopFocus";
 import { ROOM_STEP } from "../../packages/avante-engine/src/room.js";
-import { currentRoom, createPenthouse, interact, movePenthouse, nearestTarget, grab, handAction } from "../../lib/penthouse/runtime.js";
+import { currentRoom, createPenthouse, espressoState, interact, movePenthouse, nearestTarget, grab, handAction } from "../../lib/penthouse/runtime.js";
 import { roomAudio } from "../../lib/penthouse/audio";
 import { ROOMS } from "../../lib/penthouse/layout.js";
 import styles from "./Penthouse.module.css";
@@ -110,7 +110,7 @@ export default function Penthouse({win, start="entry"}) {
       if(now-lastHUD>110){
         const p=world.room.player;
         lastHUD=now;setHud({room:currentRoom(world),target:target?.label||"",hand:handAction(world)?.label,
-          jog:jog.current,pose:world.rest,held:world.held,hot:world.hot,meal:world.meal,yaw:p.yaw,walk:world.moving?(world.running?"run":"walk"):"idle",x:p.x,z:p.z,steps:world.room.steps});
+          jog:jog.current,pose:world.rest,inspect:world.inspect,espresso:espressoState(world).phase,held:world.held,hot:world.hot,meal:world.meal,yaw:p.yaw,walk:world.moving?(world.running?"run":"walk"):"idle",x:p.x,z:p.z,steps:world.room.steps});
       }
     }
     const down=(event)=>{
@@ -163,7 +163,7 @@ export default function Penthouse({win, start="entry"}) {
   });
   const location=ROOMS.find((r)=>r.id===hud.room)?.label||"Elevator foyer";
   return (
-    <section ref={panel} className={styles.shell} aria-label="s&amp;box · Kanda Skyhouse" data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot}>
+    <section ref={panel} className={styles.shell} aria-label="s&amp;box · Kanda Skyhouse" data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
       <header className={styles.header}>
         <div><span>s&amp;box / 01</span><h1>Kanda Skyhouse</h1></div>
         <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>

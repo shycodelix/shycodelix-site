@@ -273,3 +273,112 @@ test("an opening fridge cannot hand its use button to the neighboring microwave"
     }
   }
 });
+
+test("room-specific floor materials are deterministic and differ in texture and roughness", async () => {
+  const { floorSurface } = await import("../lib/penthouse/surfaces.js");
+  const foyer = floorSurface("entry"), bath = floorSurface("bath");
+  assert.deepEqual(floorSurface("entry"), foyer);
+  assert.equal(foyer.kind, "travertine");
+  assert.equal(bath.kind, "tile");
+  assert.equal(floorSurface("bedroom").kind, "walnut");
+  assert.equal(floorSurface("studio").kind, "concrete");
+  assert.equal(foyer.pixels.length, foyer.resolution ** 2 * 4);
+  assert.ok(new Set(foyer.pixels).size > 8);
+  assert.notDeepEqual(bath.pixels, foyer.pixels);
+  assert.notEqual(bath.roughness, foyer.roughness);
+});
+
+test("floor texture UV repeats by metres, not by the size of the room", async () => {
+  const { floorSurface, surfaceRepeat } = await import("../lib/penthouse/surfaces.js");
+  const material = floorSurface("lounge");
+  assert.deepEqual(surfaceRepeat(material, 4, 8), [2, 4]);
+  assert.deepEqual(surfaceRepeat(material, 6, 3), [3, 1.5]);
+});
+
+test("the lounge ball rebounds off furniture without popping onto it", () => {
+  const s = createPenthouse();
+  const orb = s.room.bodies.find(b => b.id === "orb");
+  const sofa = s.room.boxes.find(b => b.name === "sofa");
+  orb.position = [-3.25, orb.radius, -2.35];
+  orb.velocity = [0, 0, -2];
+  let rebounded = false;
+  for (let i = 0; i < 30; i++) {
+    movePenthouse(s);
+    assert.ok(orb.position[2] >= sofa.max[2] + orb.radius - 1e-6);
+    assert.ok(orb.position[1] <= orb.radius + 1e-6, "side contact is not top support");
+    if (orb.velocity[2] > 0) rebounded = true;
+  }
+  assert.ok(rebounded);
+});
+
+test("the lounge ball cannot roll through the penthouse facade", () => {
+  const s = createPenthouse();
+  const orb = s.room.bodies.find(b => b.id === "orb");
+  orb.position = [-1.4, orb.radius, -7.55];
+  orb.velocity = [.3, 0, -3];
+  for (let i = 0; i < 48; i++) {
+    movePenthouse(s);
+    assert.ok(orb.position[2] >= -PENTHOUSE.halfDepth + orb.radius - 1e-6);
+  }
+  assert.ok(orb.velocity[0] > 0, "wall contact does not reverse tangential velocity");
+});
+
+test("CAD skyline roof is a closed, indexed metre-space mesh within the mobile triangle budget", () => {
+  const asset = JSON.parse(readFileSync(new URL("../lib/penthouse/skyline-roof.json", import.meta.url)));
+  const { positions, indices } = asset;
+  assert.equal(asset.schema, 1);
+  assert.ok(positions.every(Number.isFinite));
+  assert.equal(positions.length % 3, 0);
+  assert.ok(indices.length >= 36 && indices.length <= 384 && indices.length % 3 === 0);
+  assert.ok(indices.every(i => Number.isInteger(i) && i >= 0 && i < positions.length / 3));
+  const edges = new Map();
+  for (let k = 0; k < indices.length; k += 3) {
+    const [a,b,c] = indices.slice(k,k+3);
+    assert.equal(new Set([a,b,c]).size, 3);
+    for (const [u,v] of [[a,b],[b,c],[c,a]]) {
+      const edge = u < v ? `${u}:${v}` : `${v}:${u}`;
+      edges.set(edge, (edges.get(edge) || 0) + 1);
+    }
+  }
+  assert.ok([...edges.values()].every(n=>n===2), "watertight roof casing");
+  const y = positions.filter((_,i)=>i%3===1);
+  assert.ok(Math.min(...y) >= -.001 && Math.max(...y) <= 1);
+  const scene = readFileSync(new URL("../lib/penthouse/scene.js", import.meta.url), "utf8");
+  assert.match(scene, /InstancedMesh\(roofGeometry,/);
+});
+
+test("espresso starts empty, fills on simulation ticks, finishes and resets", async () => {
+  const { espressoState, ESPRESSO_BREW_STEPS } = await import("../lib/penthouse/runtime.js");
+  const s = createPenthouse();
+  assert.deepEqual(espressoState(s), {phase:"idle",fill:0});
+  assert.equal(interact(s,"espresso").ok,false, "can’t run it from the foyer");
+  walkTo(s,"espresso");
+  assert.equal(interact(s).effect,"coffee");
+  assert.deepEqual(espressoState(s), {phase:"brewing",fill:0});
+  assert.equal(nearestTarget(s).label,"Cancel espresso");
+  steps(s,ESPRESSO_BREW_STEPS/2);
+  assert.deepEqual(espressoState(s), {phase:"brewing",fill:.5});
+  steps(s,ESPRESSO_BREW_STEPS/2);
+  assert.deepEqual(espressoState(s), {phase:"ready",fill:1});
+  assert.equal(nearestTarget(s).label,"Clear espresso");
+  interact(s);
+  assert.deepEqual(espressoState(s), {phase:"idle",fill:0});
+  interact(s); steps(s,7);
+  assert.equal(interact(s).message,"Espresso canceled");
+  assert.deepEqual(espressoState(s), {phase:"idle",fill:0});
+  assert.equal(s.inspect,"espresso");
+  movePenthouse(s,{forward:-1});
+  assert.equal(s.inspect,null,"movement releases the close-up");
+});
+
+test("the CAD espresso shell is small and anchored to its island collider", () => {
+  const data = JSON.parse(readFileSync(new URL("../lib/penthouse/espresso-shell.json", import.meta.url)));
+  assert.ok(data.indices.length > 36 && data.indices.length <= 576);
+  assert.ok(data.indices.every(i=>Number.isInteger(i) && i>=0 && i<data.positions.length/3));
+  const s=createPenthouse();
+  const machine=s.room.boxes.find(b=>b.name==="espresso-machine");
+  const island=s.room.boxes.find(b=>b.name==="bar");
+  assert.ok(machine.min[1]<=island.max[1]+.01 && machine.max[1]>1.5);
+  assert.ok(machine.min[0]>island.min[0] && machine.max[0]<island.max[0]);
+  assert.ok(machine.min[2]>island.min[2] && machine.max[2]<island.max[2]);
+});

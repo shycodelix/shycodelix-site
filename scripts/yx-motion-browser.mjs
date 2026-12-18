@@ -11,6 +11,7 @@ if (captures) mkdirSync(captures, { recursive: true });
 const chrome = process.env.CHROME_PATH;
 const browser = await chromium.launch({ executablePath: chrome && existsSync(chrome) ? chrome : undefined, headless: true });
 const routes = [["/", "home"], ["/about/", "about"], ["/work/", "work"], ["/work/acadarena/", "case"], ["/links/", "links"], ["/changelog/", "record"]];
+const signatures = { about: "yxSignatureDrift", case: "yxSignatureDrift", links: "yxSignatureDrift", record: "yxSignatureDrift" };
 try {
   for (const width of process.env.YX_MOBILE_ONLY ? [390] : [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: width === 1440 ? 900 : 844 } });
@@ -37,6 +38,21 @@ try {
           await Promise.all(animations.filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {})));
         });
         await page.screenshot({ path: join(captures, `${scene}-${width}.png`) });
+      }
+      if (signatures[scene]) {
+        const signature = field.locator(".yx-signature");
+        await signature.waitFor({ state: "visible", timeout: 3500 });
+        const animation = () => signature.evaluate((el) => getComputedStyle(el).animationName);
+        assert.equal(await animation(), signatures[scene], `${scene} should have its own moving accent`);
+        const button = page.getByRole("button", { name: "Background motion" });
+        await button.click();
+        await page.waitForFunction(() => document.documentElement.hasAttribute("data-yx-paused"));
+        assert.equal(await signature.evaluate((el) => getComputedStyle(el).animationPlayState), "paused");
+        await button.click();
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        assert.equal(await animation(), "none", `${scene} respects reduced motion`);
+        assert.ok(await page.getByRole("heading", { level: 1 }).first().isVisible(), "readable with motion off");
+        await page.emulateMedia({ reducedMotion: "no-preference" });
       }
       if (scene === "home") {
         const button = page.getByRole("button", { name: "Background motion" });

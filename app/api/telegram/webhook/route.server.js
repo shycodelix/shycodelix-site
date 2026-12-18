@@ -18,7 +18,6 @@ import { timingSafeEqual } from "node:crypto";
 // Four levels up from app/api/telegram/webhook/ is the repository root. The
 // static export never compiles a `*.server.js` route, so CI did not catch the
 // depth: the server build did, and the deploy failed on it twice.
-import { askShell } from "../../../../lib/ask.js";
 import { avaCodingSystem } from "../../../../lib/llm/ava-coding.js";
 import { isSocialOnly, modelExchange, modelHistory, taskWithoutGreeting } from "../../../../lib/llm/ava-conversation.js";
 import {
@@ -53,29 +52,10 @@ import {
   jobCommand,
   quipFor,
   statusBrief,
-  modelReport,
 } from "../../../../packages/avante-engine/src/agent.js";
-import { moneyLabel, paidMode, readBalance } from "../../../../lib/llm/balance.js";
 import { defectPrompt, dispatchLine, runVerdict, singleLane } from "../../../../lib/llm/improve.js";
-import {
-  MODES,
-  formatPick,
-  modelListReply,
-  parseModelCommand,
-  pickLane,
-} from "../../../../packages/avante-engine/src/policy.js";
-import MODEL_POLICY from "../../../../packages/avante-engine/registry/models.js";
 import { createPluginHost, pluginsReply } from "../../../../packages/avante-engine/src/plugins/index.js";
 import { imageCommand } from "../../../../packages/avante-engine/src/image.js";
-
-/**
- * The money state and the paid gate for the bot's own answers. One cached read a
- * minute; a failed read is the free tier, never a funded one.
- */
-async function lastMoney(env = process.env) {
-  const balance = env.OPENROUTER_API_KEY ? await readBalance(env) : null;
-  return { label: moneyLabel(balance), paid: paidMode(env, balance), balance };
-}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -135,6 +115,7 @@ async function send(token, method, body) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(method === "sendChatAction" ? 1500 : 5000),
   });
   return res.ok;
 }
@@ -170,7 +151,7 @@ let statusCache = { at: 0, context: null };
 async function avanteStatus() {
   if (statusCache.context && Date.now() - statusCache.at < 60_000) return statusCache.context;
   try {
-    const res = await fetch(STATUS_URL, { headers: { accept: "application/json" } });
+    const res = await fetch(STATUS_URL, { signal: AbortSignal.timeout(2000), headers: { accept: "application/json" } });
     if (!res.ok) return statusCache.context;
     const data = await res.json().catch(() => null);
     if (!data) return statusCache.context;
@@ -201,19 +182,6 @@ function statusSummary(status) {
 // is answered with the truth about this deployment, not a table of wishes.
 const lanes = new Map();
 const LANE_LIMIT = 256;
-// The picker's state, per chat: a pinned lane, a mode and an effort. `/model
-// auto` and `/reset` clear it, and the pin rides with the next prompt.
-const pins = new Map();
-const PIN_LIMIT = 256;
-
-function rememberPin(key, value) {
-  if (pins.size >= PIN_LIMIT) pins.delete(pins.keys().next().value);
-  pins.set(key, value);
-}
-
-function pinnedLane(chatId) {
-  return pins.get(telegramSessionKey(chatId))?.model || "";
-}
 function rememberLane(chatId, lane, model) {
   if (!lane && !model) return;
   if (lanes.size >= LANE_LIMIT) lanes.delete(lanes.keys().next().value);
@@ -224,29 +192,17 @@ function lastLane(chatId) {
   return lanes.get(telegramSessionKey(chatId)) || null;
 }
 
-/** Describe the failure without showing credentials, upstream bodies or the shell's stock bio. */
-function modelAnswer(out, routingIssue) {
-  if (out.reply && out.status !== "facts" && out.status !== "lastKnownGood") {
-    const source = out.status === "cached" ? "cached" : out.status === "ok" ? "model" : out.status;
-    return [out.reply, out.lane ? `lane: ${out.lane}` : `source: ${source}`].join("\n");
-  }
-  const reasons = {
-    notWired: "the model service is unavailable on this deployment",
-    offline: "the model service could not be reached",
-    limited: "the model service rate-limited this request",
-    server: "the model service returned a server error",
-    malformed: "the model service returned an invalid response",
-    empty: "the model service returned nothing usable",
-    timeout: "the model service timed out",
-    blank: "the prompt was empty",
-  };
-  const reason = (out.status === "limited" ? reasons.limited : routingIssue)
-    || reasons[out.status] || "none of the configured providers returned a usable reply";
-  return `No model lane answered: ${reason}.\nYour prompt was kept in this chat. Try again shortly.`;
+function avaModelReport(chatId) {
+  const last = lastLane(chatId);
+  const description = last?.model?.endsWith(":free")
+    ? `Answered by ${last.model} on ${last.lane}.`
+    : "No model to report for the last answer.";
+  return `${description}\nFree lanes only. Ava rotates automatically. Manual pins are disabled.`;
 }
 
 function routerFailure(status, attempts = []) {
   const statuses = new Set([status, ...attempts.map((item) => item?.status)]);
+  if (statuses.has("daily-free-quota-exhausted")) return "daily-free-quota-exhausted";
   if (statuses.has(402)) return "a provider reported a credit limit";
   if (statuses.has(429)) return "a provider hit its rate limit";
   if (statuses.has(401) || statuses.has(403)) return "a provider refused the configured access";
@@ -283,14 +239,7 @@ async function coalesceWindow(chatId, text) {
   return merged;
 }
 
-/**
- * The multi-lane router's answer, or a safe failure reason when none answered. A real
- * hop returns `{ reply, lane, model }` — `route.label` is the lane that
- * answered and `route.model` the provider-resolved model id that /model
- * reports. A persona fallback (`route.id: "local"`, `mode: "local"`, zero
- * hops) is not a model answering, so the shell's keyed
- * lane gets the turn before any diagnostic is rendered.
- */
+// Accept only an attributed answer from the server's Ava policy.
 async function askChatRouter(prompt, origin, summary, history) {
   const clock = new AbortController();
   const timer = setTimeout(() => clock.abort(), 20_000);
@@ -314,12 +263,12 @@ async function askChatRouter(prompt, origin, summary, history) {
         { role: "user", content: prompt },
       ],
       rtk: false,
-      pinned: "auto",
     };
     const res = await fetch(new URL("/api/chat", origin), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
+      redirect: "error",
       signal: clock.signal,
     });
     if (!res.ok) return { failure: routerFailure(res.status) };
@@ -327,11 +276,12 @@ async function askChatRouter(prompt, origin, summary, history) {
     const reply = typeof data?.reply === "string" ? data.reply.trim() : "";
     const hops = Number(data?.hops) || 0;
     const route = data?.route;
-    if (!reply || !route || !hops || route.id === "local" || data?.mode === "local") {
+    if (!reply || !hops || data.bot !== "ava" || data.paidMode?.on !== false
+      || data.paidMode.reason !== "ava-free-only" || data.mode === "local"
+      || !/^openrouter(:|$)/.test(route?.id) || typeof route.model !== "string" || !route.model.endsWith(":free")) {
       return { failure: routerFailure(res.status, Array.isArray(data?.attempts) ? data.attempts : []) };
     }
-    const model = route.model || route.id;
-    return { reply, lane: `${route.label || route.id} (${model})`, model };
+    return { reply, lane: "OpenRouter", model: route.model };
   } catch {
     return null;
   } finally {
@@ -489,51 +439,11 @@ async function answer(parsed, prompt, status = null) {
       return `Avante Engine — the desk's agent, on the phone. Commands: ${TELEGRAM_COMMANDS.map((entry) => `/${entry.id}`).join(", ")}. A sentence is a prompt.`;
     case "buffy":
       return buffyPlan(parsed.arg);
-    case "model": {
-      const answered = lastLane(prompt.chat.id);
-      const money = await lastMoney();
-      const header = `${modelReport({
-        answered: answered
-          ? { model: answered.model, lane: answered.lane, ms: answered.ms }
-          : null,
-        money: money.balance,
-        paidMode: money.paid,
-      }).join("\n")}\n`;
-      const key = telegramSessionKey(prompt.chat.id);
-      const command = parseModelCommand(parsed.arg);
-      if (command.action === "list") {
-        const current = pins.get(key)?.model || null;
-        return `${header}modes: ${MODES.map((mode) => mode.label).join(" · ")}\neffort: Auto · Low · Balanced · High\n${modelListReply(MODEL_POLICY, { current })}`;
-      }
-      if (command.action === "auto") {
-        pins.delete(key);
-        return `${header}automatic: the policy picks the lane per task, and nothing is pinned.`;
-      }
-      if (command.action === "mode") {
-        const mode = MODES.find((entry) => entry.id === command.mode);
-        rememberPin(key, { ...(pins.get(key) || {}), mode: command.mode });
-        return `${header}mode: ${mode?.label || command.mode}`;
-      }
-      if (command.action === "effort") {
-        rememberPin(key, { ...(pins.get(key) || {}), effort: command.effort });
-        return `${header}effort: ${command.effort}`;
-      }
-      const pick = pickLane(MODEL_POLICY, { mode: "manual", pinned: command.id, modelId: command.id });
-      if (!pick.ok) return `${header}${pick.reason}`;
-      rememberPin(key, { ...(pins.get(key) || {}), model: pick.lane.id, mode: "manual" });
-      return `${header}pinned ${pick.lane.id} · ${formatPick(pick)} · the next prompt asks it`;
-    }
+    case "model":
+      return avaModelReport(prompt.chat.id);
     case "status": {
       const { session } = chat(prompt.chat.id);
-      const answered = lastLane(prompt.chat.id);
-      const money = await lastMoney();
-      const laneLine = modelReport({
-        answered: answered
-          ? { model: answered.model, lane: answered.lane, ms: answered.ms }
-          : null,
-        money: money.balance,
-        paidMode: money.paid,
-      }).join("\n");
+      const laneLine = avaModelReport(prompt.chat.id);
       // Section 12.4: /status carries the facts, so it answers the same
       // question the free text does and not only the session's counters.
       const facts = status ? `\n\n${statusSummary(status)}` : "";
@@ -569,7 +479,6 @@ async function answer(parsed, prompt, status = null) {
     case "reset": {
       chats.delete(telegramSessionKey(prompt.chat.id));
       lanes.delete(telegramSessionKey(prompt.chat.id));
-      pins.delete(telegramSessionKey(prompt.chat.id));
       return "Session cleared.";
     }
     case "sync":
@@ -640,7 +549,7 @@ export async function POST(request) {
   }
 
   const parsed = parseTelegramCommand(text);
-  await typing(token, chatId);
+  await typing(token, chatId).catch(() => false);
 
   // `/improve <target> <instruction>` is a prompt like any other, but it names
   // the gate the change must close, so the answer carries its own verification
@@ -682,12 +591,6 @@ export async function POST(request) {
     return new Response(null, { status: 204 });
   }
 
-  // A sentence is a prompt: the multi-lane router first (/api/chat asks every
-  // keyed lane in rotation and reports the one that answered in its route),
-  // then the shell's keyed lane (/api/shell, this deployment's own origin so
-  // the relative route resolves). Only a real model hop is presented as an
-  // answer; everything else is an honest diagnostic — never a bio dressed up
-  // as a reply.
   const { session } = chat(chatId);
   let askText = "";
   let buffyNote = "";
@@ -741,10 +644,6 @@ export async function POST(request) {
     return new Response(null, { status: 204 });
   }
 
-  // 14.1/14.1a: an ack first, the answer, one bit at the end, and the lane as
-  // the last line. The bit follows what happened: a real hop is silent ("none"
-  // is a quiet line, not a joke about success), the shell fallback gets the
-  // weak-lane bit, and a total failure gets the red one.
   const seed = update.update_id;
   let reply = "";
   let answerModel = "";
@@ -757,20 +656,11 @@ export async function POST(request) {
     modelText = routed.reply;
     reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: presentationPrompt });
   } else {
-    // The old shell lane is stateless. It may answer a fresh question but
-    // cannot safely answer "now shorten it" without the earlier message.
-    const out = history.length ? { status: "offline" } : await askShell(askText, {
-      fetchImpl: (url, init) => fetch(new URL("/api/shell", request.url), init),
-      model: pinnedLane(chatId),
-    });
-    const hasModelReply = out.reply && out.status !== "facts" && out.status !== "lastKnownGood";
-    if (hasModelReply) {
-      rememberLane(chatId, out.lane, out.model);
-      modelText = out.reply;
-      answerModel = out.model || "";
-    }
-    const kind = hasModelReply ? "weak" : "red";
-    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: modelAnswer(out, routed?.failure), quip: quipFor(kind, { seed }), prompt: presentationPrompt });
+    const reason = routed?.failure ? ` (${routed.failure})` : "";
+    const body = routed?.failure === "daily-free-quota-exhausted"
+      ? "OpenRouter’s daily free request limit is exhausted. It resets at 00:00 UTC. Your prompt was kept in this chat."
+      : `No model lane answered. No verified free lane is available${reason}.\nYour prompt was kept in this chat. Try again shortly.`;
+    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body, quip: quipFor("red", { seed }), prompt: presentationPrompt });
   }
   if (buffyNote) reply = `${reply}\n${buffyNote}`;
   // Leave the previous successful model available to /model, but never

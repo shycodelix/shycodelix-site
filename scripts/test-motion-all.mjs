@@ -88,3 +88,14 @@ test("the corner mark turns on the reading routes and never over the desk (ambie
   assert.match(css, /ambSpin [\d.]+s linear infinite/);
 });
 
+
+test("secondary editorial pages each have original motion and a shared pause rule", () => {
+  const field = readFileSync(join(root, "components/MotionField.js"), "utf8");
+  const css = readFileSync(join(root, "app/yx-motion.css"), "utf8");
+  assert.match(field, /className="yx-signature"/);
+  for (const scene of ["about", "case", "links", "record"]) {
+    assert.match(css, new RegExp(`\\[data-yx-scene="${scene}"\\] \\.yx-signature`));
+  }
+  assert.match(css, /\[data-yx-paused\][^\n]*\.yx-signature/);
+  assert.match(css.split("@media (prefers-reduced-motion: reduce)")[1], /\.yx-signature/);
+});

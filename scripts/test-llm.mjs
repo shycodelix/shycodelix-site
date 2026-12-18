@@ -966,3 +966,174 @@ test("Ava keeps its own persona and gives no portfolio facts when no model can a
   assert.match(body.reply, /No model/i);
   assert.doesNotMatch(body.reply, /Cebu|video editing/);
 });
+
+const avaModels = ["recursive/flint-v1.1:free", "google/gemma-4-26b-a4b-it:free", "liquid/lfm-3-1.7b:free", "openrouter/free"];
+const avaCatalog = avaModels.map(id => ({ id, pricing: { prompt: "0", completion: "0" } }));
+const avaEnv = {
+  OPENROUTER_API_KEY: "test-only", AVANTE_PAID_LANES_ENABLED: "true",
+  OPENAI_API_KEY: "test-only", SHELL_MODEL: avaModels[0], GROQ_API_KEY: "test-only",
+  NINEROUTER_BASE_URL: "https://local.invalid", NINEROUTER_MODEL: avaModels[0],
+};
+const avaMessages = [
+  { role: "user", content: "Remember indigo." },
+  { role: "assistant", content: "Indigo." },
+  { role: "user", content: "What colour?" },
+];
+function avaReply(model, content = "Indigo.", finish_reason = "stop") {
+  return Response.json({ model, choices: [{ message: { content }, finish_reason }] });
+}
+function avaFixture(answer, catalog = avaCatalog, quota = () => Response.json({ data: { limit_remaining: 100 } })) {
+  const calls = [], quotaCalls = [];
+  const fetchImpl = async (url, init = {}) => {
+    if (url === "https://openrouter.ai/api/v1/models") return Response.json({ data: catalog });
+    if (url === "https://openrouter.ai/api/v1/key") {
+      quotaCalls.push({ url, init });
+      return quota();
+    }
+    const body = JSON.parse(init.body || "{}");
+    calls.push({ url, body, redirect: init.redirect });
+    return answer(body.model, calls.length);
+  };
+  const circuit = createCircuit();
+  const run = (opts = {}) => runChat({ bot: "ava", env: avaEnv, messages: avaMessages,
+    paidOn: true, circuit, fetchImpl, ...opts });
+  return { calls, quotaCalls, circuit, fetchImpl, run };
+}
+
+test("Ava HTTP routing ignores manual paid pins and funded overflow, preserves history and never probes balance", async t => {
+  const { calls, fetchImpl } = avaFixture(model => avaReply(model));
+  t.mock.method(globalThis, "fetch", fetchImpl);
+  const res = await handler.fetch(new Request("https://example.org/api/chat", {
+    method: "POST", body: JSON.stringify({ bot: "ava", messages: avaMessages, rtk: false,
+      pinned: "openrouter:z-ai/glm-5.3-flash", paidOn: true }),
+  }), avaEnv);
+  const out = await res.json();
+  assert.equal(out.paidMode.on, false);
+  assert.equal(out.model, avaModels[0]);
+  assert.equal(out.reply, "Indigo.");
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].body.messages.slice(1), avaMessages);
+});
+
+test("Ava exhausts only verified zero-price lanes, even with paidOn and a paid pin", async () => {
+  const { calls, run } = avaFixture(() => new Response(null, {status: 429}));
+  const out = await run({ pinned: "openrouter:z-ai/glm-5.3-flash" });
+  assert.deepEqual(calls.map(c => c.body.model), avaModels);
+  for (const {url,body,redirect} of calls) {
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(redirect, "error");
+    assert.deepEqual(body.provider.max_price, {prompt: 0, completion: 0, request: 0, image: 0});
+    assert.deepEqual(body.messages, avaMessages);
+  }
+  assert.equal(out.route.model, null);
+  assert.match(out.reply, /free lane/i);
+  await run();
+  assert.equal(calls.length, avaModels.length, "cooldowns prevent a second round");
+});
+
+test("Ava rejects missing, malformed or billable prices and local substitutes", async () => {
+  const { calls, run } = avaFixture(model => avaReply(model), [
+    {id: avaModels[0], pricing: {prompt: "0"}},
+    {id: avaModels[1], pricing: {prompt: "0", completion: "0", request: "0.01"}},
+    {id: avaModels[2], pricing: {prompt: "", completion: "0"}},
+    {id: "z-ai/glm-5.3-flash", pricing: {prompt: "0", completion: "0"}},
+  ]);
+  for (const env of [avaEnv, {...avaEnv, OPENROUTER_API_KEY: ""}]) {
+    const out = await run({env});
+    assert.equal(out.fallback, true);
+    assert.equal(out.hops, 0);
+  }
+  assert.equal(calls.length, 0);
+});
+
+for (const [name, failed] of [
+  ["quota", () => new Response(null, {status: 429})],
+  ["timeout", () => new Promise(()=>{})],
+  ["stalled body", () => ({ok:true, status:200, json:()=>new Promise(()=>{})})],
+  ["empty", id => avaReply(id, " ")],
+  ["partial", id => avaReply(id, "One sentence. Then", "length")],
+  ["error", id => avaReply(id, "Partial.", "error")],
+]) {
+  test("Ava rotates after " + name + " and cools the failed lane", async () => {
+    const {calls, circuit, run} = avaFixture((model,n) => n===1 ? failed(model) : avaReply(model));
+    const out = await run({timeoutMs: 25});
+    assert.equal(out.reply, "Indigo.");
+    assert.equal(out.route.model, avaModels[1]);
+    assert.ok(coolingFor(circuit, "openrouter:" + avaModels[0]));
+    assert.deepEqual(calls.map(c => c.body.messages), [avaMessages,avaMessages]);
+  });
+}
+
+test("Ava names the model resolved by the free router", async () => {
+  const {run} = avaFixture((model,n) => n === 1 ? new Response(null, {status:429}) : avaReply(avaModels[0]), [avaCatalog.at(-1), avaCatalog[0]]);
+  const out = await run({pinned:"openrouter/free"});
+  assert.equal(out.route.id, "openrouter:openrouter/free");
+  assert.equal(out.route.model, avaModels[0]);
+});
+
+test("Ava's overall deadline bounds a stuck provider even when abort is ignored", async () => {
+  const {run,calls} = avaFixture(() => new Promise(()=>{}));
+  const start = Date.now();
+  const out = await run({timeoutMs: 1000, deadlineMs: 50});
+  assert.ok(Date.now()-start < 500);
+  assert.equal(calls.length,1);
+  assert.equal(out.fallback,true);
+});
+
+test("Ava fails closed when the public catalog is malformed, down or never finishes", async () => {
+  for (const result of [Response.json({data: [null, {}]}), new Response(null, {status:503}), new Promise(()=>{})]) {
+    const calls = [];
+    const out = await runChat({bot:"ava", env:avaEnv, messages:avaMessages, deadlineMs:50,
+      fetchImpl: async (url, init) => {
+        calls.push([url, init.headers, init.body]);
+        return result;
+      },
+    });
+    assert.deepEqual(calls, [["https://openrouter.ai/api/v1/models", undefined, undefined]]);
+    assert.equal(out.hops, 0);
+    assert.equal(out.route.model, null);
+    assert.match(out.reply, /verified free lane/);
+  }
+});
+
+test("Ava rejects an unverified resolution and a provider error inside a 200", async () => {
+  const { run, calls } = avaFixture((model, n) => {
+    if (n === 1) return avaReply("unverified", "Discard.");
+    if (n === 2) return Response.json({model, error:{code:429}, choices:[{finish_reason:"stop", message:{content:"Discard."}}]});
+    return avaReply(model);
+  });
+  const out = await run();
+  assert.equal(out.reply, "Indigo.");
+  assert.equal(calls.length, 3);
+  assert.equal(out.route.model, avaModels[2]);
+});
+
+
+test("Ava stops rotating after OpenRouter confirms the daily free counter is exhausted", async () => {
+  const { calls, quotaCalls, run } = avaFixture(() => new Response(null, {status:429}), avaCatalog, () =>
+    Response.json({ data: { label:"never echo this", limit_remaining:900, free_model_daily_requests:{remaining:0} } }));
+  const out = await run();
+  assert.equal(calls.length, 1, "other models on the same provider cannot bypass daily quota");
+  assert.equal(quotaCalls.length, 1);
+  assert.equal(quotaCalls[0].init.method, "GET");
+  assert.equal(new Headers(quotaCalls[0].init.headers).get("authorization"), "Bearer test-only");
+  assert.equal(quotaCalls[0].init.body, undefined);
+  assert.equal(quotaCalls[0].init.redirect, "error");
+  assert.match(out.reply, /daily free request limit/i);
+  assert.equal(out.attempts.at(-1).status, "daily-free-quota-exhausted");
+  assert.doesNotMatch(JSON.stringify(out), /test-only|never echo this|900/);
+});
+
+test("Ava still rotates when quota details are positive, missing, or unavailable", async () => {
+  for (const quota of [
+    () => Response.json({ data: { limit_remaining:0, free_model_daily_requests:{remaining:12} } }),
+    () => Response.json({ data: { limit_remaining:0 } }),
+    () => new Response(null, {status:503}),
+  ]) {
+    const { calls, quotaCalls, run } = avaFixture((id, n) => n < 3 ? new Response(null, {status:429}) : avaReply(id), avaCatalog, quota);
+    const out = await run();
+    assert.equal(out.reply, "Indigo.");
+    assert.equal(calls.length, 3);
+    assert.equal(quotaCalls.length, 1, "at most one private diagnostic per turn");
+  }
+});

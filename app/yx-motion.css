@@ -177,7 +177,58 @@ body:has(.yx-field, .desk[data-surface="lab"]) .yx-motion-switch { display: inli
   .yx-field[data-yx-scene="work"] { --yx-orbit-x: 62%; --yx-orbit-y: 26%; }
   .yx-field[data-yx-scene="home"] { --yx-orbit-x: 55%; }
 }
+/* Each section uses a different editorial mark. Motion is transform/opacity only;
+   the static marks remain visible when animation is turned off. */
+.yx-signature {
+  --yx-signature-drift: clamp(12px, 4vw, 56px);
+  --yx-signature-duration: 13s;
+  position: absolute;
+  inset-inline-start: var(--yx-orbit-x);
+  inset-block-start: var(--yx-orbit-y);
+  inline-size: clamp(128px, 26vw, 420px);
+  aspect-ratio: 1.55;
+  transform: translate(-50%, -50%);
+  opacity: .55;
+  animation: yxSignatureDrift var(--yx-signature-duration) ease-in-out infinite alternate;
+}
+[data-yx-scene="about"] .yx-signature {
+  /* A typesetter's registration grid */
+  background:
+    repeating-linear-gradient(0deg, transparent 0 17px, rgb(var(--yx-ink) / .30) 17px 18px),
+    repeating-linear-gradient(90deg, transparent 0 17px, rgb(var(--yx-echo) / .30) 17px 18px);
+  mask-image: radial-gradient(ellipse, black 19%, transparent 72%);
+}
+[data-yx-scene="case"] .yx-signature {
+  /* Diagonal print registration bars */
+  --yx-signature-drift: clamp(10px, 3vw, 42px);
+  background: repeating-linear-gradient(135deg, transparent 0 9px, rgb(var(--yx-echo) / .42) 9px 10px);
+  clip-path: polygon(24% 0,100% 0,76% 100%,0 100%);
+}
+[data-yx-scene="links"] .yx-signature {
+  /* A spread of signal rings */
+  --yx-signature-duration: 16s;
+  background: repeating-radial-gradient(ellipse at center, transparent 0 12px, rgb(var(--yx-ink) / .40) 12px 13px);
+  mask-image: radial-gradient(ellipse, transparent 12%, black 32% 57%, transparent 71%);
+}
+[data-yx-scene="record"] .yx-signature {
+  /* A film registration strip */
+  --yx-signature-duration: 19s;
+  block-size: 40px;
+  aspect-ratio: auto;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 11px, rgb(var(--yx-ink) / .58) 11px 15px) 0 0 / 100% 4px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 11px, rgb(var(--yx-echo) / .58) 11px 15px) 0 100% / 100% 4px no-repeat;
+  border-block: 1px solid rgb(var(--yx-ink) / .22);
+}
+@keyframes yxSignatureDrift {
+  from { transform: translate3d(calc(-50% - var(--yx-signature-drift)), -45%, 0); opacity: .4; }
+  to { transform: translate3d(calc(-50% + var(--yx-signature-drift)), -55%, 0); opacity: .75; }
+}
+[data-yx-paused] .yx-signature,
+[data-yx-offscreen] > .yx-signature { animation-play-state: paused; }
+
 @media (prefers-reduced-motion: reduce) {
+  .yx-signature { animation: none; }
   body:has(.yx-track) :is(.rt, .rt *, .cb-set *, .curtain),
   body:has(.yx-track) .rt *::before,
   body:has(.yx-track) .rt *::after {
