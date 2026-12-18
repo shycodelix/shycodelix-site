@@ -1,8 +1,8 @@
 # Kanda Afterlight · Kanda Skyhouse
 
 **Kanda Afterlight** is the browser game; **Kanda Skyhouse** is its first
-playable interior. Launch it from the desktop Library or visit `/penthouse/`.
-Kanda Skyhouse and Room 07 share one game window.
+playable interior. Open it from [Shy Play](https://shycodelix.vercel.app/play/), the desktop Library, or `/penthouse/`.
+The browser build opens borderless and links back to Play. Kanda Skyhouse and Room 07 share the same game route.
 The former Avante link (`?app=aow`) starts in the foyer. The old Room 07
 links (`/room/`, `?app=openworld` and `#openworld`) start in the studio.
 The old district and street sandbox have no game launchers.
@@ -126,6 +126,4 @@ The scripts use Chromium with software WebGL. They produce test evidence
 for desktop and emulated touch input. Real phone GPU performance and audio
 output require separate device checks.
 
-See [the Skyhouse 3D pipeline](SKYHOUSE-3D-PIPELINE.md) for the original CAD
-skyline mesh, its offline verification, and which outside tools are safe
-candidates for follow-on assets.
+See [the Skyhouse 3D pipeline](SKYHOUSE-3D-PIPELINE.md#review-a-visual-change-on-the-hosted-build) for before/after capture and the hosted release checklist. The pipeline also documents the original CAD skyline, offline checks and candidate authoring tools.
