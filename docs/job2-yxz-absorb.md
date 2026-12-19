@@ -110,7 +110,7 @@ The implementation uses Shy artwork and original CSS: translucent colour washes,
 orbit linework, and direct file previews. It does not bundle the source site's
 art, media or implementation.
 
-## R-153 pass (2026-12-20): case collage, type rhythm, reveal and active chapter rail
+## R-156 pass (2026-12-20): case collage, type rhythm, reveal and active chapter rail
 
 Continuing the same pattern-only absorption on Andy's own content:
 
