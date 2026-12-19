@@ -302,6 +302,7 @@ jobs:
       # Landmarks, names, roles and form labels, which the contrast sweeps and
       # the motion contract both read past.
       - run: node scripts/a11y-audit.mjs --strict
+      - run: node scripts/lab-keyboard-browser.mjs http://127.0.0.1:3001 --static-server
 
   # The home is built to numbers read off yanxinzhang.com at 1440×900, and a
   # number nobody re-reads is a claim. This job renders the export at the two

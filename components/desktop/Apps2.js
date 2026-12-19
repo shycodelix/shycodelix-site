@@ -5,7 +5,7 @@
    Achievements and Minesweeper are the old room desktop's own components, mounted
    here unchanged, so those two are carried forward rather than re-drawn. */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ShyIcon from "../ShyIcon";
 import Achievements from "../Achievements";
 import AimTrainer from "../AimTrainer";
@@ -24,6 +24,70 @@ const SITE_IMAGES = [
   { name: "world-hud-portrait-dpr2.png", path: "/stills/world-hud-portrait-dpr2.png", note: "HUD, portrait, DPR 2" },
   { name: "world-hud-320-dpr2.png", path: "/stills/world-hud-320-dpr2.png", note: "HUD at 320 px, DPR 2" },
 ];
+
+function PreviewVideo({ src, name, fit, mediaSize, note }) {
+  const player = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [error, setError] = useState(false);
+
+  async function togglePlayback() {
+    const video = player.current;
+    if (!video) return;
+    if (!video.paused) {
+      video.pause();
+      return;
+    }
+    setError(false);
+    try {
+      await video.play();
+    } catch {
+      setError(true);
+    }
+  }
+
+  return (
+    <>
+      <div className="preview-stage" data-fit={fit ? "true" : undefined}>
+        <video
+          ref={player} src={src} controls loop playsInline preload="metadata" style={mediaSize} aria-label={name}
+          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+          onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+          onDurationChange={(event) => {
+            const value = event.currentTarget.duration;
+            setDuration(Number.isFinite(value) ? value : 0);
+          }}
+        />
+      </div>
+      <div className="preview-video-footer">
+        <div className="preview-video-controls">
+          <button type="button" className="preview-fit" onClick={togglePlayback} aria-label={`${playing ? "Pause" : "Play"} ${name}`}>
+            {playing ? "Pause" : "Play"}
+          </button>
+          <label className="preview-zoom">
+            <span>Seek</span>
+            <input
+              type="range" min="0" max={duration} step="0.25" value={Math.min(time, duration)} disabled={duration <= 0}
+              aria-label={`Seek in ${name}`}
+              onChange={(event) => {
+                const value = event.currentTarget.valueAsNumber;
+                player.current.currentTime = value;
+                setTime(value);
+              }}
+            />
+          </label>
+        </div>
+        <p className="app-muted">{note}</p>
+        {error && <p className="app-error" role="status">Couldn’t start playback.</p>}
+        {/* The browser tabs through native video controls before the footer. */}
+        <span className="sr-only" tabIndex={0} onFocus={(event) => {
+          event.currentTarget.closest(".desk-win")?.querySelector('[data-kind="close"]')?.focus();
+        }} />
+      </div>
+    </>
+  );
+}
 
 export function Preview({ ctx, win }) {
   const { tree } = ctx;
@@ -67,18 +131,21 @@ export function Preview({ ctx, win }) {
           <input type="range" min="50" max="300" step="10" value={zoom * 100} onChange={(event) => { setFit(false); setZoom(Number(event.target.value) / 100); }} aria-label="Zoom" />
         </label>
       </div>
-      <div className="preview-stage" data-fit={fitLab ? "true" : undefined}>
-        {!src && <p className="app-error">That file is not readable as an image. Store a PNG, JPEG, GIF, WebP or SVG first.</p>}
-        {src && isVideo ? (
-          <video src={src} controls loop playsInline preload="metadata" style={mediaSize} aria-label={current?.name || "video"} />
-        ) : null}
-        {src && !isVideo ? <img src={src} alt={current?.name || "preview"} style={mediaSize} data-dpr={isLabFile ? undefined : "2"} /> : null}
-      </div>
-      <p className="app-muted">
-        {isLabFile ? current?.note : (
-          <>{current?.name} — {current?.note}. The stills in /stills are DPR 2 captures, so they stay sharp at 100% on a retina screen.</>
-        )}
-      </p>
+      {src && isVideo ? (
+        <PreviewVideo key={src} src={src} name={current?.name || "video"} fit={fitLab} mediaSize={mediaSize} note={current?.note} />
+      ) : (
+        <>
+          <div className="preview-stage" data-fit={fitLab ? "true" : undefined}>
+            {src ? <img src={src} alt={current?.name || "preview"} style={mediaSize} data-dpr={isLabFile ? undefined : "2"} /> :
+              <p className="app-error">That file is not readable as an image. Store a PNG, JPEG, GIF, WebP or SVG first.</p>}
+          </div>
+          <p className="app-muted">
+            {isLabFile ? current?.note : (
+              <>{current?.name} — {current?.note}. The stills in /stills are DPR 2 captures, so they stay sharp at 100% on a retina screen.</>
+            )}
+          </p>
+        </>
+      )}
     </div>
   );
 }

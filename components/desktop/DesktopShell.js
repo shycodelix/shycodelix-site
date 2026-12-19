@@ -483,6 +483,8 @@ export default function DesktopShell({ initialApp = "finder", initialLab = false
         if (top) dispatch({ type: "close", id: top.id });
         return;
       }
+      // Events from the browser's internal media controls retarget to VIDEO.
+      const fromVideo = event.target?.matches?.(".preview-stage video[controls]");
       const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(event.target?.tagName);
       if (typing) return;
       /* Tab stays in the open window: the desk behind it is not a place a
@@ -490,6 +492,17 @@ export default function DesktopShell({ initialApp = "finder", initialLab = false
       if (event.key === "Tab" && topWindow(state)) {
         const frame = document.querySelector('.desk-win[data-focused="true"]');
         if (frame) {
+          const video = frame.querySelector(".preview-stage video[controls]");
+          if (video && frame.contains(document.activeElement)) {
+            if (event.shiftKey && document.activeElement.matches('[data-kind="close"]')) {
+              event.preventDefault();
+              const footer = frame.querySelector(".preview-video-controls");
+              (footer?.querySelector("input:not(:disabled)") || footer?.querySelector("button"))?.focus();
+            }
+            // Tab through the browser's media controls. The preview's end
+            // guard returns forward focus to Close after the last control.
+            return;
+          }
           const items = [...frame.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(
             (el) => el.offsetParent !== null,
           );
@@ -519,7 +532,7 @@ export default function DesktopShell({ initialApp = "finder", initialLab = false
         // windowed → borderless → fullscreen, one setting, no reload.
         event.preventDefault();
         set("worldMode", nextDisplay(settings.worldMode));
-      } else if (top && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      } else if (top && !fromVideo && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
         event.preventDefault();
         const step = event.shiftKey ? 24 : 8;
         const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;

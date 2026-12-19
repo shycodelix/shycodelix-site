@@ -59,6 +59,23 @@ function candidates(urlPath) {
   return [base, `${base}.html`, join(base, "index.html")];
 }
 
+// This test server only needs single byte ranges for video seeking. Unknown
+// range units and multipart requests fall back to the full representation.
+function videoByteRange(header, length) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header || "");
+  if (!match || (!match[1] && !match[2])) return null;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix)) return null;
+    return suffix && length ? { start: Math.max(0, length - suffix), end: length - 1 } : false;
+  }
+  const start = Number(match[1]);
+  const end = match[2] ? Number(match[2]) : length - 1;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null;
+  if (start >= length || end < start) return false;
+  return { start, end: Math.min(end, length - 1) };
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (url.pathname === "/profile" || url.pathname === "/profile/") {
@@ -71,10 +88,27 @@ const server = createServer(async (req, res) => {
       const info = await stat(file);
       if (!info.isFile()) continue;
       const body = await readFile(file);
-      res.writeHead(200, {
-        "Content-Type": TYPES[extname(file)] || "application/octet-stream",
-        "Content-Length": body.length,
-      });
+      const type = TYPES[extname(file)] || "application/octet-stream";
+      const headers = { "Content-Type": type };
+      if (type.startsWith("video/")) {
+        headers["Accept-Ranges"] = "bytes";
+        const range = req.method === "GET" && !req.headers["if-range"] ?
+          videoByteRange(req.headers.range, body.length) : null;
+        if (range === false) {
+          res.writeHead(416, { ...headers, "Content-Range": `bytes */${body.length}`, "Content-Length": 0 });
+          res.end();
+          return;
+        }
+        if (range) {
+          const { start, end } = range;
+          res.writeHead(206, {
+            ...headers, "Content-Range": `bytes ${start}-${end}/${body.length}`, "Content-Length": end - start + 1,
+          });
+          res.end(body.subarray(start, end + 1));
+          return;
+        }
+      }
+      res.writeHead(200, { ...headers, "Content-Length": body.length });
       res.end(req.method === "HEAD" ? undefined : body);
       return;
     } catch {}
