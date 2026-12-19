@@ -100,21 +100,49 @@ export function Preview({ ctx, win }) {
     ...SITE_IMAGES,
     ...LAB_FILES.map((file) => ({ name: file.name, path: file.src, note: `${file.stamp} · media` })),
   ];
-  const [pick, setPick] = useState(win?.path || images[0]?.path || SITE_IMAGES[0].path);
-  const [zoom, setZoom] = useState(1);
-  const [fit, setFit] = useState(true);
-  const isLabFile = LAB_FILES.some((file) => file.src === pick);
-  const fitLab = isLabFile && fit;
+  const pick = win?.path || images[0]?.path || SITE_IMAGES[0].path;
+  const [view, setView] = useState(null);
+  // A zoom belongs to one file, so the first render of new media is already fit.
+  const fileView = view?.path === pick ? view : null;
+  const zoom = fileView?.zoom ?? 1;
+  const labIndex = LAB_FILES.findIndex((file) => file.src === pick);
+  const isLabFile = labIndex >= 0;
+  const fitLab = isLabFile && (fileView?.fit ?? true);
   const mediaSize = fitLab ? undefined : { width: `${zoom * 100}%`, maxWidth: "none" };
   const isStore = pick.startsWith("/home");
   const src = isStore ? (() => { try { return readFile(tree, pick); } catch { return ""; } })() : pick;
   const isVideo = /\.(mp4|webm|mov)$/i.test(pick);
   const current = images.find((item) => item.path === pick);
 
+  const choose = (path) => {
+    const file = images.find((item) => item.path === path);
+    if (!file || file.path === pick) return;
+    setView(null);
+    ctx.selectPreviewFile(win.id, file);
+  };
+  const stepLab = (direction) => {
+    const next = (labIndex + direction + LAB_FILES.length) % LAB_FILES.length;
+    choose(LAB_FILES[next].src);
+  };
+
   return (
     <div className="app-shell preview-app" data-lab-media={isLabFile ? "true" : undefined}>
       <div className="preview-bar">
-        <select aria-label="Media file" value={pick} onChange={(event) => { setPick(event.target.value); setFit(true); }}>
+        {isLabFile && (
+          <div className="preview-lab-nav" role="group" aria-label="Browse Lab files">
+            <button type="button" className="preview-fit" aria-label="Previous Lab file" onClick={() => stepLab(-1)}>
+              <span aria-hidden="true">‹</span>
+            </button>
+            <span className="preview-lab-position" role="status">
+              <span aria-hidden="true">{labIndex + 1}/{LAB_FILES.length}</span>
+              <span className="sr-only">{current.name}, file {labIndex + 1} of {LAB_FILES.length}</span>
+            </span>
+            <button type="button" className="preview-fit" aria-label="Next Lab file" onClick={() => stepLab(1)}>
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+        )}
+        <select aria-label="Media file" value={pick} onChange={(event) => choose(event.target.value)}>
           {images.map((item) => (
             <option key={item.path} value={item.path}>
               {item.name}
@@ -122,20 +150,20 @@ export function Preview({ ctx, win }) {
           ))}
         </select>
         {isLabFile && (
-          <button type="button" className="preview-fit" aria-pressed={fitLab} onClick={() => setFit((value) => !value)}>
+          <button type="button" className="preview-fit" aria-pressed={fitLab} onClick={() => setView({ path: pick, zoom, fit: !fitLab })}>
             Fit to window
           </button>
         )}
         <label className="preview-zoom">
           <span>{fitLab ? "Zoom" : `Zoom ${Math.round(zoom * 100)}%`}</span>
-          <input type="range" min="50" max="300" step="10" value={zoom * 100} onChange={(event) => { setFit(false); setZoom(Number(event.target.value) / 100); }} aria-label="Zoom" />
+          <input type="range" min="50" max="300" step="10" value={zoom * 100} onChange={(event) => setView({ path: pick, zoom: Number(event.target.value) / 100, fit: false })} aria-label="Zoom" />
         </label>
       </div>
       {src && isVideo ? (
         <PreviewVideo key={src} src={src} name={current?.name || "video"} fit={fitLab} mediaSize={mediaSize} note={current?.note} />
       ) : (
         <>
-          <div className="preview-stage" data-fit={fitLab ? "true" : undefined}>
+          <div key={pick} className="preview-stage" data-fit={fitLab ? "true" : undefined}>
             {src ? <img src={src} alt={current?.name || "preview"} style={mediaSize} data-dpr={isLabFile ? undefined : "2"} /> :
               <p className="app-error">That file is not readable as an image. Store a PNG, JPEG, GIF, WebP or SVG first.</p>}
           </div>

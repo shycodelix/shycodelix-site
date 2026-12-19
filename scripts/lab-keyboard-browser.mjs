@@ -31,8 +31,9 @@ if (process.argv.includes("--static-server")) {
 const engine = process.env.LAB_BROWSER === "webkit" ? webkit : chromium;
 const browser = await engine.launch({ executablePath: engine === chromium ? process.env.CHROME_PATH : undefined, headless: true });
 try {
-  for (const width of [1440, 390]) {
-    const page = await browser.newPage({ viewport: { width, height: 850 }, hasTouch: width === 390 });
+  for (const width of [1440, 390, 320]) {
+    const touch = width < 500;
+    const page = await browser.newPage({ viewport: { width, height: width === 320 ? 568 : 850 }, hasTouch: touch });
     const response = await page.goto(new URL("/lab/", origin).href, {waitUntil:"domcontentloaded"});
     assert.ok(response?.ok());
     // The server renders tiles before their handlers hydrate. The local clock
@@ -63,12 +64,62 @@ try {
     await zoom.press("End");
     assert.equal(await fit.getAttribute("aria-pressed"), "false");
     assert.ok(await stage.evaluate((el) => el.scrollWidth > el.clientWidth), "zoom still enlarges the still");
-    if (width === 390) await fit.tap();
+    if (touch) await fit.tap();
     else await fit.press("Enter");
     assert.equal(await fit.getAttribute("aria-pressed"), "true", "Fit restores the full frame");
     await page.keyboard.press("Escape");
     await preview.waitFor({state:"detached"});
     assert.equal(await file.evaluate(el=>el===document.activeElement),true,"focus returns to the first tile");
+    // The Lab's eight tiles form one Quick Look gallery. Users can browse
+    // without repeatedly closing the preview or using a select menu.
+    if (touch) await file.tap();
+    else await page.keyboard.press("Enter");
+    const next = preview.getByRole("button", { name: "Next Lab file" });
+    const previous = preview.getByRole("button", { name: "Previous Lab file" });
+    const status = preview.getByRole("status").filter({ hasText: "file 1 of 8" });
+    await next.waitFor({ timeout: 3000 });
+    assert.equal(await page.locator(".desk").evaluate(el => el.scrollLeft), 0, "opening Quick Look cannot push the fixed Lab canvas sideways");
+    assert.match(await status.innerText(), /world-spawn-dpr2\.png/);
+    const galleryWindow = await preview.getAttribute("aria-label");
+    await zoom.press("End");
+    if (touch) {
+      // Wait out the desk window's opening scale animation before measuring.
+      await page.waitForFunction(() => {
+        const box = document.querySelector('[aria-label="Next Lab file"]')?.getBoundingClientRect();
+        return box?.width >= 44 && box.height >= 44;
+      }, null, { timeout: 3000 });
+      await next.tap();
+    } else {
+      await next.focus();
+      await page.keyboard.press("Space");
+      assert.equal(await next.evaluate((el) => el === document.activeElement), true, "stepping keeps keyboard focus on the arrow");
+    }
+    assert.equal(await preview.locator(".desk-win-title").innerText(), "studio.jpg");
+    assert.notEqual(await preview.getAttribute("aria-label"), galleryWindow);
+    assert.match(await preview.getByRole("status").filter({ hasText: "file 2 of 8" }).innerText(), /studio\.jpg/);
+    assert.equal(await fit.getAttribute("aria-pressed"), "true", "a different gallery file starts fit");
+    const step = async (button) => touch ? button.tap() : button.press("Enter");
+    await step(previous);
+    await step(previous);
+    assert.equal(await preview.locator(".desk-win-title").innerText(), "idle.webp", "Previous wraps across the eight Lab files, not the Preview catalog");
+    await step(next);
+    assert.equal(await preview.locator(".desk-win-title").innerText(), "world-spawn-dpr2.png");
+    await step(next);
+    await step(next);
+    await step(next);
+    const galleryVideo = preview.locator(".preview-stage video");
+    await galleryVideo.waitFor();
+    assert.equal(await galleryVideo.evaluate((el) => el.paused && el.currentTime === 0), true, "reaching a clip through the gallery does not autoplay");
+    await step(next);
+    await galleryVideo.waitFor({state:"detached"});
+    await step(previous);
+    await galleryVideo.waitFor();
+    assert.equal(await galleryVideo.evaluate((el) => el.paused && el.currentTime === 0), true, "returning to the clip starts paused");
+    if (touch) await close.tap();
+    else await page.keyboard.press("Escape");
+    await preview.waitFor({state:"detached"});
+    assert.equal(await file.evaluate(el=>el===document.activeElement),true,"after browsing, focus still returns to the tile that opened the preview");
+
     const second = page.locator('.lab-app[data-layout="desktop"] .lab-file').nth(1);
     await page.keyboard.press("Tab");
     assert.equal(await second.evaluate(el=>el===document.activeElement),true,"Tab continues to the next file");
@@ -78,7 +129,7 @@ try {
     await close.click();
     assert.equal(await second.evaluate(el=>el===document.activeElement),true,"clicking Close returns focus too");
     const clip = page.getByRole("button", { name: /^lower-thirds\.mp4/ });
-    if (width === 390) await clip.tap();
+    if (touch) await clip.tap();
     else {
       await clip.focus();
       await page.keyboard.press("Enter");
@@ -152,4 +203,26 @@ try {
     await page.close();
     console.log(`PASS ${engine.name()} ${width}px: Lab fits media and returns focus${width === 1440 ? ", with keyboard play, pause, and seek" : " after touch"}`);
   }
+  // A fresh desktop leaves both tiles exposed beside the singleton Quick Look.
+  // This exercises desktop tile clicks, not the in-window media picker.
+  const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await desktop.goto(new URL("/lab/", origin).href, { waitUntil: "domcontentloaded" });
+  await desktop.locator(".mb-clock time").waitFor({ state: "attached" });
+  const idle = desktop.getByRole("button", { name: /^idle\.webp/ });
+  const boom = desktop.getByRole("button", { name: /^boom-team\.jpg/ });
+  const window = desktop.locator('.desk-win[data-window="preview"]');
+  const fit = window.getByRole("button", { name: "Fit to window" });
+  await idle.click({ timeout: 3000 });
+  await window.getByRole("slider", { name: "Zoom" }).press("End");
+  assert.equal(await fit.getAttribute("aria-pressed"), "false");
+  await boom.click({ timeout: 3000 });
+  assert.equal(await window.locator(".desk-win-title").innerText(), "boom-team.jpg");
+  assert.equal(await fit.getAttribute("aria-pressed"), "true");
+  await idle.click({ timeout: 3000 });
+  assert.equal(await window.locator(".desk-win-title").innerText(), "idle.webp");
+  assert.equal(await fit.getAttribute("aria-pressed"), "true", "a desktop tile re-opened after an external switch must not restore stale zoom");
+  await window.locator('[data-kind="close"]').click();
+  assert.equal(await idle.evaluate(el=>el===document.activeElement), true, "closing after external switching focuses the latest opening tile");
+  await desktop.close();
+  console.log(`PASS ${engine.name()} 1440px: external Lab tile switches reopen fit and restore focus`);
 } finally { await browser.close(); }

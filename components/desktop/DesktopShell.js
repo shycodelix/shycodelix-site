@@ -744,6 +744,11 @@ export default function DesktopShell({ initialApp = "finder", initialLab = false
     notify,
     resetFiles,
     area,
+    selectPreviewFile: (id, file) => {
+      const origin = labPreviewOrigin.current;
+      if (origin?.id === id) origin.path = file.path;
+      dispatch({ type: "previewFile", id, path: file.path, title: file.name });
+    },
     // An app can close its own window.
     closeWindow: (id) => dispatch({ type: "close", id }),
   };
@@ -973,7 +978,7 @@ export default function DesktopShell({ initialApp = "finder", initialLab = false
               onGuide={setGuide}
               onGeometry={(appId, rect) => setSettings((prev) => rememberWindow(prev, appId, rect))}
             >
-              <AppBody key={win.appId === "preview" ? win.path : undefined} appId={win.appId} ctx={ctx} win={win} />
+              <AppBody key={win.appId === "preview" ? win.openRevision ?? 0 : undefined} appId={win.appId} ctx={ctx} win={win} />
             </WindowFrame>
           ))}
         {/* The snap guide: one line, only while a drag is stuck to an edge. */}
