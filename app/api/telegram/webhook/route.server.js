@@ -14,6 +14,7 @@
  */
 
 import { timingSafeEqual } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 
 // Four levels up from app/api/telegram/webhook/ is the repository root. The
 // static export never compiles a `*.server.js` route, so CI did not catch the
@@ -71,9 +72,8 @@ const BOT_TOKEN_ENV = "TELEGRAM_BOT_TOKEN";
 /**
  * `update_id` idempotency: Telegram retries a webhook that did not answer in
  * time, so the same update can arrive twice. The seen set is per instance —
- * a deployment with several instances may answer a retry twice, and Telegram
- * deduplicates the second send, so the worst case is a repeated line, not a
- * lost one. A bounded set, because a chat that never repeats is still traffic.
+ * a deployment with several instances may process a retry twice. Telegram
+ * does not deduplicate outbound sends. This bounded set is not an outbox.
  */
 const seen = new Map();
 const SEEN_LIMIT = 2048;
@@ -115,25 +115,55 @@ function secretMatches(expected, provided) {
   return timingSafeEqual(left, right);
 }
 
-async function send(token, method, body) {
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+function send(token, method, body, timeout) {
+  return fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(method === "sendChatAction" ? 1500 : 5000),
+    signal: AbortSignal.timeout(timeout),
   });
-  return res.ok;
 }
 
+// Bound the added wait and retry to one second and one two-second send
+// attempt for the entire reply.
+const MAX_RETRY_AFTER_SECONDS = 1;
+const RETRY_TIMEOUT_MS = 2000;
+
 async function say(token, chatId, text) {
-  const chunks = chunkReply(text, TELEGRAM_LIMIT);
-  for (const chunk of chunks) {
-    if (!(await send(token, "sendMessage", { chat_id: chatId, text: chunk }))) return false;
+  let retried = false;
+  let partial = false;
+  for (const chunk of chunkReply(text, TELEGRAM_LIMIT)) {
+    const body = { chat_id: chatId, text: chunk };
+    let reason;
+    try {
+      let response = await send(token, "sendMessage", body, 5000);
+      if (response.status === 429 && !retried) {
+        const rejection = await response.json().catch(() => null);
+        const seconds = rejection?.parameters?.retry_after;
+        if (rejection?.ok === false && rejection?.error_code === 429 &&
+            Number.isInteger(seconds) && seconds > 0 && seconds <= MAX_RETRY_AFTER_SECONDS) {
+          retried = true;
+          await wait(seconds * 1000);
+          response = await send(token, "sendMessage", body, RETRY_TIMEOUT_MS);
+        }
+      }
+      if (response.ok) {
+        partial = true;
+        continue;
+      }
+      reason = response.status === 429 ? "rate_limited" : "http_failure";
+    } catch {
+      // Transport errors may occur after Telegram accepted the message. Do
+      // not blindly resend or request replay of the entire inbound update.
+      reason = "unknown_delivery";
+    }
+    console.warn("ava.telegram.delivery", { reason, partial });
+    return false;
   }
   return true;
 }
 
-const typing = (token, chatId) => send(token, "sendChatAction", { chat_id: chatId, action: "typing" });
+const typing = (token, chatId) => send(token, "sendChatAction", { chat_id: chatId, action: "typing" }, 1500);
 
 /** The plan Buffy hands back for a task, with the gate that has to close it. */
 function buffyPlan(task) {
