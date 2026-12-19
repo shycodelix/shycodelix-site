@@ -243,10 +243,10 @@ function routerFailure(status, attempts = []) {
  * The coalesce window: messages posted faster than `TELEGRAM_COALESCE_MS` read
  * as one prompt, because Telegram splits a long paste into several updates.
  * Each waiting invocation sleeps once and the first to wake takes the chat's
- * whole buffer; a later waker finds its own message already taken and returns
- * without answering twice. The buffer is per instance, like `seen`: a
- * deployment with several instances may split a paste in two, and Telegram
- * keeps the session rail whole either way.
+ * whole buffer and unlinks it from the chat. A later waker still holds that
+ * consumed buffer, so it cannot answer twice or drain the next paste.
+ * Like the seen set, these batches are local to one instance; separate
+ * instances can still split a paste.
  */
 const buffers = new Map();
 const BUFFER_LIMIT = 256;
@@ -263,6 +263,8 @@ async function coalesceWindow(chatId, text) {
   buf.texts.push(text);
   await sleep(TELEGRAM_COALESCE_MS);
   if (!buf.texts.length) return null;
+  // The size cap can already have evicted this batch. Never unlink a newer one.
+  if (buffers.get(key) === buf) buffers.delete(key);
   const merged = coalesceTexts(buf.texts);
   buf.texts.length = 0;
   return merged;
