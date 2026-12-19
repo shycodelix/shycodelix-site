@@ -86,6 +86,82 @@ function walkTo(state, id) {
 function steps(state, count, input) {
   for (let i=0;i<count;i++) movePenthouse(state,input);
 }
+test("the studio door stops on a dropped camera, then closes once retrieved", async () => {
+  const { grab, handAction } = await import("../lib/penthouse/runtime.js");
+  const s = createPenthouse();
+  const p = s.room.player;
+  const door = s.doors.find(({id}) => id === "studio-door");
+  const camera = s.room.bodies.find(({id}) => id === "camera");
+  Object.assign(p, {x:4.98,z:5.95,yaw:Math.PI/2});
+  assert.equal(handAction(s)?.id, "camera");
+  assert.ok(grab(s).ok);
+  Object.assign(p, {x:1.52,z:door.z});
+  assert.ok(interact(s,door.id).ok);
+  steps(s,90);
+  assert.match(grab(s).message, /Released/);
+  steps(s,100);
+  assert.ok(camera.sleeping, "camera has really settled in the doorway");
+  const [x] = camera.position;
+  assert.ok(x + camera.size[0]/2 > door.blocker.min[0] && x - camera.size[0]/2 < door.blocker.max[0]);
+
+  assert.match(interact(s,door.id).message, /closing/);
+  steps(s,100);
+  assert.equal(door.opened,false,"the close request remains active without toggling the door");
+  assert.equal(door.blocker.solid,false,"a camera in the gap must not be walled in");
+  assert.equal(nearestTarget(s)?.label, "Door blocked");
+  const stopped = door.angle;
+  steps(s,20);
+  assert.equal(door.angle, stopped, "the blocked hinge stays put rather than chattering");
+  assert.equal(handAction(s)?.id,"camera");
+  assert.ok(grab(s).ok);
+  assert.equal(s.held,"camera");
+
+  steps(s,25,{forward:-1});
+  steps(s,100);
+  assert.equal(door.angle,0,"the hinge finishes closing without another interaction");
+  assert.equal(door.blocker.solid,true);
+});
+
+test("a nearby resting prop does not block a closing or already closed studio door", () => {
+  const s = createPenthouse();
+  const door = s.doors.find(({id}) => id === "studio-door");
+  const camera = s.room.bodies.find(({id}) => id === "camera");
+  Object.assign(s.room.player, {x:1.03,z:door.z});
+  assert.ok(interact(s,door.id).ok);
+  steps(s,90);
+
+  camera.position = [door.blocker.min[0] - camera.size[0]/2 - .015,camera.size[1]/2,door.z];
+  camera.sleeping = true;
+  assert.ok(interact(s,door.id).ok);
+  steps(s,100);
+  assert.equal(door.angle,0);
+  assert.equal(door.blocker.solid,true);
+
+  // A fully shut leaf cannot open itself even if a prop is injected into its volume.
+  camera.position[0] = door.x;
+  steps(s,100);
+  assert.equal(door.angle,0);
+  assert.equal(door.blocker.solid,true);
+});
+
+test("a closing studio door still waits for a player in the gap", () => {
+  const s = createPenthouse();
+  const p = s.room.player;
+  const door = s.doors.find(({id}) => id === "studio-door");
+  Object.assign(p, {x:1.15,z:door.z,yaw:Math.PI/2});
+  assert.ok(interact(s,door.id).ok);
+  steps(s,90);
+  p.x = door.x;
+  assert.ok(interact(s,door.id).ok);
+  steps(s,100);
+  assert.ok(Math.abs(p.x - door.x) < .001,"the blocker cannot displace the player");
+  assert.equal(door.blocker.solid,false);
+  steps(s,38,{forward:-1});
+  steps(s,80);
+  assert.equal(door.angle,0);
+  assert.equal(door.blocker.solid,true);
+});
+
 test("lying down blends onto the mattress, locks locomotion and returns to the same clear spot", () => {
   const s=createPenthouse();
   walkTo(s,"bed");
