@@ -204,6 +204,16 @@ This file is generated from `licenses.json` by `scripts/notices.mjs`. Edit the J
 - Added: 2026-12-09
 - Note: Day and night city maps, 1k, used as the scene environment.
 
+### Poly Haven Kanda props
+
+- Licence: CC0-1.0
+- Licence text: https://polyhaven.com/license
+- Source: https://polyhaven.com/a/street_lamp_01
+- Copyright: Josh Dean, Fran Calvente / Poly Haven, CC0
+- Modified: no
+- Added: 2026-12-19
+- Note: Whole 1k glTF bundles with textures, LICENSE.txt and PROVENANCE.md for Kanda Afterlight R-148; see `public/assets/kanda/manifest.json`.
+
 ## Libraries
 
 ### Next.js

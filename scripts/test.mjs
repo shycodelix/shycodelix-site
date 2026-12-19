@@ -12,7 +12,7 @@ import { spawn } from "node:child_process";
 
 const SUITES = [
   "test-agent", "test-arcade-games", "test-ask", "test-brand-marks", "test-canonical",
-  "test-cards", "test-changelog-page", "test-ci-inputs", "test-city", "test-clip-pipeline", "test-colour-probe", "test-contact-email",
+  "test-cards", "test-case-chapters", "test-changelog-page", "test-ci-inputs", "test-city", "test-clip-pipeline", "test-colour-probe", "test-contact-email",
   "test-contain-glb", "test-corner-labels", "test-definition-of-done", "test-deploy-manifest", "test-desk-about",
   "test-desk-display", "test-desk-fileindex", "test-desk-filework", "test-desk-repair", "test-desk-session",
   "test-desk-store-io", "test-desk-windowmenu", "test-desktop", "test-desktop-wm", "test-engine-core",

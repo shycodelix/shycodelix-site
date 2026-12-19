@@ -119,6 +119,59 @@ export function createBody(spec) {
 
 /** Half extent for the support query. A sphere rests on its radius. */
 const halfHeight = (b) => (b.shape === "sphere" ? b.radius : b.size[1] / 2);
+const bodyRadius = (b) => (b.shape === "sphere" ? b.radius : Math.max(b.size[0], b.size[2]) / 2);
+
+/**
+ * Resolve loose prop against loose prop after the bodies move. Per pair: push
+ * apart by mass, exchange a restitution-scaled normal impulse and wake a
+ * sleeping target. O(n^2) is fine for a room of ten props; no clock, no random.
+ */
+export function resolveBodyContacts(bodies = []) {
+  for (let i = 0; i < bodies.length; i += 1) {
+    const a = bodies[i];
+    if (!a) continue;
+    for (let j = i + 1; j < bodies.length; j += 1) {
+      const b = bodies[j];
+      if (!b || (a.sleeping && b.sleeping)) continue;
+      const dy = b.position[1] - a.position[1];
+      if (Math.abs(dy) > halfHeight(a) + halfHeight(b)) continue;
+      const ra = bodyRadius(a), rb = bodyRadius(b);
+      const reach = ra + rb;
+      const dx = b.position[0] - a.position[0];
+      const dz = b.position[2] - a.position[2];
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= reach * reach) continue;
+      const dist = Math.sqrt(d2);
+      const nx = dist > 1e-6 ? dx / dist : 1;
+      const nz = dist > 1e-6 ? dz / dist : 0;
+      const massA = Math.max(0.001, Math.abs(Number(a.mass) || 1));
+      const massB = Math.max(0.001, Math.abs(Number(b.mass) || 1));
+      const invA = 1 / massA, invB = 1 / massB, invSum = invA + invB;
+      const overlap = reach - dist;
+      a.position[0] -= nx * overlap * (invA / invSum);
+      a.position[2] -= nz * overlap * (invA / invSum);
+      b.position[0] += nx * overlap * (invB / invSum);
+      b.position[2] += nz * overlap * (invB / invSum);
+      const approach = (b.velocity[0] - a.velocity[0]) * nx + (b.velocity[2] - a.velocity[2]) * nz;
+      if (approach < 0) {
+        const restitution = Math.min(0.75, Math.max(0, ((a.restitution ?? 0.12) + (b.restitution ?? 0.12)) / 2));
+        const impulse = -(1 + restitution) * approach / invSum;
+        a.velocity[0] -= impulse * nx * invA;
+        a.velocity[2] -= impulse * nz * invA;
+        b.velocity[0] += impulse * nx * invB;
+        b.velocity[2] += impulse * nz * invB;
+        if (Math.abs(impulse) > 0.005) {
+          a.sleeping = false; a.sleepFor = 0;
+          b.sleeping = false; b.sleepFor = 0;
+        }
+      } else if (overlap > 0.0001) {
+        a.sleeping = false; a.sleepFor = 0;
+        b.sleeping = false; b.sleepFor = 0;
+      }
+    }
+  }
+  return bodies;
+}
 
 function settleOnFloor(body, boxes) {
   const support = groundAt(boxes, body.position[0], body.position[2]);
@@ -263,6 +316,7 @@ export function stepRoom(room, input = {}, dt = ROOM_STEP) {
   player.bob = Math.sin(room.elapsed * 9) * 0.012 * Math.min(1, Math.hypot(vx, vz));
 
   for (const body of room.bodies) stepBody(body, room.boxes, dt);
+  resolveBodyContacts(room.bodies);
   for (const slide of room.slides || []) stepSlide(slide, dt);
   for (const door of room.doors || []) stepSwing(door, dt);
   for (const lift of room.lifts || []) stepLift(lift, dt);

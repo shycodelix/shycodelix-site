@@ -1,7 +1,7 @@
 {
   "site": "shycodelix",
   "canonical": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site",
-  "contentStamp": "2026-12-16T17:41:24.881Z",
+  "contentStamp": "2026-12-18T15:50:57.000Z",
   "person": {
     "name": "shycodelix",
     "tag": "shycodelix",
@@ -289,6 +289,80 @@
   },
   "work": [
     {
+      "slug": "glitch-agency",
+      "title": "Glitch Agency — sourcing creators across SEA",
+      "summary": "Talent acquisition for the South-East Asia market: finding creators, screening them against the brief, and getting them from first message to signed and onboarded.",
+      "disciplines": [
+        "Talent Management"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/glitch-agency"
+    },
+    {
+      "slug": "axa",
+      "title": "AXA Philippines — running an agency unit",
+      "summary": "An agency unit to build and lead: recruitment, onboarding, and the daily discipline that turns a group of advisors into a unit with a number to hit.",
+      "disciplines": [
+        "Talent Management"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/axa"
+    },
+    {
+      "slug": "reels-shorts",
+      "title": "Reels and Shorts — the vertical habit",
+      "summary": "The personal feed: vertical cuts written for the first second, captioned, and posted across Instagram, TikTok and YouTube Shorts on a cadence rather than in bursts.",
+      "disciplines": [
+        "Video Edits"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/reels-shorts"
+    },
+    {
+      "slug": "drippy-lab",
+      "title": "Drippy Lab — a VALORANT roster, managed",
+      "summary": "Team management for a VALORANT squad: the schedule, the scrim block, the player needs and the paperwork that keeps a five-man roster together.",
+      "disciplines": [
+        "Talent Management"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/drippy-lab"
+    },
+    {
+      "slug": "avante",
+      "title": "Avante, twice",
+      "summary": "Founded in Cebu in 2020, absorbed into The Lootbox Agency in 2022, quiet through 2023, rebooted in August 2026 as a media and production outfit. This is the short version of a long idea.",
+      "disciplines": [
+        "Production",
+        "Brand & social"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/avante"
+    },
+    {
+      "slug": "clipfarm",
+      "title": "clipfarm — a studio for clips that travel",
+      "summary": "A desktop tool for turning long streams into vertical clips: cut, caption, reframe and export, with the desk plugins that make it a studio rather than a trimmer.",
+      "disciplines": [
+        "Video Edits"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/clipfarm"
+    },
+    {
+      "slug": "shycodelix-site",
+      "title": "The portfolio is the case study",
+      "summary": "One person's site in two voices: an editorial reader and an 8-bit desktop, on one hand-written sheet of tokens, with the export, the contrast and the motion contract checked on every push.",
+      "disciplines": [
+        "Production"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/shycodelix-site"
+    },
+    {
+      "slug": "red-bull-wings-cup",
+      "title": "A campus qualifier, built to run",
+      "summary": "League operations, event logistics and live floor production for the Red Bull Wings Cup 2026 university qualifier at the University of Cebu, with event credits to Mineski Philippines, Red Bull and Webmasters Esports.",
+      "disciplines": [
+        "Operations",
+        "Production"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/red-bull-wings-cup"
+    },
+    {
       "slug": "pubg-mobile",
       "title": "Short-form for the global feed",
       "summary": "Edited short-form video for PUBG Mobile Esports from March 2023 to March 2024, across TikTok, Reels and Shorts, working with Tencent Games and VNG Corporation.",
@@ -318,6 +392,25 @@
       "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/abaddon"
     },
     {
+      "slug": "vcl-ph",
+      "title": "VCL Philippines",
+      "summary": "A first-place Open Qualifier finish, then a playoff run, on a roster I helped rebuild mid-season. Operations on one screen, socials on the other, and a brand system holding both together.",
+      "disciplines": [
+        "Operations",
+        "Brand & social"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/vcl-ph"
+    },
+    {
+      "slug": "ti11",
+      "title": "The International 2022",
+      "summary": "Nine to twelfth in Singapore, with a squad that had already taken a Tier 1 title that season. My job was everything around the game: the paperwork, the planes, the bootcamp, and the hundred small things that let five players think about nothing but Dota.",
+      "disciplines": [
+        "Operations"
+      ],
+      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/ti11"
+    },
+    {
       "slug": "lionne",
       "title": "Lionne Esports — a short season, run properly",
       "summary": "Daily operations and team logistics for a young org, and the link between players and the marketing, content and service partners around them.",
@@ -338,89 +431,6 @@
       "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/polaris"
     },
     {
-      "slug": "drippy-lab",
-      "title": "Drippy Lab — a VALORANT roster, managed",
-      "summary": "Team management for a VALORANT squad: the schedule, the scrim block, the player needs and the paperwork that keeps a five-man roster together.",
-      "disciplines": [
-        "Talent Management"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/drippy-lab"
-    },
-    {
-      "slug": "glitch-agency",
-      "title": "Glitch Agency — sourcing creators across SEA",
-      "summary": "Talent acquisition for the South-East Asia market: finding creators, screening them against the brief, and getting them from first message to signed and onboarded.",
-      "disciplines": [
-        "Talent Management"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/glitch-agency"
-    },
-    {
-      "slug": "axa",
-      "title": "AXA Philippines — running an agency unit",
-      "summary": "An agency unit to build and lead: recruitment, onboarding, and the daily discipline that turns a group of advisors into a unit with a number to hit.",
-      "disciplines": [
-        "Talent Management"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/axa"
-    },
-    {
-      "slug": "clipfarm",
-      "title": "clipfarm — a studio for clips that travel",
-      "summary": "A desktop tool for turning long streams into vertical clips: cut, caption, reframe and export, with the desk plugins that make it a studio rather than a trimmer.",
-      "disciplines": [
-        "Video Edits"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/clipfarm"
-    },
-    {
-      "slug": "reels-shorts",
-      "title": "Reels and Shorts — the vertical habit",
-      "summary": "The personal feed: vertical cuts written for the first second, captioned, and posted across Instagram, TikTok and YouTube Shorts on a cadence rather than in bursts.",
-      "disciplines": [
-        "Video Edits"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/reels-shorts"
-    },
-    {
-      "slug": "ti11",
-      "title": "The International 2022",
-      "summary": "Nine to twelfth in Singapore, with a squad that had already taken a Tier 1 title that season. My job was everything around the game: the paperwork, the planes, the bootcamp, and the hundred small things that let five players think about nothing but Dota.",
-      "disciplines": [
-        "Operations"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/ti11"
-    },
-    {
-      "slug": "avante",
-      "title": "Avante, twice",
-      "summary": "Founded in Cebu in 2020, absorbed into The Lootbox Agency in 2022, quiet through 2023, rebooted in August 2026 as a media and production outfit. This is the short version of a long idea.",
-      "disciplines": [
-        "Production",
-        "Brand & social"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/avante"
-    },
-    {
-      "slug": "shycodelix-site",
-      "title": "The portfolio is the case study",
-      "summary": "One person's site in two voices: an editorial reader and an 8-bit desktop, on one hand-written sheet of tokens, with the export, the contrast and the motion contract checked on every push.",
-      "disciplines": [
-        "Production"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/shycodelix-site"
-    },
-    {
-      "slug": "vcl-ph",
-      "title": "VCL Philippines",
-      "summary": "A first-place Open Qualifier finish, then a playoff run, on a roster I helped rebuild mid-season. Operations on one screen, socials on the other, and a brand system holding both together.",
-      "disciplines": [
-        "Operations",
-        "Brand & social"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/vcl-ph"
-    },
-    {
       "slug": "lilith",
       "title": "Creator edits, in her voice",
       "summary": "Personality-led short-form editing for streamer and creator lilith, moving between cosplay, stream highlights, gameplay and warm-up moments without forcing them into one format.",
@@ -429,16 +439,6 @@
         "Creator work"
       ],
       "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/lilith"
-    },
-    {
-      "slug": "red-bull-wings-cup",
-      "title": "A campus qualifier, built to run",
-      "summary": "League operations, event logistics and live floor production for the Red Bull Wings Cup 2026 university qualifier at the University of Cebu, with event credits to Mineski Philippines, Red Bull and Webmasters Esports.",
-      "disciplines": [
-        "Operations",
-        "Production"
-      ],
-      "url": "https://shycodelix-site-reader-motion-review-4e4c6q.freebuff.site/work/red-bull-wings-cup"
     }
   ],
   "assistants": [

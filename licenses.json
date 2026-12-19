@@ -110,6 +110,21 @@
       ]
     },
     {
+      "id": "kanda-polyhaven",
+      "name": "Poly Haven Kanda props",
+      "kind": "3d",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://polyhaven.com/license",
+      "source": "https://polyhaven.com/a/street_lamp_01",
+      "copyright": "Josh Dean, Fran Calvente / Poly Haven, CC0",
+      "modified": false,
+      "added": "2026-12-19",
+      "note": "Whole 1k glTF bundles with textures, LICENSE.txt and PROVENANCE.md for Kanda Afterlight R-148; see assets/kanda/manifest.json.",
+      "paths": [
+        "assets/kanda/"
+      ]
+    },
+    {
       "id": "archivo",
       "name": "Archivo",
       "kind": "fonts",

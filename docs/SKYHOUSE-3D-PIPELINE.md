@@ -110,3 +110,21 @@ at scene mount. These are original procedural finishes, not external assets.
 They use the existing room lights and instancing: no HDR download, extra lights,
 or per-frame reflection pass. Other room furniture and mobile floor shading are
 unchanged.
+
+### Afterlight lighting and terrace (R-148)
+
+- One PMREM `RoomEnvironment` map lights the hero surfaces; no HDR download and
+  no runtime reflection pass. Plaster and ceiling remain Lambert, keeping the
+  standard-material cost to wood, stone, metal, glass and brass.
+- One sky-dome shader replaces the flat background gradient on the exterior
+  view, with deterministic stars and a moon glow. Fog colour still follows the
+  room's dusk/sunrise control.
+- The rooftop terrace, palms, planters, neon blades, low-poly lamps/barriers
+  and quay are original geometry in `world-dressing.js`. Absorbed PolyHaven
+  CC0 bundles stay whole under `public/assets/kanda/polyhaven/`; only the
+  228-triangle wet floor sign is drawn. `ToyCar.glb` is reused from the
+  existing Open World manifest and ledger.
+- Benchmark: `node scripts/kanda-bench.mjs <origin> <label> <shot-dir>` prints
+  frames, seconds, fps, p95 frame time, draw calls, triangles, shading mode and
+  dpr at 390 and 1440. It is a headless software-WebGL reading, not a phone GPU
+  target.

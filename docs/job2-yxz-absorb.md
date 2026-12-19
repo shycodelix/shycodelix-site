@@ -119,3 +119,29 @@ toggle. Scroll-linked accents no longer request frames while the page is idle.
 To verify actual animation, narrow layouts and the pause control on a deployed
 preview, run `node scripts/yx-motion-browser.mjs https://<preview>`. Local tests
 and a preview are separate from confirmation that production has shipped.
+
+## Follow-up: case-study chapter rail (R-151, 2026-12-19)
+
+- `app/work/CaseStudy.js`: a `st-chapters` navigation sits before the body. It lists
+  each section's number and heading as a local anchor (`#st-sec-<n>`) and each
+  body section now carries the matching `id`. This adds the reference's
+  editorial rhythm and long-page scanning without copying its text or layout.
+- `app/editorial.css`: the rail is a responsive grid of 44 px targets. Hover and
+  keyboard focus move the label 4 px and tint the row using `--dur-fast` and
+  `--ed-ease`; no motion is removed. Sections keep `scroll-margin-top: 96px` so the
+  anchor target clears the fixed corner bars.
+- `scripts/test-case-chapters.mjs` (new, in `scripts/test.mjs`): checks the rail
+  before the body, one link per section and matching anchor id for every case
+  study, unique generated anchors with a fast-check property, local-only hrefs,
+  token-based hover/focus styles and no `prefers-reduced-motion`. Passes 3/3;
+  `npm test` 832 tests (831 pass, 1 skipped) and `check:motion` clean.
+- Invariants: anchors are unique and local; the rail never links to or copies
+  yanxinzhang.com; motion uses the shared tokens and the preference stays on.
+- Speed: no speed target and no speed claim. Deletion: no existing code was
+  removed; the rail and its test cannot be halved without dropping the markup,
+  tokens or property test (+115/−0 across 4 files, approximate).
+- Visual check: production export `/work/avante/` captured at 1440×1000 and 390×900
+  with headless Chromium; the rail renders one `st-chapters` nav with 4 links
+  (`#st-sec-01` first) and 4 matching section ids at both widths. The screenshots
+  were saved outside the repo for review; spacing on the live host still needs a
+  final human look.

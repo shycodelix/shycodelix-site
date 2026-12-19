@@ -110,9 +110,23 @@ export default function CaseStudy({ slug }) {
           </figure>
         )}
 
+        <nav className="st-chapters" aria-label="Case study sections">
+          <p className="st-chapters-kicker">In this case</p>
+          <ol>
+            {cs.sections.map((section) => (
+              <li key={section.n}>
+                <a href={`#st-sec-${section.n}`}>
+                  <span className="st-chapters-n">({section.n})</span>
+                  <span className="st-chapters-label">{section.h}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+
         <div className="st-body" id="st-body">
           {cs.sections.map((section) => (
-            <section key={section.n} className="st-sec">
+            <section key={section.n} id={`st-sec-${section.n}`} className="st-sec">
               <p className="st-num" aria-hidden="true">({section.n})</p>
               <div className="st-sec-in">
                 <h2>{section.h}</h2>
