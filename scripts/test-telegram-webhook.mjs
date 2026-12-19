@@ -20,6 +20,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { setImmediate as flushImmediate } from "node:timers/promises";
 
 import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
 import { botSystemPrompt, contextFromStatus, TELEGRAM_COALESCE_MS } from "../packages/avante-engine/src/agent.js";
@@ -242,26 +243,25 @@ test("a sleeper from an earlier Telegram paste cannot close the next coalesce wi
   installFetch();
   nextChat = laneAnswer("one answer per paste");
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const flush = () => new Promise((resolve) => setImmediate(resolve));
   const chatId = 999004;
   const gap = Math.floor(TELEGRAM_COALESCE_MS / 2);
 
   const first = POST(post("first paste part one", chatId));
-  await flush();
+  await flushImmediate();
   t.mock.timers.tick(gap);
   const firstFollower = POST(post("first paste part two", chatId));
-  await flush();
+  await flushImmediate();
   t.mock.timers.tick(TELEGRAM_COALESCE_MS - gap);
   assert.equal((await first).status, 204);
 
   const second = POST(post("second paste part one", chatId));
-  await flush();
+  await flushImmediate();
   t.mock.timers.tick(gap);
   assert.equal((await firstFollower).status, 204);
   // The original batch's later sleeper has woken, but the new batch still
   // has half its own window left to collect a second update.
   const secondFollower = POST(post("second paste part two", chatId));
-  await flush();
+  await flushImmediate();
   t.mock.timers.tick(TELEGRAM_COALESCE_MS);
   assert.deepEqual((await Promise.all([second, secondFollower])).map((res) => res.status), [204, 204]);
   assert.deepEqual(chatRequests.map((request) => request.messages.at(-1).content), [
