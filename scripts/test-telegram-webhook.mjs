@@ -31,7 +31,7 @@ const SECRET = "s3cret-webhook-value";
 const BOT = "123:test-token";
 // The owner first, then the chats this file uses. 999999 is deliberately not
 // on it: that is the chat the refusal test asks from.
-const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939393,949494,959595,969696,979797,989898,999001,999002,999003,999004,999005";
+const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939393,949494,959595,969696,979797,989898,999001,999002,999003,999004,999005,999006";
 
 let sends = [];
 let chatRequests = [];
@@ -237,6 +237,35 @@ test("two updates inside the coalesce window become one prompt and one answer", 
   assert.equal(chatRequests.length, 1, "the window produced one question");
   assert.equal(chatRequests[0].messages[1].content, "first half of the paste\nsecond half of the paste");
   assert.equal(sentText().length, 1, "and one answer");
+});
+
+test("a slow typing notification cannot split or reorder an incoming Telegram paste", async (t) => {
+  const slowTyping = Promise.withResolvers();
+  const accepted = json({ ok: true, result: {} });
+  let typingCalls = 0;
+  installFetch(STATUS, (method) => {
+    if (method === "sendChatAction" && ++typingCalls === 1) return slowTyping.promise;
+    return accepted;
+  });
+  nextChat = laneAnswer("one answer for the ordered paste");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const chatId = 999006;
+  const first = POST(post("first paste fragment", chatId));
+  await flushImmediate();
+  t.mock.timers.tick(Math.floor(TELEGRAM_COALESCE_MS / 2));
+  const second = POST(post("second paste fragment", chatId));
+  await flushImmediate();
+  t.mock.timers.tick(TELEGRAM_COALESCE_MS);
+  await flushImmediate();
+  slowTyping.resolve(accepted);
+  await flushImmediate();
+  t.mock.timers.tick(TELEGRAM_COALESCE_MS);
+
+  assert.deepEqual((await Promise.all([first, second])).map((res) => res.status), [204, 204]);
+  assert.deepEqual(chatRequests.map((request) => request.messages.at(-1).content), [
+    "first paste fragment\nsecond paste fragment",
+  ]);
+  assert.equal(sentText().length, 1);
 });
 
 test("a sleeper from an earlier Telegram paste cannot close the next coalesce window", async (t) => {
