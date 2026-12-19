@@ -31,7 +31,7 @@ const SECRET = "s3cret-webhook-value";
 const BOT = "123:test-token";
 // The owner first, then the chats this file uses. 999999 is deliberately not
 // on it: that is the chat the refusal test asks from.
-const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939393,949494,959595,969696,979797,989898,999001,999002,999003,999004";
+const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939393,949494,959595,969696,979797,989898,999001,999002,999003,999004,999005";
 
 let sends = [];
 let chatRequests = [];
@@ -280,8 +280,48 @@ test("when every lane fails the reply is a diagnostic, never the bio", async () 
   assert.match(text, /No model lane answered/);
   assert.match(text, /free lane/i);
   assert.equal(shellRequests.length, 0);
-  assert.match(text, /Your prompt was kept/, "the prompt is not lost");
+  assert.match(text, /resend your original message/i);
+  assert.doesNotMatch(text, /your prompt was kept/i);
   assert.equal(text.includes("a stock persona line"), false, "the persona fallback is never presented as an answer");
+});
+
+test("a failed split paste is not replayed on a shorthand follow-up", async (t) => {
+  installFetch();
+  nextChat = () => json({ mode: "local", route: { id: "local" } });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const chatId = 999005;
+  const first = POST(post("Prepare the amber sample report.", chatId));
+  const second = POST(post("Use the cobalt chart.", chatId));
+  await flushImmediate();
+  t.mock.timers.tick(TELEGRAM_COALESCE_MS);
+  assert.deepEqual((await Promise.all([first, second])).map((res) => res.status), [204, 204]);
+  assert.equal(chatRequests.length, 1);
+  assert.equal(chatRequests[0].messages.at(-1).content, "Prepare the amber sample report.\nUse the cobalt chart.");
+  const [failure] = sentText();
+  assert.match(failure, /resend your original message/i);
+  assert.doesNotMatch(failure, /kept|saved/i);
+
+  nextChat = laneAnswer("Please provide the original task.");
+  const followUp = POST(post("Try again.", chatId));
+  await flushImmediate();
+  t.mock.timers.tick(TELEGRAM_COALESCE_MS);
+  assert.equal((await followUp).status, 204);
+  assert.equal(chatRequests.length, 2);
+  assert.deepEqual(chatRequests[1].messages.filter((message) => message.role !== "system"), [
+    { role: "user", content: "Try again." },
+  ]);
+  assert.equal(sentText().length, 2);
+  assert.equal(shellRequests.length, 0);
+});
+
+test("an /improve model outage does not invite repeating a worker command", async () => {
+  installFetch();
+  nextChat = () => json({}, 503);
+  assert.equal((await POST(post("/improve sample-target Check the release notes."))).status, 204);
+  const [failure] = sentText();
+  assert.match(failure, /check the worker status before running \/improve again/i);
+  assert.match(failure, /no Buffy session was dispatched/i);
+  assert.doesNotMatch(failure, /resend|your prompt was kept/i);
 });
 
 test("a rejected first turn never asks the shell or attributes a model", async () => {
@@ -364,7 +404,7 @@ test("a total failure gets one short bit and then the plain facts", async () => 
   await POST(post("summarise the queue", 959595));
   const [text] = sentText();
   assert.match(text, /No model lane answered/);
-  assert.match(text, /Your prompt was kept/);
+  assert.match(text, /resend your original message/i);
   assert.ok(/we are so not back|this is fine/.test(text), "the red bit is there");
   assert.equal(/email/i.test(text), false, "a failure never sends him to email");
 });
@@ -535,7 +575,8 @@ test("Telegram distinguishes confirmed daily free quota from a transient model l
   const [text] = sentText();
   assert.match(text, /daily free request limit/i);
   assert.match(text, /00:00 UTC/);
-  assert.doesNotMatch(text, /try again shortly|API_KEY|set.*key/i);
+  assert.match(text, /resend your original message after the reset/i);
+  assert.doesNotMatch(text, /your prompt was kept|try again shortly|API_KEY|set.*key/i);
 });
 
 test("Ava brings a real model exchange into the next Telegram turn only in that chat", async () => {
@@ -632,15 +673,37 @@ test("Ava's /review delegates one narrow read-only prompt then synthesizes a fre
   assert.equal(shellRequests.length,0);
 });
 
-test("Ava makes one ordinary attempt if the review lane is unavailable",async ()=>{
+test("Ava skips synthesis when the reviewer confirms the shared daily free quota is exhausted", async () => {
   installFetch();
-  let calls=0;
-  nextChat=()=>++calls===1 ? json({},503) : laneAnswer("Review contrast and focus.")();
-  await POST(post("/review Check the modal's keyboard controls"));
-  assert.equal(chatRequests.length,2);
-  assert.equal(chatRequests[1].messages.at(-1).content,"Check the modal's keyboard controls");
-  assert.ok(sends.some(({method,body})=>method==="sendMessage"&&/couldn.t get a second look/i.test(body.text)));
+  nextChat = () => json({ mode: "local", route: { id: "local" }, attempts: [
+    { status: 429 }, { lane: "openrouter:free-quota", status: "daily-free-quota-exhausted" },
+  ] });
+  assert.equal((await POST(post("/review Check the modal's contrast"))).status, 204);
+  assert.equal(chatRequests.length, 1);
+  assert.equal(chatRequests[0].bot, "ava");
+  assert.match(chatRequests[0].messages[0].content, /read-only reviewer/i);
+  assert.equal(shellRequests.length, 0);
+  const [failure] = sentText();
+  assert.match(failure, /daily free request limit.*00:00 UTC/);
+  assert.match(failure, /resend your original message after the reset/i);
+  assert.doesNotMatch(failure, /single pass|model:/i);
 });
+
+for (const status of [429, 503]) {
+  test(`Ava still tries one free answer after an unconfirmed review HTTP ${status}`, async () => {
+    installFetch();
+    let calls = 0;
+    nextChat = () => ++calls === 1 ? json({}, status) : laneAnswer("Review contrast and focus.")();
+    assert.equal((await POST(post("/review Check the modal's keyboard controls"))).status, 204);
+    assert.equal(chatRequests.length, 2);
+    assert.ok(chatRequests.every((body) => body.bot === "ava"));
+    assert.equal(chatRequests[1].messages.at(-1).content, "Check the modal's keyboard controls");
+    assert.equal(shellRequests.length, 0);
+    const [reply] = sentText();
+    assert.match(reply, /Review contrast and focus/);
+    assert.match(reply, /couldn.t get a second look/i);
+  });
+}
 
 
 test("Ava refuses secrets or oversized requests before calling either review role",async ()=>{
