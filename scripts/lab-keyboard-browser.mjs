@@ -8,6 +8,9 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 850 }, hasTouch: width === 390 });
     const response = await page.goto(new URL("/lab/", origin).href, {waitUntil:"domcontentloaded"});
     assert.ok(response?.ok());
+    // The server renders tiles before their handlers hydrate. The local clock
+    // only appears once the desktop has mounted in the browser.
+    await page.locator(".mb-clock time").waitFor({ state: "attached" });
     const file = page.locator('.lab-app[data-layout="desktop"] .lab-file').first();
     await file.waitFor();
     await file.focus();
