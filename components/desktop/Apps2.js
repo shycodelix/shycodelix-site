@@ -101,15 +101,13 @@ export function Preview({ ctx, win }) {
     ...LAB_FILES.map((file) => ({ name: file.name, path: file.src, note: `${file.stamp} · media` })),
   ];
   const pick = win?.path || images[0]?.path || SITE_IMAGES[0].path;
-  const [zoom, setZoom] = useState(1);
-  const [fit, setFit] = useState(true);
+  const [view, setView] = useState(null);
+  // A zoom belongs to one file, so the first render of new media is already fit.
+  const fileView = view?.path === pick ? view : null;
+  const zoom = fileView?.zoom ?? 1;
   const labIndex = LAB_FILES.findIndex((file) => file.src === pick);
   const isLabFile = labIndex >= 0;
-  useEffect(() => {
-    setFit(true);
-    setZoom(1);
-  }, [pick]);
-  const fitLab = isLabFile && fit;
+  const fitLab = isLabFile && (fileView?.fit ?? true);
   const mediaSize = fitLab ? undefined : { width: `${zoom * 100}%`, maxWidth: "none" };
   const isStore = pick.startsWith("/home");
   const src = isStore ? (() => { try { return readFile(tree, pick); } catch { return ""; } })() : pick;
@@ -118,7 +116,9 @@ export function Preview({ ctx, win }) {
 
   const choose = (path) => {
     const file = images.find((item) => item.path === path);
-    if (file) ctx.selectPreviewFile(win.id, file);
+    if (!file || file.path === pick) return;
+    setView(null);
+    ctx.selectPreviewFile(win.id, file);
   };
   const stepLab = (direction) => {
     const next = (labIndex + direction + LAB_FILES.length) % LAB_FILES.length;
@@ -150,13 +150,13 @@ export function Preview({ ctx, win }) {
           ))}
         </select>
         {isLabFile && (
-          <button type="button" className="preview-fit" aria-pressed={fitLab} onClick={() => setFit((value) => !value)}>
+          <button type="button" className="preview-fit" aria-pressed={fitLab} onClick={() => setView({ path: pick, zoom, fit: !fitLab })}>
             Fit to window
           </button>
         )}
         <label className="preview-zoom">
           <span>{fitLab ? "Zoom" : `Zoom ${Math.round(zoom * 100)}%`}</span>
-          <input type="range" min="50" max="300" step="10" value={zoom * 100} onChange={(event) => { setFit(false); setZoom(Number(event.target.value) / 100); }} aria-label="Zoom" />
+          <input type="range" min="50" max="300" step="10" value={zoom * 100} onChange={(event) => setView({ path: pick, zoom: Number(event.target.value) / 100, fit: false })} aria-label="Zoom" />
         </label>
       </div>
       {src && isVideo ? (

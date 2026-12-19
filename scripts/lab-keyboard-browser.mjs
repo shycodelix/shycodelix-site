@@ -31,8 +31,9 @@ if (process.argv.includes("--static-server")) {
 const engine = process.env.LAB_BROWSER === "webkit" ? webkit : chromium;
 const browser = await engine.launch({ executablePath: engine === chromium ? process.env.CHROME_PATH : undefined, headless: true });
 try {
-  for (const width of [1440, 390]) {
-    const page = await browser.newPage({ viewport: { width, height: 850 }, hasTouch: width === 390 });
+  for (const width of [1440, 390, 320]) {
+    const touch = width < 500;
+    const page = await browser.newPage({ viewport: { width, height: width === 320 ? 568 : 850 }, hasTouch: touch });
     const response = await page.goto(new URL("/lab/", origin).href, {waitUntil:"domcontentloaded"});
     assert.ok(response?.ok());
     // The server renders tiles before their handlers hydrate. The local clock
@@ -63,7 +64,7 @@ try {
     await zoom.press("End");
     assert.equal(await fit.getAttribute("aria-pressed"), "false");
     assert.ok(await stage.evaluate((el) => el.scrollWidth > el.clientWidth), "zoom still enlarges the still");
-    if (width === 390) await fit.tap();
+    if (touch) await fit.tap();
     else await fit.press("Enter");
     assert.equal(await fit.getAttribute("aria-pressed"), "true", "Fit restores the full frame");
     await page.keyboard.press("Escape");
@@ -71,15 +72,17 @@ try {
     assert.equal(await file.evaluate(el=>el===document.activeElement),true,"focus returns to the first tile");
     // The Lab's eight tiles form one Quick Look gallery. Users can browse
     // without repeatedly closing the preview or using a select menu.
-    await page.keyboard.press("Enter");
+    if (touch) await file.tap();
+    else await page.keyboard.press("Enter");
     const next = preview.getByRole("button", { name: "Next Lab file" });
     const previous = preview.getByRole("button", { name: "Previous Lab file" });
     const status = preview.getByRole("status").filter({ hasText: "file 1 of 8" });
     await next.waitFor({ timeout: 3000 });
+    assert.equal(await page.locator(".desk").evaluate(el => el.scrollLeft), 0, "opening Quick Look cannot push the fixed Lab canvas sideways");
     assert.match(await status.innerText(), /world-spawn-dpr2\.png/);
     const galleryWindow = await preview.getAttribute("aria-label");
     await zoom.press("End");
-    if (width === 390) {
+    if (touch) {
       // Wait out the desk window's opening scale animation before measuring.
       await page.waitForFunction(() => {
         const box = document.querySelector('[aria-label="Next Lab file"]')?.getBoundingClientRect();
@@ -95,7 +98,7 @@ try {
     assert.notEqual(await preview.getAttribute("aria-label"), galleryWindow);
     assert.match(await preview.getByRole("status").filter({ hasText: "file 2 of 8" }).innerText(), /studio\.jpg/);
     assert.equal(await fit.getAttribute("aria-pressed"), "true", "a different gallery file starts fit");
-    const step = async (button) => width === 390 ? button.tap() : button.press("Enter");
+    const step = async (button) => touch ? button.tap() : button.press("Enter");
     await step(previous);
     await step(previous);
     assert.equal(await preview.locator(".desk-win-title").innerText(), "idle.webp", "Previous wraps across the eight Lab files, not the Preview catalog");
@@ -112,7 +115,7 @@ try {
     await step(previous);
     await galleryVideo.waitFor();
     assert.equal(await galleryVideo.evaluate((el) => el.paused && el.currentTime === 0), true, "returning to the clip starts paused");
-    if (width === 390) await close.tap();
+    if (touch) await close.tap();
     else await page.keyboard.press("Escape");
     await preview.waitFor({state:"detached"});
     assert.equal(await file.evaluate(el=>el===document.activeElement),true,"after browsing, focus still returns to the tile that opened the preview");
@@ -126,7 +129,7 @@ try {
     await close.click();
     assert.equal(await second.evaluate(el=>el===document.activeElement),true,"clicking Close returns focus too");
     const clip = page.getByRole("button", { name: /^lower-thirds\.mp4/ });
-    if (width === 390) await clip.tap();
+    if (touch) await clip.tap();
     else {
       await clip.focus();
       await page.keyboard.press("Enter");
