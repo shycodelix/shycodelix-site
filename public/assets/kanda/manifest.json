@@ -1,0 +1,182 @@
+{
+  "updated": "2026-12-20",
+  "title": "Kanda Afterlight exterior dressing (R-148, raised R-153)",
+  "licensed": [
+    {
+      "name": "kanda-street_lamp_01",
+      "source": "https://polyhaven.com/a/street_lamp_01",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "a7a79dd9816cab2ae8d37ca75f9afb2af303426839d51426eb9d58d3440f213b",
+      "path": "/assets/kanda/polyhaven/street_lamp_01/",
+      "loaded": false,
+      "note": "Whole 1k glTF bundle with textures, LICENSE.txt and PROVENANCE.md; 30,610-triangle mesh kept out of the mobile runtime budget, with original low-poly lamps in world-dressing.js."
+    },
+    {
+      "name": "kanda-WetFloorSign_01",
+      "source": "https://polyhaven.com/a/WetFloorSign_01",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "bd8197ea461838859c0964bbf7c4e776a1765b56597346c9423afb3bbf4125ca",
+      "path": "/assets/kanda/polyhaven/WetFloorSign_01/",
+      "loaded": true,
+      "note": "Whole 1k glTF bundle with textures, LICENSE.txt and PROVENANCE.md; loaded on the terrace (228 triangles)."
+    },
+    {
+      "name": "kanda-concrete_road_barrier",
+      "source": "https://polyhaven.com/a/concrete_road_barrier",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "b9c8961c01a4666754a4deb26c0b6f50dd1c165275d7fe97f30912b593a4f5a3",
+      "path": "/assets/kanda/polyhaven/concrete_road_barrier/",
+      "loaded": false,
+      "note": "Whole 1k glTF bundle with textures, LICENSE.txt and PROVENANCE.md; 60,928-triangle scan mesh kept out of the mobile runtime budget, with original low-poly barriers in world-dressing.js."
+    }
+  ],
+  "reusedOpenWorld": [
+    {
+      "id": "vehicle-toy-car",
+      "path": "/assets/open-world/vehicles/ToyCar.glb",
+      "source": "https://grab3d.com/models/passenger-car/",
+      "licence": "CC0-1.0",
+      "ledger": "vehicle-toy-car",
+      "loaded": true,
+      "note": "Already in the Open World manifest and absorb ledger; parked on the terrace (14,920 triangles). No second copy of the file is added."
+    },
+    {
+      "id": "vehicle-city-car",
+      "path": "/assets/open-world/vehicles/CityCar.glb",
+      "source": "https://grab3d.com/models/1990s-taxi/",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "0e7735285c043ebb84f509f2574cb5a1dd855ed3e651a6cd7f2ad5e015b713f1",
+      "bytes": 1242388,
+      "ledger": "vehicle-city-car",
+      "loaded": true,
+      "note": "Reused whole from the CC0 Open World ledger for Kanda R-153; no second copy of the file is added."
+    },
+    {
+      "id": "vehicle-sedan",
+      "path": "/assets/open-world/vehicles/k-car-sedan.glb",
+      "source": "https://grab3d.com/models/1990s-sedan/",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "91e8486ffbe598da286439b9dabefbd6663a1fc33f7cc9c247b316534b5ef4b5",
+      "bytes": 1229228,
+      "ledger": "vehicle-sedan",
+      "loaded": true,
+      "note": "Reused whole from the CC0 Open World ledger for Kanda R-153; no second copy of the file is added."
+    },
+    {
+      "id": "vehicle-box",
+      "path": "/assets/open-world/vehicles/k-car-box.glb",
+      "source": "https://grab3d.com/models/1990s-delivery-van/",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "7dca6bd72ff67fb2fa044ae101d02e0897b7ea19fcf0a42372d9a23533b461c9",
+      "bytes": 1213380,
+      "ledger": "vehicle-box",
+      "loaded": true,
+      "note": "Reused whole from the CC0 Open World ledger for Kanda R-153; no second copy of the file is added."
+    },
+    {
+      "id": "vehicle-ambulance",
+      "path": "/assets/open-world/vehicles/k-car-ambulance.glb",
+      "source": "https://grab3d.com/models/1990s-suv/",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "6de5880316e6d27e40f3294428b16a31251af6d59af2d20d7884cbb23414da99",
+      "bytes": 1444272,
+      "ledger": "vehicle-ambulance",
+      "loaded": true,
+      "note": "Reused whole from the CC0 Open World ledger for Kanda R-153; no second copy of the file is added."
+    },
+    {
+      "id": "prop-hydrant",
+      "path": "/assets/open-world/props/hydrant.glb",
+      "source": "https://grab3d.com/",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "f7dd7e1b477d690f0c9fb49c4286d1fdec3218c2c8c144d4d684912dbf66fa49",
+      "bytes": 1634340,
+      "ledger": "hydrant.glb",
+      "loaded": true,
+      "note": "Reused whole from the CC0 Open World ledger for Kanda R-153; no second copy of the file is added."
+    },
+    {
+      "id": "prop-bench-plaza",
+      "path": "/assets/open-world/props/bench-plaza.glb",
+      "source": "https://grab3d.com/",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "7941bb503e14ef26196720e6fbb9b33aa1327e971486ded13d864b3893394493",
+      "bytes": 964980,
+      "ledger": "bench-plaza.glb",
+      "loaded": true,
+      "note": "Reused whole from the CC0 Open World ledger for Kanda R-153; no second copy of the file is added."
+    },
+    {
+      "id": "prop-mailbox",
+      "path": "/assets/open-world/props/mailbox.glb",
+      "source": "https://grab3d.com/",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "4b8312a36704e85819a530b55e0fc1c1df6a555d29ac8e95ce2889e8e729f17d",
+      "bytes": 801484,
+      "ledger": "mailbox.glb",
+      "loaded": true,
+      "note": "Reused whole from the CC0 Open World ledger for Kanda R-153; no second copy of the file is added."
+    },
+    {
+      "id": "prop-vending",
+      "path": "/assets/open-world/props/vending.glb",
+      "source": "https://grab3d.com/",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "0f1b70324d7af6ebf1251b63e578e436621d1acedf86a57c332156fac12b92c1",
+      "bytes": 1565312,
+      "ledger": "vending.glb",
+      "loaded": true,
+      "note": "Reused whole from the CC0 Open World ledger for Kanda R-153; no second copy of the file is added."
+    },
+    {
+      "id": "prop-dumpster",
+      "path": "/assets/open-world/props/dumpster.glb",
+      "source": "https://grab3d.com/",
+      "licence": "CC0-1.0",
+      "spdx": "CC0-1.0",
+      "sha256": "04198333c204c8fce8b710a5c015a0d415fa638fec8f7d38c688f5e4b680bed9",
+      "bytes": 1551936,
+      "ledger": "dumpster.glb",
+      "loaded": true,
+      "note": "Reused whole from the CC0 Open World ledger for Kanda R-153; no second copy of the file is added."
+    }
+  ],
+  "original": [
+    {
+      "name": "rooftop-terrace-and-balustrade",
+      "path": "lib/penthouse/world-dressing.js",
+      "licence": "MIT"
+    },
+    {
+      "name": "quay-road-and-lane-markings",
+      "path": "lib/penthouse/world-dressing.js",
+      "licence": "MIT"
+    },
+    {
+      "name": "low-poly-street-lamps-and-barriers",
+      "path": "lib/penthouse/world-dressing.js",
+      "licence": "MIT"
+    },
+    {
+      "name": "waterfront-palms",
+      "path": "lib/penthouse/world-dressing.js",
+      "licence": "MIT"
+    },
+    {
+      "name": "rooftop-neon-signage",
+      "path": "lib/penthouse/world-dressing.js",
+      "licence": "MIT"
+    }
+  ]
+}
