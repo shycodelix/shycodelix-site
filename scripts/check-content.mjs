@@ -112,6 +112,11 @@ for (const slug of caseStudyOrder) {
 }
 for (const [slug, study] of Object.entries(caseStudies)) {
   const at = `caseStudies.${slug}`;
+  walk(study, at, (leaf, path) => {
+    if (typeof leaf === "string" && /\(fill:\s*numbers\)/i.test(leaf)) {
+      fail(path, "contains a public draft metric placeholder");
+    }
+  });
   if (study.slug !== slug) fail(at, `slug "${study.slug}" does not match its key`);
   if (!isList(study.disciplines)) fail(at, "has no disciplines");
   if (!isText(study.title) || !isText(study.standfirst)) fail(at, "needs a title and a standfirst");
