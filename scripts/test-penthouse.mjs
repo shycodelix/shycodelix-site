@@ -500,6 +500,62 @@ test("foot speed builds over a stride, respects carried weight and stops on rele
   assert.ok(pace(null,false)<pace(null,true));
 });
 
+for (const [name, run, carry] of [["walking",false,false],["jogging",true,false],["carrying the camera",false,true]]) {
+  test(`reversing while ${name} re-ramps without a stale or slippery step`, async () => {
+    const s = createPenthouse();
+    const p = s.room.player;
+    if (carry) {
+      const { grab } = await import("../lib/penthouse/runtime.js");
+      Object.assign(p, {x:4.98,z:5.95,yaw:Math.PI/2});
+      assert.ok(grab(s).ok);
+      assert.equal(s.held,"camera");
+    }
+    // A straight clear stretch inside Skyhouse, away from doors and furniture.
+    Object.assign(p, {x:0,z:3.8,yaw:0});
+    const advance = forward => {
+      const z = p.z;
+      movePenthouse(s,{forward,run});
+      return p.z-z;
+    };
+    const launch = advance(1);
+    steps(s,12,{forward:1,run});
+    const steady = advance(1);
+    const reverse = advance(-1); // no neutral tick between inputs
+    assert.ok(steady < launch && launch < 0);
+    assert.ok(reverse > 0 && reverse < -steady,
+      `full forward ${steady.toFixed(4)} m, first reverse ${reverse.toFixed(4)} m`);
+    assert.ok(Math.abs(reverse + launch) < 1e-8, "the reversal starts like the original first stride");
+    let previous = reverse;
+    for (let tick=0;tick<8;tick++) {
+      const next = advance(-1);
+      assert.ok(next >= previous-1e-8 && next <= -steady+1e-8);
+      previous = next;
+    }
+    assert.ok(Math.abs(previous + steady) < 1e-8, "both directions reach the same cap");
+    const stopped = [p.x,p.z];
+    movePenthouse(s);
+    assert.deepEqual([p.x,p.z],stopped,"release still stops on the next tick");
+    assert.equal(s.moving,false);
+    assert.equal(s.room.steps,24);
+  });
+}
+
+test("turning the camera or adding a diagonal input does not reset or boost a steady stride", () => {
+  const s = createPenthouse();
+  const p = s.room.player;
+  Object.assign(p,{x:-.8,z:3.8,yaw:0});
+  const travel = input => {
+    const {x,z} = p;
+    movePenthouse(s,input);
+    return Math.hypot(p.x-x,p.z-z);
+  };
+  steps(s,13,{forward:1});
+  const straight = travel({forward:1});
+  assert.ok(Math.abs(travel({forward:1,turn:.21,look:.13})-straight) < 1e-8);
+  assert.ok(Math.abs(travel({forward:1,right:1})-straight) < 1e-8);
+  assert.ok(Math.abs(travel({right:1})-straight) < 1e-8);
+});
+
 test("loose props slide along walls and furniture without climbing their sides",()=>{
   for(const id of ["book","camera","cup","key-fob","meal"]){
     for(const obstacle of ["partition-bed-door","sofa","wall-east"]){
