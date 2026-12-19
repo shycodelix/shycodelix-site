@@ -582,7 +582,6 @@ export async function POST(request) {
   }
 
   const parsed = parseTelegramCommand(text);
-  await typing(token, chatId).catch(() => false);
 
   // `/improve <target> <instruction>` is a prompt like any other, but it names
   // the gate the change must close, so the answer carries its own verification
@@ -590,11 +589,21 @@ export async function POST(request) {
   const improve = /^\/improve\b/.test(text)
     ? text.replace(/^\/improve\b\s*/, "").trim()
     : "";
+  const isJobs = /^\/jobs\b/.test(text);
+  const wantsReview = parsed?.command === "review";
+  const isCommand = parsed && parsed.command !== "improve" && !wantsReview;
+
+  // Register plain fragments on arrival. A slow typing request must not
+  // move a fragment outside its paste's window or behind a later fragment.
+  const pendingPaste = !isJobs && !wantsReview && !isCommand && !improve
+    ? coalesceWindow(chatId, text)
+    : null;
+  await typing(token, chatId).catch(() => false);
 
   // `/jobs` (14.4): the list is read from the status file; a change is a
   // dispatch, because a serverless route has no checkout to commit into. The
   // engine's jobs workflow writes plans/jobs.json and pushes it.
-  if (/^\/jobs\b/.test(text)) {
+  if (isJobs) {
     const command = jobCommand(text) || { action: "list", id: "" };
     const {body: status, stale} = await avanteStatus();
     let reply;
@@ -629,7 +638,7 @@ export async function POST(request) {
     return new Response(null,{status:204});
   }
 
-  if (parsed && parsed.command !== "improve" && parsed.command !== "review") {
+  if (isCommand) {
     const status = parsed.command === "status" ? await avanteStatus() : null;
     const reply = await answer(parsed, { chat: message.chat, from: message.from }, status);
     await say(token, chatId, reply);
@@ -639,7 +648,6 @@ export async function POST(request) {
   const { session } = chat(chatId);
   let askText = "";
   let buffyNote = "";
-  const wantsReview=parsed?.command==="review";
   if(wantsReview)askText=parsed.arg.trim();
   else if (improve) {
     const scan = await scanTarget(improve.trim().split(/\s+/)[0]);
@@ -659,7 +667,7 @@ export async function POST(request) {
     // A prompt waits out the coalesce window first, so a paste that Telegram
     // split arrives as one turn; a null here means an earlier waker already
     // took this chat's turn and is answering it.
-    const merged = await coalesceWindow(chatId, text);
+    const merged = await pendingPaste;
     if (!merged) return new Response(null, { status: 204 });
     askText = merged;
   }
