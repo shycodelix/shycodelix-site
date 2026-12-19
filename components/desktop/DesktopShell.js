@@ -978,7 +978,7 @@ export default function DesktopShell({ initialApp = "finder", initialLab = false
               onGuide={setGuide}
               onGeometry={(appId, rect) => setSettings((prev) => rememberWindow(prev, appId, rect))}
             >
-              <AppBody appId={win.appId} ctx={ctx} win={win} />
+              <AppBody key={win.appId === "preview" ? win.openRevision ?? 0 : undefined} appId={win.appId} ctx={ctx} win={win} />
             </WindowFrame>
           ))}
         {/* The snap guide: one line, only while a drag is stuck to an edge. */}

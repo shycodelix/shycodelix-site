@@ -203,4 +203,26 @@ try {
     await page.close();
     console.log(`PASS ${engine.name()} ${width}px: Lab fits media and returns focus${width === 1440 ? ", with keyboard play, pause, and seek" : " after touch"}`);
   }
+  // A fresh desktop leaves both tiles exposed beside the singleton Quick Look.
+  // This exercises desktop tile clicks, not the in-window media picker.
+  const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await desktop.goto(new URL("/lab/", origin).href, { waitUntil: "domcontentloaded" });
+  await desktop.locator(".mb-clock time").waitFor({ state: "attached" });
+  const idle = desktop.getByRole("button", { name: /^idle\.webp/ });
+  const boom = desktop.getByRole("button", { name: /^boom-team\.jpg/ });
+  const window = desktop.locator('.desk-win[data-window="preview"]');
+  const fit = window.getByRole("button", { name: "Fit to window" });
+  await idle.click({ timeout: 3000 });
+  await window.getByRole("slider", { name: "Zoom" }).press("End");
+  assert.equal(await fit.getAttribute("aria-pressed"), "false");
+  await boom.click({ timeout: 3000 });
+  assert.equal(await window.locator(".desk-win-title").innerText(), "boom-team.jpg");
+  assert.equal(await fit.getAttribute("aria-pressed"), "true");
+  await idle.click({ timeout: 3000 });
+  assert.equal(await window.locator(".desk-win-title").innerText(), "idle.webp");
+  assert.equal(await fit.getAttribute("aria-pressed"), "true", "a desktop tile re-opened after an external switch must not restore stale zoom");
+  await window.locator('[data-kind="close"]').click();
+  assert.equal(await idle.evaluate(el=>el===document.activeElement), true, "closing after external switching focuses the latest opening tile");
+  await desktop.close();
+  console.log(`PASS ${engine.name()} 1440px: external Lab tile switches reopen fit and restore focus`);
 } finally { await browser.close(); }

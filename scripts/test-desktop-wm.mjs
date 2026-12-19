@@ -40,6 +40,13 @@ test("changing a Preview file keeps its window identity, geometry and stack orde
   assert.equal(topWindow(next), finder, "switching a file never raises an inactive Preview");
   assert.equal(windowsReducer(next, target), next, "re-selecting the same file does not touch the stack");
   assert.equal(windowsReducer(next, { ...target, id: finder.id }), next, "the action cannot change Finder");
+
+  const openedFromTile = openWindow(next, appById("preview"), { path: "/media/idle.webp", title: "idle.webp" });
+  const reopened = topWindow(openedFromTile);
+  assert.equal(reopened.id, preview.id, "a new tile reuses the existing Preview window");
+  assert.equal(reopened.openRevision, 1, "external retargeting resets the view controls");
+  const stepped = windowsReducer(openedFromTile, target);
+  assert.equal(topWindow(stepped).openRevision, 1, "in-app stepping does not remount and lose arrow focus");
 });
 
 test("a resize never goes below the window kind's minimum", () => {
