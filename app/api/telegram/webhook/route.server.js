@@ -710,9 +710,15 @@ export async function POST(request) {
     reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: presentationPrompt });
   } else {
     const reason = routed?.failure ? ` (${routed.failure})` : "";
-    const body = routed?.failure === "daily-free-quota-exhausted"
-      ? "OpenRouter’s daily free request limit is exhausted. It resets at 00:00 UTC. Your prompt was kept in this chat."
-      : `No model lane answered. No verified free lane is available${reason}.\nYour prompt was kept in this chat. Try again shortly.`;
+    const quotaExhausted = routed?.failure === "daily-free-quota-exhausted";
+    const diagnostic = quotaExhausted
+      ? "OpenRouter’s daily free request limit is exhausted. It resets at 00:00 UTC."
+      : `No model lane answered. No verified free lane is available${reason}.`;
+    // /improve can dispatch a worker before inference, so don't tell a user to replay it.
+    const nextStep = improve ? "Check the worker status before running /improve again."
+      : quotaExhausted ? "Resend your original message after the reset."
+      : "Resend your original message in a moment.";
+    const body = `${diagnostic}\n${nextStep}`;
     reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body, quip: quipFor("red", { seed }), prompt: presentationPrompt });
   }
   if(wantsReview&&routed?.reply)reply += reviewed
