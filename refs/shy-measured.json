@@ -1,11 +1,11 @@
 {
-  "measuredAt": "2026-12-19T08:04:35.113Z",
+  "measuredAt": "2026-12-19T10:41:17.587Z",
   "base": "http://127.0.0.1:3001",
   "views": {
     "desktop": {
       "width": 1440,
       "height": 900,
-      "loadMs": 2100,
+      "loadMs": 2082,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -90,7 +90,7 @@
         }
       },
       "wheel": {
-        "ms": 153,
+        "ms": 92,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -295,7 +295,7 @@
     "phone": {
       "width": 390,
       "height": 844,
-      "loadMs": 2132,
+      "loadMs": 2095,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -380,7 +380,7 @@
         }
       },
       "wheel": {
-        "ms": 30,
+        "ms": 11,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -406,7 +406,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6239,
+        "scrollY": 6237,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
