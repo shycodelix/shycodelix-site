@@ -556,6 +556,57 @@ test("turning the camera or adding a diagonal input does not reset or boost a st
   assert.ok(Math.abs(travel({right:1})-straight) < 1e-8);
 });
 
+test("a walking foot nudges the lounge ball and a dropped journal across the floor", () => {
+  for (const id of ["orb", "book"]) {
+    const s = createPenthouse();
+    const b = s.room.bodies.find(item => item.id === id);
+    Object.assign(s.room.player, { x: -3.76, z: -2.35, yaw: 0 });
+    b.position = [-3.25, b.size[1] / 2, -2.35];
+    b.sleeping = true;
+    for (let i = 0; i < 10; i++) movePenthouse(s, { right: 1 });
+    assert.ok(b.position[0] > -3.21, id + " moves away from the advancing foot");
+    assert.equal(b.position[1], b.size[1] / 2, id + " remains on the floor");
+    assert.ok(Math.abs(b.position[2] + 2.35) < .01, id + " travels along the shove");
+    assert.equal(b.sleeping, false);
+  }
+});
+
+test("floor contacts transfer less speed to a heavier prop and never speed up retreat", () => {
+  function speed(mass, forward) {
+    const s = createPenthouse();
+    const b = s.room.bodies.find(item => item.id === "camera");
+    Object.assign(s.room.player, { x: 0, z: 6.4, yaw: 0 });
+    b.position = [0, b.size[1] / 2, 6.1];
+    b.mass = mass;
+    b.sleeping = true;
+    movePenthouse(s, { forward, run: true });
+    return -b.velocity[2];
+  }
+  assert.ok(speed(.15, 1) > speed(.8, 1) && speed(.8, 1) > 0);
+  assert.equal(Math.abs(speed(.15, 0)), 0);
+  assert.equal(Math.abs(speed(.15, -1)), 0);
+});
+
+test("foot contacts cannot move a prop above the floor or shove a journal through the facade", () => {
+  const s = createPenthouse();
+  const b = s.room.bodies.find(item => item.id === "book");
+  const nearWall = -PENTHOUSE.halfDepth + b.size[2] / 2;
+  b.position = [0, .55, nearWall + .12];
+  b.sleeping = true;
+  Object.assign(s.room.player, { x: 0, z: nearWall + .40, yaw: 0 });
+  movePenthouse(s, { forward: 1 });
+  assert.deepEqual(b.position, [0, .55, nearWall + .12]);
+  assert.ok(b.sleeping, "walking past a supported or airborne prop does not wake it");
+
+  b.position[1] = b.size[1] / 2;
+  for (let i = 0; i < 60; i++) {
+    movePenthouse(s, { forward: 1, run: true });
+    assert.ok(b.position[2] >= nearWall - 1e-9, "journal remains inside the facade");
+    assert.equal(b.position[1], b.size[1] / 2, "journal cannot climb the wall");
+  }
+  assert.ok(b.position[2] < nearWall + .10, "the journal was physically nudged");
+});
+
 test("loose props slide along walls and furniture without climbing their sides",()=>{
   for(const id of ["book","camera","cup","key-fob","meal"]){
     for(const obstacle of ["partition-bed-door","sofa","wall-east"]){
