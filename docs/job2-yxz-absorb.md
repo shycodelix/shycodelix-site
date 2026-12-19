@@ -110,6 +110,40 @@ The implementation uses Shy artwork and original CSS: translucent colour washes,
 orbit linework, and direct file previews. It does not bundle the source site's
 art, media or implementation.
 
+## R-153 pass (2026-12-20): case collage, type rhythm, reveal and active chapter rail
+
+Continuing the same pattern-only absorption on Andy's own content:
+
+- **Spacing, type and editorial rhythm:** case-study chapter sections now use a
+  wider column gap and vertical rhythm (`clamp(28px, 4.2vw, 56px)`), display
+  headings at `clamp(1.55rem, 3vw, 2.65rem)` capped at 20ch, a larger ink-coloured
+  opening paragraph per chapter, and a 62ch measure for body copy. The
+  standfirst, chapter rail and stamp remain on their existing measured scales.
+- **Collage:** archive frames in `st-gallery-collage` now sit on a staggered
+  12-column field (`st-collage`): alternating 7/5 and 5/7 spans with offset
+  second columns on wide screens, collapsing to one column at 56rem. Each frame
+  keeps its own number chip `(01)…` and full caption.
+- **Hover and reveal:** every chapter and every collage figure uses the existing
+  `Reveal` primitive so content enters as it is reached, and collage images lift
+  to 1.025 scale with their captions nudging 6px on hover/focus using the shared
+  tokens; no new easing or duration was introduced.
+- **Chapter rail state:** `ChapterRailSync` mirrors scroll position into the
+  existing static rail with one `data-active="true"` / `aria-current="true"`
+  link at a time, with a matching inset accent rule. Links remain plain local
+  anchors and the rail works without JavaScript.
+- **Route transitions:** the existing `RouteEnter` / `Template` enter animation,
+  `/work` settle animation and `view-transition-name` on the case title stay in
+  place; no transition was removed or reduced.
+- **Contact and content:** all copy and artwork are Andy's existing archive and
+  wording; the contact line stays `adam@glitch.inc`. No code, copy, logo,
+  photography, media or implementation from yanxinzhang.com was copied, and the
+  export check still fails on any reference URL.
+- **Captures (1440×900 and 390×844, headless Chromium static export):**
+  `qa/kanda-lounge-planter-{1440,390}.png` confirms the lounge planter, and
+  `qa/case-chapter-rail-{1440,390}.png` plus `qa/case-collage-{1440,390}.png`
+  record the chapter rail and collage at both widths. This is a visual/rhythm
+  pass with **no speed claim**; speed is not the target here.
+
 The editorial field is behind content on Home (intro, services and clients),
 Work, every case-study header, About, Links and the Changelog. Existing Reader
 canvas and room/game motion keep their own treatment. Decorative layers are

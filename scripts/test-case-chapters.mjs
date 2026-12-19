@@ -47,3 +47,25 @@ test("the chapter rail styles use motion tokens and never reduce motion", () => 
   assert.match(css, /\.st-sec\s*\{[^}]*scroll-margin-top:\s*96px/s);
   assert.doesNotMatch(css.slice(css.indexOf(".st-chapters"), css.indexOf(".st-body")), /prefers-reduced-motion/);
 });
+
+test("the R-153 case collage, reveal and active rail stay wired together", () => {
+  assert.match(study, /import ChapterRailSync from "..\/..\/components\/ChapterRailSync"/);
+  assert.match(study, /import Reveal from "..\/..\/components\/Reveal"/);
+  assert.match(study, /<ChapterRailSync sections=\{cs\.sections\.map\(\(section\) => section\.n\)\} \/>/);
+  assert.match(study, /<Reveal as="section" key=\{section\.n\} id=\{`st-sec-\$\{section\.n\}`\} className="st-sec">/);
+  assert.match(study, /className="st-grid st-collage"/);
+  assert.match(study, /<Reveal as="figure" key=\{photo\.src\} delay=\{Math\.min\(index, 4\) \* 70\} data-ambient="16">/);
+  assert.match(study, /className="st-collage-n"/);
+  const sync = readFileSync(root + "components/ChapterRailSync.js", "utf8");
+  assert.match(sync, /window\.addEventListener\("scroll", onScroll, \{ passive: true \}\)/);
+  assert.match(sync, /aria-current/);
+  assert.match(sync, /dataset\.active = "true"/);
+  assert.match(sync, /hashchange/);
+  assert.match(sync, /const line = window\.innerHeight \* 0\.5/);
+  assert.match(css, /\.st-chapters a\[data-active="true"\]/);
+  assert.match(css, /\.st-collage\s*\{[^}]*grid-template-columns:\s*repeat\(12, minmax\(0, 1fr\)\)/s);
+  assert.match(css, /\.st-collage figure:nth-child\(4n \+ 2\)\s*\{[^}]*margin-top:/s);
+  assert.match(css, /\.st-collage figure:hover img,\s*\n\.st-collage figure:focus-within img\s*\{[^}]*transform:\s*scale\(1\.025\)/s);
+  assert.match(css, /\.st-sec-in h2\s*\{[^}]*font-size:\s*clamp\(1\.55rem, 3vw, 2\.65rem\)/s);
+  assert.match(css, /\.st-sec-in p:first-of-type\s*\{[^}]*color:\s*var\(--ed-ink\)/s);
+});

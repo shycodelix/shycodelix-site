@@ -1,7 +1,9 @@
 import MotionField from "../../components/MotionField";
 import Link from "next/link";
 import CaseVideo from "../../components/CaseVideo";
+import ChapterRailSync from "../../components/ChapterRailSync";
 import GhostParallax from "../../components/GhostParallax";
+import Reveal from "../../components/Reveal";
 import { caseStudies, caseStudyOrder } from "./case-studies";
 import { rowOf } from "./rows";
 import { SITE_URL } from "../../lib/site/canonical";
@@ -122,31 +124,33 @@ export default function CaseStudy({ slug }) {
               </li>
             ))}
           </ol>
+          <ChapterRailSync sections={cs.sections.map((section) => section.n)} />
         </nav>
 
         <div className="st-body" id="st-body">
           {cs.sections.map((section) => (
-            <section key={section.n} id={`st-sec-${section.n}`} className="st-sec">
+            <Reveal as="section" key={section.n} id={`st-sec-${section.n}`} className="st-sec">
               <p className="st-num" aria-hidden="true">({section.n})</p>
               <div className="st-sec-in">
                 <h2>{section.h}</h2>
                 {section.p.map((p, i) => <p key={i}>{p}</p>)}
               </div>
-            </section>
+            </Reveal>
           ))}
         </div>
 
         {cs.gallery?.length > 0 && (
-          <section className="st-gallery" aria-labelledby="st-gallery-title">
+          <section className="st-gallery st-gallery-collage" aria-labelledby="st-gallery-title">
             <h2 id="st-gallery-title" className="ed-head">frames<span className="ed-star" aria-hidden="true">*</span></h2>
             <p className="ed-note">* From the project archive. Brand marks identify the work and do not imply endorsement.</p>
-            <div className="st-grid">
-              {cs.gallery.map((photo) => (
-                <figure key={photo.src} data-ambient="16">
+            <div className="st-grid st-collage">
+              {cs.gallery.map((photo, index) => (
+                <Reveal as="figure" key={photo.src} delay={Math.min(index, 4) * 70} data-ambient="16">
+                  <span className="st-collage-n" aria-hidden="true">({String(index + 1).padStart(2, "0")})</span>
                   <img
                     src={photo.src}
                     srcSet={photo.srcSet}
-                    sizes="(max-width: 48rem) 100vw, 50vw"
+                    sizes="(max-width: 56rem) 100vw, 50vw"
                     alt={photo.alt}
                     width={photo.width || 1600}
                     height={photo.height || Math.round((photo.width || 1600) / photo.ar)}
@@ -155,7 +159,7 @@ export default function CaseStudy({ slug }) {
                     decoding="async"
                   />
                   <figcaption>{photo.caption}</figcaption>
-                </figure>
+                </Reveal>
               ))}
             </div>
           </section>
