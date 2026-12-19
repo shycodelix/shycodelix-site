@@ -30,7 +30,7 @@ const SECRET = "s3cret-webhook-value";
 const BOT = "123:test-token";
 // The owner first, then the chats this file uses. 999999 is deliberately not
 // on it: that is the chat the refusal test asks from.
-const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939393,949494,959595,969696,979797,989898";
+const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939393,949494,959595,969696,979797,989898,999001,999002,999003";
 
 let sends = [];
 let chatRequests = [];
@@ -57,7 +57,7 @@ function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-function installFetch(status = STATUS) {
+function installFetch(status = STATUS, nextTelegram = () => json({ ok: true, result: {} })) {
   sends = [];
   chatRequests = [];
   shellRequests = [];
@@ -69,7 +69,7 @@ function installFetch(status = STATUS) {
     if (href.startsWith("https://api.telegram.org/")) {
       const method = href.split("/").pop();
       sends.push({ method, body: init.body ? JSON.parse(init.body) : {} });
-      return json({ ok: true, result: {} });
+      return nextTelegram(method);
     }
     if (href === `${ORIGIN}/api/chat`) {
       chatRequests.push(JSON.parse(init.body));
@@ -617,4 +617,59 @@ test("Ava refuses secrets or oversized requests before calling either review rol
     assert.equal(chatRequests.length,0);
     assert.ok(sends.some(({method,body})=>method==="sendMessage"&&/credential|too long|characters/i.test(body.text)));
   }
+});
+
+test("a short Telegram flood wait retries only the rejected chunk without repeating inference", async () => {
+  let messages = 0;
+  installFetch(STATUS, (method) => {
+    if (method === "sendMessage" && ++messages === 2) {
+      return json({ ok: false, error_code: 429, parameters: { retry_after: 1 } }, 429);
+    }
+    return json({ ok: true, result: {} });
+  });
+  const longReply = "First part of the answer. ".repeat(145) + "\n\n" + "Second part. ".repeat(145);
+  nextChat = laneAnswer(longReply);
+  const id = 810010;
+  assert.equal((await POST(post("Explain how to organize a release checklist", 999001, { id }))).status, 204);
+  assert.equal(chatRequests.length, 1);
+  const sent = sentText();
+  assert.equal(sent.length, 3);
+  assert.notEqual(sent[0], sent[1]);
+  assert.equal(sent[1], sent[2]);
+  assert.equal((await POST(post("Explain how to organize a release checklist", 999001, { id }))).status, 204);
+  assert.deepEqual(sentText(), sent);
+  assert.equal(chatRequests.length, 1);
+});
+
+test("Telegram rejects a long flood wait without replaying the reply", async () => {
+  installFetch(STATUS, (method) => method === "sendMessage"
+    ? json({ ok: false, error_code: 429, description: "synthetic private data", parameters: { retry_after: 60 } }, 429)
+    : json({ ok: true }));
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+  try {
+    assert.equal((await POST(post("/start", 999002))).status, 204);
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(sentText().length, 1);
+  assert.deepEqual(warnings, [["ava.telegram.delivery", { reason: "rate_limited", partial: false }]]);
+});
+
+test("an ambiguous Telegram send error is recorded and never resent", async () => {
+  installFetch(STATUS, (method) => {
+    if (method === "sendMessage") throw new Error("synthetic private data");
+    return json({ ok: true });
+  });
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+  try {
+    assert.equal((await POST(post("/start", 999003))).status, 204);
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(sentText().length, 1);
+  assert.deepEqual(warnings, [["ava.telegram.delivery", { reason: "unknown_delivery", partial: false }]]);
 });
