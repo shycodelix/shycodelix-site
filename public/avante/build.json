@@ -6,7 +6,7 @@
   "origin": "upstream",
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "wasmBindgen": null
+    "wasmBindgen": "wasm-bindgen 0.2.130"
   },
   "upstream": {
     "repository": "shycodelix/avante",
