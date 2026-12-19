@@ -22,7 +22,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
-import { botSystemPrompt, contextFromStatus } from "../packages/avante-engine/src/agent.js";
+import { botSystemPrompt, contextFromStatus, TELEGRAM_COALESCE_MS } from "../packages/avante-engine/src/agent.js";
 import MODEL_POLICY from "../packages/avante-engine/registry/models.js";
 
 const ORIGIN = "https://site.test";
@@ -30,7 +30,7 @@ const SECRET = "s3cret-webhook-value";
 const BOT = "123:test-token";
 // The owner first, then the chats this file uses. 999999 is deliberately not
 // on it: that is the chat the refusal test asks from.
-const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939393,949494,959595,969696,979797,989898,999001,999002,999003";
+const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939393,949494,959595,969696,979797,989898,999001,999002,999003,999004";
 
 let sends = [];
 let chatRequests = [];
@@ -236,6 +236,39 @@ test("two updates inside the coalesce window become one prompt and one answer", 
   assert.equal(chatRequests.length, 1, "the window produced one question");
   assert.equal(chatRequests[0].messages[1].content, "first half of the paste\nsecond half of the paste");
   assert.equal(sentText().length, 1, "and one answer");
+});
+
+test("a sleeper from an earlier Telegram paste cannot close the next coalesce window", async (t) => {
+  installFetch();
+  nextChat = laneAnswer("one answer per paste");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const chatId = 999004;
+  const gap = Math.floor(TELEGRAM_COALESCE_MS / 2);
+
+  const first = POST(post("first paste part one", chatId));
+  await flush();
+  t.mock.timers.tick(gap);
+  const firstFollower = POST(post("first paste part two", chatId));
+  await flush();
+  t.mock.timers.tick(TELEGRAM_COALESCE_MS - gap);
+  assert.equal((await first).status, 204);
+
+  const second = POST(post("second paste part one", chatId));
+  await flush();
+  t.mock.timers.tick(gap);
+  assert.equal((await firstFollower).status, 204);
+  // The original batch's later sleeper has woken, but the new batch still
+  // has half its own window left to collect a second update.
+  const secondFollower = POST(post("second paste part two", chatId));
+  await flush();
+  t.mock.timers.tick(TELEGRAM_COALESCE_MS);
+  assert.deepEqual((await Promise.all([second, secondFollower])).map((res) => res.status), [204, 204]);
+  assert.deepEqual(chatRequests.map((request) => request.messages.at(-1).content), [
+    "first paste part one\nfirst paste part two",
+    "second paste part one\nsecond paste part two",
+  ]);
+  assert.equal(sentText().length, 2);
 });
 
 test("when every lane fails the reply is a diagnostic, never the bio", async () => {
