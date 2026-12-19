@@ -38,35 +38,46 @@ export function Preview({ ctx, win }) {
   ];
   const [pick, setPick] = useState(win?.path || images[0]?.path || SITE_IMAGES[0].path);
   const [zoom, setZoom] = useState(1);
+  const [fit, setFit] = useState(true);
+  const isLabFile = LAB_FILES.some((file) => file.src === pick);
+  const fitLab = isLabFile && fit;
+  const mediaSize = fitLab ? undefined : { width: `${zoom * 100}%`, maxWidth: "none" };
   const isStore = pick.startsWith("/home");
   const src = isStore ? (() => { try { return readFile(tree, pick); } catch { return ""; } })() : pick;
   const isVideo = /\.(mp4|webm|mov)$/i.test(pick);
   const current = images.find((item) => item.path === pick);
 
   return (
-    <div className="app-shell preview-app">
+    <div className="app-shell preview-app" data-lab-media={isLabFile ? "true" : undefined}>
       <div className="preview-bar">
-        <select aria-label="Image" value={pick} onChange={(event) => setPick(event.target.value)}>
+        <select aria-label="Media file" value={pick} onChange={(event) => { setPick(event.target.value); setFit(true); }}>
           {images.map((item) => (
             <option key={item.path} value={item.path}>
               {item.name}
             </option>
           ))}
         </select>
+        {isLabFile && (
+          <button type="button" className="preview-fit" aria-pressed={fitLab} onClick={() => setFit((value) => !value)}>
+            Fit to window
+          </button>
+        )}
         <label className="preview-zoom">
-          <span>Zoom {Math.round(zoom * 100)}%</span>
-          <input type="range" min="50" max="300" step="10" value={zoom * 100} onChange={(event) => setZoom(Number(event.target.value) / 100)} aria-label="Zoom" />
+          <span>{fitLab ? "Zoom" : `Zoom ${Math.round(zoom * 100)}%`}</span>
+          <input type="range" min="50" max="300" step="10" value={zoom * 100} onChange={(event) => { setFit(false); setZoom(Number(event.target.value) / 100); }} aria-label="Zoom" />
         </label>
       </div>
-      <div className="preview-stage">
+      <div className="preview-stage" data-fit={fitLab ? "true" : undefined}>
         {!src && <p className="app-error">That file is not readable as an image. Store a PNG, JPEG, GIF, WebP or SVG first.</p>}
         {src && isVideo ? (
-          <video src={src} controls loop playsInline style={{ width: `${zoom * 100}%`, maxWidth: "none" }} aria-label={current?.name || "video"} />
+          <video src={src} controls loop playsInline preload="metadata" style={mediaSize} aria-label={current?.name || "video"} />
         ) : null}
-        {src && !isVideo ? <img src={src} alt={current?.name || "preview"} style={{ width: `${zoom * 100}%`, maxWidth: "none" }} data-dpr="2" /> : null}
+        {src && !isVideo ? <img src={src} alt={current?.name || "preview"} style={mediaSize} data-dpr={isLabFile ? undefined : "2"} /> : null}
       </div>
       <p className="app-muted">
-        {current?.name} — {current?.note}. The stills in /stills are DPR 2 captures, so they stay sharp at 100% on a retina screen.
+        {isLabFile ? current?.note : (
+          <>{current?.name} — {current?.note}. The stills in /stills are DPR 2 captures, so they stay sharp at 100% on a retina screen.</>
+        )}
       </p>
     </div>
   );

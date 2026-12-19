@@ -5,9 +5,12 @@ const origin = process.argv[2] || "http://127.0.0.1:35043";
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, headless: true });
 try {
   for (const width of [1440, 390]) {
-    const page = await browser.newPage({viewport:{ width, height: 850 }});
+    const page = await browser.newPage({ viewport: { width, height: 850 }, hasTouch: width === 390 });
     const response = await page.goto(new URL("/lab/", origin).href, {waitUntil:"domcontentloaded"});
     assert.ok(response?.ok());
+    // The server renders tiles before their handlers hydrate. The local clock
+    // only appears once the desktop has mounted in the browser.
+    await page.locator(".mb-clock time").waitFor({ state: "attached" });
     const file = page.locator('.lab-app[data-layout="desktop"] .lab-file').first();
     await file.waitFor();
     await file.focus();
@@ -16,6 +19,26 @@ try {
     const close = preview.locator('[data-kind="close"]');
     await close.waitFor();
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-kind") === "close",null,{timeout:3000});
+    const fit = preview.getByRole("button", { name: "Fit to window" });
+    assert.equal(await fit.getAttribute("aria-pressed"), "true", "Lab stills fit by default");
+    const stage = preview.locator(".preview-stage");
+    await page.waitForFunction(() => {
+      const img = document.querySelector(".preview-stage img");
+      return img?.complete && img.naturalWidth > 0;
+    });
+    assert.equal(await stage.evaluate((el) => {
+      const picture = el.querySelector("img");
+      const body = el.closest(".desk-win-body");
+      return getComputedStyle(picture).objectFit === "contain" &&
+        body.scrollHeight <= body.clientHeight + 1;
+    }), true, "full still is visible without making the window body scroll");
+    const zoom = preview.getByRole("slider", { name: "Zoom" });
+    await zoom.press("End");
+    assert.equal(await fit.getAttribute("aria-pressed"), "false");
+    assert.ok(await stage.evaluate((el) => el.scrollWidth > el.clientWidth), "zoom still enlarges the still");
+    if (width === 390) await fit.tap();
+    else await fit.press("Enter");
+    assert.equal(await fit.getAttribute("aria-pressed"), "true", "Fit restores the full frame");
     await page.keyboard.press("Escape");
     await preview.waitFor({state:"detached"});
     assert.equal(await file.evaluate(el=>el===document.activeElement),true,"focus returns to the first tile");
@@ -27,7 +50,15 @@ try {
     assert.equal(await preview.locator(".desk-win-title").innerText(),name);
     await close.click();
     assert.equal(await second.evaluate(el=>el===document.activeElement),true,"clicking Close returns focus too");
+    const clip = page.getByRole("button", { name: /^lower-thirds\.mp4/ });
+    if (width === 390) await clip.tap();
+    else await clip.click();
+    const video = preview.locator(".preview-stage video");
+    await video.waitFor();
+    assert.equal(await video.evaluate((el) => el.controls && el.paused && getComputedStyle(el).objectFit === "contain"), true, "video fits, keeps controls and does not autoplay");
+    await close.click();
+    assert.equal(await clip.evaluate((el) => el === document.activeElement), true, "video returns focus to its file");
     await page.close();
-    console.log(`PASS ${width}px: keyboard opens Lab Preview and both close methods return focus to the file`);
+    console.log(`PASS ${width}px: Lab fits stills and video, allows zoom, and returns focus after close`);
   }
 } finally { await browser.close(); }
