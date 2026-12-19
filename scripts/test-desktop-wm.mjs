@@ -28,6 +28,20 @@ const rect = fc.record({
   h: fc.integer({ min: 120, max: 1000 }),
 });
 
+test("changing a Preview file keeps its window identity, geometry and stack order", () => {
+  const opened = openWindow(createState(), appById("preview"), {
+    path: "/media/world-spawn-dpr2.png", title: "world-spawn-dpr2.png",
+  });
+  const state = openWindow(opened, appById("finder"));
+  const [preview, finder] = state.windows;
+  const target = { type: "previewFile", id: preview.id, path: "/media/studio.jpg", title: "studio.jpg" };
+  const next = windowsReducer(state, target);
+  assert.deepEqual(next, { ...state, windows: [{ ...preview, path: target.path, title: target.title }, finder] });
+  assert.equal(topWindow(next), finder, "switching a file never raises an inactive Preview");
+  assert.equal(windowsReducer(next, target), next, "re-selecting the same file does not touch the stack");
+  assert.equal(windowsReducer(next, { ...target, id: finder.id }), next, "the action cannot change Finder");
+});
+
 test("a resize never goes below the window kind's minimum", () => {
   fc.assert(
     fc.property(rect, fc.constantFrom(...EDGES), fc.integer({ min: -2000, max: 2000 }), fc.integer({ min: -2000, max: 2000 }), (r, edge, dx, dy) => {
