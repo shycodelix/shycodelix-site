@@ -99,3 +99,14 @@ loaded at runtime.
 /tmp/skyhouse-asset-env/bin/python scripts/asset-authoring/skyhouse_espresso.py --check
 CHROME_PATH=/path/to/chromium node scripts/skyhouse-espresso-browser.mjs http://127.0.0.1:3416
 ```
+
+### Panorama lounge finishes
+
+The original slab coffee table and walnut receiver cabinet keep the layout's
+existing collision footprints and support heights. The working radio now has a
+receiver face on the credenza. Satin stone and oiled walnut
+each use a deterministic 128² colour, tangent-space normal and roughness map baked
+at scene mount. These are original procedural finishes, not external assets.
+They use the existing room lights and instancing: no HDR download, extra lights,
+or per-frame reflection pass. Other room furniture and mobile floor shading are
+unchanged.
