@@ -2,6 +2,32 @@ import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
 
 const origin = process.argv[2] || "http://127.0.0.1:35043";
+if (process.argv.includes("--static-server")) {
+  const url = new URL("/media/lower-thirds.mp4", origin);
+  const full = await fetch(url);
+  assert.equal(full.status, 200);
+  const bytes = Buffer.from(await full.arrayBuffer());
+  assert.ok(bytes.length > 4);
+  const head = await fetch(url, { method: "HEAD", headers: { Range: "bytes=0-3" } });
+  assert.equal(head.status, 200, "Range applies only to GET");
+  assert.equal(head.headers.get("content-length"), String(bytes.length));
+  assert.equal(head.headers.get("accept-ranges"), "bytes");
+  assert.equal((await head.arrayBuffer()).byteLength, 0);
+  for (const [range, start, end] of [
+    ["bytes=0-3", 0, 3],
+    ["bytes=-4", bytes.length - 4, bytes.length - 1],
+    [`bytes=${bytes.length - 4}-`, bytes.length - 4, bytes.length - 1],
+  ]) {
+    const part = await fetch(url, { headers: { Range: range } });
+    assert.equal(part.status, 206, "the export server serves partial video bytes");
+    assert.equal(part.headers.get("content-range"), `bytes ${start}-${end}/${bytes.length}`);
+    assert.deepEqual(Buffer.from(await part.arrayBuffer()), bytes.subarray(start, end + 1));
+  }
+  const invalid = await fetch(url, { headers: { Range: `bytes=${bytes.length}-` } });
+  assert.equal(invalid.status, 416);
+  assert.equal(invalid.headers.get("content-range"), `bytes */${bytes.length}`);
+  assert.equal((await invalid.arrayBuffer()).byteLength, 0);
+}
 const engine = process.env.LAB_BROWSER === "webkit" ? webkit : chromium;
 const browser = await engine.launch({ executablePath: engine === chromium ? process.env.CHROME_PATH : undefined, headless: true });
 try {
