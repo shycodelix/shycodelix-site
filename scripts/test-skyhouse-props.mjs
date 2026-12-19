@@ -104,3 +104,32 @@ test("lounge hero props have dimensional edges, independent finishes and still f
       mesh.material.roughnessMap === finish.roughnessMap), id + " is rounded and has all three finish maps");
   }
 });
+
+test("the tall lounge plant has detailed foliage within the original prop and rendering budgets", () => {
+  const prop = PROPS.find(({id}) => id === "lounge-plant");
+  const [width, depth, height] = prop.size;
+  const plant = buildFurnishing(THREE, prop.kind, [width, depth], height);
+  const foliage = plant.children.filter(mesh => mesh.material.vertexColors);
+  assert.equal(foliage.length, 1, "leaf blades and branches are one opaque batch");
+  assert.equal(foliage[0].material.transparent, false);
+  const geometry = foliage[0].geometry;
+  const points = geometry.getAttribute("position");
+  const colors = geometry.getAttribute("color");
+  assert.equal(colors.count, points.count);
+  assert.ok(points.array.every(Number.isFinite));
+  assert.ok(geometry.getAttribute("normal").array.every(Number.isFinite));
+  assert.ok(new Set(colors.array).size > 20, "articulated veins and tint variation");
+  const bounds = new Box3().setFromObject(plant);
+  assert.ok(Math.abs(bounds.min.y) < .002 && bounds.max.y <= height + .002);
+  assert.ok(bounds.max.y >= height * .94);
+  assert.ok(-bounds.min.x <= width / 2 && bounds.max.x <= width / 2);
+  assert.ok(-bounds.min.z <= depth / 2 && bounds.max.z <= depth / 2);
+  const triangles = plant.children.reduce((n, mesh) => n + mesh.geometry.index.count / 3, 0);
+  assert.ok(plant.children.length <= 4 && triangles < 1300, `${plant.children.length} parts, ${triangles} triangles`);
+
+  for (const id of ["entry-plant", "studio-plant"]) {
+    const small = PROPS.find(p => p.id === id);
+    const [w,d,h] = small.size;
+    assert.ok(buildFurnishing(THREE, small.kind, [w,d], h).children.every(mesh => !mesh.material.vertexColors), id);
+  }
+});
