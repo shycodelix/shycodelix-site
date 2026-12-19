@@ -30,11 +30,11 @@ const data = readFileSync(root + "lib/home-data.js", "utf8");
 const brandWall = readFileSync(root + "app/brandWall.js", "utf8");
 
 const EXPECTED_SLUGS = [
-  "glitch-agency", "axa", "reels-shorts", "avante", "pubg-mobile", "acadarena",
-  "abaddon", "ti11", "lionne", "polaris", "drippy-lab",
+  "glitch-agency", "axa", "reels-shorts", "drippy-lab", "avante", "pubg-mobile", "acadarena",
+  "abaddon", "ti11", "lionne", "polaris",
 ];
 
-test("eleven featured works newest first, undated last, with real media and fields", () => {
+test("eleven featured works newest first, with real media and fields", () => {
   assert.equal(HOME_WORKS.length, 11);
   assert.deepEqual(HOME_WORKS.map((work) => work.slug), EXPECTED_SLUGS);
   assert.equal(new Set(HOME_WORKS.map((work) => work.slug)).size, 11);

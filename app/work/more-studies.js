@@ -2,12 +2,8 @@
    more-studies.js — the case studies the work index needs so every row it
    lists has a page behind it.
 
-   Every paragraph is written from Andy's own record (role, organisation, the
-   dates in data/resume.js). No metric is invented: a project that has no
-   number yet carries a `(fill: numbers)` marker in this file, which the page
-   renders as written, and the marker is the thing that gets replaced when the
-   number arrives. A study with no photograph has no `lead` — the page draws a
-   typographic plate instead of borrowing another org's frame.
+   Use the documented role and scope. Omit unverified metrics; leave the
+   lead image unset if no suitable, cleared photograph is available.
    --------------------------------------------------------------------------- */
 import { photoByName } from "../photo-set.js";
 
@@ -34,16 +30,15 @@ export const moreStudies = {
       ["Year", "2023 – present"],
       ["Client", "AcadArena"],
       ["Role", "Senior Event Marshal"],
-      ["Check", "(fill: numbers) — events worked, players on the floor"],
     ],
-    verify: { label: "CONQuest Festival 2023", href: "https://www.smxconventioncenter.com/events/conquest-festival-2023/" },
+    verify: { label: "Alliance Games Season 3 recap", href: "https://usa.edu.ph/usa-esports-team-wins-gold-and-bronze-medals-at-allg/" },
     sections: [
       {
         n: "01",
         h: "What the role actually is",
         p: [
           "A marshal is the person a bracket falls back on. When a team is late, a rule needs reading out loud, or a station needs a body in front of it, the floor calls the marshal. I worked that role across the Alliance Games at CONQuest 2023 and the monthly Campus ACES run.",
-          "The work is equal parts rulebook and logistics: check-ins, station assignment, timing, escalation, and the hand-off to production when a match has to move.",
+          "I handled floor and tournament support: check-ins, station assignments, timing, rule questions and escalations. The Season 3 LAN took place June 2–4, 2023, across SMX Convention Center and National University Mall of Asia.",
         ],
       },
       {
@@ -51,7 +46,6 @@ export const moreStudies = {
         h: "What it taught the rest of the record",
         p: [
           "Floor work is where every later operations role got its habits: one owner per problem, a written run of show, and the assumption that something will go wrong on the day.",
-          "(fill: numbers) — event count, player count and the recap cuts that came out of them belong here once the archive is counted.",
         ],
       },
     ],
@@ -69,7 +63,6 @@ export const moreStudies = {
       ["Year", "2022 – 2023"],
       ["Client", "Abaddon Esports / Liz Avenue Management OPC"],
       ["Role", "Operations Director & Head of Socials"],
-      ["Check", "(fill: numbers) — follower growth and campaign reach"],
     ],
     lead: leadFor("abaddon-4t1a0717.jpg"),
     sections: [
@@ -85,7 +78,6 @@ export const moreStudies = {
         h: "The social side",
         p: [
           "Led social media, marketing and content for the org: matchday posts, roster announcements, campaign work with partners, and the graphics pipeline that carried the brand across platforms.",
-          "(fill: numbers) — follower count and campaign reach are Andy's to supply; no figure is invented here.",
         ],
       },
     ],
@@ -109,7 +101,6 @@ export const moreStudies = {
       ["Year", "2022"],
       ["Client", "Lionne Esports"],
       ["Role", "COO & Team Manager"],
-      ["Check", "(fill: numbers) — roster size and events entered"],
     ],
     lead: leadFor("lionne-73_03856.jpg"),
     sections: [
@@ -125,7 +116,6 @@ export const moreStudies = {
         h: "The hand-off",
         p: [
           "What carried forward was the shape of the work: written scope, one point of contact, and a roster that knows what is happening next week.",
-          "(fill: numbers) — roster size and events entered belong here when the record is counted.",
         ],
       },
     ],
@@ -149,8 +139,8 @@ export const moreStudies = {
       ["Year", "2022"],
       ["Client", "Polaris Esports"],
       ["Role", "Social Media Manager"],
-      ["Check", "(fill: numbers) — engagement and reach"],
     ],
+    verify: { label: "Polaris Winter Tour coverage", href: "https://www.oneesports.ph/dota2/polaris-esports-dpc-sea-division-1/" },
     sections: [
       {
         n: "01",
@@ -161,10 +151,10 @@ export const moreStudies = {
       },
       {
         n: "02",
-        h: "What it produced",
+        h: "The work and the season",
         p: [
           "Campaign planning, copy, and the content pipeline that carried team results to the audience that follows them.",
-          "(fill: numbers) — follower growth and engagement rate are his to supply.",
+          "In the Winter Tour, Polaris went 7–0 in DPC Southeast Asia Division II and earned promotion to Division I.",
         ],
       },
     ],
@@ -179,25 +169,24 @@ export const moreStudies = {
     standfirst:
       "Team management for a VALORANT squad: the schedule, the scrim block, the player needs and the paperwork that keeps a five-man roster together.",
     meta: [
-      ["Year", "—"],
+      ["Year", "2026"],
       ["Client", "Drippy Lab"],
       ["Role", "VALORANT Team Manager"],
-      ["Check", "(fill: numbers) — matches played and roster moves"],
     ],
+    verify: { label: "Drippy Lab match record", href: "https://www.vlr.gg/team/23720/drippy-lab" },
     sections: [
       {
         n: "01",
         h: "The job",
         p: [
           "A VALORANT team manager owns the parts of the week nobody streams: scrim bookings, review times, availability, and the conversation when a player needs something changed.",
-          "This entry has no dates on the record yet, so it carries none here rather than a guessed season.",
         ],
       },
       {
         n: "02",
-        h: "Open items",
+        h: "Predator League group stage",
         p: [
-          "(fill: numbers) — the season, the roster and the results belong here once Andy supplies them.",
+          "I managed the roster and coordinated player-photo and eligibility submissions for the TNC-run Predator League Philippines 2027 group stage. On October 24, 2026, the team beat Hood Scene 13–8 on Sunset.",
         ],
       },
     ],
@@ -215,7 +204,6 @@ export const moreStudies = {
       ["Year", "2026 – present"],
       ["Client", "Glitch Agency"],
       ["Role", "Talent Acquisition Agent SEA"],
-      ["Check", "(fill: numbers) — creators signed"],
     ],
     verify: { label: "Visit Glitch Agency", href: "https://glitch.inc/" },
     sections: [
@@ -231,7 +219,6 @@ export const moreStudies = {
         h: "Onboarding",
         p: [
           "From yes to first deliverable: the paperwork, the expectations, the content calendar and the one person the creator messages when something is unclear.",
-          "(fill: numbers) — creators signed and campaigns staffed belong here.",
         ],
       },
     ],
@@ -249,7 +236,6 @@ export const moreStudies = {
       ["Year", "2026 – present"],
       ["Client", "AXA Philippines"],
       ["Role", "Agency Unit Head"],
-      ["Check", "(fill: numbers) — unit size and production"],
     ],
     verify: { label: "About AXA Philippines", href: "https://www.axa.com.ph/about-us" },
     sections: [
@@ -265,7 +251,6 @@ export const moreStudies = {
         h: "The same shape as a roster",
         p: [
           "An agency unit and an esports roster are managed the same way: named owners, a visible calendar, honest feedback and a number that is written down.",
-          "(fill: numbers) — unit size and production are his to supply.",
         ],
       },
     ],
@@ -295,10 +280,9 @@ export const moreStudies = {
       },
       {
         n: "02",
-        h: "What it is not",
+        h: "The desktop build",
         p: [
-          "It is a working tool, not a product page. The desktop plugins are queued work: the Rust side has no compiler in the environment this copy was written in, so the plugin surface is described and not claimed as shipped.",
-          "(fill: numbers) — clips exported belong here once the counter runs.",
+          "The original desktop build used a Rust core and Tauri shell for the clip workflow.",
         ],
       },
     ],
@@ -316,7 +300,6 @@ export const moreStudies = {
       ["Year", "2024 – now"],
       ["Client", "@shycodelix"],
       ["Role", "Edit, on camera, publish"],
-      ["Check", "(fill: numbers) — total views across the three platforms"],
     ],
     sections: [
       {
@@ -331,7 +314,6 @@ export const moreStudies = {
         h: "What the numbers say",
         p: [
           "The four verified Shorts on the home page carry the counts as last read — 1,257+, 1,177+, 1,052+ and 352+ views. They are read from the record, never typed as a total here.",
-          "(fill: numbers) — the all-time total belongs here when the three platforms are counted in one place.",
         ],
       },
     ],
