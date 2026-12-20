@@ -1165,6 +1165,62 @@ test("Ava stops rotating after OpenRouter confirms the daily free counter is exh
   assert.doesNotMatch(JSON.stringify(out), /test-only|never echo this|900/);
 });
 
+test("Ava reuses a provider-confirmed daily free-quota exhaustion until the UTC reset without touching a paid lane", async () => {
+  let now = Date.UTC(2026, 11, 20, 12, 0, 0);
+  const { calls, quotaCalls, circuit, fetchImpl } = avaFixture(
+    () => new Response(null, { status: 429 }),
+    avaCatalog,
+    () => Response.json({ data: { free_model_daily_requests: { remaining: 0 } } }),
+  );
+  const run = (opts = {}) => runChat({ bot: "ava", env: avaEnv, messages: avaMessages,
+    paidOn: true, pinned: "openrouter:z-ai/glm-5.3-flash", circuit, fetchImpl, now: () => now, ...opts });
+  const first = await run();
+  assert.equal(first.attempts.at(-1).status, "daily-free-quota-exhausted");
+  assert.equal(calls.length, 1);
+  assert.equal(quotaCalls.length, 1);
+
+  for (const offset of [1, 60 * 60_000, 11 * 60 * 60_000]) {
+    now = Date.UTC(2026, 11, 20, 12, 0, 0) + offset;
+    const reused = await run();
+    assert.equal(reused.fallback, true);
+    assert.equal(reused.attempts.at(-1).status, "daily-free-quota-exhausted");
+    assert.match(reused.reply, /daily free request limit/i);
+    assert.equal(reused.route.model, null);
+    assert.equal(calls.length, 1, "a confirmed daily exhaustion is not re-asked on the next turn");
+    assert.equal(quotaCalls.length, 1, "the quota probe is not repeated while confirmed");
+    assert.ok(calls.every((call) => !/glm-5\.3-flash/.test(call.body.model)), "a paid lane was asked");
+  }
+
+  now = Date.UTC(2026, 11, 21, 0, 0, 0);
+  const afterReset = await run();
+  assert.equal(calls.length, 2, "after the UTC reset the free lane is tried again");
+  assert.equal(quotaCalls.length, 2);
+  assert.equal(afterReset.attempts.at(-1).status, "daily-free-quota-exhausted");
+});
+
+test("A transient 429, missing or failed quota probe never marks the daily free quota exhausted", async () => {
+  for (const quota of [
+    () => Response.json({ data: { free_model_daily_requests: { remaining: 2 } } }),
+    () => Response.json({ data: {} }),
+    () => new Response(null, { status: 503 }),
+  ]) {
+    let now = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const { calls, circuit, fetchImpl } = avaFixture((id, n) =>
+      n === 1 || n === 3 ? new Response(null, { status: 429 }) : avaReply(id), avaCatalog, quota);
+    const run = () => runChat({ bot: "ava", env: avaEnv, messages: avaMessages,
+      paidOn: true, circuit, fetchImpl, now: () => now });
+    const first = await run();
+    assert.equal(first.fallback, false);
+    assert.equal(first.route.model, avaModels[1]);
+    assert.equal(calls.length, 2);
+    now += 60_000;
+    const second = await run();
+    assert.equal(second.fallback, false);
+    assert.equal(second.route.model, avaModels[1]);
+    assert.ok(calls.length > 2, "an unconfirmed 429 must not short-circuit the next turn");
+  }
+});
+
 test("Ava still rotates when quota details are positive, missing, or unavailable", async () => {
   for (const quota of [
     () => Response.json({ data: { limit_remaining:0, free_model_daily_requests:{remaining:12} } }),
