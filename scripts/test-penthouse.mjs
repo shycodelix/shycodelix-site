@@ -661,3 +661,25 @@ test("permanent walls shade the floor without darkening an open threshold",async
   }
   assert.notDeepEqual(finishSurface("dawn").pixels,finishSurface("dusk").pixels);
 });
+
+test("Rain walk uses the real 60 Hz room, never moving Skyhouse or reissuing the can", async()=>{
+  const {createRainBlock}=await import("../packages/avante-engine/src/rain-block.js");
+  const {fixedRoomClock}=await import("../packages/avante-engine/src/room-session.js");
+  const physics=await import("../packages/avante-engine/src/room.js");
+  const home=createPenthouse(), before=structuredClone(home.room);
+  const inputs={1:"tea",195:"yuzu",197:"collect",240:"collect",244:"inspect",249:"open",253:"open"};
+  function play(dt){
+    const clock=fixedRoomClock(), block=createRainBlock(physics), accepted=[];
+    for(let t=0;clock.tick<300;t+=dt){
+      clock.frame(t,tick=>{
+        if(tick<300&&block.step({forward:Number(tick<210),action:inputs[tick]}).accepted)accepted.push(tick);
+      });
+    }
+    assert.deepEqual(accepted,[195,240,244,249]);
+    assert.deepEqual(block.state.can,{drink:"Yuzu soda",open:true});
+    assert(Math.abs(block.room.player.z+3.86)<.001);
+    return [block.room,block.state];
+  }
+  assert.deepEqual(play(8),play(87));
+  assert.deepEqual(home.room,before);
+});

@@ -59,3 +59,10 @@
 .backToPlay{display:inline-flex;align-items:center;min-height:44px;padding-inline:8px;color:#ffe2bb;text-underline-offset:4px;white-space:nowrap;font-size:12px}
 .backToPlay:hover,.backToPlay:active{color:#fff}
 .backToPlay:focus-visible{outline:2px solid #ffb994;outline-offset:2px}
+.rain{position:fixed;inset:0;margin:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:none;background:#0b1320}
+.rain .shell{min-height:0}
+.rain .header h2{margin:0;color:#ffedcd;font-size:clamp(16px,3vw,24px)}
+.rain .header button{max-width:46%}
+.rain .actions{flex-direction:column}
+.rain .actions button{min-width:132px}
+.rain button:focus-visible{outline:2px solid #ffd495;outline-offset:1px}
