@@ -69,6 +69,10 @@ manifest.json
 # bare rule above would swallow it, and scripts/verify-3d-assets.mjs reads it
 # from `prebuild`.
 !public/assets/open-world/manifest.json
+# The Kanda provenance manifest is tracked source too: a standalone checkout
+# needs it for scripts/test-kanda-dressing.mjs, and the bare rule above would
+# swallow it.
+!public/assets/kanda/manifest.json
 opennext-build*.log
 esbuild-build*.log
 wrangler-build-run*.log
