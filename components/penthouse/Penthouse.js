@@ -52,6 +52,13 @@ export default function Penthouse({win, start="entry", standalone=false}) {
 
   function returnFromPC() { pcVisible.current=false;setPC(false);requestAnimationFrame(()=>canvas.current?.focus()); }
 
+  // Focus only after the modal is gone and the penthouse is no longer inert.
+  useEffect(()=>{
+    if(rain||!walking.current)return;
+    walking.current=false;
+    canvas.current?.focus({preventScroll:true});
+  },[rain]);
+
   function setCamera() {
     state.current.inspect=null;
     camera.current=camera.current==="third"?"first":camera.current==="first"?"portrait":"third";setView(camera.current);
@@ -229,9 +236,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         {photo&&<a className={styles.savePhoto} href={photo.url} download={photo.name}>Save photo</a>}
         <span>WASD · drag or Q/R turn · E use · G grab/drop · V view</span>
       </footer>
-      {rain&&<RainWalk onExit={()=>{
-        walking.current=false;setRain(false);canvas.current?.focus();
-      }}/>}
+      {rain&&<RainWalk onExit={()=>setRain(false)}/>}
       {pc&&<StudioPC onExit={returnFromPC} />}
       {archive&&<div className={styles.archive} role="dialog" aria-label="Room 07 studio">
         <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>

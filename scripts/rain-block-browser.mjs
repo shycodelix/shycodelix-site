@@ -77,15 +77,39 @@ try{
     const canvas=walk.locator("canvas");
     const activate=async target=>mobile?target.tap():target.click();
     const phase=async name=>walk.and(page.locator('[data-phase="'+name+'"]')).waitFor();
-    const exit=async()=>{
-      await activate(walk.getByRole("button",{name:/Return to Skyhouse/}));
+    const enter=async()=>{
+      if(mobile)await open.tap();
+      else {await open.focus();await page.keyboard.press("Enter");}
+      await walk.locator("button:focus").waitFor();
+      assert.match(await walk.locator("button:focus").innerText(),/Return to Skyhouse/);
+    };
+    const exit=async(escape=false)=>{
+      const steps=await page.locator("[data-steps]").getAttribute("data-steps");
+      if(escape)await page.keyboard.press("Escape");
+      else await activate(walk.getByRole("button",{name:/Return to Skyhouse/}));
       await walk.waitFor({state:"detached"});
+      await page.waitForFunction(n=>+document.querySelector("[data-steps]").dataset.steps>n,+steps);
+      assert(await page.locator("canvas[aria-label^='Walkable']").evaluate(el=>el===document.activeElement),"return focus to Skyhouse");
+      assert.deepEqual(await position(),origin);
+      const inventory=await page.evaluate(()=>window.inventory());
+      assert.equal(inventory.live,0);
+      console.log(width,"foyer return",origin,"focused, bench objects",inventory);
     };
     await page.goto(base+"/penthouse/");
     await page.locator('[data-avatar="ready"]').waitFor();
     const position=()=>page.locator('svg[aria-label="Floor plan"] circle').evaluate(el=>[el.getAttribute("cx"),el.getAttribute("cy")]);
+    // Move away from spawn so a reset cannot pass for a return.
+    const spawn=await position();
+    await page.keyboard.down("a");await page.keyboard.down("w");
+    await page.waitForFunction(([x,z])=>{
+      const dot=document.querySelector('svg[aria-label="Floor plan"] circle');
+      return dot.getAttribute("cx")!==x && dot.getAttribute("cy")!==z;
+    },spawn);
+    await page.keyboard.up("a");await page.keyboard.up("w");
+    await page.locator('[data-zone="entry"][data-gait="idle"]').waitFor();
     const origin=await position();
-    await activate(open);
+    assert(origin.every((v,i)=>v!==spawn[i]));
+    await enter();
     const look=async direction=>{
       const b=await canvas.boundingBox();
       const start=b.x+b.width/2-107*direction, y=b.y+b.height*.41;
@@ -123,25 +147,23 @@ try{
     }
     await page.keyboard.press("e");await phase("opened");
     assert.match(await walk.getByRole("status").innerText(),mobile?/Roasted tea/:/Yuzu soda/);
-    await exit();assert.deepEqual(await position(),origin);
-    const inventory=await page.evaluate(()=>window.inventory());
-    console.log(width,"bench GPU objects after exit",inventory);
-    assert(inventory.created>0 && inventory.live===0);
+    await exit(!mobile);
+    assert((await page.evaluate(()=>window.inventory())).created>0);
     await page.route("**/bench-plaza.glb",route=>route.abort(),{times:1});
-    await activate(open);await walk.locator('[data-bench="fallback"]').waitFor();
+    await enter();await walk.locator('[data-bench="fallback"]').waitFor();
     await phase("idle");await exit();
     // Hold real image decodes across an exit, reopen, then release the old
     // promise. The bench is one verified GLB with three embedded JPEGs.
     await page.evaluate(()=>window.delayImages());
-    await activate(open);
+    await enter();
     await page.waitForFunction(()=>window.closedImages().length===3);
     const old=await canvas.elementHandle();
-    await exit();await activate(open);await phase("idle");
+    await exit();await enter();await phase("idle");
     await page.evaluate(()=>{window.gate=null;window.releaseImages();});
     await page.waitForFunction(()=>window.closedImages().every(w=>w===0));
     assert.equal(await old.getAttribute("data-bench"),null);
     await walk.locator('[data-bench]').waitFor();await look(-1);await walk.locator('[data-bench="rendered"]').waitFor();
-    await phase("idle");await exit();assert.deepEqual(await position(),origin);
+    await phase("idle");await exit();
     assert.deepEqual(errors,[]);
     console.log("PASS",width,"walk, vend, collect, inspect, single open, return, failed bench and reopen");
     await page.close();
