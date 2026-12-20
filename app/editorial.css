@@ -1368,6 +1368,7 @@ a:focus-visible .alt-cut { display: inline; }
 }
 
 .st-sec-in h2 {
+  overflow-wrap: anywhere;
   margin: 0 0 clamp(12px, 1.5vw, 20px);
   max-width: 20ch;
   font-family: var(--ed-display);

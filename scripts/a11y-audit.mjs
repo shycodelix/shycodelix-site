@@ -207,6 +207,23 @@ async function checkDoubleText(where) {
     });
   }
   await checkReflow(`${where} with 200% root text`);
+  // Clipping the page could hide overflow from scrollWidth. Measure the text itself.
+  if (new URL(page.url()).pathname === "/work/red-bull-wings-cup/") {
+    const spills = await page.locator(".st-sec-in h2").evaluateAll((headings) => {
+      if (!headings.length) return ["No case-study headings found"];
+      return headings.flatMap((heading) => {
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const { left, right, width } = range.getBoundingClientRect();
+        return width && left >= 0 && right <= document.documentElement.clientWidth
+          ? [] : [`${heading.textContent} spans ${left}–${right}px`];
+      });
+    });
+    if (spills.length) failures.push({
+      where, id: "case-heading-reflow", impact: "serious", help: "Heading text must fit at 200%",
+      helpUrl: "", nodes: spills, count: spills.length,
+    });
+  }
   await page.evaluate((original) => {
     if (original) document.documentElement.style.fontSize = original;
     else document.documentElement.style.removeProperty("font-size");
