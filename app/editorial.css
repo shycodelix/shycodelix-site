@@ -1328,6 +1328,13 @@ a:focus-visible .alt-cut { display: inline; }
   transform: translateX(4px);
 }
 
+/* A focus ring that lives inside the chapter cell, so it stays on screen at
+   390 and 1440 without being clipped by the neighbouring grid border. */
+.st-chapters a:focus-visible {
+  outline: 2px solid var(--ed-ink);
+  outline-offset: -2px;
+}
+
 .st-chapters a[data-active="true"] {
   color: var(--ed-ink);
   background: color-mix(in oklab, var(--ed-accent) 9%, transparent);
@@ -1356,6 +1363,13 @@ a:focus-visible .alt-cut { display: inline; }
 }
 
 .st-sec.reveal { animation: none; }
+
+/* When a chapter link moves focus to its section, the reader sees where
+   focus went. */
+.st-sec:focus-visible {
+  outline: 2px solid var(--ed-blue);
+  outline-offset: 4px;
+}
 
 .st-num {
   margin: 0;

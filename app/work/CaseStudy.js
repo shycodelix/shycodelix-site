@@ -129,7 +129,7 @@ export default function CaseStudy({ slug }) {
 
         <div className="st-body" id="st-body">
           {cs.sections.map((section) => (
-            <Reveal as="section" key={section.n} id={`st-sec-${section.n}`} className="st-sec">
+            <Reveal as="section" key={section.n} id={`st-sec-${section.n}`} className="st-sec" tabIndex={-1}>
               <p className="st-num" aria-hidden="true">({section.n})</p>
               <div className="st-sec-in">
                 <h2>{section.h}</h2>
