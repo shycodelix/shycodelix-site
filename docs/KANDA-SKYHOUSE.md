@@ -138,3 +138,32 @@ See [the Skyhouse 3D pipeline](SKYHOUSE-3D-PIPELINE.md#review-a-visual-change-on
 - **Invariants touched:** body–body separation never increases after a contact resolve and momentum stays mass-weighted (proved in `scripts/test-room-step.mjs`); the tall planter keeps one opaque canopy mesh, finite vertices, the original footprint and envelope, and compact planters stay unchanged (proved in `scripts/test-skyhouse-props.mjs`); no reduced motion (`check:motion` clean); native dpr and floor shading modes unchanged (`resize()` keeps dpr, `canvas.dataset.floorShading`); the room renders with zero page errors in the bench run.
 - **Kanda raise (R-154, 2026-12-20):** the lounge planter is now captured in-frame at 1440 and 390 (`qa/kanda-lounge-planter-{1440,390}.png`, `data-zone="lounge"`, zero page errors) and reads as one opaque broadleaf canopy with gloss and no gaps. Material response rises with clearcoat `MeshPhysicalMaterial` on the wet quay road, terrace deck, glass balustrade and wet-floor puddles; environment intensity is 0.42 with higher metal/brass/glass `envMapIntensity`, and a warm terrace rim light balances the sunset. The sky shader now carries procedural cloud bands, horizon city glow and a wider moon halo; fog is rebalanced (`0x3d2848`, density 0.0145). A batched exterior contact-shadow texture covers planters, palm trunks and every placed model. Nine whole CC0 Open World assets are reused from their existing absorb-ledger rows (`vehicle-city-car`, `vehicle-sedan`, `vehicle-box`, `vehicle-ambulance`, `hydrant.glb`, `bench-plaza.glb`, `mailbox.glb`, `vending.glb`, `dumpster.glb`) through `lib/penthouse/kanda-assets.js`; `public/assets/kanda/manifest.json` links each row to its ledger name and no file is duplicated or edited. `scripts/test-kanda-dressing.mjs` proves the whole-file, CC0 and ledger mappings plus the render changes (10/10 after; the contract assertions fail on the prior source).
 - **Kanda R-154 frame rate (same machine, same static-export harness, headless software WebGL, 4.4 s rAF sample, dpr 1, 390×844 and 1440×900):** before site `5f969f65` measured **3.2 fps at 390** (13 frames/4.03 s, avg 310.24 ms, p95 366.6 ms, calls 96, 80,279 triangles) and **1.2 fps at 1440** (5 frames/4.02 s, avg 803.3 ms, p95 866.7 ms, calls 165, 83,583 triangles). After this raise measured **2.0 fps at 390** (9 frames/4.4 s, avg 488.88 ms, p95 533.3 ms, calls 158, 194,389 triangles) and **0.9 fps at 1440** (4 frames/4.4 s, avg 1099.95 ms, p95 1249.9 ms, calls 262, 225,711 triangles). Both numbers went down because nine whole glTF models add triangles and draws; **speed is not the target of this pass**, and real phone GPU performance was not measured. Motion stays on, native dpr is unchanged, and the bench runs report zero page errors. Invariants touched: every reused asset remains whole, CC0 and matched to the absorb ledger (proved 10/10 by `test-kanda-dressing.mjs`); planter capture remains in the lounge with zero errors; no reduced-motion downgrade (`check:motion`).
+
+## Lantern Lane · R-167
+
+Choose **Rain walk** from the foyer with empty hands. Skyhouse pauses and
+keeps its room and exact return point. Its elevator and exterior walls stay
+sealed. This is one optional, bounded walk inside Kanda, with no new launcher.
+Walk forward using W or the pad. Drag to look, or use Q/R. At the blue
+machine, press E for yuzu or 2 for tea, or tap a drink. After the can reaches
+the tray, use E or the action buttons to collect, inspect and open it. A visit
+contains one can. Return to Skyhouse or press Escape to leave.
+
+- Avante [R-167](https://github.com/shycodelix/avante/pull/22) at
+  `8570bafb0a85e801067abb16cdb57e6de754dd27` supplies the two verbatim modules
+  `room-session.js` and `rain-block.js`. The host's current 60 Hz room step and
+  embedded asset pool remain unchanged.
+- Original Three geometry, procedural lettering, can wraps, wet road maps,
+  lamp shading, puddles, rain, Web Audio synthesis and the shopkeeper's
+  one-line written greeting. No imported voices, music or reference media.
+- The single optional model is the existing CC0 `bench-plaza.glb` in
+  `public/assets/open-world/props`, credited to Grab3D in Avante's absorb
+  ledger. The loader checks the 964,980 bytes and ledger SHA-256 before
+  parsing. The authored footprint and a simple seat remain if the model fails.
+- Run `node scripts/rain-block-browser.mjs http://127.0.0.1:3617 captures` against
+  a served export. The test uses desktop keys and emulated touch. It turns to
+  the bench, times GLB parse and image decode separately from WebGL upload
+  submissions, checks actual resource deletion, forces a failed request,
+  and holds three real image decodes across exit and reopen. GPU queries
+  require EXT_disjoint_timer_query_webgl2. Null means unavailable. A load
+  start budget never guarantees a frame deadline or limits decode time.

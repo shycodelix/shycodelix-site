@@ -12,6 +12,7 @@ import { ROOMS } from "../../lib/penthouse/layout.js";
 import StudioPC from "./StudioPC";
 import styles from "./Penthouse.module.css";
 
+const RainWalk=dynamic(()=>import("./RainWalk"),{ssr:false});
 const Room07=dynamic(()=>import("../room07/Room07"),{ssr:false,loading:()=> <p role="status">Loading Room 07…</p>});
 const boot={room:"entry",target:"",x:0,z:0,steps:0};
 const keysFor = {
@@ -34,6 +35,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   const [photo,setPhoto]=useState(null),[takingPhoto,setTakingPhoto]=useState(false);
   const photoUrl=useRef(null),shutterBusy=useRef(false);
   const [pc,setPC]=useState(false);
+  const [rain,setRain]=useState(false);
+  const walking=useRef(false);
   const archiveVisible=useRef(false),pcVisible=useRef(false);
   const jog=useRef(false);
   if (!state.current) {
@@ -55,7 +58,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   }
   async function takePhoto() {
     const mounted=paint.current;
-    if(state.current.held!=="camera"||archiveVisible.current||pcVisible.current||shutterBusy.current)return;
+    if(state.current.held!=="camera"||archiveVisible.current||pcVisible.current||walking.current||shutterBusy.current)return;
     if(!sceneUp.current||!mounted){setNotice("The camera needs the live 3D view.");return;}
     shutterBusy.current=true;setTakingPhoto(true);
     try{
@@ -74,7 +77,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     }
   }
   action.current=(hand=false)=>{
-    if(archiveVisible.current||pcVisible.current)return;
+    if(archiveVisible.current||pcVisible.current||walking.current)return;
     listen();
     const out=hand?grab(state.current):interact(state.current);
     setNotice(out.message);sound.current?.click(out.ok);
@@ -108,7 +111,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       frame=requestAnimationFrame(tick);
       const dt=previous?Math.min(0.09,(now-previous)/1000):ROOM_STEP;
       previous=now;
-      if(document.hidden||!isActive()||archiveVisible.current||pcVisible.current){
+      if(document.hidden||!isActive()||archiveVisible.current||pcVisible.current||walking.current){
         if(audible)sound.current?.suspend();
         audible=false;acc=0;held.current={};return;
       }
@@ -142,7 +145,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       }
     }
     const down=(event)=>{
-      if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest?.("input,textarea,select,[contenteditable=true]")||!isActive()||archiveVisible.current||pcVisible.current)return;
+      if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest?.("input,textarea,select,[contenteditable=true]")||!isActive()||archiveVisible.current||pcVisible.current||walking.current)return;
       if(keysFor[event.code])listen();
       const key=keysFor[event.code];
       if(key){held.current[key]=true;event.preventDefault();return;}
@@ -211,6 +214,10 @@ export default function Penthouse({win, start="entry", standalone=false}) {
           {keyMap.map(([key,label,glyph])=><button key={key} type="button" aria-label={label} data-direction={key} {...press(key)}>{glyph}</button>)}
         </div>
         <div className={styles.actions}>
+          {hud.room==="entry"&&!hud.held&&<button type="button" onClick={()=>{
+            held.current={};turn.current={yaw:0,pitch:0};sound.current?.suspend();
+            walking.current=true;setRain(true);
+          }}>Rain walk</button>}
           <button type="button" onClick={setCamera}>View: {view==="third"?"Chase":view==="first"?"Eye":"Portrait"}</button>
           {hud.held==="camera"&&<button type="button" onClick={takePhoto} disabled={ready!=="ready"||takingPhoto}>Take photo <kbd>P</kbd></button>}
           {hud.hand&&<button type="button" onClick={()=>action.current(true)}>{hud.hand} <kbd>G</kbd></button>}
@@ -222,6 +229,9 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         {photo&&<a className={styles.savePhoto} href={photo.url} download={photo.name}>Save photo</a>}
         <span>WASD · drag or Q/R turn · E use · G grab/drop · V view</span>
       </footer>
+      {rain&&<RainWalk onExit={()=>{
+        walking.current=false;setRain(false);canvas.current?.focus();
+      }}/>}
       {pc&&<StudioPC onExit={returnFromPC} />}
       {archive&&<div className={styles.archive} role="dialog" aria-label="Room 07 studio">
         <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>
