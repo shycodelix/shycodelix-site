@@ -538,58 +538,6 @@ a:focus-visible .alt-cut { display: inline; }
 .wx-row:hover .wx-underline,
 .wx-row:focus-visible .wx-underline { transform: scaleX(1); }
 
-/* The hover media layer: the reference's left-anchored squash-and-stretch,
-   2.35× wide × 1.125× tall, −16px y, opacity in. A still, not a second layout:
-   the layer is absolutely positioned inside the row's media cell and never
-   moves the row's box. */
-.wx-media {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 16 / 10;
-  background: #f2f2f2;
-}
-.wx-media-layer {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transform: matrix(1, 0, 0, 1, -8, -8);
-  transform-origin: left center;
-  transition:
-    transform var(--dur) var(--ed-ease),
-    opacity var(--dur-fast) var(--ed-ease);
-  pointer-events: none;
-}
-.wx-media-layer img,
-.wx-media-layer video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.wx-row:hover .wx-media-layer,
-.wx-row:focus-visible .wx-media-layer,
-.wx-row:focus-within .wx-media-layer {
-  opacity: 1;
-  transform: matrix(2.35, 0, 0, 1.125, -8, -24);
-}
-
-/* The "enter" word that appears on hover: 12px/32px, weight 700, white. */
-.wx-enter {
-  position: absolute;
-  right: 12px;
-  bottom: 8px;
-  font-family: var(--ed-display);
-  font-size: 12px;
-  line-height: 32px;
-  font-weight: 700;
-  color: #fff;
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ed-ease);
-  pointer-events: none;
-}
-.wx-row:hover .wx-enter,
-.wx-row:focus-visible .wx-enter { opacity: 1; }
-
 .wx-client {
   display: block;
   margin-top: 6px;
@@ -1654,49 +1602,6 @@ a:focus-visible .alt-cut { display: inline; }
   animation-timing-function: var(--ed-ease);
 }
 
-/* ---------- the cursor follower ---------- */
-
-.follow-box {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 40;
-  width: 320px;
-  aspect-ratio: 16 / 10;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ed-ease);
-  will-change: transform, opacity;
-}
-.follow-box[data-shown="yes"] { opacity: 1; }
-.follow-cell {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  opacity: 0;
-  overflow: hidden;
-  background: #f2f2f2;
-  transition: opacity var(--dur-fast) var(--ed-ease);
-}
-.follow-cell[data-active="yes"] { opacity: 1; }
-.follow-cell img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.follow-cell-code {
-  font-family: var(--ed-display);
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--ed-faint);
-}
-@media (hover: none), (pointer: coarse) {
-  .follow-box { display: none; }
-}
-
 /* ---------- the lab folder labels, absorbed ---------- */
 
 /* The reference's lab file names break mid-word on a fixed rhythm, with the
@@ -1758,12 +1663,24 @@ a:focus-visible .alt-cut { display: inline; }
    read next to the markup that uses them. */
 
 
-/* Touch has no hover preview. Show the real image in the work row instead. */
-.wx-row-preview { display: none; }
+/* Reserve the artwork column so focus never moves the link or its neighbours. */
+.wx-row-preview { grid-column: 1 / -1; display: block; aspect-ratio: 2.3; overflow: hidden; }
 .wx-row-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
-:is(.wx-row-preview[data-art="mark"] img, .follow-cell img[data-art="mark"]) {
+.wx-row-preview[data-art="mark"] img {
   box-sizing: border-box; object-fit: contain; padding: 8%; background: #17181d;
 }
-@media (hover: none), (max-width: 600px) {
-  .wx-row-preview { grid-column: 1 / -1; display: block; aspect-ratio: 2.3; overflow: hidden; }
+@media (hover: hover) and (min-width: 721px) {
+  .wx-row {
+    grid-template-columns: 3.2rem minmax(0, 1.5fr) minmax(0, 1fr) clamp(108px, 14vw, 192px) auto;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+  .wx-row-preview {
+    grid-area: 1 / 4;
+    width: 100%;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity var(--dur-fast) var(--ed-ease), transform var(--dur) var(--ed-ease);
+  }
+  .wx-row:is(:hover, :focus-visible) .wx-row-preview { opacity: 1; transform: none; }
 }
