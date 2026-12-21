@@ -87,7 +87,8 @@ try{
       console.log(width,"fridge, carry, microwave timer, retrieve and store passed");
       await go("z",1.68);await use(/Open drawers/);await delay(32);await use(/Close drawers/);
       await go("z",.8);await use(/Run kitchen tap/);await use(/Stop kitchen tap/);
-      await go("z",6.2);await go("x",.7);
+      // Turn before the foyer seat even with a late touch release.
+      await go("z",5.45);await go("x",.7);
       await page.waitForSelector('[data-zone="entry"][data-meal="fridge"][data-hot="false"]:not([data-held])',{timeout:110000});
       console.log(width,"drawers, tap, kitchen exit and tray cooled");
       if(process.argv.includes("--kitchen")){
