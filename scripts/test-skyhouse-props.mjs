@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mountPrep } from "../lib/penthouse/prep.js";
 import * as THREE from "three";
 import { Box3, Vector3 } from "three";
 import { groundAt, resolvePlayer } from "../packages/avante-engine/src/room.js";
@@ -131,5 +132,38 @@ test("the tall lounge plant has detailed foliage within the original prop and re
     const small = PROPS.find(p => p.id === id);
     const [w,d,h] = small.size;
     assert.ok(buildFurnishing(THREE, small.kind, [w,d], h).children.every(mesh => !mesh.material.vertexColors), id);
+  }
+});
+
+test("kitchen finish is optional, skips rebaking and releases late loads exactly once", () => {
+  for (const order of ["ready", "late", "missing"]) {
+    const scene = new THREE.Scene(), dynamic = new Set(), original = new THREE.Group();
+    scene.add(original);
+    let finish, fail;
+    const dispose = mountPrep(scene, dynamic, {load(url, ok, progress, error) {
+      assert.equal(url, "/assets/skyhouse/prep.glb");
+      finish = ok;
+      fail = error;
+    }});
+    const events = [];
+    if (order === "missing") fail();
+    else {
+      const root = new THREE.Group();
+      const texture = new THREE.Texture({close: () => events.push("bitmap")});
+      const material = new THREE.MeshStandardMaterial({metalnessMap: texture, roughnessMap: texture});
+      const geometry = new THREE.BoxGeometry();
+      root.add(new THREE.Mesh(geometry, material));
+      for (const [name, resource] of Object.entries({texture, material, geometry}))
+        resource.addEventListener("dispose", () => events.push(name));
+      if (order === "late") dispose();
+      finish({scene: root});
+      assert.equal(dynamic.has(root), order === "ready");
+      assert.equal(root.parent, order === "ready" ? scene : null);
+    }
+    dispose();
+    dispose();
+    assert.deepEqual(scene.children, [original]);
+    assert.equal(dynamic.size, 0);
+    assert.deepEqual(events.sort(), order === "missing" ? [] : ["bitmap","geometry","material","texture"]);
   }
 });

@@ -288,6 +288,16 @@ This file is generated from `licenses.json` by `scripts/notices.mjs`. Edit the J
 - Added: 2026-12-09
 - Note: Pinned, not vendored. The shape of @avante/ui-rune (spring presets, neutral tokens, focus stack) is adapted from it.
 
+### Kanda Afterlight • west kitchen
+
+- Licence: MIT
+- Licence text: https://opensource.org/license/mit/
+- Source: https://github.com/shycodelix/avante/blob/master/scripts/skyhouse-kitchen.py
+- Copyright: 2026 Shycodelix and Avante contributors
+- Modified: no
+- Added: 2026-12-21
+- Note: Original Blender geometry and procedural texture atlas. No external artwork.
+
 ## Full licence texts that travel with the files
 
 - Archivo: `public/fonts/archivo-OFL.txt`
