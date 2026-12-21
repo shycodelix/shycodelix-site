@@ -1,6 +1,6 @@
 // R-184 regression guard for the Streamer Room and Kanda lounge perf pass.
 // The budget is the measured "after" row on the software-WebGL harness at
-// 1440x900, dpr 1, with native render size (1440x795): 116 calls / 110697 tris.
+// 1440x900, dpr 1, with native render size (1440x795): 89 calls / 110697 tris.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -11,6 +11,7 @@ import fc from "fast-check";
 import * as THREE from "three";
 import { mergeStaticScene, isBatchable, collapseStaticInstances, mergeGroupByMaterial } from "../lib/penthouse/static-batch.js";
 import { createPenthouse, currentRoom } from "../lib/penthouse/runtime.js";
+import { furnishHome } from "../lib/penthouse/home.js";
 import { TARGETS, PROPS, ROOMS } from "../lib/penthouse/layout.js";
 import { floorSurface } from "../lib/penthouse/surfaces.js";
 import { resolvePlayer } from "../packages/avante-engine/src/room.js";
@@ -20,13 +21,13 @@ const read = (path) => readFileSync(join(ROOT, path), "utf8");
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 
 // Measured after numbers: scripts/room-perf-bench.mjs, after, 4 s sample.
-const MAX_DRAW_CALLS = 116;
+const MAX_DRAW_CALLS = 89;
 const MAX_TRIANGLES = 110697;
 const MEASURED_AFTER = [
-  { pose: "room", width: 390, calls: 33, triangles: 53241 },
-  { pose: "room", width: 1440, calls: 40, triangles: 54413 },
-  { pose: "lounge", width: 390, calls: 86, triangles: 99575 },
-  { pose: "lounge", width: 1440, calls: 116, triangles: 110697 },
+  { pose: "room", width: 390, calls: 28, triangles: 53197 },
+  { pose: "room", width: 1440, calls: 36, triangles: 54437 },
+  { pose: "lounge", width: 390, calls: 64, triangles: 101097 },
+  { pose: "lounge", width: 1440, calls: 89, triangles: 110697 },
 ];
 
 function measureDraws(scene) {
@@ -95,7 +96,7 @@ test("counterexample: an extra unmerged mesh fails the draw-call guard", () => {
   mergeStaticScene(scene, { dynamic });
   const metrics = measureDraws(scene);
   assert.equal(metrics.calls, MAX_DRAW_CALLS + 1);
-  assert.throws(() => assertUnderBudget(metrics), /draw calls 117 exceed 116/);
+  assert.throws(() => assertUnderBudget(metrics), /draw calls 90 exceed 89/);
   assert.equal(isBatchable(scene.children.at(-1), new Set([scene.children[0]])), true);
 });
 
@@ -125,21 +126,36 @@ test("static instance collapse keeps every triangle, transform and instance colo
   assert.notEqual(color.getX(0), color.getX(color.count / 3), "instance colours survive the collapse");
 });
 
-test("group material merge keeps triangles and uses one draw per material", () => {
+test("group material merge folds plain colours but keeps live and textured materials", () => {
   const group = new THREE.Group();
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   const a = new THREE.MeshStandardMaterial({ color: 0x335577 });
   const b = new THREE.MeshStandardMaterial({ color: 0x775533 });
-  for (let i = 0; i < 6; i += 1) {
-    const mesh = new THREE.Mesh(geometry, i % 2 ? a : b);
+  const frost = new THREE.MeshStandardMaterial({ color: 0xbbdbdb, emissive: 0xa6f6ff, emissiveIntensity: 0 });
+  const map = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  map.needsUpdate = true;
+  const textured = new THREE.MeshStandardMaterial({ color: 0xffffff, map });
+  const materials = [a, b, frost, textured, a, b];
+  for (const [i, material] of materials.entries()) {
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.position.x = i;
     group.add(mesh);
   }
   const result = mergeGroupByMaterial(group);
-  assert.deepEqual(result, { before: 6, after: 2 });
+  assert.deepEqual(result, { before: 6, after: 3 });
   const metrics = measureDraws(group);
-  assert.equal(metrics.calls, 2);
+  assert.equal(metrics.calls, 3);
   assert.equal(metrics.triangles, 6 * (geometry.index.count / 3));
+  const folded = group.children.find((mesh) => mesh.material.vertexColors && !mesh.material.map);
+  assert.ok(folded, "plain colours share one vertex-coloured material");
+  assert.equal(folded.material.isMeshStandardMaterial, true, "folded prop material stays live-lit");
+  const colours = folded.geometry.getAttribute("color");
+  assert.ok(colours && colours.count === folded.geometry.getAttribute("position").count);
+  assert.notEqual(colours.getX(0), colours.getX(24), "each prop keeps its base colour");
+  assert.ok(group.children.some((mesh) => mesh.material === frost), "the emissive fridge material is not folded");
+  assert.ok(group.children.some((mesh) => mesh.material === textured), "textured props keep their material");
+  frost.emissiveIntensity = 0.44;
+  assert.equal(frost.emissiveIntensity, 0.44, "live material stays mutable");
 });
 
 test("invariant: collision footprint is unchanged", () => {
@@ -194,8 +210,71 @@ test("invariant: native render size, motion and every interaction path stay on",
   }
 });
 
+test("invariant: conditional fridge light still changes with its condition", () => {
+  const previous = globalThis.document;
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillStyle: "", font: "", fillRect() {}, fillText() {} }) }) };
+  try {
+    const state = createPenthouse();
+    const scene = new THREE.Scene();
+    const mats = {
+      black: new THREE.MeshStandardMaterial({ color: 0x111111 }),
+      rail: new THREE.MeshStandardMaterial({ color: 0x8e969e, metalness: 0.5 }),
+      warm: new THREE.MeshStandardMaterial({ color: 0xb68854 }),
+    };
+    const block = (parent, x, y, z, w, h, d, material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    };
+    const add = (parent, geometry, material, x, y, z) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    };
+    const mat = (color) => new THREE.MeshStandardMaterial({ color });
+    const dynamic = new Set();
+    const home = furnishHome(scene, state, {
+      block, add, mat, dynamic, batchFurniture: mergeGroupByMaterial,
+      lit: new THREE.MeshBasicMaterial({ color: 0xffcc88 }),
+      dim: new THREE.MeshBasicMaterial({ color: 0x444444 }),
+      glass: new THREE.MeshStandardMaterial({ color: 0x99bbcc, transparent: true, opacity: 0.2 }),
+      panelGold: new THREE.MeshStandardMaterial({ color: 0xb68854, metalness: 0.8 }),
+      mats,
+    });
+    const fridgeLight = [];
+    scene.traverse((object) => {
+      if (object.isPointLight && object.position.distanceTo(new THREE.Vector3(-7.71, 1.61, 3.82)) < 0.01) fridgeLight.push(object);
+    });
+    assert.equal(fridgeLight.length, 1, "the fridge light exists");
+    const light = fridgeLight[0];
+    state.panels.fridge.angle = 0;
+    home.update(0);
+    assert.equal(light.visible, false);
+    assert.equal(light.intensity, 0);
+    const hidden = [...scene.children].filter((child) => child.isGroup && !child.visible);
+    state.panels.fridge.angle = 1.55;
+    home.update(0);
+    assert.equal(light.visible, true);
+    assert.ok(Math.abs(light.intensity - 1.1) < 1e-6);
+    const shelves = hidden.filter((child) => child.visible);
+    assert.ok(shelves.length >= 1, "the fridge shelves appear when the door opens");
+    shelves[0].traverse((object) => {
+      if (object.isMesh) assert.notEqual(object.material.isMeshBasicMaterial, true, "shelves stay live-lit, not baked");
+    });
+    state.panels.fridge.angle = 0.775;
+    home.update(0);
+    assert.ok(Math.abs(light.intensity - 0.55) < 1e-6, "the light follows the door angle");
+    home.dispose();
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
+
 test("invariant: lounge pose and lighting capture pair exists at 1440 and 390", () => {
-  for (const [dir, prefix] of [["r184", ""], ["r185", "r185-"]]) {
+  for (const [dir, prefix] of [["r184", ""], ["r185", "r185-"], ["r186", "r186-"]]) {
     for (const [pose, width, height] of [
       ["room", 1440, 900], ["room", 390, 844],
       ["lounge", 1440, 900], ["lounge", 390, 844],
