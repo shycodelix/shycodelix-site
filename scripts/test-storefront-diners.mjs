@@ -4,18 +4,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { DINERS, DINER_MATERIALS, COUNTER_FOOTPRINT } from "../lib/penthouse/storefront-diners.js";
-import { STREET_PROPS } from "../lib/penthouse/street-props.js";
-import { KANDA_REUSED } from "../lib/penthouse/kanda-assets.js";
 import { streetDressing } from "../packages/avante-engine/src/street-dressing.js";
 import { street } from "../packages/avante-engine/src/rain-block.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(ROOT, path), "utf8");
 const scene = read("lib/penthouse/rain-scene.js");
-const provenance = JSON.parse(read("scripts/fixtures/kanda-provenance.json"));
 
 test("R-194: two readable diners sit inside the solid Night Owl counter footprint", () => {
   assert.equal(DINERS.length, 2);
@@ -68,22 +66,15 @@ test("absent counter greeting/vending dialogue lines are wired without brands", 
   assert.doesNotMatch(rain, /coca|pepsi|starbucks|nike|samsung|sony/i);
 });
 
-test("street props reuse absorbed whole CC0 assets with matching digests", () => {
-  const reused = new Map(KANDA_REUSED.map((row) => [row.id, row]));
-  assert.equal(STREET_PROPS.length, 2);
-  for (const prop of STREET_PROPS) {
-    const row = reused.get(prop.id);
-    assert.ok(row, `${prop.id} is in the Kanda absorb list`);
-    assert.equal(row.url, prop.url);
-    assert.equal(row.ledger, prop.url.split("/").pop());
-    const fixture = provenance.assets.find((asset) => asset.name === row.ledger);
-    assert.ok(fixture, `${prop.id} has a provenance row`);
-    assert.equal(fixture.licence, "CC0-1.0");
-    assert.equal(fixture.sha256, prop.digest);
-    assert.equal(fixture.bytes, prop.bytes);
-    assert.equal(fixture.path, prop.url);
-    assert.ok(Math.abs(prop.at.x) >= 3.1, "prop sits against the wall, clear of the walk line");
+test("R-194: the lane adds no asset request and stays at its 106 scene draws", () => {
+  assert.doesNotMatch(scene, /STREET_PROPS|hydrant|mailbox|propTickets/, "no extra prop asset in the lane");
+  const fetches = scene.match(/fetch\(/g) || [];
+  assert.equal(fetches.length, 1, "only the pre-existing bench GLB is fetched");
+  const run = spawnSync(process.execPath, ["scripts/measure-rain-lane.mjs"], { cwd: ROOT, encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  const { results } = JSON.parse(run.stdout);
+  for (const row of results) {
+    assert.equal(row.calls, 107, `${row.width}: calls stay at the pre-change 107`);
+    assert.ok(row.triangles <= (row.width === 390 ? 47790 : 48210), `${row.width}: triangles stay within the measured guard`);
   }
-  assert.match(scene, /STREET_PROPS\.map/);
-  assert.match(scene, /parseAsync\(bytes/);
 });
