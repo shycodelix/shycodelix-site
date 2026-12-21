@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* ---------------------------------------------------------------------------
-   test-wasm-boot — R-174: the site's vendored raw wasm module must really boot.
+   test-wasm-boot — R-176: the site's vendored raw wasm module must really boot.
 
    WebAssembly.instantiate(bytes, {}) returns { module, instance }. The vendored
    engine used to read `.exports` on that result, throw, and silently run the
