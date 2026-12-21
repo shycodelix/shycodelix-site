@@ -1,0 +1,19 @@
+name: R-192 parity proof
+
+on:
+  push:
+    branches: ["fix/home-parity-publish"]
+  workflow_dispatch:
+
+jobs:
+  parity:
+    name: Parity publication proof
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node --check scripts/publish-home-parity.mjs
+      - run: node --check scripts/test-home-parity-publish.mjs
+      - run: node --test --test-reporter=spec scripts/test-home-parity-publish.mjs
