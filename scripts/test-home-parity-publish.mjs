@@ -179,7 +179,7 @@ test("R-192: a writer that wins during the push prevents stale publication", () 
     git(other, ["add", "other.txt"]);
     git(other, ["commit", "-m", "simultaneous writer"]);
     const otherHead = git(other, ["rev-parse", "HEAD"]);
-    hook(work, "pre-push", `#!/bin/sh\ngit -C '${other}' push origin HEAD:refs/heads/main >/dev/null 2>&1\nexit 0\n`);
+    hook(join(work, ".git"), "pre-push", `#!/bin/sh\ngit -C '${other}' push origin HEAD:refs/heads/main >/dev/null 2>&1\nexit 0\n`);
     writeReports(work, "measured-before-race");
     const run = publish(work, base);
     assert.equal(run.status, 0, run.stderr);
