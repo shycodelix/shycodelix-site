@@ -1283,3 +1283,23 @@ test("Ava's Engine status coalesces refresh, labels stale data and expires it", 
   value = {version: "2", engine: {head:"def"}};
   assert.deepEqual(await read(), {body: value, stale: false});
 });
+
+test("Ava shows a reset only on confirmed zero, never on a temporary limit or spending balance", async () => {
+  for (const left of [undefined, null, "0", -1, 0.5, 0, 3]) {
+    const {calls, quotaCalls, circuit, run} = avaFixture(
+      () => new Response(null, {status:429}), avaCatalog,
+      () => Response.json({data:{limit_remaining:900, free_model_daily_requests:{remaining:left}}}));
+    const out = await run({paidOn:true,pinned:"openrouter:z-ai/glm-5.3-flash"});
+    assert.equal(quotaCalls.length,1);
+    assert.equal(out.route.model,null);
+    assert.equal(Boolean(circuit.freeQuotaExhaustedUntil),left===0);
+    assert.ok(calls.length && calls.every(({body}) => body.model.endsWith(":free") || body.model==="openrouter/free"));
+    if (left===0) assert.match(out.reply,/resets at 00:00 UTC/);
+    else {
+      assert.match(out.reply,/temporarily rate.limited/i);
+      assert.doesNotMatch(out.reply,/reset|00:00|daily|900/i);
+    }
+  }
+  const failed = avaFixture(() => new Response(null,{status:503}));
+  assert.doesNotMatch((await failed.run()).reply,/reset|rate.limited|00:00/i);
+});
