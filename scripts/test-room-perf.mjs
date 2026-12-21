@@ -1,6 +1,6 @@
 // R-184 regression guard for the Streamer Room and Kanda lounge perf pass.
 // The budget is the measured "after" row on the software-WebGL harness at
-// 1440x900, dpr 1, with native render size (1440x795): 181 calls / 224955 tris.
+// 1440x900, dpr 1, with native render size (1440x795): 116 calls / 110697 tris.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import * as THREE from "three";
-import { mergeStaticScene, isBatchable } from "../lib/penthouse/static-batch.js";
+import { mergeStaticScene, isBatchable, collapseStaticInstances, mergeGroupByMaterial } from "../lib/penthouse/static-batch.js";
 import { createPenthouse, currentRoom } from "../lib/penthouse/runtime.js";
 import { TARGETS, PROPS, ROOMS } from "../lib/penthouse/layout.js";
 import { floorSurface } from "../lib/penthouse/surfaces.js";
@@ -20,13 +20,13 @@ const read = (path) => readFileSync(join(ROOT, path), "utf8");
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 
 // Measured after numbers: scripts/room-perf-bench.mjs, after, 4 s sample.
-const MAX_DRAW_CALLS = 181;
-const MAX_TRIANGLES = 224955;
+const MAX_DRAW_CALLS = 116;
+const MAX_TRIANGLES = 110697;
 const MEASURED_AFTER = [
-  { pose: "room", width: 390, calls: 56, triangles: 59769 },
-  { pose: "room", width: 1440, calls: 88, triangles: 62081 },
-  { pose: "lounge", width: 390, calls: 132, triangles: 199825 },
-  { pose: "lounge", width: 1440, calls: 181, triangles: 224955 },
+  { pose: "room", width: 390, calls: 33, triangles: 53241 },
+  { pose: "room", width: 1440, calls: 40, triangles: 54413 },
+  { pose: "lounge", width: 390, calls: 86, triangles: 99575 },
+  { pose: "lounge", width: 1440, calls: 116, triangles: 110697 },
 ];
 
 function measureDraws(scene) {
@@ -95,8 +95,51 @@ test("counterexample: an extra unmerged mesh fails the draw-call guard", () => {
   mergeStaticScene(scene, { dynamic });
   const metrics = measureDraws(scene);
   assert.equal(metrics.calls, MAX_DRAW_CALLS + 1);
-  assert.throws(() => assertUnderBudget(metrics), /draw calls 182 exceed 181/);
+  assert.throws(() => assertUnderBudget(metrics), /draw calls 117 exceed 116/);
   assert.equal(isBatchable(scene.children.at(-1), new Set([scene.children[0]])), true);
+});
+
+test("static instance collapse keeps every triangle, transform and instance colour", () => {
+  const scene = new THREE.Scene();
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const material = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const batch = new THREE.InstancedMesh(geometry, material, 3);
+  const matrix = new THREE.Matrix4();
+  const colors = [new THREE.Color(0xff0000), new THREE.Color(0x00ff00), new THREE.Color(0x0000ff)];
+  for (let i = 0; i < 3; i += 1) {
+    matrix.makeTranslation(i * 4, 0, 0);
+    batch.setMatrixAt(i, matrix);
+    batch.setColorAt(i, colors[i]);
+  }
+  scene.add(batch);
+  collapseStaticInstances(scene);
+  const metrics = measureDraws(scene);
+  assert.equal(metrics.calls, 1);
+  assert.equal(metrics.triangles, 3 * (geometry.index.count / 3));
+  const merged = scene.children[0];
+  merged.geometry.computeBoundingBox();
+  assert.equal(merged.geometry.boundingBox.min.x, -0.5);
+  assert.equal(merged.geometry.boundingBox.max.x, 8.5);
+  const color = merged.geometry.getAttribute("color");
+  assert.ok(color && color.count === merged.geometry.getAttribute("position").count);
+  assert.notEqual(color.getX(0), color.getX(color.count / 3), "instance colours survive the collapse");
+});
+
+test("group material merge keeps triangles and uses one draw per material", () => {
+  const group = new THREE.Group();
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const a = new THREE.MeshStandardMaterial({ color: 0x335577 });
+  const b = new THREE.MeshStandardMaterial({ color: 0x775533 });
+  for (let i = 0; i < 6; i += 1) {
+    const mesh = new THREE.Mesh(geometry, i % 2 ? a : b);
+    mesh.position.x = i;
+    group.add(mesh);
+  }
+  const result = mergeGroupByMaterial(group);
+  assert.deepEqual(result, { before: 6, after: 2 });
+  const metrics = measureDraws(group);
+  assert.equal(metrics.calls, 2);
+  assert.equal(metrics.triangles, 6 * (geometry.index.count / 3));
 });
 
 test("invariant: collision footprint is unchanged", () => {
@@ -152,17 +195,19 @@ test("invariant: native render size, motion and every interaction path stay on",
 });
 
 test("invariant: lounge pose and lighting capture pair exists at 1440 and 390", () => {
-  for (const [pose, width, height] of [
-    ["room", 1440, 900], ["room", 390, 844],
-    ["lounge", 1440, 900], ["lounge", 390, 844],
-  ]) {
-    for (const label of ["before", "after"]) {
-      const path = join(ROOT, "qa", "r184", `${label}-${pose}-${width}.png`);
-      assert.ok(existsSync(path), `${path} exists`);
-      const bytes = readFileSync(path);
-      assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", `${path} is PNG`);
-      assert.equal(bytes.readUInt32BE(16), width, `${path} width`);
-      assert.equal(bytes.readUInt32BE(20), height, `${path} height`);
+  for (const [dir, prefix] of [["r184", ""], ["r185", "r185-"]]) {
+    for (const [pose, width, height] of [
+      ["room", 1440, 900], ["room", 390, 844],
+      ["lounge", 1440, 900], ["lounge", 390, 844],
+    ]) {
+      for (const label of ["before", "after"]) {
+        const path = join(ROOT, "qa", dir, `${prefix}${label}-${pose}-${width}.png`);
+        assert.ok(existsSync(path), `${path} exists`);
+        const bytes = readFileSync(path);
+        assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", `${path} is PNG`);
+        assert.equal(bytes.readUInt32BE(16), width, `${path} width`);
+        assert.equal(bytes.readUInt32BE(20), height, `${path} height`);
+      }
     }
   }
   const scene = read("lib/penthouse/scene.js");
