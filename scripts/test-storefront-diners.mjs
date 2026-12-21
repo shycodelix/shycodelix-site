@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { DINERS, DINER_MATERIALS, COUNTER_FOOTPRINT } from "../lib/penthouse/storefront-diners.js";
-import { streetBollards, streetDressing, streetPlanters, BOLLARD_SLOTS, BOLLARD_CLEAR_X, PLANTER_SLOTS, PLANTER_LEAVES, PLANTER_CLEAR_X } from "../packages/avante-engine/src/street-dressing.js";
+import { streetBollards, streetDressing, streetPlanters, BOLLARD_SLOTS, BOLLARD_CLEAR_X, PLANTER_SLOTS, PLANTER_LEAVES, PLANTER_CLEAR_X, MENU_BOARD_SLOTS, streetMenuBoards } from "../packages/avante-engine/src/street-dressing.js";
 import { street } from "../packages/avante-engine/src/rain-block.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -111,6 +111,24 @@ test("R-194: the lane adds no asset request and stays at its 106 scene draws", (
   const { results } = JSON.parse(run.stdout);
   for (const row of results) {
     assert.equal(row.calls, 107, `${row.width}: calls stay at the pre-change 107`);
-    assert.ok(row.triangles <= (row.width === 390 ? 48126 : 48546), `${row.width}: triangles stay within the measured R-200 guard`);
+    assert.ok(row.triangles <= (row.width === 390 ? 48222 : 48642), `${row.width}: triangles stay within the measured R-204 guard`);
   }
+});
+
+test("R-204: seeded menu boards are deterministic, off the walk line and batched into existing materials", () => {
+  const a = streetMenuBoards(0x4b414e44);
+  assert.equal(a.boards.length, MENU_BOARD_SLOTS);
+  assert.equal(JSON.stringify(a), JSON.stringify(streetMenuBoards(0x4b414e44)));
+  assert.notEqual(JSON.stringify(a), JSON.stringify(streetMenuBoards(0x4b414e45)));
+  for (const board of a.boards) {
+    assert.equal(board.kind, "menu-board");
+    assert.equal(board.material, "walnut");
+    assert.equal(board.frameMaterial, "rail");
+    assert.ok(Math.abs(board.x) >= 2.76, "menu board stays off the walk line");
+    assert.ok(board.z >= -7.2 && board.z <= 7.2, "menu board stays inside the lane");
+    assert.ok(board.boardHeight > 0 && board.baseHeight > 0);
+  }
+  assert.match(scene, /streetMenuBoards\(0x4b414e44\)/);
+  assert.match(scene, /R-204: seeded curb menu boards/);
+  assert.doesNotMatch(scene.slice(scene.indexOf("R-204: seeded curb menu boards"), scene.indexOf("block(walnut,2.94")), /fetch|\.glb|url:|new T\.|light\(/, "no asset, material or light in the menu-board block");
 });
