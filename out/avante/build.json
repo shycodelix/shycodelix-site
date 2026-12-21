@@ -2,8 +2,17 @@
   "bytes": 77585,
   "budgetKb": 84,
   "sha256": "d9ae636c568ffbc71fae4b56082a6d7da4ad0e64b98cf71e3d5315aec46e4592",
-  "sources": "92f7a16116d3ff08",
-  "files": 25,
+  "sources": "e357c43621b87250",
+  "origin": "upstream",
+  "toolchain": {
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "wasmBindgen": "wasm-bindgen 0.2.130"
+  },
+  "upstream": {
+    "repository": "shycodelix/avante",
+    "revision": "c3623e4f7ebd22512cfa211f02c228281c19ca9e"
+  },
+  "files": 24,
   "exports": [
     "av_advance",
     "av_biome",
@@ -31,13 +40,5 @@
     "av_stats_len",
     "memory"
   ],
-  "bindings": null,
-  "toolchain": {
-    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "wasmBindgen": "wasm-bindgen 0.2.130"
-  },
-  "upstream": {
-    "repository": "shycodelix/avante",
-    "revision": "b01f21d5607f805811cb41c5316dc225bc4aa2b4"
-  }
+  "bindings": null
 }
