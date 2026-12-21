@@ -167,3 +167,17 @@ contains one can. Return to Skyhouse or press Escape to leave.
   and holds three real image decodes across exit and reopen. GPU queries
   require EXT_disjoint_timer_query_webgl2. Null means unavailable. A load
   start budget never guarantees a frame deadline or limits decode time.
+
+## Lounge satin-oak floor (R-165)
+
+The lounge floor only uses three independent CC0 Poly Haven `wood_floor` maps
+(1k albedo, OpenGL normal, roughness). Source data and attribution are in
+`public/assets/kanda/floor/PROVENANCE.md`, `public/assets/kanda/manifest.json`
+(`floor`), and the offline-authored source file
+`assets/source/kanda-lounge-floor.blend`. `lib/penthouse/lounge-floor.js` sets
+the 1.7 m tile and `lib/penthouse/scene.js` applies it only to the lounge room;
+the 390-width mobile Lambert fallback gets the same albedo. Bedroom floor,
+floor y, room bounds, coffee-table collision box, lighting, camera and viewport
+are unchanged. Blender is not used at runtime and no dependency was added.
+Captures and the before/after texture, drawcall and software-WebGL timing
+reading are in `qa/r165/README.md`.
