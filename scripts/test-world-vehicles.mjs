@@ -142,6 +142,23 @@ test("INV8 — wet road reduces grip and braking, never more than dry", () => {
   assert.ok(wetDecel > 0, "wet road still brakes");
 });
 
+test("INV10 — wet turning scrubs speed; dry turns and wet straights stay identical", () => {
+  const run = (wet, steer) => {
+    let c = drive(createCar("coupe"), { throttle: 1 }, 2, { bound: BIG, wet });
+    c = drive(c, { throttle: 1, steer }, 1, { bound: BIG, wet });
+    return c;
+  };
+  const dryTurn = run(false, 1);
+  const wetTurn = run(true, 1);
+  const dryStraight = run(false, 0);
+  const wetStraight = run(true, 0);
+  assert.ok(wetTurn.speed < dryTurn.speed - 0.02, `wet turn ${wetTurn.speed} must scrub speed below dry ${dryTurn.speed}`);
+  assert.ok(wetTurn.speed > 0, "the wet car still drives out of the turn");
+  assert.ok(Math.abs(wetTurn.heading - dryTurn.heading) > 0.05, "the wet car still turns");
+  assert.ok(Math.abs(dryTurn.speed - dryStraight.speed) < 1e-9, "dry turning keeps its exact speed");
+  assert.ok(Math.abs(wetStraight.speed - dryStraight.speed) < 1e-9, "wet straight running keeps its exact speed");
+});
+
 test("INV9 — a creeping car cannot pivot on the spot; turn per metre is bounded", () => {
   for (const speed of [0.05, 0.1, 0.2, 0.5, 1, 2]) {
     const start = createCar("coupe");

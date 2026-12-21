@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { DINERS, DINER_MATERIALS, COUNTER_FOOTPRINT } from "../lib/penthouse/storefront-diners.js";
-import { streetDressing, streetPlanters, PLANTER_SLOTS, PLANTER_LEAVES, PLANTER_CLEAR_X } from "../packages/avante-engine/src/street-dressing.js";
+import { streetBollards, streetDressing, streetPlanters, BOLLARD_SLOTS, BOLLARD_CLEAR_X, PLANTER_SLOTS, PLANTER_LEAVES, PLANTER_CLEAR_X } from "../packages/avante-engine/src/street-dressing.js";
 import { street } from "../packages/avante-engine/src/rain-block.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -76,6 +76,23 @@ test("R-198: seeded planters are deterministic, off the walk line and batch into
   assert.doesNotMatch(scene.slice(scene.indexOf("R-198: seeded planters"), scene.indexOf("block(walnut,2.94")), /fetch|\.glb|url:|new T\.|light\(/, "no asset, material or light in the planter block");
 });
 
+test("R-200: seeded bollards are deterministic, off the walk line and batched into existing materials", () => {
+  const a = streetBollards(0x4b414e44);
+  assert.equal(a.bollards.length, BOLLARD_SLOTS);
+  assert.equal(JSON.stringify(a), JSON.stringify(streetBollards(0x4b414e44)));
+  assert.notEqual(JSON.stringify(a), JSON.stringify(streetBollards(0x4b414e45)));
+  for (const bollard of a.bollards) {
+    assert.equal(bollard.kind, "bollard");
+    assert.equal(bollard.material, "rail");
+    assert.equal(bollard.baseMaterial, "stone");
+    assert.ok(Math.abs(bollard.x) >= BOLLARD_CLEAR_X, "bollard stays off the walk line");
+    assert.ok(bollard.z >= -7.2 && bollard.z <= 7.2, "bollard stays inside the lane");
+  }
+  assert.match(scene, /streetBollards\(0x4b414e44\)/);
+  assert.match(scene, /R-200: seeded curb bollards/);
+  assert.doesNotMatch(scene.slice(scene.indexOf("R-200: seeded curb bollards"), scene.indexOf("block(walnut,2.94")), /fetch|\.glb|url:|new T\.|light\(/, "no asset, material or light in the bollard block");
+});
+
 test("absent counter greeting/vending dialogue lines are wired without brands", () => {
   const rain = read("packages/avante-engine/src/rain-block.js");
   assert.match(rain, /export const counterLines/);
@@ -94,6 +111,6 @@ test("R-194: the lane adds no asset request and stays at its 106 scene draws", (
   const { results } = JSON.parse(run.stdout);
   for (const row of results) {
     assert.equal(row.calls, 107, `${row.width}: calls stay at the pre-change 107`);
-    assert.ok(row.triangles <= (row.width === 390 ? 47982 : 48402), `${row.width}: triangles stay within the measured R-198 guard`);
+    assert.ok(row.triangles <= (row.width === 390 ? 48126 : 48546), `${row.width}: triangles stay within the measured R-200 guard`);
   }
 });
