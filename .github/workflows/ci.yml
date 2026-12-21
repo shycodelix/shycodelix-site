@@ -359,6 +359,7 @@ jobs:
       # `pipefail` is not decoration: without it the pipeline's status is `tee`'s,
       # and a parity failure would be recorded as a green job.
       - name: Measure the home against its measured targets
+        id: measure
         run: |
           set -o pipefail
           node scripts/measure-home-sections.mjs | tee home-parity.txt
@@ -383,19 +384,17 @@ jobs:
             qa/home-1440.png
             qa/home-390.png
           if-no-files-found: warn
+      # Publish from the current measured source only, fast-forward only.
+      # No rebase and no force: a stale source or a moved remote head is skipped
+      # and the always-uploaded artifacts remain the record of the run.
       - name: Record it on the branch
         if: always() && github.event_name == 'push'
-        run: |
-          git config user.name "home parity"
-          git config user.email "actions@users.noreply.github.com"
-          git add refs/shy-measured.json qa/home-1440.png qa/home-390.png 2>/dev/null || true
-          if git diff --cached --quiet; then
-            echo "The measurement already matches this render."
-            exit 0
-          fi
-          git commit -m "docs(home): record the measured home [skip ci]"
-          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${{ github.ref_name }}"
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          MEASURE_OK: ${{ steps.measure.outcome == 'success' }}
+        run: node scripts/publish-home-parity.mjs
 
   # Opt-in from the required path, and kept honest by the calendar: a benchmark
 
@@ -412,7 +411,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
       # No Rust toolchain and no npm install here: the bench drives the
