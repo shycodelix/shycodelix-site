@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { DINERS, DINER_MATERIALS, COUNTER_FOOTPRINT } from "../lib/penthouse/storefront-diners.js";
-import { streetDressing } from "../packages/avante-engine/src/street-dressing.js";
+import { streetDressing, streetPlanters, PLANTER_SLOTS, PLANTER_LEAVES, PLANTER_CLEAR_X } from "../packages/avante-engine/src/street-dressing.js";
 import { street } from "../packages/avante-engine/src/rain-block.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -57,6 +57,25 @@ test("R-194: street dressing is seeded byte-identical and a different seed diffe
   for (const prop of a.props) assert.ok(Math.abs(prop.x) >= 2.72, "dressing stays off the walk line");
 });
 
+test("R-198: seeded planters are deterministic, off the walk line and batch into existing materials", () => {
+  const a = streetPlanters(0x4b414e44);
+  assert.equal(a.planters.length, PLANTER_SLOTS);
+  assert.equal(JSON.stringify(a), JSON.stringify(streetPlanters(0x4b414e44)));
+  assert.notEqual(JSON.stringify(a), JSON.stringify(streetPlanters(0x4b414e45)));
+  for (const planter of a.planters) {
+    assert.equal(planter.kind, "planter");
+    assert.equal(planter.material, "stone");
+    assert.equal(planter.leafMaterial, "shutter");
+    assert.equal(planter.leaves.length, PLANTER_LEAVES);
+    assert.ok(Math.abs(planter.x) >= PLANTER_CLEAR_X, "planter stays off the walk line");
+    assert.ok(planter.z >= -7.4 && planter.z <= 7.4, "planter stays inside the lane");
+    for (const leaf of planter.leaves) assert.ok(Math.abs(leaf.x) >= PLANTER_CLEAR_X - 0.1);
+  }
+  assert.match(scene, /streetPlanters\(0x4b414e44\)/);
+  assert.match(scene, /R-198: seeded planters/);
+  assert.doesNotMatch(scene.slice(scene.indexOf("R-198: seeded planters"), scene.indexOf("block(walnut,2.94")), /fetch|\.glb|url:|new T\.|light\(/, "no asset, material or light in the planter block");
+});
+
 test("absent counter greeting/vending dialogue lines are wired without brands", () => {
   const rain = read("packages/avante-engine/src/rain-block.js");
   assert.match(rain, /export const counterLines/);
@@ -75,6 +94,6 @@ test("R-194: the lane adds no asset request and stays at its 106 scene draws", (
   const { results } = JSON.parse(run.stdout);
   for (const row of results) {
     assert.equal(row.calls, 107, `${row.width}: calls stay at the pre-change 107`);
-    assert.ok(row.triangles <= (row.width === 390 ? 47790 : 48210), `${row.width}: triangles stay within the measured guard`);
+    assert.ok(row.triangles <= (row.width === 390 ? 47982 : 48402), `${row.width}: triangles stay within the measured R-198 guard`);
   }
 });

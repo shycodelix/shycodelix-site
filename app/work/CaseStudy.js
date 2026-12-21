@@ -112,6 +112,15 @@ export default function CaseStudy({ slug }) {
           </figure>
         )}
 
+        <dl className="st-meta" aria-label="Project record">
+          {cs.meta.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+
         <nav className="st-chapters" aria-label="Case study sections">
           <p className="st-chapters-kicker">In this case</p>
           <ol>
@@ -183,6 +192,8 @@ export default function CaseStudy({ slug }) {
             </a>
           )}
           <div className="cs-foot-links">
+            <Link href="/work">All work</Link>
+            <a href="#content">Back to top ↑</a>
             <Link href="/">Reader mode</Link>
             <Link href="/os/desktop">Desktop</Link>
             <Link href="/links">Links</Link>

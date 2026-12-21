@@ -144,6 +144,17 @@ export default function AboutPage() {
           <p>got a project in mind?</p>
           <a href={`mailto:${profileLine.email}`} data-cta="primary">let&rsquo;s talk — {profileLine.email}</a>
         </section>
+
+        <footer className="ab-foot" aria-label="About sections">
+          <p className="ab-foot-mark" aria-hidden="true">Adam<span className="ed-star">*</span></p>
+          <nav className="ab-foot-nav" aria-label="On this page">
+            <a href="#glance">glance</a>
+            <a href="#lanes">lanes</a>
+            <a href="#record">record</a>
+            <a href="#portraits">portraits</a>
+          </nav>
+          <p className="ab-foot-note">Adam B. Aseniero · Cebu City, Philippines · <a href={`mailto:${profileLine.email}`}>{profileLine.email}</a></p>
+        </footer>
       </div>
     </div>
     </RouteEnter>

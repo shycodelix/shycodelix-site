@@ -68,6 +68,13 @@ export default function WorkIndex() {
           Nothing in this lane yet. <button type="button" onClick={() => choose(ALL)}>Show all work</button>
         </p>
       ) : (
+        <>
+        <div className="wx-head" aria-hidden="true">
+          <span>No.</span>
+          <span>Project</span>
+          <span>Discipline</span>
+          <span>Study</span>
+        </div>
         <ol className="wx-rows">
           {rows.map((row, index) => {
             const preview = previewOf(row.slug);
@@ -92,6 +99,7 @@ export default function WorkIndex() {
             </Reveal>;
           })}
         </ol>
+        </>
       )}
 
       <p className="ed-note" style={{ marginTop: "2rem" }}>
