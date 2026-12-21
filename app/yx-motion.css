@@ -228,6 +228,7 @@ body:has(.yx-field, .desk[data-surface="lab"]) .yx-motion-switch { display: inli
 [data-yx-offscreen] > .yx-signature { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
+  .wx-row-preview { transition: none; transform: none; }
   .yx-signature { animation: none; }
   .ho-brands-toggle { display: none; }
   body:has(.yx-track) :is(.rt, .rt *, .cb-set *, .curtain),
@@ -240,5 +241,5 @@ body:has(.yx-field, .desk[data-surface="lab"]) .yx-motion-switch { display: inli
     opacity: 1 !important;
     transform: none !important;
   }
-  body:has(.yx-track) :is(.ho-reel, .yx-motion-switch, .follow-box, .curtain) { display: none; }
+  body:has(.yx-track) :is(.ho-reel, .yx-motion-switch, .curtain) { display: none; }
 }
