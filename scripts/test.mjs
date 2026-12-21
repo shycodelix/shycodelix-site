@@ -11,14 +11,14 @@
 import { spawn } from "node:child_process";
 
 const SUITES = [
-  "test-agent", "test-arcade-games", "test-ask", "test-brand-marks", "test-canonical",
+  "test-about-index", "test-agent", "test-arcade-games", "test-ask", "test-brand-marks", "test-canonical",
   "test-cards", "test-case-chapters", "test-changelog-page", "test-ci-inputs", "test-city", "test-clip-pipeline", "test-colour-probe", "test-contact-email",
   "test-contain-glb", "test-corner-labels", "test-definition-of-done", "test-deploy-manifest", "test-desk-about",
   "test-desk-display", "test-desk-fileindex", "test-desk-filework", "test-desk-repair", "test-desk-session",
   "test-desk-store-io", "test-desk-windowmenu", "test-desktop", "test-desktop-wm", "test-engine-core",
   "test-engine-craft", "test-engine-design", "test-engine-revision", "test-engine-sandbox", "test-feed",
-  "test-highscores", "test-home-budget", "test-home-cards", "test-home-reveal", "test-home-sections", "test-image",
-  "test-kanda-dressing", "test-rain-look", "test-lab", "test-library", "test-licences", "test-llm", "test-mobile-first",
+  "test-highscores", "test-home-budget", "test-home-cards", "test-home-parity-publish", "test-home-reveal", "test-home-sections", "test-image",
+  "test-kanda-dressing", "test-rain-look", "test-storefront-diners", "test-lab", "test-library", "test-licences", "test-llm", "test-mobile-first",
   "test-motion", "test-motion-all", "test-nerd", "test-one-cta", "test-os-chrome",
   "test-os-shell", "test-palette", "test-pause-prefs", "test-photo-crops", "test-photos", "test-physics",
   "test-r012-captures", "test-reader", "test-room-overlap", "test-room-perf", "test-penthouse", "test-penthouse-window-light", "test-penthouse-audio", "test-penthouse-radio", "test-skyhouse-props", "test-skyhouse-pc", "test-skyhouse-portrait", "test-penthouse-reach", "test-room-sign", "test-room07", "test-room07-arcade",

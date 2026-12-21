@@ -114,3 +114,47 @@ test("the two presets differ as a hatch and a coupe should", () => {
   assert.ok(CARS.coupe.top > CARS.hatch.top, "the coupe is faster");
   assert.ok(CARS.hatch.grip > CARS.coupe.grip, "the hatch turns tighter");
 });
+
+/* ---------- Track A: bounded handling and wet-road grip improvements ---------- */
+
+test("INV8 — wet road reduces grip and braking, never more than dry", () => {
+  const turnOn = (wet) => {
+    let c = createCar("coupe");
+    c = drive(c, { throttle: 1 }, 2, { bound: BIG, wet });
+    const before = c.heading;
+    c = drive(c, { throttle: 1, steer: 1 }, 1, { bound: BIG, wet });
+    return Math.abs(c.heading - before);
+  };
+  const dryTurn = turnOn(false);
+  const wetTurn = turnOn(true);
+  assert.ok(dryTurn > 0.1, `dry car turns (${dryTurn})`);
+  assert.ok(wetTurn < dryTurn, `wet turn ${wetTurn} must be less than dry ${dryTurn}`);
+
+  const stopAfter = (wet) => {
+    let c = drive(createCar("coupe"), { throttle: 1 }, 2, { bound: BIG, wet });
+    const start = c.speed;
+    c = driveStep(c, { brake: 1 }, dt, { bound: BIG, wet });
+    return start - c.speed;
+  };
+  const dryDecel = stopAfter(false);
+  const wetDecel = stopAfter(true);
+  assert.ok(wetDecel < dryDecel, `wet braking ${wetDecel} must be weaker than dry ${dryDecel}`);
+  assert.ok(wetDecel > 0, "wet road still brakes");
+});
+
+test("INV9 — a creeping car cannot pivot on the spot; turn per metre is bounded", () => {
+  for (const speed of [0.05, 0.1, 0.2, 0.5, 1, 2]) {
+    const start = createCar("coupe");
+    start.speed = speed;
+    const next = driveStep(start, { steer: 1 }, dt, { bound: BIG });
+    const moved = Math.hypot(next.x - start.x, next.z - start.z);
+    const turned = Math.abs(next.heading - start.heading);
+    assert.ok(moved > 0, `speed ${speed} moved`);
+    assert.ok(turned / moved <= 1.25, `speed ${speed}: ${(turned / moved).toFixed(2)} rad/m pivots in place`);
+  }
+  // at normal road speed the same steer still turns the car clearly
+  let rolling = drive(createCar("coupe"), { throttle: 1 }, 2, { bound: BIG });
+  const h0 = rolling.heading;
+  rolling = drive(rolling, { throttle: 0.4, steer: 1 }, 0.5, { bound: BIG });
+  assert.ok(Math.abs(rolling.heading - h0) > 0.08, "normal-speed steering is kept");
+});
