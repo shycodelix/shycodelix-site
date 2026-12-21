@@ -102,7 +102,12 @@ test("Kanda raises material response, sky/fog and contact shadows", () => {
   assert.match(scene, /MeshPhysicalMaterial\(\{color,roughness:\.8/);
   assert.match(scene, /float clouds=/);
   assert.match(scene, /uniform vec3 zenith,mid,horizon,glow,city,cloud,moonDir/);
-  assert.match(scene, /rimLight=new THREE\.PointLight/);
+  // R-184 replaced the three static point lights with baked vertex light and
+  // merged static geometry; the hemisphere/key pair remains for moving pieces.
+  assert.match(scene, /sky\s*=\s*new THREE\.HemisphereLight/);
+  assert.match(scene, /mergeStaticScene\(scene/);
+  assert.match(scene, /bakeStaticLight\(scene/);
+  assert.match(read("lib/penthouse/static-bake.js"), /export function bakeStaticLight/);
   assert.match(world, /clearcoat/);
   assert.match(world, /puddleMat/);
   assert.match(world, /contactShadowBatch/);
