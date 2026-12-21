@@ -175,3 +175,34 @@ test("INV9 — a creeping car cannot pivot on the spot; turn per metre is bounde
   rolling = drive(rolling, { throttle: 0.4, steer: 1 }, 0.5, { bound: BIG });
   assert.ok(Math.abs(rolling.heading - h0) > 0.08, "normal-speed steering is kept");
 });
+
+test("INV11 — damage cuts steering grip; fresh handling and straight-line speed stay exact", () => {
+  const turn = (damage, wet = false) => {
+    let c = createCar("coupe");
+    c = drive(c, { throttle: 1 }, 2, { bound: BIG, wet });
+    c = { ...c, damage };
+    const h0 = c.heading;
+    c = drive(c, { throttle: 1, steer: 1 }, 1, { bound: BIG, wet });
+    return Math.abs(c.heading - h0);
+  };
+  const fresh = turn(0);
+  const half = turn(0.5);
+  const wreck = turn(1);
+  assert.ok(fresh > 0.1, `a fresh car turns (${fresh})`);
+  assert.ok(half < fresh, `damaged turn ${half} must be less than fresh ${fresh}`);
+  assert.ok(wreck < half, `wrecked turn ${wreck} must be less than half-damaged ${half}`);
+  assert.ok(wreck > fresh * 0.5, "a wrecked car still steers");
+  const wetWreck = turn(1, true);
+  assert.ok(wetWreck > 0.02 && wetWreck < wreck, "wet road still reduces damaged grip");
+
+  const straight = (damage) => {
+    let c = createCar("coupe");
+    c = { ...c, damage };
+    return drive(c, { throttle: 1 }, 0.2, { bound: BIG });
+  };
+  const s0 = straight(0);
+  const s1 = straight(1);
+  assert.ok(Math.abs(s0.speed - s1.speed) < 1e-9, "damage does not change acceleration or speed");
+  assert.equal(s0.x, s1.x);
+  assert.equal(s0.z, s1.z);
+});
