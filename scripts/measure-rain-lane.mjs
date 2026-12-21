@@ -45,8 +45,7 @@ function makeCanvas(width, height) {
     getContext: () => ctx, addEventListener() {}, removeEventListener() {},
   };
 }
-const canvasBySize = [];
-globalThis.document = { createElement: (tag) => makeCanvas(1, 1), createElementNS: () => makeCanvas(1, 1) };
+globalThis.document = { createElement: (_tag) => makeCanvas(1, 1), createElementNS: () => makeCanvas(1, 1) };
 globalThis.window = { devicePixelRatio: 1, addEventListener() {}, removeEventListener() {} };
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 globalThis.fetch = () => new Promise(() => {});
@@ -86,7 +85,6 @@ try {
   const { rainScene } = await import(`file://${TMP}`);
   const results = [];
   for (const [width, height] of [[390, 844], [1440, 900]]) {
-    const holder = {};
     globalThis.__laneScene = null;
     // Capture the scene by monkeypatching the fake renderer through module internals:
     // rainScene adds every object to a THREE.Scene we can find via onBeforeRender.
