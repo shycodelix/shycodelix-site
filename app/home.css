@@ -1658,3 +1658,25 @@ body:has(.ho-page)::after {
 @media (max-width: 720px) {
   .ho-trace { left: 16px; right: 16px; }
 }
+
+/* R-291: ledger scan, a fourth editorial motion piece on the home.
+   It rides the ledger head rule with a pseudo element, so it adds no DOM,
+   no link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-ledger-head { position: relative; }
+.ho-ledger-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 28%;
+  height: 1px;
+  background: var(--ed-accent);
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ho-scan-slide var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-scan-slide {
+  from { transform: translateX(0); opacity: 0.3; }
+  to { transform: translateX(257%); opacity: 0.9; }
+}
