@@ -48,7 +48,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   function listen() {
     try { sound.current??=roomAudio();sound.current?.resume(); } catch { /* muted browser */ }
   }
-  function returnFromArchive() { archiveVisible.current=false;setArchive(false); }
+  function returnFromArchive() { archiveVisible.current=false;setArchive(false);requestAnimationFrame(()=>canvas.current?.focus({preventScroll:true})); }
 
   function returnFromPC() { pcVisible.current=false;setPC(false);requestAnimationFrame(()=>canvas.current?.focus()); }
 

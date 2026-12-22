@@ -132,6 +132,7 @@ try{
       await room.waitFor({state:"detached"});
       await delay(12);
       assert.deepEqual(await floorPosition(scene),before,"studio x/z after returning");
+      assert.ok(await scene.evaluate(root=>root.querySelector("canvas")===document.activeElement),"Room 07 restores movement focus");
       console.log(width,"studio door, desk and original Room 07 passed");
       assert.deepEqual(errors,[]);
     }catch(err){

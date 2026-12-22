@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mountPrep } from "../lib/penthouse/prep.js";
+import { mountInteriors, mountPrep } from "../lib/penthouse/prep.js";
 import * as THREE from "three";
 import { Box3, Vector3 } from "three";
 import { groundAt, resolvePlayer } from "../packages/avante-engine/src/room.js";
@@ -166,4 +166,55 @@ test("kitchen finish is optional, skips rebaking and releases late loads exactly
     assert.equal(dynamic.size, 0);
     assert.deepEqual(events.sort(), order === "missing" ? [] : ["bitmap","geometry","material","texture"]);
   }
+});
+
+test("room sets preserve the playable bed on failure, respect doors and release late arrivals", () => {
+  for (const missing of [false,true]) {
+    const {doors,room} = createPenthouse();
+    const scene = new THREE.Scene(), bed = new THREE.Group(), dynamic = new Set();
+    const requests = [], models = new Map(), original = JSON.stringify(room.boxes);
+    const sets = mountInteriors(scene,dynamic,doors,bed,{load(url,ok,progress,error){
+      requests.push({url,ok,error});
+      assert.ok(requests.length<=2);
+    }});
+    let arrivals=0;
+    while(requests.length){
+      const {url,ok,error}=requests.shift();
+      const name=url.split("/").pop().split(".")[0];
+      arrivals++;
+      if(missing && name==="bedroom")error();
+      else {
+        const root=new THREE.Group();
+        models.set(name,root);
+        ok({scene:root});
+      }
+    }
+    assert.equal(arrivals,6);
+    sets.update({x:5,z:-6});
+    assert.equal(bed.visible,missing);
+    assert.equal(models.get("bath").visible,false);
+    assert.equal(models.get("studio").visible,false);
+    if(!missing)assert.equal(models.get("bedroom").visible,true);
+    sets.update({x:1,z:-4.8});
+    assert.equal((models.get("bedroom")||bed).visible,false);
+    doors.find(d=>d.room==="bedroom").angle=.28;
+    sets.update({x:1,z:-4.8});
+    assert.equal((models.get("bedroom")||bed).visible,true);
+    sets.dispose();
+    assert.equal(scene.children.length,0);
+    assert.equal(dynamic.size,0);
+    assert.equal(JSON.stringify(room.boxes),original);
+  }
+  const scene=new THREE.Scene(), dynamic=new Set(), pending=[];
+  const sets=mountInteriors(scene,dynamic,[],new THREE.Group(),{load(url,ok){pending.push(ok);}});
+  sets.dispose();
+  let releases=0;
+  for(const ok of pending){
+    const mesh=new THREE.Mesh();
+    mesh.material.addEventListener("dispose",()=>releases++);
+    ok({scene:mesh});
+  }
+  assert.equal(releases,2);
+  assert.equal(dynamic.size,0);
+  assert.equal(scene.children.length,0);
 });
