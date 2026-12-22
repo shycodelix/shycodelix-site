@@ -35,9 +35,9 @@ try{
       }
     };
     const pose=()=>drive.evaluate(el=>[+el.dataset.x,+el.dataset.z,+el.dataset.heading,+el.dataset.speed]);
-    const untilPose=(field,op,value)=>page.waitForFunction(([field,op,value])=>{
+    const untilPose=(field,op,value)=>page.waitForFunction(([key,operator,limit])=>{
       const d=document.querySelector("dialog[data-practice]").dataset;
-      return op==="<"?+d[field]<value:+d[field]>value;
+      return operator==="<"?+d[key]<limit:+d[key]>limit;
     },[field,op,value]);
     try{
       await page.goto(base+"/penthouse/");
@@ -62,9 +62,9 @@ try{
       await hold("Steer right","d",()=>untilPose("headingMagnitude",">",Math.abs(start[2])+.035));
       assert.equal(await scene.getAttribute("data-steps"),homeTick,"room clock is paused while driving");
       await drive.getByRole("button",{name:"Restart"}).click();
-      await page.waitForFunction(start=>{
+      await page.waitForFunction(expected=>{
         const d=document.querySelector("dialog[data-practice]").dataset;
-        return [+d.x,+d.z,+d.heading,+d.speed].every((v,i)=>v===start[i]);
+        return [+d.x,+d.z,+d.heading,+d.speed].every((v,i)=>v===expected[i]);
       },start);
       await hold("Brake or reverse","s",()=>untilPose("z",">",start[1]+.18));
       assert((await pose())[3]<0,"brake input backs a stopped car");
