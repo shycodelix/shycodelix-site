@@ -20,6 +20,12 @@ export async function floorPosition(scene) {
 export async function enterRoom07(page, timeout = 30000) {
   const studio = page.locator('[data-engine="avante-room-step"][data-zone="studio"][data-ready="ready"]');
   await studio.waitFor({ timeout });
+  // Mount precedes the first settled scene. Require a drawn frame with
+  // real geometry before testing pointer focus at the native buffer size.
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('[data-engine="avante-room-step"][data-zone="studio"] canvas');
+    return Number(canvas?.dataset.calls)>0 && Number(canvas?.dataset.triangles)>0;
+  }, null, { timeout });
   // A restored Terminal can still own the keyboard. Focus the walkable canvas.
   await studio.locator("canvas").click({ timeout });
   const open = studio.getByRole("button", { name: /Enter Room 07/ });
