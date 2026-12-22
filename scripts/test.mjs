@@ -18,7 +18,7 @@ const SUITES = [
   "test-desk-store-io", "test-desk-windowmenu", "test-desktop", "test-desktop-wm", "test-engine-core",
   "test-engine-craft", "test-engine-design", "test-engine-revision", "test-engine-sandbox", "test-feed",
   "test-highscores", "test-home-budget", "test-home-cards", "test-home-parity-publish", "test-home-reveal", "test-home-sections", "test-image",
-  "test-ascii-look", "test-cu-tokens", "test-kanda-dressing", "test-kanda-merge", "test-rain-look", "test-storefront-diners", "test-yxz-pages", "test-freebuff-nudge", "test-lab", "test-library", "test-licences", "test-llm", "test-mobile-first",
+  "test-ascii-look", "test-cu-tokens", "test-kanda-dressing", "test-kanda-merge", "test-rain-look", "test-storefront-diners", "test-yxz-pages", "test-editorial-index", "test-kanda-seeds", "test-freebuff-nudge", "test-lab", "test-library", "test-licences", "test-llm", "test-mobile-first",
   "test-motion", "test-motion-all", "test-nerd", "test-one-cta", "test-os-chrome",
   "test-os-shell", "test-palette", "test-pause-prefs", "test-photo-crops", "test-photos", "test-physics",
   "test-r012-captures", "test-reader", "test-room-overlap", "test-room-perf", "test-penthouse", "test-kanda-practice-drive", "test-kanda-practice-audio", "test-penthouse-window-light", "test-penthouse-audio", "test-penthouse-radio", "test-skyhouse-props", "test-skyhouse-pc", "test-skyhouse-portrait", "test-penthouse-reach", "test-room-sign", "test-room07", "test-room07-arcade",
