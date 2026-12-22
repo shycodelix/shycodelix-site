@@ -724,6 +724,29 @@ body:has(.ho-page)::after {
   background: var(--ed-accent);
 }
 
+/* R-214: cu.css tokens applied to the featured-work section only. The fixed
+   section height and every transition/animation declaration stay unchanged. */
+.ho-featured {
+  padding-top: var(--cu-space-xl);
+  padding-bottom: var(--cu-space-l);
+}
+.ho-featured .ho-featured-head {
+  margin-bottom: var(--cu-space-m);
+}
+.ho-featured .ho-work {
+  column-gap: var(--cu-space-l);
+  padding-top: var(--cu-space-2xs);
+  padding-bottom: var(--cu-space-2xs);
+}
+.ho-featured .ho-work-copy {
+  gap: var(--cu-space-3xs);
+}
+.ho-featured .ho-work-client,
+.ho-featured .ho-work-skills {
+  font-size: var(--cu-font-size-meta);
+  line-height: var(--cu-line-height-compact);
+}
+
 /* ---------- what i do: y 3891, h 1217. Orange rgb(255, 98, 0) ---------- */
 .ho-what {
   box-sizing: border-box;

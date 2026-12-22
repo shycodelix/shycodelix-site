@@ -121,7 +121,8 @@
       "added": "2026-12-19",
       "note": "Whole 1k glTF bundles with textures, LICENSE.txt and PROVENANCE.md for Kanda Afterlight R-148; see assets/kanda/manifest.json.",
       "paths": [
-        "assets/kanda/"
+        "assets/kanda/polyhaven/",
+        "assets/kanda/manifest.json"
       ]
     },
     {
@@ -325,7 +326,7 @@
     },
     {
       "id": "skyhouse-prep",
-      "name": "Kanda Afterlight • west kitchen",
+      "name": "Kanda Afterlight \u2022 west kitchen",
       "kind": "3d",
       "licence": "MIT",
       "source": "https://github.com/shycodelix/avante/blob/master/scripts/skyhouse-kitchen.py",
@@ -336,6 +337,21 @@
       "note": "Original Blender geometry and procedural texture atlas. No external artwork.",
       "paths": [
         "assets/skyhouse/prep.glb"
+      ]
+    },
+    {
+      "id": "kit-cidade-lowpoly",
+      "name": "kit-cidade-lowpoly",
+      "kind": "3d",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/kayquer/kit-cidade-lowpoly/blob/main/LICENSE",
+      "source": "https://github.com/kayquer/kit-cidade-lowpoly",
+      "copyright": "kayquer / kit-cidade-lowpoly contributors, CC0 1.0 universal dedication",
+      "modified": false,
+      "added": "2026-12-22",
+      "note": "Two whole texture-free GLB props (lixeira, placa_pare) at commit 4545073dfe82620e6ebaf4173121d79f39f48e3f for Kanda R-212; see assets/kanda/props/PROVENANCE.md.",
+      "paths": [
+        "assets/kanda/props/"
       ]
     }
   ]

@@ -102,16 +102,17 @@ test("absent counter greeting/vending dialogue lines are wired without brands", 
   assert.doesNotMatch(rain, /coca|pepsi|starbucks|nike|samsung|sony/i);
 });
 
-test("R-194: the lane adds no asset request and stays at its 106 scene draws", () => {
-  assert.doesNotMatch(scene, /STREET_PROPS|hydrant|mailbox|propTickets/, "no extra prop asset in the lane");
+test("R-194/R-212/R-213: lane keeps only bench plus two batched kit props and drops to 49 calls", () => {
+  assert.doesNotMatch(scene, /STREET_PROPS|hydrant|mailbox|propTickets/, "no extra hydrant/mailbox prop asset in the lane");
   const fetches = scene.match(/fetch\(/g) || [];
-  assert.equal(fetches.length, 1, "only the pre-existing bench GLB is fetched");
+  assert.equal(fetches.length, 2, "bench loader fetch plus the R-212 kit prop loader fetch site (3 URLs: bench and two kit props)");
   const run = spawnSync(process.execPath, ["scripts/measure-rain-lane.mjs"], { cwd: ROOT, encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
   const { results } = JSON.parse(run.stdout);
   for (const row of results) {
-    assert.equal(row.calls, 107, `${row.width}: calls stay at the pre-change 107`);
-    assert.ok(row.triangles <= (row.width === 390 ? 48222 : 48642), `${row.width}: triangles stay within the measured R-204 guard`);
+    assert.equal(row.calls, 49, `${row.width}: R-213 merge cuts 107 calls to 49 (kit props add 0 calls)`);
+    assert.ok(row.triangles <= (row.width === 390 ? 48642 : 49062), `${row.width}: baseline plus 420 kit triangles stays within 1%`);
+    assert.ok(row.triangles >= 48642, `${row.width}: kit props are counted in the lane triangles`);
   }
 });
 
