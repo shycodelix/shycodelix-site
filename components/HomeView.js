@@ -1,6 +1,7 @@
 import BrandTicker from "./BrandTicker";
 import MotionField from "./MotionField";
 import HomeSectionFolio from "./HomeSectionFolio";
+import HomeChapterLedger from "./HomeChapterLedger";
 import Link from "next/link";
 import Reveal from "./Reveal";
 import { photoByName } from "../app/photo-set.js";
@@ -224,6 +225,8 @@ export default function HomeView() {
             </ol>
           </nav>
         </section>
+
+        <HomeChapterLedger />
 
         <Reveal as="section" className="ho-intro ed-sec--intro" id="intro" aria-label="Statement">
           <p className="ed-stmt ho-stmt">
