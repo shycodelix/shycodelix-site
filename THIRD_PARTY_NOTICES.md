@@ -245,6 +245,16 @@ This file is generated from `licenses.json` by `scripts/notices.mjs`. Edit the J
 
 ## Code
 
+### night-street signage, haze and wet source
+
+- Licence: MIT
+- Licence text: https://github.com/StarKnightt/night-street/blob/15685fe5011d4645e27b68e68547912ae7f0f327/LICENSE
+- Source: https://github.com/StarKnightt/night-street
+- Copyright: night-street contributors
+- Modified: yes
+- Added: 2026-12-22
+- Note: Selected MIT source files at commit 15685fe5011d4645e27b68e68547912ae7f0f327 adapted in packages/avante-engine/src/night-street.js; no public asset is shipped from this entry.
+
 ### Original work in this repository
 
 - Licence: CC0-1.0
