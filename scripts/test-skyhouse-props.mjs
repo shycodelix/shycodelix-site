@@ -177,6 +177,7 @@ test("room sets preserve the playable bed on failure, respect doors and release 
       requests.push({url,ok,error});
       assert.ok(requests.length<=2);
     }});
+    sets.update({x:0,z:6});
     let arrivals=0;
     while(requests.length){
       const {url,ok,error}=requests.shift();
@@ -207,6 +208,7 @@ test("room sets preserve the playable bed on failure, respect doors and release 
   }
   const scene=new THREE.Scene(), dynamic=new Set(), pending=[];
   const sets=mountInteriors(scene,dynamic,[],new THREE.Group(),{load(url,ok){pending.push(ok);}});
+  sets.update({x:0,z:6});
   sets.dispose();
   let releases=0;
   for(const ok of pending){
@@ -216,5 +218,38 @@ test("room sets preserve the playable bed on failure, respect doors and release 
   }
   assert.equal(releases,2);
   assert.equal(dynamic.size,0);
+  assert.equal(scene.children.length,0);
+});
+
+test("a Studio PC launch only streams its visible room until the door moves", () => {
+  const {doors} = createPenthouse();
+  const requests = [], scene = new THREE.Scene(), models = new Map();
+  const interiors = mountInteriors(scene,new Set(),doors,new THREE.Group(),{
+    load(url,ok){requests.push({url,ok});},
+  });
+  const camera = {x:3.8,z:4.1};
+  const finish = () => {
+    const {url,ok}=requests.shift();
+    const root = new THREE.Group();
+    models.set(url.split("/").pop(),root);
+    ok({scene:root});
+  };
+  assert.equal(interiors.update(camera),false);
+  assert.deepEqual(requests.map(r=>r.url),["/assets/skyhouse/studio.glb"]);
+  finish();
+  interiors.update(camera);
+  assert.equal(requests.length,0);
+  doors.find(d=>d.room==="studio").angle=.01;
+  assert.equal(interiors.update(camera),true);
+  assert.equal(requests.length,2);
+  while(requests.length)finish();
+  assert.equal(models.size,6);
+  doors.find(d=>d.room==="studio").angle=0;
+  interiors.update(camera);
+  assert.equal(models.get("entry.glb").visible,false);
+  interiors.update({x:1,z:3.8});
+  assert.equal(models.get("entry.glb").visible,true);
+  assert.equal(requests.length,0);
+  interiors.dispose();
   assert.equal(scene.children.length,0);
 });
