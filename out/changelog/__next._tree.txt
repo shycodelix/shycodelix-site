@@ -9,4 +9,4 @@
 :HL["/_next/static/chunks/2fd35706bzy1c.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"changelog","h":96,"c":"$Q2"}]]
-0:{"b":"fireXM2d-70X1p8AJk5vI","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"PAb0ZNB3FJek85kwW1ugr","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
