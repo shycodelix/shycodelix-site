@@ -239,12 +239,14 @@ test("the measured boxes, colours and 129px headings are stated at 1440", () => 
   };
   assert.equal(Object.values(heights).reduce((a, b) => a + b, 0), 7592);
   const ledgerOffset = 178.5;
-  assert.equal(heights["ho-hero"] + ledgerOffset + heights["ho-intro"], 1078.5);
-  assert.equal(1078.5 + heights["ho-intro"] + heights["ho-play-sec"], 1698.5);
-  assert.equal(1698.5 + heights["ho-play-sec"] + heights["ho-featured"], 4069.5);
+  assert.equal(heights["ho-hero"] + ledgerOffset, 1078.5);
+  assert.equal(1078.5 + heights["ho-intro"], 1698.5);
+  assert.equal(1698.5 + heights["ho-play-sec"], 1997.5);
+  assert.equal(1997.5 + heights["ho-featured"], 4069.5);
   assert.equal(4069.5 + heights["ho-what"], 5286.5);
   assert.equal(5286.5 + heights["ho-clients"], 6777.5);
-  assert.equal(6777.5 + heights["ho-close"] + heights["ho-foot"], 7770.5);
+  assert.equal(6777.5 + heights["ho-close"], 7197.5);
+  assert.equal(7197.5 + heights["ho-foot"], 7770.5);
   assert.equal(Math.round(7592 + ledgerOffset), 7771);
   for (const [name, height] of Object.entries(heights)) {
     if (name === "ho-foot") assert.match(css, /\.page\.cr \.ho-foot\s*\{[^}]*height:\s*573px/s);
