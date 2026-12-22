@@ -1439,3 +1439,67 @@ body:has(.ho-page)::after {
     align-self: center;
   }
 }
+
+/* Editorial section index: module-ordered, visible in the hero at 390 and 1440. */
+.ho-editorial-index {
+  position: absolute;
+  inset-inline: var(--ho-gutter);
+  inset-block-end: 20px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  max-inline-size: 760px;
+  font-family: var(--ed-text);
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: var(--ed-ink);
+}
+.ho-editorial-index-k {
+  font-family: var(--ed-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ed-faint);
+}
+.ho-editorial-index ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ho-editorial-index a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  transition: color 240ms var(--ed-ease);
+}
+.ho-editorial-index a:hover,
+.ho-editorial-index a:focus-visible {
+  color: var(--ed-accent);
+}
+.ho-editorial-index a:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
+.ho-editorial-index a span {
+  font-family: var(--ed-mono);
+  font-size: 10px;
+  color: var(--ed-faint);
+}
+@media (max-width: 640px) {
+  .ho-editorial-index {
+    inset-block-end: 14px;
+    gap: 4px 10px;
+    max-inline-size: none;
+  }
+  .ho-editorial-index ol {
+    gap: 3px 10px;
+  }
+}
