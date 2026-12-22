@@ -5,6 +5,7 @@
     "path": "public/avante/avante_engine.wasm",
     "sha256": "d9ae636c568ffbc71fae4b56082a6d7da4ad0e64b98cf71e3d5315aec46e4592",
     "bytes": 77585,
-    "sources": "92f7a16116d3ff08"
+    "origin": "upstream",
+    "sources": "e357c43621b87250"
   }
 }
