@@ -426,8 +426,8 @@ class Mirror {
     // does: turning the yaw after the speed clamp made the mirror drift a
     // fraction of a degree per step from the module, and the shared fixture
     // `tests/fixtures/engine-golden.json` is what keeps the order honest.
-    if (car.speed > 0.5) {
-      car.heading += car.drift * Math.min(1, car.speed / 30) * 1.9 * this.fixed;
+    if (Math.abs(car.speed) > 0.5) {
+      car.heading += car.drift * Math.max(-1, Math.min(1, car.speed / 30)) * 1.9 * this.fixed;
       if (car.heading > Math.PI) car.heading -= Math.PI * 2;
       else if (car.heading < -Math.PI) car.heading += Math.PI * 2;
     }
@@ -859,8 +859,8 @@ export async function createEngine({ seed = 0x5eed1234, tier = "high", bindings 
 
   // Three rungs, best first: the typed wasm-bindgen module, the raw ABI module,
   // then the JavaScript mirror. The typed rung is opt-in (`bindings: true`):
-  // the binding pair is not deployed (R-123), so the default path must not
-  // request `/avante/pkg/`, while the source feature stays available.
+  // the binding pair is not deployed with the site, so the default path must
+  // not request `/avante/pkg/`, while the source feature stays available.
   if (bindings) {
     try {
       backend = await loadBindings(seed);
@@ -1052,4 +1052,23 @@ export async function createEngine({ seed = 0x5eed1234, tier = "high", bindings 
 /** The tier list, for a settings row or a studio dropdown. */
 export function tierOptions() {
   return Object.entries(TIERS).map(([id, value]) => ({ id, label: value.label }));
+}
+
+// Isolated vehicle simulation for the practice loop. The regular backend
+// selection and the public Wasm state layout stay unchanged.
+export function createPracticeVehicleSolver(seed, walls, radius) {
+  const mirror = new Mirror(seed);
+  mirror.carRadius = radius;
+  for (const wall of walls) mirror.spawnBox(wall.min, wall.max);
+  mirror.setDriving(true);
+  return {
+    advance: (dt, input) => mirror.advance(dt, input),
+    pose() {
+      const { player, car, ticks } = mirror;
+      return {
+        x: player.x, y: player.y, z: player.z, heading: car.heading,
+        speed: car.speed, gear: car.gear, rpm: car.rpm, boost: car.boost, ticks,
+      };
+    },
+  };
 }
