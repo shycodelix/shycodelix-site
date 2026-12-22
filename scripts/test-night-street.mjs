@@ -33,9 +33,10 @@ test("the adapted night-street module is pinned to the MIT commit and recorded i
   assert.match(scene, /nightStreetSignage\(\)/);
   assert.match(scene, /nightStreetHaze\(\)/);
   assert.match(scene, /nightStreetWet\(\)/);
+  assert.match(scene, /roadCatEyes\(0x4b414e44\)\.studs/);
 });
 
-test("the Kanda lane keeps 49 draw calls at 390 and 1440 and adds only signage triangles", () => {
+test("the Kanda lane keeps 49 draw calls at 390 and 1440 and adds only signage and road-stud triangles", () => {
   const run = spawnSync(process.execPath, ["scripts/measure-rain-lane.mjs"], { cwd: ROOT, encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
   const result = JSON.parse(run.stdout.trim().split("\n").at(-1));
@@ -44,10 +45,10 @@ test("the Kanda lane keeps 49 draw calls at 390 and 1440 and adds only signage t
   assert.equal(at(1440).calls, 49);
   assert.equal(at(390).sceneCalls, 48);
   assert.equal(at(1440).sceneCalls, 48);
-  assert.equal(at(390).triangles, 49026);
-  assert.equal(at(1440).triangles, 49446);
-  assert.equal(at(390).triangles - 48918, 108);
-  assert.equal(at(1440).triangles - 49338, 108);
+  assert.equal(at(390).triangles, 49122);
+  assert.equal(at(1440).triangles, 49542);
+  assert.equal(at(390).triangles - 49026, 96);
+  assert.equal(at(1440).triangles - 49446, 96);
 });
 
 test("motion stays as it was and the new signage has no animation fields", () => {
