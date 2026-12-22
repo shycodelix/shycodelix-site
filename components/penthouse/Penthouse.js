@@ -100,7 +100,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   useEffect(()=>{
     const world=state.current;
     const node=canvas.current,root=panel.current;
-    let ended=false,frame=0,previous=0,acc=0,lastHUD=0,dragging=false;
+    let ended=false,frame=0,framesDrawn=0,previous=0,acc=0,lastHUD=0,dragging=false;
     const isActive=()=>!root?.closest(".desk-win")||isTopWindow(root);
     // Room physics stays alive even when WebGL is missing; the map and buttons
     // report real positions and interactions, not a fake 3D substitute.
@@ -118,6 +118,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     let audible=true,previousTimer=0,previousBrew=0;
     function tick(now){
       frame=requestAnimationFrame(tick);
+      if(root)root.dataset.frames=String(++framesDrawn);
       const dt=previous?Math.min(0.09,(now-previous)/1000):ROOM_STEP;
       previous=now;
       if(document.hidden||!isActive()||archiveVisible.current||pcVisible.current||walking.current){
@@ -206,7 +207,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   });
   const location=ROOMS.find((r)=>r.id===hud.room)?.label||"Elevator foyer";
   return (
-    <section ref={panel} className={styles.shell} aria-label={`${WORLD_TITLE} · ${SKYHOUSE_TITLE}`} data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
+    <section ref={panel} className={styles.shell} aria-label={`${WORLD_TITLE} · ${SKYHOUSE_TITLE}`} data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-target={hud.target} data-frames="0" data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
       <header className={styles.header}>
         <div><span>{WORLD_TITLE} / 01</span><h1>{SKYHOUSE_TITLE}</h1></div>
         {standalone ? <a className={styles.backToPlay} href="/play/">Back to Play</a> : <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>}

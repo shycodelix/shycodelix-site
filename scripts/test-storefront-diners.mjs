@@ -111,8 +111,8 @@ test("R-194/R-212/R-213/R-217/R-218: lane keeps only bench plus four batched pro
   const { results } = JSON.parse(run.stdout);
   for (const row of results) {
     assert.equal(row.calls, 49, `${row.width}: R-213 merge cuts 107 calls to 49 (kit props add 0 calls)`);
-    assert.ok(row.triangles <= (row.width === 390 ? 49290 : 49710), `${row.width}: baseline plus 420 kit + 276 street-life + 108 night-street + 96 road-stud + 96 Afterlight glint triangles (1.72%) stays within the R-212+R-217+R-218+R-238+R-244 budget`);
-    assert.ok(row.triangles >= 49290, `${row.width}: R-212 kit, R-217 street-life, R-218 night-street, R-238 road-stud, R-244 Afterlight glint and R-248 Afterlight awning bead geometry are counted in the lane triangles`);
+    assert.ok(row.triangles <= (row.width === 390 ? 49338 : 49758), `${row.width}: baseline plus 420 kit + 276 street-life + 108 night-street + 96 road-stud + 96 Afterlight glint + 72 awning bead + 48 awning clip triangles stays within the R-212+R-217+R-218+R-238+R-244+R-248+R-253 budget`);
+    assert.ok(row.triangles >= 49338, `${row.width}: R-212 kit, R-217 street-life, R-218 night-street, R-238 road-stud, R-244 Afterlight glint, R-248 Afterlight awning bead and R-253 Afterlight awning clip geometry are counted in the lane triangles`);
   }
 });
 
