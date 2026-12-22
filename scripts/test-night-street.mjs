@@ -45,10 +45,10 @@ test("the Kanda lane keeps 49 draw calls at 390 and 1440 and adds only signage a
   assert.equal(at(1440).calls, 49);
   assert.equal(at(390).sceneCalls, 48);
   assert.equal(at(1440).sceneCalls, 48);
-  assert.equal(at(390).triangles, 49218);
-  assert.equal(at(1440).triangles, 49638);
-  assert.equal(at(390).triangles - 49026, 192);
-  assert.equal(at(1440).triangles - 49446, 192);
+  assert.equal(at(390).triangles, 49290);
+  assert.equal(at(1440).triangles, 49710);
+  assert.equal(at(390).triangles - 49026, 264);
+  assert.equal(at(1440).triangles - 49446, 264);
 });
 
 test("motion stays as it was and the new signage has no animation fields", () => {
