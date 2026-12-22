@@ -1,5 +1,6 @@
 import BrandTicker from "./BrandTicker";
 import MotionField from "./MotionField";
+import HomeSectionFolio from "./HomeSectionFolio";
 import Link from "next/link";
 import Reveal from "./Reveal";
 import { photoByName } from "../app/photo-set.js";
@@ -388,6 +389,7 @@ export default function HomeView() {
           </div>
         </Reveal>
       </main>
+      <HomeSectionFolio />
     </div>
   );
 }

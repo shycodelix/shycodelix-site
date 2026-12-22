@@ -1503,3 +1503,68 @@ body:has(.ho-page)::after {
     gap: 3px 10px;
   }
 }
+
+/* R-266: editorial home section folio, pattern only from the reference.
+   Original labels and local anchors; fixed against the rail at desktop and a
+   compact marker strip on phones. Motion stays on the shared tokens. */
+.ho-folio {
+  position: fixed;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+.ho-folio ol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ho-folio li { pointer-events: auto; }
+.ho-folio a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  font-family: var(--ed-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ed-faint);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ed-ease), opacity var(--dur-fast) var(--ed-ease);
+}
+.ho-folio-n { color: inherit; }
+.ho-folio-label {
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity var(--dur) var(--ed-ease), transform var(--dur) var(--ed-ease);
+}
+.ho-folio a:hover,
+.ho-folio a:focus-visible,
+.ho-folio a[data-active="true"] { color: var(--ed-accent); }
+.ho-folio a:hover .ho-folio-label,
+.ho-folio a:focus-visible .ho-folio-label,
+.ho-folio a[data-active="true"] .ho-folio-label { opacity: 1; transform: none; }
+.ho-folio a:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 3px; }
+@media (max-width: 720px) {
+  .ho-folio {
+    left: 50%;
+    right: auto;
+    top: auto;
+    bottom: 72px;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+  }
+  .ho-folio ol { flex-direction: row; align-items: center; gap: 0; }
+  .ho-folio a { justify-content: center; min-width: 44px; padding: 0 2px; }
+  .ho-folio-label { display: none; }
+  .ho-folio-n { font-size: 10px; }
+}
