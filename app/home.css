@@ -1573,6 +1573,7 @@ body:has(.ho-page)::after {
    Original labels and local anchors; two columns on wide screens and one
    column on phones. Motion stays on the shared tokens. */
 .ho-ledger {
+  position: relative;
   max-width: 1120px;
   margin: 0 auto;
   padding: 20px 24px 0;
@@ -1624,4 +1625,36 @@ body:has(.ho-page)::after {
 @media (max-width: 720px) {
   .ho-ledger { padding: 16px 16px 0; }
   .ho-ledger-list { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* R-283: ledger motion trace, a third editorial motion piece on the home.
+   It sits on the ledger edge without taking flow space. Motion stays on the
+   shared tokens, with no reduced-motion downgrade. */
+.ho-trace {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 0;
+  display: flex;
+  gap: 4px;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ho-trace-bar {
+  flex: 1;
+  height: 100%;
+  background: var(--ed-accent);
+  opacity: 0.35;
+  transform-origin: left center;
+  animation: ho-trace-pulse var(--dur-base) var(--ed-ease) infinite alternate;
+}
+.ho-trace-bar:nth-child(2) { animation-delay: var(--dur-fast); }
+.ho-trace-bar:nth-child(3) { animation-delay: var(--dur-base); }
+@keyframes ho-trace-pulse {
+  from { transform: scaleX(0.25); opacity: 0.2; }
+  to { transform: scaleX(1); opacity: 0.8; }
+}
+@media (max-width: 720px) {
+  .ho-trace { left: 16px; right: 16px; }
 }

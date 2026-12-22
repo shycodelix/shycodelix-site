@@ -36,6 +36,7 @@ test("the adapted night-street module is pinned to the MIT commit and recorded i
   assert.match(scene, /roadCatEyes\(0x4b414e44\)\.studs/);
   assert.match(scene, /afterlightCurbBoxes\(0x4b414e44\)\.boxes/);
   assert.match(scene, /afterlightCurbReflectors\(0x4b414e44\)\.reflectors/);
+  assert.match(scene, /afterlightCurbBolts\(0x4b414e44\)\.bolts/);
 });
 
 test("the Kanda lane keeps 49 draw calls at 390 and 1440 and adds only signage, road-stud and Afterlight triangles", () => {
@@ -47,10 +48,10 @@ test("the Kanda lane keeps 49 draw calls at 390 and 1440 and adds only signage, 
   assert.equal(at(1440).calls, 49);
   assert.equal(at(390).sceneCalls, 48);
   assert.equal(at(1440).sceneCalls, 48);
-  assert.equal(at(390).triangles, 49482);
-  assert.equal(at(1440).triangles, 49902);
-  assert.equal(at(390).triangles - 49026, 456);
-  assert.equal(at(1440).triangles - 49446, 456);
+  assert.equal(at(390).triangles, 49530);
+  assert.equal(at(1440).triangles, 49950);
+  assert.equal(at(390).triangles - 49026, 504);
+  assert.equal(at(1440).triangles - 49446, 504);
 });
 
 test("motion stays as it was and the new signage has no animation fields", () => {

@@ -1,5 +1,6 @@
 "use client";
 import { editorialSections } from "../lib/editorial-index.js";
+import HomeLedgerTrace from "./HomeLedgerTrace";
 
 const SECTIONS = editorialSections();
 
@@ -26,6 +27,7 @@ export default function HomeChapterLedger() {
           </li>
         ))}
       </ol>
+      <HomeLedgerTrace />
     </section>
   );
 }
