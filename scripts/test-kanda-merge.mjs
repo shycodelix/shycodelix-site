@@ -6,7 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { KANDA_KIT_PROPS, KANDA_KIT_TRIS } from "../lib/penthouse/kanda-kit-props.js";
+import { KANDA_KIT_PROPS, KANDA_KIT_TRIS, KANDA_STREET_LIFE_PROPS, KANDA_STREET_LIFE_TRIS, STREET_LIFE_REPO, STREET_LIFE_COMMIT } from "../lib/penthouse/kanda-kit-props.js";
 import { mergeStreetScene, appendPropToMergedMesh } from "../lib/penthouse/street-merge.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -75,6 +75,61 @@ test("R-212: kit GLBs append into the merged matte draw call and add no draw cal
   assert.equal(Math.round(countTris(scene)), Math.round(trisBefore + KANDA_KIT_TRIS));
   const colors = matteMesh.geometry.attributes.color;
   assert.ok(colors && colors.count === matteMesh.geometry.attributes.position.count, "vertex colours cover every vertex");
+});
+
+
+test("R-217: street-life props are whole CC0 GLBs, batched with no new draw call and keep vertex colours", () => {
+  assert.equal(KANDA_STREET_LIFE_PROPS.length, 2);
+  assert.equal(KANDA_STREET_LIFE_TRIS, 276);
+  assert.ok(KANDA_STREET_LIFE_TRIS <= 48642 * 0.006, "276 triangles is 0.57% of 48642");
+  assert.equal(STREET_LIFE_COMMIT, "f77b3e770fbb6b662576ff9bba34a7a101541426");
+  assert.match(STREET_LIFE_REPO, /retro-town-buildings-low-poly-3d/);
+  const licence = join(ROOT, "public/assets/kanda/street-life/LICENSE");
+  assert.ok(existsSync(licence), "street-life LICENSE travels with the props");
+  assert.equal(sha256(licence), "7179683e8000e6bdc9bbc60d85edf0a4ac8e76f951857f54fcb775d5886f1309");
+  assert.match(readFileSync(licence, "utf8"), /CC0 1\.0 Universal/);
+  for (const prop of KANDA_STREET_LIFE_PROPS) {
+    const path = join(ROOT, "public", prop.url);
+    assert.ok(existsSync(path), `${prop.url} exists`);
+    assert.equal(readFileSync(path).byteLength, prop.bytes);
+    assert.equal(sha256(path), prop.digest);
+    assert.equal(prop.licence, "CC0-1.0");
+    assert.ok(Math.abs(prop.position[0]) >= 2.6, `${prop.id} stays off the walk line`);
+    const json = glbJson(path);
+    assert.ok((json.meshes || []).length > 0, `${prop.id} carries geometry`);
+    assert.equal(json.images?.length || 0, 0, `${prop.id} has no images`);
+  }
+});
+
+test("R-217: street-life GLBs join the merged matte draw call and preserve their vertex colours", async () => {
+  const scene = new THREE.Scene();
+  const a = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xff0000, roughness: 0.73 }));
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x00ff00, roughness: 0.73 }));
+  a.position.x = 2;
+  scene.add(a, b);
+  const { matteMesh } = mergeStreetScene(scene);
+  assert.ok(matteMesh);
+  const childrenBefore = scene.children.length;
+  const trisBefore = countTris(scene);
+  let added = 0;
+  for (const prop of KANDA_STREET_LIFE_PROPS) {
+    const bytes = readFileSync(join(ROOT, "public", prop.url));
+    const gltf = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+    added += appendPropToMergedMesh(matteMesh, gltf.scene, prop);
+  }
+  assert.equal(Math.round(added), KANDA_STREET_LIFE_TRIS);
+  assert.equal(scene.children.length, childrenBefore, "no new scene object or draw call");
+  assert.equal(Math.round(countTris(scene)), Math.round(trisBefore + KANDA_STREET_LIFE_TRIS));
+  const colors = matteMesh.geometry.attributes.color;
+  assert.ok(colors && colors.count === matteMesh.geometry.attributes.position.count, "vertex colours cover every vertex");
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < colors.count; i += 1) {
+    const value = colors.getX(i);
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  assert.ok(max - min > 0.05, "the appended street-life vertex colours are not all one flat colour");
 });
 
 test("R-213: mergeStreetScene cuts repeated draws with vertex colours and keeps dynamic objects", () => {
