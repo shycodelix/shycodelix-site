@@ -13,6 +13,7 @@ import StudioPC from "./StudioPC";
 import styles from "./Penthouse.module.css";
 
 const RainWalk=dynamic(()=>import("./RainWalk"),{ssr:false});
+const PracticeDrive=dynamic(()=>import("./PracticeDrive"),{ssr:false});
 const Room07=dynamic(()=>import("../room07/Room07"),{ssr:false,loading:()=> <p role="status">Loading Room 07…</p>});
 const boot={room:"entry",target:"",x:0,z:0,steps:0};
 const keysFor = {
@@ -36,6 +37,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   const photoUrl=useRef(null),shutterBusy=useRef(false);
   const [pc,setPC]=useState(false);
   const [rain,setRain]=useState(false);
+  const [driving,setDriving]=useState(false);
   const walking=useRef(false);
   const archiveVisible=useRef(false),pcVisible=useRef(false);
   const jog=useRef(false);
@@ -54,10 +56,10 @@ export default function Penthouse({win, start="entry", standalone=false}) {
 
   // Focus only after the modal is gone and the penthouse is no longer inert.
   useEffect(()=>{
-    if(rain||!walking.current)return;
+    if(rain||driving||!walking.current)return;
     walking.current=false;
     canvas.current?.focus({preventScroll:true});
-  },[rain]);
+  },[rain,driving]);
 
   function setCamera() {
     state.current.inspect=null;
@@ -225,6 +227,10 @@ export default function Penthouse({win, start="entry", standalone=false}) {
             held.current={};turn.current={yaw:0,pitch:0};sound.current?.suspend();
             walking.current=true;setRain(true);
           }}>Rain walk</button>}
+          {hud.room==="entry"&&!hud.held&&<button type="button" onClick={()=>{
+            held.current={};turn.current={yaw:0,pitch:0};sound.current?.suspend();
+            walking.current=true;setDriving(true);
+          }}>Practice drive</button>}
           <button type="button" onClick={setCamera}>View: {view==="third"?"Chase":view==="first"?"Eye":"Portrait"}</button>
           {hud.held==="camera"&&<button type="button" onClick={takePhoto} disabled={ready!=="ready"||takingPhoto}>Take photo <kbd>P</kbd></button>}
           {hud.hand&&<button type="button" onClick={()=>action.current(true)}>{hud.hand} <kbd>G</kbd></button>}
@@ -237,6 +243,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         <span>WASD · drag or Q/R turn · E use · G grab/drop · V view</span>
       </footer>
       {rain&&<RainWalk onExit={()=>setRain(false)}/>}
+      {driving&&<PracticeDrive onExit={()=>setDriving(false)}/>}
       {pc&&<StudioPC onExit={returnFromPC} />}
       {archive&&<div className={styles.archive} role="dialog" aria-label="Room 07 studio">
         <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>
