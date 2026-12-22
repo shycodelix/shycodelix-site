@@ -7,7 +7,7 @@ const origin=process.argv[2]||"http://127.0.0.1:3425", folder=process.argv[3];
 if(folder)mkdirSync(folder,{recursive:true});
 const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
-  for(const width of (process.argv[4]?[Number(process.argv[4])]:[390,900])){
+  for(const width of (Number(process.argv[4])?[Number(process.argv[4])]:[390,900])){
     const mobile=width===390;
     const page=await browser.newPage({viewport:{width,height:mobile?820:660},hasTouch:mobile,isMobile:mobile});
     const errors=[];
@@ -59,7 +59,9 @@ try{
       await delay(9);
     }
     try{
+      const prep = page.waitForResponse(r=>r.url().endsWith("/assets/skyhouse/prep.glb") && r.ok(), {timeout:60000});
       await visit();
+      await prep;
       await go("x",-6.98);await go("z",3.89);
       await use(/Open fridge/);await delay(40);await shot("fridge");
       await use(/Grab meal/,"g");await shot("empty-shelf");
@@ -85,6 +87,23 @@ try{
       console.log(width,"fridge, carry, microwave timer, retrieve and store passed");
       await go("z",1.68);await use(/Open drawers/);await delay(32);await use(/Close drawers/);
       await go("z",.8);await use(/Run kitchen tap/);await use(/Stop kitchen tap/);
+      // Turn before the foyer seat even with a late touch release.
+      await go("z",5.45);await go("x",.7);
+      await page.waitForSelector('[data-zone="entry"][data-meal="fridge"][data-hot="false"]:not([data-held])',{timeout:110000});
+      console.log(width,"drawers, tap, kitchen exit and tray cooled");
+      if(process.argv.includes("--kitchen")){
+        await go("z",3.8);await use(/Studio door/);await delay(66);
+        await go("x",3.6);
+        assert.equal(await scene.getAttribute("data-zone"),"studio");
+        await go("x",.7);await go("z",6.2);
+        assert.equal(await scene.getAttribute("data-zone"),"entry");
+        const back=scene.getByRole("link",{name:"Back to Play"});
+        if(mobile)await back.tap();else await back.click();
+        await page.waitForURL("**/play/");
+        assert.deepEqual(errors,[]);
+        console.log(width,"studio door both ways and Back to Play passed");
+        continue;
+      }
       await visit();
       await go("z",-4.64);await use(/Suite door/);await delay(66);
       // The bed frame can stop the player before a fixed x, already within reach.
