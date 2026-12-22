@@ -1303,3 +1303,55 @@ test("Ava shows a reset only on confirmed zero, never on a temporary limit or sp
   const failed = avaFixture(() => new Response(null,{status:503}));
   assert.doesNotMatch((await failed.run()).reply,/reset|rate.limited|00:00/i);
 });
+
+test("Ava retries a free lane after three temporary throttles instead of removing it for the day", async () => {
+  let now = Date.UTC(2026, 11, 22, 12);
+  const { calls, circuit, fetchImpl } = avaFixture(
+    (id, n) => n <= 3 ? new Response(null, { status: 429 }) : avaReply(id),
+    avaCatalog.slice(0, 1),
+    () => Response.json({ data: { free_model_daily_requests: { remaining: 5 } } }),
+  );
+  const run = () => runChat({ bot: "ava", env: avaEnv, messages: avaMessages, circuit, fetchImpl, now: () => now, paidOn: true });
+  for (let round=0;round<3;round++){
+    const out=await run();
+    assert.equal(out.fallback,true);
+    assert.equal(calls.length,round+1);
+    assert.equal(circuit.stats.get("openrouter:"+avaModels[0])?.reason,"rate-limit");
+    now+=1000;
+    await run();
+    assert.equal(calls.length,round+1,"a temporarily cooling lane is not called again");
+    now+=59_001;
+  }
+  const recovered=await run();
+  assert.equal(recovered.route.model,avaModels[0]);
+  assert.equal(calls.length,4);
+  assert(calls.every(call=>call.body.model===avaModels[0]&&call.body.provider.max_price.completion===0));
+});
+
+test("Ava does not strike a model for confirmed provider-wide daily exhaustion", async () => {
+  let now = Date.UTC(2026, 11, 22, 23, 59, 59);
+  const { calls, circuit, fetchImpl } = avaFixture(
+    (id,n) => n===1 ? new Response(null,{status:429}) : avaReply(id),
+    avaCatalog.slice(0, 1),
+    () => Response.json({data:{free_model_daily_requests:{remaining:0}}}),
+  );
+  const run = () => runChat({bot:"ava",env:avaEnv,messages:avaMessages,circuit,fetchImpl,now:()=>now});
+  assert.equal((await run()).attempts.at(-1)?.status,"daily-free-quota-exhausted");
+  assert.equal(circuit.stats.has("openrouter:"+avaModels[0]),false);
+  now+=1001;
+  assert.equal((await run()).route.model,avaModels[0]);
+  assert.equal(calls.length,2);
+});
+
+test("Ava ignores a daily quota result that straddled the UTC reset and rotates", async () => {
+  let now=Date.UTC(2026,11,22,23,59,59,990);
+  const {calls,circuit,fetchImpl}=avaFixture(
+    (id,n)=>n===1 ? new Response(null,{status:429}) : avaReply(id),
+    avaCatalog,
+    ()=>{now+=20;return Response.json({data:{free_model_daily_requests:{remaining:0}}});},
+  );
+  const out=await runChat({bot:"ava",env:avaEnv,messages:avaMessages,circuit,fetchImpl,now:()=>now});
+  assert.equal(out.route.model,avaModels[1]);
+  assert.equal(circuit.freeQuotaExhaustedUntil,undefined);
+  assert.equal(calls.length,2);
+});
