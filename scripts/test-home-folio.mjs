@@ -61,3 +61,8 @@ test("property: folio is mounted outside the animated main so fixed is viewport-
   const folioAt = view.indexOf("<HomeSectionFolio />");
   assert.ok(mainEnd > -1 && folioAt > mainEnd, "folio must follow </main>; animated main creates a containing block");
 });
+
+test("property: every folio link keeps an accessible name when the mobile label is hidden", () => {
+  assert.match(folio, /aria-label=\{section\.label\}/, "links need an explicit accessible name; mobile hides .ho-folio-label and the marker is aria-hidden");
+  for (const section of editorialSections()) assert.ok(section.label && section.label.trim(), `${section.id}: label is non-empty`);
+});

@@ -37,6 +37,7 @@ export default function HomeSectionFolio() {
             <li key={section.id}>
               <a
                 href={`#${section.id}`}
+                aria-label={section.label}
                 aria-current={current ? "true" : undefined}
                 data-active={current ? "true" : undefined}
               >
