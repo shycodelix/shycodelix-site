@@ -61,13 +61,28 @@ try{
       assert(rolling[3]>0,"car accelerated forwards");
       await hold("Steer right","d",()=>untilPose("headingMagnitude",">",Math.abs(start[2])+.035));
       assert.equal(await scene.getAttribute("data-steps"),homeTick,"room clock is paused while driving");
-      await drive.getByRole("button",{name:"Restart"}).click();
+      await drive.getByRole("button",{name:"Restart",exact:true}).click();
       await page.waitForFunction(expected=>{
         const d=document.querySelector("dialog[data-practice]").dataset;
         return [+d.x,+d.z,+d.heading,+d.speed].every((v,i)=>v===expected[i]);
       },start);
       await hold("Brake or reverse","s",()=>untilPose("z",">",start[1]+.18));
       assert((await pose())[3]<0,"brake input backs a stopped car");
+      const tune=drive.getByLabel("Drive tune");
+      const apply=drive.getByRole("button",{name:"Apply & restart"});
+      assert.equal(await tune.inputValue(),"stock");
+      assert.equal(await drive.getByRole("button",{name:"Engine audio"}).getAttribute("aria-pressed"),"false");
+      for(const choice of ["power","grip"]){
+        if(touch)await tune.selectOption(choice);
+        else{await tune.focus();await page.keyboard.press("ArrowDown");assert.equal(await tune.inputValue(),choice);}
+        assert.notEqual(await drive.getAttribute("data-tune"),choice,"selection alone does not reset the run");
+        if(touch)await apply.tap();else{await apply.focus();await page.keyboard.press("Enter");}
+        assert.equal(await drive.getAttribute("data-tune"),choice);
+        assert.deepEqual(await pose(),start,"applying restarts practice at the original pose");
+        await drive.getByRole("button",{name:"Restart",exact:true}).click();
+        assert.equal(await drive.getAttribute("data-tune"),choice);
+      }
+
       await drive.getByRole("button",{name:/Return to Skyhouse/})[touch?"tap":"click"]();
       await drive.waitFor({state:"detached"});
       await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-label")?.startsWith("Walkable"));
@@ -75,13 +90,14 @@ try{
 
       await openDrive();
       assert.deepEqual(await pose(),start,"reopen starts a fresh practice session");
+      assert.equal(await drive.getAttribute("data-tune"),"stock");
       await page.keyboard.press("Escape");
       await drive.waitFor({state:"detached"});
       assert(await home.evaluate(el=>el===document.activeElement),"Escape restores home canvas focus");
       assert.deepEqual(await floorPosition(scene),origin);
       assert(await scene.getByRole("button",{name:"Rain walk"}).isVisible());
       assert.deepEqual(errors,[]);
-      console.log(w,"entry, input, pause, exact restart, reverse, exit, focus and reopen passed");
+      console.log(w,"entry, input, pause, exact restart, reverse, tuning, exit, focus and reopen passed");
     }finally{await cdp.detach();await page.close();}
   }
 }finally{await browser.close();}

@@ -1,8 +1,9 @@
 "use client";
 
-import {useEffect,useRef,useState} from "react";
-import {createPracticeDrive} from "../../packages/avante-embedded/src/kanda-practice-drive.js";
+import {useEffect,useId,useRef,useState} from "react";
+import {createPracticeDrive,PRACTICE_TUNES} from "../../packages/avante-embedded/src/kanda-practice-drive.js";
 import {mountPracticeScene} from "../../lib/penthouse/practice-scene.js";
+import {createPracticeAudio} from "../../lib/penthouse/practice-audio.js";
 import styles from "./PracticeDrive.module.css";
 
 const keys={KeyW:"throttle",ArrowUp:"throttle",KeyS:"brake",ArrowDown:"brake",
@@ -14,6 +15,9 @@ const controls=[
 
 export default function PracticeDrive({onExit}){
   const dialog=useRef(null),canvas=useRef(null),exit=useRef(null),restart=useRef(null);
+  const applyTune=useRef(null),toggleAudio=useRef(null),tuneId=useId();
+  const [currentTune,setCurrentTune]=useState("stock"),[selectedTune,setSelectedTune]=useState("stock");
+  const [audioState,setAudioState]=useState("off");
   const held=useRef(new Map());
   const [view,setView]=useState("loading"),[gauges,setGauges]=useState("0 km/h · N");
   useEffect(()=>{
@@ -22,11 +26,24 @@ export default function PracticeDrive({onExit}){
     exit.current.focus({preventScroll:true});
     const drive=createPracticeDrive();
     let renderer,frame=0,last=null,lost=false,previous="";
-    const clear=()=>{held.current.clear();last=null;};
+    let audio,engineAudible=false,audioStarting=false,disposed=false;
+    const clear=()=>{held.current.clear();last=null;audio?.quiet();};
+    toggleAudio.current=async()=>{
+      if(audioStarting||disposed)return;
+      if(engineAudible){engineAudible=false;audio?.quiet();setAudioState("off");return;}
+      audio??=createPracticeAudio(window.AudioContext||window.webkitAudioContext);
+      if(!audio){setAudioState("unavailable");return;}
+      audioStarting=true;
+      const ok=await audio.enable();
+      audioStarting=false;
+      if(disposed)return;
+      engineAudible=ok;setAudioState(ok?"on":"unavailable");
+    };
     const lostContext=(event)=>{event.preventDefault();lost=true;clear();setView("unavailable");};
     const restored=()=>{if(renderer){lost=false;setView("ready");}};
     const down=(event)=>{
       const input=keys[event.code];
+      if(event.target.closest?.("select"))return;
       if(!input||event.altKey||event.ctrlKey||event.metaKey||event.defaultPrevented)return;
       if(event.code==="Space"&&event.target.closest?.("button"))return;
       event.preventDefault();held.current.set(event.code,input);
@@ -35,7 +52,7 @@ export default function PracticeDrive({onExit}){
     const up=(event)=>held.current.delete(event.code);
     function display(pose){
       Object.assign(panel.dataset,{x:pose.x,z:pose.z,heading:pose.heading,headingMagnitude:Math.abs(pose.heading),
-        speed:pose.speed,ticks:pose.ticks});
+        speed:pose.speed,ticks:pose.ticks,tune:drive.tune()});
       const meter=`${Math.round(Math.abs(pose.speed)*3.6)} km/h · ${pose.speed<-.05?"R":pose.speed>.05?pose.gear:"N"}`;
       if(meter!==previous){previous=meter;setGauges(meter);}
     }
@@ -47,11 +64,12 @@ export default function PracticeDrive({onExit}){
       drive.advance(dt,{throttle:+active.has("throttle"),brake:+active.has("brake"),
         steer:+active.has("right")-+active.has("left"),handbrake:active.has("handbrake")});
       const p=drive.pose();display(p);renderer.draw(p);
+      if(engineAudible&&document.hasFocus())audio?.update(p.rpm,active.has("throttle"));else audio?.quiet();
     }
-    restart.current=()=>{
-      clear();drive.restart();
-      const p=drive.pose();display(p);
-      if(!lost)renderer?.draw(p);
+    const resetPose=(pose)=>{clear();display(pose);if(!lost)renderer?.draw(pose);};
+    restart.current=()=>resetPose(drive.restart());
+    applyTune.current=(id)=>{
+      resetPose(drive.setTune(id));setCurrentTune(drive.tune());setSelectedTune(drive.tune());
     };
     display(drive.pose());
     try {
@@ -62,7 +80,8 @@ export default function PracticeDrive({onExit}){
       [document,"visibilitychange",clear],[node,"webglcontextlost",lostContext],[node,"webglcontextrestored",restored]];
     for(const [target,type,handler] of events)target.addEventListener(type,handler);
     return ()=>{
-      restart.current=null;clear();cancelAnimationFrame(frame);
+      disposed=true;restart.current=null;applyTune.current=null;toggleAudio.current=null;
+      clear();audio?.dispose();cancelAnimationFrame(frame);
       for(const [target,type,handler] of events)target.removeEventListener(type,handler);
       renderer?.dispose();panel.close();
     };
@@ -82,6 +101,15 @@ export default function PracticeDrive({onExit}){
       <button type="button" ref={exit} onClick={onExit}>← Return to Skyhouse</button>
       <strong>Kestrel R1 <span>· Harbor practice</span></strong>
       <button type="button" onClick={()=>restart.current?.()} disabled={view!=="ready"}>Restart</button>
+      <button type="button" onClick={()=>void toggleAudio.current?.()} aria-pressed={audioState==="on"} disabled={view!=="ready"||audioState==="unavailable"}>{audioState==="unavailable"?"Engine audio unavailable":"Engine audio"}</button>
+      <div className={styles.tune}>
+        <label htmlFor={tuneId}>Drive tune</label>
+        <select id={tuneId} value={selectedTune} onChange={event=>setSelectedTune(event.target.value)} disabled={view!=="ready"}>
+          {PRACTICE_TUNES.map(({id,label})=><option key={id} value={id}>{label}</option>)}
+        </select>
+        <button type="button" onClick={()=>applyTune.current?.(selectedTune)} disabled={view!=="ready"||selectedTune===currentTune}>Apply &amp; restart</button>
+        <span role="status">Active: {PRACTICE_TUNES.find(preset=>preset.id===currentTune)?.label}</span>
+      </div>
     </header>
     <div className={styles.stage}>
       <canvas ref={canvas} aria-label="Harbor driving view. WASD or arrows drive. Space handbrake." tabIndex={0} />

@@ -2,7 +2,7 @@
   "bytes": 77585,
   "budgetKb": 84,
   "sha256": "d9ae636c568ffbc71fae4b56082a6d7da4ad0e64b98cf71e3d5315aec46e4592",
-  "sources": "92f7a16116d3ff08",
+  "sources": "e357c43621b87250",
   "origin": "upstream",
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
@@ -10,9 +10,9 @@
   },
   "upstream": {
     "repository": "shycodelix/avante",
-    "revision": "fb430d89b57804becd3ddd3983580e042af39240"
+    "revision": "61582537334a4f60843891b55d489e6bf33c7819"
   },
-  "files": 25,
+  "files": 24,
   "exports": [
     "av_advance",
     "av_biome",

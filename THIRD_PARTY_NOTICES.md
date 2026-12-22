@@ -129,6 +129,16 @@ This file is generated from `licenses.json` by `scripts/notices.mjs`. Edit the J
 - Added: 2026-12-19
 - Note: Whole 1k glTF bundles with textures, LICENSE.txt and PROVENANCE.md for Kanda Afterlight R-148; see assets/kanda/manifest.json.
 
+### retro-town-buildings selected props
+
+- Licence: CC0-1.0
+- Licence text: https://github.com/kayquer/retro-town-buildings-low-poly-3d/blob/f77b3e770fbb6b662576ff9bba34a7a101541426/LICENSE
+- Source: https://github.com/kayquer/retro-town-buildings-low-poly-3d
+- Copyright: kayquer / retro-town-buildings contributors, CC0 1.0 universal dedication
+- Modified: no
+- Added: 2026-12-22
+- Note: Two whole GLB props (street_palm_tree 128 tris, traffic_cone 148 tris) at commit f77b3e770fbb6b662576ff9bba34a7a101541426 for Kanda R-217; see assets/kanda/street-life/PROVENANCE.md.
+
 ## Textures
 
 ### Poly Haven HDRIs

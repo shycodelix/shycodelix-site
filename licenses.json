@@ -353,6 +353,21 @@
       "paths": [
         "assets/kanda/props/"
       ]
+    },
+    {
+      "id": "retro-town-buildings",
+      "name": "retro-town-buildings selected props",
+      "kind": "3d",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/kayquer/retro-town-buildings-low-poly-3d/blob/f77b3e770fbb6b662576ff9bba34a7a101541426/LICENSE",
+      "source": "https://github.com/kayquer/retro-town-buildings-low-poly-3d",
+      "copyright": "kayquer / retro-town-buildings contributors, CC0 1.0 universal dedication",
+      "modified": false,
+      "added": "2026-12-22",
+      "note": "Two whole GLB props (street_palm_tree 128 tris, traffic_cone 148 tris) at commit f77b3e770fbb6b662576ff9bba34a7a101541426 for Kanda R-217; see assets/kanda/street-life/PROVENANCE.md.",
+      "paths": [
+        "assets/kanda/street-life/"
+      ]
     }
   ]
 }

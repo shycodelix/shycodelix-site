@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, unlinkSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { KANDA_KIT_TRIS } from "../lib/penthouse/kanda-kit-props.js";
+import { KANDA_KIT_TRIS, KANDA_STREET_LIFE_TRIS } from "../lib/penthouse/kanda-kit-props.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rev = process.argv[2] || "";
@@ -110,7 +110,7 @@ try {
     const glbTris = bench.triangles + (hasProps ? props.reduce((a, p) => a + p.triangles, 0) : 0);
     // R-212 kit props are batched into the existing merged matte draw call,
     // so they add triangles only and never a call.
-    const sceneTriangles = Math.round(sceneCount.triangles + KANDA_KIT_TRIS);
+    const sceneTriangles = Math.round(sceneCount.triangles + KANDA_KIT_TRIS + KANDA_STREET_LIFE_TRIS);
     results.push({ width, height, sceneCalls: sceneCount.calls, sceneTriangles, glbCalls, glbTriangles: glbTris,
       calls: sceneCount.calls + glbCalls, triangles: Math.round(sceneTriangles + glbTris) });
     view.dispose();
