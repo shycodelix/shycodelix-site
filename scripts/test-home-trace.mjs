@@ -42,3 +42,17 @@ test("ledger trace layout stays absolute on the ledger edge with motion on token
   assert.doesNotMatch(block, /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/, "no colour literals in the trace block");
   assert.doesNotMatch(block, /position:\s*fixed/, "trace is not fixed");
 });
+
+test("property: every motion token in the trace block resolves to a defined token", () => {
+  const start = css.indexOf("/* R-283: ledger motion trace");
+  const block = css.slice(start);
+  const editorial = readFileSync(root + "app/editorial.css", "utf8");
+  const tokens = readFileSync(root + "app/tokens.css", "utf8");
+  const defined = new Set();
+  for (const source of [css, editorial, tokens]) {
+    for (const match of source.matchAll(/--([a-z0-9-]+)\s*:/g)) defined.add(match[1]);
+  }
+  const used = [...block.matchAll(/var\(--([a-z0-9-]+)/g)].map((match) => match[1]);
+  assert.ok(used.length >= 2, "the trace block uses motion tokens");
+  for (const name of used) assert.ok(defined.has(name), `motion token --${name} must be defined`);
+});
