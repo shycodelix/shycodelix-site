@@ -467,6 +467,10 @@ body:has(.ho-page)::after {
   transform: translate3d(0, -2px, 0);
   background: var(--ed-accent);
 }
+.ho-pill:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
 
 /* ---------- play: y 1520, h 299. Reel strip + oval play button ---------- */
 .ho-play-sec {
