@@ -1460,7 +1460,7 @@ test("Ava /api/chat exposes the preflight failure code without leaking the key",
 
 test("a newly fetched but old build snapshot is stale, not fresh", async () => {
   const { createStatusReader } = await import("../lib/llm/ava-status-cache.js");
-  let now = Date.parse("2026-12-23T16:00:00Z");
+  const now = Date.parse("2026-12-23T16:00:00Z");
   const read = createStatusReader(async () => ({
     version: "0.4.0", engine: { head: "1725126960a045ccfe8db87deb5608cc24a3dd4c" },
     generated: "2026-12-18T03:26:15.958Z",
