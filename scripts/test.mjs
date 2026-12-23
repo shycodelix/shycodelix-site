@@ -17,7 +17,7 @@ const SUITES = [
   "test-desk-display", "test-desk-fileindex", "test-desk-filework", "test-desk-repair", "test-desk-session",
   "test-desk-store-io", "test-desk-windowmenu", "test-desktop", "test-desktop-wm", "test-engine-core",
   "test-engine-craft", "test-engine-design", "test-engine-revision", "test-engine-sandbox", "test-feed",
-  "test-highscores", "test-home-budget", "test-home-cards", "test-home-parity-publish", "test-home-reveal", "test-home-folio", "test-home-ledger", "test-home-sections", "test-home-scan", "test-home-trace", "test-home-what-motion", "test-home-clients-motion", "test-home-intro-motion", "test-image",
+  "test-highscores", "test-home-budget", "test-home-cards", "test-home-parity-publish", "test-home-reveal", "test-home-folio", "test-home-ledger", "test-home-sections", "test-home-scan", "test-home-trace", "test-home-what-motion", "test-home-clients-motion", "test-home-intro-motion", "test-home-close-motion", "test-image",
   "test-ascii-look", "test-cu-tokens", "test-kanda-dressing", "test-fetch-engine-fallback", "test-kanda-merge", "test-rain-look", "test-storefront-diners", "test-yxz-pages", "test-editorial-index", "test-editorial-wiring", "test-kanda-seeds", "test-freebuff-nudge", "test-lab", "test-library", "test-licences", "test-llm", "test-mobile-first",
   "test-motion", "test-motion-all", "test-nerd", "test-one-cta", "test-os-chrome",
   "test-os-shell", "test-palette", "test-pause-prefs", "test-photo-crops", "test-photos", "test-physics",

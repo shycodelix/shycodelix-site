@@ -1768,3 +1768,25 @@ body:has(.ho-page)::after {
   from { transform: translateX(0); opacity: 0.3; }
   to { transform: translateX(614%); opacity: 0.9; }
 }
+
+/* R-335: contact close rule sweep, a ninth editorial motion piece on the home.
+   It rides the contact close row with a pseudo element, so it adds no DOM, no
+   link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-close .ho-close-row { position: relative; }
+.ho-close .ho-close-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -8px;
+  width: 22%;
+  height: 2px;
+  background: var(--ed-accent);
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ho-close-rule var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-close-rule {
+  from { transform: translateX(0); opacity: 0.3; }
+  to { transform: translateX(355%); opacity: 0.9; }
+}
