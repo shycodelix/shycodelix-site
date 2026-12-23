@@ -242,6 +242,41 @@ async function readView(width, height, mobile, shots) {
   view.scriptKb = await page.evaluate(() => Math.round(performance.getEntriesByType("resource").filter((r) => r.initiatorType === "script").reduce((sum, r) => sum + r.transferSize, 0) / 1024));
   console.log(`  scripts ${view.scriptKb} KiB; long tasks ${JSON.stringify(view.longTasksMs)}; load ${loadMs}ms`);
 
+  // R-405: the fourth desktop row (thirteen at 390) must not overlap
+  // the media strip, and the official mark must actually decode.
+  const archer = page.locator('.ho-clients-wall img[alt="ArcherPerezz logo"]');
+  await archer.scrollIntoViewIfNeeded();
+  await archer.evaluate((img) => img.decode());
+  view.credits = await page.evaluate(() => {
+    const wall = document.querySelector(".ho-clients-wall");
+    const slots = [...wall.children].map((el) => ({
+      name: el.textContent.trim(),
+      bottom: el.getBoundingClientRect().bottom,
+    }));
+    const mark = wall.querySelector('img[alt="ArcherPerezz logo"]');
+    return {
+      names: slots.map((s) => s.name),
+      lastBottom: Math.max(...slots.map((s) => s.bottom)),
+      wallBottom: wall.getBoundingClientRect().bottom,
+      mediaTop: document.querySelector(".ho-clients-media").getBoundingClientRect().top,
+      archerImage: [mark.naturalWidth, mark.naturalHeight],
+    };
+  });
+  for (const name of ["FIFINE", "ArcherPerezz", "Zendee", "Seyrah", "Abcidef"]) {
+    check(view.credits.names.filter((n) => n === name).length === 1, `${width}: ${name} is in the wall exactly once`);
+    check(await page.locator(".ho-brands-group").first().locator(".ho-brands-name").filter({ hasText: name }).count() === 1, `${width}: ${name} is in the first ticker loop`);
+  }
+  check(view.credits.names.length === 26 && new Set(view.credits.names).size === 26, `${width}: 26 distinct credits`);
+  check(view.credits.lastBottom <= view.credits.wallBottom + 1 && view.credits.lastBottom <= view.credits.mediaTop, `${width}: wall rows stay above media`);
+  check(view.credits.archerImage.join("x") === "1600x492", `${width}: ArcherPerezz's official mark decoded`);
+  await page.goto(`${BASE}/work/glitch-agency/`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.getByRole("heading", { name: "SEA creators and brand partnerships" }).waitFor();
+  const caseText = await page.locator(".st-body").innerText();
+  check(caseText.includes("My SEA creator portfolio at Glitch Agency includes ArcherPerezz, Zendee, Seyrah and Abcidef."), `${width}: all four creator credits in actual case`);
+  check(caseText.includes("I closed a content marketing campaign deal with FIFINE for Seyrah."), `${width}: closed FIFINE deal in actual case`);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width}: case horizontal fit`);
+  console.log(`  Glitch credits ${width}: ${view.credits.names.length} distinct wall slots, ArcherPerezz ${view.credits.archerImage.join("x")}, rows contained and case credits present`);
+
   await ctx.close();
   return view;
 }

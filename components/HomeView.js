@@ -340,9 +340,9 @@ export default function HomeView() {
           <h2 className="ed-head ho-head">
             clients<span className="ed-star" aria-hidden="true">*</span>
           </h2>
-          <p className="ho-clients-line">* Teams, brands and organisers on the record.</p>
+          <p className="ho-clients-line">* Teams, brands, organisers and creators on the record.</p>
           <BrandTicker brands={HOME_CLIENTS} />
-          <div className="ho-clients-wall" aria-label="Client logos">
+          <div className="ho-clients-wall" aria-label="Client and creator credits">
             {WALL_ORDER.map((name) => {
               const mark = MARKS.find((entry) => entry.name === name);
               if (mark) {
