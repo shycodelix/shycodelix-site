@@ -1460,7 +1460,7 @@ test("Ava /api/chat exposes the preflight failure code without leaking the key",
 
 test("a newly fetched but old build snapshot is stale, not fresh", async () => {
   const { createStatusReader } = await import("../lib/llm/ava-status-cache.js");
-  let now = Date.parse("2026-12-23T16:00:00Z");
+  const now = Date.parse("2026-12-23T16:00:00Z");
   const read = createStatusReader(async () => ({
     version: "0.4.0", engine: { head: "1725126960a045ccfe8db87deb5608cc24a3dd4c" },
     generated: "2026-12-18T03:26:15.958Z",
@@ -1529,4 +1529,23 @@ test("R-389 hosted Ava retrieves bounded verified project lessons and never part
   assert.equal(lessonContext("hello"), "");
   const dumped = JSON.stringify(HOSTED_LESSONS);
   assert.doesNotMatch(dumped, /secret|private queue|private plan|\| R-\d+/i);
+});
+
+test("R-387 hosted Ava gets the original irreverent tone contract once and other bots stay unchanged", async () => {
+  const ava = systemFor("ava");
+  const marker = /irreverent/i;
+  assert.match(ava, marker);
+  assert.equal((ava.match(new RegExp(marker.source, "gi")) || []).length, 1, "Ava tone instruction appears once");
+  assert.match(ava, /fourth-wall|warm sarcasm/i);
+  assert.match(ava, /no copied character|Deadpool/i);
+  assert.match(ava, /code|patch/);
+  assert.match(ava, /financial|money/);
+  assert.match(ava, /quality-critical/i);
+  assert.match(ava, /outcome.*commit.*model.*next checkbox/i);
+  assert.doesNotMatch(systemFor("freemilk"), marker);
+  assert.doesNotMatch(systemFor("skullmug"), marker);
+  const { avaCodingSystem } = await import("../lib/llm/ava-coding.js");
+  const coding = avaCodingSystem("Fix the parser in lib/llm/parser.js");
+  assert.match(coding, /banter|irreverent/i);
+  assert.match(coding, /outcome.*commit.*model.*next checkbox/i);
 });

@@ -59,7 +59,7 @@ import {
   quipFor,
   statusBrief,
 } from "../../../../packages/avante-engine/src/agent.js";
-import { defectPrompt, dispatchLine, runVerdict, singleLane } from "../../../../lib/llm/improve.js";
+import { defectPrompt, dispatchLine, runVerdict } from "../../../../lib/llm/improve.js";
 import { createPluginHost, pluginsReply } from "../../../../packages/avante-engine/src/plugins/index.js";
 import { imageCommand } from "../../../../packages/avante-engine/src/image.js";
 import MODEL_POLICY from "../../../../packages/avante-engine/registry/models.js";
@@ -807,14 +807,14 @@ export async function POST(request) {
     rememberLane(chatId, routed.lane, routed.model);
     answerModel = routed.model;
     modelText = routed.reply;
-    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: presentationPrompt });
+    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: presentationPrompt, model: answerModel });
   } else {
     const notice = avaFailureNotice(routed?.failure || "");
     const diagnostic = notice.diagnostic;
     // /improve can dispatch a worker before inference, so don't tell a user to replay it.
     const nextStep = improve ? "Check the worker status before running /improve again." : notice.nextStep;
     const body = `${diagnostic}\n${nextStep}`;
-    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body, quip: quipFor("red", { seed }), prompt: presentationPrompt });
+    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body, quip: "", prompt: presentationPrompt });
   }
   if(wantsReview&&routed?.reply)reply += reviewed
     ? "\nA read-only reviewer contributed; no tools were run."
@@ -822,7 +822,8 @@ export async function POST(request) {
   if (buffyNote) reply = `${reply}\n${buffyNote}`;
   // Leave the previous successful model available to /model, but never
   // credit it for an outage or add a fallback diagnostic to chat history.
-  reply = singleLane(reply, answerModel);
+  // Ordinary chat carries no visible model footer; task reports include the
+  // resolved model once through composeReply, and /model stays explicit.
   session.append([
     { kind: "cmd", text: text },
     { kind: modelText ? "out" : "err", text: reply.slice(0, TELEGRAM_LIMIT), exchange: modelExchange(askText, modelText) },
