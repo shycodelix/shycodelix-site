@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { POST } from "../app/api/telegram/webhook/route.server.js";
-import { selectDispatchRun } from "../lib/llm/work-receipt.js";
+import { classifyRequest, selectDispatchRun } from "../lib/llm/work-receipt.js";
 
 const origin = "https://r421.test";
 let updateId = 421000;
@@ -20,6 +20,7 @@ test("R-421 receipt follow-up is caller-bound and whole-run status cannot be fal
   const sends = [], dispatches = [], jobReads = [];
   let runConclusion = "failure";
   let jobConclusion = "failure";
+  let jobsVisible = true;
   globalThis.fetch = async (url, init = {}) => {
     const href = String(url);
     if (href.startsWith("https://raw.githubusercontent.com/")) return json({ schema: 1, engine: { head: "abcdef0" }, generated: "2026-12-23T18:00:00Z" });
@@ -38,7 +39,8 @@ test("R-421 receipt follow-up is caller-bound and whole-run status cannot be fal
     }
     if (href.includes("/actions/runs/") && href.endsWith("/jobs")) {
       jobReads.push(href);
-      return json({ jobs: [
+      if (!jobsVisible) return json({ total_count: 2, jobs: [] });
+      return json({ total_count: 2, jobs: [
         { name: "first check", status: "completed", conclusion: "success" },
         { name: "second check", status: jobConclusion === null ? "in_progress" : "completed", conclusion: jobConclusion },
       ] });
@@ -62,6 +64,9 @@ test("R-421 receipt follow-up is caller-bound and whole-run status cannot be fal
   const failed = await post("/receipt " + id);
   assert.match(failed, /status: failed/);
   assert.doesNotMatch(failed, /status: done/);
+  jobsVisible = false;
+  assert.match(await post("/receipt " + id), /status: failed/);
+  jobsVisible = true;
   const reads = jobReads.length;
   for (const [chat, from] of [[515151, 515151], [424242, 515151]]) {
     const denied = await post("/receipt " + id, chat, from);
@@ -93,4 +98,7 @@ test("R-421 exact run-name token rejects embedded id and commit-message claims",
   const id = "rcpt-1234567890abcdef";
   const candidates = [{ id: 1, name: id + "extra" }, { id: 2, name: "random", head_commit: { message: id } }, { id: 3, display_title: "buffy " + id }];
   assert.equal(selectDispatchRun(candidates, id)?.id, 3);
+  assert.equal(classifyRequest("Fix X, no changes to Y"), "work");
+  assert.equal(classifyRequest("Fix X, do not run test Y"), "work");
+  assert.equal(classifyRequest("Fix X, do not write to docs/README.md"), "work");
 });

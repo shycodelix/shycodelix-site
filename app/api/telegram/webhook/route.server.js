@@ -60,7 +60,7 @@ import {
   statusBrief,
 } from "../../../../packages/avante-engine/src/agent.js";
 import { defectPrompt, dispatchLine, runVerdict } from "../../../../lib/llm/improve.js";
-import { createReceipt, receiptIdFor, receiptReport, selectDispatchRun, updateReceipt } from "../../../../lib/llm/work-receipt.js";
+import { classifyRequest, createReceipt, receiptIdFor, receiptReport, selectDispatchRun, updateReceipt } from "../../../../lib/llm/work-receipt.js";
 import { createPluginHost, pluginsReply } from "../../../../packages/avante-engine/src/plugins/index.js";
 import { imageCommand } from "../../../../packages/avante-engine/src/image.js";
 import MODEL_POLICY from "../../../../packages/avante-engine/registry/models.js";
@@ -542,7 +542,10 @@ async function runJobs(repo, id, token) {
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return [];
-    return (await res.json()).jobs || [];
+    const result = await res.json();
+    // An incomplete or malformed first page is not a complete job list.
+    return Array.isArray(result.jobs) && (result.total_count === undefined || result.total_count === result.jobs.length)
+      ? result.jobs : [];
   } catch {
     return [];
   }
@@ -624,51 +627,53 @@ async function dispatchBuffy(instruction, target, { goal = "", owner = "", reque
   // actually ran; a newer competing run is never selected.
   const run = await latestDispatchRun(repo, token, receiptId);
   const jobs = run ? await runJobs(repo, run.id, token) : [];
-  const verdict = runVerdict(run, jobs);
-  if (run && jobs.length) {
-    const job = jobs[0];
-    const evidence = [{
-      check: job.name || "worker job",
-      summary: `run ${run.id}`,
-      url: run.html_url,
-      status: job.status || "",
-      conclusion: job.conclusion || "",
-      ...(job.conclusion === "success" ? { passed: true } : {}),
-    }];
-    const nextStatus = job.status === "completed" && job.conclusion === "success" ? "done" : receipt.status;
-    const updated = updateReceipt(receipt, { status: nextStatus, evidence, note: "real worker job evidence" });
-    if (updated.ok) receipt = updated.receipt;
-    rememberReceipt(receipt, repo);
-  }
+  const observed = runVerdict(run, jobs);
+  const verdict = run?.status === "completed" && run.conclusion === "success"
+    ? { ...observed, line: `${observed.line}; workflow success is not work verified — acceptance evidence unavailable` }
+    : run?.status === "completed" && run.conclusion && run.conclusion !== "success" && !jobs.length
+      ? { ran: false, link: null, line: `the workflow finished "${run.conclusion}"; job evidence unavailable` }
+      : observed;
+  receipt = receiptWithRun(receipt, run, jobs);
   const result = { wired: true, repo, receipt, receiptId, status: receipt.status, ...verdict };
   rememberReceipt(receipt, repo, result);
   return result;
 }
 
-async function receiptFollowUp(id) {
+function receiptWithRun(receipt, run, jobs) {
+  if (!run) return receipt;
+  const terminal = run.status === "completed";
+  // The worker has no acceptance/landed-commit receipt contract yet. Even a
+  // green run can be a no-op; a job list alone cannot certify work done.
+  const failed = terminal && (run.conclusion === "failure" || jobs.some(job => job.status === "completed" && job.conclusion === "failure"));
+  const terminalFailure = terminal && run.conclusion && run.conclusion !== "success";
+  const status = terminal && run.conclusion === "cancelled" ? "cancelled"
+    : terminal && run.conclusion === "skipped" ? "not_dispatched"
+    : failed || terminalFailure ? "failed"
+    : terminal && run.conclusion === "success" && jobs.length > 0 && jobs.every(job => job.status === "completed" && job.conclusion === "success")
+      ? "accepted" : receipt.status;
+  if (!jobs.length && status === receipt.status) return receipt;
+  const evidence = jobs.map(job => ({
+    check: job.name || "worker job",
+    summary: `run ${run.id}${terminal && run.conclusion === "success" ? "; work acceptance evidence unavailable" : ""}`,
+    url: run.html_url,
+    status: job.status || "",
+    conclusion: job.conclusion || "",
+    ...(job.status === "completed" && job.conclusion === "success" ? { passed: true } : {}),
+  }));
+  return updateReceipt(receipt, { status, evidence, note: "observed workflow evidence, not work acceptance" }).receipt || receipt;
+}
+
+async function receiptFollowUp(id, owner) {
   const stored = receipts.get(id);
-  if (!stored) return receiptReport(null, { id }).line;
+  if (!stored || !owner || stored.receipt.owner !== owner) return receiptReport(null, { id }).line;
   let receipt = stored.receipt;
   const repo = stored.repo || receiptRepos.get(id) || "shycodelix/avante";
   const token = process.env.GH_DISPATCH_TOKEN || "";
   if (token) {
     const run = await latestDispatchRun(repo, token, id);
     const jobs = run ? await runJobs(repo, run.id, token) : [];
-    if (run && jobs.length) {
-      const job = jobs[0];
-      const evidence = [{
-        check: job.name || "worker job",
-        summary: `run ${run.id}`,
-        url: run.html_url,
-        status: job.status || "",
-        conclusion: job.conclusion || "",
-        ...(job.conclusion === "success" ? { passed: true } : {}),
-      }];
-      const nextStatus = job.status === "completed" && job.conclusion === "success" ? "done" : receipt.status;
-      const updated = updateReceipt(receipt, { status: nextStatus, evidence, note: "follow-up read real worker evidence" });
-      if (updated.ok) receipt = updated.receipt;
-      rememberReceipt(receipt, repo);
-    }
+    receipt = receiptWithRun(receipt, run, jobs);
+    rememberReceipt(receipt, repo);
   }
   return receiptReport(receipt, { id }).line;
 }
@@ -794,6 +799,7 @@ export async function POST(request) {
   }
 
   const parsed = parseTelegramCommand(text);
+  const receiptOwner = !Number.isSafeInteger(message.from?.id) || message.from.id <= 0 ? "" : `${chatId}:${message.from.id}`;
 
   // A receipt follow-up is read-only: it reports the exact receipt and its
   // real evidence, or says unavailable. It never dispatches anything.
@@ -803,7 +809,7 @@ export async function POST(request) {
     : null;
   const receiptAsk = directReceipt || mentionedReceipt;
   if (receiptAsk) {
-    const reply = await receiptFollowUp(receiptAsk[1]);
+    const reply = await receiptFollowUp(receiptAsk[1], receiptOwner);
     await typing(token, chatId).catch(() => false);
     await say(token, chatId, reply);
     return new Response(null, { status: 204 });
@@ -878,13 +884,21 @@ export async function POST(request) {
   else if (improve) {
     const target = improve.trim().split(/\s+/)[0];
     const goal = improve.replace(/^\S+\s*/, "").trim() || improve;
+    if (!receiptOwner) {
+      await say(token, chatId, "No dispatch: the requesting sender is unavailable.");
+      return new Response(null, { status: 204 });
+    }
+    if (classifyRequest(goal) === "plan") {
+      await say(token, chatId, `Plan only for ${target}: inspect the named scope, reproduce the issue, outline a minimal change and verification. No dispatch; no work was executed.`);
+      return new Response(null, { status: 204 });
+    }
     const scan = await scanTarget(target);
     askText = defectPrompt(improve, scan);
     // The plan is dispatched before the answer is asked for, so the note rides
     // with the reply: what was dispatched, where its report will appear, or —
     // in the bridge's own words — why nothing was.
     const dispatches = await Promise.all(
-      wiredTargets(target).map((entry) => dispatchBuffy(askText, entry, { goal, owner: chatId, requestId: update.update_id }))
+      wiredTargets(target).map((entry) => dispatchBuffy(askText, entry, { goal, owner: receiptOwner, requestId: update.update_id }))
     );
     buffyNote = dispatches
       .map((dispatched) =>
