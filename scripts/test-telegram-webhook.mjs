@@ -23,6 +23,7 @@ import assert from "node:assert/strict";
 import { setImmediate as flushImmediate } from "node:timers/promises";
 
 import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
+import { connectPrivateEdits } from "../lib/llm/ava-private-edit.js";
 import { botSystemPrompt, contextFromStatus, TELEGRAM_COALESCE_MS } from "../packages/avante-engine/src/agent.js";
 import MODEL_POLICY from "../packages/avante-engine/registry/models.js";
 
@@ -797,4 +798,39 @@ test("an ambiguous Telegram send error is recorded and never resent", async () =
   }
   assert.equal(sentText().length, 1);
   assert.deepEqual(warnings, [["ava.telegram.delivery", { reason: "unknown_delivery", partial: false }]]);
+});
+
+test("private caption intake waits for commit, and a failed receipt cannot suppress a retry", async t => {
+  t.after(() => connectPrivateEdits(null));
+  const request = (fields = {}, secret = SECRET) => new Request(ORIGIN + "/api/telegram/webhook", {
+    method: "POST",
+    headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
+    body: JSON.stringify({ update_id: 700001, message: {
+      chat: { type: "private", id: 424242 }, from: { id: 424242 }, message_id: 17,
+      video: { file_id: "opaque" }, caption: "/edit trim 1-4\ncaption 2-3 Hello", ...fields,
+    } }),
+  });
+  assert.equal((await POST(request())).status, 503);
+  let attempts = 0, resolveWrite;
+  connectPrivateEdits({ owner: 424242, accept(update) {
+    attempts++;
+    assert.equal(update.message.video.file_id, "opaque");
+    if (attempts === 1) throw Error("disk full");
+    return new Promise(resolve => { resolveWrite = resolve; });
+  } });
+  assert.equal((await POST(request({}, "wrong"))).status, 403);
+  for (const fields of [
+    { from: { id: 515151 } }, { chat: { type: "group", id: 424242 } },
+    { from: { id: 515151 }, chat: { type: "private", id: 515151 } },
+    { from: { id: 999999 }, chat: { type: "private", id: 999999 } },
+  ]) assert.equal((await POST(request(fields))).status, 204);
+  assert.equal(attempts, 0);
+  assert.equal((await POST(request())).status, 503);
+  let acknowledged = false;
+  const result = POST(request()).then(r => { acknowledged = true; return r; });
+  await flushImmediate();
+  assert.equal(attempts, 2);
+  assert.equal(acknowledged, false);
+  resolveWrite(true);
+  assert.equal((await result).status, 204);
 });
