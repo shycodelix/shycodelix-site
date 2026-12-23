@@ -25,6 +25,7 @@ import { setImmediate as flushImmediate } from "node:timers/promises";
 import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
 import { botSystemPrompt, contextFromStatus, isStateQuestion, TELEGRAM_COALESCE_MS } from "../packages/avante-engine/src/agent.js";
 import MODEL_POLICY from "../packages/avante-engine/registry/models.js";
+import { classifyRequest, createReceipt, receiptReport, selectDispatchRun } from "../lib/llm/work-receipt.js";
 
 const ORIGIN = "https://site.test";
 const SECRET = "s3cret-webhook-value";
@@ -976,4 +977,193 @@ test("R-387: mock free provider gets Ava's original tone contract and task repor
   assert.doesNotMatch(text, /we are so back/);
   assert.equal(chatRequests.at(-1).messages[1].content, "fix the parser in lib/llm/router.js");
   assert.equal(shellRequests.length, 0);
+});
+
+
+test("R-390: /improve dispatch carries a correlated receipt and never links a competing run", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatched = null;
+  const jobReads = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
+      dispatched = JSON.parse(init.body);
+      return new Response(null, { status: 204 });
+    }
+    if (href.includes("/actions/runs/1/jobs")) {
+      jobReads.push(href);
+      return json({ jobs: [{ name: "Verify (and, with a patch, land) the tree", status: "in_progress", conclusion: null }] });
+    }
+    if (href.includes("/actions/runs?event=repository_dispatch")) {
+      const rid = dispatched?.client_payload?.receipt_id || "missing";
+      return json({
+        workflow_runs: [
+          { id: 999, name: "buffy unrelated", display_title: "buffy unrelated", status: "in_progress", conclusion: null, html_url: "https://github.com/shycodelix/avante/actions/runs/999", created_at: "2026-12-23T20:10:00Z" },
+          { id: 1, name: `buffy ${rid}`, display_title: `buffy ${rid}`, status: "in_progress", conclusion: null, html_url: "https://github.com/shycodelix/avante/actions/runs/1", created_at: "2026-12-23T20:09:00Z" },
+        ],
+      });
+    }
+    if (href.includes("/actions/runs?per_page=5&status=failure")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  await POST(post("/improve avante Check the release notes.", 999001));
+  assert.ok(dispatched, "the positive dispatch happened once");
+  const payload = dispatched.client_payload;
+  assert.match(payload.receipt_id, /^rcpt-[0-9a-f]{16}$/);
+  assert.equal(payload.goal, "Check the release notes.", "payload goal retains the actual user instruction");
+  assert.equal(payload.intent_brief.goal, "Check the release notes.");
+  assert.ok(["queued", "accepted"].includes(payload.receipt_status), "status starts queued/accepted, not done");
+  assert.notEqual(payload.receipt_status, "done");
+  assert.equal(payload.instruction.includes("Check the release notes."), true);
+  const text = sentText().at(-1);
+  assert.match(text, new RegExp(payload.receipt_id));
+  assert.match(text, /https:\/\/github\.com\/shycodelix\/avante\/actions\/runs\/1\b/);
+  assert.doesNotMatch(text, /runs\/999/, "the newer competing run is never linked");
+  assert.deepEqual(jobReads.length, 1, "jobs are read only for the matching run");
+
+  sends = [];
+  await POST(post(`/receipt ${payload.receipt_id}`, 999001));
+  const follow = sentText().at(-1);
+  assert.match(follow, new RegExp(`receipt: ${payload.receipt_id}`));
+  assert.match(follow, /status: accepted|status: queued/);
+  assert.match(follow, /Verify \(and, with a patch, land\) the tree/);
+  assert.match(follow, /runs\/1\b/);
+  assert.doesNotMatch(follow, /runs\/999/);
+
+  sends = [];
+  await POST(post("/receipt rcpt-0000000000000000", 999001));
+  assert.match(sentText().at(-1), /unavailable/i);
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+});
+
+test("R-390: a denied /improve dispatch is refused with its receipt, no link and no second execution", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatches = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
+      dispatches += 1;
+      return new Response("denied", { status: 403 });
+    }
+    if (href.includes("/actions/runs")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  const update = 883001;
+  await POST(post("/improve avante Check the release notes.", 999001, { id: update }));
+  const text = sentText().at(-1);
+  assert.match(text, /No Buffy session was dispatched: GitHub refused the dispatch \(HTTP 403\)/);
+  assert.match(text, /rcpt-[0-9a-f]{16}/);
+  assert.doesNotMatch(text, /https?:\/\//, "no link on a refusal");
+  await POST(post("/improve avante Check the release notes.", 999001, { id: update }));
+  assert.equal(dispatches, 1, "Telegram's retry does not dispatch a second session");
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+});
+
+test("R-390: a timed-out /improve dispatch is honestly unknown and not retried into a duplicate", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatches = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
+      dispatches += 1;
+      const error = new Error("timed out");
+      error.name = "TimeoutError";
+      throw error;
+    }
+    if (href.includes("/actions/runs")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  const update = 883002;
+  await POST(post("/improve avante Check the release notes.", 999001, { id: update }));
+  const text = sentText().at(-1);
+  assert.match(text, /outcome unknown|timed out/i);
+  assert.match(text, /rcpt-[0-9a-f]{16}/);
+  assert.doesNotMatch(text, /https?:\/\//, "no link when the outcome is unknown");
+  await POST(post("/improve avante Check the release notes.", 999001, { id: update }));
+  assert.equal(dispatches, 1, "a retry reuses the receipt and does not dispatch again");
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+});
+
+test("R-390: receipt helpers keep playback non-executing and select only the matching run", () => {
+  assert.equal(classifyRequest("Play the last clip"), "playback");
+  const playback = createReceipt({ owner: "8576940346", goal: "Play the last clip", source: "telegram" });
+  assert.equal(playback.readOnly, true);
+  assert.equal(playback.ok, false);
+  const created = createReceipt({ owner: "8576940346", goal: "Check the release notes.", source: "telegram", requestId: "42" });
+  assert.equal(created.ok, true);
+  assert.ok(["queued", "accepted"].includes(created.receipt.status));
+  assert.equal(receiptReport(created.receipt).ok, true);
+  const runs = [
+    { id: 2, name: "buffy unrelated", display_title: "buffy unrelated" },
+    { id: 1, name: `buffy ${created.receipt.id}`, display_title: `buffy ${created.receipt.id}` },
+  ];
+  const picked = selectDispatchRun(runs, created.receipt.id);
+  assert.equal(picked.id, 1, "a competing run is never selected");
+  assert.equal(selectDispatchRun(runs, "rcpt-0000000000000000"), null);
+});
+
+
+test("R-390: /improve with no dispatch token fails closed without a receipt or network call", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatches = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/dispatches")) {
+      dispatches += 1;
+      return new Response(null, { status: 204 });
+    }
+    if (href.includes("/actions/runs?per_page=5&status=failure")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  await POST(post("/improve avante Check the release notes.", 999001));
+  const text = sentText().at(-1);
+  assert.match(text, /No Buffy session was dispatched: GH_DISPATCH_TOKEN is not set on this host/);
+  assert.doesNotMatch(text, /rcpt-[0-9a-f]{16}/);
+  assert.equal(dispatches, 0, "missing credentials never reach the network");
+});
+
+test("R-390: an unknown job is reported as unavailable evidence, not a done receipt or link", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatched = null;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
+      dispatched = JSON.parse(init.body);
+      return new Response(null, { status: 204 });
+    }
+    if (href.includes("/actions/runs/1/jobs")) return new Response("not found", { status: 404 });
+    if (href.includes("/actions/runs?event=repository_dispatch")) {
+      const rid = dispatched?.client_payload?.receipt_id || "missing";
+      return json({ workflow_runs: [{ id: 1, name: `buffy ${rid}`, display_title: `buffy ${rid}`, status: "in_progress", conclusion: null, html_url: "https://github.com/shycodelix/avante/actions/runs/1" }] });
+    }
+    if (href.includes("/actions/runs?per_page=5&status=failure")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  await POST(post("/improve avante Check the release notes.", 999001));
+  const payload = dispatched.client_payload;
+  const text = sentText().at(-1);
+  assert.match(text, /no job evidence yet/i);
+  assert.doesNotMatch(text, /https?:\/\//, "no link when the job is unknown");
+  assert.notEqual(payload.receipt_status, "done");
+  sends = [];
+  await POST(post(`/receipt ${payload.receipt_id}`, 999001));
+  const follow = sentText().at(-1);
+  assert.match(follow, /evidence: unavailable/);
+  assert.doesNotMatch(follow, /runs\/1/, "unknown job never becomes a link");
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
 });
