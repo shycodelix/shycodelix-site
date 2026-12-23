@@ -1070,6 +1070,10 @@ body:has(.ho-page)::after {
   font: 600 12px var(--ed-text); cursor: pointer;
 }
 .ho-brands-toggle:is(:hover,:focus-visible,[aria-pressed="true"]) { border-color: currentColor; }
+.ho-brands-toggle:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
 [data-yx-paused] .ho-brands-toggle { display: none; }
 .ho-work-media[data-art="mark"] img { box-sizing: border-box; object-fit: contain; padding: 12%; background: #17181d; }
 .ho-brands-group {
