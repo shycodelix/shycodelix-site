@@ -1549,3 +1549,78 @@ test("R-387 hosted Ava gets the original irreverent tone contract once and other
   assert.match(coding, /banter|irreverent/i);
   assert.match(coding, /outcome.*commit.*model.*next checkbox/i);
 });
+
+test("R-407 parses legacy fenced rows, historical closures, blocked rows and Manila dates", async () => {
+  const { summarizeRoadmap, roadmapSummaryText } = await import("../lib/llm/ava-roadmap.js");
+  const head = "7".repeat(40);
+  const ledger = [
+    "PRIVATE_PROOF_SENTINEL",
+    "| ID | item | repo | files | status | proof | needs |",
+    "|---|---|---|---|---|---|---|",
+    "| R-054 | old | avante | files | `[x] 64678cc 2026-12-12T05:41Z` | proof text | — |",
+    "| R-180 | hist | avante | files | `[~] hosanna r180 2026-12-23T02:07Z` | [x] " + "a".repeat(40) + " 2026-12-23T04:15Z hosanna | — |",
+    "| R-403 | done | avante | files | [x] " + "b".repeat(40) + " 2026-12-23T16:00Z hosanna | proof | — |",
+    "| R-404 | done | avante | files | [x] " + "c".repeat(40) + " 2026-12-23T15:59Z buffy | proof | — |",
+    "| R-387 | active | avante | files | [~] buffy p33 2026-12-23T17:19Z | proof | — |",
+    "| R-168 | blocked | avante | files | `[!] waiting-on-andy` | proof | — |",
+    "| R-901 | pending | avante | files | `[ ]` | — | — |",
+  ].join("\n");
+  const out = summarizeRoadmap(ledger, { sha: head, observedAt: "2026-12-23T17:27:50.000Z" });
+  assert.equal(out.ok, true);
+  assert.deepEqual(out.counts, { total: 7, done: 4, claimed: 1, pending: 1, blocked: 1 });
+  assert.equal(out.rows.find((row) => row.id === "R-054").state, "done");
+  assert.equal(out.rows.find((row) => row.id === "R-180").state, "done");
+  assert.equal(out.rows.find((row) => row.id === "R-180").owner, "hosanna");
+  assert.equal(out.rows.find((row) => row.id === "R-180").date, "2026-12-23");
+  assert.equal(out.rows.find((row) => row.id === "R-403").date, "2026-12-24");
+  assert.equal(out.rows.find((row) => row.id === "R-404").date, "2026-12-23");
+  assert.equal(out.rows.find((row) => row.id === "R-168").state, "blocked");
+  const text = roadmapSummaryText(out, { question: "What was done today?" });
+  assert.match(text, /canonical recorded/i);
+  assert.match(text, /not independently verified/i);
+  const todayLine = text.split("\n").find((line) => line.includes("Done ids on 2026-12-24")) || "";
+  assert.match(todayLine, /R-403/);
+  assert.doesNotMatch(todayLine, /R-404/);
+  assert.doesNotMatch(todayLine, /R-180/);
+  assert.doesNotMatch(JSON.stringify(out), /PRIVATE_/);
+  for (const bad of [
+    ledger + "\n| R-902 | bad | avante | files | [x] nothex 2026-12-23T10:00Z buffy | p | — |",
+    ledger + "\n| R-903 | bad | avante | files | [~] buffy bogus | p | — |",
+    ledger + "\n| R-403 | duplicate conflicting | avante | files | [x] " + "d".repeat(40) + " 2026-12-23T16:00Z buffy | p | — |",
+  ]) {
+    const result = summarizeRoadmap(bad, { sha: head, observedAt: "2026-12-23T17:27:50.000Z" });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "malformed-ledger");
+  }
+  const identical = summarizeRoadmap(ledger + "\n| R-901 | pending | avante | files | `[ ]` | — | — |", { sha: head, observedAt: "2026-12-23T17:27:50.000Z" });
+  assert.equal(identical.ok, true);
+  assert.equal(identical.counts.total, 7);
+});
+
+test("R-407 exact 7ae779 roadmap fixture counts canonical closures and Manila today", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { summarizeRoadmap, roadmapSummaryText } = await import("../lib/llm/ava-roadmap.js");
+  const fixture = readFileSync(new URL("./fixtures/roadmap-7ae7792338b35b11d501145f8350550694cc0b2a.md", import.meta.url), "utf8");
+  assert.equal(new TextEncoder().encode(fixture).length, 514845);
+  const sha = "7ae7792338b35b11d501145f8350550694cc0b2a";
+  const out = summarizeRoadmap(fixture, { sha, observedAt: "2026-12-23T17:27:50.000Z" });
+  assert.equal(out.ok, true);
+  assert.deepEqual(out.counts, { total: 399, done: 380, claimed: 2, pending: 15, blocked: 2 });
+  assert.equal(out.rows.find((row) => row.id === "R-054").state, "done");
+  assert.equal(out.rows.find((row) => row.id === "R-180").state, "done");
+  assert.equal(out.rows.find((row) => row.id === "R-180").owner, "hosanna");
+  assert.equal(out.rows.find((row) => row.id === "R-168").state, "blocked");
+  for (const id of ["R-403", "R-386", "R-389", "R-404"]) assert.equal(out.rows.find((row) => row.id === id).date, "2026-12-24");
+  assert.equal(out.rows.find((row) => row.id === "R-380").date, "2026-12-23");
+  const oldRows = fixture.split(/\r?\n/).filter((line) => line.startsWith("| R-") && !line.startsWith("| R-054 ")).join("\n");
+  const old = summarizeRoadmap(oldRows, { sha, observedAt: "2026-12-23T17:27:50.000Z" });
+  assert.equal(old.ok, true);
+  assert.deepEqual(old.counts, { total: 398, done: 379, claimed: 2, pending: 15, blocked: 2 });
+  const text = roadmapSummaryText(out, { question: "Which rows are done today?" });
+  const todayLine = text.split("\n").filter((line) => line.includes("Done ids on 2026-12-24")).join("\n");
+  for (const id of ["R-403", "R-386", "R-389", "R-404"]) assert.match(todayLine, new RegExp(id));
+  assert.doesNotMatch(todayLine, /R-380/);
+  assert.match(text, /canonical recorded/i);
+  assert.match(text, /not independently verified/i);
+  assert.doesNotMatch(JSON.stringify(out), /PRIVATE|Primary year-end|\| R-\d+/);
+});
