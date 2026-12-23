@@ -1746,3 +1746,25 @@ body:has(.ho-page)::after {
   from { transform: translateX(0); opacity: 0.3; }
   to { transform: translateX(525%); opacity: 0.9; }
 }
+
+/* R-326: intro statement rule sweep, an eighth editorial motion piece on the home.
+   It rides the intro statement with a pseudo element, so it adds no DOM, no
+   link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-intro .ho-stmt { position: relative; }
+.ho-intro .ho-stmt::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -8px;
+  width: 14%;
+  height: 2px;
+  background: var(--ed-accent);
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ho-intro-rule var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-intro-rule {
+  from { transform: translateX(0); opacity: 0.3; }
+  to { transform: translateX(614%); opacity: 0.9; }
+}
