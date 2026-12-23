@@ -24,7 +24,7 @@
     "check:api": "node scripts/api-docs.mjs",
     "check:llm": "node --test scripts/test-llm.mjs scripts/test-balance.mjs scripts/test-telegram-webhook.mjs",
     "check:wasm": "node scripts/check-wasm.mjs",
-    "check:avante": "node scripts/check-avante.mjs && node scripts/smoke-avante.mjs",
+    "check:avante": "node scripts/check-avante.mjs && node scripts/smoke-avante.mjs && node --test scripts/test-wasm-boot.mjs",
     "check:avante:drift": "node scripts/check-avante-drift.mjs",
     "bench:wasm": "node scripts/bench-wasm.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
