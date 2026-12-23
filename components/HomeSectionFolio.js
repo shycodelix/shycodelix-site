@@ -38,7 +38,7 @@ export default function HomeSectionFolio() {
               <a
                 href={`#${section.id}`}
                 aria-label={section.label}
-                aria-current={current ? "true" : undefined}
+                aria-current={current ? "location" : undefined}
                 data-active={current ? "true" : undefined}
               >
                 <span className="ho-folio-n" aria-hidden="true">{section.marker}</span>

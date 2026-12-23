@@ -25,7 +25,7 @@ test("home renders exactly one section folio using editorialSections", () => {
   assert.match(folio, /SECTIONS\.map\(\(section\)/);
   assert.doesNotMatch(folio + view, /yanxinzhang\.com|yanxin/i, "pattern only, no reference link or name in the home source");
   assert.match(folio, /aria-label="Section progress"/);
-  assert.match(folio, /aria-current=\{current \? "true" : undefined\}/);
+  assert.match(folio, /aria-current=\{current \? "location" : undefined\}/);
   assert.match(folio, /IntersectionObserver/);
 });
 
