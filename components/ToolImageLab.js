@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { ASCII_LOOKS, asciiLook } from "../lib/ascii-look";
 import { alphaBounds, asciiArt, bytes as humanBytes, fitBox } from "../lib/nerd";
 import { nameFor, saveBlob } from "../lib/save";
 import FileDrop from "./FileDrop";
@@ -42,6 +43,7 @@ export default function ToolImageLab({ onBack, initialPayload }) {
   const [dataUri, setDataUri] = useState("");
   const [ascii, setAscii] = useState("");
   const [asciiWidth, setAsciiWidth] = useState("96");
+  const [look, setLook] = useState("original");
   const [note, setNote] = useState("");
   // Which read produced the trim box: the engine's, this thread's own, or none
   // yet — a visitor pressing Trim at once should know which one answered.
@@ -246,7 +248,7 @@ export default function ToolImageLab({ onBack, initialPayload }) {
     sample.height = rows;
     const context = sample.getContext("2d", { willReadFrequently: true });
     context.drawImage(element, 0, 0, columns, rows);
-    setAscii(asciiArt(context.getImageData(0, 0, columns, rows).data, columns, rows));
+    setAscii(asciiLook(asciiArt(context.getImageData(0, 0, columns, rows).data, columns, rows), look));
     setNote(`${columns} columns · ${rows} rows of ASCII, drawn in this tab`);
   }
 
@@ -383,6 +385,10 @@ export default function ToolImageLab({ onBack, initialPayload }) {
           <div className="wb-row">
             <label className="tool-label" htmlFor="px-ascii-width" style={{ flex: "0 0 auto" }}>Columns</label>
             <input id="px-ascii-width" className="tool-input tool-input-short" type="number" min="20" max="160" value={asciiWidth} onChange={(event) => setAsciiWidth(event.target.value)} />
+            <label className="tool-label" htmlFor="px-ascii-look" style={{ flex: "0 0 auto" }}>Look</label>
+            <select id="px-ascii-look" className="tool-input tool-input-short" value={look} onChange={(event) => setLook(event.target.value)}>
+              {ASCII_LOOKS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
             <button type="button" className="px-btn" onClick={makeAscii}>Generate ASCII art</button>
             {ascii && <button type="button" className="px-btn" onClick={() => saveBlob(new Blob([ascii], { type: "text/plain;charset=utf-8" }), nameFor(fileName.current, "txt"))}>Download text</button>}
             {ascii && <button type="button" className="px-btn" onClick={() => copy(ascii, "ASCII art copied.")}>Copy</button>}

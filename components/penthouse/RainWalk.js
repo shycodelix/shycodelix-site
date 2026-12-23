@@ -13,7 +13,8 @@ const directions=[["up","↑"],["left","←"],["down","↓"],["right","→"]];
 function hint(s){
   if(s.phase==="opened")return s.drink+" · opened";
   if(s.phase==="held"||s.phase==="inspect")return s.drink+" · sealed";
-  if(!s.near)return s.greeted?greeting:"Walk toward the blue vending machine.";
+  if(!s.near)return s.line||(s.greetingTicks?greeting:"Walk toward the blue vending machine.");
+  if(s.phase==="idle"&&s.line)return s.line;
   if(s.phase==="dispense")return "Dispensing…";
   return s.phase==="ready"?"Your can is in the tray.":"Pick a drink.";
 }
@@ -71,9 +72,10 @@ export default function RainWalk({onExit}) {
       });
       audio?.update(room.player,machine);
       view.draw(now);
-      const key=[s.phase,s.near,s.greeted].join();
+      const key=[s.phase,s.near,!!s.greetingTicks].join();
       if(previous!==key){previous=key;setHud({...s});}
       panel.dataset.tick=room.steps;
+      panel.dataset.x=room.player.x;
       panel.dataset.z=room.player.z;
     }
     const events=[[window,"keydown",down],[window,"keyup",up],[window,"blur",clear],

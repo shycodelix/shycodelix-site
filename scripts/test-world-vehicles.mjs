@@ -114,3 +114,95 @@ test("the two presets differ as a hatch and a coupe should", () => {
   assert.ok(CARS.coupe.top > CARS.hatch.top, "the coupe is faster");
   assert.ok(CARS.hatch.grip > CARS.coupe.grip, "the hatch turns tighter");
 });
+
+/* ---------- Track A: bounded handling and wet-road grip improvements ---------- */
+
+test("INV8 — wet road reduces grip and braking, never more than dry", () => {
+  const turnOn = (wet) => {
+    let c = createCar("coupe");
+    c = drive(c, { throttle: 1 }, 2, { bound: BIG, wet });
+    const before = c.heading;
+    c = drive(c, { throttle: 1, steer: 1 }, 1, { bound: BIG, wet });
+    return Math.abs(c.heading - before);
+  };
+  const dryTurn = turnOn(false);
+  const wetTurn = turnOn(true);
+  assert.ok(dryTurn > 0.1, `dry car turns (${dryTurn})`);
+  assert.ok(wetTurn < dryTurn, `wet turn ${wetTurn} must be less than dry ${dryTurn}`);
+
+  const stopAfter = (wet) => {
+    let c = drive(createCar("coupe"), { throttle: 1 }, 2, { bound: BIG, wet });
+    const start = c.speed;
+    c = driveStep(c, { brake: 1 }, dt, { bound: BIG, wet });
+    return start - c.speed;
+  };
+  const dryDecel = stopAfter(false);
+  const wetDecel = stopAfter(true);
+  assert.ok(wetDecel < dryDecel, `wet braking ${wetDecel} must be weaker than dry ${dryDecel}`);
+  assert.ok(wetDecel > 0, "wet road still brakes");
+});
+
+test("INV10 — wet turning scrubs speed; dry turns and wet straights stay identical", () => {
+  const run = (wet, steer) => {
+    let c = drive(createCar("coupe"), { throttle: 1 }, 2, { bound: BIG, wet });
+    c = drive(c, { throttle: 1, steer }, 1, { bound: BIG, wet });
+    return c;
+  };
+  const dryTurn = run(false, 1);
+  const wetTurn = run(true, 1);
+  const dryStraight = run(false, 0);
+  const wetStraight = run(true, 0);
+  assert.ok(wetTurn.speed < dryTurn.speed - 0.02, `wet turn ${wetTurn.speed} must scrub speed below dry ${dryTurn.speed}`);
+  assert.ok(wetTurn.speed > 0, "the wet car still drives out of the turn");
+  assert.ok(Math.abs(wetTurn.heading - dryTurn.heading) > 0.05, "the wet car still turns");
+  assert.ok(Math.abs(dryTurn.speed - dryStraight.speed) < 1e-9, "dry turning keeps its exact speed");
+  assert.ok(Math.abs(wetStraight.speed - dryStraight.speed) < 1e-9, "wet straight running keeps its exact speed");
+});
+
+test("INV9 — a creeping car cannot pivot on the spot; turn per metre is bounded", () => {
+  for (const speed of [0.05, 0.1, 0.2, 0.5, 1, 2]) {
+    const start = createCar("coupe");
+    start.speed = speed;
+    const next = driveStep(start, { steer: 1 }, dt, { bound: BIG });
+    const moved = Math.hypot(next.x - start.x, next.z - start.z);
+    const turned = Math.abs(next.heading - start.heading);
+    assert.ok(moved > 0, `speed ${speed} moved`);
+    assert.ok(turned / moved <= 1.25, `speed ${speed}: ${(turned / moved).toFixed(2)} rad/m pivots in place`);
+  }
+  // at normal road speed the same steer still turns the car clearly
+  let rolling = drive(createCar("coupe"), { throttle: 1 }, 2, { bound: BIG });
+  const h0 = rolling.heading;
+  rolling = drive(rolling, { throttle: 0.4, steer: 1 }, 0.5, { bound: BIG });
+  assert.ok(Math.abs(rolling.heading - h0) > 0.08, "normal-speed steering is kept");
+});
+
+test("INV11 — damage cuts steering grip; fresh handling and straight-line speed stay exact", () => {
+  const turn = (damage, wet = false) => {
+    let c = createCar("coupe");
+    c = drive(c, { throttle: 1 }, 2, { bound: BIG, wet });
+    c = { ...c, damage };
+    const h0 = c.heading;
+    c = drive(c, { throttle: 1, steer: 1 }, 1, { bound: BIG, wet });
+    return Math.abs(c.heading - h0);
+  };
+  const fresh = turn(0);
+  const half = turn(0.5);
+  const wreck = turn(1);
+  assert.ok(fresh > 0.1, `a fresh car turns (${fresh})`);
+  assert.ok(half < fresh, `damaged turn ${half} must be less than fresh ${fresh}`);
+  assert.ok(wreck < half, `wrecked turn ${wreck} must be less than half-damaged ${half}`);
+  assert.ok(wreck > fresh * 0.5, "a wrecked car still steers");
+  const wetWreck = turn(1, true);
+  assert.ok(wetWreck > 0.02 && wetWreck < wreck, "wet road still reduces damaged grip");
+
+  const straight = (damage) => {
+    let c = createCar("coupe");
+    c = { ...c, damage };
+    return drive(c, { throttle: 1 }, 0.2, { bound: BIG });
+  };
+  const s0 = straight(0);
+  const s1 = straight(1);
+  assert.ok(Math.abs(s0.speed - s1.speed) < 1e-9, "damage does not change acceleration or speed");
+  assert.equal(s0.x, s1.x);
+  assert.equal(s0.z, s1.z);
+});

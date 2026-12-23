@@ -565,6 +565,8 @@ async function chat(request, env, ctx) {
     mode: out.mode,
     hops: out.hops,
     ms: out.ms,
+    failure: out.failure || null,
+    fallback: out.fallback === true,
     tokensSaved: packed.tokensSaved,
     // The resolved model id that answered, the lane and its time, and the money
     // state. Never a model name we did not see answer.

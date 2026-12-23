@@ -1,11 +1,14 @@
 import BrandTicker from "./BrandTicker";
 import MotionField from "./MotionField";
+import HomeSectionFolio from "./HomeSectionFolio";
+import HomeChapterLedger from "./HomeChapterLedger";
 import Link from "next/link";
 import Reveal from "./Reveal";
 import { photoByName } from "../app/photo-set.js";
 import HomeTone from "./HomeTone";
 import { socialLinks } from "../data/resume";
 import { SITE_URL } from "../lib/site/canonical";
+import { editorialSections, indexRows } from "../lib/editorial-index.js";
 import {
   HOME_CLIENTS,
   HOME_EMAIL,
@@ -38,6 +41,8 @@ const FOCUS = {
 };
 const focusOf = (src) => FOCUS[src] || focusFor(src);
 const rowSrc = (src) => (src.startsWith("/og/") ? `${src}?v=2` : src);
+const HOME_SECTIONS = editorialSections();
+const FEATURED_WORKS = indexRows(HOME_WORKS);
 
 /* Real photos and real project images only. Decorative collage tiles carry an
    empty alt and live behind aria-hidden; content images name the work/person. */
@@ -207,7 +212,21 @@ export default function HomeView() {
               <Tile key={i} item={item} className={`ho-strip-tile ho-strip-tile-${i}`} />
             ))}
           </div>
+          <nav className="ho-editorial-index" aria-label="Editorial index">
+            <span className="ho-editorial-index-k">index</span>
+            <ol>
+              {HOME_SECTIONS.map((section) => (
+                <li key={section.id}>
+                  <a href={`#${section.id}`}>
+                    <span aria-hidden="true">{section.marker}</span> {section.label}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
         </section>
+
+        <HomeChapterLedger />
 
         <Reveal as="section" className="ho-intro ed-sec--intro" id="intro" aria-label="Statement">
           <p className="ed-stmt ho-stmt">
@@ -255,8 +274,8 @@ export default function HomeView() {
           <h2 className="ed-head ho-head ho-featured-head">
             featured work<span className="ed-star" aria-hidden="true">*</span>
           </h2>
-          <div className="ho-works" style={{ "--work-count": HOME_WORKS.length }}>
-            {HOME_WORKS.map((work, i) => (
+          <div className="ho-works" style={{ "--work-count": FEATURED_WORKS.length }}>
+            {FEATURED_WORKS.map((work, i) => (
               <Link className="ho-work" href={`/work/${work.slug}`} key={work.slug}>
                 <span className="ho-work-media" data-art={work.mediaFit}>
                   <img
@@ -268,7 +287,7 @@ export default function HomeView() {
                     decoding="async"
                     style={{ objectPosition: work.media.startsWith("/og/") ? "50% 50%" : (work.mediaFocus || focusOf(work.media)) }}
                   />
-                  <span className="ho-work-tag">{work.pill}</span>
+                  <span className="ho-work-tag">{work.position} · {work.pill}</span>
                 </span>
                 <span className="ho-work-copy">
                   <span className="ho-work-title">
@@ -373,6 +392,7 @@ export default function HomeView() {
           </div>
         </Reveal>
       </main>
+      <HomeSectionFolio />
     </div>
   );
 }

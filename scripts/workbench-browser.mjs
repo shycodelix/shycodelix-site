@@ -323,6 +323,40 @@ try {
   assert.deepEqual(pageRequests.filter((entry) => entry.includes("/avante/pkg/")), [], "the desk/room flow requested /avante/pkg/");
   console.log(`workbench avante network entries: ${JSON.stringify(pageRequests)}`);
 
+  /* ---------- R403: the real cartridge must boot the deployed raw module ---------- */
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    const ctx = await browser.newContext({
+      viewport: { width, height },
+      hasTouch: width === 390,
+      isMobile: width === 390,
+    });
+    const p = await ctx.newPage();
+    const rawResponses = [];
+    const typedRequests = [];
+    const faults = [];
+    p.on("response", (response) => {
+      if (new URL(response.url()).pathname === "/avante/avante_engine.wasm") {
+        rawResponses.push(response.ok());
+      }
+    });
+    p.on("request", (request) => {
+      if (new URL(request.url()).pathname.includes("/avante/pkg/")) typedRequests.push(request.url());
+    });
+    p.on("pageerror", (error) => faults.push(error.message));
+    try {
+      await p.goto(`${base}/play/cartridge/?game=arena`, { waitUntil: "domcontentloaded" });
+      const cartridge = p.locator('[data-cartridge="arena"]');
+      await cartridge.waitFor({ timeout: 30000 });
+      await cartridge.getByText("avante engine · wasm", { exact: true }).waitFor({ timeout: 30000 });
+      assert.ok(rawResponses.includes(true), `${width}: no successful raw wasm response`);
+      assert.deepEqual(typedRequests, [], `${width}: raw boot requested typed bindings`);
+      assert.deepEqual(faults, [], `${width}: cartridge page errors`);
+      console.log(`raw wasm cartridge boot passed at ${width}×${height}`);
+    } finally {
+      await ctx.close();
+    }
+  }
+
   /* ---------- the flow's own verdict ---------- */
   assert.deepEqual(pageErrors, [], `the page threw nothing: ${pageErrors.join(" | ")}`);
   assert.deepEqual(pageConsole, [], `the page logged nothing: ${pageConsole.join(" | ")}`);

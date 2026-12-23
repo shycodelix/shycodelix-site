@@ -132,13 +132,29 @@ try{
     assert(metrics.submissions>0);
     console.log(width,"decode ms",await canvas.getAttribute("data-decode-ms"),metrics);
     const cdp=await page.context().newCDPSession(page);
-    const vector=walk.locator('[data-direction="up"]');
-    const b=await vector.boundingBox();
-    if(mobile)await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});
-    else await page.keyboard.down("w");
-    await page.waitForFunction(()=>+document.querySelector("dialog[data-phase]").dataset.z<=-3.85);
-    if(mobile)await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
-    else await page.keyboard.up("w");
+    const move=async(direction,key,axis,target,sign)=>{
+      const b=await walk.locator('[data-direction="'+direction+'"]').boundingBox();
+      if(mobile)await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});
+      else await page.keyboard.down(key);
+      await page.waitForFunction(([field,end,factor])=>factor*(+document.querySelector("dialog[data-phase]").dataset[field]-end)>=0,[axis,target,sign]);
+      if(mobile)await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      else await page.keyboard.up(key);
+    };
+    const status=walk.getByRole("status");
+    const counter=async()=>{
+      await move("up","w","z",-.4,-1);
+      assert.match(await status.innerText(),/Walk toward/);
+      await move("right","d","x",2,1);
+      await status.filter({hasText:"under the lanterns"}).waitFor();
+      await move("left","a","x",.35,-1);
+      await status.filter({hasText:"Walk toward"}).waitFor();
+    };
+    await counter();
+    await move("right","d","x",2,1);
+    assert.match(await status.innerText(),/Walk toward/);
+    await move("left","a","x",.35,-1);
+    await move("up","w","z",-3.85,-1);
+    await status.filter({hasText:"Pick a drink"}).waitFor();
     await capture("machine");
     for(const [id,name] of [["ready",mobile?"Roasted tea":"Yuzu soda"],["held","Collect can"],["inspect","Inspect can"],["opened","Open can"]]){
       if(mobile)await activate(walk.getByRole("button",{name:new RegExp(name)}));
@@ -151,7 +167,7 @@ try{
     assert((await page.evaluate(()=>window.inventory())).created>0);
     await page.route("**/bench-plaza.glb",route=>route.abort(),{times:1});
     await enter();await walk.locator('[data-bench="fallback"]').waitFor();
-    await phase("idle");await exit();
+    await phase("idle");await counter();await exit();
     // Hold real image decodes across an exit, reopen, then release the old
     // promise. The bench is one verified GLB with three embedded JPEGs.
     await page.evaluate(()=>window.delayImages());

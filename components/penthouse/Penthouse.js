@@ -13,6 +13,7 @@ import StudioPC from "./StudioPC";
 import styles from "./Penthouse.module.css";
 
 const RainWalk=dynamic(()=>import("./RainWalk"),{ssr:false});
+const PracticeDrive=dynamic(()=>import("./PracticeDrive"),{ssr:false});
 const Room07=dynamic(()=>import("../room07/Room07"),{ssr:false,loading:()=> <p role="status">Loading Room 07…</p>});
 const boot={room:"entry",target:"",x:0,z:0,steps:0};
 const keysFor = {
@@ -36,6 +37,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   const photoUrl=useRef(null),shutterBusy=useRef(false);
   const [pc,setPC]=useState(false);
   const [rain,setRain]=useState(false);
+  const [driving,setDriving]=useState(false);
   const walking=useRef(false);
   const archiveVisible=useRef(false),pcVisible=useRef(false);
   const jog=useRef(false);
@@ -48,16 +50,16 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   function listen() {
     try { sound.current??=roomAudio();sound.current?.resume(); } catch { /* muted browser */ }
   }
-  function returnFromArchive() { archiveVisible.current=false;setArchive(false); }
+  function returnFromArchive() { archiveVisible.current=false;setArchive(false);requestAnimationFrame(()=>canvas.current?.focus({preventScroll:true})); }
 
   function returnFromPC() { pcVisible.current=false;setPC(false);requestAnimationFrame(()=>canvas.current?.focus()); }
 
   // Focus only after the modal is gone and the penthouse is no longer inert.
   useEffect(()=>{
-    if(rain||!walking.current)return;
+    if(rain||driving||!walking.current)return;
     walking.current=false;
     canvas.current?.focus({preventScroll:true});
-  },[rain]);
+  },[rain,driving]);
 
   function setCamera() {
     state.current.inspect=null;
@@ -98,7 +100,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   useEffect(()=>{
     const world=state.current;
     const node=canvas.current,root=panel.current;
-    let ended=false,frame=0,previous=0,acc=0,lastHUD=0,dragging=false;
+    let ended=false,frame=0,framesDrawn=0,previous=0,acc=0,lastHUD=0,dragging=false;
     const isActive=()=>!root?.closest(".desk-win")||isTopWindow(root);
     // Room physics stays alive even when WebGL is missing; the map and buttons
     // report real positions and interactions, not a fake 3D substitute.
@@ -116,6 +118,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     let audible=true,previousTimer=0,previousBrew=0;
     function tick(now){
       frame=requestAnimationFrame(tick);
+      if(root)root.dataset.frames=String(++framesDrawn);
       const dt=previous?Math.min(0.09,(now-previous)/1000):ROOM_STEP;
       previous=now;
       if(document.hidden||!isActive()||archiveVisible.current||pcVisible.current||walking.current){
@@ -204,7 +207,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   });
   const location=ROOMS.find((r)=>r.id===hud.room)?.label||"Elevator foyer";
   return (
-    <section ref={panel} className={styles.shell} aria-label={`${WORLD_TITLE} · ${SKYHOUSE_TITLE}`} data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
+    <section ref={panel} className={styles.shell} aria-label={`${WORLD_TITLE} · ${SKYHOUSE_TITLE}`} data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-target={hud.target} data-frames="0" data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
       <header className={styles.header}>
         <div><span>{WORLD_TITLE} / 01</span><h1>{SKYHOUSE_TITLE}</h1></div>
         {standalone ? <a className={styles.backToPlay} href="/play/">Back to Play</a> : <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>}
@@ -225,6 +228,10 @@ export default function Penthouse({win, start="entry", standalone=false}) {
             held.current={};turn.current={yaw:0,pitch:0};sound.current?.suspend();
             walking.current=true;setRain(true);
           }}>Rain walk</button>}
+          {hud.room==="entry"&&!hud.held&&<button type="button" onClick={()=>{
+            held.current={};turn.current={yaw:0,pitch:0};sound.current?.suspend();
+            walking.current=true;setDriving(true);
+          }}>Practice drive</button>}
           <button type="button" onClick={setCamera}>View: {view==="third"?"Chase":view==="first"?"Eye":"Portrait"}</button>
           {hud.held==="camera"&&<button type="button" onClick={takePhoto} disabled={ready!=="ready"||takingPhoto}>Take photo <kbd>P</kbd></button>}
           {hud.hand&&<button type="button" onClick={()=>action.current(true)}>{hud.hand} <kbd>G</kbd></button>}
@@ -237,6 +244,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         <span>WASD · drag or Q/R turn · E use · G grab/drop · V view</span>
       </footer>
       {rain&&<RainWalk onExit={()=>setRain(false)}/>}
+      {driving&&<PracticeDrive onExit={()=>setDriving(false)}/>}
       {pc&&<StudioPC onExit={returnFromPC} />}
       {archive&&<div className={styles.archive} role="dialog" aria-label="Room 07 studio">
         <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>
