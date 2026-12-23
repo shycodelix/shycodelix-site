@@ -229,14 +229,95 @@ function avaModelReport(chatId) {
   return `${description}\nFree lanes only. Ava rotates automatically. Manual pins are disabled.\nEngine model policy v${MODEL_POLICY.version} (enabled free lanes): ${policy}`;
 }
 
-function routerFailure(status, attempts = []) {
+function routerFailure(status, attempts = [], failure = "") {
+  if (typeof failure === "string" && failure) return failure;
   const statuses = new Set([status, ...attempts.map((item) => item?.status)]);
   if (statuses.has("daily-free-quota-exhausted")) return "daily-free-quota-exhausted";
-  if (statuses.has(402)) return "a provider reported a credit limit";
-  if (statuses.has(429)) return "a provider hit its rate limit";
-  if (statuses.has(401) || statuses.has(403)) return "a provider refused the configured access";
-  if (statuses.has(404) && status !== 404) return "a configured model is no longer available";
+  if (statuses.has(402)) return "provider-credit";
+  if (statuses.has(429)) return "rate-limited";
+  if (statuses.has(401) || statuses.has(403)) return "provider-access";
+  if (statuses.has(404) && status !== 404) return "model-unavailable";
   return "";
+}
+
+function avaFailureNotice(failure = "") {
+  switch (failure) {
+    case "missing-config":
+      return {
+        diagnostic: "Ava is not configured on this deployment: the OpenRouter access key is missing. No provider request was sent.",
+        nextStep: "Set OPENROUTER_API_KEY in the deployment secrets, then resend your original message.",
+      };
+    case "catalog-timeout":
+      return {
+        diagnostic: "Ava could not reach OpenRouter’s public free-model catalog before the deadline. No provider request was sent.",
+        nextStep: "Retry shortly; if it keeps timing out, check OpenRouter status before resending your original message.",
+      };
+    case "catalog-unavailable":
+      return {
+        diagnostic: "OpenRouter’s public free-model catalog is unavailable. No provider request was sent.",
+        nextStep: "Retry shortly; if the catalog stays down, check OpenRouter status before resending your original message.",
+      };
+    case "catalog-malformed":
+      return {
+        diagnostic: "OpenRouter’s public free-model catalog returned an unexpected response. No provider request was sent.",
+        nextStep: "Check the catalog format or OpenRouter status before resending your original message.",
+      };
+    case "catalog-empty":
+      return {
+        diagnostic: "OpenRouter’s verified free-model catalog has no eligible zero-price text lane. No provider request was sent.",
+        nextStep: "Retry later when a verified free model is listed, then resend your original message.",
+      };
+    case "all-cooling":
+      return {
+        diagnostic: "Every verified free lane is cooling after recent failures. No provider request was sent.",
+        nextStep: "Resend your original message after the cooldown.",
+      };
+    case "deadline-exceeded":
+      return {
+        diagnostic: "Ava ran out of time before choosing a verified free lane. No provider request was sent.",
+        nextStep: "Resend your original message in a moment.",
+      };
+    case "cancelled":
+      return {
+        diagnostic: "The Ava request was cancelled before a model answered. No provider request was sent.",
+        nextStep: "Resend your original message when ready.",
+      };
+    case "daily-free-quota-exhausted":
+      return {
+        diagnostic: "OpenRouter’s daily free request limit is exhausted. It resets at 00:00 UTC.",
+        nextStep: "Resend your original message after the reset.",
+      };
+    case "rate-limited":
+      return {
+        diagnostic: "No model lane answered. No free lane is available: a provider hit its rate limit.",
+        nextStep: "Resend your original message in a moment.",
+      };
+    case "provider-credit":
+      return {
+        diagnostic: "No model lane answered. A provider reported a credit limit.",
+        nextStep: "Resend your original message in a moment.",
+      };
+    case "provider-access":
+      return {
+        diagnostic: "No model lane answered. A provider refused the configured access.",
+        nextStep: "Resend your original message in a moment.",
+      };
+    case "model-unavailable":
+      return {
+        diagnostic: "No model lane answered. A configured model is no longer available.",
+        nextStep: "Resend your original message in a moment.",
+      };
+    case "provider-error":
+      return {
+        diagnostic: "No model lane answered. A provider failed before answering. No paid fallback was used.",
+        nextStep: "Resend your original message in a moment.",
+      };
+    default:
+      return {
+        diagnostic: `No model lane answered. No verified free lane is available${failure ? ` (${failure})` : ""}.`,
+        nextStep: "Resend your original message in a moment.",
+      };
+  }
 }
 
 /**
@@ -312,7 +393,8 @@ async function askChatRouter(prompt, origin, summary, history, {deadline=20_000,
     if (!reply || !hops || data.bot !== "ava" || data.paidMode?.on !== false
       || data.paidMode.reason !== "ava-free-only" || data.mode === "local"
       || !/^openrouter(:|$)/.test(route?.id) || typeof route.model !== "string" || !route.model.endsWith(":free")) {
-      return { failure: routerFailure(res.status, Array.isArray(data?.attempts) ? data.attempts : []) };
+      return { failure: routerFailure(res.status, Array.isArray(data?.attempts) ? data.attempts : [],
+        typeof data?.failure === "string" ? data.failure : "") };
     }
     return { reply, lane: "OpenRouter", model: route.model };
   } catch {
@@ -717,15 +799,10 @@ export async function POST(request) {
     modelText = routed.reply;
     reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: presentationPrompt });
   } else {
-    const reason = routed?.failure ? ` (${routed.failure})` : "";
-    const quotaExhausted = routed?.failure === "daily-free-quota-exhausted";
-    const diagnostic = quotaExhausted
-      ? "OpenRouter’s daily free request limit is exhausted. It resets at 00:00 UTC."
-      : `No model lane answered. No verified free lane is available${reason}.`;
+    const notice = avaFailureNotice(routed?.failure || "");
+    const diagnostic = notice.diagnostic;
     // /improve can dispatch a worker before inference, so don't tell a user to replay it.
-    const nextStep = improve ? "Check the worker status before running /improve again."
-      : quotaExhausted ? "Resend your original message after the reset."
-      : "Resend your original message in a moment.";
+    const nextStep = improve ? "Check the worker status before running /improve again." : notice.nextStep;
     const body = `${diagnostic}\n${nextStep}`;
     reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body, quip: quipFor("red", { seed }), prompt: presentationPrompt });
   }

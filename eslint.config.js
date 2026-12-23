@@ -83,6 +83,9 @@ export default [
       // The mengto.com capture in `refs/mengto/` is a saved page, not source:
       // its minified chunks are evidence, never edited or linted.
       "refs/**",
+      // Third-party absorbed part kept whole with its own LICENSE and provenance;
+      // not ours to edit or lint (R-202 ascii-magic-art).
+      "vendor/ascii-magic-art/**",
     ],
   },
   {

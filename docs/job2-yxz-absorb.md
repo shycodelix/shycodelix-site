@@ -179,3 +179,11 @@ and a preview are separate from confirmation that production has shipped.
   (`#st-sec-01` first) and 4 matching section ids at both widths. The screenshots
   were saved outside the repo for review; spacing on the live host still needs a
   final human look.
+
+## R-266 pass (2026-12-23 01:31 Manila): fixed editorial section folio
+
+The editorial home now carries one quiet fixed section folio (`components/HomeSectionFolio.js`) built from the same local `editorialSections()` data as the hero index. It uses numbered markers and original section labels only, shows the active section as you scroll, and uses existing motion tokens. At 1440 it sits on the right rail; at 390 it becomes a compact 44 px marker strip above the corner labels with a bounded width so it does not cause horizontal overflow. No yanxinzhang.com text, code, media or outbound link was copied; motion stays on and no new easing/duration values were added. `scripts/test-home-folio.mjs` is part of `scripts/test.mjs`.
+
+## R-275 pass (2026-12-23 04:20 Manila): second editorial pattern (chapter ledger)
+
+Added `components/HomeChapterLedger.js` just after the hero. It turns the same local `editorialSections()` data into a two-column chapter ledger at 1440 and one column at 390, with original labels/markers, explicit `aria-label` names on every local link, 44 px targets, and shared motion tokens with motion on. No reference text, code, media or link is copied. `scripts/test-home-ledger.mjs` is in `scripts/test.mjs`.

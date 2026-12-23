@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { caseStudies } from "./case-studies";
 import Reveal from "../../components/Reveal";
 import { FILTERS, WORK_ROWS } from "./rows";
+import { indexRows } from "../../lib/editorial-index.js";
 import { HOME_EMAIL, HOME_WORKS } from "../../lib/home-data";
 
 const ALL = "all work";
@@ -40,7 +41,7 @@ export default function WorkIndex() {
     } catch {}
   };
 
-  const rows = lane === ALL ? WORK_ROWS : WORK_ROWS.filter((row) => row.lanes.includes(lane));
+  const rows = indexRows(lane === ALL ? WORK_ROWS : WORK_ROWS.filter((row) => row.lanes.includes(lane)));
 
   return (
     <>
@@ -68,15 +69,22 @@ export default function WorkIndex() {
           Nothing in this lane yet. <button type="button" onClick={() => choose(ALL)}>Show all work</button>
         </p>
       ) : (
+        <>
+        <div className="wx-head" aria-hidden="true">
+          <span>No.</span>
+          <span>Project</span>
+          <span>Discipline</span>
+          <span>Study</span>
+        </div>
         <ol className="wx-rows">
-          {rows.map((row, index) => {
+          {rows.map((row) => {
             const preview = previewOf(row.slug);
-            return <Reveal as="li" key={row.slug} delay={Math.min(index, 8) * 35}>
+            return <Reveal as="li" key={row.slug} delay={Math.min(Number(row.position) - 1, 8) * 35}>
               <a className="wx-row" href={`/work/${row.slug}/`}>
                 <span className="wx-row-preview" data-art={preview.fit}>
                   <img src={preview.src} alt="" loading="lazy" decoding="async" style={{ objectPosition: preview.focus || "center" }} />
                 </span>
-                <span className="wx-row-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                <span className="wx-row-n" aria-hidden="true">{row.position}</span>
                 <span>
                   <span className="wx-name" style={{ viewTransitionName: `case-${row.slug}` }}>
                     <span className="wx-paren" data-side="l" aria-hidden="true">(</span>
@@ -92,6 +100,7 @@ export default function WorkIndex() {
             </Reveal>;
           })}
         </ol>
+        </>
       )}
 
       <p className="ed-note" style={{ marginTop: "2rem" }}>

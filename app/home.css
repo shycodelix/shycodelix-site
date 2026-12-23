@@ -467,6 +467,10 @@ body:has(.ho-page)::after {
   transform: translate3d(0, -2px, 0);
   background: var(--ed-accent);
 }
+.ho-pill:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
 
 /* ---------- play: y 1520, h 299. Reel strip + oval play button ---------- */
 .ho-play-sec {
@@ -722,6 +726,29 @@ body:has(.ho-page)::after {
 .ho-work:focus-visible .ho-work-arrow {
   transform: translate3d(4px, -4px, 0);
   background: var(--ed-accent);
+}
+
+/* R-214: cu.css tokens applied to the featured-work section only. The fixed
+   section height and every transition/animation declaration stay unchanged. */
+.ho-featured {
+  padding-top: var(--cu-space-xl);
+  padding-bottom: var(--cu-space-l);
+}
+.ho-featured .ho-featured-head {
+  margin-bottom: var(--cu-space-m);
+}
+.ho-featured .ho-work {
+  column-gap: var(--cu-space-l);
+  padding-top: var(--cu-space-2xs);
+  padding-bottom: var(--cu-space-2xs);
+}
+.ho-featured .ho-work-copy {
+  gap: var(--cu-space-3xs);
+}
+.ho-featured .ho-work-client,
+.ho-featured .ho-work-skills {
+  font-size: var(--cu-font-size-meta);
+  line-height: var(--cu-line-height-compact);
 }
 
 /* ---------- what i do: y 3891, h 1217. Orange rgb(255, 98, 0) ---------- */
@@ -997,6 +1024,10 @@ body:has(.ho-page)::after {
   transform: translate3d(6px, 0, 0);
   color: var(--ed-accent);
 }
+.ho-close-mail:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
 
 /* The editorial base sheet (.page.cr .cr-close-*) is more specific than the
    .ho-close rules above, so its accent-orange line and pale lead win unless
@@ -1043,6 +1074,10 @@ body:has(.ho-page)::after {
   font: 600 12px var(--ed-text); cursor: pointer;
 }
 .ho-brands-toggle:is(:hover,:focus-visible,[aria-pressed="true"]) { border-color: currentColor; }
+.ho-brands-toggle:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
 [data-yx-paused] .ho-brands-toggle { display: none; }
 .ho-work-media[data-art="mark"] img { box-sizing: border-box; object-fit: contain; padding: 12%; background: #17181d; }
 .ho-brands-group {
@@ -1096,6 +1131,10 @@ body:has(.ho-page)::after {
 .ho-foot-links a:focus-visible {
   color: var(--ed-accent);
   border-bottom-color: currentColor;
+}
+.ho-foot-links a:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
 }
 .ho-foot .ho-stamp {
   position: absolute;
@@ -1415,4 +1454,355 @@ body:has(.ho-page)::after {
   .ho-work-arrow {
     align-self: center;
   }
+}
+
+/* Editorial section index: module-ordered, visible in the hero at 390 and 1440. */
+.ho-editorial-index {
+  position: absolute;
+  inset-inline: var(--ho-gutter);
+  inset-block-end: 20px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  max-inline-size: 760px;
+  font-family: var(--ed-text);
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: var(--ed-ink);
+}
+.ho-editorial-index-k {
+  font-family: var(--ed-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ed-faint);
+}
+.ho-editorial-index ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ho-editorial-index a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  transition: color 240ms var(--ed-ease);
+}
+.ho-editorial-index a:hover,
+.ho-editorial-index a:focus-visible {
+  color: var(--ed-accent);
+}
+.ho-editorial-index a:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
+.ho-editorial-index a span {
+  font-family: var(--ed-mono);
+  font-size: 10px;
+  color: var(--ed-faint);
+}
+@media (max-width: 640px) {
+  .ho-editorial-index {
+    inset-block-end: 14px;
+    gap: 4px 10px;
+    max-inline-size: none;
+  }
+  .ho-editorial-index ol {
+    gap: 3px 10px;
+  }
+}
+
+/* R-266: editorial home section folio, pattern only from the reference.
+   Original labels and local anchors; fixed against the rail at desktop and a
+   compact marker strip on phones. Motion stays on the shared tokens. */
+.ho-folio {
+  position: fixed;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+.ho-folio ol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ho-folio li { pointer-events: auto; }
+.ho-folio a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  font-family: var(--ed-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ed-faint);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ed-ease), opacity var(--dur-fast) var(--ed-ease);
+}
+.ho-folio-n { color: inherit; }
+.ho-folio-label {
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity var(--dur) var(--ed-ease), transform var(--dur) var(--ed-ease);
+}
+.ho-folio a:hover,
+.ho-folio a:focus-visible,
+.ho-folio a[data-active="true"] { color: var(--ed-accent); }
+.ho-folio a:hover .ho-folio-label,
+.ho-folio a:focus-visible .ho-folio-label,
+.ho-folio a[data-active="true"] .ho-folio-label { opacity: 1; transform: none; }
+.ho-folio a:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 3px; }
+@media (max-width: 720px) {
+  .ho-folio {
+    left: 50%;
+    right: auto;
+    top: auto;
+    bottom: 72px;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+  }
+  .ho-folio ol { flex-direction: row; align-items: center; gap: 0; }
+  .ho-folio a { justify-content: center; min-width: 44px; padding: 0 2px; }
+  .ho-folio-label { display: none; }
+  .ho-folio-n { font-size: 10px; }
+}
+
+/* R-275: editorial chapter ledger, second pattern only from the reference.
+   Original labels and local anchors; two columns on wide screens and one
+   column on phones. Motion stays on the shared tokens. */
+.ho-ledger {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 24px 0;
+}
+.ho-ledger-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px 10px;
+  border-bottom: 1px solid var(--ed-faint);
+  font-family: var(--ed-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ed-faint);
+}
+.ho-ledger-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ho-ledger-list a {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ed-faint) 22%, transparent);
+  font-family: var(--ed-mono);
+  font-size: 11px;
+  color: var(--ed-faint);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ed-ease), transform var(--dur-fast) var(--ed-ease);
+}
+.ho-ledger-n { color: inherit; }
+.ho-ledger-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ho-ledger-go {
+  justify-self: end;
+  transition: transform var(--dur-fast) var(--ed-ease);
+}
+.ho-ledger-list a:hover,
+.ho-ledger-list a:focus-visible { color: var(--ed-accent); }
+.ho-ledger-list a:hover .ho-ledger-go,
+.ho-ledger-list a:focus-visible .ho-ledger-go { transform: translateY(2px); }
+.ho-ledger-list a:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 3px; }
+@media (max-width: 720px) {
+  .ho-ledger { padding: 16px 16px 0; }
+  .ho-ledger-list { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* R-283: ledger motion trace, a third editorial motion piece on the home.
+   It sits on the ledger edge without taking flow space. Motion stays on the
+   shared tokens, with no reduced-motion downgrade. */
+.ho-trace {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 0;
+  display: flex;
+  gap: 4px;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ho-trace-bar {
+  flex: 1;
+  height: 100%;
+  background: var(--ed-accent);
+  opacity: 0.35;
+  transform-origin: left center;
+  animation: ho-trace-pulse var(--dur-base) var(--ed-ease) infinite alternate;
+}
+.ho-trace-bar:nth-child(2) { animation-delay: var(--dur-fast); }
+.ho-trace-bar:nth-child(3) { animation-delay: var(--dur-base); }
+@keyframes ho-trace-pulse {
+  from { transform: scaleX(0.25); opacity: 0.2; }
+  to { transform: scaleX(1); opacity: 0.8; }
+}
+@media (max-width: 720px) {
+  .ho-trace { left: 16px; right: 16px; }
+}
+
+/* R-291: ledger scan, a fourth editorial motion piece on the home.
+   It rides the ledger head rule with a pseudo element, so it adds no DOM,
+   no link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-ledger-head { position: relative; }
+.ho-ledger-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 28%;
+  height: 1px;
+  background: var(--ed-accent);
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ho-scan-slide var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-scan-slide {
+  from { transform: translateX(0); opacity: 0.3; }
+  to { transform: translateX(257%); opacity: 0.9; }
+}
+
+/* R-301: featured reel slide, a fifth editorial motion piece on the home.
+   It rides the featured head with a pseudo element, so it adds no DOM, no
+   link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-featured-head { position: relative; }
+.ho-featured-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -8px;
+  width: 20%;
+  height: 2px;
+  background: var(--ed-accent);
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ho-reel-slide var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-reel-slide {
+  from { transform: translateX(0); opacity: 0.3; }
+  to { transform: translateX(400%); opacity: 0.9; }
+}
+
+/* R-310: what-i-do head rule sweep, a sixth editorial motion piece on the home.
+   It rides the what-i-do head with a pseudo element, so it adds no DOM, no
+   link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-what .ho-head { position: relative; }
+.ho-what .ho-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: 18%;
+  height: 2px;
+  background: var(--ed-ink);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: ho-what-rule var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-what-rule {
+  from { transform: translateX(0); opacity: 0.25; }
+  to { transform: translateX(455%); opacity: 0.75; }
+}
+
+/* R-318: clients head rule sweep, a seventh editorial motion piece on the home.
+   It rides the clients head with a pseudo element, so it adds no DOM, no
+   link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-clients .ho-head { position: relative; }
+.ho-clients .ho-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: 16%;
+  height: 2px;
+  background: var(--ed-accent);
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ho-clients-rule var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-clients-rule {
+  from { transform: translateX(0); opacity: 0.3; }
+  to { transform: translateX(525%); opacity: 0.9; }
+}
+
+/* R-326: intro statement rule sweep, an eighth editorial motion piece on the home.
+   It rides the intro statement with a pseudo element, so it adds no DOM, no
+   link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-intro .ho-stmt { position: relative; }
+.ho-intro .ho-stmt::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -8px;
+  width: 14%;
+  height: 2px;
+  background: var(--ed-accent);
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ho-intro-rule var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-intro-rule {
+  from { transform: translateX(0); opacity: 0.3; }
+  to { transform: translateX(614%); opacity: 0.9; }
+}
+
+/* R-335: contact close rule sweep, a ninth editorial motion piece on the home.
+   It rides the contact close row with a pseudo element, so it adds no DOM, no
+   link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-close .ho-close-row { position: relative; }
+.ho-close .ho-close-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -8px;
+  width: 22%;
+  height: 2px;
+  background: var(--ed-accent);
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ho-close-rule var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-close-rule {
+  from { transform: translateX(0); opacity: 0.3; }
+  to { transform: translateX(355%); opacity: 0.9; }
 }

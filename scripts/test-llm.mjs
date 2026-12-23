@@ -1283,3 +1283,176 @@ test("Ava's Engine status coalesces refresh, labels stale data and expires it", 
   value = {version: "2", engine: {head:"def"}};
   assert.deepEqual(await read(), {body: value, stale: false});
 });
+
+test("Ava shows a reset only on confirmed zero, never on a temporary limit or spending balance", async () => {
+  for (const left of [undefined, null, "0", -1, 0.5, 0, 3]) {
+    const {calls, quotaCalls, circuit, run} = avaFixture(
+      () => new Response(null, {status:429}), avaCatalog,
+      () => Response.json({data:{limit_remaining:900, free_model_daily_requests:{remaining:left}}}));
+    const out = await run({paidOn:true,pinned:"openrouter:z-ai/glm-5.3-flash"});
+    assert.equal(quotaCalls.length,1);
+    assert.equal(out.route.model,null);
+    assert.equal(Boolean(circuit.freeQuotaExhaustedUntil),left===0);
+    assert.ok(calls.length && calls.every(({body}) => body.model.endsWith(":free") || body.model==="openrouter/free"));
+    if (left===0) assert.match(out.reply,/resets at 00:00 UTC/);
+    else {
+      assert.match(out.reply,/temporarily rate.limited/i);
+      assert.doesNotMatch(out.reply,/reset|00:00|daily|900/i);
+    }
+  }
+  const failed = avaFixture(() => new Response(null,{status:503}));
+  assert.doesNotMatch((await failed.run()).reply,/reset|rate.limited|00:00/i);
+});
+
+test("Ava retries a free lane after three temporary throttles instead of removing it for the day", async () => {
+  let now = Date.UTC(2026, 11, 22, 12);
+  const { calls, circuit, fetchImpl } = avaFixture(
+    (id, n) => n <= 3 ? new Response(null, { status: 429 }) : avaReply(id),
+    avaCatalog.slice(0, 1),
+    () => Response.json({ data: { free_model_daily_requests: { remaining: 5 } } }),
+  );
+  const run = () => runChat({ bot: "ava", env: avaEnv, messages: avaMessages, circuit, fetchImpl, now: () => now, paidOn: true });
+  for (let round=0;round<3;round++){
+    const out=await run();
+    assert.equal(out.fallback,true);
+    assert.equal(calls.length,round+1);
+    assert.equal(circuit.stats.get("openrouter:"+avaModels[0])?.reason,"rate-limit");
+    now+=1000;
+    await run();
+    assert.equal(calls.length,round+1,"a temporarily cooling lane is not called again");
+    now+=59_001;
+  }
+  const recovered=await run();
+  assert.equal(recovered.route.model,avaModels[0]);
+  assert.equal(calls.length,4);
+  assert(calls.every(call=>call.body.model===avaModels[0]&&call.body.provider.max_price.completion===0));
+});
+
+test("Ava does not strike a model for confirmed provider-wide daily exhaustion", async () => {
+  let now = Date.UTC(2026, 11, 22, 23, 59, 59);
+  const { calls, circuit, fetchImpl } = avaFixture(
+    (id,n) => n===1 ? new Response(null,{status:429}) : avaReply(id),
+    avaCatalog.slice(0, 1),
+    () => Response.json({data:{free_model_daily_requests:{remaining:0}}}),
+  );
+  const run = () => runChat({bot:"ava",env:avaEnv,messages:avaMessages,circuit,fetchImpl,now:()=>now});
+  assert.equal((await run()).attempts.at(-1)?.status,"daily-free-quota-exhausted");
+  assert.equal(circuit.stats.has("openrouter:"+avaModels[0]),false);
+  now+=1001;
+  assert.equal((await run()).route.model,avaModels[0]);
+  assert.equal(calls.length,2);
+});
+
+test("Ava ignores a daily quota result that straddled the UTC reset and rotates", async () => {
+  let now=Date.UTC(2026,11,22,23,59,59,990);
+  const {calls,circuit,fetchImpl}=avaFixture(
+    (id,n)=>n===1 ? new Response(null,{status:429}) : avaReply(id),
+    avaCatalog,
+    ()=>{now+=20;return Response.json({data:{free_model_daily_requests:{remaining:0}}});},
+  );
+  const out=await runChat({bot:"ava",env:avaEnv,messages:avaMessages,circuit,fetchImpl,now:()=>now});
+  assert.equal(out.route.model,avaModels[1]);
+  assert.equal(circuit.freeQuotaExhaustedUntil,undefined);
+  assert.equal(calls.length,2);
+});
+
+test("Ava classifies every free-lane preflight failure without calling a provider", async () => {
+  const base = { bot: "ava", messages: avaMessages, paidOn: true };
+  {
+    const calls = [];
+    const out = await runChat({ ...base, env: {}, fetchImpl: async (url, init) => { calls.push({ url, init }); return new Response(null, { status: 500 }); } });
+    assert.equal(out.failure, "missing-config");
+    assert.equal(out.fallback, true);
+    assert.equal(out.attempts.length, 0);
+    assert.equal(calls.length, 0, "missing config makes no request at all");
+    assert.doesNotMatch(JSON.stringify(out), /test-only/);
+  }
+  {
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, deadlineMs: 50, fetchImpl: async (url, init) => { calls.push({ url, init }); return new Promise(() => {}); } });
+    assert.equal(out.failure, "catalog-timeout");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.length, 0);
+  }
+  {
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, fetchImpl: async (url, init) => { calls.push({ url, init }); return new Response(null, { status: 503 }); } });
+    assert.equal(out.failure, "catalog-unavailable");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.length, 0);
+  }
+  for (const malformed of [() => Response.json({ data: [null, {}] }), () => new Response("not json", { status: 200 })]) {
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, fetchImpl: async (url, init) => { calls.push({ url, init }); return malformed(); } });
+    assert.equal(out.failure, "catalog-malformed");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.length, 0);
+  }
+  for (const catalog of [
+    [],
+    [{ id: "paid/model", pricing: { prompt: "1", completion: "1" } }],
+    [{ id: "image/model:free", pricing: { prompt: "0", completion: "0" }, architecture: { input_modalities: ["text"], output_modalities: ["image"] } }],
+  ]) {
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return url.includes("/models") ? Response.json({ data: catalog }) : new Response(null, { status: 500 });
+    } });
+    assert.equal(out.failure, "catalog-empty");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.length, 0);
+  }
+  {
+    const now = Date.UTC(2026, 11, 23, 12);
+    const circuit = createCircuit();
+    for (const model of avaModels) markFailure(circuit, "openrouter:" + model, now, { status: 503 });
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, circuit, now: () => now, fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return url.includes("/models") ? Response.json({ data: avaCatalog }) : new Response(null, { status: 500 });
+    } });
+    assert.equal(out.failure, "all-cooling");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.every((attempt) => attempt.status === "cooling"), true);
+  }
+  {
+    const { run } = avaFixture((model) => avaReply(model));
+    const out = await run();
+    assert.equal(out.failure, null);
+    assert.equal(out.fallback, false);
+    assert.equal(out.hops, 1);
+  }
+});
+
+test("Ava keeps a generic 429 distinct from confirmed daily free exhaustion", async () => {
+  const generic = avaFixture(() => new Response(null, { status: 429 }), avaCatalog,
+    () => Response.json({ data: { free_model_daily_requests: { remaining: 3 } } }));
+  const genericOut = await generic.run();
+  assert.equal(genericOut.failure, "rate-limited");
+  assert.notEqual(genericOut.failure, "daily-free-quota-exhausted");
+  assert.equal(genericOut.attempts.some((attempt) => attempt.status === "daily-free-quota-exhausted"), false);
+  const daily = avaFixture(() => new Response(null, { status: 429 }), avaCatalog,
+    () => Response.json({ data: { free_model_daily_requests: { remaining: 0 } } }));
+  const dailyOut = await daily.run();
+  assert.equal(dailyOut.failure, "daily-free-quota-exhausted");
+  assert.equal(dailyOut.attempts.at(-1).status, "daily-free-quota-exhausted");
+});
+
+test("Ava /api/chat exposes the preflight failure code without leaking the key", async (t) => {
+  const calls = [];
+  const secret = "sk-or-secret-sentinel";
+  t.mock.method(globalThis, "fetch", async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    return Response.json({ data: [] });
+  });
+  const res = await handler.fetch(new Request("https://example.org/api/chat", {
+    method: "POST",
+    body: JSON.stringify({ bot: "ava", messages: avaMessages, rtk: false }),
+  }), { OPENROUTER_API_KEY: secret });
+  const out = await res.json();
+  assert.equal(out.failure, "catalog-empty");
+  assert.equal(out.fallback, true);
+  assert.equal(out.attempts.length, 0);
+  assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+  assert.doesNotMatch(JSON.stringify(out), /sk-or-secret-sentinel/);
+});
