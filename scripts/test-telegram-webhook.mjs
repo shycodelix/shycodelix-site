@@ -219,8 +219,8 @@ test("a real prompt is answered by the lane that answered it", async () => {
   assert.match(chatRequests[0].messages[0].content, /Workspace snapshot/, "the facts ride as a system message");
   const [text] = sentText();
   assert.match(text, /the engine is up/);
-  // Section 22.5's one line: the resolved model, written once, last.
-  assert.match(text, /model: recursive\/flint-v1\.1:free/);
+  // Ordinary chat stays natural: no visible model footer. /model stays explicit.
+  assert.doesNotMatch(text, /model:/);
   assert.equal(sends.some((entry) => entry.method === "sendChatAction" && entry.body.action === "typing"), true);
 });
 
@@ -440,8 +440,9 @@ test("a model answer opens with an ack, holds one bit and ends with the lane", a
   await POST(post("add the bench row please", 949494));
   const [text] = sentText();
   const lines = text.split("\n");
-  assert.equal(lines[0], "on it", "the first line is the ack");
-  assert.equal(lines[lines.length - 1], "model: recursive/flint-v1.1:free", "the model line is the last line");
+  assert.equal(lines[0], "the bench row is in", "a task report leads with the outcome, not an ack");
+  assert.equal(text.includes("on it"), false, "no ack in front of the task outcome");
+  assert.equal(lines[lines.length - 1], "model: recursive/flint-v1.1:free", "the resolved model is written once, last");
   const bits = ["we are so back", "we are so not back", "this is fine", "it's giving 'on it'.", "no thoughts, head empty. what do you need?"];
   const found = bits.filter((bit) => text.includes(bit));
   assert.ok(found.length <= 1, `one bit per reply, found ${found.join(" | ")}`);
@@ -455,7 +456,7 @@ test("a total failure gets one short bit and then the plain facts", async () => 
   const [text] = sentText();
   assert.match(text, /No model lane answered/);
   assert.match(text, /resend your original message/i);
-  assert.ok(/we are so not back|this is fine/.test(text), "the red bit is there");
+  assert.equal(/we are so not back|this is fine|we are so back/.test(text), false, "no joke at the expense of a serious outage");
   assert.equal(/email/i.test(text), false, "a failure never sends him to email");
 });
 
@@ -952,4 +953,27 @@ test("an unauthorized chat gets no roadmap fetch or reply", async () => {
   assert.equal(sends.length, 0);
   assert.equal(chatRequests.length, 0);
   assert.equal(rawRequests.length, 0);
+});
+
+
+test("R-387: mock free provider gets Ava's original tone contract and task report order without paid fallback", async () => {
+  installFetch();
+  const before = chatRequests.length;
+  nextChat = laneAnswer("Fixed the parser. commit d401882c4\nnext: [ ] verify on CI", "recursive/flint-v1.1:free");
+  await POST(post("fix the parser in lib/llm/router.js", 717171));
+  assert.equal(chatRequests.length - before, 1, "one bounded free model call");
+  const system = chatRequests.at(-1).messages[0].content;
+  assert.equal((system.match(/irreverent/gi) || []).length, 1, "Ava tone appears once per route");
+  assert.match(system, /fourth-wall|warm sarcasm/i);
+  assert.match(system, /no copied character|Deadpool/i);
+  assert.match(system, /Never repeat or concatenate the user's message/);
+  const text = sentText().at(-1);
+  assert.match(text, /^Fixed the parser\./, "outcome leads the report");
+  assert.match(text, /commit d401882c4/);
+  assert.match(text, /next: \[ \]/);
+  assert.match(text, /model: recursive\/flint-v1\.1:free/);
+  assert.doesNotMatch(text, /^on it/m);
+  assert.doesNotMatch(text, /we are so back/);
+  assert.equal(chatRequests.at(-1).messages[1].content, "fix the parser in lib/llm/router.js");
+  assert.equal(shellRequests.length, 0);
 });
