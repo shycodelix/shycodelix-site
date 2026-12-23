@@ -1084,6 +1084,59 @@ test("Ava discovers replacement text lanes without loosening zero-price or retry
   assert.deepEqual(exhausted.calls.map(c=>c.body.model), models.slice(0,2));
 });
 
+
+test("R-422: exhausted discovered budget skips only replacements, preserving a healthy preferred free lane", async () => {
+  const architecture = { input_modalities: ["text"], output_modalities: ["text"] };
+  const preferred = avaModels[0];
+  const discovered = ["r422-alpha/code:free", "r422-beta/code:free", "r422-gamma/code:free"];
+  const record = (id, extra = {}) => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, ...extra });
+  const catalog = [
+    record(preferred, { context_length: 4096 }),
+    ...discovered.map(id => record(id, { context_length: 32000, supported_parameters: ["tools"] })),
+  ];
+  const { calls, quotaCalls, run } = avaFixture(model =>
+    model === preferred ? avaReply(model, "Healthy preferred lane.") : new Response(null, { status: 503 }), catalog);
+  const messages = [{ role: "user", content: "Fix the bug in app.js" }];
+  const out = await run({ messages });
+  assert.equal(out.route.model, preferred, "discovered cap must not suppress the healthy preferred lane");
+  assert.equal(out.reply, "Healthy preferred lane.");
+  assert.equal(out.hops, 3);
+  assert.deepEqual(calls.map(c => c.body.model), [...discovered.slice(0, 2), preferred]);
+  assert.equal(quotaCalls.length, 0, "503 is not a confirmed quota response");
+  for (const { url, body, redirect } of calls) {
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(redirect, "error");
+    assert.deepEqual(body.provider.max_price, { prompt: 0, completion: 0, request: 0, image: 0 });
+    assert.deepEqual(body.messages, messages);
+  }
+});
+
+
+test("R-422: task-sorted replacement skips still honor total hops and the deadline", async () => {
+  const architecture = { input_modalities: ["text"], output_modalities: ["text"] };
+  const discovered = ["r422-alpha/code:free", "r422-beta/code:free", "r422-gamma/code:free"];
+  const catalog = [
+    ...avaModels.map(id => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, context_length: 4096 })),
+    ...discovered.map(id => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, context_length: 32000, supported_parameters: ["tools"] })),
+  ];
+  const messages = [{ role: "user", content: "Fix the bug in app.js" }];
+  const exhausted = avaFixture(() => new Response(null, { status: 503 }), catalog);
+  const out = await exhausted.run({ messages });
+  assert.equal(out.fallback, true);
+  assert.equal(out.hops, avaModels.length);
+  assert.deepEqual(exhausted.calls.map(c => c.body.model), [...discovered.slice(0, 2), ...avaModels.slice(0, avaModels.length - 2)]);
+  assert.ok(exhausted.calls.every(c => Object.values(c.body.provider.max_price).every(value => value === 0)));
+  let clock = 1000;
+  const bounded = avaFixture(() => {
+    clock += 50;
+    return new Response(null, { status: 503 });
+  }, catalog);
+  const deadline = await bounded.run({ messages, deadlineMs: 100, now: () => clock });
+  assert.equal(deadline.fallback, true);
+  assert.equal(deadline.hops, 2);
+  assert.deepEqual(bounded.calls.map(c => c.body.model), discovered.slice(0, 2));
+});
+
 test("Ava skips cooling replacements before spending the next turn's attempt budget", async () => {
   const models = ["alpha/one:free", "beta/two:free", "gamma/three:free", "delta/four:free"];
   const catalog = models.map(id => ({
