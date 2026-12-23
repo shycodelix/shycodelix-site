@@ -1128,6 +1128,10 @@ body:has(.ho-page)::after {
   color: var(--ed-accent);
   border-bottom-color: currentColor;
 }
+.ho-foot-links a:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
 .ho-foot .ho-stamp {
   position: absolute;
   right: var(--ho-gutter);
