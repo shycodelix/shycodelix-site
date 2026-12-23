@@ -1105,6 +1105,130 @@ test("Ava skips cooling replacements before spending the next turn's attempt bud
   assert.deepEqual(calls.at(-1).body.provider.max_price, { prompt: 0, completion: 0, request: 0, image: 0 });
 });
 
+test("Ava ranks task-compatible healthy free lanes by capability, then observed reliability", async () => {
+  const text = { input_modalities: ["text"], output_modalities: ["text"] };
+  const record = (id, extra = {}) => ({ id, architecture: text, pricing: { prompt: "0", completion: "0" }, ...extra });
+  const catalog = [
+    record(avaModels[0], { context_length: 4096 }),
+    record(avaModels[1], { context_length: 32000, supported_parameters: ["tools", "response_format"] }),
+    record(avaModels[2], { context_length: 128000, supported_parameters: ["reasoning"] }),
+    record("openrouter/free", { context_length: 8000 }),
+  ];
+
+  const code = avaFixture(model => avaReply(model), catalog);
+  const codeOut = await code.run({ messages: [{ role: "user", content: "Fix the bug in app.js" }] });
+  assert.equal(codeOut.route.model, avaModels[1], "code work takes the tool-capable free lane");
+  assert.deepEqual(code.calls.map(call => call.body.model), [avaModels[1]]);
+
+  const deep = avaFixture(model => avaReply(model), catalog);
+  const deepOut = await deep.run({ messages: [{ role: "user", content: "Explain the architecture of the whole repo" }] });
+  assert.equal(deepOut.route.model, avaModels[2], "deep work takes the reasoning lane with the larger context");
+  assert.deepEqual(deep.calls.map(call => call.body.model), [avaModels[2]]);
+
+  const textRun = avaFixture(model => avaReply(model), catalog);
+  markSuccess(textRun.circuit, "openrouter:" + avaModels[0], Date.now(), 5000);
+  markSuccess(textRun.circuit, "openrouter:" + avaModels[1], Date.now(), 5000);
+  markSuccess(textRun.circuit, "openrouter:" + avaModels[2], Date.now(), 80);
+  const textOut = await textRun.run({ messages: [{ role: "user", content: "What colour?" }] });
+  assert.equal(textOut.route.model, avaModels[2], "observed reliability and latency break a text tie");
+  assert.deepEqual(textRun.calls.map(call => call.body.model), [avaModels[2]]);
+});
+
+test("Ava re-reads catalogue task fit, skips cooling lanes and rejects non-text or billable entries", async () => {
+  const text = { input_modalities: ["text"], output_modalities: ["text"] };
+  const record = (id, extra = {}) => ({ id, architecture: text, pricing: { prompt: "0", completion: "0" }, ...extra });
+  const image = record("image/renders:free", { architecture: { input_modalities: ["text"], output_modalities: ["image"] } });
+  const paid = record("paid/model:free", { pricing: { prompt: "0", completion: "0", request: "0.01" } });
+  const codeA = "alpha/code:free";
+  const codeB = "beta/code:free";
+  const codeC = "gamma/code:free";
+  let catalog = [
+    record(codeA, { context_length: 32000, supported_parameters: ["tools"] }),
+    image,
+    paid,
+  ];
+  const calls = [];
+  const circuit = createCircuit();
+  const fetchImpl = async (url, init = {}) => {
+    if (url === "https://openrouter.ai/api/v1/models") return Response.json({ data: catalog });
+    if (url === "https://openrouter.ai/api/v1/key") return Response.json({ data: { limit_remaining: 100 } });
+    const body = JSON.parse(init.body || "{}");
+    calls.push({ ...body, url });
+    return avaReply(body.model);
+  };
+  const run = () => runChat({
+    bot: "ava", env: avaEnv, circuit, fetchImpl,
+    messages: [{ role: "user", content: "Fix the bug in app.js" }],
+  });
+
+  assert.equal((await run()).route.model, codeA);
+  catalog = [
+    record(codeB, { context_length: 64000, supported_parameters: ["tools", "structured_outputs"] }),
+    image,
+    paid,
+  ];
+  assert.equal((await run()).route.model, codeB, "the new catalogue replaces the previous task fit");
+  markFailure(circuit, "openrouter:" + codeB, Date.now(), { status: 503 });
+  catalog = [
+    record(codeB, { context_length: 64000, supported_parameters: ["tools", "structured_outputs"] }),
+    record(codeC, { context_length: 16000, supported_parameters: ["tools"], pricing: { prompt: "0.0000", completion: "0.0000", request: "0.00" } }),
+    image,
+    paid,
+  ];
+  assert.equal((await run()).route.model, codeC, "a cooling top lane is skipped, not retried");
+  const before = calls.length;
+  catalog = [image, paid];
+  const unavailable = await run();
+  assert.equal(unavailable.fallback, true);
+  assert.equal(unavailable.hops, 0);
+  assert.equal(unavailable.route.model, null);
+  assert.equal(calls.length, before, "non-text and billable entries never reach a provider POST");
+  assert.deepEqual(calls.map(call => call.model), [codeA, codeB, codeC]);
+  for (const call of calls) {
+    assert.deepEqual(call.provider.max_price, { prompt: 0, completion: 0, request: 0, image: 0 });
+    assert.equal(call.url, "https://openrouter.ai/api/v1/chat/completions");
+  }
+});
+
+test("Hosted Ava ignores a local pin and never calls a user-owned loopback or paid lane", async () => {
+  const env = {
+    ...avaEnv,
+    NINEROUTER_BASE_URL: "http://127.0.0.1:20128/v1",
+    NINEROUTER_MODEL: "user-local-model",
+  };
+  const ok = avaFixture(model => avaReply(model));
+  const out = await ok.run({ env, pinned: "ninrouter" });
+  assert.equal(out.fallback, false);
+  assert.equal(out.route.id.startsWith("openrouter:"), true);
+  assert.ok(ok.calls.every(call => call.url === "https://openrouter.ai/api/v1/chat/completions"));
+  assert.equal(ok.calls.some(call => /127\.0\.0\.1|localhost/.test(call.url)), false);
+
+  const failing = avaFixture(() => new Response(null, { status: 503 }));
+  const local = await failing.run({ env, pinned: "local:user-local-model" });
+  assert.equal(local.fallback, true);
+  assert.equal(local.mode, "local");
+  assert.equal(local.route.model, null);
+  assert.ok(failing.calls.every(call => call.url === "https://openrouter.ai/api/v1/chat/completions"));
+});
+
+test("An explicitly pinned loopback lane is asked alone and never leaks to remote lanes", async () => {
+  const calls = [];
+  const out = await runChat({
+    env: { NINEROUTER_BASE_URL: "http://127.0.0.1:20128/v1", OPENROUTER_API_KEY: "test-only" },
+    pinned: "ninrouter",
+    circuit: createCircuit(),
+    messages: [{ role: "user", content: "Why did the local model stop?" }],
+    fallback: () => "local answer",
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return new Response(null, { status: 503 });
+    },
+  });
+  assert.equal(out.mode, "local");
+  assert.equal(out.reply, "local answer");
+  assert.deepEqual(calls, ["http://127.0.0.1:20128/v1/chat/completions"]);
+});
+
 test("Ava names the model resolved by the free router", async () => {
   const {run} = avaFixture((model,n) => n === 1 ? new Response(null, {status:429}) : avaReply(avaModels[0]), [avaCatalog.at(-1), avaCatalog[0]]);
   const out = await run({pinned:"openrouter/free"});
