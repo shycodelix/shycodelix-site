@@ -1724,3 +1724,25 @@ body:has(.ho-page)::after {
   from { transform: translateX(0); opacity: 0.25; }
   to { transform: translateX(455%); opacity: 0.75; }
 }
+
+/* R-318: clients head rule sweep, a seventh editorial motion piece on the home.
+   It rides the clients head with a pseudo element, so it adds no DOM, no
+   link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-clients .ho-head { position: relative; }
+.ho-clients .ho-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: 16%;
+  height: 2px;
+  background: var(--ed-accent);
+  opacity: 0.65;
+  pointer-events: none;
+  animation: ho-clients-rule var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-clients-rule {
+  from { transform: translateX(0); opacity: 0.3; }
+  to { transform: translateX(525%); opacity: 0.9; }
+}
