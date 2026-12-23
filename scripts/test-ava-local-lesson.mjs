@@ -64,7 +64,7 @@ test("R-419 hosted Telegram passes the current partial lesson through the router
     body: JSON.stringify({ update_id: id, message: { chat: { id: 424242 }, from: { id: 424242, username: "andy" }, text } }),
   }));
   const res = await post(query, 419001);
-  assert.equal(res.status, 200);
+  assert.equal(res.status, 204); // Telegram acknowledges every handled update with no content.
   assert.equal(requests.length, 1);
   const body = readChatBody(requests[0]);
   assert.equal(body.bot, "ava");
