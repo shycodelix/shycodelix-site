@@ -1020,6 +1020,10 @@ body:has(.ho-page)::after {
   transform: translate3d(6px, 0, 0);
   color: var(--ed-accent);
 }
+.ho-close-mail:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
 
 /* The editorial base sheet (.page.cr .cr-close-*) is more specific than the
    .ho-close rules above, so its accent-orange line and pale lead win unless
