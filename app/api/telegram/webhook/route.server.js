@@ -59,8 +59,7 @@ import {
   quipFor,
   statusBrief,
 } from "../../../../packages/avante-engine/src/agent.js";
-import { defectPrompt, dispatchLine, runVerdict } from "../../../../lib/llm/improve.js";
-import { classifyRequest, createReceipt, receiptIdFor, receiptReport, selectDispatchRun, updateReceipt } from "../../../../lib/llm/work-receipt.js";
+import { classifyRequest, receiptReport } from "../../../../lib/llm/work-receipt.js";
 import { createPluginHost, pluginsReply } from "../../../../packages/avante-engine/src/plugins/index.js";
 import { imageCommand } from "../../../../packages/avante-engine/src/image.js";
 import MODEL_POLICY from "../../../../packages/avante-engine/registry/models.js";
@@ -411,15 +410,7 @@ async function askChatRouter(prompt, origin, summary, history, {deadline=20_000,
   }
 }
 
-/**
- * Buffy's worker session: when the host carries a dispatch token, an
- * /improve aimed at a wired repository also fires a `repository_dispatch`
- * at that repo, where the `Buffy worker` workflow verifies the tree with
- * its own checks — and, when a patch rides the payload, lands it only if
- * everything is green. The bridge never performs the mutation itself; it
- * dispatches the session that does, on a runner that holds git and the
- * toolchains. Fail closed: no token, no dispatch, and the reply says so.
- */
+/** Hosted work is read-only until durable owner-bound dispatch and worker acceptance are verified. */
 const BUFFY_REPOS = new Map([
   ["site", "shycodelix/shycodelix-site"],
   ["shycodelix-site", "shycodelix/shycodelix-site"],
@@ -427,9 +418,7 @@ const BUFFY_REPOS = new Map([
   ["engine", "shycodelix/avante"],
 ]);
 
-// `all` (or `repos`, `both`, `everything`) aims one session at every wired
-// repository at once; each dispatch reports its own line in the reply, so a
-// partial failure — one repo wired, one not — says exactly which is which.
+// All names select the read-only scans, never a worker dispatch.
 const BUFFY_ALL = new Set(["all", "repos", "both", "everything"]);
 
 /**
@@ -493,189 +482,21 @@ async function dispatchEngine(eventType, payload) {
   }
 }
 
-// Receipts are durable ids carried in the dispatch payload; this bounded map
-// is only the same-instance cache for the goal and follow-up evidence. A fresh
-// instance still answers from the exact id (or says unavailable), never from
-// the newest unrelated run.
-const receipts = new Map();
-const receiptRepos = new Map();
-const RECEIPT_LIMIT = 256;
-
-function rememberReceipt(receipt, repo = "", result = null) {
-  if (!receipt?.id) return receipt;
-  const previous = receipts.get(receipt.id);
-  if (receipts.size >= RECEIPT_LIMIT && !receipts.has(receipt.id)) receipts.delete(receipts.keys().next().value);
-  receipts.set(receipt.id, {
-    receipt,
-    repo: repo || previous?.repo || receiptRepos.get(receipt.id) || "",
-    result: result || previous?.result || null,
-  });
-  if (repo) receiptRepos.set(receipt.id, repo);
-  return receipt;
-}
-
-/** The run that advertises this receipt, or null in 10 s. Never a competing run. */
-async function latestDispatchRun(repo, token, receiptId = "") {
-  if (!receiptId) return null;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    if (attempt) await new Promise((resolve) => setTimeout(resolve, 2500));
-    try {
-      const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs?event=repository_dispatch&per_page=20`, {
-        headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "avanteenginebot" },
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!res.ok) continue;
-      const runs = (await res.json()).workflow_runs || [];
-      const run = selectDispatchRun(runs, receiptId);
-      if (run) return run;
-    } catch {
-      /* a read that fails is a retry, not a claim */
-    }
+// A fresh hosted instance cannot prove an old receipt belongs to a caller or that
+// a worker accepted it. Do not keep a process-local cache as durable proof.
+async function readOnlyImprovePlan(target) {
+  const selected = wiredTargets(target).filter(name => BUFFY_REPOS.has(name));
+  const head = "No Buffy session was dispatched: durable owner-bound receipt recovery and worker acceptance are not verified.";
+  if (!selected.length) return head + "\nRead-only plan: choose avante, site, or all; inspect the requested scope and verify a minimal change.";
+  const scans = await Promise.all(selected.map(scanTarget));
+  const lines = [head, "Read-only plan:"];
+  for (const scan of scans) {
+    lines.push(scan.repo + ": inspect the requested scope, reproduce the issue, and prepare a minimal patch with its exact checks.");
+    if (scan.openRow) lines.push("Published open roadmap row: " + String(scan.openRow).slice(0, 300));
+    if (scan.failingRun) lines.push("Published failing workflow: " + String(scan.failingRun.name || "unknown").slice(0, 100));
   }
-  return null;
-}
-
-async function runJobs(repo, id, token) {
-  try {
-    const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${id}/jobs`, {
-      headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "avanteenginebot" },
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!res.ok) return [];
-    const result = await res.json();
-    // An incomplete or malformed first page is not a complete job list.
-    return Array.isArray(result.jobs) && (result.total_count === undefined || result.total_count === result.jobs.length)
-      ? result.jobs : [];
-  } catch {
-    return [];
-  }
-}
-
-async function dispatchBuffy(instruction, target, { goal = "", owner = "", requestId = "" } = {}) {
-  const token = process.env.GH_DISPATCH_TOKEN || "";
-  const repo = BUFFY_REPOS.get(String(target || "").trim().toLowerCase());
-  if (!repo) return { wired: false, why: "the target names no wired repository" };
-  if (!token) return { wired: false, why: "GH_DISPATCH_TOKEN is not set on this host" };
-  const actualGoal = String(goal || "").trim() || String(instruction || "").trim();
-  const receiptId = receiptIdFor({ owner: String(owner || "telegram"), goal: actualGoal, source: "telegram", requestId: requestId ? String(requestId) : "" });
-  const existing = receipts.get(receiptId);
-  if (existing?.receipt?.attempted) {
-    return existing.result
-      ? { ...existing.result, duplicate: true, receipt: existing.receipt, receiptId, status: existing.receipt.status }
-      : { wired: false, repo, why: "the dispatch was already attempted for this receipt; check its status", receipt: existing.receipt, receiptId, status: existing.receipt.status, duplicate: true };
-  }
-  const created = createReceipt({
-    id: receiptId,
-    owner: String(owner || "telegram"),
-    goal: actualGoal,
-    source: "telegram",
-    requestId: requestId ? String(requestId) : receiptId,
-    check: "the matching buffy worker run",
-    assumptions: ["the target repository has the buffy worker workflow"],
-    now: new Date(),
-    status: "queued",
-  });
-  if (!created.ok) return { wired: false, repo, why: created.reason, readOnly: !!created.readOnly, kind: created.kind };
-  let receipt = { ...created.receipt, attempted: true, updatedAt: new Date().toISOString() };
-  rememberReceipt(receipt, repo);
-  let res;
-  try {
-    res = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        accept: "application/vnd.github+json",
-        "content-type": "application/json",
-        "user-agent": "avanteenginebot",
-      },
-      body: JSON.stringify({
-        event_type: "buffy",
-        client_payload: {
-          instruction,
-          goal: actualGoal,
-          receipt_id: receiptId,
-          receipt_status: "queued",
-          idempotency_key: receiptId,
-          intent_brief: receipt.brief,
-          title: `buffy: ${actualGoal.slice(0, 60)}`,
-          from: "telegram",
-          at: new Date().toISOString(),
-        },
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch (error) {
-    const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
-    const why = timedOut
-      ? "the dispatch request timed out; outcome unknown — check the receipt before retrying"
-      : "the dispatch request did not go through; outcome unknown — check the receipt before retrying";
-    receipt = { ...receipt, lastError: why };
-    rememberReceipt(receipt, repo);
-    return { wired: false, repo, receipt, receiptId, status: receipt.status, unknown: true, why };
-  }
-  if (!res.ok) {
-    const refused = updateReceipt(receipt, { status: "refused", note: `GitHub refused the dispatch (HTTP ${res.status})` });
-    receipt = refused.receipt || receipt;
-    rememberReceipt(receipt, repo);
-    return { wired: false, repo, receipt, receiptId, status: receipt.status, why: `GitHub refused the dispatch (HTTP ${res.status})` };
-  }
-  const accepted = updateReceipt(receipt, { status: "accepted", note: "dispatch accepted; not done" });
-  receipt = { ...(accepted.receipt || receipt), attempted: true };
-  rememberReceipt(receipt, repo);
-  // A dispatch answers 204 and names no run, so the run is read back and
-  // correlated by receipt id. A link is a claim: it is printed only when a job
-  // actually ran; a newer competing run is never selected.
-  const run = await latestDispatchRun(repo, token, receiptId);
-  const jobs = run ? await runJobs(repo, run.id, token) : [];
-  const observed = runVerdict(run, jobs);
-  const verdict = run?.status === "completed" && run.conclusion === "success"
-    ? { ...observed, line: `${observed.line}; workflow success is not work verified — acceptance evidence unavailable` }
-    : run?.status === "completed" && run.conclusion && run.conclusion !== "success" && !jobs.length
-      ? { ran: false, link: null, line: `the workflow finished "${run.conclusion}"; job evidence unavailable` }
-      : observed;
-  receipt = receiptWithRun(receipt, run, jobs);
-  const result = { wired: true, repo, receipt, receiptId, status: receipt.status, ...verdict };
-  rememberReceipt(receipt, repo, result);
-  return result;
-}
-
-function receiptWithRun(receipt, run, jobs) {
-  if (!run) return receipt;
-  const terminal = run.status === "completed";
-  // The worker has no acceptance/landed-commit receipt contract yet. Even a
-  // green run can be a no-op; a job list alone cannot certify work done.
-  const failed = terminal && (run.conclusion === "failure" || jobs.some(job => job.status === "completed" && job.conclusion === "failure"));
-  const terminalFailure = terminal && run.conclusion && run.conclusion !== "success";
-  const status = terminal && run.conclusion === "cancelled" ? "cancelled"
-    : terminal && run.conclusion === "skipped" ? "not_dispatched"
-    : failed || terminalFailure ? "failed"
-    : terminal && run.conclusion === "success" && jobs.length > 0 && jobs.every(job => job.status === "completed" && job.conclusion === "success")
-      ? "accepted" : receipt.status;
-  if (!jobs.length && status === receipt.status) return receipt;
-  const evidence = jobs.map(job => ({
-    check: job.name || "worker job",
-    summary: `run ${run.id}${terminal && run.conclusion === "success" ? "; work acceptance evidence unavailable" : ""}`,
-    url: run.html_url,
-    status: job.status || "",
-    conclusion: job.conclusion || "",
-    ...(job.status === "completed" && job.conclusion === "success" ? { passed: true } : {}),
-  }));
-  return updateReceipt(receipt, { status, evidence, note: "observed workflow evidence, not work acceptance" }).receipt || receipt;
-}
-
-async function receiptFollowUp(id, owner) {
-  const stored = receipts.get(id);
-  if (!stored || !owner || stored.receipt.owner !== owner) return receiptReport(null, { id }).line;
-  let receipt = stored.receipt;
-  const repo = stored.repo || receiptRepos.get(id) || "shycodelix/avante";
-  const token = process.env.GH_DISPATCH_TOKEN || "";
-  if (token) {
-    const run = await latestDispatchRun(repo, token, id);
-    const jobs = run ? await runJobs(repo, run.id, token) : [];
-    receipt = receiptWithRun(receipt, run, jobs);
-    rememberReceipt(receipt, repo);
-  }
-  return receiptReport(receipt, { id }).line;
+  lines.push("No work was executed; do not interpret a workflow log as a completed edit.");
+  return lines.join("\n");
 }
 
 // One host per process: the seven plugins, each one switchable from /plugins.
@@ -809,7 +630,7 @@ export async function POST(request) {
     : null;
   const receiptAsk = directReceipt || mentionedReceipt;
   if (receiptAsk) {
-    const reply = await receiptFollowUp(receiptAsk[1], receiptOwner);
+    const reply = receiptReport(null, { id: receiptAsk[1] }).line;
     await typing(token, chatId).catch(() => false);
     await say(token, chatId, reply);
     return new Response(null, { status: 204 });
@@ -879,7 +700,6 @@ export async function POST(request) {
 
   const { session } = chat(chatId);
   let askText = "";
-  let buffyNote = "";
   if(wantsReview)askText=parsed.arg.trim();
   else if (improve) {
     const target = improve.trim().split(/\s+/)[0];
@@ -892,21 +712,8 @@ export async function POST(request) {
       await say(token, chatId, `Plan only for ${target}: inspect the named scope, reproduce the issue, outline a minimal change and verification. No dispatch; no work was executed.`);
       return new Response(null, { status: 204 });
     }
-    const scan = await scanTarget(target);
-    askText = defectPrompt(improve, scan);
-    // The plan is dispatched before the answer is asked for, so the note rides
-    // with the reply: what was dispatched, where its report will appear, or —
-    // in the bridge's own words — why nothing was.
-    const dispatches = await Promise.all(
-      wiredTargets(target).map((entry) => dispatchBuffy(askText, entry, { goal, owner: receiptOwner, requestId: update.update_id }))
-    );
-    buffyNote = dispatches
-      .map((dispatched) =>
-        dispatched.wired
-          ? dispatchLine(dispatched.repo, dispatched, dispatched.receipt)
-          : `No Buffy session was dispatched: ${dispatched.why}${dispatched.receiptId ? ` (receipt ${dispatched.receiptId} ${dispatched.status || "queued"})` : ""}.`
-      )
-      .join("\n");
+    await say(token, chatId, await readOnlyImprovePlan(target));
+    return new Response(null, { status: 204 });
   } else {
     // A prompt waits out the coalesce window first, so a paste that Telegram
     // split arrives as one turn; a null here means an earlier waker already
@@ -965,15 +772,13 @@ export async function POST(request) {
   } else {
     const notice = avaFailureNotice(routed?.failure || "");
     const diagnostic = notice.diagnostic;
-    // /improve can dispatch a worker before inference, so don't tell a user to replay it.
-    const nextStep = improve ? "Check the worker status before running /improve again." : notice.nextStep;
+    const nextStep = notice.nextStep;
     const body = `${diagnostic}\n${nextStep}`;
     reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body, quip: "", prompt: presentationPrompt });
   }
   if(wantsReview&&routed?.reply)reply += reviewed
     ? "\nA read-only reviewer contributed; no tools were run."
     : "\nAva couldn’t get a second look from a free model, so this is a single pass.";
-  if (buffyNote) reply = `${reply}\n${buffyNote}`;
   // Leave the previous successful model available to /model, but never
   // credit it for an outage or add a fallback diagnostic to chat history.
   // Ordinary chat carries no visible model footer; task reports include the
