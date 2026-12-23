@@ -347,11 +347,21 @@ try {
       await p.goto(`${base}/play/cartridge/?game=arena`, { waitUntil: "domcontentloaded" });
       const cartridge = p.locator('[data-cartridge="arena"]');
       await cartridge.waitFor({ timeout: 30000 });
-      await cartridge.getByText("avante engine · wasm", { exact: true }).waitFor({ timeout: 30000 });
+      // The status span includes the resolved quality tier as well as the backend.
+      await cartridge.locator(".ava-sub").filter({
+        hasText: /^avante engine · wasm · .+$/,
+      }).waitFor({ timeout: 30000 });
       assert.ok(rawResponses.includes(true), `${width}: no successful raw wasm response`);
       assert.deepEqual(typedRequests, [], `${width}: raw boot requested typed bindings`);
       assert.deepEqual(faults, [], `${width}: cartridge page errors`);
       console.log(`raw wasm cartridge boot passed at ${width}×${height}`);
+    } catch (error) {
+      console.error(`raw wasm cartridge at ${width}×${height}:`, JSON.stringify({
+        url: p.url(),
+        statusText: await p.locator('[data-cartridge="arena"] .ava-sub').allTextContents().catch(() => []),
+        rawResponses, typedRequests, faults,
+      }));
+      throw error;
     } finally {
       await ctx.close();
     }
