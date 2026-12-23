@@ -49,7 +49,8 @@ test("ledger layout is a bounded two-column grid at 1440 and one column at 390, 
   assert.match(block, /@media \(max-width:\s*720px\)/);
   assert.match(block, /\.ho-ledger-list\s*\{\s*grid-template-columns:\s*1fr;/s);
   assert.match(block, /transition:[^;]*var\(--dur-fast\)[^;]*var\(--ed-ease\)/s);
-  assert.match(block, /transition:[^;]*var\(--dur\)[^;]*var\(--ed-ease\)/s);
+  assert.match(block, /\.ho-ledger-go\s*\{[^}]*transition:\s*transform\s+var\(--dur-fast\)\s+var\(--ed-ease\);/s);
+  assert.doesNotMatch(block, /var\(--dur\)/, "no undefined --dur token in the ledger block");
   assert.doesNotMatch(block, /prefers-reduced-motion|animation:\s*none|transition:\s*none/);
   assert.doesNotMatch(block, /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/, "no colour literals in the new block");
   assert.doesNotMatch(block, /position:\s*fixed/, "ledger sits in normal flow");
