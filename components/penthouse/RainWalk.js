@@ -13,7 +13,8 @@ const directions=[["up","↑"],["left","←"],["down","↓"],["right","→"]];
 function hint(s){
   if(s.phase==="opened")return s.drink+" · opened";
   if(s.phase==="held"||s.phase==="inspect")return s.drink+" · sealed";
-  if(!s.near)return s.greetingTicks?greeting:"Walk toward the blue vending machine.";
+  if(!s.near)return s.line||(s.greetingTicks?greeting:"Walk toward the blue vending machine.");
+  if(s.phase==="idle"&&s.line)return s.line;
   if(s.phase==="dispense")return "Dispensing…";
   return s.phase==="ready"?"Your can is in the tray.":"Pick a drink.";
 }

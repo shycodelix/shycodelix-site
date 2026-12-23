@@ -75,6 +75,16 @@ export default function AboutPage() {
         </ul>
         <p className="ab-also">also at <a href="mailto:shycodelix@gmail.com">shycodelix@gmail.com</a></p>
 
+        <section className="ed-sec ab-glance" id="glance" aria-labelledby="ab-glance-h">
+          <h2 className="ed-head" id="ab-glance-h">at a glance<span className="ed-star" aria-hidden="true">*</span></h2>
+          <dl className="ab-index">
+            <Reveal className="ab-index-row"><dt>base</dt><dd>Mandaue City and Cebu City, Philippines</dd></Reveal>
+            <Reveal className="ab-index-row" delay={60}><dt>work</dt><dd>Video editing, creator talent management, hosting and multistreaming</dd></Reveal>
+            <Reveal className="ab-index-row" delay={120}><dt>team</dt><dd>Avante Esports, with roster and content work end to end</dd></Reveal>
+          </dl>
+          <p className="ed-note">* Three lines, no badge wall, nothing linked out.</p>
+        </section>
+
         <section className="ed-sec" id="lanes">
           <h2 className="ed-head">three lanes<span className="ed-star" aria-hidden="true">*</span></h2>
           <p className="ed-note">* One person, three lanes, one standard: the work ships and it holds.</p>
@@ -134,6 +144,17 @@ export default function AboutPage() {
           <p>got a project in mind?</p>
           <a href={`mailto:${profileLine.email}`} data-cta="primary">let&rsquo;s talk — {profileLine.email}</a>
         </section>
+
+        <footer className="ab-foot" aria-label="About sections">
+          <p className="ab-foot-mark" aria-hidden="true">Adam<span className="ed-star">*</span></p>
+          <nav className="ab-foot-nav" aria-label="On this page">
+            <a href="#glance">glance</a>
+            <a href="#lanes">lanes</a>
+            <a href="#record">record</a>
+            <a href="#portraits">portraits</a>
+          </nav>
+          <p className="ab-foot-note">Adam B. Aseniero · Cebu City, Philippines · <a href={`mailto:${profileLine.email}`}>{profileLine.email}</a></p>
+        </footer>
       </div>
     </div>
     </RouteEnter>

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mountInteriors, mountPrep } from "../lib/penthouse/prep.js";
 import * as THREE from "three";
 import { Box3, Vector3 } from "three";
 import { groundAt, resolvePlayer } from "../packages/avante-engine/src/room.js";
@@ -132,4 +133,123 @@ test("the tall lounge plant has detailed foliage within the original prop and re
     const [w,d,h] = small.size;
     assert.ok(buildFurnishing(THREE, small.kind, [w,d], h).children.every(mesh => !mesh.material.vertexColors), id);
   }
+});
+
+test("kitchen finish is optional, skips rebaking and releases late loads exactly once", () => {
+  for (const order of ["ready", "late", "missing"]) {
+    const scene = new THREE.Scene(), dynamic = new Set(), original = new THREE.Group();
+    scene.add(original);
+    let finish, fail;
+    const dispose = mountPrep(scene, dynamic, {load(url, ok, progress, error) {
+      assert.equal(url, "/assets/skyhouse/prep.glb");
+      finish = ok;
+      fail = error;
+    }});
+    const events = [];
+    if (order === "missing") fail();
+    else {
+      const root = new THREE.Group();
+      const texture = new THREE.Texture({close: () => events.push("bitmap")});
+      const material = new THREE.MeshStandardMaterial({metalnessMap: texture, roughnessMap: texture});
+      const geometry = new THREE.BoxGeometry();
+      root.add(new THREE.Mesh(geometry, material));
+      for (const [name, resource] of Object.entries({texture, material, geometry}))
+        resource.addEventListener("dispose", () => events.push(name));
+      if (order === "late") dispose();
+      finish({scene: root});
+      assert.equal(dynamic.has(root), order === "ready");
+      assert.equal(root.parent, order === "ready" ? scene : null);
+    }
+    dispose();
+    dispose();
+    assert.deepEqual(scene.children, [original]);
+    assert.equal(dynamic.size, 0);
+    assert.deepEqual(events.sort(), order === "missing" ? [] : ["bitmap","geometry","material","texture"]);
+  }
+});
+
+test("room sets preserve the playable bed on failure, respect doors and release late arrivals", () => {
+  for (const missing of [false,true]) {
+    const {doors,room} = createPenthouse();
+    const scene = new THREE.Scene(), bed = new THREE.Group(), dynamic = new Set();
+    const requests = [], models = new Map(), original = JSON.stringify(room.boxes);
+    const sets = mountInteriors(scene,dynamic,doors,bed,{load(url,ok,progress,error){
+      requests.push({url,ok,error});
+      assert.ok(requests.length<=2);
+    }});
+    sets.update({x:0,z:6});
+    let arrivals=0;
+    while(requests.length){
+      const {url,ok,error}=requests.shift();
+      const name=url.split("/").pop().split(".")[0];
+      arrivals++;
+      if(missing && name==="bedroom")error();
+      else {
+        const root=new THREE.Group();
+        models.set(name,root);
+        ok({scene:root});
+      }
+    }
+    assert.equal(arrivals,6);
+    sets.update({x:5,z:-6});
+    assert.equal(bed.visible,missing);
+    assert.equal(models.get("bath").visible,false);
+    assert.equal(models.get("studio").visible,false);
+    if(!missing)assert.equal(models.get("bedroom").visible,true);
+    sets.update({x:1,z:-4.8});
+    assert.equal((models.get("bedroom")||bed).visible,false);
+    doors.find(d=>d.room==="bedroom").angle=.28;
+    sets.update({x:1,z:-4.8});
+    assert.equal((models.get("bedroom")||bed).visible,true);
+    sets.dispose();
+    assert.equal(scene.children.length,0);
+    assert.equal(dynamic.size,0);
+    assert.equal(JSON.stringify(room.boxes),original);
+  }
+  const scene=new THREE.Scene(), dynamic=new Set(), pending=[];
+  const sets=mountInteriors(scene,dynamic,[],new THREE.Group(),{load(url,ok){pending.push(ok);}});
+  sets.update({x:0,z:6});
+  sets.dispose();
+  let releases=0;
+  for(const ok of pending){
+    const mesh=new THREE.Mesh();
+    mesh.material.addEventListener("dispose",()=>releases++);
+    ok({scene:mesh});
+  }
+  assert.equal(releases,2);
+  assert.equal(dynamic.size,0);
+  assert.equal(scene.children.length,0);
+});
+
+test("a Studio PC launch only streams its visible room until the door moves", () => {
+  const {doors} = createPenthouse();
+  const requests = [], scene = new THREE.Scene(), models = new Map();
+  const interiors = mountInteriors(scene,new Set(),doors,new THREE.Group(),{
+    load(url,ok){requests.push({url,ok});},
+  });
+  const camera = {x:3.8,z:4.1};
+  const finish = () => {
+    const {url,ok}=requests.shift();
+    const root = new THREE.Group();
+    models.set(url.split("/").pop(),root);
+    ok({scene:root});
+  };
+  assert.equal(interiors.update(camera),false);
+  assert.deepEqual(requests.map(r=>r.url),["/assets/skyhouse/studio.glb"]);
+  finish();
+  interiors.update(camera);
+  assert.equal(requests.length,0);
+  doors.find(d=>d.room==="studio").angle=.01;
+  assert.equal(interiors.update(camera),true);
+  assert.equal(requests.length,2);
+  while(requests.length)finish();
+  assert.equal(models.size,6);
+  doors.find(d=>d.room==="studio").angle=0;
+  interiors.update(camera);
+  assert.equal(models.get("entry.glb").visible,false);
+  interiors.update({x:1,z:3.8});
+  assert.equal(models.get("entry.glb").visible,true);
+  assert.equal(requests.length,0);
+  interiors.dispose();
+  assert.equal(scene.children.length,0);
 });

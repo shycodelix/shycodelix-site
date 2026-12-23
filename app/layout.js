@@ -3,6 +3,8 @@ import { SITE_URL } from "../lib/site/canonical";
 import "./globals.css";
 // The design token layer: primitives and semantics every page reads.
 import "./tokens.css";
+// R-214: cu.css free token layer, read only by the .ho-featured section.
+import "./cu-tokens.css";
 // Rune's token layer: theme, spacing, type and springs as custom properties.
 import "./rune-tokens.css";
 // The generated micro-interaction utilities: press, lift, sheet.

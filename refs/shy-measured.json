@@ -1,11 +1,11 @@
 {
-  "measuredAt": "2026-12-21T05:32:42.144Z",
+  "measuredAt": "2026-12-23T14:11:53.101Z",
   "base": "http://127.0.0.1:3001",
   "views": {
     "desktop": {
       "width": 1440,
       "height": 900,
-      "loadMs": 2195,
+      "loadMs": 2180,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -90,7 +90,7 @@
         }
       },
       "wheel": {
-        "ms": 109,
+        "ms": 43,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -103,7 +103,7 @@
         }
       },
       "reload": {
-        "scrollY": 6215,
+        "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -116,7 +116,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6227,
+        "scrollY": 6209,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -128,7 +128,7 @@
         }
       },
       "geometry": {
-        "pageHeight": 7592,
+        "pageHeight": 7771,
         "overflow": 0,
         "dpr": 1,
         "sections": [
@@ -142,7 +142,7 @@
           },
           {
             "name": "ho-intro",
-            "y": 900,
+            "y": 1078.5,
             "h": 620,
             "x": 0,
             "w": 1440,
@@ -150,7 +150,7 @@
           },
           {
             "name": "ho-play-sec",
-            "y": 1520,
+            "y": 1698.5,
             "h": 299,
             "x": 0,
             "w": 1440,
@@ -158,7 +158,7 @@
           },
           {
             "name": "ho-featured",
-            "y": 1819,
+            "y": 1997.5,
             "h": 2072,
             "x": 0,
             "w": 1440,
@@ -166,7 +166,7 @@
           },
           {
             "name": "ho-what",
-            "y": 3891,
+            "y": 4069.5,
             "h": 1217,
             "x": 0,
             "w": 1440,
@@ -174,7 +174,7 @@
           },
           {
             "name": "ho-clients",
-            "y": 5108,
+            "y": 5286.5,
             "h": 1491,
             "x": 0,
             "w": 1440,
@@ -182,7 +182,7 @@
           },
           {
             "name": "ho-close",
-            "y": 6599,
+            "y": 6777.5,
             "h": 420,
             "x": 0,
             "w": 1440,
@@ -190,7 +190,7 @@
           },
           {
             "name": "ho-foot",
-            "y": 7019,
+            "y": 7197.5,
             "h": 573,
             "x": 0,
             "w": 1440,
@@ -205,7 +205,7 @@
             "letterSpacing": -5.8,
             "fontWeight": 600,
             "fontFamily": "Outfit",
-            "y": 1867,
+            "y": 2057.5,
             "h": 118.67,
             "x": 72,
             "w": 1296
@@ -217,7 +217,7 @@
             "letterSpacing": -5.8,
             "fontWeight": 600,
             "fontFamily": "Outfit",
-            "y": 3939,
+            "y": 4117.5,
             "h": 118.67,
             "x": 72,
             "w": 1296
@@ -229,7 +229,7 @@
             "letterSpacing": -5.8,
             "fontWeight": 600,
             "fontFamily": "Outfit",
-            "y": 5156,
+            "y": 5334.5,
             "h": 118.67,
             "x": 72,
             "w": 1296
@@ -280,7 +280,7 @@
           "letterSpacing": -0.9,
           "fontWeight": 500,
           "fontFamily": "Outfit",
-          "y": 953.92,
+          "y": 1132.42,
           "h": 436.14,
           "x": 120,
           "w": 1200
@@ -295,7 +295,7 @@
     "phone": {
       "width": 390,
       "height": 844,
-      "loadMs": 2145,
+      "loadMs": 2008,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -380,7 +380,7 @@
         }
       },
       "wheel": {
-        "ms": 31,
+        "ms": 26,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -393,7 +393,7 @@
         }
       },
       "reload": {
-        "scrollY": 6220,
+        "scrollY": 6221,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -406,7 +406,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6233,
+        "scrollY": 6234,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
