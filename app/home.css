@@ -1702,3 +1702,25 @@ body:has(.ho-page)::after {
   from { transform: translateX(0); opacity: 0.3; }
   to { transform: translateX(400%); opacity: 0.9; }
 }
+
+/* R-310: what-i-do head rule sweep, a sixth editorial motion piece on the home.
+   It rides the what-i-do head with a pseudo element, so it adds no DOM, no
+   link and no flow height. Motion stays on the shared tokens, with no
+   reduced-motion downgrade. */
+.ho-what .ho-head { position: relative; }
+.ho-what .ho-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: 18%;
+  height: 2px;
+  background: var(--ed-ink);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: ho-what-rule var(--dur-base) var(--ed-ease) infinite alternate;
+}
+@keyframes ho-what-rule {
+  from { transform: translateX(0); opacity: 0.25; }
+  to { transform: translateX(455%); opacity: 0.75; }
+}
