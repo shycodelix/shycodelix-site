@@ -1115,16 +1115,17 @@ test("R-422: exhausted discovered budget skips only replacements, preserving a h
 test("R-422: task-sorted replacement skips still honor total hops and the deadline", async () => {
   const architecture = { input_modalities: ["text"], output_modalities: ["text"] };
   const discovered = ["r422-alpha/code:free", "r422-beta/code:free", "r422-gamma/code:free"];
+  const preferred = [...avaModels.slice(0, -1), "z-ai/glm-5.3:free", avaModels.at(-1)];
   const catalog = [
-    ...avaModels.map(id => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, context_length: 4096 })),
+    ...preferred.map(id => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, context_length: 4096 })),
     ...discovered.map(id => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, context_length: 32000, supported_parameters: ["tools"] })),
   ];
   const messages = [{ role: "user", content: "Fix the bug in app.js" }];
   const exhausted = avaFixture(() => new Response(null, { status: 503 }), catalog);
   const out = await exhausted.run({ messages });
   assert.equal(out.fallback, true);
-  assert.equal(out.hops, avaModels.length);
-  assert.deepEqual(exhausted.calls.map(c => c.body.model), [...discovered.slice(0, 2), ...avaModels.slice(0, avaModels.length - 2)]);
+  assert.equal(out.hops, preferred.length);
+  assert.deepEqual(exhausted.calls.map(c => c.body.model), [...discovered.slice(0, 2), ...preferred.slice(0, preferred.length - 2)]);
   assert.ok(exhausted.calls.every(c => Object.values(c.body.provider.max_price).every(value => value === 0)));
   let clock = 1000;
   const bounded = avaFixture(() => {
