@@ -798,3 +798,48 @@ test("an ambiguous Telegram send error is recorded and never resent", async () =
   assert.equal(sentText().length, 1);
   assert.deepEqual(warnings, [["ava.telegram.delivery", { reason: "unknown_delivery", partial: false }]]);
 });
+
+test("Telegram turns Ava preflight failures into specific redacted next steps", async () => {
+  const cases = [
+    ["missing-config", /OpenRouter access key is missing/i, /Set OPENROUTER_API_KEY/, /No provider request was sent/],
+    ["catalog-timeout", /public free-model catalog/i, /deadline/i, /No provider request was sent/],
+    ["catalog-unavailable", /catalog is unavailable/i, /OpenRouter status/i, /No provider request was sent/],
+    ["catalog-malformed", /unexpected response/i, /Check the catalog format/i, /No provider request was sent/],
+    ["catalog-empty", /verified free-model catalog.*no eligible zero-price text lane/i, /Retry later/i, /No provider request was sent/],
+    ["all-cooling", /Every verified free lane is cooling/i, /cooldown/i, /No provider request was sent/],
+  ];
+  for (const [failure, diagnostic, next, noPost] of cases) {
+    installFetch();
+    nextChat = () => json({
+      reply: "No model answered. No verified free lane is available right now. Please try again later. sk-or-secret-sentinel",
+      bot: "ava", mode: "local", hops: 0, fallback: true,
+      route: { id: null, model: null }, attempts: [],
+      paidMode: { on: false, reason: "ava-free-only" },
+      failure, secret: "sk-or-secret-sentinel",
+    });
+    await POST(post(`explain ${failure}`, 424242));
+    const [text] = sentText();
+    assert.match(text, diagnostic, failure);
+    assert.match(text, next, failure);
+    assert.match(text, noPost, failure);
+    assert.doesNotMatch(text, /sk-or-secret-sentinel/, failure);
+    assert.equal(shellRequests.length, 0, failure);
+    assert.equal(chatRequests.length, 1, failure);
+  }
+});
+
+test("Telegram keeps generic provider rate limits distinct from confirmed daily quota codes", async () => {
+  installFetch();
+  nextChat = () => json({
+    reply: "No free lane answered. Requests were temporarily rate-limited. Please try again later.",
+    bot: "ava", mode: "local", hops: 0, fallback: true,
+    route: { id: null, model: null }, attempts: [{ status: 429 }],
+    paidMode: { on: false, reason: "ava-free-only" },
+    failure: "rate-limited",
+  });
+  await POST(post("explain the free pool briefly", 424242));
+  const [text] = sentText();
+  assert.match(text, /rate limit/i);
+  assert.doesNotMatch(text, /daily free request limit|00:00 UTC/i);
+  assert.equal(shellRequests.length, 0);
+});
