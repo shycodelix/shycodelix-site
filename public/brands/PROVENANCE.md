@@ -13,4 +13,8 @@
 | lionne-esports.png | Lionne Esports | konect.gg/shycodelix team logo (2049x2049) | Team mark |
 | abaddon-esports.png | Abaddon Esports | konect.gg/shycodelix team logo (2048x2048) | Team mark, purple square |
 
+| archerperezz.png | ArcherPerezz | https://archerperezz.net/assets/brand/archer-wordmark-red-v2.png (1600x492; SHA-256 `18b68c15a2b2fbd495e572f97aa16d2a2bd969ae230f5cacb478884cb8b1529a`) | Official homepage wordmark, retrieved 2026-12-23 UTC; identity credit at portfolio owner’s request, no broader licence claimed |
+
+FIFINE, Zendee, Seyrah and Abcidef are plain-text identity credits at the portfolio owner’s request.
+
 Not found: UNITY Productions (no official page or logo found online). Stays a wordmark.
