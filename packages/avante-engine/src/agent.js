@@ -1014,6 +1014,12 @@ export function absorbPlan(source, { kind = "repo" } = {}) {
 export const BOT_PERSONA =
   "Avante Engine's assistant, for Andy only. Plain English: say what you know, say what you do not know, offer the next step.";
 
+const ACTION_PATTERNS = [
+  /^\s*(?:please\s+)?(?:fix|update|add|change|edit|implement|write|create|remove|delete|refactor|debug|build|make|install|upgrade|improve|repair|test|show me how)\b/i,
+  /^\s*how\s+(?:do|can|should)\s+i\b/i,
+  /^\s*how\s+to\b/i,
+];
+
 const STATE_PATTERNS = [
   /\bare (you|we|they) (doing|working on|on|still)\b/i,
   /\bis (this|it|that) being (worked|done|handled|updated)\b/i,
@@ -1023,11 +1029,17 @@ const STATE_PATTERNS = [
   /\bwhat (changed|happened|did you do)\b/i,
   /\bwhat('s| is) next\b/i,
   /\bnightly queue\b/i,
+  /\broadmap\b/i,
+  /\b(?:done|pending|claimed|open|closed) (?:roadmap )?(?:rows?|items?)\b/i,
+  /\bwhat did (?:buffy|hosanna|hosh|freemilk|gemini|codex|avantev2bot|ava)\b[^\n]{0,60}\b(?:ship|close|complete|land|finish|do|merge)\b/i,
+  /\b(?:which|what) (?:roadmap )?(?:rows?|items?|tasks?) did (?:buffy|hosanna|hosh|freemilk|gemini|codex|avantev2bot|ava)\b/i,
+  /\b(?:engine|consumer|site|esports) pins?\b/i,
 ];
 
-/** True when a prompt asks about the run, the queue or the work orders. */
+/** True when a prompt asks about the run, the queue, the roadmap or the work orders. */
 export function isStateQuestion(text) {
   const question = String(text || "");
+  if (ACTION_PATTERNS.some((pattern) => pattern.test(question))) return false;
   return STATE_PATTERNS.some((pattern) => pattern.test(question));
 }
 
@@ -1091,6 +1103,20 @@ export function statusBrief(context = {}) {
   );
   lines.push(queue.length ? `Queue, as last written:\n${queue.join("\n")}` : "Queue: nothing written to plans/nightly-queue.md.");
   lines.push(context.sync?.line ? `Last sync: ${context.sync.line}` : "Last sync: no ledger line yet.");
+  if (context.roadmap) {
+    if (context.roadmap.ok === false) {
+      lines.push(`Current roadmap state is unavailable (${context.roadmap.reason || "unavailable"}): I cannot read the current ROADMAP_LEDGER.md and its source revision just now. I cannot claim current roadmap status from an older snapshot.`);
+    } else {
+      const counts = context.roadmap.counts || {};
+      lines.push(`Roadmap source: current public ROADMAP_LEDGER.md at ${context.roadmap.sourceSha || "unknown revision"} (observed ${context.roadmap.observedAt || "unknown time"}).`);
+      lines.push(`Roadmap rows: ${counts.total ?? context.roadmap.total ?? 0} total — ${counts.done || 0} done, ${counts.claimed || 0} claimed, ${counts.pending || 0} pending.`);
+      const owners = Object.entries(context.roadmap.owners || {}).sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => `${name}: ${value.done || 0} done, ${value.claimed || 0} claimed, ${value.pending || 0} pending`);
+      if (owners.length) lines.push(`Roadmap owners: ${owners.join("; ")}.`);
+      for (const group of context.roadmap.doneIdsByOwner || []) if (group?.ids?.length) lines.push(`Done ids for ${group.owner}: ${group.ids.join(", ")}.`);
+      if (context.roadmap.claimedIds?.length) lines.push(`Claimed ids: ${context.roadmap.claimedIds.join(", ")}.`);
+      if (context.roadmap.pendingIds?.length) lines.push(`Pending ids: ${context.roadmap.pendingIds.join(", ")}.`);
+    }
+  }
   lines.push(
     context.generated
       ? `Source: avante status, generated ${context.generated}. Facts only — no model was asked.`
@@ -1115,6 +1141,7 @@ export function botSystemPrompt(context = {}) {
   return [
     BOT_PERSONA,
     "You are answering on Telegram, for the owner of this engine.",
+    "If the roadmap facts say unavailable or stale, say plainly that you cannot read the current state; never guess from an older snapshot.",
     "Voice:",
     ...VOICE_RULES.map((rule) => `- ${rule}`),
     "Personality:",

@@ -1456,3 +1456,77 @@ test("Ava /api/chat exposes the preflight failure code without leaking the key",
   assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
   assert.doesNotMatch(JSON.stringify(out), /sk-or-secret-sentinel/);
 });
+
+
+test("a newly fetched but old build snapshot is stale, not fresh", async () => {
+  const { createStatusReader } = await import("../lib/llm/ava-status-cache.js");
+  let now = Date.parse("2026-12-23T16:00:00Z");
+  const read = createStatusReader(async () => ({
+    version: "0.4.0", engine: { head: "1725126960a045ccfe8db87deb5608cc24a3dd4c" },
+    generated: "2026-12-18T03:26:15.958Z",
+  }), () => now);
+  assert.equal((await read()).stale, true, "old payload fetched today must be marked stale");
+  const fresh = createStatusReader(async () => ({
+    version: "0.4.0", engine: { head: "a".repeat(40) }, generated: new Date(now - 60_000).toISOString(),
+  }), () => now);
+  assert.equal((await fresh()).stale, false, "a recent payload stays fresh");
+});
+
+test("roadmap loader pins the exact source SHA, bounds the ledger and sanitizes private fields", async () => {
+  const { ROADMAP_MAX_BYTES, loadRoadmapSummary } = await import("../lib/llm/ava-roadmap.js");
+  const head = "1".repeat(40);
+  const now = new Date("2026-12-23T16:00:00Z");
+  const ledger = [
+    "PRIVATE_NOTE_SENTINEL", "| ID | item | repo | files | status | proof | needs |", "|---|---|---|---|---|---|---|",
+    `| R-900 | Current row | shycodelix/avante | x | [x] ${"2".repeat(40)} 2026-12-23T10:00Z buffy | PRIVATE_PROOF_SENTINEL | secret queue |`,
+    "| R-901 | Open row | shycodelix/avante | x | `[ ]` | — | — |",
+  ].join("\n");
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url === "https://github.com/shycodelix/avante/commit/master.patch") return new Response(`From ${head} Mon Sep 17 00:00:00 2001\nSubject: x\n`);
+    if (url === `https://raw.githubusercontent.com/shycodelix/avante/${head}/ROADMAP_LEDGER.md`) return new Response(ledger);
+    throw new Error(`unexpected ${url}`);
+  };
+  const out = await loadRoadmapSummary({ fetchImpl, now: () => now });
+  assert.equal(out.ok, true);
+  assert.equal(out.sourceSha, head);
+  assert.equal(out.observedAt, now.toISOString());
+  assert.equal(out.counts.done, 1); assert.equal(out.counts.pending, 1);
+  assert.deepEqual(out.owners.buffy, { done: 1, claimed: 0, pending: 0, total: 1 });
+  assert.equal(JSON.stringify(out).includes("PRIVATE_"), false);
+  assert.equal(calls.length, 2);
+  assert.equal(ROADMAP_MAX_BYTES, 2_000_000);
+
+  const badPin = await loadRoadmapSummary({ fetchImpl: async () => new Response("no patch") , now: () => now });
+  assert.equal(badPin.ok, false);
+  assert.equal(badPin.reason, "bad-pin");
+
+  const tooBig = await loadRoadmapSummary({ fetchImpl: async (url) => url.includes(".patch")
+    ? new Response(`From ${head} Mon Sep 17 00:00:00 2001\n`) : new Response("x".repeat(2_000_001)), now: () => now });
+  assert.equal(tooBig.ok, false);
+  assert.equal(tooBig.reason, "ledger-too-large");
+
+  const slow = await loadRoadmapSummary({ fetchImpl: () => new Promise(() => {}), now: () => now, timeoutMs: 20 });
+  assert.equal(slow.ok, false);
+  assert.equal(slow.reason, "timeout");
+});
+
+test("R-389 hosted Ava retrieves bounded verified project lessons and never partial as completion", async () => {
+  const { lessonContext, HOSTED_LESSONS } = await import("../lib/llm/ava-lessons.js");
+  assert.ok(HOSTED_LESSONS.some((lesson) => lesson.id === "k-0024" && lesson.verification === "verified"));
+  assert.ok(HOSTED_LESSONS.some((lesson) => lesson.id === "k-0021" && lesson.verification === "verified"));
+  const roadmap = lessonContext("Why does the hosted roadmap answer label the build snapshot separately?");
+  assert.match(roadmap, /verified/i);
+  assert.match(roadmap, /k-0024/);
+  assert.match(roadmap, /proof:/);
+  assert.match(roadmap, /license: MIT/);
+  assert.ok(roadmap.length <= 900, "lesson context stays bounded");
+  const partial = lessonContext("native local chat aggregate context budget oversize input");
+  assert.match(partial, /partial evidence \(not complete\)/i);
+  assert.doesNotMatch(partial, /\bverified\b/i);
+  assert.equal(lessonContext("best sourdough bread recipe with butter"), "");
+  assert.equal(lessonContext("hello"), "");
+  const dumped = JSON.stringify(HOSTED_LESSONS);
+  assert.doesNotMatch(dumped, /secret|private queue|private plan|\| R-\d+/i);
+});

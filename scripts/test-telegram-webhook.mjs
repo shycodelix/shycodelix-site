@@ -23,7 +23,7 @@ import assert from "node:assert/strict";
 import { setImmediate as flushImmediate } from "node:timers/promises";
 
 import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
-import { botSystemPrompt, contextFromStatus, TELEGRAM_COALESCE_MS } from "../packages/avante-engine/src/agent.js";
+import { botSystemPrompt, contextFromStatus, isStateQuestion, TELEGRAM_COALESCE_MS } from "../packages/avante-engine/src/agent.js";
 import MODEL_POLICY from "../packages/avante-engine/registry/models.js";
 
 const ORIGIN = "https://site.test";
@@ -36,8 +36,19 @@ const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939
 let sends = [];
 let chatRequests = [];
 let shellRequests = [];
+let rawRequests = [];
 let nextChat = () => new Response("{}", { status: 500 });
 let nextShell = () => new Response("{}", { status: 500 });
+let nextLedger = null;
+let nextPatch = null;
+const TEST_HEAD = "1234567890abcdef".repeat(2) + "12345678";
+const TODAY = new Date().toISOString().slice(0, 10);
+const DEFAULT_LEDGER = [
+  "| ID | item | repo | files | status | proof | needs |",
+  "|---|---|---|---|---|---|---|",
+  `| R-001 | Baseline roadmap row | shycodelix/avante | scripts/test.mjs | [x] ${"a".repeat(40)} ${TODAY}T00:30Z buffy | ok | — |`,
+  "| R-002 | Pending roadmap row | shycodelix/avante | scripts/test.mjs | `[ ]` | — | — |",
+].join("\n");
 
 // Legacy rich status shape, kept for compatibility tests.
 const STATUS = {
@@ -62,9 +73,19 @@ function installFetch(status = STATUS, nextTelegram = () => json({ ok: true, res
   sends = [];
   chatRequests = [];
   shellRequests = [];
+  rawRequests = [];
   globalThis.fetch = async (url, init = {}) => {
     const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href === "https://github.com/shycodelix/avante/commit/master.patch") {
+      rawRequests.push(href);
+      const text = nextPatch ?? `From ${TEST_HEAD} Mon Sep 17 00:00:00 2001\nSubject: test\n`;
+      return new Response(text, { status: 200 });
+    }
     if (href.startsWith("https://raw.githubusercontent.com/")) {
+      rawRequests.push(href);
+      if (href.includes("ROADMAP_LEDGER.md")) {
+        return new Response(nextLedger ?? DEFAULT_LEDGER, { status: 200 });
+      }
       return json(status);
     }
     if (href.startsWith("https://api.telegram.org/")) {
@@ -842,4 +863,93 @@ test("Telegram keeps generic provider rate limits distinct from confirmed daily 
   assert.match(text, /rate limit/i);
   assert.doesNotMatch(text, /daily free request limit|00:00 UTC/i);
   assert.equal(shellRequests.length, 0);
+});
+
+
+test("roadmap and done-row questions are facts-only while task commands stay tasks", () => {
+  for (const q of ["What did Buffy ship today?", "Which roadmap items did Hosh complete?", "Show the roadmap"]) {
+    assert.equal(isStateQuestion(q), true, q);
+  }
+  for (const q of ["Update the Ava task parser", "How do I update Node.js?", "Fix the progress indicator"]) {
+    assert.equal(isStateQuestion(q), false, q);
+  }
+});
+
+test("roadmap answers read the current pinned ledger and label the build snapshot separately", async () => {
+  const head = TEST_HEAD;
+  nextPatch = `From ${head} Mon Sep 17 00:00:00 2001\nSubject: current master\n`;
+  nextLedger = [
+    "| ID | item | repo | files | status | proof | needs |",
+    "|---|---|---|---|---|---|---|",
+    `| R-405 | Reconcile stale Engine PR guard | shycodelix/avante | scripts/test.mjs | [x] ${"b".repeat(40)} ${TODAY}T09:00Z buffy | PRIVATE_PROOF_SENTINEL | private queue note |`,
+    `| R-406 | Verify local task receipts | shycodelix/avante | scripts/test.mjs | [x] ${"c".repeat(40)} 2026-12-22T10:00Z hosanna | ok | — |`,
+    "| R-407 | Pending roadmap row | shycodelix/avante | scripts/test.mjs | `[ ]` | — | — |",
+    "| R-408 | Claimed roadmap row | shycodelix/avante | scripts/test.mjs | [~] hosanna r408 2026-12-23T15:00Z | — | — |",
+  ].join("\n");
+  installFetch({ version: "0.4.0", engine: { head: "f".repeat(40) }, generated: "2026-12-18T03:26:15.958Z" });
+  const { POST: freshPost } = await import("../app/api/telegram/webhook/route.server.js?roadmap-pin-test");
+  await freshPost(post("What did Buffy ship today?", 424242));
+  const [text] = sentText();
+  assert.match(text, /R-405/);
+  assert.match(text, new RegExp(head));
+  assert.match(text, new RegExp(`observed ${TODAY}`));
+  assert.match(text, /snapshot/i);
+  assert.match(text, /2026-12-18T03:26:15\.958Z/);
+  assert.match(text, /stale/i);
+  assert.doesNotMatch(text, /PRIVATE_PROOF_SENTINEL|private queue note/);
+  assert.equal(chatRequests.length, 0, "facts only, no model call");
+  assert.equal(rawRequests.some((href) => href.endsWith(`/${head}/ROADMAP_LEDGER.md`)), true, "ledger pinned at exact source revision");
+
+  installFetch({ version: "0.4.0", engine: { head: "f".repeat(40) }, generated: "2026-12-23T15:50:00.000Z" });
+  nextLedger = [
+    "| ID | item | repo | files | status | proof | needs |",
+    "|---|---|---|---|---|---|---|",
+    `| R-405 | Reconcile stale Engine PR guard | shycodelix/avante | scripts/test.mjs | [x] ${"b".repeat(40)} ${TODAY}T09:00Z buffy | ok | — |`,
+    `| R-406 | Verify local task receipts | shycodelix/avante | scripts/test.mjs | [x] ${"c".repeat(40)} 2026-12-22T10:00Z hosanna | ok | — |`,
+    "| R-407 | Pending roadmap row | shycodelix/avante | scripts/test.mjs | `[ ]` | — | — |",
+    "| R-408 | Claimed roadmap row | shycodelix/avante | scripts/test.mjs | [~] hosanna r408 2026-12-23T15:00Z | — | — |",
+  ].join("\n");
+  await freshPost(post("Which roadmap items did Hosh complete?", 424242));
+  assert.match(sentText().at(-1), /R-406/);
+  await freshPost(post("Show the roadmap", 424242));
+  const shown = sentText().at(-1);
+  for (const id of ["R-405", "R-406", "R-407", "R-408"]) assert.match(shown, new RegExp(id));
+  assert.match(shown, /2 done/i);
+  assert.match(shown, /1 pending/i);
+  assert.match(shown, /1 claimed/i);
+  assert.equal(chatRequests.length, 0);
+});
+
+test("bad pins and malformed ledgers fail closed for roadmap questions", async () => {
+  for (const [patch, ledger] of [
+    ["not a git patch", "| R-1 | x | x | x | `[ ]` | — | — |"],
+    [`From ${TEST_HEAD} Mon Sep 17 00:00:00 2001\n`, "<html>not the ledger</html>"],
+    ["From " + "z".repeat(40) + " Mon Sep 17 00:00:00 2001\n", "| R-1 | x | x | x | `[ ]` | — | — |"],
+  ]) {
+    installFetch();
+    nextPatch = patch; nextLedger = ledger;
+    await POST(post("Show the roadmap", 424242));
+    const text = sentText().at(-1);
+    assert.match(text, /cannot read (?:the )?current roadmap|roadmap state is unavailable/i);
+    assert.doesNotMatch(text, /R-001/);
+    assert.equal(chatRequests.length, 0);
+  }
+});
+
+test("task commands are not consumed by the facts-only path", async () => {
+  for (const task of ["Update the Ava task parser", "How do I update Node.js?", "Fix the progress indicator"]) {
+    installFetch();
+    nextChat = laneAnswer("real answer");
+    await POST(post(task, 424242));
+    assert.equal(chatRequests.length, 1, task);
+    assert.equal(rawRequests.some((href) => href.includes("ROADMAP_LEDGER.md")), false, `${task} must not fetch the ledger`);
+  }
+});
+
+test("an unauthorized chat gets no roadmap fetch or reply", async () => {
+  installFetch();
+  await POST(post("Show the roadmap", 999999));
+  assert.equal(sends.length, 0);
+  assert.equal(chatRequests.length, 0);
+  assert.equal(rawRequests.length, 0);
 });
