@@ -167,3 +167,7 @@ contains one can. Return to Skyhouse or press Escape to leave.
   and holds three real image decodes across exit and reopen. GPU queries
   require EXT_disjoint_timer_query_webgl2. Null means unavailable. A load
   start budget never guarantees a frame deadline or limits decode time.
+
+### Retro character pilot (R478)
+
+The existing original portrait is still the default. Open `/penthouse/?avatar=retro` to try the character-only alternate: lower-density authored face/collar geometry, broad dark fringe clumps over a continuous scalp backing, restrained vertex color and matte hair, retaining the original eye shape, fuller lips, nose hoop and silhouette. No portrait texture or new network dependency is added. This uses the same CC0 body, skeleton/weights, 1.79 m layout height and animation/physics/camera code. Removing the query parameter restores the original on reload. The comparison script captures original and retro at matched browser dimensions (1440×900 and 390×844), with identical camera path and initial state, and reports scene geometry/request counts. The visual pilot is not a claim of physical-device FPS or a photographic scan.
