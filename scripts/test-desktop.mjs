@@ -53,7 +53,7 @@ test("settings persistence across reload, one shared store", () => {
 });
 
 test("launcher search finds the same game by its new and old names", () => {
-  for (const query of ["Kanda Afterlight", "s&box", "ROOM 07", "Avante Open World"]) {
+  for (const query of ["Kanda Afterlight", "s&box", "ROOM 03", "room03", "ROOM 07", "room07", "Avante Open World"]) {
     assert.equal(searchApps(query)[0].appId, "sbox", query);
   }
   assert.ok(searchApps("Finder").some((h) => h.appId === "finder"));

@@ -187,7 +187,7 @@ export default function SandboxWorld({ onBackToRoom }) {
     else if (action === "clearHeat") doClearHeat();
     else if (action === "room") {
       if (stateRef.current?.node === "streamer-room") onBackToRoom?.();
-      else showToast("Return to Room 07 on Kanda Street first.");
+      else showToast("Return to Room 03 on Kanda Street first.");
     }
   };
 
@@ -551,7 +551,7 @@ export default function SandboxWorld({ onBackToRoom }) {
         <button type="button" className={styles.action} data-action="vehicle" onClick={() => doAction("vehicle")}>Car <kbd>V</kbd></button>
         <button type="button" className={styles.action} data-action="radio" onClick={() => doAction("radio")}>Radio <kbd>R</kbd></button>
         <button type="button" className={styles.action} data-action="photo" onClick={() => doAction("photo")}>Photo <kbd>C</kbd></button>
-        {snap.node === "streamer-room" ? <button type="button" className={styles.action} data-action="room" onClick={() => doAction("room")}>Room 07</button> : null}
+        {snap.node === "streamer-room" ? <button type="button" className={styles.action} data-action="room" onClick={() => doAction("room")}>Room 03</button> : null}
       </nav>
 
       <div className={styles.pad} aria-label="Walk controls">

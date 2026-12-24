@@ -92,7 +92,7 @@ try{
       await page.waitForSelector('[data-zone="entry"][data-meal="fridge"][data-hot="false"]:not([data-held])',{timeout:110000});
       console.log(width,"drawers, tap, kitchen exit and tray cooled");
       if(process.argv.includes("--kitchen")){
-        await go("z",3.8);await use(/Studio door/);await delay(66);
+        await go("z",3.8);await use(/Room 03 studio door/);await delay(66);
         await go("x",3.6);
         assert.equal(await scene.getAttribute("data-zone"),"studio");
         await go("x",.7);await go("z",6.2);
@@ -120,11 +120,11 @@ try{
       await go("z",-1.29);await go("x",6.76);await use(/Start the rain/);await delay(28);await shot("shower");
       await use(/Stop shower/);await go("z",-.42);await go("x",7.32);await use(/Flush/);
       console.log(width,"basin, shower and flush passed");
-      await visit();await go("z",3.8);await use(/Studio door/);await delay(66);
+      await visit();await go("z",3.8);await use(/Room 03 studio door/);await delay(66);
       await go("x",5.41);await go("z",5.26);await use(/Switch the studio/);
       await go("z",3.65);await go("x",6.92);
       const before=await floorPosition(scene);
-      const shelf=scene.getByRole("button",{name:/Enter Room 07/});if(mobile)await shelf.tap();else await shelf.click();
+      const shelf=scene.getByRole("button",{name:/Enter Room 03/});if(mobile)await shelf.tap();else await shelf.click();
       const room=scene.locator('[data-room="room07"][data-ready="true"]');
       await room.waitFor();
       const back=scene.getByRole("button",{name:/Return to penthouse/});
@@ -132,8 +132,8 @@ try{
       await room.waitFor({state:"detached"});
       await delay(12);
       assert.deepEqual(await floorPosition(scene),before,"studio x/z after returning");
-      assert.ok(await scene.evaluate(root=>root.querySelector("canvas")===document.activeElement),"Room 07 restores movement focus");
-      console.log(width,"studio door, desk and original Room 07 passed");
+      assert.ok(await scene.evaluate(root=>root.querySelector("canvas")===document.activeElement),"Room 03 restores movement focus");
+      console.log(width,"studio door, desk and Room 03 passed");
       assert.deepEqual(errors,[]);
     }catch(err){
       console.error(page.url(),await floorPosition(scene),await scene.innerText(),errors);

@@ -1,5 +1,5 @@
 "use client";
-/* Room 07 — the streamer room, finished on the five MengTo skills in
+/* Room 03 — the streamer room, finished on the five MengTo skills in
    docs/room07-skills/ (MIT). One three.js scene, one module, and the rules
    themselves in lib/room07/skills.js where they can be tested.
 
@@ -48,7 +48,7 @@ const BOOKS = [
     ],
   },
   {
-    title: "ROOM 07",
+    title: "ROOM 03",
     spreads: [
       { left: { head: "On air", body: "The room where the stream starts. A book, a cartridge, a console, a sign." }, right: { head: "Off air", body: "The room where it ends. The lamp stays on for a while." } },
       { left: { head: "Built from", body: "Five skills: the room, the books, the cartridges, the consoles, the sign." }, right: { head: "Kept", body: "The codes are MIT, the look is ours: black and white, one accent, the room's own light." } },
@@ -664,14 +664,14 @@ export default function Room07({ onExit, inStudio = false } = {}) {
       }}
       tabIndex={-1}
     >
-      <div ref={host} className={styles.canvas} role="img" aria-label="Room 07: the streamer room. A desk with a working monitor, a shelf of books, cartridges, two retro consoles and a station sign." />
+      <div ref={host} className={styles.canvas} role="img" aria-label="Room 03: the streamer room. A desk with a working monitor, a shelf of books, cartridges, two retro consoles and a station sign." />
       <div className={styles.frame} aria-hidden="true" />
       <header className={styles.bar}>
-        <span>room 07 / streamer room</span>
+        <span>room 03 / streamer room</span>
         <span>{fps} fps · {calls} draws · {tris} tris</span>
       </header>
       <footer className={styles.hud}>
-        <h2 className={styles.name}>{hover || (book ? book.title : cart ? cart.title : "ROOM 07 · streamer room")}</h2>
+        <h2 className={styles.name}>{hover || (book ? book.title : cart ? cart.title : "ROOM 03 · streamer room")}</h2>
         <p className={styles.hint}>
           {book ? "arrow keys turn the page · Esc closes the book"
             : cart ? "arrow keys turn it · Back puts it in its slot"
@@ -680,7 +680,7 @@ export default function Room07({ onExit, inStudio = false } = {}) {
         </p>
       </footer>
 
-      <nav className={styles.controls} aria-label="Room 07 controls">
+      <nav className={styles.controls} aria-label="Room 03 controls">
         <button type="button" className={styles.control} data-control="display" onClick={(ev) => cycle(ev.shiftKey)} title="F cycles windowed, borderless and fullscreen · Shift+F remembers it">
           {shown === "windowed" ? "DISPLAY F" : shown === "borderless" ? "BORDERLESS F" : "FULLSCREEN F"}
         </button>
