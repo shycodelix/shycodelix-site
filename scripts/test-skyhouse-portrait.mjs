@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Box3, Vector3 } from "three";
+import { Box3, Vector3, Raycaster } from "three";
 import {readFileSync} from "node:fs";
 import {AVATAR} from "../lib/penthouse/layout.js";
 import {mountAvatar} from "../lib/penthouse/avatar.js";
@@ -112,4 +112,18 @@ test("R478 retro is carried through the real rig and reversible view and rest tr
       for(const bone of rig.bones)assert.ok(bone.matrixWorld.elements.every(Number.isFinite));
     }
   }finally{a.dispose();}
+});
+
+test("R478 retro backing hides scalp across rear nape and crown in both LODs",()=>{
+  for(const compact of [false,true]){
+    const head=sculptPortrait(compact,true);head.updateMatrixWorld();
+    try{
+      const first=(origin,direction)=>new Raycaster(new Vector3(...origin),new Vector3(...direction)).intersectObject(head,true)[0]?.object.name;
+      for(const y of [.075,.08,.09,.105,.13,.16,.19,.21,.223])for(const x of [-.04,-.02,-.001,.001,.02,.04]){
+        const hit=first([x,y,-.3],[0,0,1]);
+        if(hit!==undefined)assert.equal(hit,"Hair",`rear ${compact} x=${x} y=${y}`);
+      }
+      for(const z of [-.05,-.03,-.01,.01,.03])assert.equal(first([0,.35,z],[0,-1,0]),"Hair",`crown ${compact} z=${z}`);
+    }finally{for(const part of head.children){part.geometry.dispose();part.material.dispose();}}
+  }
 });
