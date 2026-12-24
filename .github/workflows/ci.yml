@@ -479,6 +479,16 @@ jobs:
             sleep 0.25
           done
       - run: node scripts/workbench-browser.mjs
+      - name: Kanda cold private-room requests
+        run: node scripts/test-private-room-streaming-browser.mjs http://127.0.0.1:3001 /tmp/r330-shots
+      - name: Keep cold room captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanda-private-room-streaming
+          path: /tmp/r330-shots
+          if-no-files-found: warn
+          retention-days: 3
 
   drift:
     name: Engine drift
