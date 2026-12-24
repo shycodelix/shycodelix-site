@@ -88,7 +88,7 @@ async function openCold(width, studio) {
     }
     assert.deepEqual(await checkpoint(studio ? "studio-views" : "foyer-views", expected), at, "camera mode changes preserve player coordinates");
     if (!studio) {
-      const aim = () => page.waitForFunction(() => document.querySelector('[data-engine="avante-room-step"]')?.dataset.target === "Studio door", null, { timeout });
+      const aim = () => page.waitForFunction(() => document.querySelector('[data-engine="avante-room-step"]')?.dataset.target === "Room 03 studio door", null, { timeout });
       if (mobile) {
         const session = await page.context().newCDPSession(page);
         const {x,y,width:w,height:h} = await scene.getByRole("button", { name: "Forward", exact: true }).boundingBox();
@@ -100,7 +100,7 @@ async function openCold(width, studio) {
         await page.keyboard.down("w"); try { await aim(); } finally { await page.keyboard.up("w"); }
       }
       await scene.and(page.locator('[data-gait="idle"]')).waitFor({ timeout });
-      const door = scene.getByRole("button", { name: /Studio door/ });
+      const door = scene.getByRole("button", { name: /Room 03 studio door/ });
       await door.waitFor({ timeout });
       const before = await checkpoint("studio-door-closed", publicRooms);
       if (mobile) await door.tap(); else { await scene.locator("canvas").focus(); await page.keyboard.press("e"); }

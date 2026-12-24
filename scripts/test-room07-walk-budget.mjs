@@ -25,16 +25,16 @@ function walkStudio(fps) {
       acc -= ROOM_STEP;
     }
     const target = nearestTarget(world);
-    if (target?.label === "Enter Room 07") {
+    if (target?.label === "Enter Room 03") {
       return { frames, steps, wallMs: (frames * 1000) / fps, target: target.label };
     }
   }
   return { frames, steps, wallMs: (frames * 1000) / fps, target: null };
 }
 
-test("studio walk reaches Enter Room 07 state at low fps and the helper ceiling covers it", () => {
+test("studio walk reaches Enter Room 03 state at low fps and the helper ceiling covers it", () => {
   const walk = walkStudio(LOW_FPS);
-  assert.equal(walk.target, "Enter Room 07", "holding W reaches the studio shelf state");
+  assert.equal(walk.target, "Enter Room 03", "holding W reaches the studio shelf state");
   assert.ok(walk.steps >= 68, `the walk advances the fixed-step simulation (${walk.steps} steps)`);
   assert.ok(walk.wallMs > 30000, `the low-fps walk exceeds the old 30 s ceiling (${walk.wallMs.toFixed(1)} ms)`);
   assert.ok(ROOM07_WALK_TIMEOUT_MS >= Math.ceil(walk.wallMs) + 15000,

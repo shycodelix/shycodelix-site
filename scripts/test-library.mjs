@@ -81,7 +81,9 @@ test("Clipfarm directs new users to Avante and preserves the archived installer"
   assert.doesNotMatch(read("scripts/check-avante-drift.mjs"), /shycodelix\/clipfarm/);
 });
 
-test("all game links open one Kanda Afterlight window, with Room 07 inside", () => {
+test("all game links open one Kanda Afterlight window, with Room 03 inside", () => {
+  assert.ok(LIBRARY[0].tags.includes("Room 03"));
+  assert.match(LIBRARY[0].line, /Room 03 studio/);
   assert.deepEqual(APPS.filter(({ id }) => ["sbox", "aow", "openworld", "room07"].includes(id)).map(a => a.title), ["Kanda Afterlight"]);
   assert.ok(!LIBRARY.some(row => ["avante-open-world", "streamer-room"].includes(row.id)));
   assert.doesNotMatch(appBody, /AvanteOpenWorld|district-archive/);

@@ -15,7 +15,7 @@ import styles from "./Penthouse.module.css";
 
 const RainWalk=dynamic(()=>import("./RainWalk"),{ssr:false});
 const PracticeDrive=dynamic(()=>import("./PracticeDrive"),{ssr:false});
-const Room07=dynamic(()=>import("../room07/Room07"),{ssr:false,loading:()=> <p role="status">Loading Room 07…</p>});
+const Room07=dynamic(()=>import("../room07/Room07"),{ssr:false,loading:()=> <p role="status">Loading Room 03…</p>});
 const boot={room:"entry",target:"",x:0,z:0,steps:0};
 const keysFor = {
   KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",
@@ -32,7 +32,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   const panel=useRef(null),canvas=useRef(null), state=useRef(null);
   const held=useRef(createInputOwnership()), paint=useRef(null), camera=useRef("third"), action=useRef(null), sceneUp=useRef(false);
   const drag=useRef(null),turn=useRef({yaw:0,pitch:0});
-  const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 07 on the east side.");
+  const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 03 on the east side.");
   const [avatar,setAvatar]=useState("loading"),[view,setView]=useState("third"),[archive,setArchive]=useState(false);
   const [photo,setPhoto]=useState(null),[takingPhoto,setTakingPhoto]=useState(false);
   const photoUrl=useRef(null),shutterBusy=useRef(false);
@@ -246,7 +246,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       {rain&&<RainWalk onExit={()=>setRain(false)}/>}
       {driving&&<PracticeDrive onExit={()=>setDriving(false)}/>}
       {pc&&<StudioPC onExit={returnFromPC} />}
-      {archive&&<div className={styles.archive} role="dialog" aria-label="Room 07 studio">
+      {archive&&<div className={styles.archive} role="dialog" aria-label="Room 03 studio">
         <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>
         <Room07 inStudio onExit={returnFromArchive} />
       </div>}
