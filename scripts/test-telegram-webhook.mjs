@@ -461,41 +461,98 @@ test("a total failure gets one short bit and then the plain facts", async () => 
   assert.equal(/email/i.test(text), false, "a failure never sends him to email");
 });
 
-test("/jobs lists the schedule from the status file", async () => {
+test("/jobs and /jobs list read an existing allowed schedule without model or worker dispatch", async () => {
   installFetch();
-  await POST(post("/jobs", 969696));
-  const [text] = sentText();
-  assert.match(text, /1 0 8 \* \* \* — check the repos/);
+  const { POST: freshPost } = await import("../app/api/telegram/webhook/route.server.js?jobs-read-test");
+  for (const command of ["/jobs", "/jobs list"]) {
+    assert.equal((await freshPost(post(command, 969696))).status, 204);
+    assert.match(sentText().at(-1), /1 0 8 \* \* \* — check the repos/);
+    assert.match(sentText().at(-1), /cached jobs/i);
+  }
+  assert.equal(chatRequests.length, 0);
+  assert.equal(shellRequests.length, 0);
+  assert.equal(rawRequests.length, 1, "only the cached status feed was read");
 });
 
-test("/jobs pause asks the worker, and says it did when the dispatch is refused", async () => {
-  installFetch();
-  setEnv({ GH_DISPATCH_TOKEN: undefined });
-  await POST(post("/jobs pause 1", 979797));
-  const [text] = sentText();
-  assert.match(text, /i could not reach the worker/);
-  assert.match(text, /GH_DISPATCH_TOKEN/);
+test("/jobs list distinguishes absent jobs, an empty feed, and unavailable status", async () => {
+  for (const [suffix, status, expected] of [
+    ["default", { version: "0.4.0" }, /not published/i],
+    ["empty", { version: "0.4.0", jobs: [] }, /no jobs are listed in this status feed/i],
+    ["unavailable", null, /could not be reached/i],
+  ]) {
+    installFetch(status);
+    const { POST: freshPost } = await import(`../app/api/telegram/webhook/route.server.js?jobs-${suffix}`);
+    assert.equal((await freshPost(post("/jobs list", 969696))).status, 204);
+    assert.match(sentText().at(-1), expected);
+    assert.doesNotMatch(sentText().at(-1), /add one|no jobs yet/i);
+    assert.equal(chatRequests.length, 0);
+    assert.equal(shellRequests.length, 0);
+  }
+});
 
-  installFetch();
-  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
-  globalThis.fetch = (() => {
-    const inner = globalThis.fetch;
-    return async (url, init = {}) => {
-      const href = typeof url === "string" ? url : url?.href || String(url);
-      if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
-        sends.push({ method: "dispatch", body: JSON.parse(init.body) });
-        return new Response(null, { status: 204 });
+test("hosted /jobs mutations and malformed commands refuse before any external request except the Telegram reply", async (t) => {
+  const sentinel = "synthetic-credential-marker-not-a-secret";
+  const commands = [
+    `/jobs add 0 8 * * * ${sentinel}`,
+    "/jobs pause 1",
+    "/jobs resume 1",
+    "/jobs rm 1",
+    `/jobs unknown ${sentinel}`,
+    `/jobs add 0 8 * * * first line\n${sentinel}`,
+    `/JOBS ADD 0 8 * * * ${sentinel}`,
+    `/jobs add 0 8 * * * check receipt rcpt-0123456789abcdef ${sentinel}`,
+    "/jobs@avanteenginebot pause 1",
+    "/jobs list unexpected-argument",
+  ];
+  for (const [index, command] of commands.entries()) {
+    await t.test(`refuses mutation form ${index + 1}`, async (st) => {
+      installFetch();
+      const requests = [];
+      const inner = globalThis.fetch;
+      globalThis.fetch = async (url, init = {}) => {
+        const href = typeof url === "string" ? url : url?.href || String(url);
+        requests.push({ href, body: init.body || "" });
+        if (href.endsWith("/repos/shycodelix/avante/dispatches")) return new Response(null, { status: 204 });
+        return inner(url, init);
+      };
+      const log = st.mock.method(console, "log");
+      const warning = st.mock.method(console, "warn");
+      const error = st.mock.method(console, "error");
+      setEnv({ GH_DISPATCH_TOKEN: "synthetic-dispatch-token" });
+      try {
+        const { POST: freshPost } = await import(`../app/api/telegram/webhook/route.server.js?jobs-refuse-${index}`);
+        assert.equal((await freshPost(post(command, 989898))).status, 204);
+        assert.deepEqual(requests.filter((request) => !request.href.startsWith("https://api.telegram.org/")), []);
+        assert.equal(sentText().length, 1);
+        assert.match(sentText()[0], /unavailable.*no.*chang/i);
+        assert.doesNotMatch(sentText()[0], /worker is applying|GH_DISPATCH_TOKEN/i);
+        assert.equal(JSON.stringify(requests).includes(sentinel), false);
+        assert.equal(JSON.stringify(sentText()).includes(sentinel), false);
+        assert.equal(log.mock.calls.length + warning.mock.calls.length + error.mock.calls.length, 0);
+      } finally {
+        setEnv({ GH_DISPATCH_TOKEN: undefined });
       }
-      return inner(url, init);
-    };
-  })();
-  await POST(post("/jobs pause 1", 989898));
-  const [text2] = sentText();
-  assert.match(text2, /the worker is applying that now/);
-  const dispatch = sends.find((entry) => entry.method === "dispatch");
-  assert.equal(dispatch.body.event_type, "jobs");
-  assert.equal(dispatch.body.client_payload.command, "/jobs pause 1");
-  setEnv({ GH_DISPATCH_TOKEN: undefined });
+    });
+  }
+});
+
+test("unauthorized /jobs mutations stay silent and never contact a worker, model, status feed or Telegram", async () => {
+  installFetch();
+  const requests = [];
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    requests.push(String(url));
+    return inner(url, init);
+  };
+  setEnv({ GH_DISPATCH_TOKEN: "synthetic-dispatch-token" });
+  try {
+    assert.equal((await POST(post("/jobs pause 1", 999999))).status, 204);
+    assert.equal((await POST(post("/jobs add 0 8 * * * synthetic", 969696, { secret: "wrong-secret" }))).status, 403);
+    assert.deepEqual(requests, []);
+    assert.deepEqual(sentText(), []);
+  } finally {
+    setEnv({ GH_DISPATCH_TOKEN: undefined });
+  }
 });
 
 test("a coding request puts the playbook first and keeps the engine facts", async () => {

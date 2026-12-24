@@ -55,7 +55,6 @@ import {
   TELEGRAM_COALESCE_MS,
   coalesceTexts,
   isStateQuestion,
-  jobCommand,
   quipFor,
   statusBrief,
 } from "../../../../packages/avante-engine/src/agent.js";
@@ -472,26 +471,6 @@ function wiredTargets(requested) {
   return BUFFY_ALL.has(want) ? ["site", "avante"] : [want];
 }
 
-/** A repository dispatch for the engine's workers (orders, jobs). */
-async function dispatchEngine(eventType, payload) {
-  const token = process.env.GH_DISPATCH_TOKEN || "";
-  if (!token) return { ok: false, why: "GH_DISPATCH_TOKEN is not set on this host" };
-  try {
-    const res = await fetch("https://api.github.com/repos/shycodelix/avante/dispatches", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        accept: "application/vnd.github+json",
-        "content-type": "application/json",
-        "user-agent": "avanteenginebot",
-      },
-      body: JSON.stringify({ event_type: eventType, client_payload: payload }),
-    });
-    return res.ok ? { ok: true, why: "dispatched" } : { ok: false, why: `GitHub refused the dispatch (HTTP ${res.status})` };
-  } catch {
-    return { ok: false, why: "the dispatch request did not go through" };
-  }
-}
 
 // Receipts are durable ids carried in the dispatch payload; this bounded map
 // is only the same-instance cache for the goal and follow-up evidence. A fresh
@@ -798,6 +777,30 @@ export async function POST(request) {
     return new Response(null, { status: 204 });
   }
 
+  // Hosted jobs are read-only. Do not pass an edit, malformed command, or
+  // private prompt to GitHub's repository_dispatch, the model, or receipt
+  // lookup. Only an exact list request may contact the existing status feed.
+  if (/^\/jobs\b/i.test(text)) {
+    if (!/^\/jobs(?:\s+list)?$/i.test(text)) {
+      await say(token, chatId, "Hosted job schedule changes are unavailable. No schedule was changed. /jobs lists published schedules.");
+      return new Response(null, { status: 204 });
+    }
+    const { body: status, stale } = await avanteStatus();
+    let reply;
+    if (Array.isArray(status?.jobs)) {
+      const jobs = contextFromStatus(status).jobs;
+      reply = (stale ? "Live status unavailable; showing cached jobs.\n" : "") + (jobs.length
+        ? applyJobCommand({ jobs }, { action: "list", id: "" }).reply
+        : "No jobs are listed in this status feed.");
+    } else {
+      reply = status
+        ? "Job schedules are not published in this status feed."
+        : "The status feed could not be reached; the job schedule is unavailable.";
+    }
+    await say(token, chatId, reply);
+    return new Response(null, { status: 204 });
+  }
+
   const parsed = parseTelegramCommand(text);
   const receiptOwner = !Number.isSafeInteger(message.from?.id) || message.from.id <= 0 ? "" : `${chatId}:${message.from.id}`;
 
@@ -821,42 +824,15 @@ export async function POST(request) {
   const improve = /^\/improve\b/.test(text)
     ? text.replace(/^\/improve\b\s*/, "").trim()
     : "";
-  const isJobs = /^\/jobs\b/.test(text);
   const wantsReview = parsed?.command === "review";
   const isCommand = parsed && parsed.command !== "improve" && !wantsReview;
 
   // Register plain fragments on arrival. A slow typing request must not
   // move a fragment outside its paste's window or behind a later fragment.
-  const pendingPaste = !isJobs && !wantsReview && !isCommand && !improve
+  const pendingPaste = !wantsReview && !isCommand && !improve
     ? coalesceWindow(chatId, text)
     : null;
   await typing(token, chatId).catch(() => false);
-
-  // `/jobs` (14.4): the list is read from the status file; a change is a
-  // dispatch, because a serverless route has no checkout to commit into. The
-  // engine's jobs workflow writes plans/jobs.json and pushes it.
-  if (isJobs) {
-    const command = jobCommand(text) || { action: "list", id: "" };
-    const {body: status, stale} = await avanteStatus();
-    let reply;
-    if (command.action === "list") {
-      reply = Array.isArray(status?.jobs)
-        ? (stale ? "Live status unavailable; showing cached jobs.\n" : "") + applyJobCommand({ jobs: contextFromStatus(status).jobs }, command).reply
-        : status
-          ? "Job schedules are not published in this status feed."
-          : "The status feed could not be reached; the job schedule is unavailable.";
-    } else {
-      const dispatched = await dispatchEngine("jobs", {
-        command: text,
-        owner: String(chatId),
-      });
-      reply = dispatched.ok
-        ? `on it. the worker is applying that now; check the worker run for the result.`
-        : `i could not reach the worker: ${dispatched.why}.`;
-    }
-    await say(token, chatId, reply);
-    return new Response(null, { status: 204 });
-  }
 
   if(parsed?.command==="review"&&!parsed.arg.trim()){
     await say(token,chatId,"Usage: /review <question or draft>. Ava asks one read-only reviewer and checks its notes before answering.");
