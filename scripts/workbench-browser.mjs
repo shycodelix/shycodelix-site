@@ -252,8 +252,8 @@ try {
       await p.waitForFunction(() => document.activeElement === document.querySelector('[data-engine="avante-room-step"] canvas'));
       assert.deepEqual(await floorPosition(studio), shelf, `${width}: indoor return x/z`);
       await p.evaluate(() => {
-        const canvas = document.querySelector('[data-engine="avante-room-step"] canvas');
-        window.__r476Context = canvas.getContext("webgl2").getExtension("WEBGL_lose_context");
+        const lostCanvas = document.querySelector('[data-engine="avante-room-step"] canvas');
+        window.__r476Context = lostCanvas.getContext("webgl2").getExtension("WEBGL_lose_context");
         if (!window.__r476Context) throw new Error("WebGL loss simulation is unavailable");
         window.__r476Context.loseContext();
       });
@@ -279,8 +279,8 @@ try {
       const moved = await floorPosition(map);
       assert.ok(moved.x < shelf.x);
       await p.evaluate(() => {
-        const canvas = document.querySelector('[data-engine="avante-room-step"] canvas');
-        delete canvas.dataset.calls;
+        const restoringCanvas = document.querySelector('[data-engine="avante-room-step"] canvas');
+        delete restoringCanvas.dataset.calls;
         window.__r476Context.restoreContext();
         delete window.__r476Context;
       });
