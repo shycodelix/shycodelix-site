@@ -9,6 +9,7 @@ import { currentRoom, createPenthouse, espressoState, interact, movePenthouse, n
 import { roomAudio } from "../../lib/penthouse/audio";
 import { SKYHOUSE_TITLE, WORLD_TITLE } from "../../lib/penthouse/identity";
 import { ROOMS } from "../../lib/penthouse/layout.js";
+import { createInputOwnership } from "../../lib/penthouse/input-ownership.js";
 import StudioPC from "./StudioPC";
 import styles from "./Penthouse.module.css";
 
@@ -29,7 +30,7 @@ export function StandalonePenthouse() {
 
 export default function Penthouse({win, start="entry", standalone=false}) {
   const panel=useRef(null),canvas=useRef(null), state=useRef(null);
-  const held=useRef({}), paint=useRef(null), camera=useRef("third"), action=useRef(null), sceneUp=useRef(false);
+  const held=useRef(createInputOwnership()), paint=useRef(null), camera=useRef("third"), action=useRef(null), sceneUp=useRef(false);
   const drag=useRef(null),turn=useRef({yaw:0,pitch:0});
   const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 07 on the east side.");
   const [avatar,setAvatar]=useState("loading"),[view,setView]=useState("third"),[archive,setArchive]=useState(false);
@@ -91,10 +92,10 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     const out=hand?grab(state.current):interact(state.current);
     setNotice(out.message);sound.current?.click(out.ok);
     if(out.handoff==="studio-pc"){
-      pcVisible.current=true;held.current={};sound.current?.suspend();setPC(true);
+      pcVisible.current=true;held.current.clear();sound.current?.suspend();setPC(true);
     }
     if(out.handoff==="room07"){
-      archiveVisible.current=true;held.current={};sound.current?.suspend();setArchive(true);
+      archiveVisible.current=true;held.current.clear();sound.current?.suspend();setArchive(true);
     }
   };
   useEffect(()=>{
@@ -123,22 +124,22 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       previous=now;
       if(document.hidden||!isActive()||archiveVisible.current||pcVisible.current||walking.current){
         if(audible)sound.current?.suspend();
-        audible=false;acc=0;held.current={};return;
+        audible=false;acc=0;held.current.clear();return;
       }
       if(!audible)sound.current?.resume();
       audible=true;
       const portrait=camera.current==="portrait"&&!world.rest;
-      const input=portrait?{}:held.current;
+      const pressed=(name)=>held.current.active(name);
       let spin=0;
       acc+=dt;
       while(acc>=ROOM_STEP){
         const t=turn.current;
-        if(portrait)spin+=t.yaw+(Number(!!held.current.turnRight)-Number(!!held.current.turnLeft))*ROOM_STEP*1.55;
+        if(portrait)spin+=t.yaw+(Number(pressed("turnRight"))-Number(pressed("turnLeft")))*ROOM_STEP*1.55;
         movePenthouse(world,{
-          forward:Number(!!input.up)-Number(!!input.down),
-          right:Number(!!input.right)-Number(!!input.left),
-          turn:portrait?0:t.yaw+(Number(!!input.turnRight)-Number(!!input.turnLeft))*ROOM_STEP*1.95,
-          look:portrait?0:t.pitch,run:!!input.run||jog.current,
+          forward:Number(pressed("up"))-Number(pressed("down")),
+          right:Number(pressed("right"))-Number(pressed("left")),
+          turn:portrait?0:t.yaw+(Number(pressed("turnRight"))-Number(pressed("turnLeft")))*ROOM_STEP*1.95,
+          look:portrait?0:t.pitch,run:pressed("run")||jog.current,
         });
         t.yaw=0;t.pitch=0;acc-=ROOM_STEP;
       }
@@ -156,17 +157,16 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     }
     const down=(event)=>{
       if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest?.("input,textarea,select,[contenteditable=true]")||!isActive()||archiveVisible.current||pcVisible.current||walking.current)return;
-      if(keysFor[event.code])listen();
       const key=keysFor[event.code];
-      if(key){held.current[key]=true;event.preventDefault();return;}
+      if(key){listen();held.current.press("keyboard:"+event.code,key);event.preventDefault();return;}
       if(event.repeat)return;
       if(event.code==="KeyG"){action.current(true);event.preventDefault();}
       if(event.code==="KeyE"){action.current();event.preventDefault();}
       if(event.code==="KeyV"){setCamera();event.preventDefault();}
       if(event.code==="KeyP"&&world.held==="camera"){void takePhoto();event.preventDefault();}
     };
-    const up=(event)=>{const key=keysFor[event.code];if(key)held.current[key]=false;};
-    const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current={};turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
+    const up=(event)=>{if(keysFor[event.code])held.current.release("keyboard:"+event.code);};
+    const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current.clear();turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
     const startDrag=(event)=>{
       if(event.button>0 || dragging)return;
       dragging=true;drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};node.setPointerCapture?.(event.pointerId);
@@ -197,13 +197,13 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   },[]);
 
   const press=(key)=>({
-    onPointerDown:(e)=>{listen();e.currentTarget.setPointerCapture?.(e.pointerId);held.current[key]=true;},
-    onPointerUp:()=>{held.current[key]=false;},
-    onPointerCancel:()=>{held.current[key]=false;},
-    onLostPointerCapture:()=>{held.current[key]=false;},
-    onKeyDown:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current[key]=true;}},
-    onKeyUp:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current[key]=false;}},
-    onBlur:()=>{held.current[key]=false;},
+    onPointerDown:(e)=>{listen();e.currentTarget.setPointerCapture?.(e.pointerId);held.current.press("pointer:"+e.pointerId,key);},
+    onPointerUp:(e)=>{held.current.release("pointer:"+e.pointerId);},
+    onPointerCancel:(e)=>{held.current.release("pointer:"+e.pointerId);},
+    onLostPointerCapture:(e)=>{held.current.release("pointer:"+e.pointerId);},
+    onKeyDown:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current.press("control:"+key,key);}},
+    onKeyUp:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current.release("control:"+key);}},
+    onBlur:()=>{held.current.release("control:"+key);},
   });
   const location=ROOMS.find((r)=>r.id===hud.room)?.label||"Elevator foyer";
   return (
@@ -225,11 +225,11 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         </div>
         <div className={styles.actions}>
           {hud.room==="entry"&&!hud.held&&<button type="button" onClick={()=>{
-            held.current={};turn.current={yaw:0,pitch:0};sound.current?.suspend();
+            held.current.clear();turn.current={yaw:0,pitch:0};sound.current?.suspend();
             walking.current=true;setRain(true);
           }}>Rain walk</button>}
           {hud.room==="entry"&&!hud.held&&<button type="button" onClick={()=>{
-            held.current={};turn.current={yaw:0,pitch:0};sound.current?.suspend();
+            held.current.clear();turn.current={yaw:0,pitch:0};sound.current?.suspend();
             walking.current=true;setDriving(true);
           }}>Practice drive</button>}
           <button type="button" onClick={setCamera}>View: {view==="third"?"Chase":view==="first"?"Eye":"Portrait"}</button>

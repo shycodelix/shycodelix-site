@@ -4,6 +4,7 @@ import {useEffect,useId,useRef,useState} from "react";
 import {createPracticeDrive,PRACTICE_TUNES} from "../../packages/avante-embedded/src/kanda-practice-drive.js";
 import {mountPracticeScene} from "../../lib/penthouse/practice-scene.js";
 import {createPracticeAudio} from "../../lib/penthouse/practice-audio.js";
+import { createInputOwnership } from "../../lib/penthouse/input-ownership.js";
 import styles from "./PracticeDrive.module.css";
 
 const keys={KeyW:"throttle",ArrowUp:"throttle",KeyS:"brake",ArrowDown:"brake",
@@ -18,7 +19,7 @@ export default function PracticeDrive({onExit}){
   const applyTune=useRef(null),toggleAudio=useRef(null),tuneId=useId();
   const [currentTune,setCurrentTune]=useState("stock"),[selectedTune,setSelectedTune]=useState("stock");
   const [audioState,setAudioState]=useState("off");
-  const held=useRef(new Map());
+  const held=useRef(createInputOwnership());
   const [view,setView]=useState("loading"),[gauges,setGauges]=useState("0 km/h · N");
   useEffect(()=>{
     const panel=dialog.current,node=canvas.current;
@@ -46,10 +47,10 @@ export default function PracticeDrive({onExit}){
       if(event.target.closest?.("select"))return;
       if(!input||event.altKey||event.ctrlKey||event.metaKey||event.defaultPrevented)return;
       if(event.code==="Space"&&event.target.closest?.("button"))return;
-      event.preventDefault();held.current.set(event.code,input);
+      event.preventDefault();held.current.press("keyboard:"+event.code,input);
       if(event.code!=="Space"&&event.target!==node)node.focus({preventScroll:true});
     };
-    const up=(event)=>held.current.delete(event.code);
+    const up=(event)=>held.current.release("keyboard:"+event.code);
     function display(pose){
       Object.assign(panel.dataset,{x:pose.x,z:pose.z,heading:pose.heading,headingMagnitude:Math.abs(pose.heading),
         speed:pose.speed,ticks:pose.ticks,tune:drive.tune()});
@@ -60,11 +61,11 @@ export default function PracticeDrive({onExit}){
       frame=requestAnimationFrame(tick);
       if(document.hidden||!panel.open||lost)return;
       const dt=last===null?0:Math.min(.075,(now-last)/1000);last=now;
-      const active=new Set(held.current.values());
-      drive.advance(dt,{throttle:+active.has("throttle"),brake:+active.has("brake"),
-        steer:+active.has("right")-+active.has("left"),handbrake:active.has("handbrake")});
+      const pressed=(action)=>held.current.active(action);
+      drive.advance(dt,{throttle:+pressed("throttle"),brake:+pressed("brake"),
+        steer:+pressed("right")-+pressed("left"),handbrake:pressed("handbrake")});
       const p=drive.pose();display(p);renderer.draw(p);
-      if(engineAudible&&document.hasFocus())audio?.update(p.rpm,active.has("throttle"));else audio?.quiet();
+      if(engineAudible&&document.hasFocus())audio?.update(p.rpm,pressed("throttle"));else audio?.quiet();
     }
     const resetPose=(pose)=>{clear();display(pose);if(!lost)renderer?.draw(pose);};
     restart.current=()=>resetPose(drive.restart());
@@ -87,13 +88,13 @@ export default function PracticeDrive({onExit}){
     };
   },[]);
   const press=(input)=>({
-    onPointerDown:(e)=>{if(e.button!==0)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);held.current.set(e.pointerId,input);},
-    onPointerUp:(e)=>held.current.delete(e.pointerId),
-    onPointerCancel:(e)=>held.current.delete(e.pointerId),
-    onLostPointerCapture:(e)=>held.current.delete(e.pointerId),
-    onKeyDown:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current.set(input,input);}},
-    onKeyUp:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current.delete(input);}},
-    onBlur:()=>held.current.delete(input),
+    onPointerDown:(e)=>{if(e.button!==0)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);held.current.press("pointer:"+e.pointerId,input);},
+    onPointerUp:(e)=>held.current.release("pointer:"+e.pointerId),
+    onPointerCancel:(e)=>held.current.release("pointer:"+e.pointerId),
+    onLostPointerCapture:(e)=>held.current.release("pointer:"+e.pointerId),
+    onKeyDown:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current.press("control:"+input,input);}},
+    onKeyUp:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current.release("control:"+input);}},
+    onBlur:()=>held.current.release("control:"+input),
   });
   return <dialog ref={dialog} className={styles.practice} aria-label="Harbor practice drive" data-practice="" data-renderer={view}
     onCancel={e=>{e.preventDefault();onExit();}}>

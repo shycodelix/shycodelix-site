@@ -5,6 +5,7 @@ import {fixedRoomClock} from "../../packages/avante-engine/src/room-session.js";
 import {available, createRainBlock, greeting, machine} from "../../packages/avante-engine/src/rain-block.js";
 import {streetSound} from "../../lib/penthouse/rain-sound.js";
 import {rainScene} from "../../lib/penthouse/rain-scene.js";
+import { createInputOwnership } from "../../lib/penthouse/input-ownership.js";
 import styles from "./Penthouse.module.css";
 
 const labels={yuzu:"Yuzu soda",tea:"Roasted tea",collect:"Collect can",inspect:"Inspect can",open:"Open can"};
@@ -31,7 +32,7 @@ export default function RainWalk({onExit}) {
     try { view=rainScene(node,block); }
     catch { setFault(true); return ()=>panel.close(); }
     let audio,action,drag,turn=0,look=0,raf,previous="";
-    const held=new Set();
+    const held=createInputOwnership();
     function listen(){
       if(!window.AudioContext)return;
       audio??=streetSound(); audio.resume();
@@ -43,12 +44,12 @@ export default function RainWalk({onExit}) {
     }
     function down(e){
       if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
-      if(keys[e.code]){e.preventDefault();listen();held.add(keys[e.code]);}
+      if(keys[e.code]){e.preventDefault();listen();held.press("keyboard:"+e.code,keys[e.code]);}
       if(e.code==="KeyE"||e.code==="Digit1"||e.code==="Digit2"){
         e.preventDefault();use(available(block.state)[Number(e.code==="Digit2")]);
       }
     }
-    const up=e=>held.delete(keys[e.code]);
+    const up=e=>{if(keys[e.code])held.release("keyboard:"+e.code);};
     const start=e=>{listen();node.setPointerCapture(e.pointerId);drag=e;};
     const move=e=>{
       if(e.pointerId!==drag?.pointerId)return;
@@ -57,11 +58,11 @@ export default function RainWalk({onExit}) {
       drag=e;
     };
     const end=()=>{drag=null;};
-    const axis=(a,b)=>Number(held.has(a))-Number(held.has(b));
+    const axis=(a,b)=>Number(held.active(a))-Number(held.active(b));
     const {state:s,room}=block;
     function tick(now){
       raf=requestAnimationFrame(tick);
-      if(document.hidden||!panel.open)return;
+      if(document.hidden||!panel.open){held.clear();return;}
       clock.frame(now,()=>{
         const before=s.phase;
         const event=block.step({forward:axis("up","down"),right:axis("right","left"),
@@ -98,10 +99,10 @@ export default function RainWalk({onExit}) {
         {fault?<p className={styles.center}>This walk needs WebGL.</p>:<>
           <div className={styles.pad}>
             {directions.map(([id,glyph])=><button key={id} type="button" aria-label={id} data-direction={id}
-              onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current.listen();controls.current.held.add(id);}}
-              onLostPointerCapture={()=>controls.current?.held.delete(id)}
-              onPointerUp={()=>controls.current?.held.delete(id)}
-              onPointerCancel={()=>controls.current?.held.delete(id)}>{glyph}</button>)}
+              onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current.listen();controls.current.held.press("pointer:"+e.pointerId,id);}}
+              onLostPointerCapture={e=>controls.current?.held.release("pointer:"+e.pointerId)}
+              onPointerUp={e=>controls.current?.held.release("pointer:"+e.pointerId)}
+              onPointerCancel={e=>controls.current?.held.release("pointer:"+e.pointerId)}>{glyph}</button>)}
           </div>
           <div className={styles.actions}>{available(hud).map((id,i)=><button className={styles.use} type="button"
             key={id} onClick={()=>controls.current.use(id)}>{labels[id]} <kbd>{i?"2":"E"}</kbd></button>)}</div>
