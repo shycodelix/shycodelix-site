@@ -490,6 +490,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      - name: Kanda matched avatar style comparison
+        run: node scripts/skyhouse-portrait.mjs http://127.0.0.1:3001 /tmp/r478-shots
+      - name: Keep avatar comparison captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanda-retro-avatar
+          path: /tmp/r478-shots
+          if-no-files-found: warn
+          retention-days: 3
+
   drift:
     name: Engine drift
     # Only on the schedule and by hand: a pull request must never go red because

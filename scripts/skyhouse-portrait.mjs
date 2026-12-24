@@ -7,12 +7,20 @@ const origin=process.argv[2],dir=process.argv[3];
 mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
-  for(const width of [1000,390]){
+  for(const width of [1440,390])for(const style of ["original","retro"]){
     const mobile=width===390;
-    const p=await browser.newPage({viewport:{width,height:mobile?820:780},hasTouch:mobile,isMobile:mobile});
-    p.on("pageerror",e=>console.error(e.message));
-    const shot=name=>p.screenshot({path:dir+"/"+name+"-"+width+".png"});
-    await p.goto(origin+"/penthouse/");
+    const p=await browser.newPage({viewport:{width,height:mobile?844:900},hasTouch:mobile,isMobile:mobile});
+    const errors=[], textures=new Set();
+    p.on("pageerror",e=>errors.push(e.message));
+    p.on("request",req=>{if(req.resourceType()==="image"||/\.(?:glb|gltf)(?:\?|$)/i.test(req.url()))textures.add(new URL(req.url()).pathname);});
+    const shot=async name=>{
+      const canvas=p.locator(`canvas[data-avatar-style="${style}"]`);
+      await canvas.waitFor();
+      await p.waitForFunction(()=>document.querySelector("canvas[data-avatar-style]")?.dataset.triangles);
+      await p.screenshot({path:`${dir}/${style}-${name}-${width}.png`});
+      console.log(JSON.stringify({style,width,name,position:await floorPosition(scene),metrics:await canvas.evaluate(el=>({calls:Number(el.dataset.calls),triangles:Number(el.dataset.triangles),canvas:[el.width,el.height]})),textures:[...textures].sort()}));
+    };
+    await p.goto(origin+"/penthouse/"+(style==="retro"?"?avatar=retro":""));
     const scene=p.locator('[data-avatar="ready"]');
     await scene.waitFor();
     const session=await p.context().newCDPSession(p);
@@ -25,11 +33,11 @@ try{
       if(mobile){
         await touch("touchStart",101,430);await touch("touchMove",258,430);await touch("touchEnd");
       }else{
-        await p.mouse.move(351,418);await p.mouse.down();await p.mouse.move(508,418,{steps:4});await p.mouse.up();
+        await p.mouse.move(571,478);await p.mouse.down();await p.mouse.move(728,478,{steps:4});await p.mouse.up();
       }
       await floorPosition(scene);await shot(name);
     }
-    console.log(width,"portrait angles");
+    console.log(style,width,"portrait angles");
     await cycle();
     for(const gait of ["walk","run"]){
       const start=await floorPosition(scene);
@@ -49,6 +57,7 @@ try{
       assert.ok(end.z<start.z);
       console.log(width,gait,start,end);
     }
+    assert.deepEqual(errors,[]);
     await p.close();
   }
 }finally{await browser.close();}
