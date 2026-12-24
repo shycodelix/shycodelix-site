@@ -127,3 +127,70 @@ test("R478 retro backing hides scalp across rear nape and crown in both LODs",()
     }finally{for(const part of head.children){part.geometry.dispose();part.material.dispose();}}
   }
 });
+
+test("R482 real shoulder cut has a continuous surface in both art profiles and LODs",async()=>{
+  const T=await import("three");
+  globalThis.self=globalThis;
+  globalThis.ProgressEvent??=Event;
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+  const glb=readFileSync(new URL("../public"+AVATAR.url,import.meta.url));
+  const path="data:model/gltf-binary;base64,"+glb.toString("base64");
+  const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
+  const source=(await new GLTFLoader().loadAsync(path)).scene;
+  source.updateMatrixWorld(true);
+  const original=source.getObjectByName("char1"),bind=[];
+  const vertex=new Vector3();
+  for(let i=0;i<original.geometry.attributes.position.count;i++){
+    original.getVertexPosition(i,vertex).applyMatrix4(original.matrixWorld);
+    bind.push([vertex.y,Math.hypot(vertex.x,vertex.z+.043)]);
+  }
+  const originalFaces=new Set();
+  const sourceIndices=original.geometry.index.array;
+  for(let i=0;i<sourceIndices.length;i+=3)originalFaces.add(sourceIndices.slice(i,i+3).join(","));
+  for(const retro of [false,true]){
+    const avatar=await mountAvatar(T,path,AVATAR.height,{retro});
+    try{
+      const body=avatar.root.getObjectByName("char1"),rig=body.skeleton;
+      for(const portraitView of [false,true]){
+        avatar.update({x:0,y:0,z:0,yaw:Math.PI,moving:false,velocity:[0,0],pace:1,portraitView},0);
+        avatar.root.updateMatrixWorld(true);
+        assert.equal(body.skeleton,rig);
+        assert.deepEqual(rig.bones.map(b=>b.name),original.skeleton.bones.map(b=>b.name));
+        for(const name of ["normal","uv","skinIndex","skinWeight"]){
+          const actual=body.geometry.attributes[name], expected=original.geometry.attributes[name];
+          assert.equal(actual.count,expected.count,name);
+          assert.equal(actual.itemSize,expected.itemSize,name);
+          for(let j=0;j<actual.count;j++)for(let k=0;k<actual.itemSize;k++){
+            assert.equal(actual.getComponent(j,k),expected.getComponent(j,k),name);
+          }
+        }
+        // Every referenced body vertex must stay below the upper shoulder
+        // cut in the original bind pose, in either LOD. The higher head
+        // cannot leak underneath the replacement portrait.
+        const indices=body.geometry.index.array;
+        for(const i of indices)assert.ok(bind[i][0]<1.525);
+        if(portraitView){
+          for(let i=0;i<indices.length;i+=3){
+            const face=indices.slice(i,i+3);
+            assert.ok(originalFaces.has(face.join(",")),"close triangle is from the licensed source mesh");
+            const points=[...face].map(j=>bind[j]);
+            if(Math.max(...points.map(point=>point[0]))>=1.495){
+              assert.ok(Math.min(...points.map(point=>point[0]))<1.495 && Math.max(...points.map(point=>point[1]))>.08);
+            }
+          }
+        }
+        const heads=[];
+        avatar.root.traverseVisible(o=>{if(o.name==="Skyhouse portrait")heads.push(o);});
+        assert.equal(heads.length,1);
+        assert.equal(heads[0].userData.profile,retro?"retro":"original");
+        assert.equal(heads[0].children.length,4);
+        console.log("R482 body triangles",retro,portraitView,indices.length/3);
+        for(const [x,z] of [[-.1,-.06],[-.09,-.08],[.09,-.08],[-.08,-.1],[.08,-.1]]){
+          const hit=new Raycaster(new Vector3(x,1.535,z),new Vector3(0,-1,0)).intersectObject(body)[0];
+          assert.ok(hit?.point.y>1.46 && hit.point.y<1.535,
+            `shoulder surface retro=${retro} portrait=${portraitView} x=${x} z=${z} hit=${hit?.point.y}`);
+        }
+      }
+    }finally{avatar.dispose();}
+  }
+});
