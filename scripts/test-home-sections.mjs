@@ -4,7 +4,7 @@
    Guards the parts a screenshot cannot: eleven real works in chronology, every
    missing metric left as the literal marker rather than invented, every work
    row carrying a pill, two title lines, three real skills and existing media,
-   the three pillars numbered continuously from (01.01) to (03.06), the 21
+   the three pillars numbered continuously from (01.01) to (03.06), the 26
    client wall names, the seven reveal sections in reading order, one h1, the
    measured boxes and colours, no link to the reference site, and a reduced-motion-safe ticker. */
 import test from "node:test";
@@ -82,6 +82,7 @@ test("three pillars carry (01.01) through (03.06) without a gap or duplicate", (
 
 const NEW_MARK_DIMS = {
   "Glitch Agency": ["glitch-agency-mark.svg", 200, 200],
+  "ArcherPerezz": ["archerperezz.png", 1600, 492],
   "AXA Philippines": ["axa-philippines-mark.svg", 100, 100],
   "Whatnot": ["whatnot.svg", 512, 99],
   "Abaddon Esports": ["abaddon-esports-mark.png", 2048, 2048],
@@ -93,14 +94,14 @@ const NEW_MARK_DIMS = {
   "Gazoop": ["gazoop.png", 250, 200],
 };
 
-test("the 21 clients follow WALL_ORDER and each name resolves to exactly one mark or wordmark", () => {
-  assert.equal(MARKS.length, 20);
-  assert.equal(WORDMARKS.length, 1);
-  assert.deepEqual(WORDMARKS, ["UNITY Productions"]);
-  assert.equal(WALL_ORDER.length, 21);
-  assert.equal(new Set(WALL_ORDER).size, 21);
-  assert.equal(HOME_CLIENTS.length, 21);
-  assert.equal(new Set(HOME_CLIENTS).size, 21);
+test("the 26 clients follow WALL_ORDER and each name resolves to exactly one mark or wordmark", () => {
+  assert.equal(MARKS.length, 21);
+  assert.equal(WORDMARKS.length, 5);
+  assert.deepEqual(WORDMARKS, ["UNITY Productions", "FIFINE", "Zendee", "Seyrah", "Abcidef"]);
+  assert.equal(WALL_ORDER.length, 26);
+  assert.equal(new Set(WALL_ORDER).size, 26);
+  assert.equal(HOME_CLIENTS.length, 26);
+  assert.equal(new Set(HOME_CLIENTS).size, 26);
   assert.deepEqual(HOME_CLIENTS, WALL_ORDER);
   assert.deepEqual([...MARKS.map((mark) => mark.name), ...WORDMARKS].sort(), [...WALL_ORDER].sort());
   fc.assert(

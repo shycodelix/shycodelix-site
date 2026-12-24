@@ -7,6 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { resolve } from "node:path";
 import fc from "fast-check";
@@ -17,10 +18,10 @@ const css = readFileSync(resolve(root, "app/home.css"), "utf8");
 const view = readFileSync(resolve(root, "components/HomeView.js"), "utf8");
 
 test("every brand mark resolves to a real file and every wall name appears once", () => {
-  assert.equal(MARKS.length, 20);
-  assert.equal(WORDMARKS.length, 1);
-  assert.equal(WALL_ORDER.length, 21);
-  assert.equal(new Set(WALL_ORDER).size, 21);
+  assert.equal(MARKS.length, 21);
+  assert.equal(WORDMARKS.length, 5);
+  assert.equal(WALL_ORDER.length, 26);
+  assert.equal(new Set(WALL_ORDER).size, 26);
   fc.assert(
     fc.property(fc.constantFrom(...WALL_ORDER), (name) => {
       const marks = MARKS.filter((mark) => mark.name === name);
@@ -115,4 +116,19 @@ test("every mark source has a transparent background, so the white filter never 
       assert.ok(existsSync(file), `${mark.name}: file exists`);
     }
   }
+});
+
+
+test("Glitch brand and creator credits use one official mark and four plain names", () => {
+  for (const name of ["FIFINE", "Zendee", "Seyrah", "Abcidef"]) {
+    assert.ok(WORDMARKS.includes(name), `${name}: plain name`);
+    assert.ok(WALL_ORDER.includes(name), `${name}: visible in wall and ticker`);
+    assert.ok(!MARKS.some((mark) => mark.name === name), `${name}: no fabricated logo`);
+  }
+  const archer = MARKS.find((mark) => mark.name === "ArcherPerezz");
+  assert.deepEqual(archer, { name: "ArcherPerezz", src: "/brands/archerperezz.png", width: 1600, height: 492, ink: "dark" });
+  assert.ok(WALL_ORDER.includes(archer.name));
+  const bytes = readFileSync(resolve(root, "public", archer.src.slice(1)));
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), "18b68c15a2b2fbd495e572f97aa16d2a2bd969ae230f5cacb478884cb8b1529a");
+  assert.match(css, /\.ho-clients-wall\s*\{[^}]*height:\s*auto/);
 });

@@ -572,6 +572,114 @@ export function afterlightCurbValveCaps(seed) {
   return Object.freeze({ seed: Number(seed) >>> 0, caps: Object.freeze(caps) });
 }
 
+/** R-352 / Afterlight: two small original curb lock lugs outside the walk line. */
+export const AFTERLIGHT_LOCK_LUG_SLOTS = 2;
+export const AFTERLIGHT_LOCK_LUG_X = 2.79;
+const AFTERLIGHT_LOCK_LUG_Z = Object.freeze([-4.75, 6.35]);
+
+/**
+ * Seeded Afterlight curb lock lugs. Each lug is a small original procedural
+ * box (CC0) using the existing rail material, set outside the walk line, so it
+ * adds triangles only: no asset request, no new material and no extra draw.
+ */
+export function afterlightCurbLockLugs(seed) {
+  const lugs = [];
+  for (let slot = 0; slot < AFTERLIGHT_LOCK_LUG_SLOTS; slot += 1) {
+    const side = slot % 2 === 0 ? -1 : 1;
+    const x = side * (AFTERLIGHT_LOCK_LUG_X + (seededValue(seed, slot, "lock-lug.x") - 0.5) * 0.03);
+    const z = AFTERLIGHT_LOCK_LUG_Z[slot] + (seededValue(seed, slot, "lock-lug.z") - 0.5) * 0.12;
+    const width = +(0.085 + seededValue(seed, slot, "lock-lug.w") * 0.025).toFixed(4);
+    const height = +(0.012 + seededValue(seed, slot, "lock-lug.h") * 0.004).toFixed(4);
+    const depth = +(0.1 + seededValue(seed, slot, "lock-lug.d") * 0.03).toFixed(4);
+    lugs.push(Object.freeze({
+      slot, kind: "curb-lock-lug", side, x: +x.toFixed(4), y: +(height / 2).toFixed(5), z: +z.toFixed(4),
+      width, height, depth, material: "rail",
+    }));
+  }
+  return Object.freeze({ seed: Number(seed) >>> 0, lugs: Object.freeze(lugs) });
+}
+
+/** R-360 / Afterlight: two small original curb collar caps outside the walk line. */
+export const AFTERLIGHT_COLLAR_CAP_SLOTS = 2;
+export const AFTERLIGHT_COLLAR_CAP_X = 2.8;
+const AFTERLIGHT_COLLAR_CAP_Z = Object.freeze([-3.55, 5.25]);
+
+/**
+ * Seeded Afterlight curb collar caps. Each cap is a small original procedural
+ * box (CC0) using the existing rail material, set outside the walk line, so it
+ * adds triangles only: no asset request, no new material and no extra draw.
+ */
+export function afterlightCurbCollarCaps(seed) {
+  const caps = [];
+  for (let slot = 0; slot < AFTERLIGHT_COLLAR_CAP_SLOTS; slot += 1) {
+    const side = slot % 2 === 0 ? -1 : 1;
+    const x = side * (AFTERLIGHT_COLLAR_CAP_X + (seededValue(seed, slot, "collar-cap.x") - 0.5) * 0.03);
+    const z = AFTERLIGHT_COLLAR_CAP_Z[slot] + (seededValue(seed, slot, "collar-cap.z") - 0.5) * 0.12;
+    const width = +(0.08 + seededValue(seed, slot, "collar-cap.w") * 0.025).toFixed(4);
+    const height = +(0.013 + seededValue(seed, slot, "collar-cap.h") * 0.004).toFixed(4);
+    const depth = +(0.105 + seededValue(seed, slot, "collar-cap.d") * 0.03).toFixed(4);
+    caps.push(Object.freeze({
+      slot, kind: "curb-collar-cap", side, x: +x.toFixed(4), y: +(height / 2).toFixed(5), z: +z.toFixed(4),
+      width, height, depth, material: "rail",
+    }));
+  }
+  return Object.freeze({ seed: Number(seed) >>> 0, caps: Object.freeze(caps) });
+}
+
+/** R-368 / Afterlight: two small original curb tie plates outside the walk line. */
+export const AFTERLIGHT_TIE_PLATE_SLOTS = 2;
+export const AFTERLIGHT_TIE_PLATE_X = 2.8;
+const AFTERLIGHT_TIE_PLATE_Z = Object.freeze([-1.95, 4.75]);
+
+/**
+ * Seeded Afterlight curb tie plates. Each plate is a small original procedural
+ * box (CC0) using the existing rail material, set outside the walk line, so it
+ * adds triangles only: no asset request, no new material and no extra draw.
+ */
+export function afterlightCurbTiePlates(seed) {
+  const plates = [];
+  for (let slot = 0; slot < AFTERLIGHT_TIE_PLATE_SLOTS; slot += 1) {
+    const side = slot % 2 === 0 ? -1 : 1;
+    const x = side * (AFTERLIGHT_TIE_PLATE_X + (seededValue(seed, slot, "tie-plate.x") - 0.5) * 0.03);
+    const z = AFTERLIGHT_TIE_PLATE_Z[slot] + (seededValue(seed, slot, "tie-plate.z") - 0.5) * 0.12;
+    const width = +(0.095 + seededValue(seed, slot, "tie-plate.w") * 0.025).toFixed(4);
+    const height = +(0.012 + seededValue(seed, slot, "tie-plate.h") * 0.004).toFixed(4);
+    const depth = +(0.085 + seededValue(seed, slot, "tie-plate.d") * 0.03).toFixed(4);
+    plates.push(Object.freeze({
+      slot, kind: "curb-tie-plate", side, x: +x.toFixed(4), y: +(height / 2).toFixed(5), z: +z.toFixed(4),
+      width, height, depth, material: "rail",
+    }));
+  }
+  return Object.freeze({ seed: Number(seed) >>> 0, plates: Object.freeze(plates) });
+}
+
+/** R-376 / Afterlight: two small original curb anchor shims outside the walk line. */
+export const AFTERLIGHT_ANCHOR_SHIM_SLOTS = 2;
+export const AFTERLIGHT_ANCHOR_SHIM_X = 2.8;
+const AFTERLIGHT_ANCHOR_SHIM_Z = Object.freeze([-2.75, 5.85]);
+
+/**
+ * Seeded Afterlight curb anchor shims. Each shim is a small original procedural
+ * box (CC0) using the existing rail material, set outside the walk line, so it
+ * adds triangles only: no asset request, no new material and no extra draw.
+ */
+export function afterlightCurbAnchorShims(seed) {
+  const shims = [];
+  for (let slot = 0; slot < AFTERLIGHT_ANCHOR_SHIM_SLOTS; slot += 1) {
+    const side = slot % 2 === 0 ? -1 : 1;
+    const x = side * (AFTERLIGHT_ANCHOR_SHIM_X + (seededValue(seed, slot, "anchor-shim.x") - 0.5) * 0.03);
+    const z = AFTERLIGHT_ANCHOR_SHIM_Z[slot] + (seededValue(seed, slot, "anchor-shim.z") - 0.5) * 0.12;
+    const width = +(0.09 + seededValue(seed, slot, "anchor-shim.w") * 0.025).toFixed(4);
+    const height = +(0.012 + seededValue(seed, slot, "anchor-shim.h") * 0.004).toFixed(4);
+    const depth = +(0.09 + seededValue(seed, slot, "anchor-shim.d") * 0.03).toFixed(4);
+    shims.push(Object.freeze({
+      slot, kind: "curb-anchor-shim", side, x: +x.toFixed(4), y: +(height / 2).toFixed(5), z: +z.toFixed(4),
+      width, height, depth, material: "rail",
+    }));
+  }
+  return Object.freeze({ seed: Number(seed) >>> 0, shims: Object.freeze(shims) });
+}
+
 /** R-212: whole texture-free CC0 props adopted from kit-cidade-lowpoly. */
 export const KIT_KIT_REPO = "https://github.com/kayquer/kit-cidade-lowpoly";
 export const KIT_KIT_COMMIT = "4545073dfe82620e6ebaf4173121d79f39f48e3f";

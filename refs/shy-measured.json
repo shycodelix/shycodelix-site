@@ -1,11 +1,11 @@
 {
-  "measuredAt": "2026-12-23T05:58:03.950Z",
+  "measuredAt": "2026-12-24T16:04:29.051Z",
   "base": "http://127.0.0.1:3001",
   "views": {
     "desktop": {
       "width": 1440,
       "height": 900,
-      "loadMs": 2193,
+      "loadMs": 2142,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -90,7 +90,7 @@
         }
       },
       "wheel": {
-        "ms": 85,
+        "ms": 126,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -103,7 +103,7 @@
         }
       },
       "reload": {
-        "scrollY": 6200,
+        "scrollY": 6215,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -116,7 +116,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6200,
+        "scrollY": 6226,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -236,7 +236,7 @@
           }
         ],
         "h1Count": 1,
-        "images": 63,
+        "images": 64,
         "videos": 12,
         "videoSources": [
           "http://127.0.0.1:3001/avante/lower-thirds.webm",
@@ -290,12 +290,49 @@
         "workTitleLines": true
       },
       "longTasksMs": [],
-      "scriptKb": 0
+      "scriptKb": 0,
+      "credits": {
+        "names": [
+          "Avante Esports",
+          "AcadArena",
+          "Amazon",
+          "BOOM Esports",
+          "DoorDash",
+          "McDonald's",
+          "Drippy Lab",
+          "PUBG Mobile Esports",
+          "Tencent Games",
+          "VNG Corporation",
+          "Glitch Agency",
+          "FIFINE",
+          "ArcherPerezz",
+          "Zendee",
+          "Seyrah",
+          "Abcidef",
+          "AXA Philippines",
+          "Whatnot",
+          "Abaddon Esports",
+          "Lionne Esports",
+          "Polaris Esports",
+          "UNITY Productions",
+          "Alorica",
+          "IntouchCX",
+          "Nooga Taxi",
+          "Gazoop"
+        ],
+        "lastBottom": 660.5625,
+        "wallBottom": 660.5625,
+        "mediaTop": 680.5625,
+        "archerImage": [
+          1600,
+          492
+        ]
+      }
     },
     "phone": {
       "width": 390,
       "height": 844,
-      "loadMs": 2097,
+      "loadMs": 2009,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -380,7 +417,7 @@
         }
       },
       "wheel": {
-        "ms": 27,
+        "ms": 18,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -393,7 +430,7 @@
         }
       },
       "reload": {
-        "scrollY": 6214,
+        "scrollY": 6216,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -406,7 +443,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6214,
+        "scrollY": 6216,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -418,7 +455,44 @@
         }
       },
       "longTasksMs": [],
-      "scriptKb": 0
+      "scriptKb": 0,
+      "credits": {
+        "names": [
+          "Avante Esports",
+          "AcadArena",
+          "Amazon",
+          "BOOM Esports",
+          "DoorDash",
+          "McDonald's",
+          "Drippy Lab",
+          "PUBG Mobile Esports",
+          "Tencent Games",
+          "VNG Corporation",
+          "Glitch Agency",
+          "FIFINE",
+          "ArcherPerezz",
+          "Zendee",
+          "Seyrah",
+          "Abcidef",
+          "AXA Philippines",
+          "Whatnot",
+          "Abaddon Esports",
+          "Lionne Esports",
+          "Polaris Esports",
+          "UNITY Productions",
+          "Alorica",
+          "IntouchCX",
+          "Nooga Taxi",
+          "Gazoop"
+        ],
+        "lastBottom": 825.75,
+        "wallBottom": 825.75,
+        "mediaTop": 843.75,
+        "archerImage": [
+          1600,
+          492
+        ]
+      }
     }
   }
 }

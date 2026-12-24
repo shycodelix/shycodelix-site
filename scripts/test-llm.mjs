@@ -1084,6 +1084,60 @@ test("Ava discovers replacement text lanes without loosening zero-price or retry
   assert.deepEqual(exhausted.calls.map(c=>c.body.model), models.slice(0,2));
 });
 
+
+test("R-422: exhausted discovered budget skips only replacements, preserving a healthy preferred free lane", async () => {
+  const architecture = { input_modalities: ["text"], output_modalities: ["text"] };
+  const preferred = avaModels[0];
+  const discovered = ["r422-alpha/code:free", "r422-beta/code:free", "r422-gamma/code:free"];
+  const record = (id, extra = {}) => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, ...extra });
+  const catalog = [
+    record(preferred, { context_length: 4096 }),
+    ...discovered.map(id => record(id, { context_length: 32000, supported_parameters: ["tools"] })),
+  ];
+  const { calls, quotaCalls, run } = avaFixture(model =>
+    model === preferred ? avaReply(model, "Healthy preferred lane.") : new Response(null, { status: 503 }), catalog);
+  const messages = [{ role: "user", content: "Fix the bug in app.js" }];
+  const out = await run({ messages });
+  assert.equal(out.route.model, preferred, "discovered cap must not suppress the healthy preferred lane");
+  assert.equal(out.reply, "Healthy preferred lane.");
+  assert.equal(out.hops, 3);
+  assert.deepEqual(calls.map(c => c.body.model), [...discovered.slice(0, 2), preferred]);
+  assert.equal(quotaCalls.length, 0, "503 is not a confirmed quota response");
+  for (const { url, body, redirect } of calls) {
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(redirect, "error");
+    assert.deepEqual(body.provider.max_price, { prompt: 0, completion: 0, request: 0, image: 0 });
+    assert.deepEqual(body.messages, messages);
+  }
+});
+
+
+test("R-422: task-sorted replacement skips still honor total hops and the deadline", async () => {
+  const architecture = { input_modalities: ["text"], output_modalities: ["text"] };
+  const discovered = ["r422-alpha/code:free", "r422-beta/code:free", "r422-gamma/code:free"];
+  const preferred = [...avaModels.slice(0, -1), "z-ai/glm-5.3:free", avaModels.at(-1)];
+  const catalog = [
+    ...preferred.map(id => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, context_length: 4096 })),
+    ...discovered.map(id => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, context_length: 32000, supported_parameters: ["tools"] })),
+  ];
+  const messages = [{ role: "user", content: "Fix the bug in app.js" }];
+  const exhausted = avaFixture(() => new Response(null, { status: 503 }), catalog);
+  const out = await exhausted.run({ messages });
+  assert.equal(out.fallback, true);
+  assert.equal(out.hops, preferred.length);
+  assert.deepEqual(exhausted.calls.map(c => c.body.model), [...discovered.slice(0, 2), ...preferred.slice(0, preferred.length - 2)]);
+  assert.ok(exhausted.calls.every(c => Object.values(c.body.provider.max_price).every(value => value === 0)));
+  let clock = 1000;
+  const bounded = avaFixture(() => {
+    clock += 50;
+    return new Response(null, { status: 503 });
+  }, catalog);
+  const deadline = await bounded.run({ messages, deadlineMs: 100, now: () => clock });
+  assert.equal(deadline.fallback, true);
+  assert.equal(deadline.hops, 2);
+  assert.deepEqual(bounded.calls.map(c => c.body.model), discovered.slice(0, 2));
+});
+
 test("Ava skips cooling replacements before spending the next turn's attempt budget", async () => {
   const models = ["alpha/one:free", "beta/two:free", "gamma/three:free", "delta/four:free"];
   const catalog = models.map(id => ({
@@ -1103,6 +1157,130 @@ test("Ava skips cooling replacements before spending the next turn's attempt bud
   assert.equal(out.hops, 1, "cooling models do not use up hops");
   assert.deepEqual(calls.map(c => c.body.model), models.slice(0, 3));
   assert.deepEqual(calls.at(-1).body.provider.max_price, { prompt: 0, completion: 0, request: 0, image: 0 });
+});
+
+test("Ava ranks task-compatible healthy free lanes by capability, then observed reliability", async () => {
+  const text = { input_modalities: ["text"], output_modalities: ["text"] };
+  const record = (id, extra = {}) => ({ id, architecture: text, pricing: { prompt: "0", completion: "0" }, ...extra });
+  const catalog = [
+    record(avaModels[0], { context_length: 4096 }),
+    record(avaModels[1], { context_length: 32000, supported_parameters: ["tools", "response_format"] }),
+    record(avaModels[2], { context_length: 128000, supported_parameters: ["reasoning"] }),
+    record("openrouter/free", { context_length: 8000 }),
+  ];
+
+  const code = avaFixture(model => avaReply(model), catalog);
+  const codeOut = await code.run({ messages: [{ role: "user", content: "Fix the bug in app.js" }] });
+  assert.equal(codeOut.route.model, avaModels[1], "code work takes the tool-capable free lane");
+  assert.deepEqual(code.calls.map(call => call.body.model), [avaModels[1]]);
+
+  const deep = avaFixture(model => avaReply(model), catalog);
+  const deepOut = await deep.run({ messages: [{ role: "user", content: "Explain the architecture of the whole repo" }] });
+  assert.equal(deepOut.route.model, avaModels[2], "deep work takes the reasoning lane with the larger context");
+  assert.deepEqual(deep.calls.map(call => call.body.model), [avaModels[2]]);
+
+  const textRun = avaFixture(model => avaReply(model), catalog);
+  markSuccess(textRun.circuit, "openrouter:" + avaModels[0], Date.now(), 5000);
+  markSuccess(textRun.circuit, "openrouter:" + avaModels[1], Date.now(), 5000);
+  markSuccess(textRun.circuit, "openrouter:" + avaModels[2], Date.now(), 80);
+  const textOut = await textRun.run({ messages: [{ role: "user", content: "What colour?" }] });
+  assert.equal(textOut.route.model, avaModels[2], "observed reliability and latency break a text tie");
+  assert.deepEqual(textRun.calls.map(call => call.body.model), [avaModels[2]]);
+});
+
+test("Ava re-reads catalogue task fit, skips cooling lanes and rejects non-text or billable entries", async () => {
+  const text = { input_modalities: ["text"], output_modalities: ["text"] };
+  const record = (id, extra = {}) => ({ id, architecture: text, pricing: { prompt: "0", completion: "0" }, ...extra });
+  const image = record("image/renders:free", { architecture: { input_modalities: ["text"], output_modalities: ["image"] } });
+  const paid = record("paid/model:free", { pricing: { prompt: "0", completion: "0", request: "0.01" } });
+  const codeA = "alpha/code:free";
+  const codeB = "beta/code:free";
+  const codeC = "gamma/code:free";
+  let catalog = [
+    record(codeA, { context_length: 32000, supported_parameters: ["tools"] }),
+    image,
+    paid,
+  ];
+  const calls = [];
+  const circuit = createCircuit();
+  const fetchImpl = async (url, init = {}) => {
+    if (url === "https://openrouter.ai/api/v1/models") return Response.json({ data: catalog });
+    if (url === "https://openrouter.ai/api/v1/key") return Response.json({ data: { limit_remaining: 100 } });
+    const body = JSON.parse(init.body || "{}");
+    calls.push({ ...body, url });
+    return avaReply(body.model);
+  };
+  const run = () => runChat({
+    bot: "ava", env: avaEnv, circuit, fetchImpl,
+    messages: [{ role: "user", content: "Fix the bug in app.js" }],
+  });
+
+  assert.equal((await run()).route.model, codeA);
+  catalog = [
+    record(codeB, { context_length: 64000, supported_parameters: ["tools", "structured_outputs"] }),
+    image,
+    paid,
+  ];
+  assert.equal((await run()).route.model, codeB, "the new catalogue replaces the previous task fit");
+  markFailure(circuit, "openrouter:" + codeB, Date.now(), { status: 503 });
+  catalog = [
+    record(codeB, { context_length: 64000, supported_parameters: ["tools", "structured_outputs"] }),
+    record(codeC, { context_length: 16000, supported_parameters: ["tools"], pricing: { prompt: "0.0000", completion: "0.0000", request: "0.00" } }),
+    image,
+    paid,
+  ];
+  assert.equal((await run()).route.model, codeC, "a cooling top lane is skipped, not retried");
+  const before = calls.length;
+  catalog = [image, paid];
+  const unavailable = await run();
+  assert.equal(unavailable.fallback, true);
+  assert.equal(unavailable.hops, 0);
+  assert.equal(unavailable.route.model, null);
+  assert.equal(calls.length, before, "non-text and billable entries never reach a provider POST");
+  assert.deepEqual(calls.map(call => call.model), [codeA, codeB, codeC]);
+  for (const call of calls) {
+    assert.deepEqual(call.provider.max_price, { prompt: 0, completion: 0, request: 0, image: 0 });
+    assert.equal(call.url, "https://openrouter.ai/api/v1/chat/completions");
+  }
+});
+
+test("Hosted Ava ignores a local pin and never calls a user-owned loopback or paid lane", async () => {
+  const env = {
+    ...avaEnv,
+    NINEROUTER_BASE_URL: "http://127.0.0.1:20128/v1",
+    NINEROUTER_MODEL: "user-local-model",
+  };
+  const ok = avaFixture(model => avaReply(model));
+  const out = await ok.run({ env, pinned: "ninrouter" });
+  assert.equal(out.fallback, false);
+  assert.equal(out.route.id.startsWith("openrouter:"), true);
+  assert.ok(ok.calls.every(call => call.url === "https://openrouter.ai/api/v1/chat/completions"));
+  assert.equal(ok.calls.some(call => /127\.0\.0\.1|localhost/.test(call.url)), false);
+
+  const failing = avaFixture(() => new Response(null, { status: 503 }));
+  const local = await failing.run({ env, pinned: "local:user-local-model" });
+  assert.equal(local.fallback, true);
+  assert.equal(local.mode, "local");
+  assert.equal(local.route.model, null);
+  assert.ok(failing.calls.every(call => call.url === "https://openrouter.ai/api/v1/chat/completions"));
+});
+
+test("An explicitly pinned loopback lane is asked alone and never leaks to remote lanes", async () => {
+  const calls = [];
+  const out = await runChat({
+    env: { NINEROUTER_BASE_URL: "http://127.0.0.1:20128/v1", OPENROUTER_API_KEY: "test-only" },
+    pinned: "ninrouter",
+    circuit: createCircuit(),
+    messages: [{ role: "user", content: "Why did the local model stop?" }],
+    fallback: () => "local answer",
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return new Response(null, { status: 503 });
+    },
+  });
+  assert.equal(out.mode, "local");
+  assert.equal(out.reply, "local answer");
+  assert.deepEqual(calls, ["http://127.0.0.1:20128/v1/chat/completions"]);
 });
 
 test("Ava names the model resolved by the free router", async () => {
@@ -1354,4 +1532,273 @@ test("Ava ignores a daily quota result that straddled the UTC reset and rotates"
   assert.equal(out.route.model,avaModels[1]);
   assert.equal(circuit.freeQuotaExhaustedUntil,undefined);
   assert.equal(calls.length,2);
+});
+
+test("Ava classifies every free-lane preflight failure without calling a provider", async () => {
+  const base = { bot: "ava", messages: avaMessages, paidOn: true };
+  {
+    const calls = [];
+    const out = await runChat({ ...base, env: {}, fetchImpl: async (url, init) => { calls.push({ url, init }); return new Response(null, { status: 500 }); } });
+    assert.equal(out.failure, "missing-config");
+    assert.equal(out.fallback, true);
+    assert.equal(out.attempts.length, 0);
+    assert.equal(calls.length, 0, "missing config makes no request at all");
+    assert.doesNotMatch(JSON.stringify(out), /test-only/);
+  }
+  {
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, deadlineMs: 50, fetchImpl: async (url, init) => { calls.push({ url, init }); return new Promise(() => {}); } });
+    assert.equal(out.failure, "catalog-timeout");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.length, 0);
+  }
+  {
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, fetchImpl: async (url, init) => { calls.push({ url, init }); return new Response(null, { status: 503 }); } });
+    assert.equal(out.failure, "catalog-unavailable");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.length, 0);
+  }
+  for (const malformed of [() => Response.json({ data: [null, {}] }), () => new Response("not json", { status: 200 })]) {
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, fetchImpl: async (url, init) => { calls.push({ url, init }); return malformed(); } });
+    assert.equal(out.failure, "catalog-malformed");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.length, 0);
+  }
+  for (const catalog of [
+    [],
+    [{ id: "paid/model", pricing: { prompt: "1", completion: "1" } }],
+    [{ id: "image/model:free", pricing: { prompt: "0", completion: "0" }, architecture: { input_modalities: ["text"], output_modalities: ["image"] } }],
+  ]) {
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return url.includes("/models") ? Response.json({ data: catalog }) : new Response(null, { status: 500 });
+    } });
+    assert.equal(out.failure, "catalog-empty");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.length, 0);
+  }
+  {
+    const now = Date.UTC(2026, 11, 23, 12);
+    const circuit = createCircuit();
+    for (const model of avaModels) markFailure(circuit, "openrouter:" + model, now, { status: 503 });
+    const calls = [];
+    const out = await runChat({ ...base, env: avaEnv, circuit, now: () => now, fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return url.includes("/models") ? Response.json({ data: avaCatalog }) : new Response(null, { status: 500 });
+    } });
+    assert.equal(out.failure, "all-cooling");
+    assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+    assert.equal(out.attempts.every((attempt) => attempt.status === "cooling"), true);
+  }
+  {
+    const { run } = avaFixture((model) => avaReply(model));
+    const out = await run();
+    assert.equal(out.failure, null);
+    assert.equal(out.fallback, false);
+    assert.equal(out.hops, 1);
+  }
+});
+
+test("Ava keeps a generic 429 distinct from confirmed daily free exhaustion", async () => {
+  const generic = avaFixture(() => new Response(null, { status: 429 }), avaCatalog,
+    () => Response.json({ data: { free_model_daily_requests: { remaining: 3 } } }));
+  const genericOut = await generic.run();
+  assert.equal(genericOut.failure, "rate-limited");
+  assert.notEqual(genericOut.failure, "daily-free-quota-exhausted");
+  assert.equal(genericOut.attempts.some((attempt) => attempt.status === "daily-free-quota-exhausted"), false);
+  const daily = avaFixture(() => new Response(null, { status: 429 }), avaCatalog,
+    () => Response.json({ data: { free_model_daily_requests: { remaining: 0 } } }));
+  const dailyOut = await daily.run();
+  assert.equal(dailyOut.failure, "daily-free-quota-exhausted");
+  assert.equal(dailyOut.attempts.at(-1).status, "daily-free-quota-exhausted");
+});
+
+test("Ava /api/chat exposes the preflight failure code without leaking the key", async (t) => {
+  const calls = [];
+  const secret = "sk-or-secret-sentinel";
+  t.mock.method(globalThis, "fetch", async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    return Response.json({ data: [] });
+  });
+  const res = await handler.fetch(new Request("https://example.org/api/chat", {
+    method: "POST",
+    body: JSON.stringify({ bot: "ava", messages: avaMessages, rtk: false }),
+  }), { OPENROUTER_API_KEY: secret });
+  const out = await res.json();
+  assert.equal(out.failure, "catalog-empty");
+  assert.equal(out.fallback, true);
+  assert.equal(out.attempts.length, 0);
+  assert.deepEqual(calls.map((c) => c.url), ["https://openrouter.ai/api/v1/models"]);
+  assert.doesNotMatch(JSON.stringify(out), /sk-or-secret-sentinel/);
+});
+
+
+test("a newly fetched but old build snapshot is stale, not fresh", async () => {
+  const { createStatusReader } = await import("../lib/llm/ava-status-cache.js");
+  const now = Date.parse("2026-12-23T16:00:00Z");
+  const read = createStatusReader(async () => ({
+    version: "0.4.0", engine: { head: "1725126960a045ccfe8db87deb5608cc24a3dd4c" },
+    generated: "2026-12-18T03:26:15.958Z",
+  }), () => now);
+  assert.equal((await read()).stale, true, "old payload fetched today must be marked stale");
+  const fresh = createStatusReader(async () => ({
+    version: "0.4.0", engine: { head: "a".repeat(40) }, generated: new Date(now - 60_000).toISOString(),
+  }), () => now);
+  assert.equal((await fresh()).stale, false, "a recent payload stays fresh");
+});
+
+test("roadmap loader pins the exact source SHA, bounds the ledger and sanitizes private fields", async () => {
+  const { ROADMAP_MAX_BYTES, loadRoadmapSummary } = await import("../lib/llm/ava-roadmap.js");
+  const head = "1".repeat(40);
+  const now = new Date("2026-12-23T16:00:00Z");
+  const ledger = [
+    "PRIVATE_NOTE_SENTINEL", "| ID | item | repo | files | status | proof | needs |", "|---|---|---|---|---|---|---|",
+    `| R-900 | Current row | shycodelix/avante | x | [x] ${"2".repeat(40)} 2026-12-23T10:00Z buffy | PRIVATE_PROOF_SENTINEL | secret queue |`,
+    "| R-901 | Open row | shycodelix/avante | x | `[ ]` | — | — |",
+  ].join("\n");
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url === "https://github.com/shycodelix/avante/commit/master.patch") return new Response(`From ${head} Mon Sep 17 00:00:00 2001\nSubject: x\n`);
+    if (url === `https://raw.githubusercontent.com/shycodelix/avante/${head}/ROADMAP_LEDGER.md`) return new Response(ledger);
+    throw new Error(`unexpected ${url}`);
+  };
+  const out = await loadRoadmapSummary({ fetchImpl, now: () => now });
+  assert.equal(out.ok, true);
+  assert.equal(out.sourceSha, head);
+  assert.equal(out.observedAt, now.toISOString());
+  assert.equal(out.counts.done, 1); assert.equal(out.counts.pending, 1);
+  assert.deepEqual(out.owners.buffy, { done: 1, claimed: 0, pending: 0, total: 1 });
+  assert.equal(JSON.stringify(out).includes("PRIVATE_"), false);
+  assert.equal(calls.length, 2);
+  assert.equal(ROADMAP_MAX_BYTES, 2_000_000);
+
+  const badPin = await loadRoadmapSummary({ fetchImpl: async () => new Response("no patch") , now: () => now });
+  assert.equal(badPin.ok, false);
+  assert.equal(badPin.reason, "bad-pin");
+
+  const tooBig = await loadRoadmapSummary({ fetchImpl: async (url) => url.includes(".patch")
+    ? new Response(`From ${head} Mon Sep 17 00:00:00 2001\n`) : new Response("x".repeat(2_000_001)), now: () => now });
+  assert.equal(tooBig.ok, false);
+  assert.equal(tooBig.reason, "ledger-too-large");
+
+  const slow = await loadRoadmapSummary({ fetchImpl: () => new Promise(() => {}), now: () => now, timeoutMs: 20 });
+  assert.equal(slow.ok, false);
+  assert.equal(slow.reason, "timeout");
+});
+
+test("R-389 hosted Ava retrieves bounded verified project lessons and never partial as completion", async () => {
+  const { lessonContext, HOSTED_LESSONS } = await import("../lib/llm/ava-lessons.js");
+  assert.ok(HOSTED_LESSONS.some((lesson) => lesson.id === "k-0024" && lesson.verification === "verified"));
+  assert.ok(HOSTED_LESSONS.some((lesson) => lesson.id === "k-0021" && lesson.verification === "verified"));
+  const roadmap = lessonContext("Why does the hosted roadmap answer label the build snapshot separately?");
+  assert.match(roadmap, /verified/i);
+  assert.match(roadmap, /k-0024/);
+  assert.match(roadmap, /proof:/);
+  assert.match(roadmap, /license: MIT/);
+  assert.ok(roadmap.length <= 900, "lesson context stays bounded");
+  const partial = lessonContext("native local chat aggregate context budget oversize input");
+  assert.match(partial, /partial evidence \(not complete\)/i);
+  assert.doesNotMatch(partial, /\bverified\b/i);
+  assert.equal(lessonContext("best sourdough bread recipe with butter"), "");
+  assert.equal(lessonContext("hello"), "");
+  const dumped = JSON.stringify(HOSTED_LESSONS);
+  assert.doesNotMatch(dumped, /secret|private queue|private plan|\| R-\d+/i);
+});
+
+test("R-387 hosted Ava gets the original irreverent tone contract once and other bots stay unchanged", async () => {
+  const ava = systemFor("ava");
+  const marker = /irreverent/i;
+  assert.match(ava, marker);
+  assert.equal((ava.match(new RegExp(marker.source, "gi")) || []).length, 1, "Ava tone instruction appears once");
+  assert.match(ava, /fourth-wall|warm sarcasm/i);
+  assert.match(ava, /no copied character|Deadpool/i);
+  assert.match(ava, /code|patch/);
+  assert.match(ava, /financial|money/);
+  assert.match(ava, /quality-critical/i);
+  assert.match(ava, /outcome.*commit.*model.*next checkbox/i);
+  assert.doesNotMatch(systemFor("freemilk"), marker);
+  assert.doesNotMatch(systemFor("skullmug"), marker);
+  const { avaCodingSystem } = await import("../lib/llm/ava-coding.js");
+  const coding = avaCodingSystem("Fix the parser in lib/llm/parser.js");
+  assert.match(coding, /banter|irreverent/i);
+  assert.match(coding, /outcome.*commit.*model.*next checkbox/i);
+});
+
+test("R-407 parses legacy fenced rows, historical closures, blocked rows and Manila dates", async () => {
+  const { summarizeRoadmap, roadmapSummaryText } = await import("../lib/llm/ava-roadmap.js");
+  const head = "7".repeat(40);
+  const ledger = [
+    "PRIVATE_PROOF_SENTINEL",
+    "| ID | item | repo | files | status | proof | needs |",
+    "|---|---|---|---|---|---|---|",
+    "| R-054 | old | avante | files | `[x] 64678cc 2026-12-12T05:41Z` | proof text | — |",
+    "| R-180 | hist | avante | files | `[~] hosanna r180 2026-12-23T02:07Z` | [x] " + "a".repeat(40) + " 2026-12-23T04:15Z hosanna | — |",
+    "| R-403 | done | avante | files | [x] " + "b".repeat(40) + " 2026-12-23T16:00Z hosanna | proof | — |",
+    "| R-404 | done | avante | files | [x] " + "c".repeat(40) + " 2026-12-23T15:59Z buffy | proof | — |",
+    "| R-387 | active | avante | files | [~] buffy p33 2026-12-23T17:19Z | proof | — |",
+    "| R-168 | blocked | avante | files | `[!] waiting-on-andy` | proof | — |",
+    "| R-901 | pending | avante | files | `[ ]` | — | — |",
+  ].join("\n");
+  const out = summarizeRoadmap(ledger, { sha: head, observedAt: "2026-12-23T17:27:50.000Z" });
+  assert.equal(out.ok, true);
+  assert.deepEqual(out.counts, { total: 7, done: 4, claimed: 1, pending: 1, blocked: 1 });
+  assert.equal(out.rows.find((row) => row.id === "R-054").state, "done");
+  assert.equal(out.rows.find((row) => row.id === "R-180").state, "done");
+  assert.equal(out.rows.find((row) => row.id === "R-180").owner, "hosanna");
+  assert.equal(out.rows.find((row) => row.id === "R-180").date, "2026-12-23");
+  assert.equal(out.rows.find((row) => row.id === "R-403").date, "2026-12-24");
+  assert.equal(out.rows.find((row) => row.id === "R-404").date, "2026-12-23");
+  assert.equal(out.rows.find((row) => row.id === "R-168").state, "blocked");
+  const text = roadmapSummaryText(out, { question: "What was done today?" });
+  assert.match(text, /canonical recorded/i);
+  assert.match(text, /not independently verified/i);
+  const todayLine = text.split("\n").find((line) => line.includes("Done ids on 2026-12-24")) || "";
+  assert.match(todayLine, /R-403/);
+  assert.doesNotMatch(todayLine, /R-404/);
+  assert.doesNotMatch(todayLine, /R-180/);
+  assert.doesNotMatch(JSON.stringify(out), /PRIVATE_/);
+  for (const bad of [
+    ledger + "\n| R-902 | bad | avante | files | [x] nothex 2026-12-23T10:00Z buffy | p | — |",
+    ledger + "\n| R-903 | bad | avante | files | [~] buffy bogus | p | — |",
+    ledger + "\n| R-403 | duplicate conflicting | avante | files | [x] " + "d".repeat(40) + " 2026-12-23T16:00Z buffy | p | — |",
+  ]) {
+    const result = summarizeRoadmap(bad, { sha: head, observedAt: "2026-12-23T17:27:50.000Z" });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "malformed-ledger");
+  }
+  const identical = summarizeRoadmap(ledger + "\n| R-901 | pending | avante | files | `[ ]` | — | — |", { sha: head, observedAt: "2026-12-23T17:27:50.000Z" });
+  assert.equal(identical.ok, true);
+  assert.equal(identical.counts.total, 7);
+});
+
+test("R-407 exact 7ae779 roadmap fixture counts canonical closures and Manila today", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { summarizeRoadmap, roadmapSummaryText } = await import("../lib/llm/ava-roadmap.js");
+  const fixture = readFileSync(new URL("./fixtures/roadmap-7ae7792338b35b11d501145f8350550694cc0b2a.md", import.meta.url), "utf8");
+  assert.equal(new TextEncoder().encode(fixture).length, 514845);
+  const sha = "7ae7792338b35b11d501145f8350550694cc0b2a";
+  const out = summarizeRoadmap(fixture, { sha, observedAt: "2026-12-23T17:27:50.000Z" });
+  assert.equal(out.ok, true);
+  assert.deepEqual(out.counts, { total: 399, done: 380, claimed: 2, pending: 15, blocked: 2 });
+  assert.equal(out.rows.find((row) => row.id === "R-054").state, "done");
+  assert.equal(out.rows.find((row) => row.id === "R-180").state, "done");
+  assert.equal(out.rows.find((row) => row.id === "R-180").owner, "hosanna");
+  assert.equal(out.rows.find((row) => row.id === "R-168").state, "blocked");
+  for (const id of ["R-403", "R-386", "R-389", "R-404"]) assert.equal(out.rows.find((row) => row.id === id).date, "2026-12-24");
+  assert.equal(out.rows.find((row) => row.id === "R-380").date, "2026-12-23");
+  const oldRows = fixture.split(/\r?\n/).filter((line) => line.startsWith("| R-") && !line.startsWith("| R-054 ")).join("\n");
+  const old = summarizeRoadmap(oldRows, { sha, observedAt: "2026-12-23T17:27:50.000Z" });
+  assert.equal(old.ok, true);
+  assert.deepEqual(old.counts, { total: 398, done: 379, claimed: 2, pending: 15, blocked: 2 });
+  const text = roadmapSummaryText(out, { question: "Which rows are done today?" });
+  const todayLine = text.split("\n").filter((line) => line.includes("Done ids on 2026-12-24")).join("\n");
+  for (const id of ["R-403", "R-386", "R-389", "R-404"]) assert.match(todayLine, new RegExp(id));
+  assert.doesNotMatch(todayLine, /R-380/);
+  assert.match(text, /canonical recorded/i);
+  assert.match(text, /not independently verified/i);
+  assert.doesNotMatch(JSON.stringify(out), /PRIVATE|Primary year-end|\| R-\d+/);
 });

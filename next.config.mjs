@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
-import { readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 
 // The last content change, read from the files the content lives in when the
 // site is built, rather than from the moment of the build: a page that says it
@@ -30,6 +31,25 @@ const exporting = process.env.NEXT_BUILD_MODE === "export";
 // version is the package's, and the build id is the commit the page was built
 // from. Both are environment values, so the static export carries them.
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+
+
+// Public deployment marker: commit SHA and build time only, never env secrets.
+function writeBuildMarker() {
+  const envCommit = String(process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "").trim().toLowerCase();
+  let commit = /^[0-9a-f]{40}$/.test(envCommit) ? envCommit : "";
+  if (!commit) {
+    try { commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim().toLowerCase(); } catch {}
+  }
+  if (!/^[0-9a-f]{40}$/.test(commit)) return;
+  let engine = "";
+  try {
+    const revision = String(JSON.parse(readFileSync("engine.lock.json", "utf8")).revision || "").trim().toLowerCase();
+    if (/^[0-9a-f]{40}$/.test(revision)) engine = revision;
+  } catch {}
+  mkdirSync("public", { recursive: true });
+  writeFileSync("public/build.json", JSON.stringify({ commit, builtAt: new Date().toISOString(), ...(engine ? { engine } : {}) }, null, 2) + "\n");
+}
+writeBuildMarker();
 
 const nextConfig = {
   env: {

@@ -23,8 +23,9 @@ import assert from "node:assert/strict";
 import { setImmediate as flushImmediate } from "node:timers/promises";
 
 import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
-import { botSystemPrompt, contextFromStatus, TELEGRAM_COALESCE_MS } from "../packages/avante-engine/src/agent.js";
+import { botSystemPrompt, contextFromStatus, isStateQuestion, TELEGRAM_COALESCE_MS } from "../packages/avante-engine/src/agent.js";
 import MODEL_POLICY from "../packages/avante-engine/registry/models.js";
+import { classifyRequest, createReceipt, receiptReport, selectDispatchRun } from "../lib/llm/work-receipt.js";
 
 const ORIGIN = "https://site.test";
 const SECRET = "s3cret-webhook-value";
@@ -36,8 +37,19 @@ const ALLOWED = "8576940346,424242,515151,616161,717171,818181,919191,929292,939
 let sends = [];
 let chatRequests = [];
 let shellRequests = [];
+let rawRequests = [];
 let nextChat = () => new Response("{}", { status: 500 });
 let nextShell = () => new Response("{}", { status: 500 });
+let nextLedger = null;
+let nextPatch = null;
+const TEST_HEAD = "1234567890abcdef".repeat(2) + "12345678";
+const TODAY = new Date().toISOString().slice(0, 10);
+const DEFAULT_LEDGER = [
+  "| ID | item | repo | files | status | proof | needs |",
+  "|---|---|---|---|---|---|---|",
+  `| R-001 | Baseline roadmap row | shycodelix/avante | scripts/test.mjs | [x] ${"a".repeat(40)} ${TODAY}T00:30Z buffy | ok | — |`,
+  "| R-002 | Pending roadmap row | shycodelix/avante | scripts/test.mjs | `[ ]` | — | — |",
+].join("\n");
 
 // Legacy rich status shape, kept for compatibility tests.
 const STATUS = {
@@ -62,9 +74,19 @@ function installFetch(status = STATUS, nextTelegram = () => json({ ok: true, res
   sends = [];
   chatRequests = [];
   shellRequests = [];
+  rawRequests = [];
   globalThis.fetch = async (url, init = {}) => {
     const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href === "https://github.com/shycodelix/avante/commit/master.patch") {
+      rawRequests.push(href);
+      const text = nextPatch ?? `From ${TEST_HEAD} Mon Sep 17 00:00:00 2001\nSubject: test\n`;
+      return new Response(text, { status: 200 });
+    }
     if (href.startsWith("https://raw.githubusercontent.com/")) {
+      rawRequests.push(href);
+      if (href.includes("ROADMAP_LEDGER.md")) {
+        return new Response(nextLedger ?? DEFAULT_LEDGER, { status: 200 });
+      }
       return json(status);
     }
     if (href.startsWith("https://api.telegram.org/")) {
@@ -198,8 +220,8 @@ test("a real prompt is answered by the lane that answered it", async () => {
   assert.match(chatRequests[0].messages[0].content, /Workspace snapshot/, "the facts ride as a system message");
   const [text] = sentText();
   assert.match(text, /the engine is up/);
-  // Section 22.5's one line: the resolved model, written once, last.
-  assert.match(text, /model: recursive\/flint-v1\.1:free/);
+  // Ordinary chat stays natural: no visible model footer. /model stays explicit.
+  assert.doesNotMatch(text, /model:/);
   assert.equal(sends.some((entry) => entry.method === "sendChatAction" && entry.body.action === "typing"), true);
 });
 
@@ -419,8 +441,9 @@ test("a model answer opens with an ack, holds one bit and ends with the lane", a
   await POST(post("add the bench row please", 949494));
   const [text] = sentText();
   const lines = text.split("\n");
-  assert.equal(lines[0], "on it", "the first line is the ack");
-  assert.equal(lines[lines.length - 1], "model: recursive/flint-v1.1:free", "the model line is the last line");
+  assert.equal(lines[0], "the bench row is in", "a task report leads with the outcome, not an ack");
+  assert.equal(text.includes("on it"), false, "no ack in front of the task outcome");
+  assert.equal(lines[lines.length - 1], "model: recursive/flint-v1.1:free", "the resolved model is written once, last");
   const bits = ["we are so back", "we are so not back", "this is fine", "it's giving 'on it'.", "no thoughts, head empty. what do you need?"];
   const found = bits.filter((bit) => text.includes(bit));
   assert.ok(found.length <= 1, `one bit per reply, found ${found.join(" | ")}`);
@@ -434,45 +457,102 @@ test("a total failure gets one short bit and then the plain facts", async () => 
   const [text] = sentText();
   assert.match(text, /No model lane answered/);
   assert.match(text, /resend your original message/i);
-  assert.ok(/we are so not back|this is fine/.test(text), "the red bit is there");
+  assert.equal(/we are so not back|this is fine|we are so back/.test(text), false, "no joke at the expense of a serious outage");
   assert.equal(/email/i.test(text), false, "a failure never sends him to email");
 });
 
-test("/jobs lists the schedule from the status file", async () => {
+test("/jobs and /jobs list read an existing allowed schedule without model or worker dispatch", async () => {
   installFetch();
-  await POST(post("/jobs", 969696));
-  const [text] = sentText();
-  assert.match(text, /1 0 8 \* \* \* — check the repos/);
+  const { POST: freshPost } = await import("../app/api/telegram/webhook/route.server.js?jobs-read-test");
+  for (const command of ["/jobs", "/jobs list"]) {
+    assert.equal((await freshPost(post(command, 969696))).status, 204);
+    assert.match(sentText().at(-1), /1 0 8 \* \* \* — check the repos/);
+    assert.match(sentText().at(-1), /cached jobs/i);
+  }
+  assert.equal(chatRequests.length, 0);
+  assert.equal(shellRequests.length, 0);
+  assert.equal(rawRequests.length, 1, "only the cached status feed was read");
 });
 
-test("/jobs pause asks the worker, and says it did when the dispatch is refused", async () => {
-  installFetch();
-  setEnv({ GH_DISPATCH_TOKEN: undefined });
-  await POST(post("/jobs pause 1", 979797));
-  const [text] = sentText();
-  assert.match(text, /i could not reach the worker/);
-  assert.match(text, /GH_DISPATCH_TOKEN/);
+test("/jobs list distinguishes absent jobs, an empty feed, and unavailable status", async () => {
+  for (const [suffix, status, expected] of [
+    ["default", { version: "0.4.0" }, /not published/i],
+    ["empty", { version: "0.4.0", jobs: [] }, /no jobs are listed in this status feed/i],
+    ["unavailable", null, /could not be reached/i],
+  ]) {
+    installFetch(status);
+    const { POST: freshPost } = await import(`../app/api/telegram/webhook/route.server.js?jobs-${suffix}`);
+    assert.equal((await freshPost(post("/jobs list", 969696))).status, 204);
+    assert.match(sentText().at(-1), expected);
+    assert.doesNotMatch(sentText().at(-1), /add one|no jobs yet/i);
+    assert.equal(chatRequests.length, 0);
+    assert.equal(shellRequests.length, 0);
+  }
+});
 
-  installFetch();
-  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
-  globalThis.fetch = (() => {
-    const inner = globalThis.fetch;
-    return async (url, init = {}) => {
-      const href = typeof url === "string" ? url : url?.href || String(url);
-      if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
-        sends.push({ method: "dispatch", body: JSON.parse(init.body) });
-        return new Response(null, { status: 204 });
+test("hosted /jobs mutations and malformed commands refuse before any external request except the Telegram reply", async (t) => {
+  const sentinel = "synthetic-credential-marker-not-a-secret";
+  const commands = [
+    `/jobs add 0 8 * * * ${sentinel}`,
+    "/jobs pause 1",
+    "/jobs resume 1",
+    "/jobs rm 1",
+    `/jobs unknown ${sentinel}`,
+    `/jobs add 0 8 * * * first line\n${sentinel}`,
+    `/JOBS ADD 0 8 * * * ${sentinel}`,
+    `/jobs add 0 8 * * * check receipt rcpt-0123456789abcdef ${sentinel}`,
+    "/jobs@avanteenginebot pause 1",
+    "/jobs list unexpected-argument",
+  ];
+  for (const [index, command] of commands.entries()) {
+    await t.test(`refuses mutation form ${index + 1}`, async (st) => {
+      installFetch();
+      const requests = [];
+      const inner = globalThis.fetch;
+      globalThis.fetch = async (url, init = {}) => {
+        const href = typeof url === "string" ? url : url?.href || String(url);
+        requests.push({ href, body: init.body || "" });
+        if (href.endsWith("/repos/shycodelix/avante/dispatches")) return new Response(null, { status: 204 });
+        return inner(url, init);
+      };
+      const log = st.mock.method(console, "log");
+      const warning = st.mock.method(console, "warn");
+      const error = st.mock.method(console, "error");
+      setEnv({ GH_DISPATCH_TOKEN: "synthetic-dispatch-token" });
+      try {
+        const { POST: freshPost } = await import(`../app/api/telegram/webhook/route.server.js?jobs-refuse-${index}`);
+        assert.equal((await freshPost(post(command, 989898))).status, 204);
+        assert.deepEqual(requests.filter((request) => !request.href.startsWith("https://api.telegram.org/")), []);
+        assert.equal(sentText().length, 1);
+        assert.match(sentText()[0], /unavailable.*no.*chang/i);
+        assert.doesNotMatch(sentText()[0], /worker is applying|GH_DISPATCH_TOKEN/i);
+        assert.equal(JSON.stringify(requests).includes(sentinel), false);
+        assert.equal(JSON.stringify(sentText()).includes(sentinel), false);
+        assert.equal(log.mock.calls.length + warning.mock.calls.length + error.mock.calls.length, 0);
+      } finally {
+        setEnv({ GH_DISPATCH_TOKEN: undefined });
       }
-      return inner(url, init);
-    };
-  })();
-  await POST(post("/jobs pause 1", 989898));
-  const [text2] = sentText();
-  assert.match(text2, /the worker is applying that now/);
-  const dispatch = sends.find((entry) => entry.method === "dispatch");
-  assert.equal(dispatch.body.event_type, "jobs");
-  assert.equal(dispatch.body.client_payload.command, "/jobs pause 1");
-  setEnv({ GH_DISPATCH_TOKEN: undefined });
+    });
+  }
+});
+
+test("unauthorized /jobs mutations stay silent and never contact a worker, model, status feed or Telegram", async () => {
+  installFetch();
+  const requests = [];
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    requests.push(String(url));
+    return inner(url, init);
+  };
+  setEnv({ GH_DISPATCH_TOKEN: "synthetic-dispatch-token" });
+  try {
+    assert.equal((await POST(post("/jobs pause 1", 999999))).status, 204);
+    assert.equal((await POST(post("/jobs add 0 8 * * * synthetic", 969696, { secret: "wrong-secret" }))).status, 403);
+    assert.deepEqual(requests, []);
+    assert.deepEqual(sentText(), []);
+  } finally {
+    setEnv({ GH_DISPATCH_TOKEN: undefined });
+  }
 });
 
 test("a coding request puts the playbook first and keeps the engine facts", async () => {
@@ -797,4 +877,350 @@ test("an ambiguous Telegram send error is recorded and never resent", async () =
   }
   assert.equal(sentText().length, 1);
   assert.deepEqual(warnings, [["ava.telegram.delivery", { reason: "unknown_delivery", partial: false }]]);
+});
+
+test("Telegram turns Ava preflight failures into specific redacted next steps", async () => {
+  const cases = [
+    ["missing-config", /OpenRouter access key is missing/i, /Set OPENROUTER_API_KEY/, /No provider request was sent/],
+    ["catalog-timeout", /public free-model catalog/i, /deadline/i, /No provider request was sent/],
+    ["catalog-unavailable", /catalog is unavailable/i, /OpenRouter status/i, /No provider request was sent/],
+    ["catalog-malformed", /unexpected response/i, /Check the catalog format/i, /No provider request was sent/],
+    ["catalog-empty", /verified free-model catalog.*no eligible zero-price text lane/i, /Retry later/i, /No provider request was sent/],
+    ["all-cooling", /Every verified free lane is cooling/i, /cooldown/i, /No provider request was sent/],
+  ];
+  for (const [failure, diagnostic, next, noPost] of cases) {
+    installFetch();
+    nextChat = () => json({
+      reply: "No model answered. No verified free lane is available right now. Please try again later. sk-or-secret-sentinel",
+      bot: "ava", mode: "local", hops: 0, fallback: true,
+      route: { id: null, model: null }, attempts: [],
+      paidMode: { on: false, reason: "ava-free-only" },
+      failure, secret: "sk-or-secret-sentinel",
+    });
+    await POST(post(`explain ${failure}`, 424242));
+    const [text] = sentText();
+    assert.match(text, diagnostic, failure);
+    assert.match(text, next, failure);
+    assert.match(text, noPost, failure);
+    assert.doesNotMatch(text, /sk-or-secret-sentinel/, failure);
+    assert.equal(shellRequests.length, 0, failure);
+    assert.equal(chatRequests.length, 1, failure);
+  }
+});
+
+test("Telegram keeps generic provider rate limits distinct from confirmed daily quota codes", async () => {
+  installFetch();
+  nextChat = () => json({
+    reply: "No free lane answered. Requests were temporarily rate-limited. Please try again later.",
+    bot: "ava", mode: "local", hops: 0, fallback: true,
+    route: { id: null, model: null }, attempts: [{ status: 429 }],
+    paidMode: { on: false, reason: "ava-free-only" },
+    failure: "rate-limited",
+  });
+  await POST(post("explain the free pool briefly", 424242));
+  const [text] = sentText();
+  assert.match(text, /rate limit/i);
+  assert.doesNotMatch(text, /daily free request limit|00:00 UTC/i);
+  assert.equal(shellRequests.length, 0);
+});
+
+
+test("roadmap and done-row questions are facts-only while task commands stay tasks", () => {
+  for (const q of ["What did Buffy ship today?", "Which roadmap items did Hosh complete?", "Show the roadmap"]) {
+    assert.equal(isStateQuestion(q), true, q);
+  }
+  for (const q of ["Update the Ava task parser", "How do I update Node.js?", "Fix the progress indicator"]) {
+    assert.equal(isStateQuestion(q), false, q);
+  }
+});
+
+test("roadmap answers read the current pinned ledger and label the build snapshot separately", async () => {
+  const head = TEST_HEAD;
+  nextPatch = `From ${head} Mon Sep 17 00:00:00 2001\nSubject: current master\n`;
+  nextLedger = [
+    "| ID | item | repo | files | status | proof | needs |",
+    "|---|---|---|---|---|---|---|",
+    `| R-405 | Reconcile stale Engine PR guard | shycodelix/avante | scripts/test.mjs | [x] ${"b".repeat(40)} ${TODAY}T09:00Z buffy | PRIVATE_PROOF_SENTINEL | private queue note |`,
+    `| R-406 | Verify local task receipts | shycodelix/avante | scripts/test.mjs | [x] ${"c".repeat(40)} 2026-12-22T10:00Z hosanna | ok | — |`,
+    "| R-407 | Pending roadmap row | shycodelix/avante | scripts/test.mjs | `[ ]` | — | — |",
+    "| R-408 | Claimed roadmap row | shycodelix/avante | scripts/test.mjs | [~] hosanna r408 2026-12-23T15:00Z | — | — |",
+  ].join("\n");
+  installFetch({ version: "0.4.0", engine: { head: "f".repeat(40) }, generated: "2026-12-18T03:26:15.958Z" });
+  const { POST: freshPost } = await import("../app/api/telegram/webhook/route.server.js?roadmap-pin-test");
+  await freshPost(post("What did Buffy ship today?", 424242));
+  const [text] = sentText();
+  assert.match(text, /R-405/);
+  assert.match(text, new RegExp(head));
+  assert.match(text, new RegExp(`observed ${TODAY}`));
+  assert.match(text, /snapshot/i);
+  assert.match(text, /2026-12-18T03:26:15\.958Z/);
+  assert.match(text, /stale/i);
+  assert.doesNotMatch(text, /PRIVATE_PROOF_SENTINEL|private queue note/);
+  assert.equal(chatRequests.length, 0, "facts only, no model call");
+  assert.equal(rawRequests.some((href) => href.endsWith(`/${head}/ROADMAP_LEDGER.md`)), true, "ledger pinned at exact source revision");
+
+  installFetch({ version: "0.4.0", engine: { head: "f".repeat(40) }, generated: "2026-12-23T15:50:00.000Z" });
+  nextLedger = [
+    "| ID | item | repo | files | status | proof | needs |",
+    "|---|---|---|---|---|---|---|",
+    `| R-405 | Reconcile stale Engine PR guard | shycodelix/avante | scripts/test.mjs | [x] ${"b".repeat(40)} ${TODAY}T09:00Z buffy | ok | — |`,
+    `| R-406 | Verify local task receipts | shycodelix/avante | scripts/test.mjs | [x] ${"c".repeat(40)} 2026-12-22T10:00Z hosanna | ok | — |`,
+    "| R-407 | Pending roadmap row | shycodelix/avante | scripts/test.mjs | `[ ]` | — | — |",
+    "| R-408 | Claimed roadmap row | shycodelix/avante | scripts/test.mjs | [~] hosanna r408 2026-12-23T15:00Z | — | — |",
+  ].join("\n");
+  await freshPost(post("Which roadmap items did Hosh complete?", 424242));
+  assert.match(sentText().at(-1), /R-406/);
+  await freshPost(post("Show the roadmap", 424242));
+  const shown = sentText().at(-1);
+  for (const id of ["R-405", "R-406", "R-407", "R-408"]) assert.match(shown, new RegExp(id));
+  assert.match(shown, /2 done/i);
+  assert.match(shown, /1 pending/i);
+  assert.match(shown, /1 claimed/i);
+  assert.equal(chatRequests.length, 0);
+});
+
+test("bad pins and malformed ledgers fail closed for roadmap questions", async () => {
+  for (const [patch, ledger] of [
+    ["not a git patch", "| R-1 | x | x | x | `[ ]` | — | — |"],
+    [`From ${TEST_HEAD} Mon Sep 17 00:00:00 2001\n`, "<html>not the ledger</html>"],
+    ["From " + "z".repeat(40) + " Mon Sep 17 00:00:00 2001\n", "| R-1 | x | x | x | `[ ]` | — | — |"],
+  ]) {
+    installFetch();
+    nextPatch = patch; nextLedger = ledger;
+    await POST(post("Show the roadmap", 424242));
+    const text = sentText().at(-1);
+    assert.match(text, /cannot read (?:the )?current roadmap|roadmap state is unavailable/i);
+    assert.doesNotMatch(text, /R-001/);
+    assert.equal(chatRequests.length, 0);
+  }
+});
+
+test("task commands are not consumed by the facts-only path", async () => {
+  for (const task of ["Update the Ava task parser", "How do I update Node.js?", "Fix the progress indicator"]) {
+    installFetch();
+    nextChat = laneAnswer("real answer");
+    await POST(post(task, 424242));
+    assert.equal(chatRequests.length, 1, task);
+    assert.equal(rawRequests.some((href) => href.includes("ROADMAP_LEDGER.md")), false, `${task} must not fetch the ledger`);
+  }
+});
+
+test("an unauthorized chat gets no roadmap fetch or reply", async () => {
+  installFetch();
+  await POST(post("Show the roadmap", 999999));
+  assert.equal(sends.length, 0);
+  assert.equal(chatRequests.length, 0);
+  assert.equal(rawRequests.length, 0);
+});
+
+
+test("R-387: mock free provider gets Ava's original tone contract and task report order without paid fallback", async () => {
+  installFetch();
+  const before = chatRequests.length;
+  nextChat = laneAnswer("Fixed the parser. commit d401882c4\nnext: [ ] verify on CI", "recursive/flint-v1.1:free");
+  await POST(post("fix the parser in lib/llm/router.js", 717171));
+  assert.equal(chatRequests.length - before, 1, "one bounded free model call");
+  const system = chatRequests.at(-1).messages[0].content;
+  assert.equal((system.match(/irreverent/gi) || []).length, 1, "Ava tone appears once per route");
+  assert.match(system, /fourth-wall|warm sarcasm/i);
+  assert.match(system, /no copied character|Deadpool/i);
+  assert.match(system, /Never repeat or concatenate the user's message/);
+  const text = sentText().at(-1);
+  assert.match(text, /^Fixed the parser\./, "outcome leads the report");
+  assert.match(text, /commit d401882c4/);
+  assert.match(text, /next: \[ \]/);
+  assert.match(text, /model: recursive\/flint-v1\.1:free/);
+  assert.doesNotMatch(text, /^on it/m);
+  assert.doesNotMatch(text, /we are so back/);
+  assert.equal(chatRequests.at(-1).messages[1].content, "fix the parser in lib/llm/router.js");
+  assert.equal(shellRequests.length, 0);
+});
+
+
+test("R-390: /improve dispatch carries a correlated receipt and never links a competing run", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatched = null;
+  const jobReads = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
+      dispatched = JSON.parse(init.body);
+      return new Response(null, { status: 204 });
+    }
+    if (href.includes("/actions/runs/1/jobs")) {
+      jobReads.push(href);
+      return json({ jobs: [{ name: "Verify (and, with a patch, land) the tree", status: "in_progress", conclusion: null }] });
+    }
+    if (href.includes("/actions/runs?event=repository_dispatch")) {
+      const rid = dispatched?.client_payload?.receipt_id || "missing";
+      return json({
+        workflow_runs: [
+          { id: 999, name: "buffy unrelated", display_title: "buffy unrelated", status: "in_progress", conclusion: null, html_url: "https://github.com/shycodelix/avante/actions/runs/999", created_at: "2026-12-23T20:10:00Z" },
+          { id: 1, name: `buffy ${rid}`, display_title: `buffy ${rid}`, status: "in_progress", conclusion: null, html_url: "https://github.com/shycodelix/avante/actions/runs/1", created_at: "2026-12-23T20:09:00Z" },
+        ],
+      });
+    }
+    if (href.includes("/actions/runs?per_page=5&status=failure")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  await POST(post("/improve avante Check the release notes.", 999001));
+  assert.ok(dispatched, "the positive dispatch happened once");
+  const payload = dispatched.client_payload;
+  assert.match(payload.receipt_id, /^rcpt-[0-9a-f]{16}$/);
+  assert.equal(payload.goal, "Check the release notes.", "payload goal retains the actual user instruction");
+  assert.equal(payload.intent_brief.goal, "Check the release notes.");
+  assert.ok(["queued", "accepted"].includes(payload.receipt_status), "status starts queued/accepted, not done");
+  assert.notEqual(payload.receipt_status, "done");
+  assert.equal(payload.instruction.includes("Check the release notes."), true);
+  const text = sentText().at(-1);
+  assert.match(text, new RegExp(payload.receipt_id));
+  assert.match(text, /https:\/\/github\.com\/shycodelix\/avante\/actions\/runs\/1\b/);
+  assert.doesNotMatch(text, /runs\/999/, "the newer competing run is never linked");
+  assert.deepEqual(jobReads.length, 1, "jobs are read only for the matching run");
+
+  sends = [];
+  await POST(post(`/receipt ${payload.receipt_id}`, 999001));
+  const follow = sentText().at(-1);
+  assert.match(follow, new RegExp(`receipt: ${payload.receipt_id}`));
+  assert.match(follow, /status: accepted|status: queued/);
+  assert.match(follow, /Verify \(and, with a patch, land\) the tree/);
+  assert.match(follow, /runs\/1\b/);
+  assert.doesNotMatch(follow, /runs\/999/);
+
+  sends = [];
+  await POST(post("/receipt rcpt-0000000000000000", 999001));
+  assert.match(sentText().at(-1), /unavailable/i);
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+});
+
+test("R-390: a denied /improve dispatch is refused with its receipt, no link and no second execution", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatches = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
+      dispatches += 1;
+      return new Response("denied", { status: 403 });
+    }
+    if (href.includes("/actions/runs")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  const update = 883001;
+  await POST(post("/improve avante Check the release notes.", 999001, { id: update }));
+  const text = sentText().at(-1);
+  assert.match(text, /No Buffy session was dispatched: GitHub refused the dispatch \(HTTP 403\)/);
+  assert.match(text, /rcpt-[0-9a-f]{16}/);
+  assert.doesNotMatch(text, /https?:\/\//, "no link on a refusal");
+  await POST(post("/improve avante Check the release notes.", 999001, { id: update }));
+  assert.equal(dispatches, 1, "Telegram's retry does not dispatch a second session");
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+});
+
+test("R-390: a timed-out /improve dispatch is honestly unknown and not retried into a duplicate", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatches = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
+      dispatches += 1;
+      const error = new Error("timed out");
+      error.name = "TimeoutError";
+      throw error;
+    }
+    if (href.includes("/actions/runs")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  const update = 883002;
+  await POST(post("/improve avante Check the release notes.", 999001, { id: update }));
+  const text = sentText().at(-1);
+  assert.match(text, /outcome unknown|timed out/i);
+  assert.match(text, /rcpt-[0-9a-f]{16}/);
+  assert.doesNotMatch(text, /https?:\/\//, "no link when the outcome is unknown");
+  await POST(post("/improve avante Check the release notes.", 999001, { id: update }));
+  assert.equal(dispatches, 1, "a retry reuses the receipt and does not dispatch again");
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+});
+
+test("R-390: receipt helpers keep playback non-executing and select only the matching run", () => {
+  assert.equal(classifyRequest("Play the last clip"), "playback");
+  const playback = createReceipt({ owner: "8576940346", goal: "Play the last clip", source: "telegram" });
+  assert.equal(playback.readOnly, true);
+  assert.equal(playback.ok, false);
+  const created = createReceipt({ owner: "8576940346", goal: "Check the release notes.", source: "telegram", requestId: "42" });
+  assert.equal(created.ok, true);
+  assert.ok(["queued", "accepted"].includes(created.receipt.status));
+  assert.equal(receiptReport(created.receipt).ok, true);
+  const runs = [
+    { id: 2, name: "buffy unrelated", display_title: "buffy unrelated" },
+    { id: 1, name: `buffy ${created.receipt.id}`, display_title: `buffy ${created.receipt.id}` },
+  ];
+  const picked = selectDispatchRun(runs, created.receipt.id);
+  assert.equal(picked.id, 1, "a competing run is never selected");
+  assert.equal(selectDispatchRun(runs, "rcpt-0000000000000000"), null);
+});
+
+
+test("R-390: /improve with no dispatch token fails closed without a receipt or network call", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatches = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/dispatches")) {
+      dispatches += 1;
+      return new Response(null, { status: 204 });
+    }
+    if (href.includes("/actions/runs?per_page=5&status=failure")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  await POST(post("/improve avante Check the release notes.", 999001));
+  const text = sentText().at(-1);
+  assert.match(text, /No Buffy session was dispatched: GH_DISPATCH_TOKEN is not set on this host/);
+  assert.doesNotMatch(text, /rcpt-[0-9a-f]{16}/);
+  assert.equal(dispatches, 0, "missing credentials never reach the network");
+});
+
+test("R-390: an unknown job is reported as unavailable evidence, not a done receipt or link", async () => {
+  setEnv({ GH_DISPATCH_TOKEN: "test-dispatch-token" });
+  installFetch();
+  const inner = globalThis.fetch;
+  let dispatched = null;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = typeof url === "string" ? url : url?.href || String(url);
+    if (href.endsWith("/repos/shycodelix/avante/dispatches")) {
+      dispatched = JSON.parse(init.body);
+      return new Response(null, { status: 204 });
+    }
+    if (href.includes("/actions/runs/1/jobs")) return new Response("not found", { status: 404 });
+    if (href.includes("/actions/runs?event=repository_dispatch")) {
+      const rid = dispatched?.client_payload?.receipt_id || "missing";
+      return json({ workflow_runs: [{ id: 1, name: `buffy ${rid}`, display_title: `buffy ${rid}`, status: "in_progress", conclusion: null, html_url: "https://github.com/shycodelix/avante/actions/runs/1" }] });
+    }
+    if (href.includes("/actions/runs?per_page=5&status=failure")) return json({ workflow_runs: [] });
+    return inner(url, init);
+  };
+  nextChat = laneAnswer("noted");
+  await POST(post("/improve avante Check the release notes.", 999001));
+  const payload = dispatched.client_payload;
+  const text = sentText().at(-1);
+  assert.match(text, /no job evidence yet/i);
+  assert.doesNotMatch(text, /https?:\/\//, "no link when the job is unknown");
+  assert.notEqual(payload.receipt_status, "done");
+  sends = [];
+  await POST(post(`/receipt ${payload.receipt_id}`, 999001));
+  const follow = sentText().at(-1);
+  assert.match(follow, /evidence: unavailable/);
+  assert.doesNotMatch(follow, /runs\/1/, "unknown job never becomes a link");
+  setEnv({ GH_DISPATCH_TOKEN: undefined });
 });

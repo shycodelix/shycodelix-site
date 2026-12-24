@@ -467,6 +467,10 @@ body:has(.ho-page)::after {
   transform: translate3d(0, -2px, 0);
   background: var(--ed-accent);
 }
+.ho-pill:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
 
 /* ---------- play: y 1520, h 299. Reel strip + oval play button ---------- */
 .ho-play-sec {
@@ -877,7 +881,7 @@ body:has(.ho-page)::after {
 }
 .ho-clients-wall {
   flex: none;
-  height: 252px;
+  height: auto;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-auto-rows: 84px;
@@ -1070,6 +1074,10 @@ body:has(.ho-page)::after {
   font: 600 12px var(--ed-text); cursor: pointer;
 }
 .ho-brands-toggle:is(:hover,:focus-visible,[aria-pressed="true"]) { border-color: currentColor; }
+.ho-brands-toggle:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
+}
 [data-yx-paused] .ho-brands-toggle { display: none; }
 .ho-work-media[data-art="mark"] img { box-sizing: border-box; object-fit: contain; padding: 12%; background: #17181d; }
 .ho-brands-group {
@@ -1123,6 +1131,10 @@ body:has(.ho-page)::after {
 .ho-foot-links a:focus-visible {
   color: var(--ed-accent);
   border-bottom-color: currentColor;
+}
+.ho-foot-links a:focus-visible {
+  outline: 2px solid var(--ed-accent);
+  outline-offset: 3px;
 }
 .ho-foot .ho-stamp {
   position: absolute;

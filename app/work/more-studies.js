@@ -221,6 +221,14 @@ export const moreStudies = {
           "From yes to first deliverable: the paperwork, the expectations, the content calendar and the one person the creator messages when something is unclear.",
         ],
       },
+      {
+        n: "03",
+        h: "SEA creators and brand partnerships",
+        p: [
+          "My SEA creator portfolio at Glitch Agency includes ArcherPerezz, Zendee, Seyrah and Abcidef.",
+          "I closed a content marketing campaign deal with FIFINE for Seyrah.",
+        ],
+      },
     ],
   },
 
