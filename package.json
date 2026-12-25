@@ -71,7 +71,7 @@
     "@opennextjs/cloudflare": "1.20.20",
     "fast-check": "^3.23.2",
     "playwright": "^1.65.2",
-    "typescript": "5.9.3",
+    "typescript": "7.1.2",
     "wrangler": "4.169.1"
   },
   "overrides": {
