@@ -1,0 +1,47 @@
+// R-465: the penthouse lift, lobby and first block, on this site's own room step.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import * as physics from "../packages/avante-engine/src/room.js";
+import { createFirstBlock, directions } from "../packages/avante-engine/src/seoul-first-block.js";
+import { createPenthouse, interact } from "../lib/penthouse/runtime.js";
+import { TARGETS } from "../lib/penthouse/layout.js";
+import { guideLine, streetPlace } from "../lib/penthouse/street-guide.js";
+
+const anchor = { x: -6.41, z: 5.87, yaw: 2.4, pitch: -0.11 };
+const go = (block, input, until, limit = 6000) => { for (let i = 0; i < limit; i += 1) { const out = block.step(input); if (until(out)) return out; } return assert.fail(`never got there: ${JSON.stringify(block.snapshot())}`); };
+const sha = (path) => createHash("sha256").update(readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replaceAll("\r\n", "\n")).digest("hex");
+
+test("the engine files are the engine's, apart from one import path", () => {
+  assert.equal(sha("packages/avante-engine/src/seoul-first-block.js"), "8b158fed95cfbaa78b3fbbf61eba18f73e4b84604d1f0cf6b3de7764188cc5bd");
+  assert.equal(sha("packages/avante-engine/src/seoul-district.js"), "dd3b29bffa8fe74c4fb35f5af822616f3dac6efc0c8aca89fad73e14a6b68363");
+});
+
+test("down, out to the street, back in and home with the anchor untouched", () => {
+  const block = createFirstBlock(physics), p = block.room.player;
+  assert.ok(block.ready); assert.ok(block.depart(anchor));
+  assert.equal(streetPlace(block.layout, p), "lift");
+  go(block, {}, () => block.state.lift.phase === "open");
+  go(block, { forward: 1 }, () => streetPlace(block.layout, p) === "lobby");
+  go(block, { forward: 1 }, () => p.z > 190); assert.equal(streetPlace(block.layout, p), "street");
+  assert.deepEqual(block.available(), [], "nothing on the street pretends to be open");
+  go(block, { forward: -1 }, () => block.available().includes("ride-home"));
+  assert.ok(block.step({ action: "ride-home" }).accepted);
+  assert.deepEqual(go(block, {}, (out) => out.arrived).arrived, anchor);
+});
+
+test("the guide names every place it can point to, and nothing else", () => {
+  const { plan, layout } = createFirstBlock(physics);
+  for (const to of layout.destinations) assert.match(guideLine(layout, directions(plan, layout, to)), /[가-힣].*미터 · .+, \d+ m on foot/);
+  assert.equal(guideLine(layout, null), ""); assert.equal(guideLine(layout, { to: "elsewhere", metres: 4 }), "");
+});
+
+test("the lift opens the street only with empty hands", () => {
+  const [x, z] = TARGETS.find((t) => t.id === "elevator").at, state = createPenthouse();
+  Object.assign(state.room.player, { x, z });
+  assert.equal(interact(state, "elevator").handoff, "street");
+  state.held = "camera";
+  const refused = interact(state, "elevator");
+  assert.equal(refused.ok, false); assert.equal(refused.handoff, undefined);
+});
