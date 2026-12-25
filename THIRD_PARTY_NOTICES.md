@@ -153,6 +153,16 @@ This file is generated from `licenses.json` by `scripts/notices.mjs`. Edit the J
 
 ## Libraries
 
+### Claude SDK for TypeScript
+
+- Licence: Apache-2.0
+- Licence text: https://github.com/anthropics/anthropic-sdk-typescript/blob/main/LICENSE
+- Source: https://github.com/anthropics/anthropic-sdk-typescript
+- Copyright: Anthropic, PBC
+- Modified: no
+- Added: 2026-12-25
+- Note: Calls Claude Haiku 5.5 from Ava's Telegram webhook. The library is free; the API it calls is billed and off by default.
+
 ### fast-check
 
 - Licence: MIT

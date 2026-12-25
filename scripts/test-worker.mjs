@@ -468,3 +468,23 @@ test("a stopped run says how far it got", () => {
   assert.equal(formatElapsed(6420), "6.4 s");
   assert.equal(formatElapsed(0), null, "nothing ran, so there is no number to print");
 });
+
+test("the public chat endpoint never uses Ava's paid Haiku key", async () => {
+  const real = globalThis.fetch;
+  const auth = [];
+  globalThis.fetch = async (url, init = {}) => {
+    auth.push(JSON.stringify([...new Headers(init.headers)]));
+    return new Response("{}", { status: 500 });
+  };
+  try {
+    await handler.fetch(new Request("https://site.test/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-real-ip": "203.0.113.77" },
+      body: JSON.stringify({ bot: "ava", prompt: "hello there" }),
+    }), { AVA_HAIKU_ENABLED: "true", AVA_HAIKU_ANTHROPIC_API_KEY: "paid-key", OPENROUTER_API_KEY: "free-key" }, {});
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.ok(auth.length > 0);
+  assert.ok(auth.every((value) => !value.includes("paid-key")));
+});
