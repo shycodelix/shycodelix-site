@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { floorPosition } from "./lib/open-world.mjs";
+import { stickPoint } from "./lib/touch-stick.mjs";
 
 const [origin = "http://127.0.0.1:3001", shots, only] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
@@ -29,26 +30,32 @@ async function run(name) {
     const goal = Number(await scene.getAttribute("data-steps")) + n;
     await page.waitForFunction((g) => +document.querySelector("[data-steps]").dataset.steps >= g, goal);
   };
-  async function hold(dir, until) {
+  async function hold(dir, until, push = 1) {
     const key = { up: "w", down: "s", left: "a", right: "d" }[dir];
     if (mobile) {
-      const b = await scene.locator(`[data-direction="${dir}"]`).boundingBox();
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+      const [edge, l, r, u, d] = [await stickPoint(scene, dir), ...await Promise.all(["left", "right", "up", "down"].map((n) => stickPoint(scene, n)))];
+      const x = (l.x + r.x) / 2, y = (u.y + d.y) / 2;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + (edge.x - x) * push, y: y + (edge.y - y) * push }] });
     } else await page.keyboard.down(key);
     try { await until(); } finally {
       if (mobile) await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       else await page.keyboard.up(key);
     }
   }
-  async function go(axis, value) {
-    const from = await floorPosition(scene), up = from[axis] < value;
-    const stop = value + (up ? -1 : 1) * Math.min(mobile ? .3 : .17, Math.abs(from[axis] - value) * .65);
-    await hold(axis === "x" ? (up ? "right" : "left") : (up ? "down" : "up"), () => page.waitForFunction(([k, inc, s]) => {
-      const c = document.querySelector('svg[aria-label="Floor plan"] circle');
-      const at = k === "x" ? c.cx.baseVal.value / 10 - 9 : c.cy.baseVal.value / 10 - 8;
-      return inc ? at >= s : at <= s;
-    }, [axis, up, stop]));
-    await steps(6);
+  /** Walk to a line. A full push coasts on a slow renderer, so short distances use a gentle one. */
+  async function go(axis, value, slack = .2) {
+    for (let tries = 0; tries < 5; tries++) {
+      const from = await floorPosition(scene), up = from[axis] < value, gap = Math.abs(from[axis] - value);
+      if (gap <= slack) return;
+      const stop = value + (up ? -1 : 1) * Math.min(mobile && gap > 1 ? .5 : .17, gap * .65);
+      await hold(axis === "x" ? (up ? "right" : "left") : (up ? "down" : "up"), () => page.waitForFunction(([k, inc, s]) => {
+        const c = document.querySelector('svg[aria-label="Floor plan"] circle');
+        const at = k === "x" ? c.cx.baseVal.value / 10 - 9 : c.cy.baseVal.value / 10 - 8;
+        return inc ? at >= s : at <= s;
+      }, [axis, up, stop]), gap > 1 ? 1 : .45);
+      await steps(6);
+    }
+    assert.fail(`${axis} never settled near ${value}: ${JSON.stringify(await floorPosition(scene))}`);
   }
   async function use(label, key = "e") {
     const button = scene.getByRole("button", { name: label });
