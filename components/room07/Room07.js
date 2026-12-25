@@ -14,7 +14,7 @@
    and one key each, a spread you turn with the arrow keys, and a cartridge you
    turn with the arrow keys and put back with Back. Motion is never reduced. */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import styles from "./Room07.module.css";
 import {
@@ -572,6 +572,20 @@ export default function Room07({ onExit, inStudio = false } = {}) {
     };
   }, [inStudio]);
 
+  /* In the penthouse the room takes the keyboard when it opens, and takes it
+     back when the control or card that held it goes away. */
+  const pcEscape = useRef(null);
+  const keepFocus = useCallback(() => {
+    const at = document.activeElement;
+    if (at === document.body || (root.current?.contains(at) && !at.getClientRects().length)) root.current?.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    if (inStudio) root.current?.focus({ preventScroll: true });
+  }, [inStudio]);
+  useEffect(() => {
+    if (inStudio) keepFocus();
+  }, [inStudio, keepFocus, ui.mode]);
+
   /* The same five actions the pointer reaches, for a keyboard and a thumb. */
   const run = (id) => {
     if (id === "exit") { exitRef.current?.(); return; }
@@ -639,6 +653,15 @@ export default function Room07({ onExit, inStudio = false } = {}) {
         // here, and the desk never sees the keys the room uses — it closes the
         // top window on Escape, which must not close the room under a book.
         const key = ev.key.toLowerCase();
+        // The PC reads its own keys, so D steers a block. Escape is passed to it
+        // by hand: left to bubble, it would also close the desktop window.
+        if (inStudio && uiRef.current.mode === "console") {
+          if (key !== "escape") return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (!ev.repeat) pcEscape.current?.();
+          return;
+        }
         const isArrow = key === "arrowright" || key === "arrowleft";
         const isWalk = key === "w" || key === "arrowup" || key === "arrowdown";
         const control = CONTROLS.find((c) => c.key === key);
@@ -647,7 +670,11 @@ export default function Room07({ onExit, inStudio = false } = {}) {
         if (!ours) return;
         ev.preventDefault();
         ev.stopPropagation();
-        if (key === "escape") { close(); return; }
+        if (key === "escape") {
+          // Escape closes what is on top. With nothing open, that is the room.
+          if (inStudio && uiRef.current.mode === "room") { if (!ev.repeat) run("exit"); } else close();
+          return;
+        }
         if (exitKey) { run("exit"); return; }
         if (control) { run(control.id); return; }
         if (isWalk) {
@@ -738,7 +765,7 @@ export default function Room07({ onExit, inStudio = false } = {}) {
       {/* The monitor switched on: the PC's own panel, over the room. The room's
           canvas keeps rendering behind it, so closing a game returns to a live
           scene at the same spot. */}
-      {mode === "console" ? <Arcade onExit={close} /> : null}
+      {mode === "console" ? <Arcade onExit={close} escapeRef={inStudio ? pcEscape : null} onFocusLost={inStudio ? keepFocus : null} /> : null}
 
       {mode === "sign" ? (
         <div className={styles.card} data-open="true" role="dialog" aria-label="The station sign">

@@ -54,7 +54,14 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   function listen() {
     try { sound.current??=roomAudio();sound.current?.resume(); } catch { /* muted browser */ }
   }
-  function returnFromArchive() { archiveVisible.current=false;setArchive(false);requestAnimationFrame(()=>canvas.current?.focus({preventScroll:true})); }
+  // The archive stays inside this window, so the penthouse behind it goes inert
+  // instead of the whole desktop. Focus moves only once that has been rendered.
+  const archiveBack=useRef(null);
+  function returnFromArchive() { setArchive(false); }
+  useEffect(()=>{
+    if(archive)archiveBack.current?.focus({preventScroll:true});
+    else if(archiveVisible.current){archiveVisible.current=false;canvas.current?.focus({preventScroll:true});}
+  },[archive]);
 
   function returnFromPC() { pcVisible.current=false;setPC(false);requestAnimationFrame(()=>canvas.current?.focus()); }
 
@@ -127,7 +134,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       previous=now;
       if(document.hidden||!isActive()||archiveVisible.current||pcVisible.current||walking.current){
         if(audible)sound.current?.suspend();
-        audible=false;acc=0;held.current.clear();return;
+        // A look drag still held from before must not turn the view on return.
+        audible=false;acc=0;held.current.clear();turn.current={yaw:0,pitch:0};return;
       }
       if(!audible)sound.current?.resume();
       audible=true;
@@ -202,11 +210,11 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   const location=ROOMS.find((r)=>r.id===hud.room)?.label||"Elevator foyer";
   return (
     <section ref={panel} className={styles.shell} aria-label={`${WORLD_TITLE} · ${SKYHOUSE_TITLE}`} data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-target={hud.target} data-frames="0" data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
-      <header className={styles.header}>
+      <header className={styles.header} inert={archive}>
         <div><span>{WORLD_TITLE} / 01</span><h1>{SKYHOUSE_TITLE}</h1></div>
         {standalone ? <a className={styles.backToPlay} href="/play/">Back to Play</a> : <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>}
       </header>
-      <div className={styles.stage}>
+      <div className={styles.stage} inert={archive}>
         <canvas ref={canvas} tabIndex={0} className={styles.canvas} aria-label="Walkable first and third person penthouse. Use W A S D or the movement stick; drag to look." />
         {ready==="loading"&&<p className={styles.center} role="status">Preparing the penthouse…</p>}
         {ready==="map"&&<p className={styles.center} role="status">3D isn’t available here. The floor plan and interaction controls still work.</p>}
@@ -232,7 +240,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
           <button type="button" onClick={()=>action.current()} aria-disabled={!hud.target} className={styles.use}>{hud.target||"Move near a fixture"} <kbd>E</kbd></button>
         </div>
       </div>
-      <footer className={styles.footer}>
+      <footer className={styles.footer} inert={archive}>
         <p role="status">{notice}</p>
         {photo&&<a className={styles.savePhoto} href={photo.url} download={photo.name}>Save photo</a>}
         <span>WASD · drag or Q/R turn · E use · G grab/drop · V view</span>
@@ -241,7 +249,10 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       {driving&&<PracticeDrive onExit={()=>setDriving(false)}/>}
       {pc&&<StudioPC onExit={returnFromPC} />}
       {archive&&<div className={styles.archive} role="dialog" aria-label="Room 03 studio">
-        <button type="button" onClick={returnFromArchive}>← Return to penthouse</button>
+        <button ref={archiveBack} type="button" onClick={returnFromArchive} onKeyDown={(event)=>{
+          if(event.key!=="Escape"||event.repeat)return;
+          event.preventDefault();event.stopPropagation();returnFromArchive();
+        }}>← Return to penthouse</button>
         <Room07 inStudio onExit={returnFromArchive} />
       </div>}
     </section>

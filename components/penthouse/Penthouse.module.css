@@ -45,6 +45,8 @@
 .archive{position:absolute;inset:0;z-index:4;display:grid;grid-template-rows:auto minmax(0,1fr);background:#221d22;overflow:hidden}
 .archive>button{justify-self:start;margin:5px}
 .archive [data-room="room07"]:not([data-mode="room"])>nav{display:none}
+/* The room fills the archive to its edges, so its focus ring is drawn inside. */
+.archive [data-room="room07"]:focus-visible{outline-offset:-3px;box-shadow:none}
 @media(max-width:545px){.shell{min-height:400px}.header{padding:8px}.header p{align-items:flex-end;flex-direction:column;text-align:right;font-size:11px}.header p i{display:none}.header small{margin:0}.where{left:8px;top:8px}.map{right:8px;top:8px;width:63px}.pad{left:max(7px,env(safe-area-inset-left));bottom:8px}.actions{right:max(7px,env(safe-area-inset-right));bottom:8px}.shell button{font-size:11px}.footer span{display:none}}
 .actions{flex-direction:column;align-items:flex-end}
 .actions button:active,.pad button:active{transform:translateY(1px);border-color:#ffd495;background:#603e2d}

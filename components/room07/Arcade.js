@@ -114,7 +114,7 @@ function drawShooter(g, s) {
 
 const DRAW = { racer: drawRacer, stack: drawStack, shooter: drawShooter };
 
-export default function Arcade({ onExit, initial = null, embedded = false }) {
+export default function Arcade({ onExit, initial = null, embedded = false, escapeRef = null, onFocusLost = null }) {
   const [best, setBest] = useState({});
   const [pick, setPick] = useState(null);
   const [view, setView] = useState(null);
@@ -211,15 +211,29 @@ export default function Arcade({ onExit, initial = null, embedded = false }) {
     return () => clearInterval(timer);
   }, [view, act]);
 
+  /* Picking a game or pressing Start removes the button that had focus. */
+  useEffect(() => { onFocusLost?.(); }, [onFocusLost, view?.id, view?.status]);
+
+  /* Escape goes back one step: pause the game, leave it, then leave the PC. */
+  const back = useCallback(() => {
+    const s = frame.current;
+    if (s && s.status === "playing") act("pause");
+    else if (s) leave();
+    else onExit?.();
+  }, [act, leave, onExit]);
+  useEffect(() => {
+    if (!escapeRef) return undefined;
+    escapeRef.current = back;
+    return () => { escapeRef.current = null; };
+  }, [escapeRef, back]);
+
   useEffect(() => {
     const onKey = (event) => {
       const key = event.key;
       const s = frame.current;
       if (key === "Escape") {
         event.preventDefault();
-        if (s && s.status === "playing") { act("pause"); return; }
-        if (s) { leave(); return; }
-        onExit?.();
+        back();
         return;
       }
       if (!s) return;
@@ -237,7 +251,7 @@ export default function Arcade({ onExit, initial = null, embedded = false }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [act, onExit, leave]);
+  }, [act, back]);
 
   const press = (move) => ({
     onPointerDown: (event) => {
