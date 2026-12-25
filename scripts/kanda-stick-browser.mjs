@@ -209,8 +209,13 @@ async function run(name, part) {
 try {
   const names = only ? [only] : lookOnly ? ["portrait"] : Object.keys(VIEWS);
   // Independent pages: controls, then leaving and returning. One failure still reports the others.
+  // Phone-sized pages share the runner. Two 1440 × 900 software-rendered pages starve it, so desktop takes turns.
   const jobs = names.flatMap((name) => ["controls", "travel"].map((part) => [name, part])).filter(([, part]) => !lookOnly || part === "travel");
-  const results = await Promise.allSettled(jobs.map((job) => run(...job)));
+  let turn = Promise.resolve();
+  const results = await Promise.allSettled(jobs.map((job) => {
+    if (job[0] !== "desktop") return run(...job);
+    const mine = turn.then(() => run(...job)); turn = mine.catch(() => {}); return mine;
+  }));
   results.forEach((r, i) => { if (r.status === "rejected") console.error("FAIL", ...jobs[i], r.reason?.stack || r.reason); });
   assert.ok(results.every((r) => r.status === "fulfilled"), "R-483 stick browser checks failed");
 } finally { await browser.close(); }
