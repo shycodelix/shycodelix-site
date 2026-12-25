@@ -1224,3 +1224,60 @@ test("R-390: an unknown job is reported as unavailable evidence, not a done rece
   assert.doesNotMatch(follow, /runs\/1/, "unknown job never becomes a link");
   setEnv({ GH_DISPATCH_TOKEN: undefined });
 });
+
+/** Switch the paid lane on for one test, with its provider answered here. */
+async function withHaiku(run, respond = () => json({
+  model: "anthropic/claude-haiku-5.5", choices: [{ finish_reason: "stop", message: { content: "Haiku here." } }],
+})) {
+  installFetch();
+  const inner = globalThis.fetch;
+  const paid = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const href = String(url?.href || url);
+    if (href === "https://openrouter.ai/api/v1/key") {
+      return json({ data: { limit: 10, limit_remaining: 9, limit_reset: "monthly" } });
+    }
+    if (href === "https://openrouter.ai/api/v1/chat/completions") {
+      paid.push(JSON.parse(init.body));
+      return respond();
+    }
+    return inner(url, init);
+  };
+  setEnv({ AVA_HAIKU_ENABLED: "true", AVA_HAIKU_OPENROUTER_API_KEY: "paid-test-key" });
+  try {
+    await run(paid);
+  } finally {
+    setEnv({ AVA_HAIKU_ENABLED: undefined, AVA_HAIKU_OPENROUTER_API_KEY: undefined });
+  }
+}
+
+test("Haiku: an allowlisted chat is answered by the paid lane, with its history", async () => {
+  await withHaiku(async (paid) => {
+    await POST(post("suggest a name for my cat", 999002));
+    await POST(post("a shorter one please", 999002));
+    assert.equal(chatRequests.length, 0, "the public endpoint is not asked");
+    assert.match(sentText()[0], /Haiku here\./);
+    const contents = paid[1].messages.map((entry) => entry.content);
+    assert.ok(contents.includes("suggest a name for my cat") && contents.includes("Haiku here."));
+    sends = [];
+    await POST(post("/model", 999002));
+    assert.match(sentText()[0], /Answered by anthropic\/claude-haiku-5\.5/);
+    assert.doesNotMatch(sentText()[0], /Free lanes only/);
+  });
+});
+
+test("Haiku: a stranger or a wrong secret never reaches the paid lane", async () => {
+  await withHaiku(async (paid) => {
+    await POST(post("hello there friend", 999999));
+    await POST(post("hello there friend", 999002, { secret: "wrong" }));
+    assert.equal(paid.length, 0);
+  });
+});
+
+test("Haiku: when it fails, the free lanes still answer", async () => {
+  await withHaiku(async () => {
+    nextChat = laneAnswer("free answer");
+    await POST(post("suggest a name for my dog", 999003));
+    assert.match(sentText()[0], /free answer/);
+  }, () => json({}, 500));
+});

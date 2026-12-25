@@ -20,6 +20,7 @@ import { setTimeout as wait } from "node:timers/promises";
 // static export never compiles a `*.server.js` route, so CI did not catch the
 // depth: the server build did, and the deploy failed on it twice.
 import { MAX_CONTENT } from "../../../../lib/llm/router.js";
+import { askHaiku, HAIKU_MODEL } from "../../../../lib/llm/ava-haiku.js";
 import { createStatusReader } from "../../../../lib/llm/ava-status-cache.js";
 import { REVIEW_COMMAND, withAvaReview } from "../../../../lib/llm/ava-review.js";
 import { avaCodingSystem } from "../../../../lib/llm/ava-coding.js";
@@ -230,6 +231,9 @@ function avaModelReport(chatId) {
   const description = last?.model?.endsWith(":free")
     ? `Answered by ${last.model} on ${last.lane}.`
     : "No model to report for the last answer.";
+  if (last?.model === HAIKU_MODEL) {
+    return `Answered by ${last.model} on ${last.lane}.\nPaid lane, with a daily allowance per chat. Free lanes answer when it is unavailable.`;
+  }
   const policy = POLICY_FREE_LANES.map((lane) => lane.id).join(", ");
   return `${description}\nFree lanes only. Ava rotates automatically. Manual pins are disabled.\nEngine model policy v${MODEL_POLICY.version} (enabled free lanes): ${policy}`;
 }
@@ -357,7 +361,7 @@ async function coalesceWindow(chatId, text) {
 }
 
 // Accept only an attributed answer from the server's Ava policy.
-async function askChatRouter(prompt, origin, summary, history, {deadline=20_000, system, reviewData=""}={}) {
+async function askChatRouter(prompt, origin, summary, history, {deadline=20_000, system, reviewData="", paidChatId}={}) {
   const clock = new AbortController();
   const timer = setTimeout(() => clock.abort(), deadline);
   try {
@@ -384,6 +388,14 @@ async function askChatRouter(prompt, origin, summary, history, {deadline=20_000,
       ],
       rtk: false,
     };
+    if (paidChatId !== undefined) {
+      // Leave the free lanes enough of the deadline to answer after a failure.
+      const paid = await askHaiku({
+        env: process.env, chatId: paidChatId, messages: body.messages,
+        signal: clock.signal, timeoutMs: deadline / 2,
+      });
+      if (paid) return paid;
+    }
     const res = await fetch(new URL("/api/chat", origin), {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -926,7 +938,7 @@ export async function POST(request) {
   let answerModel = "";
   let modelText = "";
   const history = modelHistory(session.rows);
-  const askAnswer = (prompt,deadline,reviewData="")=>askChatRouter(prompt,request.url,summary,history,{deadline,reviewData});
+  const askAnswer = (prompt,deadline,reviewData="")=>askChatRouter(prompt,request.url,summary,history,{deadline,reviewData,paidChatId:chatId});
   const {routed,reviewed}=wantsReview
     ? await withAvaReview(askText,{
       review:(prompt,system,deadline)=>askChatRouter(prompt,request.url,"",[],{deadline,system}),
