@@ -10,12 +10,17 @@ export const ROOM07_WALK_TIMEOUT_REASON = "software WebGL can render the studio 
 
 // The map projects x and z in metres at ten SVG units per metre. Wait for a
 // fresh simulation sample so a frozen HUD can't pass a return-position check.
+// Frozen means ten seconds without one new step. A software-rendered page that
+// is only slow keeps the wait alive, up to a minute.
 export async function floorPosition(scene) {
   const steps = Number(await scene.getAttribute("data-steps"));
   return scene.evaluate(async (el, start) => {
-    const deadline = performance.now() + 10000;
+    const began = performance.now();
+    let seen = start, moved = began;
     while (Number(el.dataset.steps) < start + 8) {
-      if (performance.now() > deadline) throw new Error("The penthouse stopped stepping");
+      const now = performance.now(), at = Number(el.dataset.steps);
+      if (at !== seen) { seen = at; moved = now; }
+      if (now - moved > 10000 || now - began > 60000) throw new Error(`The penthouse stopped stepping: ${at - start} of 8 steps in ${Math.round((now - began) / 1000)} s, ${document.visibilityState}`);
       await new Promise(requestAnimationFrame);
     }
     const point = el.querySelector('svg[aria-label="Floor plan"] circle');
