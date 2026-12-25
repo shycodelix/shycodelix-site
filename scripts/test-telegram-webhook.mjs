@@ -1227,27 +1227,25 @@ test("R-390: an unknown job is reported as unavailable evidence, not a done rece
 
 /** Switch the paid lane on for one test, with its provider answered here. */
 async function withHaiku(run, respond = () => json({
-  model: "anthropic/claude-haiku-5.5", choices: [{ finish_reason: "stop", message: { content: "Haiku here." } }],
+  type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn",
+  content: [{ type: "text", text: "Haiku here." }],
 })) {
   installFetch();
   const inner = globalThis.fetch;
   const paid = [];
   globalThis.fetch = async (url, init = {}) => {
     const href = String(url?.href || url);
-    if (href === "https://openrouter.ai/api/v1/key") {
-      return json({ data: { limit: 10, limit_remaining: 9, limit_reset: "monthly" } });
-    }
-    if (href === "https://openrouter.ai/api/v1/chat/completions") {
+    if (href === "https://api.anthropic.com/v1/messages") {
       paid.push(JSON.parse(init.body));
       return respond();
     }
     return inner(url, init);
   };
-  setEnv({ AVA_HAIKU_ENABLED: "true", AVA_HAIKU_OPENROUTER_API_KEY: "paid-test-key" });
+  setEnv({ AVA_HAIKU_ENABLED: "true", AVA_HAIKU_ANTHROPIC_API_KEY: "paid-test-key" });
   try {
     await run(paid);
   } finally {
-    setEnv({ AVA_HAIKU_ENABLED: undefined, AVA_HAIKU_OPENROUTER_API_KEY: undefined });
+    setEnv({ AVA_HAIKU_ENABLED: undefined, AVA_HAIKU_ANTHROPIC_API_KEY: undefined });
   }
 }
 
@@ -1261,7 +1259,7 @@ test("Haiku: an allowlisted chat is answered by the paid lane, with its history"
     assert.ok(contents.includes("suggest a name for my cat") && contents.includes("Haiku here."));
     sends = [];
     await POST(post("/model", 999002));
-    assert.match(sentText()[0], /Answered by anthropic\/claude-haiku-5\.5/);
+    assert.match(sentText()[0], /Answered by claude-haiku-5-5 on Claude API/);
     assert.doesNotMatch(sentText()[0], /Free lanes only/);
   });
 });

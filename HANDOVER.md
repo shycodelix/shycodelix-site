@@ -539,13 +539,14 @@ whole point:
   (`inspect → license → distill → verify`) rides in the same layer, and Buffy's
   `/buffy` answer carries the `VerifyBeforeClose` checklist with it.
 - **The paid lane is Telegram's alone, and off by default.**
-  `lib/llm/ava-haiku.js` asks Claude Haiku 5.5 through OpenRouter before the
-  free lanes. It runs only with `AVA_HAIKU_ENABLED=true` and a separate
-  `AVA_HAIKU_OPENROUTER_API_KEY` whose credit limit resets **monthly**; without
-  that limit it spends nothing. `AVA_HAIKU_DAILY_LIMIT` (default 40) is the
-  allowance per chat per UTC day, kept in memory on each instance, so the
-  key's own limit is the real ceiling. Never wire it into `/api/chat`: that
-  route is public and accepts `bot: "ava"` without a login.
+  `lib/llm/ava-haiku.js` asks Claude Haiku 5.5 on the Claude API before the
+  free lanes. It runs only with `AVA_HAIKU_ENABLED=true` and
+  `AVA_HAIKU_ANTHROPIC_API_KEY`. **Give that key its own Claude Console
+  workspace with a monthly spend limit before setting it**: a key cannot read
+  its limit, so the code cannot check that one exists. `AVA_HAIKU_DAILY_LIMIT`
+  (default 40) is the allowance per chat per UTC day, kept in memory on each
+  instance, so the workspace limit is the real ceiling. Never wire it into
+  `/api/chat`: that route is public and accepts `bot: "ava"` without a login.
 - **Not wired yet, honestly:** the `teloxide` long-polling binary (a token and
   a network are runtime things no CI can verify), and the Rust half of the
   absorb pipeline. The webhook needs `TELEGRAM_BOT_TOKEN`,

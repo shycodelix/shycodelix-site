@@ -473,7 +473,7 @@ test("the public chat endpoint never uses Ava's paid Haiku key", async () => {
   const real = globalThis.fetch;
   const auth = [];
   globalThis.fetch = async (url, init = {}) => {
-    auth.push(new Headers(init.headers).get("authorization") || "");
+    auth.push(JSON.stringify([...new Headers(init.headers)]));
     return new Response("{}", { status: 500 });
   };
   try {
@@ -481,7 +481,7 @@ test("the public chat endpoint never uses Ava's paid Haiku key", async () => {
       method: "POST",
       headers: { "content-type": "application/json", "x-real-ip": "203.0.113.77" },
       body: JSON.stringify({ bot: "ava", prompt: "hello there" }),
-    }), { AVA_HAIKU_ENABLED: "true", AVA_HAIKU_OPENROUTER_API_KEY: "paid-key", OPENROUTER_API_KEY: "free-key" }, {});
+    }), { AVA_HAIKU_ENABLED: "true", AVA_HAIKU_ANTHROPIC_API_KEY: "paid-key", OPENROUTER_API_KEY: "free-key" }, {});
   } finally {
     globalThis.fetch = real;
   }
