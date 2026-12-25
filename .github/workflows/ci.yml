@@ -512,6 +512,8 @@ jobs:
           for view in portrait landscape desktop; do
             node scripts/kanda-stick-browser.mjs http://127.0.0.1:3001 "" "$view"
           done
+      - name: Kanda outside corner slide
+        run: node scripts/kanda-corner-browser.mjs http://127.0.0.1:3001
       - name: Kanda bedside lamps, rest and missing-model fallback
         run: |
           for view in mobile desktop missing; do
