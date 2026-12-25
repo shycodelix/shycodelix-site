@@ -10,6 +10,8 @@ import { roomAudio } from "../../lib/penthouse/audio";
 import { SKYHOUSE_TITLE, WORLD_TITLE } from "../../lib/penthouse/identity";
 import { ROOMS } from "../../lib/penthouse/layout.js";
 import { createInputOwnership } from "../../lib/penthouse/input-ownership.js";
+import { createAnalogStick } from "../../lib/penthouse/analog-stick.js";
+import MoveStick from "./MoveStick";
 import StudioPC from "./StudioPC";
 import styles from "./Penthouse.module.css";
 
@@ -21,7 +23,6 @@ const keysFor = {
   KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",
   KeyD:"right",ArrowRight:"right",KeyQ:"turnLeft",KeyR:"turnRight",ShiftLeft:"run",ShiftRight:"run",
 };
-const keyMap=[["up","Forward","↑"],["left","Left","←"],["down","Back","↓"],["right","Right","→"]];
 
 export function StandalonePenthouse() {
   const room = useSearchParams().get("room");
@@ -30,7 +31,8 @@ export function StandalonePenthouse() {
 
 export default function Penthouse({win, start="entry", standalone=false}) {
   const panel=useRef(null),canvas=useRef(null), state=useRef(null);
-  const held=useRef(createInputOwnership()), paint=useRef(null), camera=useRef("third"), action=useRef(null), sceneUp=useRef(false);
+  const [stick]=useState(createAnalogStick);
+  const held=useRef(null), paint=useRef(null), camera=useRef("third"), action=useRef(null), sceneUp=useRef(false);
   const drag=useRef(null),turn=useRef({yaw:0,pitch:0});
   const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 03 on the east side.");
   const [avatar,setAvatar]=useState("loading"),[view,setView]=useState("third"),[archive,setArchive]=useState(false);
@@ -42,6 +44,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   const walking=useRef(false);
   const archiveVisible=useRef(false),pcVisible=useRef(false);
   const jog=useRef(false);
+  held.current??=createInputOwnership(()=>stick.clear());
   if (!state.current) {
     const studio = win?.path === "studio";
     state.current = createPenthouse(studio ? "studio" : start);
@@ -136,8 +139,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         const t=turn.current;
         if(portrait)spin+=t.yaw+(Number(pressed("turnRight"))-Number(pressed("turnLeft")))*ROOM_STEP*1.55;
         movePenthouse(world,{
-          forward:Number(pressed("up"))-Number(pressed("down")),
-          right:Number(pressed("right"))-Number(pressed("left")),
+          forward:Number(pressed("up"))-Number(pressed("down"))+stick.forward,
+          right:Number(pressed("right"))-Number(pressed("left"))+stick.right,
           turn:portrait?0:t.yaw+(Number(pressed("turnRight"))-Number(pressed("turnLeft")))*ROOM_STEP*1.95,
           look:portrait?0:t.pitch,run:pressed("run")||jog.current,
         });
@@ -194,17 +197,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       node.removeEventListener("pointerdown",startDrag);node.removeEventListener("pointermove",pointer);
       node.removeEventListener("pointerup",endDrag);node.removeEventListener("pointercancel",endDrag);node.removeEventListener("lostpointercapture",endDrag);
     };
-  },[]);
+  },[stick]);
 
-  const press=(key)=>({
-    onPointerDown:(e)=>{listen();e.currentTarget.setPointerCapture?.(e.pointerId);held.current.press("pointer:"+e.pointerId,key);},
-    onPointerUp:(e)=>{held.current.release("pointer:"+e.pointerId);},
-    onPointerCancel:(e)=>{held.current.release("pointer:"+e.pointerId);},
-    onLostPointerCapture:(e)=>{held.current.release("pointer:"+e.pointerId);},
-    onKeyDown:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current.press("control:"+key,key);}},
-    onKeyUp:(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();held.current.release("control:"+key);}},
-    onBlur:()=>{held.current.release("control:"+key);},
-  });
   const location=ROOMS.find((r)=>r.id===hud.room)?.label||"Elevator foyer";
   return (
     <section ref={panel} className={styles.shell} aria-label={`${WORLD_TITLE} · ${SKYHOUSE_TITLE}`} data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-target={hud.target} data-frames="0" data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
@@ -213,7 +207,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         {standalone ? <a className={styles.backToPlay} href="/play/">Back to Play</a> : <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>}
       </header>
       <div className={styles.stage}>
-        <canvas ref={canvas} tabIndex={0} className={styles.canvas} aria-label="Walkable first and third person penthouse. Use W A S D or movement buttons." />
+        <canvas ref={canvas} tabIndex={0} className={styles.canvas} aria-label="Walkable first and third person penthouse. Use W A S D or the movement stick; drag to look." />
         {ready==="loading"&&<p className={styles.center} role="status">Preparing the penthouse…</p>}
         {ready==="map"&&<p className={styles.center} role="status">3D isn’t available here. The floor plan and interaction controls still work.</p>}
         {ready==="ready"&&view==="third"&&avatar==="unavailable"&&<p className={styles.center} role="status">Character asset unavailable. Switch to eye view.</p>}
@@ -221,7 +215,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         <PenthouseMap hud={hud} large={ready==="map"}/>
         <div className={styles.pad} aria-label="Movement">
           <button type="button" className={styles.jog} aria-pressed={!!hud.jog} onClick={()=>{jog.current=!jog.current;}}>Jog</button>
-          {keyMap.map(([key,label,glyph])=><button key={key} type="button" aria-label={label} data-direction={key} {...press(key)}>{glyph}</button>)}
+          <MoveStick stick={stick} onStart={listen}/>
         </div>
         <div className={styles.actions}>
           {hud.room==="entry"&&!hud.held&&<button type="button" onClick={()=>{

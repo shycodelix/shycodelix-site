@@ -66,8 +66,7 @@ test("R-462 wiring: Penthouse, RainWalk and PracticeDrive use namespaced ownersh
   assert.equal(penthouse.includes("!!input."), false);
   assert.match(penthouse, /press\("keyboard:"\+event\.code,key\)/);
   assert.match(penthouse, /release\("keyboard:"\+event\.code\)/);
-  assert.match(penthouse, /press\("pointer:"\+e\.pointerId,key\)/);
-  assert.match(penthouse, /release\("pointer:"\+e\.pointerId\)/);
+  assert.match(penthouse, /createInputOwnership\(\(\)=>stick\.clear\(\)\)/, "every held.clear() also drops the stick");
   assert.ok((penthouse.match(/held\.current\.clear\(\)/g) || []).length >= 5, "blur/visibility/modal/handoff clear ownership");
   const rain = read("RainWalk.js");
   assert.match(rain, /createInputOwnership/);
@@ -78,8 +77,7 @@ test("R-462 wiring: Penthouse, RainWalk and PracticeDrive use namespaced ownersh
   assert.match(rain, /press\("keyboard:"\+e\.code,keys\[e\.code\]\)/);
   assert.match(rain, /release\("keyboard:"\+e\.code\)/);
   assert.match(rain, /active\(a\)/);
-  assert.match(rain, /held\.press\("pointer:"\+e\.pointerId,id\)/);
-  assert.match(rain, /held\.release\("pointer:"\+e\.pointerId\)/);
+  assert.match(rain, /createInputOwnership\(\(\)=>stick\.clear\(\)\)/, "every held.clear() also drops the stick");
   const practice = read("PracticeDrive.js");
   assert.match(practice, /createInputOwnership/);
   assert.equal(practice.includes("const held=useRef(new Map())"), false);
