@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { enterRoom07, floorPosition } from "./lib/open-world.mjs";
+import { stickPoint } from "./lib/touch-stick.mjs";
 
 const origin = process.argv[2] || "http://127.0.0.1:35043";
 const folder = process.argv[3];
@@ -18,11 +19,10 @@ const browser = await chromium.launch({
 async function walkFoyer(page, scene) {
   const session = await page.context().newCDPSession(page);
   async function hold(name, until) {
-    const button = scene.getByRole("button", { name, exact: true });
-    const { x, y, width, height } = await button.boundingBox();
+    const point = await stickPoint(scene, name);
     const from = await floorPosition(scene);
     await session.send("Input.dispatchTouchEvent", {
-      type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+      type: "touchStart", touchPoints: [point],
     });
     try {
       await until();
@@ -36,20 +36,20 @@ async function walkFoyer(page, scene) {
   }
 
   const lights = scene.getByRole("button", { name: /Change house lighting/ });
-  await hold("Left", () => lights.waitFor());
+  await hold("left", () => lights.waitFor());
   const status = scene.getByRole("status");
   for (const mode of ["sunrise", "dusk"]) {
     await lights.tap();
     assert.equal(await status.innerText(), "House lighting · " + mode);
   }
   // Step clear of the bench, then cross the foyer to the sealed lift.
-  const forward = await hold("Forward", () => page.waitForFunction(() =>
+  const forward = await hold("up", () => page.waitForFunction(() =>
     document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < 137));
   assert.ok(forward.z < 5.7);
   const lift = scene.getByRole("button", { name: /Call elevator/ });
   // Stop near the center of the usable distance, rather than the first
   // transient frame where the contextual action is barely in range.
-  const atLift = await hold("Left", () => page.waitForFunction(() =>
+  const atLift = await hold("left", () => page.waitForFunction(() =>
     document.querySelector('svg[aria-label="Floor plan"] circle').cx.baseVal.value < 26));
   await lift.tap();
   assert.match(await status.innerText(), /Elevator sealed/);
