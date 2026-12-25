@@ -417,6 +417,51 @@ test("a reply chunks on the boundaries a reader would break on, and loses nothin
   for (const chunk of chunks) assert.ok(chunk.length <= TELEGRAM_LIMIT, "every chunk is sendable");
 });
 
+test("a hard split keeps whole Unicode code points and never drops or duplicates text", () => {
+  const loneSurrogate = (chunk) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(chunk);
+  const lossless = (source, limit = TELEGRAM_LIMIT) => {
+    const parts = chunkReply(source, limit);
+    assert.ok(parts.length >= 1, "non-empty text always has at least one chunk");
+    assert.equal(parts.join(""), source, "no dropped tail and no repeated text");
+    for (const part of parts) {
+      assert.ok(part.length > 0 && part.length <= limit, `chunk length ${part.length} must fit ${limit}`);
+      assert.equal(loneSurrogate(part), false, "a chunk never contains a lone surrogate");
+    }
+    return parts;
+  };
+  assert.deepEqual(lossless("a".repeat(TELEGRAM_LIMIT)), ["a".repeat(TELEGRAM_LIMIT)], "exactly at the limit is one chunk");
+  assert.deepEqual(lossless("a".repeat(TELEGRAM_LIMIT + 1)).map((part) => part.length), [TELEGRAM_LIMIT, 1], "one unit over splits conservatively");
+  const emoji = "a" + "😀".repeat(2500);
+  const emojiParts = lossless(emoji);
+  assert.deepEqual(emojiParts.map((part) => part.length), [3999, 1002], "the full 4000-unit boundary steps back to keep the emoji whole");
+  assert.ok(emojiParts[0].endsWith("😀"), "the first chunk ends with a complete emoji");
+  for (const [source, limit] of [
+    ["a" + "🇵🇭".repeat(1200), TELEGRAM_LIMIT],
+    ["a" + "👩‍💻".repeat(900), TELEGRAM_LIMIT],
+    ["Mixed: Hello, 世界! مرحبا नमस्ते — " + "😀🚀🇵🇭👩‍💻e\u0301".repeat(180), TELEGRAM_LIMIT],
+    ["a".repeat(9000) + "TAIL-🙂", TELEGRAM_LIMIT],
+    ["a" + "e\u0301".repeat(2500), TELEGRAM_LIMIT],
+  ]) lossless(source, limit);
+  let state = 427 >>> 0;
+  const rng = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+  const units = ["a", "Z", "0", " ", "-", "é", "e\u0301", "中", "مرحبا", "नमस्ते", "😀", "🚀", "👩‍💻", "🇵🇭"];
+  for (let i = 0; i < 200; i += 1) {
+    const length = 1 + Math.floor(rng() * 500);
+    let sample = "";
+    for (let j = 0; j < length; j += 1) sample += units[Math.floor(rng() * units.length)];
+    const limit = 2 + Math.floor(rng() * 30);
+    const parts = chunkReply(sample, limit);
+    assert.equal(parts.join(""), sample, "property: all text survives once");
+    for (const part of parts) {
+      assert.ok(part.length <= limit, `property: ${part.length} <= ${limit}`);
+      assert.equal(loneSurrogate(part), false, "property: no lone surrogates");
+    }
+  }
+});
+
 test("a paste that Telegram split into updates reads as one prompt", () => {
   assert.equal(TELEGRAM_COALESCE_MS, 750, "the window both transports share");
   assert.deepEqual(coalesceTexts(["line one", "line two"]), "line one\nline two");
