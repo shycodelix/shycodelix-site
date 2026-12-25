@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { stickPoint } from "./lib/touch-stick.mjs";
 import { STUDIO_GAMES } from "../lib/penthouse/studio-games.js";
 
 const origin = process.argv[2] || "http://127.0.0.1:3001";
@@ -20,6 +21,9 @@ try {
       type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
     });
   }
+  const push = async (direction) => cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart", touchPoints: [await stickPoint(world, direction)],
+  });
   const release = (cancel = false) => cdp.send("Input.dispatchTouchEvent", {
     type: cancel ? "touchCancel" : "touchEnd", touchPoints: [],
   });
@@ -29,11 +33,11 @@ try {
   await world.locator('canvas').waitFor();
   await page.locator('[data-ready="ready"]').waitFor();
   const studio = world.getByRole("button", { name: /Use Studio PC/ });
-  await hold(world.getByRole("button", { name: "Forward", exact: true }));
+  await push("up");
   try {
     await page.waitForFunction(() => document.querySelector('svg[aria-label="Floor plan"] circle').cx.baseVal.value > 160);
   } finally { await release(); }
-  await hold(world.getByRole("button", { name: "Right", exact: true }));
+  await push("right");
   try { await studio.waitFor(); } finally { await release(); }
   await studio.tap();
 

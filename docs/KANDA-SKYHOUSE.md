@@ -29,7 +29,7 @@ Content is not a replication of a Rockstar property or its art.
 
 ## Controls
 
-- WASD/arrows or the touch pad to walk; Shift to jog.
+- WASD/arrows or the fixed left stick to walk (touch: a second finger looks around); Shift to jog.
 - Drag the scene or use Q/R to turn. E or the onscreen Use button operates the nearest fixture.
 - V cycles Chase, Eye, and Portrait. Portrait lets you inspect the character without moving.
 - Select “Enter Room 03” in the studio and use “Return to penthouse” to go back.

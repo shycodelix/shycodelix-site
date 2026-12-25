@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { stickPoint } from "./lib/touch-stick.mjs";
 import { chromium } from "playwright";
 
 const origin = (process.argv[2] || "http://127.0.0.1:35043").replace(/\/$/, "");
@@ -91,8 +92,8 @@ async function openCold(width, studio) {
       const aim = () => page.waitForFunction(() => document.querySelector('[data-engine="avante-room-step"]')?.dataset.target === "Room 03 studio door", null, { timeout });
       if (mobile) {
         const session = await page.context().newCDPSession(page);
-        const {x,y,width:w,height:h} = await scene.getByRole("button", { name: "Forward", exact: true }).boundingBox();
-        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x+w/2, y: y+h/2 }] });
+        const point = await stickPoint(scene, "up");
+        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
         try { await aim(); } finally { await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); }
         await session.detach();
       } else {
