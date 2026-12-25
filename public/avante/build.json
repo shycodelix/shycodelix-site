@@ -10,7 +10,7 @@
   },
   "upstream": {
     "repository": "shycodelix/avante",
-    "revision": "1140e1628ae38d158bf56ac5b49237869723f185"
+    "revision": "f1203b1793df76877e8ff93b4ac20e41b944a10e"
   },
   "files": 24,
   "exports": [
