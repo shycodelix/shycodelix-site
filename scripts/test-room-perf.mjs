@@ -183,7 +183,8 @@ test("invariant: collision footprint is unchanged", () => {
   const movedDoor = layout.replace('label: "Room 03 studio door", x: 2,', 'label: "Room 03 studio door", x: 3,');
   assert.notEqual(movedDoor, layout, "negative control changes the door coordinate");
   assert.notEqual(sha(normalizeLayout(movedDoor)), baselineHash, "coordinate edits still break the original hash");
-  assert.equal(sha(read("packages/avante-engine/src/room.js")), "065cf556a186aa4fede1203f7d611d47221ab339c8ed1b7e1a085608d74fa4be");
+  // R-495 moved this pin on purpose: outside corners are round. scripts/test-room-corner.mjs holds the behaviour.
+  assert.equal(sha(read("packages/avante-engine/src/room.js")), "4b7587ae31187806675b35f3a0064ba8dba1336fafd28606b331c99d5459bc47");
 });
 
 test("invariant: bedroom floor definition and texture are unchanged", () => {
