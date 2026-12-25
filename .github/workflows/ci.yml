@@ -484,6 +484,11 @@ jobs:
           for view in portrait landscape desktop; do
             node scripts/kanda-stick-browser.mjs http://127.0.0.1:3001 "" "$view"
           done
+      - name: Kanda bedside lamps, rest and missing-model fallback
+        run: |
+          for view in mobile desktop missing; do
+            node scripts/kanda-bedside-browser.mjs http://127.0.0.1:3001 "" "$view"
+          done
       - name: Kanda cold private-room requests
         run: node scripts/test-private-room-streaming-browser.mjs http://127.0.0.1:3001 /tmp/r330-shots
       - name: Keep cold room captures

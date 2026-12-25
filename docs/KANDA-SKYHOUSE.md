@@ -17,6 +17,9 @@ or play a CRT game. Returning resumes the same indoor position.
 - Kitchen/bar: slatted island, stools, dining furniture and a working in-world espresso prop.
 - Panorama lounge: TV, radio that plays original synthesized notes, movable ball, and skyline.
 - Primary suite: bed, bedside lamp and opening wardrobe.
+  The authored suite is one unlit mesh, so `bedside-light.js` adds each lamp to its vertex
+  colours when a switch changes or the model arrives. Off restores the authored values exactly.
+  The marble side tables and books are baked with the room and do not respond yet.
 - Spa bath: shower activation and glass, vanity, and bath fixtures.
 - Room 03 studio: on-air desk and the preserved book, cartridge, and arcade experience at the media shelf.
 - Every room boundary and player movement runs through Avante Engine’s public
