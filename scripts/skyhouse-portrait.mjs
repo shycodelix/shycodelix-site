@@ -3,6 +3,7 @@ import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import {floorPosition} from "./lib/open-world.mjs";
+import {sampleRenderedFrames} from "./lib/rendered-frames.mjs";
 const origin=process.argv[2],dir=process.argv[3],baseline=process.argv[4];
 // A paired run uses two local static exports (same checkout except the
 // previous avatar source), one software browser, one active page at a time.
@@ -46,46 +47,33 @@ try{
       await p.waitForSelector('[data-avatar="ready"][data-ready="ready"][data-gait="idle"]');
       assert.equal(await view.textContent(),name==="chase"?"View: Chase":"View: Portrait");
       const position=await floorPosition(scene);
-      // No screenshot, pointer event or polling is performed during the
-      // sample. The game draws on RAF; count its actual advancing ticks.
-      const measured=await canvas.evaluate((el,{warmup,samples,deadline})=>new Promise((resolve,reject)=>{
-        const root=el.closest("[data-engine]");
-        let count=0,prior,frame;
-        const intervals=[];
-        const timer=setTimeout(()=>{cancelAnimationFrame(frame);reject(new Error("R482 RAF deadline exceeded"));},deadline);
-        const started=Number(root.dataset.frames);
-        const tick=now=>{
-          count++;
-          if(count>warmup){
-            if(prior!==undefined)intervals.push(now-prior);
-            prior=now;
-          }
-          if(intervals.length<samples){frame=requestAnimationFrame(tick);return;}
-          clearTimeout(timer);
-          const gl=el.getContext("webgl2"),debug=gl?.getExtension("WEBGL_debug_renderer_info");
-          resolve({intervals,frames:Number(root.dataset.frames)-started,
-            renderer:gl?.getParameter(debug?debug.UNMASKED_RENDERER_WEBGL:gl.RENDERER),
-            dpr:devicePixelRatio,canvas:[el.width,el.height],
-            calls:Number(el.dataset.calls),triangles:Number(el.dataset.triangles)});
-        };
-        frame=requestAnimationFrame(tick);
-      }),{warmup:WARMUP,samples:SAMPLES,deadline:DEADLINE_MS});
+      // No screenshot, input or polling during the sample. The canvas emits
+      // one opt-in event only after the game actually submits a render.
+      const measured=await canvas.evaluate(sampleRenderedFrames,{
+        warmup:WARMUP,samples:SAMPLES,deadline:DEADLINE_MS,mode:name==="chase"?"third":"portrait"
+      });
+      const graphics=await canvas.evaluate(el=>{
+        const gl=el.getContext("webgl2"),debug=gl?.getExtension("WEBGL_debug_renderer_info");
+        return {renderer:gl?.getParameter(debug?debug.UNMASKED_RENDERER_WEBGL:gl.RENDERER),
+          dpr:devicePixelRatio,canvas:[el.width,el.height]};
+      });
       assert.equal(measured.intervals.length,SAMPLES);
       assert.ok(measured.intervals.every(n=>Number.isFinite(n)&&n>0));
-      assert.ok(measured.frames>=SAMPLES);
-      assert.ok(measured.renderer && measured.calls>0 && measured.triangles>0);
+      assert.equal(measured.frames,WARMUP+SAMPLES+1);
+      assert.equal(measured.lastFrame-measured.firstFrame,SAMPLES);
+      assert.ok(graphics.renderer && measured.calls>0 && measured.triangles>0);
       assert.deepEqual(await floorPosition(scene),position,"stationary sample must not move the player");
       const sorted=[...measured.intervals].sort((a,b)=>a-b);
       const rank=n=>sorted[Math.ceil(sorted.length*n)-1];
       const result={version,width,style,name,position,browser:browser.version(),warmup:WARMUP,samples:SAMPLES,deadlineMs:DEADLINE_MS,
-        p50:rank(.5),p95:rank(.95),max:sorted.at(-1),...measured,assetRequests,assets:[...textures].sort()};
+        p50:rank(.5),p95:rank(.95),max:sorted.at(-1),...measured,...graphics,assetRequests,assets:[...textures].sort()};
       console.log("R482 frame pacing",JSON.stringify(result));
       const key=`${width}/${style}/${name}`;
       const previous=paired.get(key);
       if(previous){
         const before=version==="before"?result:previous;
         const after=version==="after"?result:previous;
-        for(const field of ["position","browser","renderer","dpr","canvas","assets"]){
+        for(const field of ["position","pose","mode","browser","renderer","dpr","canvas","assets"]){
           assert.deepEqual(after[field],before[field],`matched ${key} ${field}`);
         }
         console.log("R482 matched pair",JSON.stringify({key,before:{p50:before.p50,p95:before.p95,max:before.max,calls:before.calls,triangles:before.triangles,assetRequests:before.assetRequests},after:{p50:after.p50,p95:after.p95,max:after.max,calls:after.calls,triangles:after.triangles,assetRequests:after.assetRequests}}));

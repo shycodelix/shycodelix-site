@@ -5,6 +5,7 @@ import {readFileSync} from "node:fs";
 import {AVATAR} from "../lib/penthouse/layout.js";
 import {mountAvatar} from "../lib/penthouse/avatar.js";
 import { sculptPortrait } from "../lib/penthouse/portrait.js";
+import { sampleRenderedFrames } from "./lib/rendered-frames.mjs";
 
 test("the sculpt keeps its original rig scale and draw-call budget with eye and ear detail",()=>{
   const head=sculptPortrait();
@@ -193,4 +194,50 @@ test("R482 real shoulder cut has a continuous surface in both art profiles and L
       }
     }finally{avatar.dispose();}
   }
+});
+
+function fakeCanvas(){
+  const canvas=new globalThis.EventTarget();
+  canvas.dataset={};
+  canvas.ownerDocument={hidden:false};
+  const root={dataset:{ready:"ready",avatar:"ready",gait:"idle"}};
+  canvas.closest=()=>root;
+  return canvas;
+}
+function emit(canvas,serial,at,overrides={}){
+  canvas.dispatchEvent(new CustomEvent("kanda-rendered-frame",{detail:{
+    serial,at,mode:"third",pose:[0,0,0,0,0,0],calls:24,triangles:1234,...overrides
+  }}));
+}
+const opts={warmup:2,samples:3,deadline:100,mode:"third"};
+test("R482 takes only consecutive real render events after warmup",async()=>{
+  const c=fakeCanvas(),p=sampleRenderedFrames(c,opts);
+  assert.equal(c.dataset.measureFrames,"true");
+  const timestamps=[0,3,10,25,45,70];
+  timestamps.forEach((at,i)=>emit(c,100+i,at));
+  const result=await p;
+  assert.deepEqual(result.intervals,[15,20,25]);assert.equal(result.frames,6);
+  assert.equal(result.firstFrame,102);assert.equal(result.lastFrame,105);
+  assert.equal(c.dataset.measureFrames,undefined);
+});
+test("R482 rejects a render counter reset, skip or duplicate",async()=>{
+  for(const next of [10,8,12]){
+    const c=fakeCanvas(),p=sampleRenderedFrames(c,opts);
+    const checked=assert.rejects(p,/non-consecutive/);
+    emit(c,10,10);emit(c,next,20);await checked;
+    assert.equal(c.dataset.measureFrames,undefined);
+  }
+});
+test("R482 rejects stationary pose changes and hidden drawing",async()=>{
+  for(const change of ["pose","hidden","mode"]){
+    const c=fakeCanvas(),p=sampleRenderedFrames(c,{...opts,warmup:0});
+    const checked=assert.rejects(p,/pose|inactive|mode/);
+    emit(c,1,1);if(change==="hidden")c.ownerDocument.hidden=true;
+    emit(c,2,2,change==="pose"?{pose:[1,0,0,0,0,0]}:change==="mode"?{mode:"portrait"}:{});
+    await checked;assert.equal(c.dataset.measureFrames,undefined);
+  }
+});
+test("R482 without real draws fails with a bounded deadline",async()=>{
+  const c=fakeCanvas(),p=sampleRenderedFrames(c,{...opts,deadline:15});
+  await assert.rejects(p,/deadline.*0\/6/);assert.equal(c.dataset.measureFrames,undefined);
 });
