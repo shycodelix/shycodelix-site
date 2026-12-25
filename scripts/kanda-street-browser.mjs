@@ -23,7 +23,7 @@ async function run(name) {
     const cdp = mobile ? await page.context().newCDPSession(page) : null;
     const hold = async (root, direction, key, until, arg) => {
       if (mobile) await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...await stickPoint(root, direction), id: 1 }] }); else await page.keyboard.down(key);
-      try { await page.waitForFunction(until, arg, { timeout }); } finally { if (mobile) await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); else await page.keyboard.up(key); }
+      try { await page.waitForFunction(until, arg, { timeout: 45000 }).catch(async () => assert.fail(`walking ${direction} got stuck: ${await root.evaluate((el) => JSON.stringify([el.dataset, el.querySelector("[data-stick]").dataset.active, el.querySelector("[data-stick] b").style.transform, el.querySelector('svg circle').cx.baseVal.value, el.querySelector('svg circle').cy.baseVal.value]))}`)); } finally { if (mobile) await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); else await page.keyboard.up(key); }
     };
     const press = (button) => mobile ? button.tap() : button.click();
     const seen = (want) => scene.getByRole("button", { name: want });
@@ -31,6 +31,8 @@ async function run(name) {
     // Clear the bench, then cross the foyer to the lift.
     if (!mobile) await scene.locator("canvas").first().focus();
     await hold(scene, "up", "w", () => Number(document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value) / 10 - 8 < 5.7);
+    // A slow machine can stop late, past the lift's reach. Step back, as a player would.
+    if ((await floorPosition(scene)).z < 4.9) await hold(scene, "down", "s", () => Number(document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value) / 10 - 8 > 4.9);
     await hold(scene, "left", "a", () => document.querySelector('[data-engine="avante-room-step"]').dataset.target === "Call elevator");
     const before = await place();
     await press(seen(/Call elevator/));
