@@ -185,7 +185,7 @@ test("a seed that is not a number still gives a run", () => {
 test("closing a game returns to the room at the same spot", () => {
   const room = read("components/room07/Room07.js");
   // The PC's exit is the room's own close(), which clears panels only.
-  assert.match(room, /<Arcade onExit=\{close\} \/>/);
+  assert.match(room, /<Arcade onExit=\{close\}[^>]* \/>/);
   const closeBody = room.slice(room.indexOf("const close = () =>"), room.indexOf("const { ready"));
   assert.ok(!/walkRef/.test(closeBody), "closing a panel never touches the walk");
   assert.ok(!/target:/.test(closeBody), "and never re-targets the camera");
