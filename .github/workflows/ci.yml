@@ -439,6 +439,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The previous avatar source is the before sample, including on
+          # PR merge commits whose first parent is the current base.
+          fetch-depth: 2
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -471,6 +475,30 @@ jobs:
         run: |
           npx playwright install chromium firefox webkit
           npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
+      - name: Build matched avatar baseline when avatar source changes
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- lib/penthouse/avatar.js; then
+            echo "Avatar unchanged: no paired timing build needed"
+            exit 0
+          fi
+          pair_dir=$(mktemp -d)
+          cp lib/penthouse/avatar.js "$pair_dir/after.js"
+          mv out "$pair_dir/after-export"
+          restore() {
+            cp "$pair_dir/after.js" lib/penthouse/avatar.js
+            if test -d "$pair_dir/after-export"; then
+              rm -rf out
+              mv "$pair_dir/after-export" out
+            fi
+          }
+          trap restore EXIT
+          git show HEAD^1:lib/penthouse/avatar.js > lib/penthouse/avatar.js
+          echo "R482 baseline avatar $(git hash-object lib/penthouse/avatar.js), candidate $(git hash-object "$pair_dir/after.js")"
+          npm run build:export
+          mv out "$pair_dir/before-export"
+          echo "KANDA_AVATAR_BASELINE=$pair_dir/before-export" >> "$GITHUB_ENV"
+          restore
+          git diff --exit-code -- lib/penthouse/avatar.js
       - name: Serve the export
         run: |
           node scripts/serve-static.mjs out &
@@ -501,7 +529,19 @@ jobs:
           retention-days: 3
 
       - name: Kanda matched avatar style comparison
-        run: node scripts/skyhouse-portrait.mjs http://127.0.0.1:3001 /tmp/r478-shots
+        timeout-minutes: 50
+        run: |
+          if test -n "${KANDA_AVATAR_BASELINE:-}"; then
+            PORT=3002 node scripts/serve-static.mjs "$KANDA_AVATAR_BASELINE" &
+            for _ in $(seq 1 40); do
+              curl -sf -o /dev/null http://127.0.0.1:3002/ && break
+              sleep 0.25
+            done
+            curl -sf -o /dev/null http://127.0.0.1:3002/
+            node scripts/skyhouse-portrait.mjs http://127.0.0.1:3001 /tmp/r478-shots http://127.0.0.1:3002
+          else
+            node scripts/skyhouse-portrait.mjs http://127.0.0.1:3001 /tmp/r478-shots
+          fi
       - name: Keep avatar comparison captures
         if: always()
         uses: actions/upload-artifact@v4
