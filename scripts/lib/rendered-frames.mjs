@@ -4,7 +4,7 @@ export function sampleRenderedFrames(canvas,{warmup,samples,deadline,mode}){
   return new Promise((resolve,reject)=>{
     const root=canvas.closest("[data-engine]");
     const required=warmup+samples+1;
-    let count=0,previous,anchor,pose,firstFrame,timer;
+    let count=0,previous,anchor,pose,firstFrame;
     const intervals=[];
     const cleanup=()=>{
       clearTimeout(timer);
@@ -48,8 +48,8 @@ export function sampleRenderedFrames(canvas,{warmup,samples,deadline,mode}){
       samples<1 || !Number.isFinite(deadline) || deadline<=0){
       reject(new Error("R482 invalid render sample setup"));return;
     }
+    const timer=setTimeout(()=>fail("render deadline exceeded: "+count+"/"+required+" events"),deadline);
     canvas.addEventListener("kanda-rendered-frame",onFrame);
-    timer=setTimeout(()=>fail("render deadline exceeded: "+count+"/"+required+" events"),deadline);
     canvas.dataset.measureFrames="true";
   });
 }
