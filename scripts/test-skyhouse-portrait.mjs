@@ -143,7 +143,7 @@ test("R482 real shoulder cut has a continuous surface in both art profiles and L
   const vertex=new Vector3();
   for(let i=0;i<original.geometry.attributes.position.count;i++){
     original.getVertexPosition(i,vertex).applyMatrix4(original.matrixWorld);
-    bind.push([vertex.y,Math.hypot(vertex.x,vertex.z+.043)]);
+    bind.push([vertex.y,Math.hypot(vertex.x,vertex.z+.043),Math.abs(vertex.x)]);
   }
   const originalFaces=new Set();
   const sourceIndices=original.geometry.index.array;
@@ -177,6 +177,7 @@ test("R482 real shoulder cut has a continuous surface in both art profiles and L
             const points=[...face].map(j=>bind[j]);
             if(Math.max(...points.map(point=>point[0]))>=1.495){
               assert.ok(Math.min(...points.map(point=>point[0]))<1.495 && Math.max(...points.map(point=>point[1]))>.08);
+              assert.ok(Math.min(...points.map(point=>point[2]))>.06,"added shoulder face stays clear of the front neck");
             }
           }
         }
@@ -185,6 +186,15 @@ test("R482 real shoulder cut has a continuous surface in both art profiles and L
         assert.equal(heads.length,1);
         assert.equal(heads[0].userData.profile,retro?"retro":"original");
         assert.equal(heads[0].children.length,4);
+        // The added shoulder triangles must never protrude through the visible
+        // replacement neck. Probe the centre and both front-quarter angles;
+        // a dark original body hit here was visible in the matched captures.
+        for(const angle of [0,Math.PI/6,-Math.PI/6])for(const x of [-.015,0,.015])for(const y of [1.47,1.48,1.49,1.50]){
+          const direction=new Vector3(-Math.sin(angle),0,-Math.cos(angle));
+          const origin=new Vector3(.65*Math.sin(angle)+x*Math.cos(angle),y,.65*Math.cos(angle)-x*Math.sin(angle));
+          const hit=new Raycaster(origin,direction).intersectObjects([body,heads[0]],true)[0];
+          assert.equal(hit?.object.name,"Skin and collar",`front neck retro=${retro} portrait=${portraitView} angle=${angle} x=${x} y=${y}`);
+        }
         console.log("R482 body triangles",retro,portraitView,indices.length/3);
         for(const [x,z] of [[-.1,-.06],[-.09,-.08],[.09,-.08],[-.08,-.1],[.08,-.1]]){
           const hit=new Raycaster(new Vector3(x,1.535,z),new Vector3(0,-1,0)).intersectObject(body)[0];
