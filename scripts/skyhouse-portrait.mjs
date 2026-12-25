@@ -50,8 +50,8 @@ try{
           ready:root?.dataset.ready??null,avatar:root?.dataset.avatar??null,gait:root?.dataset.gait??null};
       });
       try{
-        await p.waitForFunction(style=>{
-          const el=document.querySelector('canvas[data-avatar-style="'+style+'"]');
+        await p.waitForFunction(avatarStyle=>{
+          const el=document.querySelector('canvas[data-avatar-style="'+avatarStyle+'"]');
           const root=el?.closest('[data-engine="avante-room-step"]');
           return !document.hidden && root?.dataset.ready==="ready" &&
             root.dataset.avatar==="ready" && root.dataset.gait==="idle";
