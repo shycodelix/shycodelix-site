@@ -2,9 +2,10 @@
 // self-contained so Playwright can serialize it directly into the browser.
 export function sampleRenderedFrames(canvas,{warmup,samples,deadline,mode}){
   return new Promise((resolve,reject)=>{
-    const root=canvas.closest("[data-engine]");
+    const selector='[data-engine="avante-room-step"]';
+    const root=canvas.closest(selector);
     const required=warmup+samples+1;
-    let count=0,previous,anchor,pose,firstFrame;
+    let count=0,previous,anchor,pose,firstFrame,hudMismatchCount=0,firstHudMismatch=null;
     const intervals=[];
     const cleanup=()=>{
       clearTimeout(timer);
@@ -12,11 +13,27 @@ export function sampleRenderedFrames(canvas,{warmup,samples,deadline,mode}){
       delete canvas.dataset.measureFrames;
     };
     const fail=message=>{cleanup();reject(new Error("R482 "+message));};
+    const hud=()=>({hidden:canvas.ownerDocument.hidden,
+      connected:canvas.isConnected===true && root?.isConnected===true && canvas.closest(selector)===root,
+      ready:root?.dataset.ready??null,avatar:root?.dataset.avatar??null,gait:root?.dataset.gait??null});
+    const hudReady=value=>value.ready==="ready"&&value.avatar==="ready"&&value.gait==="idle";
+    const hudBefore=hud();
     const onFrame=event=>{
       const detail=event.detail;
-      if(canvas.ownerDocument.hidden || root?.dataset.ready!=="ready" ||
-        root.dataset.avatar!=="ready" || root.dataset.gait!=="idle"){
-        fail("inactive game while measuring");return;
+      const currentHud=hud(),source=detail?.source;
+      // The draw itself has already passed the game loop's active-window
+      // guard. Use the actual engine state at render time, not lagging React
+      // HUD attributes. Require the HUD at both bookends and report any
+      // mismatch during otherwise valid stationary rendering.
+      if(currentHud.hidden!==false || currentHud.connected!==true ||
+        source?.avatarVisible!==true || source.dressingReady!==true ||
+        source.contextLost!==false || source.moving!==false ||
+        source.running!==false || source.rest!==null){
+        fail("inactive game while measuring: "+JSON.stringify({count,hud:currentHud,source:source??null}));return;
+      }
+      if(!hudReady(currentHud)){
+        hudMismatchCount++;
+        firstHudMismatch??={serial:detail.serial,...currentHud};
       }
       if(!detail || !Number.isSafeInteger(detail.serial) || detail.serial<=0 ||
         !Number.isFinite(detail.at) || !Number.isFinite(detail.calls) || detail.calls<=0 ||
@@ -41,14 +58,18 @@ export function sampleRenderedFrames(canvas,{warmup,samples,deadline,mode}){
       if(count!==required)return;
       cleanup();
       resolve({intervals,frames:count,firstFrame,lastFrame:detail.serial,
-        pose:detail.pose,mode:detail.mode,calls:detail.calls,triangles:detail.triangles});
+        pose:detail.pose,mode:detail.mode,calls:detail.calls,triangles:detail.triangles,
+        hudBefore,hudAfter:currentHud,hudMismatchCount,firstHudMismatch});
     };
     if(!root || canvas.dataset.measureFrames!==undefined ||
       !Number.isSafeInteger(warmup) || warmup<0 || !Number.isSafeInteger(samples) ||
       samples<1 || !Number.isFinite(deadline) || deadline<=0){
-      reject(new Error("R482 invalid render sample setup"));return;
+      reject(new Error("R482 invalid render sample setup: "+JSON.stringify(hudBefore)));return;
     }
-    const timer=setTimeout(()=>fail("render deadline exceeded: "+count+"/"+required+" events"),deadline);
+    if(hudBefore.hidden!==false || hudBefore.connected!==true || !hudReady(hudBefore)){
+      reject(new Error("R482 inactive HUD at sample start: "+JSON.stringify(hudBefore)));return;
+    }
+    const timer=setTimeout(()=>fail("render deadline exceeded: "+count+"/"+required+" events, "+JSON.stringify({hud:hud(),firstHudMismatch})),deadline);
     canvas.addEventListener("kanda-rendered-frame",onFrame);
     canvas.dataset.measureFrames="true";
   });

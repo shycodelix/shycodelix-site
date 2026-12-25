@@ -200,13 +200,15 @@ function fakeCanvas(){
   const canvas=new globalThis.EventTarget();
   canvas.dataset={};
   canvas.ownerDocument={hidden:false};
-  const root={dataset:{ready:"ready",avatar:"ready",gait:"idle"}};
+  canvas.isConnected=true;
+  const root={isConnected:true,dataset:{ready:"ready",avatar:"ready",gait:"idle"}};
   canvas.closest=()=>root;
   return canvas;
 }
 function emit(canvas,serial,at,overrides={}){
   canvas.dispatchEvent(new CustomEvent("kanda-rendered-frame",{detail:{
-    serial,at,mode:"third",pose:[0,0,0,0,0,0],calls:24,triangles:1234,...overrides
+    serial,at,mode:"third",pose:[0,0,0,0,0,0],calls:24,triangles:1234,
+    source:{avatarVisible:true,dressingReady:true,contextLost:false,moving:false,running:false,rest:null},...overrides
   }}));
 }
 const opts={warmup:2,samples:3,deadline:100,mode:"third"};
@@ -240,4 +242,48 @@ test("R482 rejects stationary pose changes and hidden drawing",async()=>{
 test("R482 without real draws fails with a bounded deadline",async()=>{
   const c=fakeCanvas(),p=sampleRenderedFrames(c,{...opts,deadline:15});
   await assert.rejects(p,/deadline.*0\/6/);assert.equal(c.dataset.measureFrames,undefined);
+});
+
+test("R482 reports a transient HUD mismatch without losing authoritative stationary draws",async()=>{
+  const c=fakeCanvas(),p=sampleRenderedFrames(c,opts),root=c.closest();
+  const timestamps=[0,3,10,25,45,70];
+  for(let i=0;i<timestamps.length;i++){
+    root.dataset.gait=i===3?"walk":"idle";
+    emit(c,100+i,timestamps[i]);
+  }
+  const result=await p;
+  assert.deepEqual(result.intervals,[15,20,25]);
+  assert.equal(result.hudMismatchCount,1);
+  assert.equal(result.firstHudMismatch.serial,103);
+  assert.equal(result.firstHudMismatch.gait,"walk");
+  assert.equal(result.hudBefore.gait,"idle");assert.equal(result.hudAfter.gait,"idle");
+  assert.equal(c.dataset.measureFrames,undefined);
+});
+test("R482 rejects each invalid engine-state field even with a ready idle HUD",async()=>{
+  const valid={avatarVisible:true,dressingReady:true,contextLost:false,moving:false,running:false,rest:null};
+  for(const [key,value] of [["avatarVisible",false],["dressingReady",false],["contextLost",true],
+    ["moving",true],["running",true],["rest","bed"]]){
+    const c=fakeCanvas(),p=sampleRenderedFrames(c,opts);
+    const checked=assert.rejects(p,error=>{
+      assert.match(error.message,/inactive game while measuring/);
+      assert.ok(error.message.includes(JSON.stringify(key)+":"+JSON.stringify(value)));
+      return true;
+    });
+    emit(c,100,1,{source:{...valid,[key]:value}});
+    await checked;assert.equal(c.dataset.measureFrames,undefined);
+  }
+});
+test("R482 requires an exact ready idle connected HUD at start",async()=>{
+  for(const key of ["ready","avatar","gait"]){
+    const c=fakeCanvas();c.closest().dataset[key]="loading";
+    await assert.rejects(sampleRenderedFrames(c,opts),/inactive HUD at sample start/);
+  }
+  const c=fakeCanvas();c.isConnected=false;
+  await assert.rejects(sampleRenderedFrames(c,opts),/inactive HUD at sample start/);
+});
+test("R482 rejects a detached canvas during otherwise valid draws",async()=>{
+  const c=fakeCanvas(),p=sampleRenderedFrames(c,opts);
+  const checked=assert.rejects(p,/connected":false/);
+  emit(c,100,1);c.isConnected=false;emit(c,101,2);
+  await checked;assert.equal(c.dataset.measureFrames,undefined);
 });

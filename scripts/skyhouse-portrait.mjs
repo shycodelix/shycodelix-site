@@ -35,18 +35,41 @@ try{
       console.log(JSON.stringify({version,style,width,name,position:await floorPosition(scene),metrics:await canvas.evaluate(el=>({calls:Number(el.dataset.calls),triangles:Number(el.dataset.triangles),canvas:[el.width,el.height]})),textures:[...textures].sort()}));
     };
     await p.goto(source+"/penthouse/"+(style==="retro"?"?avatar=retro":""));
-    const scene=p.locator('[data-avatar="ready"]');
+    const scene=p.locator('[data-engine="avante-room-step"][data-avatar="ready"]');
     await scene.waitFor();
     const session=await p.context().newCDPSession(p);
     const touch=(type,x,y)=>session.send("Input.dispatchTouchEvent",{type,touchPoints:x?[{x,y}]:[]});
     const view=scene.getByRole("button",{name:/View:/});
     const cycle=async()=>{if(mobile)await view.tap();else await p.keyboard.press("v");await floorPosition(scene);};
+    const hudBookend=async phase=>{
+      // Match the actual canvas's owning penthouse, rather than a global
+      // selector that could match another component.
+      const readHud=()=>canvas.evaluate(el=>{
+        const root=el.closest('[data-engine="avante-room-step"]');
+        return {hidden:el.ownerDocument.hidden,connected:el.isConnected&&root?.isConnected===true,
+          ready:root?.dataset.ready??null,avatar:root?.dataset.avatar??null,gait:root?.dataset.gait??null};
+      });
+      try{
+        await p.waitForFunction(style=>{
+          const el=document.querySelector('canvas[data-avatar-style="'+style+'"]');
+          const root=el?.closest('[data-engine="avante-room-step"]');
+          return !document.hidden && root?.dataset.ready==="ready" &&
+            root.dataset.avatar==="ready" && root.dataset.gait==="idle";
+        },style);
+      }catch(error){
+        throw new Error(`R482 HUD ${phase} failed: ${JSON.stringify(await readHud())}`,{cause:error});
+      }
+      const observed=await readHud();
+      assert.deepEqual(observed,{hidden:false,connected:true,ready:"ready",avatar:"ready",gait:"idle"},
+        `R482 HUD ${phase} ${JSON.stringify(observed)}`);
+      return observed;
+    };
     const measure=async name=>{
       if(!baseline)return;
       await ready();
-      await p.waitForSelector('[data-avatar="ready"][data-ready="ready"][data-gait="idle"]');
-      assert.equal(await view.textContent(),name==="chase"?"View: Chase":"View: Portrait");
       const position=await floorPosition(scene);
+      const beforeHud=await hudBookend("before");
+      assert.equal(await view.textContent(),name==="chase"?"View: Chase":"View: Portrait");
       // No screenshot, input or polling during the sample. The canvas emits
       // one opt-in event only after the game actually submits a render.
       const measured=await canvas.evaluate(sampleRenderedFrames,{
@@ -63,10 +86,13 @@ try{
       assert.equal(measured.lastFrame-measured.firstFrame,SAMPLES);
       assert.ok(graphics.renderer && measured.calls>0 && measured.triangles>0);
       assert.deepEqual(await floorPosition(scene),position,"stationary sample must not move the player");
+      const afterHud=await hudBookend("after");
+      assert.deepEqual(afterHud,beforeHud,"matched HUD bookends");
+      assert.equal(await view.textContent(),name==="chase"?"View: Chase":"View: Portrait");
       const sorted=[...measured.intervals].sort((a,b)=>a-b);
       const rank=n=>sorted[Math.ceil(sorted.length*n)-1];
       const result={version,width,style,name,position,browser:browser.version(),warmup:WARMUP,samples:SAMPLES,deadlineMs:DEADLINE_MS,
-        p50:rank(.5),p95:rank(.95),max:sorted.at(-1),...measured,...graphics,assetRequests,assets:[...textures].sort()};
+        p50:rank(.5),p95:rank(.95),max:sorted.at(-1),...measured,...graphics,beforeHud,afterHud,assetRequests,assets:[...textures].sort()};
       console.log("R482 frame pacing",JSON.stringify(result));
       const key=`${width}/${style}/${name}`;
       const previous=paired.get(key);
