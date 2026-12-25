@@ -55,7 +55,8 @@
     "check:licences": "node scripts/check-licences.mjs --root . && node --test scripts/test-licences.mjs",
     "design:lint": "node scripts/design-lint.mjs app components",
     "build:world": "node scripts/build-surface.mjs world",
-    "build:pages": "node scripts/build-surface.mjs pages"
+    "build:pages": "node scripts/build-surface.mjs pages",
+    "measure:home:height": "node scripts/measure-home-height.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
