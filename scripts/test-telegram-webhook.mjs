@@ -848,6 +848,34 @@ test("a short Telegram flood wait retries only the rejected chunk without repeat
   assert.equal(chatRequests.length, 1);
 });
 
+test("a long Unicode reply reaches Telegram as independently well-formed chunks with no repeated or missing text", async () => {
+  const loneSurrogate = (chunk) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(chunk);
+  const seen = [];
+  installFetch(STATUS, (method) => {
+    if (method !== "sendMessage") return json({ ok: true, result: {} });
+    const text = sends.at(-1).body.text;
+    seen.push(text);
+    if (text.length > 4000 || loneSurrogate(text)) {
+      return json({ ok: false, error_code: 400, description: "Bad Request: message text is invalid" }, 400);
+    }
+    return json({ ok: true, result: {} });
+  });
+  const body = "a" + "😀".repeat(2500);
+  nextChat = laneAnswer(body);
+  const res = await POST(post("how do I organize a release checklist?", 999005, { id: 810020 }));
+  assert.equal(res.status, 204);
+  const sent = sentText();
+  assert.deepEqual(seen, sent, "the mock saw every delivered sendMessage body");
+  assert.ok(sent.length >= 2, "the whole reply is sent; a bad chunk does not abort the rest");
+  for (const chunk of sent) {
+    assert.ok(chunk.length > 0 && chunk.length <= 4000, "each Telegram chunk stays within the 4000-unit cap");
+    assert.equal(loneSurrogate(chunk), false, "each chunk is independently valid UTF-16");
+  }
+  const joined = sent.join("");
+  assert.equal(joined.includes(body), true, "the full reply body survives");
+  assert.equal(joined.split(body).length - 1, 1, "the reply body appears once, not duplicated");
+});
+
 test("Telegram rejects a long flood wait without replaying the reply", async () => {
   installFetch(STATUS, (method) => method === "sendMessage"
     ? json({ ok: false, error_code: 429, description: "synthetic private data", parameters: { retry_after: 60 } }, 429)
