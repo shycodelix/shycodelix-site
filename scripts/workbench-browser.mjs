@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { openWorld } from "./lib/open-world.mjs";
+import { openWorld, floorPosition } from "./lib/open-world.mjs";
 
 const base = (process.env.BASE || "http://127.0.0.1:3001").replace(/\/$/, "");
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || undefined, args: ["--autoplay-policy=no-user-gesture-required"] });
@@ -105,8 +105,8 @@ try {
   await page.evaluate(() => localStorage.removeItem("shy.desk.settings.v2"));
   assert.deepEqual(pageErrors, [], `the desk threw nothing: ${pageErrors.join(" | ")}`);
 
-  /* ---------- Room 07 ---------- */
-  // ROOM_07.EXE opens the studio. Inside its archive, the five
+  /* ---------- Room 03 (legacy archive identity room07) ---------- */
+  // The legacy launcher opens Room 03. Inside its archive, the five
   // skills are named in the HUD, the canvas runs at the device's own ratio and
   // every object the HUD lists can be picked up by a pointer.
   await openWorld(page, { origin: base });
@@ -144,6 +144,30 @@ try {
   const names = Object.keys(found);
   assert.ok(names.length >= 5, `a pointer reaches the room's objects (found: ${names.join(", ") || "none"})`);
 
+  // The fourth book's public title follows the studio's name. Reuse the
+  // actual scene's raycast; the coarse grid may miss a narrow book spine.
+  const renamed = found["ROOM 03"]?.[0] || await page.evaluate(({ x, y, w, h, hits }) => {
+    const known = ["NIGHT SHIFT", "KANDA, 02:14", "PLATFORM 3"].flatMap(name => hits[name] || []);
+    const close = known.length ? {
+      left: Math.max(x, Math.min(...known.map(k => k.x)) - w * .15),
+      right: Math.min(x + w, Math.max(...known.map(k => k.x)) + w * .15),
+      top: Math.max(y, Math.min(...known.map(k => k.y)) - h * .08),
+      bottom: Math.min(y + h, Math.max(...known.map(k => k.y)) + h * .08),
+    } : { left: x, right: x+w, top: y, bottom: y+h };
+    for (let cy=close.top; cy<close.bottom; cy+=4) {
+      for (let cx=close.left; cx<close.right; cx+=4) {
+        if (window.__room07Pick(cx, cy) === "ROOM 03") return {x:cx, y:cy};
+      }
+    }
+    return null;
+  }, { x:box.x, y:box.y, w:box.width, h:box.height, hits:found });
+  assert.ok(renamed, "the renamed Room 03 book is reachable by the same raycast");
+  await page.mouse.click(renamed.x, renamed.y);
+  await room.getByRole("dialog", { name: /^ROOM 03, spread 1 of/ }).waitFor({ timeout: 10000 });
+  await room.getByRole("button", { name: "Close the book" }).click();
+  await room.and(page.locator('[data-mode="room"]')).waitFor();
+  console.log("R476 Room 03 book title is reachable and opens");
+
   // The sign animates on its own: two samples of the same pixel must differ.
   const signA = await canvas.screenshot();
   await page.waitForTimeout(1200);
@@ -162,7 +186,18 @@ try {
       await p.waitForFunction(() => window.__room07?.ready, null, { timeout: 60000 });
       await p.waitForTimeout(2500);
       const frame = await p.evaluate(() => ({ ...window.__room07 }));
-      const archiveRoom = p.locator('[data-room="room07"]');
+      const studio = p.locator('[data-engine="avante-room-step"][data-zone="studio"]');
+      const archive = studio.getByRole("dialog", { name: "Room 03 studio", exact: true });
+      const archiveRoom = archive.locator('[data-room="room07"]');
+      assert.ok(await studio.locator("strong").filter({ hasText: /^Room 03 studio$/ }).isVisible(), `${width}: studio HUD`);
+      assert.equal(await studio.getAttribute("data-target"), "Enter Room 03");
+      assert.ok(await archiveRoom.getByRole("img", { name: /^Room 03:/ }).isVisible(), `${width}: archive canvas name`);
+      assert.ok(await archiveRoom.getByText("room 03 / streamer room", { exact: true }).isVisible(), `${width}: archive header`);
+      assert.ok(await archiveRoom.getByRole("navigation", { name: "Room 03 controls" }).isVisible(), `${width}: archive controls`);
+      const mapPoint = () => studio.locator('svg[aria-label="Floor plan"] circle').evaluate(el => ({
+        x: el.cx.baseVal.value / 10 - 9, z: el.cy.baseVal.value / 10 - 8,
+      }));
+      const shelf = await mapPoint();
       assert.doesNotMatch(await archiveRoom.innerText(), /street/i, "the studio exit stays indoors");
       const buttons = await archiveRoom.locator('[data-control]').evaluateAll((els) => els.map((e) => {
         const r = e.getBoundingClientRect();
@@ -208,6 +243,53 @@ try {
       await p.waitForSelector('[data-room="room07"][data-mode="room"]', { timeout: 8000 });
       const back = await roomState();
       assert.equal(back.cart, "", `${width}: and nothing is left in the hand`);
+
+      // The old archive ID and indoor return preserve the room and movement
+      // focus. Then exercise the actual context-loss floor-plan fallback at
+      // that same shelf; its labels are produced by the real room simulation.
+      await archive.getByRole("button", { name: /Return to penthouse/ }).click();
+      await archive.waitFor({ state: "detached", timeout: 20000 });
+      await p.waitForFunction(() => document.activeElement === document.querySelector('[data-engine="avante-room-step"] canvas'));
+      assert.deepEqual(await floorPosition(studio), shelf, `${width}: indoor return x/z`);
+      await p.evaluate(() => {
+        const lostCanvas = document.querySelector('[data-engine="avante-room-step"] canvas');
+        window.__r476Context = lostCanvas.getContext("webgl2").getExtension("WEBGL_lose_context");
+        if (!window.__r476Context) throw new Error("WebGL loss simulation is unavailable");
+        window.__r476Context.loseContext();
+      });
+      const map = studio.and(p.locator('[data-ready="map"]'));
+      await map.waitFor({ timeout: 30000 });
+      assert.ok(await map.getByText(/3D isn’t available here/).isVisible());
+      assert.ok(await map.locator("strong").filter({ hasText: /^Room 03 studio$/ }).isVisible());
+      assert.equal(await map.getAttribute("data-target"), "Enter Room 03");
+      assert.deepEqual(await floorPosition(map), shelf);
+      const activeRect = map.locator('svg[aria-label="Floor plan"] rect[data-current="true"]');
+      assert.equal(await activeRect.count(), 1);
+      assert.equal(Number(await activeRect.getAttribute("x")), 110);
+      assert.equal(Number(await activeRect.getAttribute("y")), 93);
+      // Move back toward the same closed door from the archive shelf.
+      await p.keyboard.down("s");
+      try {
+        await p.waitForFunction(() => document.querySelector('[data-ready="map"][data-zone="studio"]')?.dataset.target === "Room 03 studio door", null, { timeout: 30000 });
+      } finally {
+        await p.keyboard.up("s");
+      }
+      await map.and(p.locator('[data-gait="idle"]')).waitFor({ timeout: 30000 });
+      assert.ok(await map.getByRole("button", { name: /Room 03 studio door/ }).isVisible());
+      const moved = await floorPosition(map);
+      assert.ok(moved.x < shelf.x);
+      await p.evaluate(() => {
+        const restoringCanvas = document.querySelector('[data-engine="avante-room-step"] canvas');
+        delete restoringCanvas.dataset.calls;
+        window.__r476Context.restoreContext();
+        delete window.__r476Context;
+      });
+      await studio.and(p.locator('[data-ready="ready"]')).waitFor({ timeout: 30000 });
+      await p.waitForFunction(() => Number(document.querySelector('[data-engine="avante-room-step"] canvas')?.dataset.calls) > 0, null, { timeout: 30000 });
+      assert.deepEqual(await floorPosition(studio), moved, `${width}: graphics restored at same x/z`);
+      assert.equal(await studio.getAttribute("data-target"), "Room 03 studio door");
+      assert.ok(await studio.evaluate(el => el.querySelector("canvas") === document.activeElement));
+      console.log(`R476 Room 03 ${width}×${height}: HUD, shelf, archive, exact return, map/door and restored x/z passed`);
 
       measured.push({ width, height, ...frame, buttons: buttons.map((b) => `${b.id} ${b.w}x${b.h}`).join(", "), turned: cartState.angle.toFixed(2), buffer: (frame.buffer || []).join("x") });
     } finally {
@@ -267,7 +349,7 @@ try {
       await labPage.getByRole("link", {name:"Back to Play"}).click();
       await labPage.getByRole("link", {name:/Kanda Afterlight/}).waitFor();
       // Old routes still start in their documented room, now with no desk.
-      for (const [alias, zone] of [["aow", "entry"], ["openworld", "studio"]]) {
+      for (const [alias, zone] of [["aow", "entry"], ["openworld", "studio"], ["room07", "studio"]]) {
         await labPage.goto(`${base}/play/?app=${alias}`, { waitUntil: "domcontentloaded" });
         await game(zone).waitFor({ timeout: 30000 });
         const landed = new URL(labPage.url());
@@ -275,6 +357,12 @@ try {
         assert.equal(landed.searchParams.get("room"), zone === "studio" ? "studio" : null);
         assert.equal(await labPage.locator(".desk-win").count(), 0);
       }
+      await labPage.goto(`${base}/room/`, { waitUntil: "domcontentloaded" });
+      await game("studio").waitFor({ timeout: 30000 });
+      assert.equal(new URL(labPage.url()).pathname, "/penthouse/");
+      assert.equal(new URL(labPage.url()).searchParams.get("room"), "studio");
+      assert.ok(await labPage.getByText("Room 03 studio", { exact: true }).isVisible());
+      console.log("R476 legacy /room/, openworld and room07 routes still reach studio");
     } finally {
       await labPage.close();
     }

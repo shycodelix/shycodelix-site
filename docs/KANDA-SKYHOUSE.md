@@ -2,13 +2,13 @@
 
 **Kanda Afterlight** is the browser game; **Kanda Skyhouse** is its first
 playable interior. Open it from [Shy Play](https://shycodelix.vercel.app/play/), the desktop Library, or `/penthouse/`.
-The browser build opens borderless and links back to Play. Kanda Skyhouse and Room 07 share the same game route.
-The former Avante link (`?app=aow`) starts in the foyer. The old Room 07
-links (`/room/`, `?app=openworld` and `#openworld`) start in the studio.
+The browser build opens borderless and links back to Play. Kanda Skyhouse and Room 03 share the same game route.
+The former Avante link (`?app=aow`) starts in the foyer. The old Room 07 links (`/room/`, `?app=room07`, `?app=openworld` and
+`#openworld`) still start in the renamed Room 03 studio.
 The old district and street sandbox have no game launchers.
 
 From the foyer, walk north to the studio door on the east wall, open it,
-then walk east to the shelf. Enter Room 07 to read a book, turn a cartridge
+then walk east to the shelf. Enter Room 03 to read a book, turn a cartridge
 or play a CRT game. Returning resumes the same indoor position.
 
 ## Interior and actions
@@ -17,8 +17,11 @@ or play a CRT game. Returning resumes the same indoor position.
 - Kitchen/bar: slatted island, stools, dining furniture and a working in-world espresso prop.
 - Panorama lounge: TV, radio that plays original synthesized notes, movable ball, and skyline.
 - Primary suite: bed, bedside lamp and opening wardrobe.
+  The authored suite is one unlit mesh, so `bedside-light.js` adds each lamp to its vertex
+  colours when a switch changes or the model arrives. Off restores the authored values exactly.
+  The marble side tables and books are baked with the room and do not respond yet.
 - Spa bath: shower activation and glass, vanity, and bath fixtures.
-- Room 07 studio: on-air desk and the preserved book, cartridge, and arcade experience at the media shelf.
+- Room 03 studio: on-air desk and the preserved book, cartridge, and arcade experience at the media shelf.
 - Every room boundary and player movement runs through Avante Engine’s public
   JavaScript room solver at fixed 60Hz. The published engine has no Rust room solver
   yet; the renderer is Three.js, not a replacement physics engine.
@@ -29,10 +32,10 @@ Content is not a replication of a Rockstar property or its art.
 
 ## Controls
 
-- WASD/arrows or the touch pad to walk; Shift to jog.
+- WASD/arrows or the fixed left stick to walk (touch: a second finger looks around); Shift to jog.
 - Drag the scene or use Q/R to turn. E or the onscreen Use button operates the nearest fixture.
 - V cycles Chase, Eye, and Portrait. Portrait lets you inspect the character without moving.
-- Select “Enter Room 07” in the studio and use “Return to penthouse” to go back.
+- Select “Enter Room 03” in the studio and use “Return to penthouse” to go back.
 
 ## Assets and verification
 
@@ -75,7 +78,7 @@ The old `/room/` route selects `?room=studio`. This starts near the shelf.
   Leave it on the shelf for eight simulation seconds to chill it for another
   cycle. Opening an appliance brings it into view. Walk, turn or change
   view to release the camera. Jog overrides the slower pace in the aisle.
-  Switching desktop windows or visiting Room 07 pauses the apartment,
+  Switching desktop windows or visiting Room 03 pauses the apartment,
   including its radio.
 - G grabs the tray, journal, ceramic mug, studio camera or foyer valet key. G places the held prop on a
   free nearby surface, or drops it under gravity. The on-screen controls
@@ -167,3 +170,9 @@ contains one can. Return to Skyhouse or press Escape to leave.
   and holds three real image decodes across exit and reopen. GPU queries
   require EXT_disjoint_timer_query_webgl2. Null means unavailable. A load
   start budget never guarantees a frame deadline or limits decode time.
+
+### Retro character pilot (R478)
+
+The existing original portrait is still the default. Open `/penthouse/?avatar=retro` to try the character-only alternate: lower-density authored face/collar geometry, broad dark fringe clumps over a continuous scalp backing, restrained vertex color and matte hair, retaining the original eye shape, fuller lips, nose hoop and silhouette. No portrait texture or new network dependency is added. This uses the same CC0 body, skeleton/weights, 1.79 m layout height and animation/physics/camera code. Removing the query parameter restores the original on reload. The comparison script captures original and retro at matched browser dimensions (1440×900 and 390×844), with identical camera path and initial state, and reports scene geometry/request counts. The visual pilot is not a claim of physical-device FPS or a photographic scan.
+
+R482 retains only the original outer shoulder faces crossing the collar cut to close the notch in both portrait profiles. The head cut, torso vertex attributes, skeleton, body height and camera/interaction routes remain intact. The real-GLB geometry regression probes the shoulders and exposed front neck in both LODs and both styles and checks source-face provenance. Added crossing faces must have all three bind-space vertices outside the central neck (60 mm in absolute X); the earlier wider criterion kept dark original-body faces that protruded above the collar in actual front-view captures. On an avatar source change, Workbench builds one matching before export from the first-parent avatar source and the same remaining checkout. It runs both local exports sequentially in a single SwiftShader Chromium process, alternating before/after order across dimensions and profiles. The fixed chase and front portrait measurements consume consecutive opt-in events emitted after real game render submissions: eight warm-up renders followed by 20 render-to-render intervals (150-second deadline), with checks for a connected, visible scene, an actually attached and visible avatar, loaded dressing, intact WebGL context, idle engine state (not moving/running/resting), actual mode/pose and contiguous serials. The actual owning HUD must be ready, avatar-ready and idle before and after the sample; transient HUD mismatches during confirmed valid engine draws are counted and logged rather than mistaken for simulation changes. Invalid render state rejects with individual field values. Both before and after exports use the same instrumentation. This avoids estimating drawing progress from a separate RAF loop or React HUD counters. They report nearest-rank p50/p95/max, backing size/DPR, actual draw calls, triangles and asset requests; captures are taken outside the measurement. These bounded software-rendered submission intervals show the measured workload, not GPU-present timing, a physical-device FPS guarantee or speed target.

@@ -147,6 +147,7 @@ install-gsap.log
 public/content.json
 public/feed.xml
 public/feed.json
+public/build.json
 
 # the Rust build's own output; the artifact the page needs is committed in
 # public/wasm by .github/workflows/wasm.yml

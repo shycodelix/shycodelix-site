@@ -164,8 +164,25 @@ test("invariant: collision footprint is unchanged", () => {
   assert.equal(boxes.length, 46);
   assert.equal(sha(JSON.stringify(boxes)), "505ec14631670f56af0039e3ac7e3f3e80653b5d394a0fe8689ada5c0c57c4df");
   assert.equal(PROPS.filter((prop) => prop.solid).length, 27);
-  // The collision and floor source files are byte-identical to the baseline.
-  assert.equal(sha(read("lib/penthouse/layout.js")), "99f39f513eea0fe005d9fee41bff50c793bf44cbb27249fa2a71568b81fda19b");
+  // R476 permits exactly three presentation labels; all other layout bytes
+  // and the engine collision source must still match the original baseline.
+  const layout = read("lib/penthouse/layout.js");
+  const baselineHash = "99f39f513eea0fe005d9fee41bff50c793bf44cbb27249fa2a71568b81fda19b";
+  const normalizeLayout = (source) => {
+    for (const [label, original] of [
+      ['{ id: "studio", label: "Room 03 studio",', '{ id: "studio", label: "Room 07 studio",'],
+      ['{ id: "studio-door", room: "studio", label: "Room 03 studio door",', '{ id: "studio-door", room: "studio", label: "Studio door",'],
+      ['station("room07","studio","Enter Room 03","room07",', 'station("room07","studio","Enter Room 07","room07",'],
+    ]) {
+      assert.equal(source.split(label).length, 2, `one exact R476 label: ${label}`);
+      source = source.replace(label, original);
+    }
+    return source;
+  };
+  assert.equal(sha(normalizeLayout(layout)), baselineHash);
+  const movedDoor = layout.replace('label: "Room 03 studio door", x: 2,', 'label: "Room 03 studio door", x: 3,');
+  assert.notEqual(movedDoor, layout, "negative control changes the door coordinate");
+  assert.notEqual(sha(normalizeLayout(movedDoor)), baselineHash, "coordinate edits still break the original hash");
   assert.equal(sha(read("packages/avante-engine/src/room.js")), "065cf556a186aa4fede1203f7d611d47221ab339c8ed1b7e1a085608d74fa4be");
 });
 

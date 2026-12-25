@@ -5,7 +5,7 @@ import { SITE_URL } from "../../lib/site/canonical";
 import styles from "./penthouse.module.css";
 
 const title = `${WORLD_TITLE} · ${SKYHOUSE_TITLE}`;
-const description = "Explore an original interactive penthouse with its own Room 07 studio, powered by Avante Engine.";
+const description = "Explore an original interactive penthouse with its own Room 03 studio, powered by Avante Engine.";
 const path = "/penthouse";
 const image = "/og/os.png";
 

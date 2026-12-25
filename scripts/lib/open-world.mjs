@@ -1,21 +1,26 @@
 export const WORLD_DOOR = "/os/desktop/";
 
 // R-252: software WebGL on CI can slow the studio to under 1 fps. Penthouse
-// clamps simulation dt to 0.09 s per frame, so reaching Enter Room 07 takes
+// clamps simulation dt to 0.09 s per frame, so reaching Enter Room 03 takes
 // 14 rendered frames: 42.4 s at 0.33 fps. 120 s covers down to ~0.12 fps and
 // is a ceiling for the Playwright wait, not a sleep; the wait itself requires
-// the studio state target to become Enter Room 07.
+// the studio state target to become Enter Room 03.
 export const ROOM07_WALK_TIMEOUT_MS = 120000;
-export const ROOM07_WALK_TIMEOUT_REASON = "software WebGL can render the studio below 1 fps; the clamped 0.09 s frame budget needs 14 frames to walk to Enter Room 07";
+export const ROOM07_WALK_TIMEOUT_REASON = "software WebGL can render the studio below 1 fps; the clamped 0.09 s frame budget needs 14 frames to walk to Enter Room 03";
 
 // The map projects x and z in metres at ten SVG units per metre. Wait for a
 // fresh simulation sample so a frozen HUD can't pass a return-position check.
+// Frozen means ten seconds without one new step. A software-rendered page that
+// is only slow keeps the wait alive, up to a minute.
 export async function floorPosition(scene) {
   const steps = Number(await scene.getAttribute("data-steps"));
   return scene.evaluate(async (el, start) => {
-    const deadline = performance.now() + 10000;
+    const began = performance.now();
+    let seen = start, moved = began;
     while (Number(el.dataset.steps) < start + 8) {
-      if (performance.now() > deadline) throw new Error("The penthouse stopped stepping");
+      const now = performance.now(), at = Number(el.dataset.steps);
+      if (at !== seen) { seen = at; moved = now; }
+      if (now - moved > 10000 || now - began > 60000) throw new Error(`The penthouse stopped stepping: ${at - start} of 8 steps in ${Math.round((now - began) / 1000)} s, ${document.visibilityState}`);
       await new Promise(requestAnimationFrame);
     }
     const point = el.querySelector('svg[aria-label="Floor plan"] circle');
@@ -43,11 +48,11 @@ export async function enterRoom07(page, timeout = ROOM07_WALK_TIMEOUT_MS) {
   const started = Date.now();
   await page.keyboard.down("w");
   try {
-    // Assert the app state: the HUD target is Enter Room 07 and the fixed-step
+    // Assert the app state: the HUD target is Enter Room 03 and the fixed-step
     // simulation advanced at least one step while W is held.
     await page.waitForFunction((start) => {
       const el = document.querySelector('[data-engine="avante-room-step"][data-zone="studio"][data-ready="ready"]');
-      return el?.dataset.target === "Enter Room 07" && Number(el.dataset.steps) > start.steps;
+      return el?.dataset.target === "Enter Room 03" && Number(el.dataset.steps) > start.steps;
     }, before, { timeout });
   } finally {
     await page.keyboard.up("w");
@@ -61,11 +66,11 @@ export async function enterRoom07(page, timeout = ROOM07_WALK_TIMEOUT_MS) {
   const frames = Math.max(0, during.frames - before.frames);
   const fps = waitedMs > 0 ? frames / (waitedMs / 1000) : 0;
   console.log(`room07 walk: ${frames} frames in ${(waitedMs / 1000).toFixed(2)} s (${fps.toFixed(2)} fps), steps +${during.steps - before.steps}, target=${during.target}`);
-  const open = studio.getByRole("button", { name: /Enter Room 07/ });
+  const open = studio.getByRole("button", { name: /Enter Room 03/ });
   await open.waitFor({ state: "visible", timeout });
   const position = await floorPosition(studio);
   await open.click({ timeout });
-  const archive = studio.getByRole("dialog", { name: "Room 07 studio" });
+  const archive = studio.getByRole("dialog", { name: "Room 03 studio" });
   const room = archive.locator('[data-room="room07"][data-ready="true"]');
   await room.locator("canvas").waitFor({ timeout });
   await page.waitForFunction(() => document.querySelector('[data-room="room07"][data-ready="true"]') !== null && window.__room07?.ready === true, null, { timeout });

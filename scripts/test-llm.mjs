@@ -38,6 +38,7 @@ import { BOTS, localReply, pickSponsor } from "../lib/llm/bots.js";
 // The prompts are the worker's half, so they are imported from where they live.
 import { systemFor } from "../lib/llm/prompts.js";
 import handler from "../sites-static/serve.js";
+import * as llmRouter from "../lib/llm/router.js";
 
 function reply(text) {
   return new Response(
@@ -1084,6 +1085,60 @@ test("Ava discovers replacement text lanes without loosening zero-price or retry
   assert.deepEqual(exhausted.calls.map(c=>c.body.model), models.slice(0,2));
 });
 
+
+test("R-422: exhausted discovered budget skips only replacements, preserving a healthy preferred free lane", async () => {
+  const architecture = { input_modalities: ["text"], output_modalities: ["text"] };
+  const preferred = avaModels[0];
+  const discovered = ["r422-alpha/code:free", "r422-beta/code:free", "r422-gamma/code:free"];
+  const record = (id, extra = {}) => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, ...extra });
+  const catalog = [
+    record(preferred, { context_length: 4096 }),
+    ...discovered.map(id => record(id, { context_length: 32000, supported_parameters: ["tools"] })),
+  ];
+  const { calls, quotaCalls, run } = avaFixture(model =>
+    model === preferred ? avaReply(model, "Healthy preferred lane.") : new Response(null, { status: 503 }), catalog);
+  const messages = [{ role: "user", content: "Fix the bug in app.js" }];
+  const out = await run({ messages });
+  assert.equal(out.route.model, preferred, "discovered cap must not suppress the healthy preferred lane");
+  assert.equal(out.reply, "Healthy preferred lane.");
+  assert.equal(out.hops, 3);
+  assert.deepEqual(calls.map(c => c.body.model), [...discovered.slice(0, 2), preferred]);
+  assert.equal(quotaCalls.length, 0, "503 is not a confirmed quota response");
+  for (const { url, body, redirect } of calls) {
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(redirect, "error");
+    assert.deepEqual(body.provider.max_price, { prompt: 0, completion: 0, request: 0, image: 0 });
+    assert.deepEqual(body.messages, messages);
+  }
+});
+
+
+test("R-422: task-sorted replacement skips still honor total hops and the deadline", async () => {
+  const architecture = { input_modalities: ["text"], output_modalities: ["text"] };
+  const discovered = ["r422-alpha/code:free", "r422-beta/code:free", "r422-gamma/code:free"];
+  const preferred = [...avaModels.slice(0, -1), "z-ai/glm-5.3:free", avaModels.at(-1)];
+  const catalog = [
+    ...preferred.map(id => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, context_length: 4096 })),
+    ...discovered.map(id => ({ id, architecture, pricing: { prompt: "0", completion: "0" }, context_length: 32000, supported_parameters: ["tools"] })),
+  ];
+  const messages = [{ role: "user", content: "Fix the bug in app.js" }];
+  const exhausted = avaFixture(() => new Response(null, { status: 503 }), catalog);
+  const out = await exhausted.run({ messages });
+  assert.equal(out.fallback, true);
+  assert.equal(out.hops, preferred.length);
+  assert.deepEqual(exhausted.calls.map(c => c.body.model), [...discovered.slice(0, 2), ...preferred.slice(0, preferred.length - 2)]);
+  assert.ok(exhausted.calls.every(c => Object.values(c.body.provider.max_price).every(value => value === 0)));
+  let clock = 1000;
+  const bounded = avaFixture(() => {
+    clock += 50;
+    return new Response(null, { status: 503 });
+  }, catalog);
+  const deadline = await bounded.run({ messages, deadlineMs: 100, now: () => clock });
+  assert.equal(deadline.fallback, true);
+  assert.equal(deadline.hops, 2);
+  assert.deepEqual(bounded.calls.map(c => c.body.model), discovered.slice(0, 2));
+});
+
 test("Ava skips cooling replacements before spending the next turn's attempt budget", async () => {
   const models = ["alpha/one:free", "beta/two:free", "gamma/three:free", "delta/four:free"];
   const catalog = models.map(id => ({
@@ -1132,6 +1187,89 @@ test("Ava ranks task-compatible healthy free lanes by capability, then observed 
   const textOut = await textRun.run({ messages: [{ role: "user", content: "What colour?" }] });
   assert.equal(textOut.route.model, avaModels[2], "observed reliability and latency break a text tie");
   assert.deepEqual(textRun.calls.map(call => call.body.model), [avaModels[2]]);
+});
+
+
+test("Ava mock runChat ranks measured and fresh free lanes by a neutral observed prior in every catalogue order", async () => {
+  const text = { input_modalities: ["text"], output_modalities: ["text"] };
+  const models = avaModels.slice(0, 3);
+  const record = (id) => ({ id, architecture: text, pricing: { prompt: "0", completion: "0" } });
+  const now = Date.now();
+  const measured = () => {
+    const circuit = createCircuit();
+    markSuccess(circuit, "openrouter:" + models[0], now - 120000, 2500);
+    markFailure(circuit, "openrouter:" + models[0], now - 120000, { ms: 2500, status: 503 });
+    for (let i = 0; i < 8; i += 1) markSuccess(circuit, "openrouter:" + models[2], now - 120000, 2500);
+    return circuit;
+  };
+  const permutations = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  for (const order of permutations) {
+    const catalog = order.map((i) => record(models[i]));
+    const calls = [];
+    const fetchImpl = async (url, init = {}) => {
+      if (url === "https://openrouter.ai/api/v1/models") return Response.json({ data: catalog });
+      if (url === "https://openrouter.ai/api/v1/key") return Response.json({ data: { limit_remaining: 100 } });
+      const body = JSON.parse(init.body || "{}");
+      calls.push(body.model);
+      return new Response(null, { status: 429 });
+    };
+    const out = await runChat({
+      bot: "ava", env: avaEnv, circuit: measured(), messages: avaMessages,
+      fetchImpl, now: () => now,
+    });
+    assert.equal(out.fallback, true);
+    assert.deepEqual(calls, [models[2], models[1], models[0]],
+      "mock runChat ranks C(8ok/0fail), B(fresh 0), A(1ok/1fail) in every catalogue order: " + order.join(""));
+    assert.ok(out.attempts.every((attempt) => attempt.lane.startsWith("openrouter:")));
+  }
+
+  const tied = ["alpha/one:free", "beta/two:free"];
+  for (const order of [[0, 1], [1, 0]]) {
+    const catalog = order.map((i) => record(tied[i]));
+    const calls = [];
+    const fetchImpl = async (url, init = {}) => {
+      if (url === "https://openrouter.ai/api/v1/models") return Response.json({ data: catalog });
+      if (url === "https://openrouter.ai/api/v1/key") return Response.json({ data: { limit_remaining: 100 } });
+      const body = JSON.parse(init.body || "{}");
+      calls.push(body.model);
+      return new Response(null, { status: 429 });
+    };
+    await runChat({ bot: "ava", env: avaEnv, circuit: createCircuit(), messages: avaMessages, fetchImpl, now: () => now });
+    assert.deepEqual(calls, order.map((i) => tied[i]), "fresh tied lanes keep catalogue preference order");
+  }
+});
+
+test("Ava free-lane task-fit ranking helper is a deterministic total order", () => {
+  const rank = llmRouter.avaRankCandidates;
+  assert.equal(typeof rank, "function", "the shared ranking helper must exist");
+  const base = [
+    { id: "A", index: 0, taskScore: 0, observed: -0.5 },
+    { id: "B", index: 1, taskScore: 0, observed: 0 },
+    { id: "C", index: 2, taskScore: 0, observed: 1.1 },
+  ];
+  const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  for (const order of orders) {
+    const sorted = rank(order.map((i) => base[i]));
+    assert.deepEqual(sorted.map((candidate) => candidate.id), ["C", "B", "A"],
+      "measured success/failure and fresh neutral score sort the same in every input permutation: " + order.join(""));
+  }
+  assert.deepEqual(
+    rank([
+      { id: "low", index: 0, taskScore: 1, observed: 9 },
+      { id: "high", index: 1, taskScore: 3, observed: -9 },
+    ]).map((candidate) => candidate.id),
+    ["high", "low"],
+    "task fit stays ahead of observed score"
+  );
+  assert.deepEqual(
+    rank([
+      { id: "second", index: 1, taskScore: 0, observed: 0 },
+      { id: "first", index: 0, taskScore: 0, observed: 0 },
+      { id: "bad", index: 2, taskScore: 0, observed: Number.NaN },
+    ]).map((candidate) => candidate.id),
+    ["first", "second", "bad"],
+    "ties and non-finite observed scores fall to stable preference index"
+  );
 });
 
 test("Ava re-reads catalogue task fit, skips cooling lanes and rejects non-text or billable entries", async () => {
@@ -1340,7 +1478,7 @@ test("A transient 429, missing or failed quota probe never marks the daily free 
     now += 60_000;
     const second = await run();
     assert.equal(second.fallback, false);
-    assert.equal(second.route.model, avaModels[1]);
+    assert.equal(second.route.model, avaModels[2], "the scripted n=3 429 on the preferred healthy lane moves to the next ranked fresh lane");
     assert.ok(calls.length > 2, "an unconfirmed 429 must not short-circuit the next turn");
   }
 });

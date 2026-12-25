@@ -7,7 +7,7 @@ import { groundAt, resolvePlayer } from "../packages/avante-engine/src/room.js";
 import { PORTABLES, PROPS } from "../lib/penthouse/layout.js";
 import { buildFurnishing } from "../lib/penthouse/furnishings.js";
 import { loungeSurface } from "../lib/penthouse/surfaces.js";
-import { createPenthouse, grab, handAction, movePenthouse } from "../lib/penthouse/runtime.js";
+import { createPenthouse, currentRoom, interact, grab, handAction, movePenthouse } from "../lib/penthouse/runtime.js";
 
 const props = [
   ["camera", "compact camera", { x: 5.93, z: 5.49 }, "studio-desk"],
@@ -168,47 +168,112 @@ test("kitchen finish is optional, skips rebaking and releases late loads exactly
   }
 });
 
-test("room sets preserve the playable bed on failure, respect doors and release late arrivals", () => {
+function interiorFixture(start = "entry") {
+  const state = createPenthouse(start);
+  const scene = new THREE.Scene(), dynamic = new Set(), bed = new THREE.Group();
+  const requests = [], started = [], models = new Map();
+  let peak = 0;
+  const sets = mountInteriors(scene,dynamic,state.doors,bed,{load(url,ok,progress,error){
+    const name = url.split("/").pop().split(".")[0];
+    requests.push({name,ok,error});
+    started.push(name);
+    peak = Math.max(peak,requests.length);
+    assert.ok(peak <= 2);
+  }});
+  return {
+    state, scene, dynamic, bed, requests, started, models, sets,
+    peak: () => peak,
+    update: (camera=state.room.player) => sets.update(camera,currentRoom(state)),
+    finish(name=requests[0].name, missing=false) {
+      const index=requests.findIndex(r=>r.name===name);
+      assert.ok(index>=0,name+" must be pending");
+      const {ok,error}=requests.splice(index,1)[0];
+      if(missing) return error();
+      const root = new THREE.Group();
+      models.set(name,root);
+      ok({scene:root});
+      return root;
+    },
+    drain() { while(requests.length) this.finish(); },
+  };
+}
+
+test("idle foyer drains just three public models through the two slots", () => {
+  const f=interiorFixture();
+  assert.equal(f.update(),true);
+  f.drain();
+  assert.deepEqual(f.started,["entry","kitchen","lounge"]);
+  assert.equal(f.peak(),2);
+  f.update();
+  assert.equal(f.requests.length,0);
+  f.sets.dispose();
+});
+
+test("idle foyer streams only public rooms even if the camera is in a sealed private room", () => {
+  const f=interiorFixture();
+  assert.equal(f.update({x:3.8,z:4.1}),false);
+  f.drain();
+  assert.deepEqual(f.started,["entry","kitchen","lounge"]);
+  assert.equal(f.peak(),2);
+  assert.equal(f.models.get("entry").visible,false);
+  assert.equal(f.update(),true);
+  assert.equal(f.models.get("entry").visible,true);
+  assert.deepEqual(f.started,["entry","kitchen","lounge"]);
+  f.sets.dispose();
+});
+
+test("actual private door intent gets the next free slot and late success respects the closed door", () => {
+  const f=interiorFixture(), s=f.state;
+  f.update();
+  Object.assign(s.room.player,{x:1,z:3.8});
+  assert.ok(interact(s,"studio-door").ok);
+  const door=s.doors.find(d=>d.room==="studio");
+  assert.equal(door.angle,0,"intent precedes hinge movement");
+  f.update();
+  assert.deepEqual(f.started,["entry","kitchen"]);
+  f.finish("entry");
+  assert.deepEqual(f.started,["entry","kitchen","studio"]);
+  assert.ok(interact(s,"studio-door").ok);
+  f.update();
+  assert.equal(f.finish("studio").visible,false,"late success must not expose closed room");
+  f.drain();
+  assert.deepEqual(f.started,["entry","kitchen","studio","lounge"]);
+  assert.ok(interact(s,"studio-door").ok);
+  f.update();
+  assert.equal(f.requests.length,0,"no repeat after loaded");
+  f.sets.dispose();
+});
+
+test("room sets preserve the playable bed on failure and do not request it again", () => {
   for (const missing of [false,true]) {
-    const {doors,room} = createPenthouse();
-    const scene = new THREE.Scene(), bed = new THREE.Group(), dynamic = new Set();
-    const requests = [], models = new Map(), original = JSON.stringify(room.boxes);
-    const sets = mountInteriors(scene,dynamic,doors,bed,{load(url,ok,progress,error){
-      requests.push({url,ok,error});
-      assert.ok(requests.length<=2);
-    }});
-    sets.update({x:0,z:6});
-    let arrivals=0;
-    while(requests.length){
-      const {url,ok,error}=requests.shift();
-      const name=url.split("/").pop().split(".")[0];
-      arrivals++;
-      if(missing && name==="bedroom")error();
-      else {
-        const root=new THREE.Group();
-        models.set(name,root);
-        ok({scene:root});
-      }
-    }
-    assert.equal(arrivals,6);
-    sets.update({x:5,z:-6});
-    assert.equal(bed.visible,missing);
-    assert.equal(models.get("bath").visible,false);
-    assert.equal(models.get("studio").visible,false);
-    if(!missing)assert.equal(models.get("bedroom").visible,true);
-    sets.update({x:1,z:-4.8});
-    assert.equal((models.get("bedroom")||bed).visible,false);
-    doors.find(d=>d.room==="bedroom").angle=.28;
-    sets.update({x:1,z:-4.8});
-    assert.equal((models.get("bedroom")||bed).visible,true);
-    sets.dispose();
-    assert.equal(scene.children.length,0);
-    assert.equal(dynamic.size,0);
-    assert.equal(JSON.stringify(room.boxes),original);
+    const f=interiorFixture(), s=f.state, original=JSON.stringify(s.room.boxes);
+    Object.assign(s.room.player,{x:5,z:-6});
+    f.update();
+    assert.equal(f.started[0],"bedroom");
+    assert.equal(f.bed.visible,true,"fallback persists before arrival");
+    f.finish("bedroom",missing);
+    f.drain();
+    assert.equal(f.bed.visible,missing);
+    assert.ok(!f.models.has("bath") && !f.models.has("studio"));
+    if(!missing)assert.equal(f.models.get("bedroom").visible,true);
+    Object.assign(s.room.player,{x:1,z:-4.8});
+    f.update();
+    assert.equal((f.models.get("bedroom")||f.bed).visible,false);
+    s.doors.find(d=>d.room==="bedroom").angle=.28;
+    f.update();
+    assert.equal((f.models.get("bedroom")||f.bed).visible,true);
+    assert.equal(f.started.filter(name=>name==="bedroom").length,1);
+    f.sets.dispose();
+    assert.equal(f.scene.children.length,0);
+    assert.equal(f.dynamic.size,0);
+    assert.equal(JSON.stringify(s.room.boxes),original);
   }
+});
+
+test("disposal releases pending arrivals without attaching or advancing the queue", () => {
   const scene=new THREE.Scene(), dynamic=new Set(), pending=[];
   const sets=mountInteriors(scene,dynamic,[],new THREE.Group(),{load(url,ok){pending.push(ok);}});
-  sets.update({x:0,z:6});
+  sets.update({x:0,z:6},"entry");
   sets.dispose();
   let releases=0;
   for(const ok of pending){
@@ -221,35 +286,54 @@ test("room sets preserve the playable bed on failure, respect doors and release 
   assert.equal(scene.children.length,0);
 });
 
-test("a Studio PC launch only streams its visible room until the door moves", () => {
-  const {doors} = createPenthouse();
-  const requests = [], scene = new THREE.Scene(), models = new Map();
-  const interiors = mountInteriors(scene,new Set(),doors,new THREE.Group(),{
-    load(url,ok){requests.push({url,ok});},
-  });
-  const camera = {x:3.8,z:4.1};
-  const finish = () => {
-    const {url,ok}=requests.shift();
-    const root = new THREE.Group();
-    models.set(url.split("/").pop(),root);
-    ok({scene:root});
-  };
-  assert.equal(interiors.update(camera),false);
-  assert.deepEqual(requests.map(r=>r.url),["/assets/skyhouse/studio.glb"]);
-  finish();
-  interiors.update(camera);
-  assert.equal(requests.length,0);
-  doors.find(d=>d.room==="studio").angle=.01;
-  assert.equal(interiors.update(camera),true);
-  assert.equal(requests.length,2);
-  while(requests.length)finish();
-  assert.equal(models.size,6);
-  doors.find(d=>d.room==="studio").angle=0;
-  interiors.update(camera);
-  assert.equal(models.get("entry.glb").visible,false);
-  interiors.update({x:1,z:3.8});
-  assert.equal(models.get("entry.glb").visible,true);
-  assert.equal(requests.length,0);
-  interiors.dispose();
-  assert.equal(scene.children.length,0);
+test("a direct sealed Studio launch streams Studio alone even with an offset camera", () => {
+  const f=interiorFixture("studio"), s=f.state;
+  assert.equal(f.update({x:1.9,z:4.1}),true);
+  assert.deepEqual(f.started,["studio"]);
+  f.finish();
+  assert.equal(f.update(),false);
+  assert.equal(f.requests.length,0);
+  Object.assign(s.room.player,{x:3,z:3.8});
+  assert.ok(interact(s,"studio-door").ok);
+  const door=s.doors.find(d=>d.room==="studio");
+  assert.equal(door.angle,0);
+  assert.equal(f.update(),false,"visibility waits for actual hinge motion");
+  assert.equal(f.requests.length,2);
+  f.drain();
+  assert.deepEqual(f.started,["studio","entry","kitchen","lounge"]);
+  assert.equal(f.models.get("entry").visible,false);
+  movePenthouse(s,{});
+  assert.ok(door.angle>0);
+  assert.equal(f.update(),true);
+  assert.equal(f.models.get("entry").visible,true);
+  f.sets.dispose();
+  assert.equal(f.scene.children.length,0);
+});
+
+test("a failed sealed Studio does not retry or strand the public queue after opening", () => {
+  const f=interiorFixture("studio"), s=f.state;
+  assert.equal(f.update(),false);
+  assert.deepEqual(f.started,["studio"]);
+  f.finish("studio",true);
+  f.update();
+  assert.equal(f.requests.length,0);
+  Object.assign(s.room.player,{x:3,z:3.8});
+  assert.ok(interact(s,"studio-door").ok);
+  f.update();
+  f.drain();
+  assert.deepEqual(f.started,["studio","entry","kitchen","lounge"]);
+  f.sets.dispose();
+});
+
+test("bath is deferred until its real door opens", () => {
+  const f=interiorFixture(), s=f.state;
+  f.update();
+  f.drain();
+  Object.assign(s.room.player,{x:1,z:-.45});
+  assert.ok(interact(s,"bath-door").ok);
+  f.update();
+  assert.deepEqual(f.requests.map(r=>r.name),["bath"]);
+  f.finish();
+  assert.equal(f.started.filter(n=>n==="bath").length,1);
+  f.sets.dispose();
 });
