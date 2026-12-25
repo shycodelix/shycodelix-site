@@ -76,9 +76,9 @@ async function rainWalk(page, touch, mobile) {
   console.log("PASS rain walk: stick walks and releases");
 }
 
-async function run(name) {
+async function run(name, part) {
   const [width, height] = VIEWS[name], mobile = name !== "desktop";
-  const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: shots ? 2 : 1 });
   page.setDefaultTimeout(timeout);
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   try {
@@ -114,7 +114,9 @@ async function run(name) {
     assert.equal(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, look), "CANVAS");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "no horizontal overflow");
 
-    if (!mobile) {
+    if (part === "travel") {
+      // The other page covers the controls; this one leaves and returns.
+    } else if (!mobile) {
       const up = await stickPoint(scene, "up");
       await page.mouse.move(up.x, up.y); await page.mouse.down();
       await moves("z", -1, "the mouse can push the stick"); await page.mouse.up(); await still("mouse release stops");
@@ -170,6 +172,8 @@ async function run(name) {
       console.log("PASS", name, "touchcancel and blur leave no ghost walk");
     }
 
+    if (part === "controls") { assert.deepEqual(errors, []); return; }
+
     // Rain walk from away from spawn, opened while the stick is still held on touch.
     if (mobile) await touch.press(1, await stickPoint(scene, "up"));
     const open = await enterRain().boundingBox();
@@ -204,8 +208,9 @@ async function run(name) {
 
 try {
   const names = only ? [only] : lookOnly ? ["portrait"] : Object.keys(VIEWS);
-  // Each view has its own page; one failure still reports the others.
-  const results = await Promise.allSettled(names.map(run));
-  results.forEach((r, i) => { if (r.status === "rejected") console.error("FAIL", names[i], r.reason?.stack || r.reason); });
+  // Independent pages: controls, then leaving and returning. One failure still reports the others.
+  const jobs = names.flatMap((name) => ["controls", "travel"].map((part) => [name, part])).filter(([, part]) => !lookOnly || part === "travel");
+  const results = await Promise.allSettled(jobs.map((job) => run(...job)));
+  results.forEach((r, i) => { if (r.status === "rejected") console.error("FAIL", ...jobs[i], r.reason?.stack || r.reason); });
   assert.ok(results.every((r) => r.status === "fulfilled"), "R-483 stick browser checks failed");
 } finally { await browser.close(); }
