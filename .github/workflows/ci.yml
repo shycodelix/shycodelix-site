@@ -477,28 +477,29 @@ jobs:
           npx playwright install-deps chromium || echo "::warning::install-deps could not complete on this image; continuing with the runner's own libraries"
       - name: Build matched avatar baseline when avatar source changes
         run: |
-          if git diff --quiet HEAD^1 HEAD -- lib/penthouse/avatar.js; then
+          if git diff --quiet HEAD^1 HEAD -- lib/penthouse/avatar.js lib/penthouse/portrait.js; then
             echo "Avatar unchanged: no paired timing build needed"
             exit 0
           fi
           pair_dir=$(mktemp -d)
-          cp lib/penthouse/avatar.js "$pair_dir/after.js"
+          cp lib/penthouse/avatar.js lib/penthouse/portrait.js "$pair_dir/"
           mv out "$pair_dir/after-export"
           restore() {
-            cp "$pair_dir/after.js" lib/penthouse/avatar.js
+            cp "$pair_dir/avatar.js" "$pair_dir/portrait.js" lib/penthouse/
             if test -d "$pair_dir/after-export"; then
               rm -rf out
               mv "$pair_dir/after-export" out
             fi
           }
           trap restore EXIT
-          git show HEAD^1:lib/penthouse/avatar.js > lib/penthouse/avatar.js
-          echo "R482 baseline avatar $(git hash-object lib/penthouse/avatar.js), candidate $(git hash-object "$pair_dir/after.js")"
+          # The head and the body are one character: take both from the base.
+          for file in avatar portrait; do git show "HEAD^1:lib/penthouse/$file.js" > "lib/penthouse/$file.js"; done
+          echo "R482 baseline avatar $(git hash-object lib/penthouse/avatar.js), candidate $(git hash-object "$pair_dir/avatar.js")"
           npm run build:export
           mv out "$pair_dir/before-export"
           echo "KANDA_AVATAR_BASELINE=$pair_dir/before-export" >> "$GITHUB_ENV"
           restore
-          git diff --exit-code -- lib/penthouse/avatar.js
+          git diff --exit-code -- lib/penthouse/avatar.js lib/penthouse/portrait.js
       - name: Serve the export
         run: |
           node scripts/serve-static.mjs out &
