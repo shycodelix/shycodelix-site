@@ -12,7 +12,7 @@ test("the sculpt keeps its original rig scale and draw-call budget with eye and 
   const box=new Box3().setFromObject(head);
   const size=box.getSize(new Vector3());
   assert.ok(size.x>.16 && size.x<.22);
-  assert.ok(size.y>.33 && size.y<.37);
+  assert.ok(size.y>.23 && size.y<.26,"chin to crown; the neck belongs to the shirt side");
   assert.equal(head.children.length,4);
   const eye=head.getObjectByName("Eye and iris");
   assert.ok(eye);
@@ -137,13 +137,14 @@ test("R482 real shoulder cut has a continuous surface in both art profiles and L
   const glb=readFileSync(new URL("../public"+AVATAR.url,import.meta.url));
   const path="data:model/gltf-binary;base64,"+glb.toString("base64");
   const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
+  const {necklineAt,shirtPoint}=await import("../lib/penthouse/collar.js");
   const source=(await new GLTFLoader().loadAsync(path)).scene;
   source.updateMatrixWorld(true);
   const original=source.getObjectByName("char1"),bind=[];
   const vertex=new Vector3();
   for(let i=0;i<original.geometry.attributes.position.count;i++){
     original.getVertexPosition(i,vertex).applyMatrix4(original.matrixWorld);
-    bind.push([vertex.y,Math.hypot(vertex.x,vertex.z+.043),Math.abs(vertex.x)]);
+    bind.push([vertex.y,Math.hypot(vertex.x,vertex.z+.043),Math.abs(vertex.x),Math.atan2(vertex.x,vertex.z+.038),Math.hypot(vertex.x,vertex.z+.038)*1000]);
   }
   const originalFaces=new Set();
   const sourceIndices=original.geometry.index.array;
@@ -175,10 +176,9 @@ test("R482 real shoulder cut has a continuous surface in both art profiles and L
             const face=indices.slice(i,i+3);
             assert.ok(originalFaces.has(face.join(",")),"close triangle is from the licensed source mesh");
             const points=[...face].map(j=>bind[j]);
-            if(Math.max(...points.map(point=>point[0]))>=1.495){
-              assert.ok(Math.min(...points.map(point=>point[0]))<1.495 && Math.max(...points.map(point=>point[1]))>.08);
-              assert.ok(Math.min(...points.map(point=>point[2]))>.06,"added shoulder face stays clear of the front neck");
-            }
+            // Each face touches the shirt: below the neckline, or on the
+            // shoulder crest just outside it. Pure neck and head faces are gone.
+            assert.ok(points.some(([y,,,turn,radius])=>y*1000<necklineAt(turn)+2||y*1000<necklineAt(turn)+10&&radius>shirtPoint(turn,0)[0]),"face belongs to the shirt");
           }
         }
         const heads=[];
@@ -192,8 +192,9 @@ test("R482 real shoulder cut has a continuous surface in both art profiles and L
         for(const angle of [0,Math.PI/6,-Math.PI/6])for(const x of [-.015,0,.015])for(const y of [1.47,1.48,1.49,1.50]){
           const direction=new Vector3(-Math.sin(angle),0,-Math.cos(angle));
           const origin=new Vector3(.65*Math.sin(angle)+x*Math.cos(angle),y,.65*Math.cos(angle)-x*Math.sin(angle));
-          const hit=new Raycaster(origin,direction).intersectObjects([body,heads[0]],true)[0];
-          assert.equal(hit?.object.name,"Skin and collar",`front neck retro=${retro} portrait=${portraitView} angle=${angle} x=${x} y=${y}`);
+          const neck=avatar.root.getObjectByName("Neck, collar and chain");
+          const hit=new Raycaster(origin,direction).intersectObjects([body,neck,heads[0]],true)[0];
+          assert.ok(hit&&hit.object!==body,`front neck retro=${retro} portrait=${portraitView} angle=${angle} x=${x} y=${y}`);
         }
         console.log("R482 body triangles",retro,portraitView,indices.length/3);
         for(const [x,z] of [[-.1,-.06],[-.09,-.08],[.09,-.08],[-.08,-.1],[.08,-.1]]){
@@ -204,6 +205,120 @@ test("R482 real shoulder cut has a continuous surface in both art profiles and L
       }
     }finally{avatar.dispose();}
   }
+});
+
+test("R482 the collar table is the licensed shirt, measured again",async()=>{
+  const {restBody,shirtProfile}=await import("./lib/neckline.mjs");
+  const {REACH,shirtPoint}=await import("../lib/penthouse/collar.js");
+  const mesh=await restBody();
+  for(let d=0;d<360;d+=15)shirtProfile(mesh,d).forEach(([r,y],i)=>{
+    const [tr,ty]=shirtPoint(d*Math.PI/180,REACH[i]);
+    assert.ok(Math.hypot(tr-r,ty-y)<1.5,`${d} degrees, ${REACH[i]} mm down`);
+  });
+});
+
+test("R482 the band closes the neck on every side, at rest and in motion",async()=>{
+  const T=await import("three");
+  const {avatarSource}=await import("./lib/neckline.mjs");
+  const avatar=await mountAvatar(T,avatarSource(),AVATAR.height);
+  try{
+    const body=avatar.root.getObjectByName("char1"),band=avatar.root.getObjectByName("Neck, collar and chain");
+    assert.ok(band?.isSkinnedMesh,"the collar moves with the shirt");
+    assert.equal(band.skeleton,body.skeleton);
+    const base={x:0,y:0,z:0,yaw:Math.PI,velocity:[0,2],pace:1};
+    const pose=(state,steps=1)=>{for(let i=0;i<steps;i++)avatar.update({...base,moving:false,portraitView:false,...state},1/30);avatar.root.updateMatrixWorld(true);body.skeleton.update();for(const o of [body,band])o.boundingSphere=o.boundingBox=null;};
+    const ray=new Raycaster(),p=new Vector3(),neck=new Vector3(),near=new Vector3();
+    const check=(name,limit)=>{
+      // Row 2 of each 9-point column is the rib on the cloth: the cloth may not
+      // cover it. Row 6 is inside the rim: the neck has to be right behind it.
+      const head=avatar.root.getObjectByName("Skyhouse portrait");
+      let gap=0,sunk=0;
+      for(let i=0;i<96;i+=4){
+        band.getVertexPosition(i*9+2,p).applyMatrix4(band.matrixWorld);
+        neck.set(0,0,0);for(let j=0;j<96;j+=8)neck.add(band.getVertexPosition(j*9+8,near).applyMatrix4(band.matrixWorld));neck.multiplyScalar(1/12);
+        const out=p.clone().sub(neck).normalize();
+        ray.set(p.clone().addScaledVector(out,.12),out.clone().negate());ray.far=.3;
+        const hits=ray.intersectObjects([body,band,head],true);
+        const cloth=hits.find(h=>h.object===body),knit=hits.find(h=>h.object===band);
+        assert.ok(knit,`${name}: band is missing at column ${i}`);
+        if(cloth&&cloth.distance<knit.distance)sunk=Math.max(sunk,knit.distance-cloth.distance);
+        band.getVertexPosition(i*9+6,p).applyMatrix4(band.matrixWorld);
+        ray.set(p,neck.clone().setY(p.y).sub(p).normalize());
+        gap=Math.max(gap,ray.intersectObjects([head,band],true).find(h=>h.object!==band||h.face.a>=96*9)?.distance??1);
+      }
+      assert.ok(sunk<limit,`${name}: cloth covers the band by ${sunk}`);
+      assert.ok(gap<.03,`${name}: the neck is ${gap} away from the rim`);
+      // Seen from above and outside, every part of the rib is the outermost layer.
+      const bare=[];
+      for(let i=0;i<96;i++)for(const [row,next] of [[1,2],[2,3],[3,4],[4,5]]){
+        band.getVertexPosition(i*9+row,p);band.getVertexPosition(i*9+next,near);
+        p.add(near).multiplyScalar(.5).applyMatrix4(band.matrixWorld);
+        const away=p.clone().sub(neck).setY(0).normalize().setY(.9).normalize();
+        ray.set(p.clone().addScaledVector(away,.06),away.negate());
+        const hit=ray.intersectObjects([body,band],true)[0];
+        if(hit?.object!==band&&hit?.distance<.0595)bare.push(`${i}/${row}:${((.06-hit.distance)*1000).toFixed(1)}`);
+      }
+      assert.ok(bare.length<=(limit>.003?4:0),`${name}: shirt over the rib at ${bare.join(" ")}`);
+      // The top ring of the neck stays inside the jaw.
+      let open=0;
+      for(let i=0;i<40;i+=4){
+        band.getVertexPosition(96*9+i*15+14,p).applyMatrix4(band.matrixWorld);
+        near.copy(p).applyMatrix4(head.matrixWorld.clone().invert());
+        open=Math.max(open,Math.abs(near.y-59));
+      }
+      assert.ok(open<4,`${name}: the neck leaves the head by ${open} mm`);
+      return [name,Math.round(sunk*1e4)/10,Math.round(gap*1e3)];
+    };
+    const seen=[];
+    for(const portraitView of [false,true]){
+      pose({portraitView});seen.push(check(`rest portrait=${portraitView}`,.0025));
+    }
+    for(const running of [false,true])for(let i=0;i<6;i++){pose({moving:true,running},4);seen.push(check(`${running?"run":"walk"} ${i}`,.006));}
+    pose({sit:1},12);seen.push(check("sit",.006));
+    console.log("R482 band: cloth over band mm, rim to neck mm",JSON.stringify(seen));
+  }finally{avatar.dispose();}
+});
+
+test("R482 no torn shirt edge or open hole shows around the neck",async()=>{
+  const T=await import("three");
+  const {avatarSource}=await import("./lib/neckline.mjs");
+  const avatar=await mountAvatar(T,avatarSource(),AVATAR.height);
+  try{
+    const body=avatar.root.getObjectByName("char1");
+    avatar.update({x:0,y:0,z:0,yaw:Math.PI,moving:false,velocity:[0,0],pace:1,portraitView:true},0);
+    avatar.root.updateMatrixWorld(true);body.skeleton.update();
+    // Open edges of the close shirt mesh near the neck are the cut. Welded by
+    // position, because the source splits vertices along its texture seams.
+    const at=new Map(),edges=new Map(),v=new Vector3();
+    const key=i=>{body.getVertexPosition(i,v).applyMatrix4(body.matrixWorld);const k=v.toArray().map(n=>Math.round(n*2e4)).join();at.set(k,v.clone());return k;};
+    const full=body.geometry.index.array;
+    const name=new Map();for(const i of new Set(full))name.set(i,key(i));
+    for(let i=0;i<full.length;i+=3)for(const [a,b] of [[0,1],[1,2],[2,0]]){
+      const e=[name.get(full[i+a]),name.get(full[i+b])].sort().join("|");edges.set(e,(edges.get(e)??0)+1);
+    }
+    const cut=new Set();for(const [e,n] of edges)if(n===1)for(const k of e.split("|")){const q=at.get(k);if(q.y>1.38&&Math.hypot(q.x,q.z+.038)<.16)cut.add(q);}
+    assert.ok(cut.size>40,`found the cut (${cut.size})`);
+    let shown=0;const ray=new Raycaster(),parts=[body,avatar.root.getObjectByName("Neck, collar and chain"),avatar.root.getObjectByName("Skyhouse portrait")].filter(Boolean);
+    for(const q of cut)for(const [height,far] of [[.12,.9],[.45,.9]])for(let k=-1;k<=1;k++){
+      const turn=Math.atan2(q.x,q.z+.038)+k*.5,eye=new Vector3(Math.sin(turn)*far,q.y+height,Math.cos(turn)*far-.038);
+      const direction=q.clone().sub(eye),reach=direction.length();ray.set(eye,direction.normalize());ray.far=reach+.01;
+      const hit=ray.intersectObjects(parts,true)[0];
+      if(!hit||hit.distance>reach-.0008)shown++;
+    }
+    console.log("R482 cut points",cut.size,"visible sightings",shown);
+    assert.equal(shown,0,"the cut edge stays under the band");
+  }finally{avatar.dispose();}
+});
+
+test("R482 the default chase head has no skin showing through the hair",()=>{
+  const head=sculptPortrait(true);head.updateMatrixWorld();
+  try{
+    for(const y of [.09,.105,.13,.16,.19,.21,.223])for(const turn of [-.6,-.4,-.2,0,.2,.4,.6]){
+      const from=new Vector3(.4*Math.sin(turn),y,-.4*Math.cos(turn)-.01),to=new Vector3(0,y,-.01);
+      const hit=new Raycaster(from,to.sub(from).normalize()).intersectObject(head,true)[0];
+      if(hit)assert.equal(hit.object.name,"Hair",`turn=${turn} y=${y}`);
+    }
+  }finally{for(const part of head.children){part.geometry.dispose();part.material.dispose();}}
 });
 
 function fakeCanvas(){
