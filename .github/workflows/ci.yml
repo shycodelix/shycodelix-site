@@ -525,6 +525,11 @@ jobs:
           for view in mobile map desktop; do
             node scripts/kanda-archive-browser.mjs http://127.0.0.1:3001 "$view"
           done
+      - name: Kanda lift, lobby, street and exact return
+        run: |
+          for view in mobile map desktop; do
+            node scripts/kanda-street-browser.mjs http://127.0.0.1:3001 "$view"
+          done
       - name: Kanda cold private-room requests
         run: node scripts/test-private-room-streaming-browser.mjs http://127.0.0.1:3001 /tmp/r330-shots
       - name: Keep cold room captures
