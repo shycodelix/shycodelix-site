@@ -2,37 +2,40 @@
 
 **Kanda Afterlight** is the browser game; **Kanda Skyhouse** is its first
 playable interior. Open it from [Shy Play](https://shycodelix.vercel.app/play/), the desktop Library, or `/penthouse/`.
-The browser build opens borderless and links back to Play. Kanda Skyhouse and Room 07 share the same game route.
-The former Avante link (`?app=aow`) starts in the foyer. The old Room 07
-links (`/room/`, `?app=openworld` and `#openworld`) start in the studio.
+The browser build opens borderless and links back to Play. Kanda Skyhouse and Room 03 share the same game route.
+The former Avante link (`?app=aow`) starts in the foyer. The old Room 07 links (`/room/`, `?app=room07`, `?app=openworld` and
+`#openworld`) still start in the renamed Room 03 studio.
 The old district and street sandbox have no game launchers.
 
 From the foyer, walk north to the studio door on the east wall, open it,
-then walk east to the shelf. Enter Room 07 to read a book, turn a cartridge
+then walk east to the shelf. Enter Room 03 to read a book, turn a cartridge
 or play a CRT game. Returning resumes the same indoor position.
 
 ## Interior and actions
 
-- Elevator foyer: sealed lift, whole-home dusk/sunrise controls and entry bench.
+- Elevator foyer: lift to the tower lobby and first street, whole-home dusk/sunrise controls and entry bench.
 - Kitchen/bar: slatted island, stools, dining furniture and a working in-world espresso prop.
 - Panorama lounge: TV, radio that plays original synthesized notes, movable ball, and skyline.
 - Primary suite: bed, bedside lamp and opening wardrobe.
+  The authored suite is one unlit mesh, so `bedside-light.js` adds each lamp to its vertex
+  colours when a switch changes or the model arrives. Off restores the authored values exactly.
+  The marble side tables and books are baked with the room and do not respond yet.
 - Spa bath: shower activation and glass, vanity, and bath fixtures.
-- Room 07 studio: on-air desk and the preserved book, cartridge, and arcade experience at the media shelf.
+- Room 03 studio: a lived-in work room with a lamp-lit desk, a window over a fictional Seoul riverside, the on-air desk and the preserved book, cartridge, and arcade experience at the media shelf.
 - Every room boundary and player movement runs through Avante Engine’s public
   JavaScript room solver at fixed 60Hz. The published engine has no Rust room solver
   yet; the renderer is Three.js, not a replacement physics engine.
 
-The deck glimpsed from the glass remains scenery. The elevator is sealed and no
-outdoor gameplay was added. In-world controls are simulations; going on air is not a real livestream.
+The deck glimpsed from the glass remains scenery. The lift
+is the only way out, to the first street below. In-world controls are simulations; going on air is not a real livestream.
 Content is not a replication of a Rockstar property or its art.
 
 ## Controls
 
-- WASD/arrows or the touch pad to walk; Shift to jog.
+- WASD/arrows or the fixed left stick to walk (touch: a second finger looks around); Shift to jog.
 - Drag the scene or use Q/R to turn. E or the onscreen Use button operates the nearest fixture.
 - V cycles Chase, Eye, and Portrait. Portrait lets you inspect the character without moving.
-- Select “Enter Room 07” in the studio and use “Return to penthouse” to go back.
+- Select “Enter Room 03” in the studio and use “Return to penthouse” to go back.
 
 ## Assets and verification
 
@@ -75,7 +78,7 @@ The old `/room/` route selects `?room=studio`. This starts near the shelf.
   Leave it on the shelf for eight simulation seconds to chill it for another
   cycle. Opening an appliance brings it into view. Walk, turn or change
   view to release the camera. Jog overrides the slower pace in the aisle.
-  Switching desktop windows or visiting Room 07 pauses the apartment,
+  Switching desktop windows or visiting Room 03 pauses the apartment,
   including its radio.
 - G grabs the tray, journal, ceramic mug, studio camera or foyer valet key. G places the held prop on a
   free nearby surface, or drops it under gravity. The on-screen controls
@@ -90,7 +93,8 @@ The old `/room/` route selects `?room=studio`. This starts near the shelf.
 - Carry the studio camera and press P or tap Take photo to capture the current 3D view
   without interface overlays. Switch to Eye to frame a first-person shot. Save photo downloads a
   PNG to your device; nothing is uploaded. The shutter is unavailable in floor-plan mode.
-- Walk to the studio PC and press E or tap Use Studio PC. It launches the 12 existing Shy games in a separate keyboard scope. Back to penthouse closes the PC without moving your character.
+- Walk to the studio PC and press E or tap Use Studio PC. Your character walks to the chair and sits, then the PC launches the 12 existing Shy games in a separate keyboard scope. Back to penthouse closes the PC and leaves you in the chair: G opens it again, E or a fresh push to walk stands you up exactly where you were. With something in hand, or on the floor plan, the PC opens at once.
+- Room 03 is one baked mesh plus a chair, rebuilt with `node scripts/asset-authoring/room03.mjs` (`--check` compares it with the source). No Blender, no outside art. Until it loads, or if it fails, plain furniture stands in. `scripts/kanda-room03-browser.mjs` plays the whole evening three times.
 - In Portrait, drag or hold Q/R to orbit. The playable character uses the
   existing CC0 mesh below the collar, skeleton, and locomotion clips.
   `portrait.js` builds an original head, eyes, hair, hoop and collar in
@@ -139,11 +143,29 @@ See [the Skyhouse 3D pipeline](SKYHOUSE-3D-PIPELINE.md#review-a-visual-change-on
 - **Kanda raise (R-154, 2026-12-20):** the lounge planter is now captured in-frame at 1440 and 390 (`qa/kanda-lounge-planter-{1440,390}.png`, `data-zone="lounge"`, zero page errors) and reads as one opaque broadleaf canopy with gloss and no gaps. Material response rises with clearcoat `MeshPhysicalMaterial` on the wet quay road, terrace deck, glass balustrade and wet-floor puddles; environment intensity is 0.42 with higher metal/brass/glass `envMapIntensity`, and a warm terrace rim light balances the sunset. The sky shader now carries procedural cloud bands, horizon city glow and a wider moon halo; fog is rebalanced (`0x3d2848`, density 0.0145). A batched exterior contact-shadow texture covers planters, palm trunks and every placed model. Nine whole CC0 Open World assets are reused from their existing absorb-ledger rows (`vehicle-city-car`, `vehicle-sedan`, `vehicle-box`, `vehicle-ambulance`, `hydrant.glb`, `bench-plaza.glb`, `mailbox.glb`, `vending.glb`, `dumpster.glb`) through `lib/penthouse/kanda-assets.js`; `public/assets/kanda/manifest.json` links each row to its ledger name and no file is duplicated or edited. `scripts/test-kanda-dressing.mjs` proves the whole-file, CC0 and ledger mappings plus the render changes (10/10 after; the contract assertions fail on the prior source).
 - **Kanda R-154 frame rate (same machine, same static-export harness, headless software WebGL, 4.4 s rAF sample, dpr 1, 390×844 and 1440×900):** before site `5f969f65` measured **3.2 fps at 390** (13 frames/4.03 s, avg 310.24 ms, p95 366.6 ms, calls 96, 80,279 triangles) and **1.2 fps at 1440** (5 frames/4.02 s, avg 803.3 ms, p95 866.7 ms, calls 165, 83,583 triangles). After this raise measured **2.0 fps at 390** (9 frames/4.4 s, avg 488.88 ms, p95 533.3 ms, calls 158, 194,389 triangles) and **0.9 fps at 1440** (4 frames/4.4 s, avg 1099.95 ms, p95 1249.9 ms, calls 262, 225,711 triangles). Both numbers went down because nine whole glTF models add triangles and draws; **speed is not the target of this pass**, and real phone GPU performance was not measured. Motion stays on, native dpr is unchanged, and the bench runs report zero page errors. Invariants touched: every reused asset remains whole, CC0 and matched to the absorb ledger (proved 10/10 by `test-kanda-dressing.mjs`); planter capture remains in the lounge with zero errors; no reduced-motion downgrade (`check:motion`).
 
+## Lift, lobby and first street · R-465
+
+Walk to the lift in the foyer with empty hands and call it. Skyhouse pauses
+behind it. The lift rides down to the lobby of the Central Tower, and the glass
+door opens onto the block around it. Ask the guide in the lobby for the way to
+each side of the block. Ride back up from the lift, or use **Return to Skyhouse**
+or Escape at any time. Either way you return to the same spot and view.
+
+- Layout, doors, collision and the way home come from the engine's
+  `seoul-first-block.js`, on this site's own 60 Hz room step. The copied engine
+  files differ from the engine by one import path, and a test pins them.
+- `lib/penthouse/street-scene.js` draws that layout with light baked into vertex
+  colours. Everything in it is original geometry and lettering.
+- Only the tower is open. Every shop has a closed shutter and a notice, and no
+  prompt. Shops open in R-466.
+- Without WebGL the street map and all controls still work.
+- Not here yet: people, traffic, sound, weather and saving your place on the
+  street. Leaving the street always returns you home.
+
 ## Lantern Lane · R-167
 
 Choose **Rain walk** from the foyer with empty hands. Skyhouse pauses and
-keeps its room and exact return point. Its elevator and exterior walls stay
-sealed. This is one optional, bounded walk inside Kanda, with no new launcher.
+keeps its room and exact return point. This is one optional, bounded walk inside Kanda, with no new launcher.
 Walk forward using W or the pad. Drag to look, or use Q/R. At the blue
 machine, press E for yuzu or 2 for tea, or tap a drink. After the can reaches
 the tray, use E or the action buttons to collect, inspect and open it. A visit
@@ -167,6 +189,15 @@ contains one can. Return to Skyhouse or press Escape to leave.
   and holds three real image decodes across exit and reopen. GPU queries
   require EXT_disjoint_timer_query_webgl2. Null means unavailable. A load
   start budget never guarantees a frame deadline or limits decode time.
+
+### Retro character pilot (R478)
+
+The existing original portrait is still the default. Open `/penthouse/?avatar=retro` to try the character-only alternate: lower-density authored face/collar geometry, broad dark fringe clumps over a continuous scalp backing, restrained vertex color and matte hair, retaining the original eye shape, fuller lips, nose hoop and silhouette. No portrait texture or new network dependency is added. This uses the same CC0 body, skeleton/weights, 1.79 m layout height and animation/physics/camera code. Removing the query parameter restores the original on reload. The comparison script captures original and retro at matched browser dimensions (1440×900 and 390×844), with identical camera path and initial state, and reports scene geometry/request counts. The visual pilot is not a claim of physical-device FPS or a photographic scan.
+
+**Collar, neck and chain (R482, second pass).** `lib/penthouse/collar.js` owns everything between the shirt and the jaw, and replaces the collar described in the next paragraph. The shirt is cut at its own neckline: faces that touch the cloth stay, and their neck-side corners are drawn down to that line. A ribbed crew band and a thin chain lie on a table of the shirt surface, measured from the licensed mesh by `node scripts/lib/neckline.mjs`. Band and chain take the bone weights of the cloth under them. The neck starts with the shirt and ends with the head, so it bends when the head moves instead of swinging out of the collar. All of it is original geometry in one extra skinned mesh with vertex colour: no texture, asset or dependency was added. The default chase head uses the closed hair backing as well, so the scalp no longer shows at the nape or crown. Known small marks: an orange fleck on the back of the shirt is in the source texture, and a few pixels of it can show on the shoulder crest in close-up.
+
+First pass: R482 retains only the original outer shoulder faces crossing the collar cut to close the notch in both portrait profiles. The head cut, torso vertex attributes, skeleton, body height and camera/interaction routes remain intact. The real-GLB geometry regression probes the shoulders and exposed front neck in both LODs and both styles and checks source-face provenance. Added crossing faces must have all three bind-space vertices outside the central neck (60 mm in absolute X); the earlier wider criterion kept dark original-body faces that protruded above the collar in actual front-view captures. On an avatar source change, Workbench builds one matching before export from the first-parent avatar source and the same remaining checkout. It runs both local exports sequentially in a single SwiftShader Chromium process, alternating before/after order across dimensions and profiles. The fixed chase and front portrait measurements consume consecutive opt-in events emitted after real game render submissions: eight warm-up renders followed by 20 render-to-render intervals (150-second deadline), with checks for a connected, visible scene, an actually attached and visible avatar, loaded dressing, intact WebGL context, idle engine state (not moving/running/resting), actual mode/pose and contiguous serials. The actual owning HUD must be ready, avatar-ready and idle before and after the sample; transient HUD mismatches during confirmed valid engine draws are counted and logged rather than mistaken for simulation changes. Invalid render state rejects with individual field values. Both before and after exports use the same instrumentation. This avoids estimating drawing progress from a separate RAF loop or React HUD counters. They report nearest-rank p50/p95/max, backing size/DPR, actual draw calls, triangles and asset requests; captures are taken outside the measurement. These bounded software-rendered submission intervals show the measured workload, not GPU-present timing, a physical-device FPS guarantee or speed target.
+
 
 ## Lounge satin-oak floor (R-165)
 

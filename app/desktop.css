@@ -2452,6 +2452,7 @@
 
 
 /* One compact way back to the portfolio from Lab, not a second corner rail. */
+body[data-studio-cartridge] .cb-set,
 body:has(.desk[data-surface="lab"]) .cb-set { display: none; }
 .desk .lab-desktop-links { display: grid; justify-items: end; gap: 9px; }
 .desk .lab-desktop-links nav { display: flex; flex-wrap: wrap; justify-content: end; gap: 4px 14px; }

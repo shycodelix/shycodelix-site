@@ -1,0 +1,46 @@
+/* ---------------------------------------------------------------------------
+   cu.css design-token layer (MIT, pin af17d371cd89ef79223bd705e732249529a77ef7).
+   Source: harrycresswell/cu assets/scss/abstracts/_space.scss, _type.scss,
+   _theme.scss. Values are the cu fluid Utopia scales, namespaced with `--cu-`
+   so the Shy site tokens in app/tokens.css keep their meaning. Read only by
+   the `.ho-featured` section (R-214); motion tokens are not part of this layer.
+   --------------------------------------------------------------------------- */
+:root {
+  /* cu space: Utopia fluid space, 320→1240, 16→20, 1.2→1.25 */
+  --cu-space-3xs: clamp(0.25rem, calc(0.23rem + 0.11vw), 0.31rem);
+  --cu-space-2xs: clamp(0.50rem, calc(0.46rem + 0.22vw), 0.63rem);
+  --cu-space-xs: clamp(0.75rem, calc(0.68rem + 0.33vw), 0.94rem);
+  --cu-space-s: clamp(1.00rem, calc(0.91rem + 0.43vw), 1.25rem);
+  --cu-space-m: clamp(1.50rem, calc(1.37rem + 0.65vw), 1.88rem);
+  --cu-space-l: clamp(2.00rem, calc(1.83rem + 0.87vw), 2.50rem);
+  --cu-space-xl: clamp(3.00rem, calc(2.74rem + 1.30vw), 3.75rem);
+  --cu-space-2xl: clamp(4.00rem, calc(3.65rem + 1.74vw), 5.00rem);
+  --cu-space-3xl: clamp(6.00rem, calc(5.48rem + 2.61vw), 7.50rem);
+  --cu-space-s-m: clamp(1.00rem, calc(0.70rem + 1.52vw), 1.88rem);
+  --cu-space-m-l: clamp(1.50rem, calc(1.15rem + 1.74vw), 2.50rem);
+  --cu-space-l-xl: clamp(2.00rem, calc(1.39rem + 3.04vw), 3.75rem);
+  --cu-space-s-l: clamp(1.00rem, calc(0.48rem + 2.61vw), 2.50rem);
+
+  /* cu type: Utopia fluid type, 320→1240, 16→20, 1.2→1.25 */
+  --cu-step--1: clamp(0.83rem, calc(0.78rem + 0.29vw), 1.00rem);
+  --cu-step-0: clamp(1.00rem, calc(0.91rem + 0.43vw), 1.25rem);
+  --cu-step-1: clamp(1.20rem, calc(1.07rem + 0.63vw), 1.56rem);
+  --cu-step-2: clamp(1.44rem, calc(1.26rem + 0.89vw), 1.95rem);
+  --cu-step-3: clamp(1.73rem, calc(1.48rem + 1.24vw), 2.44rem);
+  --cu-step-4: clamp(2.07rem, calc(1.73rem + 1.70vw), 3.05rem);
+
+  /* cu type semantics */
+  --cu-font-size-base: var(--cu-step-0);
+  --cu-font-size-lede: var(--cu-step-1);
+  --cu-font-size-meta: var(--cu-step--1);
+  --cu-font-size-s: var(--cu-step-0);
+  --cu-font-size-m: var(--cu-step-1);
+  --cu-line-height-flat: 1;
+  --cu-line-height-compact: 1.2;
+  --cu-line-height-base: 1.5;
+  --cu-line-height-loose: 1.7;
+  --cu-measure-compact: 35ch;
+  --cu-measure-longform: 65ch;
+  --cu-tracking: -0.04ch;
+  --cu-tracking-compact: -0.05ch;
+}

@@ -12,7 +12,7 @@ import styles from "./SandboxRoom.module.css";
 // three.js rides in the Room07 chunk and never sits in the shared eager bundle.
 const Room07 = dynamic(() => import("../room07/Room07"), {
   ssr: false,
-  loading: () => <p className={styles.loading}>Opening Room 07…</p>,
+  loading: () => <p className={styles.loading}>Opening Room 03…</p>,
 });
 const SandboxWorld = dynamic(() => import("./SandboxWorld"), {
   ssr: false,

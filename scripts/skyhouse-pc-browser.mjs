@@ -38,8 +38,12 @@ try{
   const snake=pc.frameLocator('iframe[title="SNAKE 032"]');
   await snake.getByRole("button",{name:"Start game"}).click();
   await snake.getByRole("img",{name:/Snake board/}).waitFor();
-  await page.keyboard.press("w");
-  await page.keyboard.press("Space");
+  if(mobile){
+    await snake.getByRole("button",{name:"Pause",exact:true}).tap();
+  }else{
+    await page.keyboard.press("w");
+    await page.keyboard.press("Space");
+  }
   await snake.getByRole("heading",{name:"Take your time."}).waitFor();
   assert.deepEqual(await readLocation(),before);
 

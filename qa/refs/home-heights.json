@@ -1,0 +1,253 @@
+{
+  "measuredAt": "2026-12-25T21:00:33.596Z",
+  "base": "http://127.0.0.1:3011",
+  "siteCommit": "d57733c04181f75133ab5edcb772ce5165da9dba",
+  "command": "npm run build:export && node scripts/serve-static.mjs out & node scripts/measure-home-height.mjs",
+  "views": {
+    "390": {
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 1
+      },
+      "pageHeight": 8903,
+      "bodyHeight": 8903,
+      "docOverflow": 0,
+      "sections": [
+        {
+          "name": "ho-hero",
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 709.23,
+          "bottom": 709.23,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-intro",
+          "x": 0,
+          "y": 1015.73,
+          "w": 390,
+          "h": 1207.81,
+          "bottom": 2223.55,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-play-sec",
+          "x": 0,
+          "y": 2223.55,
+          "w": 390,
+          "h": 351.59,
+          "bottom": 2575.14,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-featured",
+          "x": 0,
+          "y": 2575.14,
+          "w": 390,
+          "h": 2832.95,
+          "bottom": 5408.09,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-what",
+          "x": 0,
+          "y": 5408.09,
+          "w": 390,
+          "h": 1299.95,
+          "bottom": 6708.05,
+          "bg": "rgb(255, 98, 0)"
+        },
+        {
+          "name": "ho-clients",
+          "x": 0,
+          "y": 6708.05,
+          "w": 390,
+          "h": 1688.7,
+          "bottom": 8396.75,
+          "bg": "rgb(0, 0, 0)"
+        },
+        {
+          "name": "ho-close",
+          "x": 0,
+          "y": 8396.75,
+          "w": 390,
+          "h": 208.31,
+          "bottom": 8605.06,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-foot",
+          "x": 0,
+          "y": 8605.06,
+          "w": 390,
+          "h": 297.63,
+          "bottom": 8902.69,
+          "bg": "rgb(0, 0, 0)"
+        }
+      ],
+      "ledger": {
+        "x": 0,
+        "y": 709.23,
+        "w": 390,
+        "h": 306.5,
+        "bottom": 1015.73
+      },
+      "ledgerHead": {
+        "x": 16,
+        "y": 725.23,
+        "w": 358,
+        "h": 26.5,
+        "bottom": 751.73
+      },
+      "ledgerHeadStyle": {
+        "display": "flex",
+        "fontSize": 10,
+        "lineHeight": 15.5,
+        "paddingBottom": 10,
+        "borderBottom": 1
+      },
+      "featuredHead": {
+        "x": 20,
+        "y": 2619.14,
+        "w": 350,
+        "h": 42.31,
+        "bottom": 2661.45
+      }
+    },
+    "1440": {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "dpr": 1
+      },
+      "pageHeight": 7771,
+      "bodyHeight": 7771,
+      "docOverflow": 0,
+      "sections": [
+        {
+          "name": "ho-hero",
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 900,
+          "bottom": 900,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-intro",
+          "x": 0,
+          "y": 1078.5,
+          "w": 1440,
+          "h": 620,
+          "bottom": 1698.5,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-play-sec",
+          "x": 0,
+          "y": 1698.5,
+          "w": 1440,
+          "h": 299,
+          "bottom": 1997.5,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-featured",
+          "x": 0,
+          "y": 1997.5,
+          "w": 1440,
+          "h": 2072,
+          "bottom": 4069.5,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-what",
+          "x": 0,
+          "y": 4069.5,
+          "w": 1440,
+          "h": 1217,
+          "bottom": 5286.5,
+          "bg": "rgb(255, 98, 0)"
+        },
+        {
+          "name": "ho-clients",
+          "x": 0,
+          "y": 5286.5,
+          "w": 1440,
+          "h": 1491,
+          "bottom": 6777.5,
+          "bg": "rgb(0, 0, 0)"
+        },
+        {
+          "name": "ho-close",
+          "x": 0,
+          "y": 6777.5,
+          "w": 1440,
+          "h": 420,
+          "bottom": 7197.5,
+          "bg": "rgb(255, 255, 255)"
+        },
+        {
+          "name": "ho-foot",
+          "x": 0,
+          "y": 7197.5,
+          "w": 1440,
+          "h": 573,
+          "bottom": 7770.5,
+          "bg": "rgb(0, 0, 0)"
+        }
+      ],
+      "ledger": {
+        "x": 160,
+        "y": 900,
+        "w": 1120,
+        "h": 178.5,
+        "bottom": 1078.5
+      },
+      "ledgerHead": {
+        "x": 184,
+        "y": 920,
+        "w": 1072,
+        "h": 26.5,
+        "bottom": 946.5
+      },
+      "ledgerHeadStyle": {
+        "display": "flex",
+        "fontSize": 10,
+        "lineHeight": 15.5,
+        "paddingBottom": 10,
+        "borderBottom": 1
+      },
+      "featuredHead": {
+        "x": 72,
+        "y": 2057.5,
+        "w": 1296,
+        "h": 118.67,
+        "bottom": 2176.17
+      }
+    }
+  },
+  "history": {
+    "pass17": {
+      "pageHeight": 6447,
+      "ledgerHeadHeight": 11,
+      "ledgerHeight": 291,
+      "ledgerY": 677.64,
+      "currentLedgerHeadHeight": 26.5,
+      "conclusion": "stale or partial export before all home CSS applied: the 11px ledger head contradicts the CSS box 15.5 + 10 + 1 = 26.5px; it is not a height-code regression."
+    },
+    "r405": {
+      "commit": "5f88f7e18b9226635b634b0085cb79e715ef473e",
+      "beforeCredits": 21,
+      "afterCredits": 26,
+      "deltaPx": 124,
+      "beforePageHeight390": 8779,
+      "afterPageHeight390": 8903,
+      "beforeClientsHeight": 1564.7,
+      "afterClientsHeight": 1688.7,
+      "cause": "R-405 added five creator credits and changed .ho-clients-wall to height:auto; at 390 the wall is two columns of 62px rows: ceil(21/2)=11 rows to ceil(26/2)=13 rows, +2*62=124px."
+    }
+  }
+}

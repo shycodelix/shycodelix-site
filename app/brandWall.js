@@ -16,6 +16,7 @@ export const MARKS = [
   { name: "Tencent Games", src: "/brands/tencent-games.png", width: 174, height: 82, ink: "light" },
   { name: "VNG Corporation", src: "/brands/vng-corporation.png", width: 1441, height: 285, ink: "light" },
   { name: "Glitch Agency", src: "/brands/glitch-agency-mark.svg", width: 200, height: 200, ink: "dark" },
+  { name: "ArcherPerezz", src: "/brands/archerperezz.png", width: 1600, height: 492, ink: "dark" },
   { name: "AXA Philippines", src: "/brands/axa-philippines-mark.svg", width: 100, height: 100, ink: "dark" },
   { name: "Whatnot", src: "/brands/whatnot.svg", width: 512, height: 99, ink: "dark" },
   { name: "Abaddon Esports", src: "/brands/abaddon-esports-mark.png", width: 2048, height: 2048, ink: "dark" },
@@ -31,11 +32,13 @@ export const MARKS = [
 // a drawn logo would say something nobody can licence.
 export const WORDMARKS = [
   "UNITY Productions",
+  "FIFINE", "Zendee", "Seyrah", "Abcidef",
 ];
 
 export const WALL_ORDER = [
   "Avante Esports", "AcadArena", "Amazon", "BOOM Esports", "DoorDash", "McDonald's",
   "Drippy Lab", "PUBG Mobile Esports", "Tencent Games", "VNG Corporation",
-  "Glitch Agency", "AXA Philippines", "Whatnot", "Abaddon Esports", "Lionne Esports",
+  "Glitch Agency", "FIFINE", "ArcherPerezz", "Zendee", "Seyrah", "Abcidef",
+  "AXA Philippines", "Whatnot", "Abaddon Esports", "Lionne Esports",
   "Polaris Esports", "UNITY Productions", "Alorica", "IntouchCX", "Nooga Taxi", "Gazoop",
 ];

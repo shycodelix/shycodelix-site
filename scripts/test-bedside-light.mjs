@@ -1,0 +1,173 @@
+/* R-348: the authored suite is one unlit mesh, so its vertex colours carry the lamp light.
+   These run the real furnishHome and mountInteriors against the shipped GLB's own data. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as THREE from "three";
+import { furnishHome } from "../lib/penthouse/home.js";
+import { mountInteriors } from "../lib/penthouse/prep.js";
+import { LAMP_REACH } from "../lib/penthouse/bedside-light.js";
+import { createPenthouse, currentRoom, interact, grab, movePenthouse } from "../lib/penthouse/runtime.js";
+
+const file = readFileSync(new URL("../public/assets/skyhouse/bedroom.glb", import.meta.url));
+const jsonBytes = file.readUInt32LE(12), gltf = JSON.parse(file.toString("utf8", 20, 20 + jsonBytes));
+function accessor(i, Type, size) {
+  const { count, bufferView } = gltf.accessors[i], view = gltf.bufferViews[bufferView];
+  const at = 28 + jsonBytes + (view.byteOffset || 0);
+  return new Type(file.buffer.slice(file.byteOffset + at, file.byteOffset + at + count * size * Type.BYTES_PER_ELEMENT));
+}
+const [part] = gltf.meshes[0].primitives;
+function suite() {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(accessor(part.attributes.POSITION, Float32Array, 3), 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(accessor(part.attributes.TEXCOORD_0, Float32Array, 2), 2));
+  geometry.setAttribute("color", new THREE.BufferAttribute(accessor(part.attributes.COLOR_0, Uint16Array, 4), 4, true));
+  geometry.setIndex(new THREE.BufferAttribute(accessor(part.indices, Uint16Array, 1), 1));
+  const root = new THREE.Group();
+  root.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  return root;
+}
+
+function house() {
+  globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
+  const scene = new THREE.Scene(), dynamic = new Set(), state = createPenthouse(), cube = new THREE.BoxGeometry(), requests = [];
+  const mat = (color, options) => new THREE.MeshStandardMaterial({ color, ...options });
+  const add = (parent, geometry, material, x, y, z) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
+  const block = (parent, x, y, z, w, h, d, material) => { const mesh = add(parent, cube, material, x, y, z); mesh.scale.set(w, h, d); return mesh; };
+  const flat = mat(0x888888);
+  const mats = new Proxy({}, { get: () => flat });
+  const home = furnishHome(scene, state, { block, add, mat, lit: flat, dim: flat, glass: flat, panelGold: flat, mats, batchFurniture() {}, dynamic });
+  const bed = new THREE.Group(); scene.add(bed); dynamic.add(bed);
+  const sets = mountInteriors(scene, dynamic, state.doors, bed, { load: (url, ok, _, fail) => requests.push({ url, ok, fail }) });
+  Object.assign(state.room.player, { x: 5.98, z: -4.4 });
+  let mesh;
+  const frame = () => { home.update(state.room.elapsed); sets.update(state.room.player, currentRoom(state)); };
+  frame();
+  const pending = () => requests.find((r) => r.url.endsWith("/bedroom.glb"));
+  return {
+    state, scene, bed, sets, home, frame,
+    arrive() { const root = suite(); mesh = root.children[0]; pending().ok({ scene: root }); return root; },
+    missing() { pending().fail(new Error("404")); },
+    lamps(left, right) { state.flags.bedLamp = left; state.flags.rightLamp = right; frame(); return this.colors(); },
+    colors() { const c = mesh.geometry.attributes.color; return Float32Array.from({ length: c.count * 4 }, (_, i) => c.getComponent(i >> 2, i & 3)); },
+    color: () => mesh.geometry.attributes.color, mesh: () => mesh,
+  };
+}
+const point = accessor(part.attributes.POSITION, Float32Array, 3);
+const near = (i, x) => Math.hypot(point[i * 3] - x, point[i * 3 + 1] - 1.14, point[i * 3 + 2] + 6.83);
+const count = point.length / 3, LEFT = 4.58, RIGHT = 8.05;
+/** Mean added light over the vertices picked. */
+const gain = (a, b, pick) => { let sum = 0, n = 0; for (let i = 0; i < count; i++) if (pick(i)) { n++; for (let c = 0; c < 3; c++) sum += b[i * 4 + c] - a[i * 4 + c]; } assert.ok(n > 20); return sum / n; };
+
+test("each switch warms its own side of the bed and off restores every neutral colour exactly", () => {
+  const h = house(); h.arrive(); h.frame();
+  const off = h.colors(), source = accessor(part.attributes.COLOR_0, Uint16Array, 4);
+  assert.deepEqual(off, Float32Array.from(source, (n) => n / 65535), "neutral is the authored colour");
+  const left = h.lamps(true, false), right = h.lamps(false, true), both = h.lamps(true, true);
+  const byLeft = (i) => near(i, LEFT) < 1.1, byRight = (i) => near(i, RIGHT) < 1.1;
+  assert.ok(gain(off, left, byLeft) > .05, "left lamp reaches the bed and nightstand");
+  assert.ok(gain(off, right, byRight) > .05, "right lamp reaches the bed and nightstand");
+  assert.ok(gain(off, left, byLeft) > 8 * gain(off, left, byRight));
+  assert.ok(gain(off, right, byRight) > 8 * gain(off, right, byLeft));
+  for (let i = 0; i < off.length; i++)
+    assert.ok(Math.abs(both[i] - (left[i] + right[i] - off[i])) < 1e-6, "both is exactly the sum of the two lamps");
+  assert.deepEqual(h.lamps(false, false), off);
+  for (let i = 0; i < 40; i++) h.lamps(!!(i & 1), !!(i & 2));
+  assert.deepEqual(h.lamps(false, false), off, "no drift after 40 switches");
+});
+
+test("the light is warm, bounded and local; distant vertices and alpha keep their bits", () => {
+  const h = house(); h.arrive(); h.frame();
+  const off = h.colors(), both = h.lamps(true, true);
+  let far = 0;
+  for (let i = 0; i < count; i++) {
+    const [r, g, b] = [0, 1, 2].map((c) => both[i * 4 + c] / Math.max(off[i * 4 + c], 1e-9));
+    assert.equal(both[i * 4 + 3], off[i * 4 + 3]);
+    if (off[i * 4 + 2] > .001) assert.ok(r >= g - 1e-5 && g >= b - 1e-5 && b >= 1 - 1e-5, "never cools or darkens");
+    assert.ok(r < 2, "never more than doubles");
+    if (near(i, LEFT) >= LAMP_REACH && near(i, RIGHT) >= LAMP_REACH) { far++; for (let c = 0; c < 4; c++) assert.equal(both[i * 4 + c], off[i * 4 + c]); }
+  }
+  assert.ok(far > 100, "the suite has vertices out of reach");
+});
+
+test("the glow is strong enough to see on linen, headboard and nightstand, not just measurable", () => {
+  const h = house(); h.arrive(); h.frame();
+  const off = h.colors(), left = h.lamps(true, false);
+  // Mean relative red gain over whole surfaces on the left half. A few percent is invisible in the room.
+  const zones = { pillows: [5.2, 6.3, .5, 1, -7.4, -6.7, .16], headboard: [5.2, 6.2, .4, 1.2, -7.5, -7.3, .16],
+    nightstand: [4.2, 4.9, .5, .65, -7.2, -6.5, .3], duvet: [5.2, 6.3, .4, .6, -6.5, -5.2, .12] };
+  for (const [name, [x0, x1, y0, y1, z0, z1, least]] of Object.entries(zones)) {
+    let was = 0, now = 0;
+    for (let i = 0; i < count; i++) {
+      const [x, y, z] = point.subarray(i * 3, i * 3 + 3);
+      if (x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1) { was += off[i * 4]; now += left[i * 4]; }
+    }
+    assert.ok(now / was - 1 > least, `${name} gains ${(now / was - 1).toFixed(3)}`);
+  }
+});
+
+test("a late model takes the current lamps, and an idle frame uploads nothing", () => {
+  const h = house();
+  h.state.flags.bedLamp = true; h.frame();
+  h.arrive(); h.frame();
+  const late = h.colors();
+  h.lamps(false, false);
+  assert.notDeepEqual(h.colors(), late);
+  assert.deepEqual(h.lamps(true, false), late, "late arrival equals switching after load");
+  const version = h.color().version;
+  for (let i = 0; i < 30; i++) h.frame();
+  assert.equal(h.color().version, version);
+});
+
+test("geometry, material and the scene graph stay the same", () => {
+  const h = house(), root = h.arrive(), mesh = h.mesh(), { geometry, material } = mesh;
+  const kept = [geometry.index, geometry.attributes.position, geometry.attributes.uv], nodes = [], lights = [];
+  h.scene.traverse((o) => { nodes.push(o); if (o.isLight) lights.push(o); });
+  h.frame(); h.lamps(true, true);
+  const after = []; h.scene.traverse((o) => after.push(o));
+  assert.equal(after.length, nodes.length); assert.equal(root.children.length, 1);
+  assert.deepEqual([mesh.geometry, mesh.material], [geometry, material]);
+  assert.deepEqual([geometry.index, geometry.attributes.position, geometry.attributes.uv], kept);
+  assert.deepEqual(Object.keys(geometry.attributes).sort(), ["color", "position", "uv"]);
+  assert.deepEqual(Array.from(geometry.attributes.position.array), Array.from(point));
+  assert.equal(lights.length, h.scene.children.filter((o) => o.isLight).length);
+});
+
+test("a missing model keeps the fallback bed, and disposal leaves a stale mesh alone", () => {
+  const lost = house(); lost.missing();
+  lost.state.flags.bedLamp = lost.state.flags.rightLamp = true;
+  assert.doesNotThrow(() => { lost.frame(); lost.frame(); });
+  assert.equal(lost.bed.visible, true);
+  const h = house(); h.arrive(); h.frame(); h.lamps(true, false);
+  const before = h.colors(), version = h.color().version;
+  h.sets.dispose();
+  h.state.flags.bedLamp = false; h.state.flags.rightLamp = true;
+  assert.doesNotThrow(() => h.home.update(0));
+  assert.deepEqual(h.colors(), before); assert.equal(h.color().version, version);
+  const late = house(); late.sets.dispose();
+  late.state.flags.bedLamp = true;
+  late.arrive(); assert.doesNotThrow(() => late.home.update(0));
+});
+
+test("the real switches do it, standing and lying down, without touching the simulation", () => {
+  const h = house(); h.arrive(); h.frame();
+  const off = h.colors(), { state } = h, control = createPenthouse();
+  Object.assign(state.room.player, { x: 4.54, z: -5.9 });
+  assert.ok(interact(state, "lamp").ok); h.frame();
+  assert.notDeepEqual(h.colors(), off);
+  assert.ok(interact(state, "lamp").ok); h.frame();
+  assert.deepEqual(h.colors(), off);
+  Object.assign(state.room.player, { x: 5.98, z: -4.4 });
+  assert.ok(interact(state, "bed").ok);
+  for (let i = 0; i < 60; i++) movePenthouse(state, {});
+  const lying = JSON.stringify(state.room.player);
+  assert.ok(grab(state).ok); h.frame();
+  assert.equal(state.flags.bedLamp, true); assert.notDeepEqual(h.colors(), off);
+  assert.equal(JSON.stringify(state.room.player), lying); assert.equal(state.rest, "bed");
+  // The same inputs with no renderer attached must give the same simulation.
+  Object.assign(control.room.player, { x: 5.98, z: -4.4 });
+  assert.ok(interact(control, "bed").ok);
+  for (let n = 0; n < 60; n++) movePenthouse(control, {});
+  assert.deepEqual(state.room.boxes, control.room.boxes);
+  assert.deepEqual(state.room.player, control.room.player);
+});

@@ -7,6 +7,9 @@ import styles from "./Penthouse.module.css";
 export default function StudioPC({onExit}) {
   const [game,setGame]=useState(null);
   const dialog=useRef(null),frame=useRef(null),back=useRef(null);
+  // A thumb can still be on the walk stick when the PC opens over it. Lifting it
+  // must not press whatever game is underneath, so a press has to start in here.
+  const pressed=useRef(false);
   useEffect(()=>{
     const popup=dialog.current;
     popup.showModal();
@@ -23,7 +26,10 @@ export default function StudioPC({onExit}) {
     if(game)frame.current?.focus();
     else back.current?.focus();
   },[game]);
-  return <dialog ref={dialog} className={styles.studioPC} aria-label="Skyhouse Studio PC" onCancel={(event)=>{event.preventDefault();onExit();}}>
+  return <dialog ref={dialog} className={styles.studioPC} aria-label="Skyhouse Studio PC" onPointerDownCapture={()=>{pressed.current=true;}} onPointerCancelCapture={()=>{pressed.current=false;}} onClickCapture={(event)=>{
+    if(event.detail>0&&!pressed.current){event.preventDefault();event.stopPropagation();}
+    pressed.current=false;
+  }} onCancel={(event)=>{event.preventDefault();onExit();}}>
     <header>
       <strong>SKYHOUSE / STUDIO PC</strong>
       {game&&<button type="button" onClick={()=>setGame(null)}>Game library</button>}

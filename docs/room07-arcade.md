@@ -1,4 +1,6 @@
-# Room 07 — the PC, and the three games on it
+# Room 03 — the PC, and the three games on it
+
+The renamed studio retains the original `room07` identifiers, routes and saves.
 
 The monitor in the Streamer Room is one object in the room. It runs three games,
 and they run inside the room: no route, no new page, no second scene. The room's

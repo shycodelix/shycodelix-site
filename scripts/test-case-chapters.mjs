@@ -201,3 +201,13 @@ test("the chapter links and the focused chapter show a visible focus ring at eve
   assert.match(css, /\.st-sec:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--ed-blue\);/s);
   assert.doesNotMatch(css.slice(css.indexOf(".st-chapters"), css.indexOf(".st-body")), /outline:\s*(?:none|0)\b/);
 });
+
+
+test("Glitch Agency credits the SEA creators separately from the closed FIFINE campaign", () => {
+  const credit = caseStudies["glitch-agency"].sections.find((section) => section.h === "SEA creators and brand partnerships");
+  assert.ok(credit, "named case chapter");
+  assert.equal(credit.n, "03");
+  assert.match(credit.p[0], /SEA creator portfolio at Glitch Agency includes ArcherPerezz, Zendee, Seyrah and Abcidef/);
+  assert.match(credit.p[1], /closed a content marketing campaign deal with FIFINE for Seyrah/);
+  assert.equal(credit.p.length, 2, "only owner-confirmed creator and campaign facts");
+});

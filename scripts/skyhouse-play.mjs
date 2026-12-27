@@ -7,7 +7,7 @@ const origin=process.argv[2]||"http://127.0.0.1:3425", folder=process.argv[3];
 if(folder)mkdirSync(folder,{recursive:true});
 const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{
-  for(const width of (process.argv[4]?[Number(process.argv[4])]:[390,900])){
+  for(const width of (Number(process.argv[4])?[Number(process.argv[4])]:[390,900])){
     const mobile=width===390;
     const page=await browser.newPage({viewport:{width,height:mobile?820:660},hasTouch:mobile,isMobile:mobile});
     const errors=[];
@@ -59,7 +59,9 @@ try{
       await delay(9);
     }
     try{
+      const prep = page.waitForResponse(r=>r.url().endsWith("/assets/skyhouse/prep.glb") && r.ok(), {timeout:60000});
       await visit();
+      await prep;
       await go("x",-6.98);await go("z",3.89);
       await use(/Open fridge/);await delay(40);await shot("fridge");
       await use(/Grab meal/,"g");await shot("empty-shelf");
@@ -85,6 +87,23 @@ try{
       console.log(width,"fridge, carry, microwave timer, retrieve and store passed");
       await go("z",1.68);await use(/Open drawers/);await delay(32);await use(/Close drawers/);
       await go("z",.8);await use(/Run kitchen tap/);await use(/Stop kitchen tap/);
+      // Turn before the foyer seat even with a late touch release.
+      await go("z",5.45);await go("x",.7);
+      await page.waitForSelector('[data-zone="entry"][data-meal="fridge"][data-hot="false"]:not([data-held])',{timeout:110000});
+      console.log(width,"drawers, tap, kitchen exit and tray cooled");
+      if(process.argv.includes("--kitchen")){
+        await go("z",3.8);await use(/Room 03 studio door/);await delay(66);
+        await go("x",3.6);
+        assert.equal(await scene.getAttribute("data-zone"),"studio");
+        await go("x",.7);await go("z",6.2);
+        assert.equal(await scene.getAttribute("data-zone"),"entry");
+        const back=scene.getByRole("link",{name:"Back to Play"});
+        if(mobile)await back.tap();else await back.click();
+        await page.waitForURL("**/play/");
+        assert.deepEqual(errors,[]);
+        console.log(width,"studio door both ways and Back to Play passed");
+        continue;
+      }
       await visit();
       await go("z",-4.64);await use(/Suite door/);await delay(66);
       // The bed frame can stop the player before a fixed x, already within reach.
@@ -101,11 +120,11 @@ try{
       await go("z",-1.29);await go("x",6.76);await use(/Start the rain/);await delay(28);await shot("shower");
       await use(/Stop shower/);await go("z",-.42);await go("x",7.32);await use(/Flush/);
       console.log(width,"basin, shower and flush passed");
-      await visit();await go("z",3.8);await use(/Studio door/);await delay(66);
+      await visit();await go("z",3.8);await use(/Room 03 studio door/);await delay(66);
       await go("x",5.41);await go("z",5.26);await use(/Switch the studio/);
       await go("z",3.65);await go("x",6.92);
       const before=await floorPosition(scene);
-      const shelf=scene.getByRole("button",{name:/Enter Room 07/});if(mobile)await shelf.tap();else await shelf.click();
+      const shelf=scene.getByRole("button",{name:/Enter Room 03/});if(mobile)await shelf.tap();else await shelf.click();
       const room=scene.locator('[data-room="room07"][data-ready="true"]');
       await room.waitFor();
       const back=scene.getByRole("button",{name:/Return to penthouse/});
@@ -113,7 +132,8 @@ try{
       await room.waitFor({state:"detached"});
       await delay(12);
       assert.deepEqual(await floorPosition(scene),before,"studio x/z after returning");
-      console.log(width,"studio door, desk and original Room 07 passed");
+      assert.ok(await scene.evaluate(root=>root.querySelector("canvas")===document.activeElement),"Room 03 restores movement focus");
+      console.log(width,"studio door, desk and Room 03 passed");
       assert.deepEqual(errors,[]);
     }catch(err){
       console.error(page.url(),await floorPosition(scene),await scene.innerText(),errors);

@@ -3,8 +3,9 @@
  * measure-home-sections — read the editorial home back out of a real render and
  * prove the reveal contract at 1440×900 and 390×844.
  *
- * Targets (2026-12-15, 1440×900): page 7592; featured work white y1819 h2072;
- * what i do orange rgb(255,98,0) y3891 h1217; clients black y5108 h1491;
+ * Targets (2026-12-23, 1440×900, after the R-275 ledger): page 7771;
+ * featured work white y1997.5 h2072; what i do orange rgb(255,98,0)
+ * y4069.5 h1217; clients black y5286.5 h1491;
  * section headings 129px Outfit; at least 34 images and 6 videos; and every
  * `.reveal` section at opacity 1 on load, after jumping to each section, after
  * a real wheel scroll, after reload at a scroll position and after back
@@ -27,13 +28,13 @@ const REVEAL = ["ho-intro", "ho-play-sec", "ho-featured", "ho-what", "ho-clients
 
 const TARGETS = {
   "ho-hero": { y: 0, h: 900 },
-  "ho-intro": { y: 900, h: 620 },
-  "ho-play-sec": { y: 1520, h: 299 },
-  "ho-featured": { y: 1819, h: 2072, bg: "rgb(255, 255, 255)" },
-  "ho-what": { y: 3891, h: 1217, bg: "rgb(255, 98, 0)" },
-  "ho-clients": { y: 5108, h: 1491, bg: "rgb(0, 0, 0)" },
-  "ho-close": { y: 6599, h: 420 },
-  "ho-foot": { y: 7019, h: 573, bg: "rgb(0, 0, 0)" },
+  "ho-intro": { y: 1078.5, h: 620 },
+  "ho-play-sec": { y: 1698.5, h: 299 },
+  "ho-featured": { y: 1997.5, h: 2072, bg: "rgb(255, 255, 255)" },
+  "ho-what": { y: 4069.5, h: 1217, bg: "rgb(255, 98, 0)" },
+  "ho-clients": { y: 5286.5, h: 1491, bg: "rgb(0, 0, 0)" },
+  "ho-close": { y: 6777.5, h: 420 },
+  "ho-foot": { y: 7197.5, h: 573, bg: "rgb(0, 0, 0)" },
 };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
@@ -151,7 +152,7 @@ async function readView(width, height, mobile, shots) {
       if (t.bg) check(s.bg === t.bg, `${s.name} background ${s.bg}, target ${t.bg}`);
       console.log(`${s.name.padEnd(13)}${String(s.y).padStart(8)}${String(t.y).padStart(9)}${String(dy).padStart(8)}${String(s.h).padStart(9)}${String(t.h).padStart(9)}${String(dh).padStart(8)}   ${s.bg}`);
     }
-    check(geom.pageHeight === 7592, `page height ${geom.pageHeight}, target 7592`);
+    check(geom.pageHeight === 7771, `page height ${geom.pageHeight}, target 7771`);
     check(geom.overflow <= 0, `horizontal overflow at 1440 is ${geom.overflow}px`);
     check(geom.h1Count === 1, `h1 count ${geom.h1Count}`);
     check(geom.images >= 34, `images ${geom.images}, target at least 34`);
@@ -240,6 +241,41 @@ async function readView(width, height, mobile, shots) {
   view.longTasksMs = await page.evaluate(() => window.__longTasks || []);
   view.scriptKb = await page.evaluate(() => Math.round(performance.getEntriesByType("resource").filter((r) => r.initiatorType === "script").reduce((sum, r) => sum + r.transferSize, 0) / 1024));
   console.log(`  scripts ${view.scriptKb} KiB; long tasks ${JSON.stringify(view.longTasksMs)}; load ${loadMs}ms`);
+
+  // R-405: the fourth desktop row (thirteen at 390) must not overlap
+  // the media strip, and the official mark must actually decode.
+  const archer = page.locator('.ho-clients-wall img[alt="ArcherPerezz logo"]');
+  await archer.scrollIntoViewIfNeeded();
+  await archer.evaluate((img) => img.decode());
+  view.credits = await page.evaluate(() => {
+    const wall = document.querySelector(".ho-clients-wall");
+    const slots = [...wall.children].map((el) => ({
+      name: el.textContent.trim(),
+      bottom: el.getBoundingClientRect().bottom,
+    }));
+    const mark = wall.querySelector('img[alt="ArcherPerezz logo"]');
+    return {
+      names: slots.map((s) => s.name),
+      lastBottom: Math.max(...slots.map((s) => s.bottom)),
+      wallBottom: wall.getBoundingClientRect().bottom,
+      mediaTop: document.querySelector(".ho-clients-media").getBoundingClientRect().top,
+      archerImage: [mark.naturalWidth, mark.naturalHeight],
+    };
+  });
+  for (const name of ["FIFINE", "ArcherPerezz", "Zendee", "Seyrah", "Abcidef"]) {
+    check(view.credits.names.filter((n) => n === name).length === 1, `${width}: ${name} is in the wall exactly once`);
+    check(await page.locator(".ho-brands-group").first().locator(".ho-brands-name").filter({ hasText: name }).count() === 1, `${width}: ${name} is in the first ticker loop`);
+  }
+  check(view.credits.names.length === 26 && new Set(view.credits.names).size === 26, `${width}: 26 distinct credits`);
+  check(view.credits.lastBottom <= view.credits.wallBottom + 1 && view.credits.lastBottom <= view.credits.mediaTop, `${width}: wall rows stay above media`);
+  check(view.credits.archerImage.join("x") === "1600x492", `${width}: ArcherPerezz's official mark decoded`);
+  await page.goto(`${BASE}/work/glitch-agency/`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.getByRole("heading", { name: "SEA creators and brand partnerships" }).waitFor();
+  const caseText = await page.locator(".st-body").innerText();
+  check(caseText.includes("My SEA creator portfolio at Glitch Agency includes ArcherPerezz, Zendee, Seyrah and Abcidef."), `${width}: all four creator credits in actual case`);
+  check(caseText.includes("I closed a content marketing campaign deal with FIFINE for Seyrah."), `${width}: closed FIFINE deal in actual case`);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width}: case horizontal fit`);
+  console.log(`  Glitch credits ${width}: ${view.credits.names.length} distinct wall slots, ArcherPerezz ${view.credits.archerImage.join("x")}, rows contained and case credits present`);
 
   await ctx.close();
   return view;
