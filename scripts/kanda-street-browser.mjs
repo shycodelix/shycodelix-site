@@ -1,6 +1,7 @@
 // R-465: call the lift, cross the lobby, stand on the street, come home to the
-// same spot. Real keys and touch; no state is injected.
-// Usage: node scripts/kanda-street-browser.mjs <origin> [mobile|map|desktop] [shot-prefix]
+// same spot. The guide's answer goes along to the street, but the lift's own cue
+// wins in the lift. Real keys and touch; no state is injected.
+// Usage: node scripts/kanda-street-browser.mjs <origin> [mobile|landscape|map|desktop] [shot-prefix]
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { floorPosition } from "./lib/open-world.mjs";
@@ -9,9 +10,29 @@ import { stickPoint } from "./lib/touch-stick.mjs";
 const [origin = "http://127.0.0.1:3001", only, shots] = process.argv.slice(2), timeout = 90000;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 
+const PHONES = { mobile: { width: 390, height: 844 }, landscape: { width: 844, height: 390 } };
+
+/** Every control and line of text: whole, on screen, clear of the others, and on top where it is pressed. */
+const layoutFaults = (street) => street.evaluate((el) => {
+  const text = el.querySelector("footer [role=status]"), range = document.createRange(); range.selectNodeContents(text);
+  const buttons = [...el.querySelectorAll("button")], parts = [...buttons.map((b) => [b.innerText.trim(), b]), ["stick", el.querySelector("[data-stick]")], ["subtitle", range], ["place", el.querySelector("strong").parentElement]];
+  if (el.dataset.ready === "ready") parts.push(["map", el.querySelector("svg")]);
+  const boxes = parts.map(([name, part]) => [name, part.getBoundingClientRect()]), faults = [];
+  boxes.forEach(([name, a], i) => {
+    if (!a.width || !a.height || a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) faults.push(`${name} is off screen`);
+    for (const [other, b] of boxes.slice(i + 1)) if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) faults.push(`${name} overlaps ${other}`);
+  });
+  for (const part of [...buttons, el.querySelector("[data-stick]"), text]) {
+    const b = part.getBoundingClientRect(), top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    if (!part.contains(top)) faults.push(`${part.innerText || "stick"} is covered by ${top?.outerHTML.slice(0, 60)}`);
+  }
+  if (text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1) faults.push("subtitle is cut off");
+  return faults;
+});
+
 async function run(name) {
-  const mobile = name === "mobile";
-  const page = await browser.newPage({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: shots ? 2 : 1 });
+  const mobile = name in PHONES;
+  const page = await browser.newPage({ viewport: PHONES[name] || { width: 1440, height: 900 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: shots ? 2 : 1 });
   page.setDefaultTimeout(timeout);
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   try {
@@ -42,6 +63,9 @@ async function run(name) {
     if (name === "map") { await street.locator("canvas").evaluate((el) => el.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()); await at("ready", "map"); }
     await at("lift", "open");
     if (shots) await page.screenshot({ path: `${shots}-${name}-lift.png` });
+    const says = () => street.locator("footer [role=status]").innerText(), answer = /[가-힣].*미터 · .+ m on foot/;
+    const clear = async (where) => { const faults = await layoutFaults(street); assert.equal(faults.length, 0, `${where}: ${faults.join("; ")}`); };
+    await clear("lift");
     const pos = (axis) => street.evaluate((el, a) => Number(el.dataset[a]), axis);
     const past = (z) => [([a, b]) => { const v = Number(document.querySelector('dialog[aria-label="Seoul street"]').dataset.z); return a < 0 ? v < b : v > b; }, z];
     if (!mobile) await street.locator("canvas").focus();
@@ -49,10 +73,12 @@ async function run(name) {
     await hold(street, "up", "w", () => [...document.querySelectorAll('dialog[aria-label="Seoul street"] button')].some((b) => b.innerText.includes("Ask the way")));
     // The guide answers, in Korean with English after it.
     await press(street.getByRole("button", { name: /Ask the way/ })); await page.waitForFunction(() => /미터 · .* m on foot/.test(document.querySelector('dialog[aria-label="Seoul street"] footer')?.innerText || ""), null, { timeout });
+    const told = await says(); await clear("guide");
     if (shots) await page.screenshot({ path: `${shots}-${name}-lobby.png` });
     await press(street.getByRole("button", { name: "Jog" })); if (!mobile) await street.locator("canvas").focus();
     await hold(street, "up", "w", ...past([1, 188])); await at("place", "street");
     assert.equal(await street.getByRole("button", { name: /Ride|Ask/ }).count(), 0, "no prompts for closed shops");
+    assert.match(told, answer); assert.equal(await says(), told, "the guide's answer is still there to follow on the street"); await clear("street");
     if (name !== "map") {
       // A right position over an empty picture is still a broken street.
       const png = (await street.locator("canvas").screenshot({ scale: "css" })).toString("base64"), look = await street.evaluate((el) => el.dataset.pitch);
@@ -67,8 +93,13 @@ async function run(name) {
     const calls = await street.locator("canvas").evaluate((el) => `${el.dataset.calls} draw calls, ${el.dataset.triangles} triangles`);
     if (shots) await page.screenshot({ path: `${shots}-${name}-street.png` });
     await hold(street, "down", "s", ...past([-1, 169.4])); await at("place", "lift");
+    // Back in the lift, the way home is the cue: the old answer must not hide it.
+    const ride = street.getByRole("button", { name: /Ride up home/ }); await ride.waitFor();
+    if (shots) await page.screenshot({ path: `${shots}-${name}-return.png` });
+    const cue = await says();
+    assert.match(cue, /ride back up/, `the lift says how to get home, not "${cue}"`); assert.doesNotMatch(cue, answer); await clear("return lift");
     const cab = { x: await pos("x"), z: await pos("z") };
-    await press(street.getByRole("button", { name: /Ride up home/ }));
+    await press(ride);
     await street.waitFor({ state: "detached" });
     await page.waitForFunction(() => document.activeElement?.tagName === "CANVAS", null, { timeout: 5000 }).catch(() => assert.fail("focus returns to the penthouse view"));
     assert.deepEqual(await place(), before, "same x, z and view at home"); assert.deepEqual(await place(), before, "and nothing drifts");
@@ -83,6 +114,6 @@ async function run(name) {
 
 try {
   const failed = [];
-  for (const name of only ? [only] : ["mobile", "map", "desktop"]) await run(name).catch((e) => { failed.push(name); console.error("FAIL", name, e.message.split("\n")[0], /browser\.mjs:\d+/.exec(e.stack)?.[0]); });
+  for (const name of only ? [only] : ["mobile", "landscape", "map", "desktop"]) await run(name).catch((e) => { failed.push(name); console.error("FAIL", name, e.message.split("\n")[0], /browser\.mjs:\d+/.exec(e.stack)?.[0]); });
   assert.deepEqual(failed, [], "R-465 street checks failed");
 } finally { await browser.close(); }
