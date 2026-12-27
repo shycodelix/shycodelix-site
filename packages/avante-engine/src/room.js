@@ -45,19 +45,11 @@ export function box(min, max, name = "box", options = {}) {
   };
 }
 
-/** Does a vertical capsule overlap this box in the XZ plane? */
-function overlapsXZ(b, x, z, radius) {
-  const nx = clamp(x, b.min[0], b.max[0]);
-  const nz = clamp(z, b.min[2], b.max[2]);
-  const dx = x - nx;
-  const dz = z - nz;
-  return dx * dx + dz * dz < radius * radius;
-}
-
 /**
  * Push the player out of every static box it has walked into, and keep its feet
- * on the floor. This is the whole collision answer for a room: resolve the
- * smallest axis, never teleport, and never let a wall be a suggestion.
+ * on the floor. This is the whole collision answer for a room: step straight
+ * back from the nearest point of the box, so a corner is round and a seam
+ * between two boxes is not there. Never let a wall be a suggestion.
  */
 export function resolvePlayer(player, blockers, radius = PLAYER.radius) {
   for (let pass = 0; pass < 3; pass += 1) {
@@ -66,9 +58,19 @@ export function resolvePlayer(player, blockers, radius = PLAYER.radius) {
       const feet = player.y;
       const head = player.y + PLAYER.height;
       if (head < b.min[1] || feet > b.max[1] - 0.02) continue;
-      if (!overlapsXZ(b, player.x, player.z, radius)) continue;
+      const nx = clamp(player.x, b.min[0], b.max[0]);
+      const nz = clamp(player.z, b.min[2], b.max[2]);
+      const dx = player.x - nx;
+      const dz = player.z - nz;
+      const apart = Math.hypot(dx, dz);
+      if (apart >= radius) continue;
+      if (apart > 0) {
+        player.x = nx + dx / apart * radius;
+        player.z = nz + dz / apart * radius;
+        continue;
+      }
 
-      // Nearest face wins: the shallowest escape is the one a body takes.
+      // Already inside. Nearest face wins: the shallowest escape is the one a body takes.
       const toMinX = Math.abs(player.x - b.min[0]);
       const toMaxX = Math.abs(b.max[0] - player.x);
       const toMinZ = Math.abs(player.z - b.min[2]);

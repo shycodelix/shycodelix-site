@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
 # Print the path of a checkout of shycodelix/avante at the revision the lock pins.
 #
-# The site does not keep a copy of the engine's Rust. It keeps a pin, and this
-# turns the pin into sources: clone once into `.cache/avante-engine/<sha>`, then
-# check out that exact commit. A pin bump therefore changes the tree the module
-# is built from, which is the whole point — a vendored copy made a pin bump a
-# comment that changed nothing a browser runs.
-#
-# The checkout is verified against the pin before its path is printed: a cache
-# that answers with another commit is the failure this exists to prevent.
-#
-#   ENGINE=$(bash scripts/fetch-engine.sh)
-#   cargo test --manifest-path "$ENGINE/crates/avante-engine/Cargo.toml"
+# 1. Clone once into `.cache/avante-engine/<sha>` and check out the exact commit.
+# 2. If git clone/fetch fails, fall back to the public commit tarball and write a
+#    revision marker. If both fail, print a clear reason and exit non-zero so
+#    callers can skip with that reason.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,17 +20,42 @@ REV=$(node -e '
 
 CACHE="${AVANTE_ENGINE_CACHE:-.cache/avante-engine}"
 DIR="$CACHE/$REV"
+URL="${AVANTE_ENGINE_TARBALL_URL:-https://codeload.github.com/shycodelix/avante/tar.gz/$REV}"
 
 if [ ! -f "$DIR/crates/avante-engine/Cargo.toml" ]; then
   mkdir -p "$CACHE"
+  CLONE_OK=1
   if [ ! -d "$DIR/.git" ]; then
-    git clone --quiet --filter=blob:none --no-checkout https://github.com/shycodelix/avante.git "$DIR"
+    if ! git clone --quiet --filter=blob:none --no-checkout https://github.com/shycodelix/avante.git "$DIR"; then
+      CLONE_OK=0
+    fi
   fi
-  git -C "$DIR" fetch --quiet --depth 1 origin "$REV"
-  git -C "$DIR" checkout --quiet "$REV"
+  if [ "$CLONE_OK" = 1 ]; then
+    if ! git -C "$DIR" fetch --quiet --depth 1 origin "$REV" || ! git -C "$DIR" checkout --quiet "$REV"; then
+      CLONE_OK=0
+    fi
+  fi
+  if [ "$CLONE_OK" != 1 ] || [ ! -f "$DIR/crates/avante-engine/Cargo.toml" ]; then
+    rm -rf "$DIR"
+    mkdir -p "$DIR"
+    if command -v curl >/dev/null 2>&1 && curl -fsSL "$URL" | tar -xz --strip-components=1 -C "$DIR" && [ -f "$DIR/crates/avante-engine/Cargo.toml" ]; then
+      printf '%s\n' "$REV" > "$DIR/.avante-engine-revision"
+      echo "fetch-engine: git checkout failed; read public tarball $URL" >&2
+    else
+      rm -rf "$DIR"
+      echo "fetch-engine: cannot read pinned engine $REV from git or public tarball $URL" >&2
+      exit 2
+    fi
+  fi
 fi
 
-GOT=$(git -C "$DIR" rev-parse HEAD)
+if [ -d "$DIR/.git" ]; then
+  GOT=$(git -C "$DIR" rev-parse HEAD)
+elif [ -f "$DIR/.avante-engine-revision" ]; then
+  GOT=$(cat "$DIR/.avante-engine-revision")
+else
+  GOT=""
+fi
 if [ "$GOT" != "$REV" ]; then
   echo "fetch-engine: $DIR is at $GOT, not the pinned $REV — remove it and run again" >&2
   exit 1

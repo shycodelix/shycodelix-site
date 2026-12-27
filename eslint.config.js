@@ -83,6 +83,9 @@ export default [
       // The mengto.com capture in `refs/mengto/` is a saved page, not source:
       // its minified chunks are evidence, never edited or linted.
       "refs/**",
+      // Third-party absorbed part kept whole with its own LICENSE and provenance;
+      // not ours to edit or lint (R-202 ascii-magic-art).
+      "vendor/ascii-magic-art/**",
     ],
   },
   {
@@ -114,6 +117,12 @@ export default [
       "no-var": "error",
       "prefer-const": "error",
     },
+  },
+  {
+    // The engine's R-479 plan, kept as the engine wrote it: test-first-street
+    // pins its bytes. It carries two constants it does not use yet.
+    files: ["packages/avante-engine/src/seoul-district.js"],
+    rules: { "no-unused-vars": "off" },
   },
   {
     // See the note at the top: the core rule is blind to `<Component />`.

@@ -274,8 +274,8 @@ class Mirror {
     // The nose follows the wheel, then the body follows the nose: the same yaw
     // rule as `Vehicle::step`, wrapped so a car that circles all day keeps a
     // heading a camera can read.
-    if (car.speed > 0.5) {
-      car.heading += car.drift * Math.min(1, car.speed / 30) * 1.9 * this.fixed;
+    if (Math.abs(car.speed) > 0.5) {
+      car.heading += car.drift * Math.max(-1, Math.min(1, car.speed / 30)) * 1.9 * this.fixed;
       if (car.heading > Math.PI) car.heading -= Math.PI * 2;
       else if (car.heading < -Math.PI) car.heading += Math.PI * 2;
     }
@@ -553,7 +553,7 @@ export async function createEngine({ seed = 0x5eed1234, tier = "high", bindings 
       const response = await fetch(WASM_URL);
       if (!response.ok) throw new Error(`wasm ${response.status}`);
       const bytes = await response.arrayBuffer();
-      const instance = await WebAssembly.instantiate(bytes, {});
+      const { instance } = await WebAssembly.instantiate(bytes, {});
       instance.exports.av_init(seed);
       backend = new WasmBackend(instance);
     } catch {

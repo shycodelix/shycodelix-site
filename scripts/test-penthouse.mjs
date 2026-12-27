@@ -63,7 +63,33 @@ test("fixture actions change state, Room 07 preserves its handoff and the elevat
   assert.equal(interact(state, "room07").handoff, "room07");
   assert.equal(interact(state, "elevator").ok, false, "cannot operate through walls");
   Object.assign(state.room.player, { x: -6.7, z: 6.2 });
-  assert.match(interact(state, "elevator").message, /sealed|locked/i);
+  assert.equal(interact(state, "elevator").handoff, "street");
+});
+
+
+test("R476 Room 03 labels leave the Primary suite and stable studio actions intact", () => {
+  assert.deepEqual(ROOMS.map(({id,label}) => [id,label]), [
+    ["entry","Elevator foyer"],["kitchen","Kitchen & bar"],["lounge","Panorama lounge"],
+    ["bedroom","Primary suite"],["bath","Spa bath"],["studio","Room 03 studio"],
+  ]);
+  const door = DOORS.find(d => d.id === "studio-door");
+  assert.deepEqual(door, {id:"studio-door",room:"studio",label:"Room 03 studio door",x:2,z:3.8,width:1.65});
+  const world = createPenthouse("studio");
+  assert.equal(currentRoom(world), "studio");
+  const enter = TARGETS.find(t => t.id === "room07");
+  assert.equal(enter.label, "Enter Room 03");
+  assert.equal(enter.action, "room07");
+  Object.assign(world.room.player,{x:enter.at[0],z:enter.at[1]});
+  const before = {...world.room.player};
+  assert.deepEqual(interact(world,"room07"),{ok:true,handoff:"room07",message:"Room 03 studio"});
+  assert.deepEqual(world.room.player,before);
+  const stream = TARGETS.find(t => t.id === "stream");
+  Object.assign(world.room.player,{x:stream.at[0],z:stream.at[1]});
+  assert.equal(interact(world,"stream").message,"Room 03 · on air");
+  assert.equal(world.flags.onAir,true);
+  const pc = TARGETS.find(t => t.id === "studio-pc");
+  Object.assign(world.room.player,{x:pc.at[0],z:pc.at[1]});
+  assert.equal(interact(world,"studio-pc").handoff,"studio-pc");
 });
 
 test("the actor is a licensed, real rig with walk and run clips", () => {
