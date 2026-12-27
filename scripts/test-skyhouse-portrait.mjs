@@ -420,7 +420,7 @@ test("R571 a screenshot holds exactly one real draw and releases the next tick e
     cancelAnimationFrame(id) { queue[id - 1] = null; },
   };
   const request = view.requestAnimationFrame, cancel = view.cancelAnimationFrame;
-  const canvas = Object.assign(new EventTarget(), {
+  const canvas = Object.assign(new globalThis.EventTarget(), {
     dataset: {}, ownerDocument: { defaultView: view, fonts: { ready: Promise.resolve() } },
   });
   let ticks = 0;
@@ -431,7 +431,7 @@ test("R571 a screenshot holds exactly one real draw and releases the next tick e
     view.cancelAnimationFrame(cancelled);
     view.requestAnimationFrame(() => ticks++);
     const detail = { calls: 25, source: { contextLost: lost, avatarVisible: true } };
-    canvas.dispatchEvent(Object.assign(new Event("kanda-rendered-frame"), { detail }));
+    canvas.dispatchEvent(Object.assign(new globalThis.Event("kanda-rendered-frame"), { detail }));
     if (lost) {
       await assert.rejects(held, /No visible avatar/);
     } else {
