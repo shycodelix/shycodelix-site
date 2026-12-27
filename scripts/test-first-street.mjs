@@ -7,7 +7,7 @@ import * as physics from "../packages/avante-engine/src/room.js";
 import { createFirstBlock, directions } from "../packages/avante-engine/src/seoul-first-block.js";
 import { createPenthouse, interact } from "../lib/penthouse/runtime.js";
 import { TARGETS } from "../lib/penthouse/layout.js";
-import { guideLine, streetPlace } from "../lib/penthouse/street-guide.js";
+import { guideLine, streetNote, streetPlace } from "../lib/penthouse/street-guide.js";
 
 const anchor = { x: -6.41, z: 5.87, yaw: 2.4, pitch: -0.11 };
 const go = (block, input, until, limit = 6000) => { for (let i = 0; i < limit; i += 1) { const out = block.step(input); if (until(out)) return out; } return assert.fail(`never got there: ${JSON.stringify(block.snapshot())}`); };
@@ -35,6 +35,22 @@ test("the guide names every place it can point to, and nothing else", () => {
   const { plan, layout } = createFirstBlock(physics);
   for (const to of layout.destinations) assert.match(guideLine(layout, directions(plan, layout, to)), /[가-힣].*미터 · .+, \d+ m on foot/);
   assert.equal(guideLine(layout, null), ""); assert.equal(guideLine(layout, { to: "elsewhere", metres: 4 }), "");
+});
+
+test("the guide's answer stays on screen until the lift has something to say", () => {
+  const block = createFirstBlock(physics), { layout, state, room: { player: p } } = block;
+  const note = () => streetNote({ place: streetPlace(layout, p), phase: state.lift.phase, to: state.lift.to, line: guideLine(layout, state.hint) });
+  block.depart(anchor); assert.match(note(), /^Going down/);
+  go(block, {}, () => state.lift.phase === "open"); assert.match(note(), /ride back up/);
+  go(block, { forward: 1 }, () => block.available().includes("ask-way")); assert.match(note(), /guide can point the way/);
+  block.step({ action: "ask-way" });
+  const answer = guideLine(layout, state.hint); assert.ok(answer); assert.equal(note(), answer);
+  go(block, { forward: 1 }, () => streetPlace(layout, p) === "street"); assert.equal(note(), answer, "it goes along to the street");
+  go(block, { forward: -1 }, () => block.available().includes("ride-home")); assert.match(note(), /ride back up/, "the way home comes first in the lift");
+  go(block, { forward: 1 }, () => streetPlace(layout, p) === "lobby"); assert.equal(note(), answer, "and the answer is not lost");
+  go(block, { forward: -1 }, () => block.available().includes("ride-home"));
+  block.step({ action: "ride-home" }); assert.match(note(), /^Going up/);
+  go(block, {}, () => state.lift.phase === "riding"); assert.match(note(), /^Going up/);
 });
 
 test("the lift opens the street only with empty hands", () => {

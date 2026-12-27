@@ -4,7 +4,7 @@ import * as physics from "../../packages/avante-engine/src/room.js";
 import { fixedRoomClock } from "../../packages/avante-engine/src/room-session.js";
 import { createFirstBlock } from "../../packages/avante-engine/src/seoul-first-block.js";
 import { streetScene } from "../../lib/penthouse/street-scene.js";
-import { guideLine, streetPlace } from "../../lib/penthouse/street-guide.js";
+import { guideLine, streetNote, streetPlace } from "../../lib/penthouse/street-guide.js";
 import { createInputOwnership } from "../../lib/penthouse/input-ownership.js";
 import { createAnalogStick } from "../../lib/penthouse/analog-stick.js";
 import MoveStick from "./MoveStick";
@@ -76,9 +76,7 @@ export default function StreetWalk({ anchor, onExit }) {
     };
   }, [anchor, stick]);
 
-  const moving = hud.phase === "riding" || hud.phase === "closing", place = { lift: "Lift", lobby: "Tower lobby", street: "Tower block" }[hud.place];
-  const note = moving ? (hud.to === "home" || hud.phase === "closing" ? "Going up to Level 07…" : "Going down to the lobby…")
-    : hud.line || (hud.place === "street" ? "Walk the block. The shops are closed; the tower is open." : hud.place === "lift" ? "Walk out to the lobby, or ride back up." : "The street is straight ahead. The guide can point the way.");
+  const place = { lift: "Lift", lobby: "Tower lobby", street: "Tower block" }[hud.place];
   return <dialog className={styles.rain} ref={dialog} aria-label="Seoul street" onCancel={(e) => { e.preventDefault(); onExit("Back home. Everything is as you left it."); }} data-ready={ready} data-place={hud.place} data-lift={hud.phase}>
     <div className={styles.shell}>
       <header className={styles.header}><div><span>Kanda Afterlight</span><h2>Central Tower, Seoul</h2></div>
@@ -94,7 +92,7 @@ export default function StreetWalk({ anchor, onExit }) {
         </div>
         <div className={styles.actions}>{hud.offers.map((id) => <button className={styles.use} type="button" key={id} onClick={() => controls.current?.use(id)}>{labels[id]} <kbd>E</kbd></button>)}</div>
       </div>
-      <footer className={styles.footer}><p role="status">{note}</p><span>WASD · drag or Q/R turn · Shift run · E use</span></footer>
+      <footer className={styles.footer}><p role="status">{streetNote(hud)}</p><span>WASD · drag or Q/R turn · Shift run · E use</span></footer>
     </div>
   </dialog>;
 }
