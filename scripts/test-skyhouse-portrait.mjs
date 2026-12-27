@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 import {AVATAR} from "../lib/penthouse/layout.js";
 import {mountAvatar} from "../lib/penthouse/avatar.js";
 import { sculptPortrait } from "../lib/penthouse/portrait.js";
-import { sampleRenderedFrames } from "./lib/rendered-frames.mjs";
+import { sampleRenderedFrames, holdForCapture } from "./lib/rendered-frames.mjs";
 
 test("the sculpt keeps its original rig scale and draw-call budget with eye and ear detail",()=>{
   const head=sculptPortrait();
@@ -411,4 +411,40 @@ test("R482 rejects a detached canvas during otherwise valid draws",async()=>{
   const checked=assert.rejects(p,/connected":false/);
   emit(c,100,1);c.isConnected=false;emit(c,101,2);
   await checked;assert.equal(c.dataset.measureFrames,undefined);
+});
+
+test("R571 a screenshot holds exactly one real draw and releases the next tick even on error", async () => {
+  const queue = [];
+  const view = {
+    requestAnimationFrame(fn) { return queue.push(fn); },
+    cancelAnimationFrame(id) { queue[id - 1] = null; },
+  };
+  const request = view.requestAnimationFrame, cancel = view.cancelAnimationFrame;
+  const canvas = Object.assign(new EventTarget(), {
+    dataset: {}, ownerDocument: { defaultView: view, fonts: { ready: Promise.resolve() } },
+  });
+  let ticks = 0;
+  for (const lost of [false, true]) {
+    const held = holdForCapture(canvas);
+    await Promise.resolve();
+    const cancelled = view.requestAnimationFrame(() => assert.fail("cancelled frame"));
+    view.cancelAnimationFrame(cancelled);
+    view.requestAnimationFrame(() => ticks++);
+    const detail = { calls: 25, source: { contextLost: lost, avatarVisible: true } };
+    canvas.dispatchEvent(Object.assign(new Event("kanda-rendered-frame"), { detail }));
+    if (lost) {
+      await assert.rejects(held, /No visible avatar/);
+    } else {
+      assert.equal(await held, detail);
+      assert.equal(queue.length, 0, "a second draw cannot race the screenshot");
+      view.releaseKandaFrame();
+    }
+    assert.equal(view.requestAnimationFrame, request);
+    assert.equal(view.cancelAnimationFrame, cancel);
+    assert.equal(view.releaseKandaFrame, undefined);
+    assert.equal(canvas.dataset.measureFrames, undefined);
+    assert.equal(queue.length, 1);
+    queue.shift()();
+  }
+  assert.equal(ticks, 2);
 });

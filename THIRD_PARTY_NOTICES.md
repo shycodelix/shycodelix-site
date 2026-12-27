@@ -151,6 +151,16 @@ This file is generated from `licenses.json` by `scripts/notices.mjs`. Edit the J
 - Added: 2026-12-09
 - Note: Day and night city maps, 1k, used as the scene environment.
 
+### Wood Floor
+
+- Licence: CC0-1.0
+- Licence text: https://polyhaven.com/license
+- Source: https://polyhaven.com/a/wood_floor
+- Copyright: Dimitrios Savva / Poly Haven
+- Modified: no
+- Added: 2026-12-21
+- Note: Unmodified 1K albedo, OpenGL normal and roughness maps for the lounge. Source files and SHA-256 digests are recorded in assets/kanda/floor/PROVENANCE.md.
+
 ## Libraries
 
 ### Claude SDK for TypeScript
