@@ -74,3 +74,57 @@ export function sampleRenderedFrames(canvas,{warmup,samples,deadline,mode}){
     canvas.dataset.measureFrames="true";
   });
 }
+
+// Stop submitting more software WebGL work while Chromium copies the
+// completed frame. Install only for a screenshot, never for pacing samples.
+// tick schedules its successor before rendering, so intercept the next RAF
+// request before waiting for the actual draw. Leave timers and input alone.
+export async function holdForCapture(canvas) {
+  const view = canvas.ownerDocument.defaultView;
+  await canvas.ownerDocument.fonts.ready;
+  if (canvas.dataset.measureFrames !== undefined || view.releaseKandaFrame) {
+    throw new Error("capture must not overlap another frame consumer");
+  }
+  const request = view.requestAnimationFrame;
+  const cancel = view.cancelAnimationFrame;
+  const pending = new Map();
+  let id = -1;
+  view.requestAnimationFrame = callback => {
+    pending.set(id, callback);
+    return id--;
+  };
+  view.cancelAnimationFrame = token => {
+    if (!pending.delete(token)) cancel.call(view, token);
+  };
+  return new Promise((resolve, reject) => {
+    function cleanup() {
+      clearTimeout(timer);
+      canvas.removeEventListener("kanda-rendered-frame", drawn);
+      delete canvas.dataset.measureFrames;
+    }
+    function release() {
+      if (view.releaseKandaFrame !== release) return;
+      cleanup();
+      view.requestAnimationFrame = request;
+      view.cancelAnimationFrame = cancel;
+      delete view.releaseKandaFrame;
+      for (const callback of pending.values()) request.call(view, callback);
+    }
+    function drawn({ detail }) {
+      cleanup();
+      if (detail.source.contextLost || !detail.source.avatarVisible || !detail.calls) {
+        release();
+        reject(new Error("No visible avatar frame to capture"));
+        return;
+      }
+      resolve(detail);
+    }
+    const timer = setTimeout(() => {
+      release();
+      reject(new Error("Missing game render before portrait capture"));
+    }, 10000);
+    view.releaseKandaFrame = release;
+    canvas.addEventListener("kanda-rendered-frame", drawn);
+    canvas.dataset.measureFrames = "true";
+  });
+}

@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import {floorPosition} from "./lib/open-world.mjs";
-import {sampleRenderedFrames} from "./lib/rendered-frames.mjs";
+import {sampleRenderedFrames, holdForCapture} from "./lib/rendered-frames.mjs";
 const origin=process.argv[2],dir=process.argv[3],baseline=process.argv[4];
 // A paired run uses two local static exports (same checkout except the
 // previous avatar source), one software browser, one active page at a time.
@@ -31,7 +31,16 @@ try{
     };
     const shot=async name=>{
       await ready();
-      await p.screenshot({path:`${output}/${style}-${name}-${width}.png`});
+      const start = Date.now();
+      const draw = await canvas.evaluate(holdForCapture);
+      try {
+        await p.screenshot({path:`${output}/${style}-${name}-${width}.png`});
+      } finally {
+        await p.evaluate(() => window.releaseKandaFrame());
+      }
+      console.log("portrait capture", JSON.stringify({style,width,name,pose:draw.pose,
+        calls:draw.calls,triangles:draw.triangles,geometries:draw.geometries,
+        textures:draw.textures,elapsedMs:Date.now()-start}));
       console.log(JSON.stringify({version,style,width,name,position:await floorPosition(scene),metrics:await canvas.evaluate(el=>({calls:Number(el.dataset.calls),triangles:Number(el.dataset.triangles),canvas:[el.width,el.height]})),textures:[...textures].sort()}));
     };
     await p.goto(source+"/penthouse/"+(style==="retro"?"?avatar=retro":""));
@@ -65,7 +74,7 @@ try{
       return observed;
     };
     const measure=async name=>{
-      if(!baseline)return;
+      // Single-export builds also need a pacing record for this revision.
       await ready();
       const position=await floorPosition(scene);
       const beforeHud=await hudBookend("before");
@@ -94,6 +103,7 @@ try{
       const result={version,width,style,name,position,browser:browser.version(),warmup:WARMUP,samples:SAMPLES,deadlineMs:DEADLINE_MS,
         p50:rank(.5),p95:rank(.95),max:sorted.at(-1),...measured,...graphics,beforeHud,afterHud,assetRequests,assets:[...textures].sort()};
       console.log("R482 frame pacing",JSON.stringify(result));
+      if(!baseline)return;
       const key=`${width}/${style}/${name}`;
       const previous=paired.get(key);
       if(previous){

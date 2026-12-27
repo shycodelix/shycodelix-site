@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { floorSurface } from "../lib/penthouse/surfaces.js";
+import { LOUNGE_FLOOR, loungeFloorRepeat } from "../lib/penthouse/lounge-floor.js";
+import { floorLight, floorSurface } from "../lib/penthouse/surfaces.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(ROOT, path), "utf8");
@@ -29,8 +30,16 @@ test("R-165 lounge floor ships independent CC0 albedo, normal and roughness maps
   const maps = floor.maps ?? {};
   assert.deepEqual(Object.keys(maps).sort(), ["albedo", "normal", "roughness"]);
   const digests = new Set();
+  const inventory = JSON.parse(read("licenses.json")).entries;
+  const wood = inventory.find(entry => entry.source === floor.source);
+  assert.equal(wood?.licence, floor.spdx, "the licence panel must credit Wood Floor");
+  assert.deepEqual(wood.paths.toSorted(), [
+    ...Object.values(LOUNGE_FLOOR.maps).map(path => path.slice(1)),
+    "assets/kanda/floor/PROVENANCE.md",
+  ].sort());
   for (const [role, row] of Object.entries(maps)) {
     assert.match(row.path, /^\/assets\/kanda\/floor\/[A-Za-z0-9._-]+\.jpg$/, `${role} path is a floor map`);
+    assert.equal(LOUNGE_FLOOR.maps[role], row.path);
     const file = join(ROOT, "public", row.path);
     assert.ok(existsSync(file), `${role} file exists at ${row.path}`);
     const bytes = readFileSync(file);
@@ -51,12 +60,12 @@ test("R-165 source .blend is committed and Blender is offline only", () => {
   const blend = join(ROOT, "assets/source/kanda-lounge-floor.blend");
   assert.ok(existsSync(blend), "assets/source/kanda-lounge-floor.blend exists");
   assert.ok(statSync(blend).size > 100_000, "the source .blend holds the authored floor scene");
-  const magic = readFileSync(blend).subarray(0, 4);
-  assert.ok(magic.toString("latin1") === "BLENDER" || magic.equals(Buffer.from([0x28, 0xb5, 0x2f, 0xfd])), "the source .blend is a BLENDER or zstd-compressed Blender file");
+  const magic = readFileSync(blend).subarray(0, 7);
+  assert.ok(magic.toString("latin1") === "BLENDER" || magic.subarray(0, 4).equals(Buffer.from([0x28, 0xb5, 0x2f, 0xfd])), "the source .blend is a BLENDER or zstd-compressed Blender file");
   const scripts = JSON.stringify(pkg.scripts ?? {});
   assert.doesNotMatch(scripts, /blender/i, "no package script runs Blender");
   assert.doesNotMatch(scene, /blender|bpy/i, "the runtime scene does not call Blender");
-  assert.deepEqual(Object.keys(pkg.dependencies ?? {}).sort(), ["gsap", "lenis", "next", "react", "react-dom", "three", "zod"]);
+  assert.deepEqual(Object.keys(pkg.dependencies ?? {}).sort(), ["@anthropic-ai/sdk", "gsap", "lenis", "next", "react", "react-dom", "three", "zod"]);
   assert.equal(pkg.dependencies.three, "^0.187.0", "no dependency version changed for R-165");
 });
 
@@ -90,13 +99,23 @@ test("R-165 keeps the lounge pose, lighting and viewport camera identical", () =
   assert.match(scene, /renderer\.toneMappingExposure=1\.04/);
   assert.match(scene, /scene\.environmentIntensity=0\.42/);
   assert.match(scene, /scene\.fog=new THREE\.FogExp2\(0x3d2848,0\.0145\)/);
-  assert.match(scene, /loungeLight=new THREE\.PointLight\(0xffbb80,23,12,1\.78\)/);
+  // The fixed lights are baked. Both floor materials consume the same
+  // per-vertex falloff, including the darker contact at the west wall.
+  assert.match(scene, /bakeStaticLight\(scene,\{dynamic,bakedCache\}\)/);
+  assert.match(scene, /new THREE\.DirectionalLight\(0xffd4a6,2\.08\)/);
+  assert.match(scene, /tint\.push\(\.\.\.floorLight\(.+state\.walls\)\)/);
+  assert.match(scene, /detailed\.vertexColors=textured\.vertexColors=true/);
+  const wall = [{ min: [-9.1, 0, -8], max: [-9, 3, 0] }];
+  const contact = floorLight(-9, -4, wall);
+  const clear = floorLight(-9, -4, []);
+  for (const [i, channel] of contact.entries()) {
+    assert.ok(channel > 0 && channel < clear[i], "wall contact attenuates every channel");
+  }
   assert.match(scene, /target\.set\(p\.x\+fx\*\.29,0\.935\+p\.pitch\*\.55,p\.z\+fz\*\.29\)/);
   assert.match(scene, /desired\.set\(p\.x-fx\*distance,2\.19-p\.pitch\*\.78,p\.z-fz\*distance\)/);
 });
 
-test("R-165 lounge floor repeat tiles in metres and covers the lounge bounds", async () => {
-  const { LOUNGE_FLOOR, loungeFloorRepeat } = await import("../lib/penthouse/lounge-floor.js");
+test("R-165 lounge floor repeat tiles in metres and covers the lounge bounds", () => {
   assert.equal(LOUNGE_FLOOR.room, "lounge");
   assert.equal(LOUNGE_FLOOR.tileMetres, 1.7);
   const [u, v] = loungeFloorRepeat(11, 8.2);
