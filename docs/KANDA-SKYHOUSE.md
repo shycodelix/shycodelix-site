@@ -21,7 +21,7 @@ or play a CRT game. Returning resumes the same indoor position.
   colours when a switch changes or the model arrives. Off restores the authored values exactly.
   The marble side tables and books are baked with the room and do not respond yet.
 - Spa bath: shower activation and glass, vanity, and bath fixtures.
-- Room 03 studio: on-air desk and the preserved book, cartridge, and arcade experience at the media shelf.
+- Room 03 studio: a lived-in work room with a lamp-lit desk, a window over a fictional Seoul riverside, the on-air desk and the preserved book, cartridge, and arcade experience at the media shelf.
 - Every room boundary and player movement runs through Avante Engine’s public
   JavaScript room solver at fixed 60Hz. The published engine has no Rust room solver
   yet; the renderer is Three.js, not a replacement physics engine.
@@ -93,7 +93,8 @@ The old `/room/` route selects `?room=studio`. This starts near the shelf.
 - Carry the studio camera and press P or tap Take photo to capture the current 3D view
   without interface overlays. Switch to Eye to frame a first-person shot. Save photo downloads a
   PNG to your device; nothing is uploaded. The shutter is unavailable in floor-plan mode.
-- Walk to the studio PC and press E or tap Use Studio PC. It launches the 12 existing Shy games in a separate keyboard scope. Back to penthouse closes the PC without moving your character.
+- Walk to the studio PC and press E or tap Use Studio PC. Your character walks to the chair and sits, then the PC launches the 12 existing Shy games in a separate keyboard scope. Back to penthouse closes the PC and leaves you in the chair: G opens it again, E or a fresh push to walk stands you up exactly where you were. With something in hand, or on the floor plan, the PC opens at once.
+- Room 03 is one baked mesh plus a chair, rebuilt with `node scripts/asset-authoring/room03.mjs` (`--check` compares it with the source). No Blender, no outside art. Until it loads, or if it fails, plain furniture stands in. `scripts/kanda-room03-browser.mjs` plays the whole evening three times.
 - In Portrait, drag or hold Q/R to orbit. The playable character uses the
   existing CC0 mesh below the collar, skeleton, and locomotion clips.
   `portrait.js` builds an original head, eyes, hair, hoop and collar in

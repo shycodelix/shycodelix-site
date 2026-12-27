@@ -7,6 +7,9 @@
 .header small{margin-inline-start:5px;font-size:9px;letter-spacing:.09em;color:#d4b9a5}
 .stage{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 53% 38%,#3f2f3c,#1a171c)}
 .canvas{width:100%;height:100%;display:block;touch-action:none;outline-offset:-5px;cursor:grab}
+/* A lost 3D context paints white. Keep the canvas for focus and keys, not for show. */
+.shell[data-ready="map"] .canvas{opacity:0}
+.shell[data-ready="map"] .stage:has(.canvas:focus-visible){outline:2px solid #ffb994;outline-offset:-2px}
 .canvas:active{cursor:grabbing}
 .where{position:absolute;top:13px;left:14px;pointer-events:none;display:grid;gap:4px;padding:8px 10px;background:#211d23e9;border-inline-start:2px solid #ffab77}
 .where strong{font-size:14px;line-height:1.2}
@@ -55,11 +58,12 @@
 .pad button{touch-action:none;user-select:none;-webkit-user-select:none}
 .pad .jog{font-size:11px}
 .pad .jog[aria-pressed=true]{background:#ffc993;color:#271b18}
-.studioPC{box-sizing:border-box;width:min(840px,96vw);height:min(730px,90dvh);max-width:none;max-height:none;padding:0;color:#fff2de;background:#1a1a22;border:1px solid #96775e;border-radius:10px;overflow:hidden}
+.studioPC{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(840px,96vw);height:min(730px,90dvh);max-width:none;max-height:none;padding:0;color:#fff2de;background:#1a1a22;border:1px solid #96775e;border-radius:10px;overflow:hidden}
 .studioPC[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .studioPC::backdrop{background:#100d15c9}
 .studioPC header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;background:#29212a;border-bottom:1px solid #96775e}
 .studioPC header strong{margin-inline-end:auto;font-size:12px;letter-spacing:.1em}
+@media(max-width:480px){.studioPC header strong{flex-basis:100%}.studioPC header button{flex:1}}
 .studioPC iframe{display:block;width:100%;height:100%;border:0;background:#171923}
 .gameList{overflow:auto;padding:12px;overscroll-behavior:contain}
 .gameList p{margin:0 0 12px}
