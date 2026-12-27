@@ -146,7 +146,16 @@ async function run(name, part) {
       // Walk and look together; each finger lifts on its own.
       const facing = await yaw();
       await touch.press(1, await stickPoint(scene, "up")); await touch.press(2, look);
-      await touch.drag(2, { x: look.x + 60, y: look.y });
+      const dragPixels = 60;
+      await touch.drag(2, { x: look.x + dragPixels, y: look.y });
+      // CDP can acknowledge the fifth move while the map still shows the
+      // fourth. Observe the complete 0.005 rad/px turn before finger 3 lands.
+      const expected = facing + dragPixels * 0.005 * 180 / Math.PI;
+      await page.waitForFunction(target => {
+        const path = document.querySelector('svg[aria-label="Floor plan"] path');
+        const angle = /rotate\(([-\d.e]+)/.exec(path?.getAttribute("transform"));
+        return angle && Math.abs(Number(angle[1]) - target) < 0.001;
+      }, expected, { timeout });
       const turned = await yaw();
       assert.ok(turned > facing + 8, `look turns while walking: ${facing} → ${turned}`);
       assert.equal(await scene.getAttribute("data-gait"), "walk", "still walking while looking");
