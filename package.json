@@ -28,7 +28,7 @@
     "check:avante:drift": "node scripts/check-avante-drift.mjs",
     "bench:wasm": "node scripts/bench-wasm.mjs",
     "check:contrast": "node scripts/contrast-audit.mjs && node scripts/zone-text-contrast.mjs && node scripts/caption-contrast.mjs",
-    "verify": "npm run check:design && npm run check:components && npm run check:desktop && npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:vendor && npm run check:room && npm run check:trial && npm run check:llm && npm test && npm run build:export && npm run check:export && npm run check:deploy && npm run check:hud:gate && npm run check:craft && npm run check:glb && npm run check:props && npm run check:images && npm run check:fidelity",
+    "verify": "npm run check:design && npm run check:components && npm run check:desktop && npm run lint && npm run typecheck && npm run check:content && npm run check:api && npm run check:wasm && npm run check:avante && npm run check:pin-ci && npm run check:vendor && npm run check:room && npm run check:trial && npm run check:llm && npm test && npm run build:export && npm run check:export && npm run check:deploy && npm run check:hud:gate && npm run check:craft && npm run check:glb && npm run check:props && npm run check:images && npm run check:fidelity",
     "check:room": "node scripts/verify-room.mjs && node --test scripts/test-room.mjs",
     "check:trial": "node scripts/check-trial.mjs",
     "assets:check": "node scripts/sync-openworld-assets.mjs",
@@ -56,7 +56,9 @@
     "design:lint": "node scripts/design-lint.mjs app components",
     "build:world": "node scripts/build-surface.mjs world",
     "build:pages": "node scripts/build-surface.mjs pages",
-    "measure:home:height": "node scripts/measure-home-height.mjs"
+    "measure:home:height": "node scripts/measure-home-height.mjs",
+    "check:pin-ci": "node scripts/check-pin-skip-ci.mjs",
+    "test:pin-ci": "node --test scripts/test-pin-skip-ci.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
