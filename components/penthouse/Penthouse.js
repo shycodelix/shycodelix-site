@@ -16,6 +16,7 @@ import StudioPC from "./StudioPC";
 import styles from "./Penthouse.module.css";
 
 const RainWalk=dynamic(()=>import("./RainWalk"),{ssr:false});
+const StreetWalk=dynamic(()=>import("./StreetWalk"),{ssr:false});
 const PracticeDrive=dynamic(()=>import("./PracticeDrive"),{ssr:false});
 const Room07=dynamic(()=>import("../room07/Room07"),{ssr:false,loading:()=> <p role="status">Loading Room 03…</p>});
 const boot={room:"entry",target:"",x:0,z:0,steps:0};
@@ -41,6 +42,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   const [pc,setPC]=useState(false);
   const [rain,setRain]=useState(false);
   const [driving,setDriving]=useState(false);
+  // The exact place the lift was called from, or null while at home.
+  const [street,setStreet]=useState(null);
   const walking=useRef(false);
   const archiveVisible=useRef(false),pcVisible=useRef(false);
   const jog=useRef(false);
@@ -67,10 +70,10 @@ export default function Penthouse({win, start="entry", standalone=false}) {
 
   // Focus only after the modal is gone and the penthouse is no longer inert.
   useEffect(()=>{
-    if(rain||driving||!walking.current)return;
+    if(rain||driving||street||!walking.current)return;
     walking.current=false;
     canvas.current?.focus({preventScroll:true});
-  },[rain,driving]);
+  },[rain,driving,street]);
 
   function setCamera() {
     state.current.inspect=null;
@@ -101,6 +104,11 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     listen();
     const out=hand?grab(state.current):interact(state.current);
     setNotice(out.message);sound.current?.click(out.ok);
+    if(out.handoff==="street"){
+      const {x,z,yaw,pitch}=state.current.room.player;
+      held.current.clear();turn.current={yaw:0,pitch:0};sound.current?.suspend();
+      walking.current=true;setStreet({x,z,yaw,pitch});
+    }
     if(out.handoff==="studio-pc"){
       pcVisible.current=true;held.current.clear();sound.current?.suspend();setPC(true);
     }
@@ -212,7 +220,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     <section ref={panel} className={styles.shell} aria-label={`${WORLD_TITLE} · ${SKYHOUSE_TITLE}`} data-engine="avante-room-step" data-zone={hud.room} data-ready={ready} data-target={hud.target} data-frames="0" data-avatar={avatar} data-steps={hud.steps} data-pose={hud.pose} data-gait={hud.walk} data-held={hud.held} data-meal={hud.meal} data-hot={hud.hot} data-espresso={hud.espresso} data-inspect={hud.inspect}>
       <header className={styles.header} inert={archive}>
         <div><span>{WORLD_TITLE} / 01</span><h1>{SKYHOUSE_TITLE}</h1></div>
-        {standalone ? <a className={styles.backToPlay} href="/play/">Back to Play</a> : <p><i /> Avante Engine <small>PENTHOUSE ONLY</small></p>}
+        {standalone ? <a className={styles.backToPlay} href="/play/">Back to Play</a> : <p><i /> Avante Engine <small>PENTHOUSE + FIRST STREET</small></p>}
       </header>
       <div className={styles.stage} inert={archive}>
         <canvas ref={canvas} tabIndex={0} className={styles.canvas} aria-label="Walkable first and third person penthouse. Use W A S D or the movement stick; drag to look." />
@@ -246,6 +254,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         <span>WASD · drag or Q/R turn · E use · G grab/drop · V view</span>
       </footer>
       {rain&&<RainWalk onExit={()=>setRain(false)}/>}
+      {street&&<StreetWalk anchor={street} onExit={(message)=>{setNotice(message);setStreet(null);}}/>}
       {driving&&<PracticeDrive onExit={()=>setDriving(false)}/>}
       {pc&&<StudioPC onExit={returnFromPC} />}
       {archive&&<div className={styles.archive} role="dialog" aria-label="Room 03 studio">

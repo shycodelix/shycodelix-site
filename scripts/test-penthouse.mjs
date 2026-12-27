@@ -63,7 +63,7 @@ test("fixture actions change state, Room 07 preserves its handoff and the elevat
   assert.equal(interact(state, "room07").handoff, "room07");
   assert.equal(interact(state, "elevator").ok, false, "cannot operate through walls");
   Object.assign(state.room.player, { x: -6.7, z: 6.2 });
-  assert.match(interact(state, "elevator").message, /sealed|locked/i);
+  assert.equal(interact(state, "elevator").handoff, "street");
 });
 
 

@@ -13,7 +13,7 @@ or play a CRT game. Returning resumes the same indoor position.
 
 ## Interior and actions
 
-- Elevator foyer: sealed lift, whole-home dusk/sunrise controls and entry bench.
+- Elevator foyer: lift to the tower lobby and first street, whole-home dusk/sunrise controls and entry bench.
 - Kitchen/bar: slatted island, stools, dining furniture and a working in-world espresso prop.
 - Panorama lounge: TV, radio that plays original synthesized notes, movable ball, and skyline.
 - Primary suite: bed, bedside lamp and opening wardrobe.
@@ -26,8 +26,8 @@ or play a CRT game. Returning resumes the same indoor position.
   JavaScript room solver at fixed 60Hz. The published engine has no Rust room solver
   yet; the renderer is Three.js, not a replacement physics engine.
 
-The deck glimpsed from the glass remains scenery. The elevator is sealed and no
-outdoor gameplay was added. In-world controls are simulations; going on air is not a real livestream.
+The deck glimpsed from the glass remains scenery. The lift
+is the only way out, to the first street below. In-world controls are simulations; going on air is not a real livestream.
 Content is not a replication of a Rockstar property or its art.
 
 ## Controls
@@ -142,11 +142,29 @@ See [the Skyhouse 3D pipeline](SKYHOUSE-3D-PIPELINE.md#review-a-visual-change-on
 - **Kanda raise (R-154, 2026-12-20):** the lounge planter is now captured in-frame at 1440 and 390 (`qa/kanda-lounge-planter-{1440,390}.png`, `data-zone="lounge"`, zero page errors) and reads as one opaque broadleaf canopy with gloss and no gaps. Material response rises with clearcoat `MeshPhysicalMaterial` on the wet quay road, terrace deck, glass balustrade and wet-floor puddles; environment intensity is 0.42 with higher metal/brass/glass `envMapIntensity`, and a warm terrace rim light balances the sunset. The sky shader now carries procedural cloud bands, horizon city glow and a wider moon halo; fog is rebalanced (`0x3d2848`, density 0.0145). A batched exterior contact-shadow texture covers planters, palm trunks and every placed model. Nine whole CC0 Open World assets are reused from their existing absorb-ledger rows (`vehicle-city-car`, `vehicle-sedan`, `vehicle-box`, `vehicle-ambulance`, `hydrant.glb`, `bench-plaza.glb`, `mailbox.glb`, `vending.glb`, `dumpster.glb`) through `lib/penthouse/kanda-assets.js`; `public/assets/kanda/manifest.json` links each row to its ledger name and no file is duplicated or edited. `scripts/test-kanda-dressing.mjs` proves the whole-file, CC0 and ledger mappings plus the render changes (10/10 after; the contract assertions fail on the prior source).
 - **Kanda R-154 frame rate (same machine, same static-export harness, headless software WebGL, 4.4 s rAF sample, dpr 1, 390×844 and 1440×900):** before site `5f969f65` measured **3.2 fps at 390** (13 frames/4.03 s, avg 310.24 ms, p95 366.6 ms, calls 96, 80,279 triangles) and **1.2 fps at 1440** (5 frames/4.02 s, avg 803.3 ms, p95 866.7 ms, calls 165, 83,583 triangles). After this raise measured **2.0 fps at 390** (9 frames/4.4 s, avg 488.88 ms, p95 533.3 ms, calls 158, 194,389 triangles) and **0.9 fps at 1440** (4 frames/4.4 s, avg 1099.95 ms, p95 1249.9 ms, calls 262, 225,711 triangles). Both numbers went down because nine whole glTF models add triangles and draws; **speed is not the target of this pass**, and real phone GPU performance was not measured. Motion stays on, native dpr is unchanged, and the bench runs report zero page errors. Invariants touched: every reused asset remains whole, CC0 and matched to the absorb ledger (proved 10/10 by `test-kanda-dressing.mjs`); planter capture remains in the lounge with zero errors; no reduced-motion downgrade (`check:motion`).
 
+## Lift, lobby and first street · R-465
+
+Walk to the lift in the foyer with empty hands and call it. Skyhouse pauses
+behind it. The lift rides down to the lobby of the Central Tower, and the glass
+door opens onto the block around it. Ask the guide in the lobby for the way to
+each side of the block. Ride back up from the lift, or use **Return to Skyhouse**
+or Escape at any time. Either way you return to the same spot and view.
+
+- Layout, doors, collision and the way home come from the engine's
+  `seoul-first-block.js`, on this site's own 60 Hz room step. The copied engine
+  files differ from the engine by one import path, and a test pins them.
+- `lib/penthouse/street-scene.js` draws that layout with light baked into vertex
+  colours. Everything in it is original geometry and lettering.
+- Only the tower is open. Every shop has a closed shutter and a notice, and no
+  prompt. Shops open in R-466.
+- Without WebGL the street map and all controls still work.
+- Not here yet: people, traffic, sound, weather and saving your place on the
+  street. Leaving the street always returns you home.
+
 ## Lantern Lane · R-167
 
 Choose **Rain walk** from the foyer with empty hands. Skyhouse pauses and
-keeps its room and exact return point. Its elevator and exterior walls stay
-sealed. This is one optional, bounded walk inside Kanda, with no new launcher.
+keeps its room and exact return point. This is one optional, bounded walk inside Kanda, with no new launcher.
 Walk forward using W or the pad. Drag to look, or use Q/R. At the blue
 machine, press E for yuzu or 2 for tea, or tap a drink. After the can reaches
 the tray, use E or the action buttons to collect, inspect and open it. A visit

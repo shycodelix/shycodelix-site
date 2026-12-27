@@ -119,6 +119,12 @@ export default [
     },
   },
   {
+    // The engine's R-479 plan, kept as the engine wrote it: test-first-street
+    // pins its bytes. It carries two constants it does not use yet.
+    files: ["packages/avante-engine/src/seoul-district.js"],
+    rules: { "no-unused-vars": "off" },
+  },
+  {
     // See the note at the top: the core rule is blind to `<Component />`.
     files: ["app/**/*.js", "components/**/*.js"],
     rules: {

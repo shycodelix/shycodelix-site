@@ -42,7 +42,7 @@ async function walkFoyer(page, scene) {
     await lights.tap();
     assert.equal(await status.innerText(), "House lighting · " + mode);
   }
-  // Step clear of the bench, then cross the foyer to the sealed lift.
+  // Step clear of the bench, then cross the foyer to the lift.
   const forward = await hold("up", () => page.waitForFunction(() =>
     document.querySelector('svg[aria-label="Floor plan"] circle').cy.baseVal.value < 137));
   assert.ok(forward.z < 5.7);
@@ -52,10 +52,13 @@ async function walkFoyer(page, scene) {
   const atLift = await hold("left", () => page.waitForFunction(() =>
     document.querySelector('svg[aria-label="Floor plan"] circle').cx.baseVal.value < 26));
   await lift.tap();
-  assert.match(await status.innerText(), /Elevator sealed/);
+  const street = page.getByRole("dialog", { name: "Seoul street" });
+  await street.getByRole("button", { name: "Return to Skyhouse" }).tap();
+  await street.waitFor({ state: "detached" });
+  assert.match(await status.innerText(), /Back home/);
   assert.deepEqual(await floorPosition(scene), atLift);
   assert.equal(await scene.getAttribute("data-zone"), "entry");
-  console.log("PASS touch hold/release, sunrise and dusk, sealed elevator", atLift);
+  console.log("PASS touch hold/release, sunrise and dusk, lift and back", atLift);
 }
 
 async function rollLoungeBall(page, scene) {
