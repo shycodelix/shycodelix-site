@@ -525,6 +525,16 @@ jobs:
           for view in mobile map desktop; do
             node scripts/kanda-archive-browser.mjs http://127.0.0.1:3001 "$view"
           done
+      - name: Kanda Room 03 evenings, sit, play, close and leave
+        timeout-minutes: 45
+        run: |
+          # Three evenings on the desktop and the map; one on each phone shape.
+          for view in map desktop; do
+            node scripts/kanda-room03-browser.mjs http://127.0.0.1:3001 "$view"
+          done
+          for view in portrait landscape; do
+            KANDA_LOOPS=1 node scripts/kanda-room03-browser.mjs http://127.0.0.1:3001 "$view"
+          done
       - name: Kanda lift, lobby, street and exact return
         run: |
           for view in mobile landscape map desktop; do

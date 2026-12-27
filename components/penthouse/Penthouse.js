@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { isTopWindow } from "../desktopFocus";
 import { ROOM_STEP } from "../../packages/avante-engine/src/room.js";
-import { currentRoom, createPenthouse, espressoState, interact, movePenthouse, nearestTarget, grab, handAction } from "../../lib/penthouse/runtime.js";
+import { currentRoom, createPenthouse, espressoState, interact, movePenthouse, nearestTarget, grab, handAction, takeSeat } from "../../lib/penthouse/runtime.js";
 import { roomAudio } from "../../lib/penthouse/audio";
 import { SKYHOUSE_TITLE, WORLD_TITLE } from "../../lib/penthouse/identity";
 import { ROOMS } from "../../lib/penthouse/layout.js";
@@ -35,7 +35,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   const [stick]=useState(createAnalogStick);
   const held=useRef(null), paint=useRef(null), camera=useRef("third"), action=useRef(null), sceneUp=useRef(false);
   const drag=useRef(null),turn=useRef({yaw:0,pitch:0});
-  const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState("Find Room 03 on the east side.");
+  const [hud,setHud]=useState(boot),[ready,setReady]=useState("loading"),[notice,setNotice]=useState(win?.path==="studio"||start==="studio"?"Room 03 · the PC is on the desk by the window.":"Find Room 03 on the east side.");
   const [avatar,setAvatar]=useState("loading"),[view,setView]=useState("third"),[archive,setArchive]=useState(false);
   const [photo,setPhoto]=useState(null),[takingPhoto,setTakingPhoto]=useState(false);
   const photoUrl=useRef(null),shutterBusy=useRef(false);
@@ -47,6 +47,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   const walking=useRef(false);
   const archiveVisible=useRef(false),pcVisible=useRef(false);
   const jog=useRef(false);
+  // Set while the player walks to the chair; the PC opens when they are seated.
+  const booting=useRef(false);
   held.current??=createInputOwnership(()=>stick.clear());
   if (!state.current) {
     const studio = win?.path === "studio";
@@ -66,7 +68,17 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     else if(archiveVisible.current){archiveVisible.current=false;canvas.current?.focus({preventScroll:true});}
   },[archive]);
 
-  function returnFromPC() { pcVisible.current=false;setPC(false);requestAnimationFrame(()=>canvas.current?.focus()); }
+  function openPC() {
+    booting.current=false;pcVisible.current=true;held.current.clear();turn.current={yaw:0,pitch:0};
+    sound.current?.suspend();setPC(true);
+  }
+  const startPC=useRef(null);startPC.current=openPC;
+  function returnFromPC() {
+    // Anything pressed or dragged while the PC was up belongs to the PC.
+    held.current.clear();turn.current={yaw:0,pitch:0};drag.current=null;
+    pcVisible.current=false;setPC(false);requestAnimationFrame(()=>canvas.current?.focus({preventScroll:true}));
+    if(state.current.rest==="studio-pc")setNotice("Seated · walk or press E to stand up");
+  }
 
   // Focus only after the modal is gone and the penthouse is no longer inert.
   useEffect(()=>{
@@ -101,6 +113,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   }
   action.current=(hand=false)=>{
     if(archiveVisible.current||pcVisible.current||walking.current)return;
+    // An eager second press on the way down still means sit, not stand.
+    if(!hand&&booting.current&&state.current.pose<0.35)return;
     listen();
     const out=hand?grab(state.current):interact(state.current);
     setNotice(out.message);sound.current?.click(out.ok);
@@ -110,7 +124,13 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       walking.current=true;setStreet({x,z,yaw,pitch});
     }
     if(out.handoff==="studio-pc"){
-      pcVisible.current=true;held.current.clear();sound.current?.suspend();setPC(true);
+      const world=state.current;
+      held.current.clear();
+      if(camera.current==="portrait"){camera.current="third";setView("third");}
+      const seated=world.rest==="studio-pc"&&world.pose===1;
+      const quick=!sceneUp.current;
+      if(!seated&&takeSeat(world,{quick})&&!quick){booting.current=true;setNotice("Taking a seat");}
+      else openPC();
     }
     if(out.handoff==="room07"){
       archiveVisible.current=true;held.current.clear();sound.current?.suspend();setArchive(true);
@@ -119,7 +139,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   useEffect(()=>{
     const world=state.current;
     const node=canvas.current,root=panel.current;
-    let ended=false,frame=0,framesDrawn=0,previous=0,acc=0,lastHUD=0,dragging=false;
+    let ended=false,frame=0,framesDrawn=0,previous=0,acc=0,lastHUD=0;
     const isActive=()=>!root?.closest(".desk-win")||isTopWindow(root);
     // Room physics stays alive even when WebGL is missing; the map and buttons
     // report real positions and interactions, not a fake 3D substitute.
@@ -134,7 +154,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         sceneUp.current=true;setReady("ready");
       }catch{setReady("map");}
     }).catch(()=>{if(!ended)setReady("map");});
-    let audible=true,previousTimer=0,previousBrew=0;
+    let audible=true,previousTimer=0,previousBrew=0,wasRising=false;
     function tick(now){
       frame=requestAnimationFrame(tick);
       if(root)root.dataset.frames=String(++framesDrawn);
@@ -153,7 +173,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       acc+=dt;
       while(acc>=ROOM_STEP){
         const t=turn.current;
-        if(portrait)spin+=t.yaw+(Number(pressed("turnRight"))-Number(pressed("turnLeft")))*ROOM_STEP*1.55;
+        if(portrait||world.rest==="studio-pc")spin+=t.yaw+(Number(pressed("turnRight"))-Number(pressed("turnLeft")))*ROOM_STEP*1.55;
         movePenthouse(world,{
           forward:Number(pressed("up"))-Number(pressed("down"))+stick.forward,
           right:Number(pressed("right"))-Number(pressed("left"))+stick.right,
@@ -162,9 +182,13 @@ export default function Penthouse({win, start="entry", standalone=false}) {
         });
         t.yaw=0;t.pitch=0;acc-=ROOM_STEP;
       }
+      if(booting.current&&(!world.rest||world.rising))booting.current=false;
+      if(world.rising&&!wasRising&&world.rest==="studio-pc")setNotice("Standing up");
+      wasRising=world.rising;
       const target=nearestTarget(world);
       if(sceneUp.current)paint.current?.draw(dt,camera.current,target,spin);
       sound.current?.update(world);
+      if(booting.current&&world.pose===1){startPC.current();return;}
       if(previousTimer&&!world.timer)setNotice("Chime · the meal is ready");
       if(previousBrew&&!world.brew&&world.flags.coffee)setNotice("Espresso poured");
       previousTimer=world.timer;previousBrew=world.brew;
@@ -177,6 +201,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     const down=(event)=>{
       if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest?.("input,textarea,select,[contenteditable=true]")||!isActive()||archiveVisible.current||pcVisible.current||walking.current)return;
       const key=keysFor[event.code];
+      // A key still held from before he sat is not a fresh push to stand.
+      if(key&&event.repeat&&world.rest){event.preventDefault();return;}
       if(key){listen();held.current.press("keyboard:"+event.code,key);event.preventDefault();return;}
       if(event.repeat)return;
       if(event.code==="KeyG"){action.current(true);event.preventDefault();}
@@ -185,18 +211,18 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       if(event.code==="KeyP"&&world.held==="camera"){void takePhoto();event.preventDefault();}
     };
     const up=(event)=>{if(keysFor[event.code])held.current.release("keyboard:"+event.code);};
-    const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current.clear();turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
+    const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current.clear();turn.current={yaw:0,pitch:0};previous=0;};
     const startDrag=(event)=>{
-      if(event.button>0 || dragging)return;
-      dragging=true;drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};node.setPointerCapture?.(event.pointerId);
+      if(event.button>0 || drag.current)return;
+      drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};node.setPointerCapture?.(event.pointerId);
     };
     const pointer=(event)=>{
-      if(!dragging||drag.current?.id!==event.pointerId)return;
+      if(drag.current?.id!==event.pointerId)return;
       turn.current.yaw+=(event.clientX-drag.current.x)*0.005;
       turn.current.pitch=Math.max(-0.2,Math.min(0.2,(drag.current.y-event.clientY)*0.004));
       drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};
     };
-    const endDrag=(e)=>{if(e.pointerId===drag.current?.id){dragging=false;drag.current=null;}};
+    const endDrag=(e)=>{if(e.pointerId===drag.current?.id)drag.current=null;};
     window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
     document.addEventListener("visibilitychange",clear);
     node.addEventListener("pointerdown",startDrag);node.addEventListener("pointermove",pointer);
@@ -245,7 +271,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
           <button type="button" onClick={setCamera}>View: {view==="third"?"Chase":view==="first"?"Eye":"Portrait"}</button>
           {hud.held==="camera"&&<button type="button" onClick={takePhoto} disabled={ready!=="ready"||takingPhoto}>Take photo <kbd>P</kbd></button>}
           {hud.hand&&<button type="button" onClick={()=>action.current(true)}>{hud.hand} <kbd>G</kbd></button>}
-          <button type="button" onClick={()=>action.current()} aria-disabled={!hud.target} className={styles.use}>{hud.target||"Move near a fixture"} <kbd>E</kbd></button>
+          <button type="button" onKeyDown={(event)=>{if(event.repeat)event.preventDefault();}} onClick={()=>action.current()} aria-disabled={!hud.target} className={styles.use}>{hud.target||"Move near a fixture"} <kbd>E</kbd></button>
         </div>
       </div>
       <footer className={styles.footer} inert={archive}>
