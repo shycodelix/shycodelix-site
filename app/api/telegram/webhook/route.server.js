@@ -19,6 +19,7 @@ import { setTimeout as wait } from "node:timers/promises";
 // Four levels up from app/api/telegram/webhook/ is the repository root. The
 // static export never compiles a `*.server.js` route, so CI did not catch the
 // depth: the server build did, and the deploy failed on it twice.
+import { privateEdit } from "../../../../lib/llm/ava-private-edit.js";
 import { MAX_CONTENT } from "../../../../lib/llm/router.js";
 import { askHaiku, HAIKU_MODEL } from "../../../../lib/llm/ava-haiku.js";
 import { createStatusReader } from "../../../../lib/llm/ava-status-cache.js";
@@ -598,17 +599,20 @@ export async function POST(request) {
 
   const update = await request.json().catch(() => null);
   if (!update || typeof update.update_id !== "number") return new Response("bad request", { status: 400 });
-  if (already(update.update_id)) return new Response(null, { status: 204 });
 
   const message = update.message || update.edited_message;
   const chatId = message?.chat?.id;
   const text = typeof message?.text === "string" ? message.text.trim() : "";
-  if (!chatId || !text) return new Response(null, { status: 204 });
+  if (!chatId) return new Response(null, { status: 204 });
 
   // Fail closed: an allowlist that is not set allows nobody.
   if (!chatAllowed(allowlistFromEnv(process.env.TELEGRAM_ALLOWED_CHAT_IDS || ""), String(chatId))) {
     return new Response(null, { status: 204 });
   }
+
+  const edit = await privateEdit(update);
+  if (edit) return edit;
+  if (!text || already(update.update_id)) return new Response(null, { status: 204 });
 
   // Hosted jobs are read-only. Do not pass an edit, malformed command, or
   // private prompt to GitHub's repository_dispatch, the model, or receipt
