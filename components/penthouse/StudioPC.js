@@ -26,7 +26,7 @@ export default function StudioPC({onExit}) {
     if(game)frame.current?.focus();
     else back.current?.focus();
   },[game]);
-  return <dialog ref={dialog} className={styles.studioPC} aria-label="Skyhouse Studio PC" onPointerDownCapture={()=>{pressed.current=true;}} onClickCapture={(event)=>{
+  return <dialog ref={dialog} className={styles.studioPC} aria-label="Skyhouse Studio PC" onPointerDownCapture={()=>{pressed.current=true;}} onPointerCancelCapture={()=>{pressed.current=false;}} onClickCapture={(event)=>{
     if(event.detail>0&&!pressed.current){event.preventDefault();event.stopPropagation();}
     pressed.current=false;
   }} onCancel={(event)=>{event.preventDefault();onExit();}}>

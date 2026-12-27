@@ -110,6 +110,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   }
   action.current=(hand=false)=>{
     if(archiveVisible.current||pcVisible.current||walking.current)return;
+    // An eager second press on the way down still means sit, not stand.
+    if(!hand&&booting.current&&state.current.pose<0.35)return;
     listen();
     const out=hand?grab(state.current):interact(state.current);
     setNotice(out.message);sound.current?.click(out.ok);
@@ -129,7 +131,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   useEffect(()=>{
     const world=state.current;
     const node=canvas.current,root=panel.current;
-    let ended=false,frame=0,framesDrawn=0,previous=0,acc=0,lastHUD=0,dragging=false;
+    let ended=false,frame=0,framesDrawn=0,previous=0,acc=0,lastHUD=0;
     const isActive=()=>!root?.closest(".desk-win")||isTopWindow(root);
     // Room physics stays alive even when WebGL is missing; the map and buttons
     // report real positions and interactions, not a fake 3D substitute.
@@ -191,6 +193,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     const down=(event)=>{
       if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest?.("input,textarea,select,[contenteditable=true]")||!isActive()||archiveVisible.current||pcVisible.current||walking.current)return;
       const key=keysFor[event.code];
+      // A key still held from before he sat is not a fresh push to stand.
+      if(key&&event.repeat&&world.rest){event.preventDefault();return;}
       if(key){listen();held.current.press("keyboard:"+event.code,key);event.preventDefault();return;}
       if(event.repeat)return;
       if(event.code==="KeyG"){action.current(true);event.preventDefault();}
@@ -199,18 +203,18 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       if(event.code==="KeyP"&&world.held==="camera"){void takePhoto();event.preventDefault();}
     };
     const up=(event)=>{if(keysFor[event.code])held.current.release("keyboard:"+event.code);};
-    const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current.clear();turn.current={yaw:0,pitch:0};dragging=false;previous=0;};
+    const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current.clear();turn.current={yaw:0,pitch:0};previous=0;};
     const startDrag=(event)=>{
-      if(event.button>0 || dragging)return;
-      dragging=true;drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};node.setPointerCapture?.(event.pointerId);
+      if(event.button>0 || drag.current)return;
+      drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};node.setPointerCapture?.(event.pointerId);
     };
     const pointer=(event)=>{
-      if(!dragging||drag.current?.id!==event.pointerId)return;
+      if(drag.current?.id!==event.pointerId)return;
       turn.current.yaw+=(event.clientX-drag.current.x)*0.005;
       turn.current.pitch=Math.max(-0.2,Math.min(0.2,(drag.current.y-event.clientY)*0.004));
       drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};
     };
-    const endDrag=(e)=>{if(e.pointerId===drag.current?.id){dragging=false;drag.current=null;}};
+    const endDrag=(e)=>{if(e.pointerId===drag.current?.id)drag.current=null;};
     window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
     document.addEventListener("visibilitychange",clear);
     node.addEventListener("pointerdown",startDrag);node.addEventListener("pointermove",pointer);
@@ -259,7 +263,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
           <button type="button" onClick={setCamera}>View: {view==="third"?"Chase":view==="first"?"Eye":"Portrait"}</button>
           {hud.held==="camera"&&<button type="button" onClick={takePhoto} disabled={ready!=="ready"||takingPhoto}>Take photo <kbd>P</kbd></button>}
           {hud.hand&&<button type="button" onClick={()=>action.current(true)}>{hud.hand} <kbd>G</kbd></button>}
-          <button type="button" onClick={()=>action.current()} aria-disabled={!hud.target} className={styles.use}>{hud.target||"Move near a fixture"} <kbd>E</kbd></button>
+          <button type="button" onKeyDown={(event)=>{if(event.repeat)event.preventDefault();}} onClick={()=>action.current()} aria-disabled={!hud.target} className={styles.use}>{hud.target||"Move near a fixture"} <kbd>E</kbd></button>
         </div>
       </div>
       <footer className={styles.footer} inert={archive}>
