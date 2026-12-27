@@ -1808,8 +1808,14 @@ test("R-387 hosted Ava gets the original irreverent tone contract once and other
   assert.doesNotMatch(systemFor("skullmug"), marker);
   const { avaCodingSystem } = await import("../lib/llm/ava-coding.js");
   const coding = avaCodingSystem("Fix the parser in lib/llm/parser.js");
-  assert.match(coding, /banter|irreverent/i);
-  assert.match(coding, /outcome.*commit.*model.*next checkbox/i);
+  assert.match(coding, /Ava coding playbook:/);
+  assert.doesNotMatch(coding, marker, "coding playbook does not repeat the voice contract");
+  const combined = `${ava}\n\n${coding}`;
+  assert.equal((combined.match(new RegExp(marker.source, "gi")) || []).length, 1, "Ava voice appears once on a coding route");
+  assert.match(combined, /outcome.*commit.*model.*next checkbox/i);
+  for (const bot of BOTS.filter((entry) => entry.id !== "ava")) {
+    assert.doesNotMatch(systemFor(bot.id), marker, `${bot.id} prompt is unaffected by the Ava voice`);
+  }
 });
 
 test("R-407 parses legacy fenced rows, historical closures, blocked rows and Manila dates", async () => {

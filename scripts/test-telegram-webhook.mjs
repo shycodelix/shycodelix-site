@@ -26,6 +26,7 @@ import { POST, GET } from "../app/api/telegram/webhook/route.server.js";
 import { botSystemPrompt, contextFromStatus, isStateQuestion, TELEGRAM_COALESCE_MS } from "../packages/avante-engine/src/agent.js";
 import MODEL_POLICY from "../packages/avante-engine/registry/models.js";
 import { classifyRequest, createReceipt, receiptReport, selectDispatchRun } from "../lib/llm/work-receipt.js";
+import { systemFor } from "../lib/llm/prompts.js";
 
 const ORIGIN = "https://site.test";
 const SECRET = "s3cret-webhook-value";
@@ -1050,7 +1051,9 @@ test("R-387: mock free provider gets Ava's original tone contract and task repor
   nextChat = laneAnswer("Fixed the parser. commit d401882c4\nnext: [ ] verify on CI", "recursive/flint-v1.1:free");
   await POST(post("fix the parser in lib/llm/router.js", 717171));
   assert.equal(chatRequests.length - before, 1, "one bounded free model call");
-  const system = chatRequests.at(-1).messages[0].content;
+  const systemMessage = chatRequests.at(-1).messages[0].content;
+  assert.doesNotMatch(systemMessage, /irreverent/i, "the coding playbook does not repeat the voice contract");
+  const system = `${systemFor("ava")}\n\n${systemMessage}`;
   assert.equal((system.match(/irreverent/gi) || []).length, 1, "Ava tone appears once per route");
   assert.match(system, /fourth-wall|warm sarcasm/i);
   assert.match(system, /no copied character|Deadpool/i);
