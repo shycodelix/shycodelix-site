@@ -1245,3 +1245,100 @@ test("Haiku: when it fails, the free lanes still answer", async () => {
     assert.match(sentText()[0], /free answer/);
   }, () => json({}, 500));
 });
+
+test("R-593 consumer: compound and named social-only turns never ask a model", async () => {
+  installFetch();
+  setEnv({ AVA_HAIKU_ENABLED: undefined, AVA_HAIKU_ANTHROPIC_API_KEY: undefined });
+  for (const [prompt, expected] of [
+    ["Hi there!", "hey"],
+    ["Hello, Hosh", "hey"],
+    ["Hi, thanks", "hey"],
+    ["THANK YOU SO MUCH, Ava!", "any time"],
+    ["Thanks! Hey", "any time"],
+  ]) {
+    sends = [];
+    assert.equal((await POST(post(prompt, 979797))).status, 204);
+    assert.deepEqual(sentText(), [expected], prompt);
+  }
+  assert.equal(chatRequests.length, 0);
+  assert.equal(shellRequests.length, 0);
+  assert.equal(rawRequests.length, 0);
+});
+
+test("R-593 consumer: mixed courteous professional drafts preserve their supplied body and raw request", async () => {
+  installFetch();
+  setEnv({ AVA_HAIKU_ENABLED: undefined, AVA_HAIKU_ANTHROPIC_API_KEY: undefined });
+  const draft = 'Subject: Product specs\nModel: X-120\nLane: testing\nRoom-03, --dry-run, https://example.invalid/a-b?x=1-2, 2026-12-28, a1b2c3d, -5°C, 12–14; "Keep the hyphen - and em dash — as written."';
+  const prompts = [
+    "Hi, thanks, can you draft an email for review?",
+    "Hi, Hosh, could you draft a sponsor email about our campaign update?",
+  ];
+  for (const [index, prompt] of prompts.entries()) {
+    sends = [];
+    nextChat = laneAnswer(index === 0 ? draft : prompt + "\n" + draft);
+    assert.equal((await POST(post(prompt, 979797))).status, 204);
+    assert.equal(chatRequests.length, index + 1, prompt);
+    assert.equal(chatRequests.at(-1).messages.at(-1).content, prompt);
+    assert.deepEqual(sentText(), [draft], prompt);
+  }
+  assert.equal(shellRequests.length, 0);
+  const body = "The proposal is ready for review.";
+  const review = "Thanks! Hey, can you review the partner proposal?";
+  sends = [];
+  nextChat = laneAnswer(body);
+  assert.equal((await POST(post(review, 979797))).status, 204);
+  assert.equal(chatRequests.length, 3);
+  assert.equal(chatRequests.at(-1).messages.at(-1).content, review);
+  const [reply] = sentText();
+  assert.match(reply, /The proposal is ready for review\./);
+  assert.doesNotMatch(reply, /we are so back|model:|lane:/i);
+  assert.equal(shellRequests.length, 0);
+});
+
+test("R-593 consumer: substantive Hi-fi words use a model, mixed roadmap questions use current facts", async () => {
+  installFetch();
+  setEnv({ AVA_HAIKU_ENABLED: undefined, AVA_HAIKU_ANTHROPIC_API_KEY: undefined });
+  nextChat = laneAnswer("Headphones noted.");
+  const prompt = "Hi-fi headphones are my favourite.";
+  assert.equal((await POST(post(prompt, 979797))).status, 204);
+  assert.equal(chatRequests.length, 1);
+  assert.equal(chatRequests.at(-1).messages.at(-1).content, prompt);
+  assert.match(sentText()[0], /Headphones noted\./);
+  assert.doesNotMatch(sentText()[0], /model:/i);
+  sends = [];
+  nextLedger = DEFAULT_LEDGER;
+  nextPatch = null;
+  const { POST: freshPost } = await import("../app/api/telegram/webhook/route.server.js?r593-roadmap");
+  assert.equal((await freshPost(post("Hi, thanks, show the roadmap", 979797))).status, 204);
+  const [reply] = sentText();
+  assert.match(reply, /R-001/);
+  assert.match(reply, /R-002/);
+  assert.equal(chatRequests.length, 1, "the roadmap is a read-only fact answer, not a model turn");
+  assert.equal(rawRequests.some((href) => href.endsWith(`/${TEST_HEAD}/ROADMAP_LEDGER.md`)), true);
+  assert.equal(shellRequests.length, 0);
+});
+
+test("R-593 consumer: explicit read-only roadmap requests keep current facts even with professional vocabulary", async () => {
+  installFetch();
+  setEnv({ AVA_HAIKU_ENABLED: undefined, AVA_HAIKU_ANTHROPIC_API_KEY: undefined });
+  nextChat = laneAnswer("A model should not answer the project's roadmap.");
+  nextLedger = DEFAULT_LEDGER + "\n| R-593 | Client deliverables checkpoint | shycodelix/avante | docs/roadmap.md | `[ ]` | — | — |";
+  nextPatch = null;
+  const { POST: freshPost } = await import("../app/api/telegram/webhook/route.server.js?r593-roadmap-context");
+  for (const prompt of [
+    "Can you check the roadmap for our client deliverables?",
+    "Can you check the progress of R-593 deliverables on the roadmap?",
+    "Can you provide a progress update on client deliverables from the roadmap?",
+  ]) {
+    sends = [];
+    assert.equal((await freshPost(post(prompt, 979797))).status, 204);
+    const [reply] = sentText();
+    assert.match(reply, /R-593/, prompt);
+    assert.match(reply, /Pending ids: R-002, R-593/, prompt);
+    assert.match(reply, new RegExp(TEST_HEAD), prompt);
+    assert.doesNotMatch(reply, /A model should not answer|model:/i, prompt);
+    assert.equal(chatRequests.length, 0, prompt);
+    assert.equal(shellRequests.length, 0, prompt);
+  }
+  assert.equal(rawRequests.some((href) => href.endsWith(`/${TEST_HEAD}/ROADMAP_LEDGER.md`)), true);
+});

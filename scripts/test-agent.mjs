@@ -231,7 +231,7 @@ test("the ensemble plans two lanes and never crowns an unverifiable answer", () 
 
 /* ---------- the parity contract with upstream ---------- */
 
-test("the copy carries every export upstream's agent half has, and only those", () => {
+test("the copy carries upstream's agent exports and the site-specific transport adapter", () => {
   // The list is written out, not derived: a re-vendor that drops a table or a
   // section-14 helper fails here. `contextFromStatus` is the site's own reader
   // of `status.json`; the engine builds the same facts with `contextFromSources`.
@@ -240,7 +240,8 @@ test("the copy carries every export upstream's agent half has, and only those", 
   // renderHelp). The five live in the Rust CLI and `crates/avante-cli`, so the
   // site has no surface for them and never imports them. Everything else must be
   // present: a re-vendor that forgets a table fails here rather than at the
-  // first turn that reads it.
+  // first turn that reads it. The site also exports the same pure courtesyIntent
+  // parser for its transport; no duplicate greeting grammar lives there.
   //
   // Added with the greeting fix: upstream `ai-cli.js` exports both, and the
   // vendored copy carries them, so the parity list names them. The ads gate
@@ -301,6 +302,7 @@ test("the copy carries every export upstream's agent half has, and only those", 
       "composeReply",
       "consolidate",
       "contextFromStatus",
+      "courtesyIntent",
       "createAgentSession",
       "createAllowance",
       "cronFieldMatches",
@@ -489,4 +491,143 @@ test("the absorption gate refuses an unlicensed source and closes only on eviden
   assert.match(dirty.reasons.join(" | "), /2 primitive-block fallback/);
   assert.match(dirty.reasons.join(" | "), /1 downscaled asset/);
   assert.equal(absorbPlan("a tool", { kind: "app" }).stages[3].stage, "verify");
+});
+
+// The corresponding pure fixtures from Engine commit 81adc6e8.
+const { botSystemPrompt, greetingFor, thanksFor, ackFor, composeReply } = agentModule;
+test("R-593 consumer: the existing shared voice recipe carries style and professional drafting once", () => {
+  const prompt = botSystemPrompt({});
+  assert.equal((prompt.match(/Avoid unnecessary dashes or hyphens/g) || []).length, 1);
+  assert.match(prompt, /preserve necessary compounds, literal quotes, names, URLs, code, commands, dates, identifiers and numbers/);
+  assert.match(prompt, /Banter stays out of professional emails, client or partner work/);
+  assert.equal((prompt.match(/irreverent/gi) || []).length, 1);
+  assert.match(prompt, /no model-name or lane footer/i);
+});
+
+test("R-593 consumer: explicit professional writing, review and status get the supplied answer without banter", () => {
+  const body = "Draft: Hello Alex, the proposal is attached for review.";
+  const quip = "we are so back";
+  const model = "fixture/model:free";
+  const prompts = [
+    "Draft a professional email to the sponsor",
+    "Can you draft an email to the sponsor?",
+    "Could you help write a formal client follow-up?",
+    "What is our client deliverables status?",
+    "Can you review the partner proposal?",
+    "Write a business report for the client",
+    "Can you send a contract update?",
+    "Create a professional email for the sponsor",
+    "Create a client report",
+    "Make an email draft for the sponsor",
+    "Please help me draft an email",
+    "Help me draft a professional email",
+    "I need you to please draft a sponsor email",
+    "Would you mind reviewing the partner proposal?",
+    "What’s our client deliverables status?",
+    "Draft a formal apology for a client",
+    "Prepare a response to the sponsor",
+  ];
+  for (const prompt of prompts) {
+    const reply = composeReply({ ack: "", prompt, body, quip, model });
+    assert.equal(reply, body, prompt);
+  }
+});
+
+test("R-593 consumer: mixed courtesy preserves the actual task or inquiry; social-only still gets one line", () => {
+  const body = "Draft: Hello Alex, the proposal is attached for review.";
+  const quip = "we are so back";
+  const prompts = [
+    "Hi. Can you draft an email to the sponsor?",
+    "Hello, Hosh, could you help write a formal client follow-up?",
+    "thanks hosh, please review the partner proposal",
+    "Hi, thanks, can you draft an email for review?",
+    "Thanks! Hey, can you review the partner proposal?",
+    "Good morning. What is our client deliverables status?",
+    "nice one, could you review the proposal?",
+    "THANKS for the update. Could you draft a sponsor email?",
+  ];
+  for (const prompt of prompts) {
+    assert.equal(greetingFor(prompt), "", prompt);
+    assert.equal(thanksFor(prompt), "", prompt);
+    assert.ok(ackFor(prompt), prompt);
+    const reply = composeReply({ ack: "", prompt, body, quip });
+    assert.equal(reply, body, prompt);
+  }
+  for (const [prompt, expected] of [
+    ["Hi", "hey"], ["Thanks", "any time"], ["Good evening", "evening"],
+    ["Hello, Hosh", "hey"], ["thanks hosh", "any time"], ["Hi there!", "hey"],
+    ["Hi, thanks", "hey"], ["Thanks! Hey", "any time"],
+    ["  THANK YOU SO MUCH, Ava!  ", "any time"],
+  ]) {
+    assert.equal(ackFor(prompt), "", prompt);
+    assert.equal(composeReply({ ack: "on it", prompt, body, quip }), expected, prompt);
+  }
+});
+
+test("R-593 consumer: casual language, substantive greeting and hyphenated words are not mistaken for social-only or business work", () => {
+  const body = "Here is the answer.";
+  const quip = "we are so back";
+  for (const prompt of [
+    "What is email?",
+    "Can you tell me a joke about office life?",
+    "Can you write a joke about emails?",
+    "That client meeting was exhausting, anyway how are you?",
+    "What's the weather?",
+    "Thanks, what is the weather?",
+    "Hello world",
+    "Hi-fi headphones are my favourite.",
+    "Hi, can you explain the word email?",
+    "Yo-yo tricks are fun.",
+  ]) {
+    assert.equal(greetingFor(prompt), "", prompt);
+    assert.equal(thanksFor(prompt), "", prompt);
+    assert.equal(composeReply({ ack: "", prompt, body, quip, model: "fixture/model:free" }), body + "\n\n" + quip, prompt);
+  }
+  assert.equal(composeReply({ ack: "", prompt: "Hi, what's the weather?", body, quip: "" }), body);
+});
+
+test("R-593 consumer: professional and courtesy-prefixed drafting preserves literal names, commands, URLs, numbers, dates and quoted punctuation", () => {
+  const body = 'Draft: Room-03, --dry-run, https://example.invalid/a-b?x=1-2, 2026-12-28, a1b2c3d, -5°C, 12–14, client-facing; "Keep the hyphen - and em dash — as written."';
+  for (const prompt of ["Draft a professional email to the sponsor", "Hi, thanks, can you draft an email for review?"]) {
+    assert.equal(composeReply({ ack: "", prompt, body, quip: "we are so back", model: "fixture/model:free" }), body, prompt);
+  }
+  const artifact = "Subject: Product specs\nModel: X-120\nLane: testing";
+  for (const prompt of ["Write a professional email to the sponsor", "Create a business report for the client"]) {
+    assert.equal(composeReply({ ack: "on it", prompt, body: artifact, quip: "we are so back", model: "fixture/model:free" }), artifact, prompt);
+  }
+  const report = composeReply({
+    ack: "on it", prompt: "Hi, thanks, please fix the parser",
+    body: "Fixed the parser. commit d401882c4\nnext: [ ] verify on CI",
+    quip: "we are so back", model: "fixture/model:free",
+  });
+  assert.equal(report, "Fixed the parser. commit d401882c4\nnext: [ ] verify on CI\n\nmodel: fixture/model:free");
+  const mixedEcho = composeReply({
+    ack: "on it", prompt: "Hi, thanks, please fix the parser",
+    body: "on it.\nplease fix the parser\nFixed the parser.",
+    quip: "we are so back", model: "fixture/model:free",
+  });
+  assert.equal(mixedEcho, "Fixed the parser.\n\nmodel: fixture/model:free");
+  const quotedDraft = 'Subject: Review\nThe customer wrote: "Draft a professional email to the sponsor".';
+  const draftPrompt = "Draft a professional email to the sponsor";
+  assert.equal(composeReply({ prompt: draftPrompt, body: quotedDraft, quip: "we are so back" }), quotedDraft);
+  assert.equal(composeReply({ prompt: draftPrompt, body: draftPrompt + "\n" + quotedDraft, quip: "we are so back" }), quotedDraft);
+});
+
+test("R-593 consumer: professional action containing update or progress is not a project status query", () => {
+  for (const prompt of [
+    "Could you draft a sponsor email about our campaign update?",
+    "Can you review the client progress report?",
+    "Can you send a contract update?",
+    "Can you draft a sponsor email about R-593 progress on the roadmap?",
+    "Can you provide a client email about roadmap progress?",
+    "Can you review the partner proposal on the roadmap?",
+  ]) assert.equal(agentModule.isStateQuestion(prompt), false, prompt);
+  for (const prompt of [
+    "What did Buffy ship today?", "Show the roadmap", "Any progress?", "What is the status?",
+    "Can you check the roadmap for our client deliverables?",
+    "Can you check the progress of R-593 deliverables on the roadmap?",
+    "Can you provide a progress update on client deliverables from the roadmap?",
+  ]) {
+    assert.equal(agentModule.isStateQuestion(prompt), true, prompt);
+  }
 });

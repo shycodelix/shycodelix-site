@@ -1892,3 +1892,39 @@ test("R-407 exact 7ae779 roadmap fixture counts canonical closures and Manila to
   assert.match(text, /not independently verified/i);
   assert.doesNotMatch(JSON.stringify(out), /PRIVATE|Primary year-end|\| R-\d+/);
 });
+
+test("R-593 consumer: the hosted voice keeps options and literal prose rules while preserving separate roles", () => {
+  const ava = systemFor("ava");
+  assert.equal((ava.match(/Avoid unnecessary dashes or hyphens/g) || []).length, 1);
+  assert.match(ava, /preserve necessary compounds, literal quotes, names, URLs, code, commands, dates, identifiers and numbers/);
+  assert.match(ava, /Banter stays out of professional emails, client or partner work/);
+  assert.match(ava, /humor is optional and brief/);
+  assert.match(ava, /no model-name or lane footer/i);
+  assert.equal((ava.match(/irreverent/gi) || []).length, 1);
+  const desk = systemFor("freemilk");
+  const shybot = systemFor("shybot");
+  assert.match(desk, /Avoid unnecessary dashes or hyphens/);
+  assert.match(shybot, /Avoid unnecessary dashes or hyphens/);
+  assert.match(desk, /Never invent clients, numbers, awards or availability/);
+  assert.match(shybot, /Deadpan, never mean/);
+  assert.match(systemFor("avanteops"), /Terse, imperative, one item per line/);
+  assert.match(systemFor("clipfarm"), /working ffmpeg invocations/);
+  assert.match(systemFor("skullmug"), /you never answer a productivity question/);
+});
+
+test("R-593 consumer: the hosted conversation distinguishes a social-only turn from its substantive remainder", async () => {
+  const { isSocialOnly, taskWithoutGreeting } = await import("../lib/llm/ava-conversation.js");
+  for (const prompt of ["Hi there!", "Hello, Hosh", "Hi, thanks", "THANK YOU SO MUCH, Ava!", "Thanks! Hey"]) {
+    assert.equal(isSocialOnly(prompt), true, prompt);
+    assert.equal(taskWithoutGreeting(prompt), prompt, prompt);
+  }
+  for (const [prompt, task] of [
+    ["Hi, thanks, can you draft an email for review?", "can you draft an email for review?"],
+    ["Thanks! Hey, can you review the partner proposal?", "can you review the partner proposal?"],
+    ["Hello, Hosh, what's the weather?", "what's the weather?"],
+    ["Hi-fi headphones are my favourite.", "Hi-fi headphones are my favourite."],
+  ]) {
+    assert.equal(isSocialOnly(prompt), false, prompt);
+    assert.equal(taskWithoutGreeting(prompt), task, prompt);
+  }
+});
