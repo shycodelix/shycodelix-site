@@ -155,6 +155,14 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       }catch{setReady("map");}
     }).catch(()=>{if(!ended)setReady("map");});
     let audible=true,previousTimer=0,previousBrew=0,wasRising=false;
+    // The existing opt-in frame benchmark stays unchanged unless lifecycle
+    // QA also opts in. Report copies of authoritative state, never mutate it.
+    const lifecycleMeasured=()=>node.dataset.measureFrames==="true"&&node.dataset.measureLifecycle==="true";
+    const reportLifecycle=(phase,event)=>{
+      const p=world.room.player;
+      node.dispatchEvent(new CustomEvent("kanda-lifecycle-sample",{detail:{phase,steps:world.room.steps,
+        pose:[p.x,p.y,p.z,p.yaw,p.pitch],moving:world.moving,hidden:document.hidden,trusted:event?.isTrusted}}));
+    };
     function tick(now){
       frame=requestAnimationFrame(tick);
       if(root)root.dataset.frames=String(++framesDrawn);
@@ -171,6 +179,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       const pressed=(name)=>held.current.active(name);
       let spin=0;
       acc+=dt;
+      const measure=lifecycleMeasured();
       while(acc>=ROOM_STEP){
         const t=turn.current;
         if(portrait||world.rest==="studio-pc")spin+=t.yaw+(Number(pressed("turnRight"))-Number(pressed("turnLeft")))*ROOM_STEP*1.55;
@@ -181,6 +190,7 @@ export default function Penthouse({win, start="entry", standalone=false}) {
           look:portrait?0:t.pitch,run:pressed("run")||jog.current,
         });
         t.yaw=0;t.pitch=0;acc-=ROOM_STEP;
+        if(measure)reportLifecycle("step");
       }
       if(booting.current&&(!world.rest||world.rising))booting.current=false;
       if(world.rising&&!wasRising&&world.rest==="studio-pc")setNotice("Standing up");
@@ -211,7 +221,9 @@ export default function Penthouse({win, start="entry", standalone=false}) {
       if(event.code==="KeyP"&&world.held==="camera"){void takePhoto();event.preventDefault();}
     };
     const up=(event)=>{if(keysFor[event.code])held.current.release("keyboard:"+event.code);};
-    const clear=()=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current.clear();turn.current={yaw:0,pitch:0};previous=0;};
+    const clear=(event)=>{drag.current=null;if(document.hidden)sound.current?.suspend();held.current.clear();turn.current={yaw:0,pitch:0};previous=0;
+      if(event?.type==="visibilitychange"&&lifecycleMeasured())reportLifecycle("visibility",event);
+    };
     const startDrag=(event)=>{
       if(event.button>0 || drag.current)return;
       drag.current={x:event.clientX,y:event.clientY,id:event.pointerId};node.setPointerCapture?.(event.pointerId);

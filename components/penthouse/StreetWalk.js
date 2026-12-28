@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as physics from "../../packages/avante-engine/src/room.js";
 import { fixedRoomClock } from "../../packages/avante-engine/src/room-session.js";
-import { createFirstBlock } from "../../packages/avante-engine/src/seoul-first-block.js";
+import { createNeighborhood, serviceRoute } from "../../packages/avante-engine/src/seoul-services.js";
+import { serviceLabels, loadWallet, saveWallet, serviceNote } from "../../lib/penthouse/service-guide.js";
 import { streetScene } from "../../lib/penthouse/street-scene.js";
 import { guideLine, streetNote, streetPlace } from "../../lib/penthouse/street-guide.js";
 import { createInputOwnership } from "../../lib/penthouse/input-ownership.js";
@@ -10,7 +11,7 @@ import { createAnalogStick } from "../../lib/penthouse/analog-stick.js";
 import MoveStick from "./MoveStick";
 import styles from "./Penthouse.module.css";
 
-const labels = { "ride-home": "Ride up home", "ask-way": "Ask the way" };
+const labels = { ...serviceLabels, "ride-home": "Ride up home", "ask-way": "Ask the way" };
 const keys = { KeyW: "up", KeyS: "down", KeyA: "left", KeyD: "right", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", KeyQ: "turnLeft", KeyR: "turnRight", ShiftLeft: "run", ShiftRight: "run" };
 
 /* The lift down, the lobby and the first block. The penthouse stands still
@@ -24,23 +25,25 @@ export default function StreetWalk({ anchor, onExit }) {
   useEffect(() => {
     const panel = dialog.current, node = canvas.current;
     panel.showModal();
-    const block = createFirstBlock(physics), clock = fixedRoomClock(), { room, state } = block;
+    const block = createNeighborhood(physics, { wallet:loadWallet() }), clock = fixedRoomClock(), { room, state } = block;
     // No way down unless the whole way out and back is sound.
     if (!block.depart(anchor)) { leave.current("The lift is out of service."); return () => panel.close(); }
-    setMap(block.layout);
+    setMap({...block.layout,venues:block.venues});
     let view = null, live = false, action, drag, turn = 0, look = 0, raf = 0, lastHud = 0, home = false;
     try {
       view = streetScene(node, block, { onContextLost: () => { live = false; setReady("map"); }, onContextRestored: () => { live = true; setReady("ready"); } });
       live = true; setReady("ready");
     } catch { setReady("map"); }
     const held = createInputOwnership(() => stick.clear());
+    let saved=true;
     const use = (id) => { action ??= id; };
     controls.current = { use };
     const clear = () => { clock.pause(); held.clear(); action = drag = undefined; turn = look = 0; };
     const down = (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (keys[e.code]) { e.preventDefault(); held.press("keyboard:" + e.code, keys[e.code]); return; }
-      if (e.code === "KeyE" && !e.repeat) { e.preventDefault(); const [offer] = block.available(); if (offer) use(offer); }
+      const index = ["KeyE","Digit2","Digit3"].indexOf(e.code);
+      if (index >= 0 && !e.repeat) { e.preventDefault(); const offer=block.available()[index]; if(offer)use(offer); }
     };
     const up = (e) => { if (keys[e.code]) held.release("keyboard:" + e.code); };
     const start = (e) => { if (drag || e.button > 0) return; node.setPointerCapture(e.pointerId); drag = e; };
@@ -53,6 +56,7 @@ export default function StreetWalk({ anchor, onExit }) {
       clock.frame(now, () => {
         if (home) return;
         const out = block.step({ forward: axis("up", "down") + stick.forward, right: axis("right", "left") + stick.right, turn: turn + axis("turnRight", "turnLeft") * 0.032, look, run: jog.current || held.active("run"), action });
+        if(out.accepted && (["buy","drink","eat","inspect"].includes(action) || action?.startsWith("to-"))) saved=saveWallet(block.snapshot().wallet);
         action = undefined; turn = look = 0;
         if (out.arrived) { home = true; leave.current("Back home. Everything is as you left it."); }
       });
@@ -60,9 +64,13 @@ export default function StreetWalk({ anchor, onExit }) {
       if (live) view.draw();
       const p = room.player;
       panel.dataset.tick = room.steps; panel.dataset.x = p.x; panel.dataset.z = p.z; panel.dataset.yaw = p.yaw; panel.dataset.pitch = p.pitch;
+      panel.dataset.item=block.service.item || "";
+      panel.dataset.receipts=block.service.receipts.length;
+      panel.dataset.destination=block.service.destination || "";
+      panel.dataset.seated=block.service.seated;
       if (now - lastHud > 110) {
         lastHud = now;
-        setHud({ place: streetPlace(block.layout, p), phase: state.lift.phase, to: state.lift.to, offers: block.available(), line: guideLine(block.layout, state.hint), x: p.x, z: p.z, yaw: p.yaw });
+        setHud({ route:block.service.destination ? serviceRoute(block,block.service.destination) : null, note:(saved?"":"Not saved · ")+serviceNote(block), place: streetPlace(block.layout, p), phase: state.lift.phase, to: state.lift.to, offers: block.available(), line: guideLine(block.layout, state.hint), x: p.x, z: p.z, yaw: p.yaw });
       }
     }
     const events = [[window, "keydown", down], [window, "keyup", up], [window, "blur", clear], [document, "visibilitychange", clear], [node, "pointerdown", start], [node, "pointermove", move], [node, "pointerup", end], [node, "pointercancel", end], [node, "lostpointercapture", end]];
@@ -90,9 +98,9 @@ export default function StreetWalk({ anchor, onExit }) {
           <button type="button" className={styles.jog} aria-pressed={running} onClick={() => { jog.current = !jog.current; setRunning(jog.current); }}>Jog</button>
           <MoveStick stick={stick} onStart={() => {}} />
         </div>
-        <div className={styles.actions}>{hud.offers.map((id) => <button className={styles.use} type="button" key={id} onClick={() => controls.current?.use(id)}>{labels[id]} <kbd>E</kbd></button>)}</div>
+        <div className={styles.actions}>{hud.offers.map((id,i) => <button className={styles.use} type="button" key={id} onClick={() => controls.current?.use(id)}>{labels[id]} <kbd>{i?i+1:"E"}</kbd></button>)}</div>
       </div>
-      <footer className={styles.footer}><p role="status">{streetNote(hud)}</p><span>WASD · drag or Q/R turn · Shift run · E use</span></footer>
+      <footer className={styles.footer}><p role="status">{hud.note || streetNote(hud)}</p><span>WASD · drag or Q/R turn · Shift run · E use</span></footer>
     </div>
   </dialog>;
 }
@@ -103,6 +111,8 @@ function StreetMap({ layout, hud, large }) {
     <rect {...area(layout.region)} />
     <rect {...area(layout.tower)} />
     <rect {...area(layout.lobby)} data-current={hud.place !== "street"} />
+    {layout.venues?.map(v=><rect key={v.id} x={v.x-3} y={v.z} width="6" height="4" />)}
+    {hud.route && <polyline points={hud.route.map(point=>point.join(",")).join(" ")} fill="none" stroke="#ffe396" strokeWidth="3" />}
     <path d="M-3 0L0 -9L3 0Z" fill="#ffc189" transform={`translate(${hud.x} ${hud.z}) rotate(${hud.yaw * 180 / Math.PI})`} />
     <circle cx={hud.x} cy={hud.z} r="2.6" />
   </svg>;
