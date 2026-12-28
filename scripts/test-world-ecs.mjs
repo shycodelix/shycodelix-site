@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { createWorld, spawn, alive, despawn, set, get, has, remove, count, each, query } from "../lib/world/ecs.js";
 
 test("INV1 — ids are unique and monotonic; despawn frees the entity", () => {

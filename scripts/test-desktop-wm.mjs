@@ -14,7 +14,7 @@
    guide exists exactly while a snap holds. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { MIN_BY_KIND, clampWindow, minFor, nextTrapIndex, resizeRect, snapToPeers, workArea } from "../lib/desktop/layout.js";
 import { createState, closeWindow, focusWindow, openWindow, sanitizeWindows, topWindow, windowsReducer } from "../lib/desktop/windows.js";
 import { appById } from "../lib/desktop/apps.js";

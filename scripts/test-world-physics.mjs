@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { rect, penetrates, clampToBound, resolve, step, EPS } from "../lib/world/physics.js";
 
 // A room 4 wide, 4 deep, with one solid desk block near the far wall.

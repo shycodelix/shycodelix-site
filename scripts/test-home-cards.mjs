@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { CARD, CARD_SAFE, ROW_BOXES } from "../scripts/og-card.mjs";
 import { HOME_WORKS } from "../lib/home-data.js";
 import { CARDS } from "../lib/cards.js";

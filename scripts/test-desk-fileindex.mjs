@@ -4,7 +4,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { HOME, dir, file, mkdir, writeFile, seedTree } from "../lib/desktop/vfs.js";
 import { INDEX_CAP, createHomeIndex, homeIndex, inside, isName, normalise, scoreFile, searchIndex } from "../lib/desktop/fileindex.js";
 

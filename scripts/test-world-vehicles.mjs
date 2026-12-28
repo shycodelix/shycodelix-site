@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { rect, penetrates } from "../lib/world/physics.js";
 import { CARS, createCar, driveStep, topSpeed, enterCar, exitCar, DAMAGE_CAP } from "../lib/world/vehicles.js";
 

@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { resolve } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { MARKS, WALL_ORDER, WORDMARKS } from "../app/brandWall.js";
 
 const root = resolve(import.meta.dirname, "..");

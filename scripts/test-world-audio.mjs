@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { CHANNELS, createMixer, toggleMute, setMaster, setChannel, effectiveGain, mixSnapshot } from "../lib/world/audio.js";
 
 test("INV1 — starts muted; while muted every effective gain is 0", () => {

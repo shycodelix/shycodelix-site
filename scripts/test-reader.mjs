@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 const shy = readFileSync(new URL("../app/shy.css", import.meta.url), "utf8");
 const reader = readFileSync(new URL("../app/reader-mode/reader.css", import.meta.url), "utf8");

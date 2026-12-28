@@ -2,7 +2,7 @@
    installed count and a Play/Playing state. Run: node --test scripts/test-library.mjs */
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { existsSync, readFileSync } from "node:fs";
 import {
   LIBRARY, GENRES, searchLibrary, selectedOf, playTarget, playable, bestOf,
