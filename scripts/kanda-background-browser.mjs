@@ -24,14 +24,14 @@ function exactBoundary(trace, rendered) {
   // visibility handler; unlike the HUD, it is never sampled on a timer.
   const boundaries=trace.filter(e=>e.kind==="solver"&&e.phase==="visibility");
   assert.deepEqual(boundaries.map(e=>[e.trusted,e.hidden]),[[true,true],[true,false]],"authoritative hidden/visible boundaries");
-  const [hide,show]=boundaries, h=trace.indexOf(hide), v=trace.indexOf(show);
+  const [hide,visibleBoundary]=boundaries, h=trace.indexOf(hide), v=trace.indexOf(visibleBoundary);
   const sane=e=>assert.ok(Number.isInteger(e.steps)&&e.pose?.length===5&&e.pose.every(Number.isFinite),"authoritative finite pose and step");
   const step=e=>e.kind==="solver"&&e.phase==="step";
   const prior=trace.slice(0,h).filter(step), last=prior.at(-1);
   assert.ok(last&&prior.some(e=>e.moving),"real walking solver steps before hidden");
-  for(const e of [last,hide,show]) sane(e);
+  for(const e of [last,hide,visibleBoundary]) sane(e);
   assert.deepEqual([last.steps,last.pose],[hide.steps,hide.pose],"exact last solver state at trusted hide");
-  assert.deepEqual(show.pose,hide.pose,"no pose jump at visible event");
+  assert.deepEqual(visibleBoundary.pose,hide.pose,"no pose jump at visible event");
   const after=trace.slice(h+1).filter(step);
   assert.ok(after.length>=16,"at least sixteen actual resumed fixed steps");
   let expected=hide.steps;
@@ -41,7 +41,7 @@ function exactBoundary(trace, rendered) {
     assert.equal(e.moving,false,"no residual movement intent translated into travel");
     assert.deepEqual(e.pose,hide.pose,"every resumed step keeps exact authoritative pose");
   }
-  assert.equal(show.steps,hide.steps+trace.slice(h+1,v).filter(step).length,"visibility event can follow an already-visible stationary tick");
+  assert.equal(visibleBoundary.steps,hide.steps+trace.slice(h+1,v).filter(step).length,"visibility event can follow an already-visible stationary tick");
   const draw=e=>e.kind==="draw", previous=trace.slice(0,h).filter(draw).at(-1), resumed=trace.slice(h+1).filter(draw);
   if(!rendered){assert.equal(resumed.length,0,"genuine map fallback does not claim rendered-frame proof");return;}
   assert.ok(previous&&resumed.length,"actual rendered frames before and after hidden");
@@ -97,14 +97,14 @@ function selfTest() {
     ...[{steps:11},{x:1.1},{z:2.1},{yaw:3.1},{gait:"walk"},{stick:true},{x:NaN}].map(p => ({...next,state:{...next.state,...p}})),
   ]) assert.throws(() => stationary(first,bad));
   const a=[1,0,2,3,0], b=[1.2,0,2,3,0];
-  const step=(steps,pose,moving=false,hidden=false)=>({kind:"solver",phase:"step",steps,pose,moving,hidden});
-  const bound=(hidden,steps)=>({kind:"solver",phase:"visibility",trusted:true,hidden,steps,pose:b});
+  const step=(steps,pose,moving=false,hiddenState=false)=>({kind:"solver",phase:"step",steps,pose,moving,hidden:hiddenState});
+  const bound=(hiddenState,steps)=>({kind:"solver",phase:"visibility",trusted:true,hidden:hiddenState,steps,pose:b});
   const draw=(serial,pose,moving=false)=>({kind:"draw",serial,pose:[...pose,0],moving,mode:"third",contextLost:false});
   // Last drawn/HUD pose may be older than the true boundary. A real step
   // legitimately advances it before hide, even if the old display lagged.
   const resume=Array.from({length:16},(_,i)=>step(i+3,b));
   const trace=[step(1,a,true),draw(1,a,true),step(2,b,true),bound(true,2),bound(false,2),...resume,draw(2,b)];
-  exactBoundary(trace,true);exactBoundary(trace.filter(e=>e.kind!=="draw"),false);
+  exactBoundary(trace,true);exactBoundary(trace.filter(entry=>entry.kind!=="draw"),false);
   const firstIndex=trace.indexOf(resume[0]);
   for(const altered of [
     {...resume[0],pose:[1.3,0,2,3,0]}, // ghost then settles before first HUD poll
@@ -242,12 +242,12 @@ async function journey(browser,origin,which,stickPoint) {
     else {await page.keyboard.down("w");await page.keyboard.down("ArrowUp");}
     try {
       await until(read,movedFrom(start),"real input must move the player");
-      await canvas.evaluate((node,mobile)=>{
+      await canvas.evaluate((node,touchView)=>{
         const p=window.__r473Probe, focus=document.activeElement;
         // A real touch on the non-focusable stick can leave focus on body.
         // Distinguish that from keyboard ownership; never call arbitrary
         // retained activeElement the game canvas focus.
-        p.focus=focus;p.focusKind=focus===node?"canvas":mobile&&focus===document.body?"body-touch":"unrelated";
+        p.focus=focus;p.focusKind=focus===node?"canvas":touchView&&focus===document.body?"body-touch":"unrelated";
       },mobile);
       const before=await read();
       assert.notEqual(before.state.gait,"idle","still moving at tab switch");
