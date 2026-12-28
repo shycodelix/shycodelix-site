@@ -10,7 +10,12 @@ const origin=process.argv[2],dir=process.argv[3],baseline=process.argv[4];
 const paired=new Map();
 const WARMUP=8,SAMPLES=20,DEADLINE_MS=150_000;
 mkdirSync(dir,{recursive:true});
-const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+// Keep WebGL on SwiftShader, but composite the page on the CPU. Sharing its
+// software GPU queue with viewport copies can starve a screenshot even after
+// the game has stopped requesting frames. Use the same path for both exports.
+const browser=await chromium.launch({args:[
+  "--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-gpu-compositing"
+]});
 try{
   for(const width of [1440,390])for(const style of ["original","retro"]){
     const mobile=width===390;
@@ -33,6 +38,7 @@ try{
       await ready();
       const start = Date.now();
       const draw = await canvas.evaluate(holdForCapture);
+      const presented = Date.now();
       try {
         await p.screenshot({path:`${output}/${style}-${name}-${width}.png`});
       } finally {
@@ -40,7 +46,8 @@ try{
       }
       console.log("portrait capture", JSON.stringify({style,width,name,pose:draw.pose,
         calls:draw.calls,triangles:draw.triangles,geometries:draw.geometries,
-        textures:draw.textures,elapsedMs:Date.now()-start}));
+        textures:draw.textures,readbackMs:draw.readbackMs,prepareMs:presented-start,
+        screenshotMs:Date.now()-presented,elapsedMs:Date.now()-start}));
       console.log(JSON.stringify({version,style,width,name,position:await floorPosition(scene),metrics:await canvas.evaluate(el=>({calls:Number(el.dataset.calls),triangles:Number(el.dataset.triangles),canvas:[el.width,el.height]})),textures:[...textures].sort()}));
     };
     await p.goto(source+"/penthouse/"+(style==="retro"?"?avatar=retro":""));

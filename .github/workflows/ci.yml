@@ -32,10 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Two commits of history so check:motion's `--changed` has a parent to
-          # diff against; a one-commit checkout makes the gate walk the whole
-          # tree and fail on history it never wrote.
-          fetch-depth: 2
+          # The pin guard walks the last 25 changes to two specific paths.
+          # A shallow boundary looks like a root that added both files.
+          # Keep commit and tree history without downloading old asset blobs.
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v6
         with:
           node-version: 22
