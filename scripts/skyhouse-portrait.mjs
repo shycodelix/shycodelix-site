@@ -50,7 +50,7 @@ try{
         screenshotMs:Date.now()-presented,elapsedMs:Date.now()-start}));
       console.log(JSON.stringify({version,style,width,name,position:await floorPosition(scene),metrics:await canvas.evaluate(el=>({calls:Number(el.dataset.calls),triangles:Number(el.dataset.triangles),canvas:[el.width,el.height]})),textures:[...textures].sort()}));
     };
-    await p.goto(source+"/penthouse/"+(style==="retro"?"?avatar=retro":""));
+    await p.goto(source+"/penthouse/"+"?avatar="+style);
     const scene=p.locator('[data-engine="avante-room-step"][data-avatar="ready"]');
     await scene.waitFor();
     const session=await p.context().newCDPSession(p);
