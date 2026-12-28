@@ -424,18 +424,33 @@ test("R571 a screenshot holds exactly one real draw and releases the next tick e
     dataset: {}, ownerDocument: { defaultView: view, fonts: { ready: Promise.resolve() } },
   });
   let ticks = 0;
-  for (const lost of [false, true]) {
+  for (const fault of ["none", "lost", "readback"]) {
+    const reads = [];
+    canvas.getContext = type => type === "webgl2" && {
+      RGBA: 6408, UNSIGNED_BYTE: 5121, NO_ERROR: 0,
+      readPixels(...args) { reads.push(args); },
+      getError() { return fault === "readback" ? 1282 : 0; },
+    };
     const held = holdForCapture(canvas);
     await Promise.resolve();
     const cancelled = view.requestAnimationFrame(() => assert.fail("cancelled frame"));
     view.cancelAnimationFrame(cancelled);
     view.requestAnimationFrame(() => ticks++);
-    const detail = { calls: 25, source: { contextLost: lost, avatarVisible: true } };
+    const detail = { calls: 25, source: { contextLost: fault === "lost", avatarVisible: true } };
     canvas.dispatchEvent(Object.assign(new globalThis.Event("kanda-rendered-frame"), { detail }));
-    if (lost) {
+    if (fault === "lost") {
       await assert.rejects(held, /No visible avatar/);
+      assert.equal(reads.length, 0);
+    } else if (fault === "readback") {
+      await assert.rejects(held, /readback/);
     } else {
-      assert.equal(await held, detail);
+      assert.deepEqual(reads, [[0, 0, 1, 1, 6408, 5121, new Uint8Array(4)]]);
+      assert.equal(queue.length, 1, "wait for presentation with the native scheduler");
+      queue.shift()();
+      queue.shift()();
+      const draw = await held;
+      assert.ok(draw.readbackMs >= 0);
+      assert.equal(draw.calls, detail.calls);
       assert.equal(queue.length, 0, "a second draw cannot race the screenshot");
       view.releaseKandaFrame();
     }
@@ -446,5 +461,5 @@ test("R571 a screenshot holds exactly one real draw and releases the next tick e
     assert.equal(queue.length, 1);
     queue.shift()();
   }
-  assert.equal(ticks, 2);
+  assert.equal(ticks, 3);
 });

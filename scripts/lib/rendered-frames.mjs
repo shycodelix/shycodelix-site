@@ -111,20 +111,35 @@ export async function holdForCapture(canvas) {
       for (const callback of pending.values()) request.call(view, callback);
     }
     function drawn({ detail }) {
-      cleanup();
       if (detail.source.contextLost || !detail.source.avatarVisible || !detail.calls) {
         release();
         reject(new Error("No visible avatar frame to capture"));
         return;
       }
-      resolve(detail);
+      // renderer.render submitted the work but SwiftShader may still be
+      // drawing it. Fence this exact frame before the WebGL buffer clears.
+      // Let Chromium present it without admitting another game tick.
+      try {
+        const gl = canvas.getContext("webgl2");
+        const start = globalThis.performance.now();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        if (gl.getError() !== gl.NO_ERROR) throw new Error("Portrait readback failed");
+        const readbackMs = globalThis.performance.now() - start;
+        request.call(view, () => request.call(view, () => {
+          cleanup();
+          resolve({ ...detail, readbackMs });
+        }));
+      } catch (error) {
+        release();
+        reject(error);
+      }
     }
     const timer = setTimeout(() => {
       release();
-      reject(new Error("Missing game render before portrait capture"));
+      reject(new Error("Missing game render or presentation before portrait capture"));
     }, 10000);
     view.releaseKandaFrame = release;
-    canvas.addEventListener("kanda-rendered-frame", drawn);
+    canvas.addEventListener("kanda-rendered-frame", drawn, { once: true });
     canvas.dataset.measureFrames = "true";
   });
 }
