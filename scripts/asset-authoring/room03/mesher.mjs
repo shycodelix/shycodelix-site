@@ -6,7 +6,8 @@ import { CELLS, ROWS, SIZE } from "./atlas.mjs";
 const hex = (h) => [16, 8, 0].map((s) => ((h >> s) & 255) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
 export const linear = hex;
 
-export function mesher() {
+/** `cells` names the swatches; `sheet(part)` says where a part's own atlas puts them. */
+export function mesher({ cells = CELLS, sheet: page = () => ({ at: (cell) => cells[cell].at, size: SIZE, rows: ROWS }) } = {}) {
   const tris = [], stack = [new Matrix4()], tags = { part: "set", shade: true };
   const top = () => stack[stack.length - 1];
   const v = new Vector3(), n = new Vector3(), m3 = new Matrix3();
@@ -14,8 +15,8 @@ export function mesher() {
   const turn = (d) => n.set(...d).applyMatrix3(m3.getNormalMatrix(top())).normalize().toArray();
 
   const inCell = (cell, s, t) => {
-    const [x, y, w, h] = CELLS[cell].at, pad = CELLS[cell].metres ? 1.5 : 0.5;
-    return [(x + pad + s * (w - 2 * pad)) / SIZE, (y + pad + t * (h - 2 * pad)) / ROWS];
+    const { at: spot, size, rows } = page(tags.part), [x, y, w, h] = spot(cell), pad = cells[cell].metres ? 1.5 : 0.5;
+    return [(x + pad + s * (w - 2 * pad)) / size, (y + pad + t * (h - 2 * pad)) / rows];
   };
   function tri(p, nrm, uv, mat) {
     tris.push({ p: p.map(place), n: nrm.map(turn), uv, mat, part: tags.part, shade: tags.shade && !mat.ghost });
@@ -26,7 +27,7 @@ export function mesher() {
     const face = new Vector3().subVectors(b, a).cross(new Vector3().subVectors(d, a)).normalize().toArray();
     const ns = normals || [face, face, face, face];
     const lu = (a.distanceTo(b) + d.distanceTo(c)) / 2, lv = (a.distanceTo(d) + b.distanceTo(c)) / 2;
-    const metres = CELLS[mat.cell].metres, cuts = (length, tile) => {
+    const metres = cells[mat.cell].metres, cuts = (length, tile) => {
       const out = [0], tiles = tile ? Math.max(1, Math.ceil(length / tile - 1e-6)) : 1;
       for (let i = 0; i < tiles; i++) {
         const from = tile ? i * tile : 0, to = tile ? Math.min(length, from + tile) : length, k = Math.max(1, Math.ceil((to - from) / step - 1e-6));
@@ -95,7 +96,7 @@ export function mesher() {
     const dir = (i) => { const t = (i / sides) * Math.PI * 2; return U.clone().multiplyScalar(Math.cos(t)).addScaledVector(W, Math.sin(t)).addScaledVector(axis, (r0 - r1) / Math.max(1e-6, A.distanceTo(B))).normalize().toArray(); };
     for (let i = 0; i < sides; i++) {
       quad([ring(A, r0, i), ring(A, r0, i + 1), ring(B, r1, i + 1), ring(B, r1, i)], mat, { normals: [dir(i), dir(i + 1), dir(i + 1), dir(i)] });
-      const o = (t, c) => (CELLS[capMat.cell].metres ? inCell(capMat.cell, 0.5, 0.5) : inCell(capMat.cell, 0.5 + (c ? 0 : Math.cos((t / sides) * Math.PI * 2) / 2), 0.5 + (c ? 0 : Math.sin((t / sides) * Math.PI * 2) / 2)));
+      const o = (t, c) => (cells[capMat.cell].metres ? inCell(capMat.cell, 0.5, 0.5) : inCell(capMat.cell, 0.5 + (c ? 0 : Math.cos((t / sides) * Math.PI * 2) / 2), 0.5 + (c ? 0 : Math.sin((t / sides) * Math.PI * 2) / 2)));
       if (caps.includes("b")) tri([B.toArray(), ring(B, r1, i), ring(B, r1, i + 1)], Array(3).fill(axis.toArray()), [o(0, 1), o(i), o(i + 1)], capMat);
       if (caps.includes("a")) tri([A.toArray(), ring(A, r0, i + 1), ring(A, r0, i)], Array(3).fill(axis.clone().negate().toArray()), [o(0, 1), o(i + 1), o(i)], capMat);
     }
