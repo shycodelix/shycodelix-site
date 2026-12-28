@@ -463,3 +463,35 @@ test("R571 a screenshot holds exactly one real draw and releases the next tick e
   }
   assert.equal(ticks, 3);
 });
+
+test("R477 the thin chain reads as gold even on shaded links",async()=>{
+  const {collarGeometry}=await import("../lib/penthouse/collar.js");
+  const {geometry}=collarGeometry();
+  try{
+    const colors=geometry.attributes.color;
+    for(let i=colors.count-180*5;i<colors.count;i++){
+      assert.ok(colors.getX(i)>1.25*colors.getY(i) && colors.getY(i)>1.5*colors.getZ(i),"warm gold link "+i);
+    }
+  }finally{geometry.dispose();}
+});
+
+for(const compact of [false,true])test("R477 retro hair clears the eyes and breaks up the nape, compact="+compact,()=>{
+  const head=sculptPortrait(compact,true);
+  head.updateMatrixWorld();
+  try{
+    const at=(x,y,z)=>new Raycaster(new Vector3(x/1000,y/1000,z),new Vector3(0,0,-Math.sign(z))).intersectObject(head,true)[0];
+    const rear=[];
+    let fringe=0;
+    for(let x=-50;x<=50;x+=2){
+      if(at(x,115,.3)?.object.name==="Hair")fringe++;
+      const hit=at(x,135,-.3);
+      assert.equal(hit.object.name,"Hair");
+      rear.push(hit.point.z*1000);
+    }
+    // Count local ridges in the rear silhouette, independent of mesh indices.
+    const ridges=rear.filter((z,i)=>z<rear[i-1] && z<rear[i+1] && Math.max(rear[i-2],rear[i+2])-z>.6).length;
+    console.log({compact,fringe,ridges});
+    assert.ok(fringe<=1,"tips occlude the brow line");
+    assert.ok(ridges>=3,"locks disappear beneath smooth backing");
+  }finally{for(const part of head.children){part.geometry.dispose();part.material.dispose();}}
+});
