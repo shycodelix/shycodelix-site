@@ -1267,7 +1267,7 @@ export function thanksFor(text) {
 }
 
 /** A social-only turn has no ack; courtesy-prefixed requests keep their intent. */
-export function ackFor(text, { seed = 0 } = {}) {
+export function ackFor(text, { seed: _seed = 0 } = {}) {
   const { intent: question, reply } = courtesyIntent(text);
   if (reply) return "";
   if (/\?$/.test(question) || /^(is|are|was|were|do|does|did|can|could|what|why|how|where|when|who)\b/i.test(question)) {
@@ -1372,7 +1372,7 @@ export function composeReply({ ack = "", body = "", quip = "", prompt = "", mode
   const lines = [];
   if (task) {
     const modelName = String(model || "").trim();
-    let report = clean.replace(/^\s*(?:model|lane|resolved model)\s*:\s*\S.*$/gim, "").trim();
+    const report = clean.replace(/^\s*(?:model|lane|resolved model)\s*:\s*\S.*$/gim, "").trim();
     if (report) lines.push(report);
     if (modelName) lines.push(`model: ${modelName}`);
   } else {
