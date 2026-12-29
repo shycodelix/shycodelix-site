@@ -60,7 +60,9 @@ async function run(name) {
 
     const street = page.getByRole("dialog", { name: "Seoul street" }), at = (attr, want) => page.waitForFunction(([a, w]) => document.querySelector('dialog[aria-label="Seoul street"]')?.dataset[a] === w, [attr, want], { timeout });
     await street.and(page.locator('[data-ready="ready"]')).waitFor();
-    if (name === "map") { await street.locator("canvas").evaluate((el) => el.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()); await at("ready", "map"); }
+    if (name === "map") { await street.locator("canvas").evaluate((el) => el.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()); await at("ready", "map");
+      // A lost canvas paints white with a broken-picture mark. The map stands in for it, so it must not show.
+      assert.equal(await street.locator("canvas").evaluate((el) => getComputedStyle(el).opacity), "0", "the dead 3D picture is hidden behind the map"); }
     await at("lift", "open");
     if (shots) await page.screenshot({ path: `${shots}-${name}-lift.png` });
     const says = () => street.locator("footer [role=status]").innerText(), answer = /[가-힣].*미터 · .+ m on foot/;
