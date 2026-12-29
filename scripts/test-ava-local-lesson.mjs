@@ -136,14 +136,14 @@ test("R-339 Kanda playtest lesson enters the mocked free-only route only for Kan
     assert.match(system, /Label playable, scripted and render-only proof separately/);
     assert.match(system, /390 touch emulation is not a physical phone/);
   }
-  const unrelated = [
+  const unrelatedPrompts = [
     "Where should I stay in Kanda on my trip?",
     "Can you verify my hotel room booking in Kanda?",
     "Can you verify the street address of my hotel in Kanda?",
     "How do we playtest the archive room return path in another game?",
     "What is the rights review for the original Kanda radio fixture?",
   ];
-  for (const text of unrelated) {
+  for (const text of unrelatedPrompts) {
     const before = requests.length;
     assert.equal((await post(text, id++)).status, 204);
     assert.equal(requests.length, before + 1);
