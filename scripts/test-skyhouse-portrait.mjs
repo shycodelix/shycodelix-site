@@ -495,3 +495,18 @@ for(const compact of [false,true])test("R477 retro hair clears the eyes and brea
     assert.ok(ridges>=3,"locks disappear beneath smooth backing");
   }finally{for(const part of head.children){part.geometry.dispose();part.material.dispose();}}
 });
+
+for(const compact of [false,true])test("R477 the retro crop follows the skull at the nape, compact="+compact,()=>{
+  const head=sculptPortrait(compact,true);
+  head.updateMatrixWorld();
+  try{
+    for(const y of [72,76,80,84])for(const x of [-24,-12,1,12,24]){
+      const ray=new Raycaster(new Vector3(x/1000,y/1000,-.3),new Vector3(0,0,1));
+      const hits=ray.intersectObject(head,true);
+      const scalp=hits.find(h=>h.object.name==="Skin and collar");
+      assert.equal(hits[0].object.name,"Hair");
+      const gap=(scalp.distance-hits[0].distance)*1000;
+      assert.ok(gap>0 && gap<6,"nape at "+[x,y]+" stands "+gap.toFixed(2)+" mm off the skull");
+    }
+  }finally{for(const part of head.children){part.geometry.dispose();part.material.dispose();}}
+});
