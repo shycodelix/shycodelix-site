@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DoubleSide, Raycaster, Scene, Vector3 } from "three";
 import { mountServices } from "../lib/penthouse/service-scene.js";
 
-test("both cups and the toast have continuous support down to the café counter", t => {
+function counter(t) {
   // Only the lettering atlas needs a DOM. Intersect the actual merged solids.
   const scene = new Scene();
   globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, fillText() {} }) }) };
@@ -18,6 +18,33 @@ test("both cups and the toast have continuous support down to the café counter"
   assert.equal(scene.children.length, 2, "one solids batch plus lettering");
   const solids = scene.children.find(m => m.material.vertexColors);
   solids.material.side = DoubleSide;
+  return solids;
+}
+
+test("café stool base meets the rendered floor without sinking or floating", t => {
+  const mesh = counter(t);
+  const ray = new Raycaster(new Vector3(162.04, .1, 212.42), new Vector3(0, -1, 0), 0, .1);
+  const [top, base, floor] = ray.intersectObject(mesh);
+  assert.ok(top.point.y > base.point.y);
+  assert.ok(Math.abs(base.point.y - floor.point.y) < .0001, `gap: ${base.point.y - floor.point.y}m`);
+});
+
+test("baked café floor darkens locally beneath the stool and counter", t => {
+  const {position, color} = counter(t).geometry.attributes;
+  function red(x, z) {
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(position.getY(i) - .018) < .0001 &&
+          position.getX(i) === 160 + x && position.getZ(i) === 211 + z) return color.getX(i);
+    }
+    assert.fail("missing floor sample");
+  }
+  assert.ok(red(2, 1.5) < .6 * red(-2, 1.5), "stool contact");
+  assert.ok(red(0, 2.5) < .65 * red(0, 2), "counter kick plate");
+  assert.equal(red(1, 1), red(-1, 1), "open walkway");
+});
+
+test("both cups and the toast have continuous support down to the café counter", t => {
+  const solids = counter(t);
   for (const x of [-1.51, -1.16, .96]) {
     for (const offset of [-.013, .008, .017]) {
       const origin = new Vector3(160 + x + offset, .97, 211 + (x < 0 ? 2.694 : 3.004));
