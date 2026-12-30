@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { furnishHome } from "../lib/penthouse/home.js";
+import { PROPS } from "../lib/penthouse/layout.js";
+import { buildFurnishing } from "../lib/penthouse/furnishings.js";
 import { mountInteriors } from "../lib/penthouse/prep.js";
 import { LAMP_REACH } from "../lib/penthouse/bedside-light.js";
 import { createPenthouse, currentRoom, interact, grab, movePenthouse } from "../lib/penthouse/runtime.js";
@@ -170,4 +172,37 @@ test("the real switches do it, standing and lying down, without touching the sim
   for (let n = 0; n < 60; n++) movePenthouse(control, {});
   assert.deepEqual(state.room.boxes, control.room.boxes);
   assert.deepEqual(state.room.player, control.room.player);
+});
+
+// Exercise the same real home update with the optional room sets still pending.
+test("basin stream spans the air gap from the faucet to a recessed drain and resets", () => {
+  const h = house();
+  const vanity = PROPS.find(p => p.kind === "vanity");
+  const fitting = buildFurnishing(THREE, vanity.kind, vanity.size, vanity.size[2]);
+  fitting.position.set(vanity.at[0], 0, vanity.at[1]);
+  fitting.rotation.y = vanity.turn;
+  fitting.updateMatrixWorld();
+  const hidden = h.scene.children.filter(o => o.isMesh && !o.visible);
+  h.state.flags.basin = true;
+  h.frame();
+  const visible = hidden.filter(o => o.visible);
+  assert.equal(visible.length, 1);
+  const stream = visible[0];
+  const bounds = new THREE.Box3().setFromObject(stream);
+  const center = bounds.getCenter(new THREE.Vector3());
+  function hit(origin, dy) {
+    const ray = new THREE.Raycaster(origin, new THREE.Vector3(0, dy, 0));
+    const [surface] = ray.intersectObject(fitting);
+    assert.ok(surface, dy > 0 ? "no faucet above the stream" : "no drain below the stream");
+    return surface.point.y;
+  }
+  const outlet = hit(center, 1), drain = hit(center, -1);
+  assert.ok(Math.abs(outlet - bounds.max.y) < .001, `outlet ${outlet}, water ${bounds.max.y}`);
+  assert.ok(Math.abs(drain - bounds.min.y) < .001, `drain ${drain}, water ${bounds.min.y}`);
+  const rim = hit(new THREE.Vector3(center.x + .28, 1.2, center.z), -1);
+  assert.ok(rim - drain > .09 && outlet - rim > .08);
+  h.state.flags.basin = false;
+  h.frame();
+  assert.equal(stream.visible, false);
+  h.sets.dispose();
 });
