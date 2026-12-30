@@ -124,7 +124,7 @@ test("rain streaks originate under the real nozzle plate and end at the tray", (
   const ceiling = [];
   const last = [];
   for (let tick = 0; tick < 120; tick++) {
-    update(tick / 60, { shower: true });
+    update(tick / 60, true);
     for (let i = 0; i < points.count; i += 2) {
       p.fromBufferAttribute(points, i).applyMatrix4(spray.matrixWorld);
       if (!tick) {
@@ -147,14 +147,14 @@ test("shower replay is cadence independent and the off state never uploads", () 
   const { spray, update } = rainShower(THREE, shower);
   const points = spray.geometry.attributes.position;
   assert.equal(spray.visible, false);
-  for (const tick of [1, 7, 15, 60]) update(tick / 60, { shower: true });
+  for (const tick of [1, 7, 15, 60]) update(tick / 60, true);
   assert.ok(spray.visible);
   const expected = points.array.slice();
   const version = points.version;
-  update(2, { shower: false });
+  update(2, false);
   assert.equal(points.version, version);
   assert.equal(spray.visible, false);
-  for (let tick = 0; tick <= 60; tick++) update(tick / 60, { shower: true });
+  for (let tick = 0; tick <= 60; tick++) update(tick / 60, true);
   assert.equal(spray.geometry.attributes.position, points);
   assert.deepEqual(points.array, expected);
 });
