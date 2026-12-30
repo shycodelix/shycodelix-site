@@ -510,3 +510,19 @@ for(const compact of [false,true])test("R477 the retro crop follows the skull at
     }
   }finally{for(const part of head.children){part.geometry.dispose();part.material.dispose();}}
 });
+
+test("R477 first person measures the scene with the avatar hidden and fixed render work", async()=>{
+  const source={avatarVisible:false,dressingReady:true,contextLost:false,moving:false,running:false,rest:null};
+  for(const change of ["none","avatar","buffer","calls","triangles"]){
+    const c=fakeCanvas();
+    c.width=1440;c.height=780;
+    const result=sampleRenderedFrames(c,{...opts,mode:"first",warmup:0,samples:1});
+    emit(c,1,12,{mode:"first",source});
+    if(change==="buffer")c.width=720;
+    emit(c,2,32,{mode:"first",source:{...source,avatarVisible:change==="avatar"},
+      calls:change==="calls"?23:24,triangles:change==="triangles"?1235:1234});
+    if(change==="none")assert.deepEqual((await result).intervals,[20]);
+    else await assert.rejects(result,change==="avatar"?/inactive game/:/render work changed/);
+    assert.equal(c.dataset.measureFrames,undefined);
+  }
+});

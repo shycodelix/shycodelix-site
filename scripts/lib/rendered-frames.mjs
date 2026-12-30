@@ -7,6 +7,8 @@ export function sampleRenderedFrames(canvas,{warmup,samples,deadline,mode}){
     const required=warmup+samples+1;
     let count=0,previous,anchor,pose,firstFrame,hudMismatchCount=0,firstHudMismatch=null;
     const intervals=[];
+    const firstPerson=mode==="first";
+    let work;
     const cleanup=()=>{
       clearTimeout(timer);
       canvas.removeEventListener("kanda-rendered-frame",onFrame);
@@ -26,7 +28,7 @@ export function sampleRenderedFrames(canvas,{warmup,samples,deadline,mode}){
       // HUD attributes. Require the HUD at both bookends and report any
       // mismatch during otherwise valid stationary rendering.
       if(currentHud.hidden!==false || currentHud.connected!==true ||
-        source?.avatarVisible!==true || source.dressingReady!==true ||
+        source?.avatarVisible !== !firstPerson || source.dressingReady!==true ||
         source.contextLost!==false || source.moving!==false ||
         source.running!==false || source.rest!==null){
         fail("inactive game while measuring: "+JSON.stringify({count,hud:currentHud,source:source??null}));return;
@@ -48,6 +50,15 @@ export function sampleRenderedFrames(canvas,{warmup,samples,deadline,mode}){
       previous=detail;
       count++;
       if(count<=warmup)return;
+      // A first-person room shot deliberately hides the rig. A missing
+      // fixture or changed backing size would make its timings incomparable.
+      if(firstPerson){
+        const current=[canvas.width,canvas.height,detail.calls,detail.triangles];
+        if(current.some((n,i)=>!Number.isSafeInteger(n)||n<=0||(work&&n!==work[i]))){
+          fail("render work changed during first-person sample");return;
+        }
+        work=current;
+      }
       const currentPose=JSON.stringify(detail.pose);
       if(anchor===undefined){
         firstFrame=detail.serial;anchor=detail.at;pose=currentPose;
