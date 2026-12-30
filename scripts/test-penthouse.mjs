@@ -1,3 +1,5 @@
+import { BoxGeometry, Group, Mesh } from "three";
+import { buildLiftFront } from "../lib/penthouse/lift-front.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -708,4 +710,27 @@ test("Rain walk uses the real 60 Hz room, never moving Skyhouse or reissuing the
   }
   assert.deepEqual(play(8),play(87));
   assert.deepEqual(home.room,before);
+});
+
+test("the visible lift button is usable from a clear standing approach", () => {
+  const state = createPenthouse();
+  const cube = new BoxGeometry();
+  const box = (parent, x, y, z, w, h, d) => {
+    const mesh = new Mesh(cube);
+    mesh.scale.set(w,h,d);
+    mesh.position.set(x,y,z);
+    parent.add(mesh);
+    return mesh;
+  };
+  const { x, z } = buildLiftFront(new Group(), box, {}).position;
+  for (const dx of [-.1, 0, .1]) for (const distance of [.35, .5, .75]) {
+    const p = {x:x+dx, y:0, z:z-distance};
+    const resolved = resolvePlayer({...p}, state.room.boxes);
+    assert.ok(Math.hypot(resolved.x-p.x, resolved.z-p.z) < .001, "standing space obstructed");
+    Object.assign(state.room.player, p, {yaw:Math.PI});
+    assert.equal(nearestTarget(state)?.id, "elevator", JSON.stringify(p));
+    assert.equal(interact(state).handoff, "street");
+  }
+  Object.assign(state.room.player, {x, z:z-3.2});
+  assert.equal(interact(state,"elevator").ok, false);
 });
