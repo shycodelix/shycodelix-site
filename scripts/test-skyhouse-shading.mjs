@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
+import { PROPS } from "../lib/penthouse/layout.js";
+import { rainShower } from "../lib/penthouse/shower.js";
 import { buildFurnishing } from "../lib/penthouse/furnishings.js";
 import { mergeGroupByMaterial, mergeStaticScene } from "../lib/penthouse/static-batch.js";
 import { bakeStaticLight } from "../lib/penthouse/static-bake.js";
@@ -104,4 +106,55 @@ test("baked furniture stays in its original culling group away from distant room
   const bounds = root.children.filter(o => o.isMesh).map(o => o.geometry.boundingBox);
   assert.ok(bounds.every(box => box.max.x < 4 || box.min.x > 19));
   assert.ok(bounds.some(box => box.min.x < 0 && box.max.x > 2 && box.max.x < 4));
+});
+
+
+const shower = PROPS.find(p => p.kind === "shower");
+test("rain streaks originate under the real nozzle plate and end at the tray", () => {
+  const fitting = buildFurnishing(THREE, shower.kind, shower.size, shower.size[2]);
+  fitting.position.set(shower.at[0], 0, shower.at[1]);
+  fitting.updateMatrixWorld();
+  const tray = new THREE.Box3().setFromObject(fitting.children[0]);
+  const { spray, update } = rainShower(THREE, shower);
+  spray.updateMatrixWorld();
+  const points = spray.geometry.attributes.position;
+  const ray = new THREE.Raycaster();
+  const up = new THREE.Vector3(0, 1, 0);
+  const p = new THREE.Vector3();
+  const ceiling = [];
+  const last = [];
+  for (let tick = 0; tick < 120; tick++) {
+    update(tick / 60, { shower: true });
+    for (let i = 0; i < points.count; i += 2) {
+      p.fromBufferAttribute(points, i).applyMatrix4(spray.matrixWorld);
+      if (!tick) {
+        ray.set(new THREE.Vector3(p.x, tray.max.y + .01, p.z), up);
+        const [hit] = ray.intersectObject(fitting);
+        assert.equal(hit?.object.geometry.type, "CylinderGeometry");
+        assert.ok(hit.point.y > 2 && hit.point.y < 2.1);
+        ceiling[i] = hit.point.y;
+      }
+      const head = p.y;
+      p.fromBufferAttribute(points, i + 1).applyMatrix4(spray.matrixWorld);
+      assert.ok(head <= ceiling[i] + 1e-6 && head >= p.y && p.y >= tray.max.y);
+      assert.ok(!tick || p.y < last[i] || (last[i] < tray.max.y + .12 && head > ceiling[i] - .01));
+      last[i] = p.y;
+    }
+  }
+});
+
+test("shower replay is cadence independent and the off state never uploads", () => {
+  const { spray, update } = rainShower(THREE, shower);
+  const points = spray.geometry.attributes.position;
+  assert.equal(spray.visible, false);
+  for (const tick of [1, 7, 15, 60]) update(tick / 60, { shower: true });
+  assert.ok(spray.visible);
+  const expected = points.array.slice();
+  const version = points.version;
+  update(2, { shower: false });
+  assert.equal(points.version, version);
+  assert.equal(spray.visible, false);
+  for (let tick = 0; tick <= 60; tick++) update(tick / 60, { shower: true });
+  assert.equal(spray.geometry.attributes.position, points);
+  assert.deepEqual(points.array, expected);
 });
