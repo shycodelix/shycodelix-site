@@ -36,7 +36,24 @@ try{
 
   await list.getByRole("button",{name:/SNAKE 032/}).click();
   const snake=pc.frameLocator('iframe[title="SNAKE 032"]');
-  await snake.getByRole("button",{name:"Start game"}).click();
+  const start=snake.getByRole("button",{name:"Start game"});
+  if(mobile){
+    await start.waitFor();
+    // A locator tap can silently scroll a clipped cartridge into view.
+    await page.setViewportSize({width:844,height:390});
+    const frame=pc.locator('iframe[title="SNAKE 032"]');
+    await page.waitForFunction(()=>innerWidth>innerHeight);
+    const screen=await frame.boundingBox();
+    for(const control of [start,snake.getByRole("img",{name:/Snake board/}),
+      ...["Up","Left","Down","Right","Pause"].map(name=>snake.getByRole("button",{name,exact:true}))]){
+      const box=await control.boundingBox();
+      assert.ok(box && box.x>=screen.x && box.y>=screen.y &&
+        box.x+box.width<=screen.x+screen.width && box.y+box.height<=screen.y+screen.height,
+        `landscape PC clips ${control}: ${JSON.stringify({box,screen})}`);
+    }
+    await page.setViewportSize({width:390,height:844});
+  }
+  await start.click();
   await snake.getByRole("img",{name:/Snake board/}).waitFor();
   if(mobile){
     await snake.getByRole("button",{name:"Pause",exact:true}).tap();

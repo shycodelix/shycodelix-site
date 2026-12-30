@@ -7,6 +7,7 @@
    new arcade windows get a shared language instead of five sets of one-offs.
    ========================================================================== */
 
+body[data-studio-cartridge] [data-cartridge="snake"],
 .desk[data-pixel="8bit"] {
   --px-ink: #120b1e;
   --px-bar: #123564;
@@ -503,6 +504,22 @@
   touch-action: none;
 }
 .snake-canvas { max-width: 23rem; margin: 0 auto; aspect-ratio: 1; }
+body[data-studio-cartridge] [data-cartridge="snake"] .px-help { color: var(--px-face); }
+/* The Studio PC iframe loses its title bar's height. Keep Snake and the
+   pad visible together when the phone turns sideways. */
+@media (min-width: 32rem) and (max-height: 36rem) and (orientation: landscape) {
+  body[data-studio-cartridge] [data-cartridge="snake"] .px-game {
+    grid-template-columns: min(23rem, 45vw, 100dvh - 2rem) 1fr;
+    grid-template-rows: auto auto auto 1fr;
+    align-items: center;
+    column-gap: 1rem;
+  }
+  body[data-studio-cartridge] [data-cartridge="snake"] .px-screen {
+    grid-area: 1 / 1 / 5 / 2;
+    align-self: start;
+  }
+}
+
 .brk-canvas { aspect-ratio: 4 / 3; }
 
 .px-overlay {
