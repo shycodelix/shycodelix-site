@@ -182,8 +182,18 @@ test("basin stream spans the air gap from the faucet to a recessed drain and res
   fitting.position.set(vanity.at[0], 0, vanity.at[1]);
   fitting.rotation.y = vanity.turn;
   fitting.updateMatrixWorld();
+  checkTap(h, "basin", [fitting], .28);
+});
+
+test("kitchen stream spans the air gap above the prep sink, including without prep.glb", () => {
+  const h = house();
+  h.scene.updateMatrixWorld();
+  checkTap(h, "sink", h.scene.children.filter(o => o.isMesh && o.visible), .26);
+});
+
+function checkTap(h, flag, fittings, lipOffset) {
   const hidden = h.scene.children.filter(o => o.isMesh && !o.visible);
-  h.state.flags.basin = true;
+  h.state.flags[flag] = true;
   h.frame();
   const visible = hidden.filter(o => o.visible);
   assert.equal(visible.length, 1);
@@ -192,17 +202,17 @@ test("basin stream spans the air gap from the faucet to a recessed drain and res
   const center = bounds.getCenter(new THREE.Vector3());
   function hit(origin, dy) {
     const ray = new THREE.Raycaster(origin, new THREE.Vector3(0, dy, 0));
-    const [surface] = ray.intersectObject(fitting);
+    const [surface] = ray.intersectObjects(fittings);
     assert.ok(surface, dy > 0 ? "no faucet above the stream" : "no drain below the stream");
     return surface.point.y;
   }
   const outlet = hit(center, 1), drain = hit(center, -1);
   assert.ok(Math.abs(outlet - bounds.max.y) < .001, `outlet ${outlet}, water ${bounds.max.y}`);
   assert.ok(Math.abs(drain - bounds.min.y) < .001, `drain ${drain}, water ${bounds.min.y}`);
-  const rim = hit(new THREE.Vector3(center.x + .28, 1.2, center.z), -1);
+  const rim = hit(new THREE.Vector3(center.x + lipOffset, 1.2, center.z), -1);
   assert.ok(rim - drain > .09 && outlet - rim > .08);
-  h.state.flags.basin = false;
+  h.state.flags[flag] = false;
   h.frame();
   assert.equal(stream.visible, false);
   h.sets.dispose();
-});
+}
