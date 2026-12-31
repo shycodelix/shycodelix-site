@@ -8,8 +8,8 @@
 .stage{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 53% 38%,#3f2f3c,#1a171c)}
 .canvas{width:100%;height:100%;display:block;touch-action:none;outline-offset:-5px;cursor:grab}
 /* A lost 3D context paints white. Keep the canvas for focus and keys, not for show. */
-.shell[data-ready="map"] .canvas{opacity:0}
-.shell[data-ready="map"] .stage:has(.canvas:focus-visible){outline:2px solid #ffb994;outline-offset:-2px}
+.shell[data-ready="map"] .canvas,.rain[data-ready="map"] .canvas{opacity:0}
+.shell[data-ready="map"] .stage:has(.canvas:focus-visible),.rain[data-ready="map"] .stage:has(.canvas:focus-visible){outline:2px solid #ffb994;outline-offset:-2px}
 .canvas:active{cursor:grabbing}
 .where{position:absolute;top:13px;left:14px;pointer-events:none;display:grid;gap:4px;padding:8px 10px;background:#211d23e9;border-inline-start:2px solid #ffab77}
 .where strong{font-size:14px;line-height:1.2}
