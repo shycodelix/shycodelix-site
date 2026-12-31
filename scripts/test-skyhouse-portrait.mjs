@@ -563,24 +563,31 @@ test("R477 portrait startup accepts slow progress but never a stalled, missing o
   assert.equal(portraitStartup(null), false, "Playwright needs synchronous false until the shell mounts");
   async function replay(frames) {
     let now = 0;
-    const root = {isConnected:true, dataset:{}};
+    const canvas = Object.assign(new globalThis.EventTarget(),{dataset:{}});
+    const root = {isConnected:true, querySelector:()=>canvas};
     root.ownerDocument = {defaultView:{
       performance:{now:()=>now},
       requestAnimationFrame:next=>{
-        const [time,steps,avatar="loading",ready="ready"] = frames.shift();
+        const [time,steps,avatar="loading",ready="ready",tick=steps,phase="step"] = frames.shift();
         now=time;
         root.dataset={steps:String(steps),avatar,ready};
+        canvas.dispatchEvent(new CustomEvent("kanda-lifecycle-sample",{detail:{phase,steps:tick}}));
         next();
       }
     }};
     root.dataset={steps:"0",avatar:"loading",ready:"ready"};
-    return portraitStartup(root);
+    try { return await portraitStartup(root); }
+    finally { assert.deepEqual(canvas.dataset,{}); }
   }
+  // HUD step 50 stayed stale for 14.65s while simulation advanced to 93.
+  assert.equal(await replay([[1000,50],[6000,50,"loading","ready",64],
+    [12000,50,"loading","ready",82],[15650,93,"ready"]]),true);
   const slow = Array.from({length:10},(_,i)=>[5000*(i+1),i+1]);
   assert.equal(await replay([...slow,[55000,11,"ready"]]),true);
   for(const steps of [0,1,8,119]){
     await assert.rejects(replay([[1000,steps],[11001,steps,"ready"]]),/stalled/);
   }
+  await assert.rejects(replay([[1000,2],[7000,4,"loading","ready",4,"focus"],[11001,4]]),/stalled/);
   await assert.rejects(replay([[100,3],[200,1]]),/reset/);
   await assert.rejects(replay([[100,1,"unavailable"]]),/unavailable/);
   await assert.rejects(replay([[100,1,"loading","map"]]),/map/);
