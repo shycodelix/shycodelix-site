@@ -34,9 +34,30 @@ try{
   });
   const before=await readLocation();
 
+  // Check before locator actions can scroll a clipped cartridge into view.
+  async function checkScreen(title,board,controls){
+    const frame=pc.locator(`iframe[title="${title}"]`);
+    const cartridge=frame.contentFrame();
+    const start=cartridge.getByRole("button",{name:"Start game"});
+    await start.waitFor();
+    if(mobile)await page.setViewportSize({width:844,height:390});
+    await frame.evaluate(el=>new Promise(resolve=>el.contentWindow.requestAnimationFrame(()=>resolve())));
+    const screen=await frame.boundingBox();
+    for(const control of [start,cartridge.getByRole("img",{name:board}),
+      ...controls.map(name=>cartridge.getByRole("button",{name,exact:true}))]){
+      const box=await control.boundingBox();
+      assert.ok(box && box.x>=screen.x && box.y>=screen.y &&
+        box.x+box.width<=screen.x+screen.width && box.y+box.height<=screen.y+screen.height,
+        `PC clips ${control}: ${JSON.stringify({box,screen})}`);
+    }
+    return cartridge;
+  }
+
   await list.getByRole("button",{name:/SNAKE 032/}).click();
-  const snake=pc.frameLocator('iframe[title="SNAKE 032"]');
-  await snake.getByRole("button",{name:"Start game"}).click();
+  const snake=await checkScreen("SNAKE 032",/Snake board/,["Up","Left","Down","Right","Pause"]);
+  if(mobile)await page.setViewportSize({width:390,height:844});
+  const start=snake.getByRole("button",{name:"Start game"});
+  await start.click();
   await snake.getByRole("img",{name:/Snake board/}).waitFor();
   if(mobile){
     await snake.getByRole("button",{name:"Pause",exact:true}).tap();
@@ -48,6 +69,17 @@ try{
   assert.deepEqual(await readLocation(),before);
 
   await pc.getByRole("button",{name:"Game library"}).click();
+  await list.getByRole("button",{name:/BRICK BREAKER/}).click();
+  const bricks=await checkScreen("BRICK BREAKER",/Brick breaker/,["Paddle left","Paddle right","Pause"]);
+  const play=bricks.getByRole("button",{name:"Start game"});
+  if(mobile)await play.tap();else await play.click();
+  const pause=bricks.getByRole("button",{name:"Pause",exact:true});
+  if(mobile)await pause.tap();else await pause.click();
+  await bricks.getByRole("button",{name:"Resume"}).waitFor();
+  assert.deepEqual(await readLocation(),before);
+  if(mobile)await page.setViewportSize({width:390,height:844});
+  await pc.getByRole("button",{name:"Game library"}).click();
+
   await list.getByRole("button",{name:/NIGHT RUN/}).click();
   const racer=pc.frameLocator('iframe[title="NIGHT RUN"]');
   await racer.locator('[data-status="playing"]').waitFor();
@@ -60,5 +92,5 @@ try{
 
   await page.goto(origin+"/play/cartridge/?game=sbox");
   await page.getByText("No game selected.").waitFor();
-  console.log("PASS loaded 12 games, played Snake and Night Run, returned without moving, and refused a recursive world");
+  console.log("PASS loaded 12 games, played Snake, Brick Breaker and Night Run, returned without moving, and refused a recursive world");
 }finally{await browser.close();}

@@ -7,6 +7,7 @@
    new arcade windows get a shared language instead of five sets of one-offs.
    ========================================================================== */
 
+body[data-studio-cartridge] :is([data-cartridge="snake"], [data-cartridge="breakout"]),
 .desk[data-pixel="8bit"] {
   --px-ink: #120b1e;
   --px-bar: #123564;
@@ -503,6 +504,31 @@
   touch-action: none;
 }
 .snake-canvas { max-width: 23rem; margin: 0 auto; aspect-ratio: 1; }
+body[data-studio-cartridge] :is([data-cartridge="snake"], [data-cartridge="breakout"]) .px-help { color: var(--px-face); }
+/* Reserve space for the HUD and paddle controls above and below the 4:3 board. */
+body[data-studio-cartridge] [data-cartridge="breakout"] .px-screen {
+  width: min(100%, (100dvh - 12rem) * 4 / 3);
+  justify-self: center;
+}
+
+/* Short PC screens use a side panel instead of a scrolling playfield. */
+@media (min-width: 32rem) and (max-height: 36rem) and (orientation: landscape) {
+  body[data-studio-cartridge] [data-cartridge="breakout"] {
+    --board-width: calc((100dvh - 2rem) * 4 / 3);
+  }
+  body[data-studio-cartridge] :is([data-cartridge="snake"], [data-cartridge="breakout"]) .px-game {
+    grid-template-columns: min(45vw, var(--board-width, min(23rem, 100dvh - 2rem))) 1fr;
+    grid-template-rows: auto auto auto 1fr;
+    align-items: center;
+    column-gap: 1rem;
+  }
+  body[data-studio-cartridge] :is([data-cartridge="snake"], [data-cartridge="breakout"]) .px-screen {
+    width: 100%;
+    grid-area: 1 / 1 / 5 / 2;
+    align-self: start;
+  }
+}
+
 .brk-canvas { aspect-ratio: 4 / 3; }
 
 .px-overlay {

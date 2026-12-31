@@ -463,3 +463,66 @@ test("R571 a screenshot holds exactly one real draw and releases the next tick e
   }
   assert.equal(ticks, 3);
 });
+
+test("R477 the thin chain reads as gold even on shaded links",async()=>{
+  const {collarGeometry}=await import("../lib/penthouse/collar.js");
+  const {geometry}=collarGeometry();
+  try{
+    const colors=geometry.attributes.color;
+    for(let i=colors.count-180*5;i<colors.count;i++){
+      assert.ok(colors.getX(i)>1.25*colors.getY(i) && colors.getY(i)>1.5*colors.getZ(i),"warm gold link "+i);
+    }
+  }finally{geometry.dispose();}
+});
+
+for(const compact of [false,true])test("R477 retro hair clears the eyes and breaks up the nape, compact="+compact,()=>{
+  const head=sculptPortrait(compact,true);
+  head.updateMatrixWorld();
+  try{
+    const at=(x,y,z)=>new Raycaster(new Vector3(x/1000,y/1000,z),new Vector3(0,0,-Math.sign(z))).intersectObject(head,true)[0];
+    const rear=[];
+    let fringe=0;
+    for(let x=-50;x<=50;x+=2){
+      if(at(x,115,.3)?.object.name==="Hair")fringe++;
+      const hit=at(x,135,-.3);
+      assert.equal(hit.object.name,"Hair");
+      rear.push(hit.point.z*1000);
+    }
+    // Count local ridges in the rear silhouette, independent of mesh indices.
+    const ridges=rear.filter((z,i)=>z<rear[i-1] && z<rear[i+1] && Math.max(rear[i-2],rear[i+2])-z>.6).length;
+    console.log({compact,fringe,ridges});
+    assert.ok(fringe<=1,"tips occlude the brow line");
+    assert.ok(ridges>=3,"locks disappear beneath smooth backing");
+  }finally{for(const part of head.children){part.geometry.dispose();part.material.dispose();}}
+});
+
+for(const compact of [false,true])test("R477 the retro crop follows the skull at the nape, compact="+compact,()=>{
+  const head=sculptPortrait(compact,true);
+  head.updateMatrixWorld();
+  try{
+    for(const y of [72,76,80,84])for(const x of [-24,-12,1,12,24]){
+      const ray=new Raycaster(new Vector3(x/1000,y/1000,-.3),new Vector3(0,0,1));
+      const hits=ray.intersectObject(head,true);
+      const scalp=hits.find(h=>h.object.name==="Skin and collar");
+      assert.equal(hits[0].object.name,"Hair");
+      const gap=(scalp.distance-hits[0].distance)*1000;
+      assert.ok(gap>0 && gap<6,"nape at "+[x,y]+" stands "+gap.toFixed(2)+" mm off the skull");
+    }
+  }finally{for(const part of head.children){part.geometry.dispose();part.material.dispose();}}
+});
+
+test("R477 first person measures the scene with the avatar hidden and fixed render work", async()=>{
+  const source={avatarVisible:false,dressingReady:true,contextLost:false,moving:false,running:false,rest:null};
+  for(const change of ["none","avatar","buffer","calls","triangles"]){
+    const c=fakeCanvas();
+    c.width=1440;c.height=780;
+    const result=sampleRenderedFrames(c,{...opts,mode:"first",warmup:0,samples:1});
+    emit(c,1,12,{mode:"first",source});
+    if(change==="buffer")c.width=720;
+    emit(c,2,32,{mode:"first",source:{...source,avatarVisible:change==="avatar"},
+      calls:change==="calls"?23:24,triangles:change==="triangles"?1235:1234});
+    if(change==="none")assert.deepEqual((await result).intervals,[20]);
+    else await assert.rejects(result,change==="avatar"?/inactive game/:/render work changed/);
+    assert.equal(c.dataset.measureFrames,undefined);
+  }
+});

@@ -34,3 +34,53 @@ test("services stay reachable and bounded across district seeds and repeated vis
     }
   }
 });
+
+test("kiosk panel follows Engine directions without per-frame redraw or a new texture", async t => {
+  const { Scene } = await import("three");
+  const { mountServices } = await import("../lib/penthouse/service-scene.js");
+  const paths = [], labels = [], stops = [];
+  const pen = {
+    save() {}, scale() {}, restore() {}, fillRect() {}, fillText(text, x, y) {
+      labels.push(text);
+      if (this.font.startsWith("700 14px")) stops.push([text, x, y % 128]);
+    },
+    beginPath() { this.path = []; }, moveTo(x,y) { this.path.push([x,y]); },
+    lineTo(x,y) { this.path.push([x,y]); }, stroke() { paths.push(this.path); },
+  };
+  globalThis.document = {createElement: () => ({ getContext: () => pen })};
+  t.after(() => { delete globalThis.document; });
+  const block = createNeighborhood(physics, {seed: 38});
+  const scene = new Scene();
+  const update = mountServices(scene, block.venues, block.service, null, block.layout);
+  t.after(() => { for (const mesh of scene.children) { mesh.geometry.dispose(); mesh.material.dispose(); } });
+  assert.equal(scene.children.length, 2);
+  const atlas = scene.children.find(m => m.material.map).material.map;
+  assert.deepEqual([atlas.image.width, atlas.image.height], [768, 768]);
+  for (const [id, name] of [["store","편의점"],["cafe","카페"],["tower","타워"],["store","편의점"]]) {
+    paths.length = labels.length = stops.length = 0;
+    block.service.destination = id;
+    update();
+    const route = paths.at(-1);
+    assert.ok(route, "selected route missing on the physical kiosk");
+    assert.ok(labels.includes(name));
+    const [start, turn, corner, end] = route;
+    const mart = paths[0].at(-1);
+    assert.equal(start[0], turn[0]);
+    assert.ok(start[1] > turn[1] && turn[0] > corner[0]);
+    assert.equal(turn[1], corner[1]);
+    assert.equal(end[0], corner[0]);
+    assert.equal(Math.sign(end[1] - corner[1]), id === "tower" ? -1 : 1);
+    const cornerX = (start[0] + mart[0]) / 2;
+    assert.equal(Math.sign(end[0] - cornerX), id === "store" ? -1 : 0);
+    // At the two off-centre 390px approaches only the middle 140 atlas
+    // pixels stay clear. Include half a 14px em per Hangul glyph on each side.
+    assert.equal(stops.length, 4);
+    for (const [text, x, y] of stops.splice(0)) {
+      assert.ok(y >= 17 && y <= 99, text + " outside the HUD-safe band");
+      assert.ok(Math.abs(x - cornerX) + 7 * text.length <= 70, text + " clipped on phone");
+    }
+    const version = atlas.version;
+    update();
+    assert.equal(atlas.version, version);
+  }
+});
