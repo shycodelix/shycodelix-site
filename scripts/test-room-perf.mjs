@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import * as THREE from "three";
 import { mergeStaticScene, isBatchable, collapseStaticInstances, mergeGroupByMaterial } from "../lib/penthouse/static-batch.js";
 import { createPenthouse, currentRoom } from "../lib/penthouse/runtime.js";

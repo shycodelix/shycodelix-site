@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { routeAt, ROUTE, inside, walkToDesk, DOORWAY, DESK, ARM, ROOM } from "../lib/room07/skills.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

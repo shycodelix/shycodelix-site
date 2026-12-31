@@ -6,7 +6,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { readFileSync } from "node:fs";
 import { CORNERS, cornersFor, TAP_PX } from "../lib/site/corners.js";
 import { invertForPoint, pointInRect } from "../lib/site/cornerTone.js";

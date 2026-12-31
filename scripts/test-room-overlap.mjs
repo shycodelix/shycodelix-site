@@ -10,7 +10,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 const root = new URL("../", import.meta.url).pathname;
 const roomCss = readFileSync(root + "app/room/room.css", "utf8");

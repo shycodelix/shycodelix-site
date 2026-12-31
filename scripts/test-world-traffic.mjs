@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { LIMITS, GAP, laneLength, positionAt, createAgent, stepAgents, agentPosition } from "../lib/world/traffic.js";
 
 // A straight road lane, a straight sidewalk, and a crossing on the road.

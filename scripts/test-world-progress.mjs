@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { MAX_SCORES, NAME_MAX, cleanName, createBoard, qualifies, addScore, topScore, saveBoard, loadBoard } from "../lib/world/progress.js";
 
 const fill = (board, scores) => scores.reduce((b, s, i) => addScore(b, `P${i}`, s).board, board);

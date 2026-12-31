@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { CELLS, initWorld, streamAround } from "../lib/world/cells.js";
 import { DOORS, assertDoors, doorsIn, nearDoor, tryDoor } from "../lib/world/doors.js";
 

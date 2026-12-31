@@ -2,7 +2,7 @@
    Run: node --test scripts/test-room07-arcade.mjs */
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { readFileSync } from "node:fs";
 import {
   GAMES, createGame, stepGame, actionGame, settled, seedFor, gameById,

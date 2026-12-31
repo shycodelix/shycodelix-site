@@ -3,7 +3,7 @@
    Run: node --test scripts/test-lab.mjs */
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { LAB_FILES, LAB_HEADING, labStamp, labFile } from "../lib/desktop/lab.js";
 import { CORNERS } from "../lib/site/corners.js";

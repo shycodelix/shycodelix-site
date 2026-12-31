@@ -9,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 const { newEventPhotos, newPortraits, newTeamPhotos, photoByName } = await import("../app/photo-set.js");
 const { archive } = await import("../app/data.js");
 const { HOME_WORKS } = await import("../lib/home-data.js");

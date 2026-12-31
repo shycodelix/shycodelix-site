@@ -7,7 +7,7 @@ import { DESK_DEFAULTS, normalizeSettings, readDeskSettings, recalledWindow, rem
 import { guarded, resolveScale } from "../packages/motion/index.js";
 import { heroRow, numberedSection } from "../packages/editorial/index.js";
 import { isTopWindow } from "../components/desktopFocus.js";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 function memStorage() {
   const map = new Map();

@@ -5,7 +5,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { readSession, restoreSession, snapshotSession, SESSION_KEY } from "../lib/desktop/session.js";
 import { sanitizeWindows, createState, windowsReducer, SHORTCUTS } from "../lib/desktop/windows.js";
 

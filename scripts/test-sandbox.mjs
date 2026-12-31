@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   SAVE_KEY, WORLD_NODES, WORLD_EDGES, NODE_BY_ID, START_NODE, MISSION, SIDE_GIG, CONTACTS,
   RADIO_STATIONS, PHONE_APPS, FEATURE_LIST, OUT_OF_SCOPE, newState, sanitizeState, loadState,

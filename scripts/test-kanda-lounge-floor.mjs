@@ -66,7 +66,7 @@ test("R-165 source .blend is committed and Blender is offline only", () => {
   assert.doesNotMatch(scripts, /blender/i, "no package script runs Blender");
   assert.doesNotMatch(scene, /blender|bpy/i, "the runtime scene does not call Blender");
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}).sort(), ["@anthropic-ai/sdk", "gsap", "lenis", "next", "react", "react-dom", "three", "zod"]);
-  assert.equal(pkg.dependencies.three, "^0.187.0", "no dependency version changed for R-165");
+  assert.equal(pkg.dependencies.three, "^0.188.0", "three moves only by a reviewed upgrade, last in PR 115");
 });
 
 test("R-165 applies satin oak to the lounge only; bedroom floor, collision footprint and floor height stay", () => {

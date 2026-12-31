@@ -11,7 +11,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 const root = new URL("../", import.meta.url).pathname;
 const recordPath = root + "qa/refs/home-heights.json";
