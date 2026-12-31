@@ -557,3 +557,31 @@ test("R477 nose hoop is closed with continuous shading in both styles and camera
     }
   }
 });
+
+test("R477 portrait startup accepts slow progress but never a stalled, missing or failed rig", async () => {
+  const {portraitStartup} = await import("./lib/rendered-frames.mjs");
+  assert.equal(portraitStartup(null), false, "Playwright needs synchronous false until the shell mounts");
+  async function replay(frames) {
+    let now = 0;
+    const root = {isConnected:true, dataset:{}};
+    root.ownerDocument = {defaultView:{
+      performance:{now:()=>now},
+      requestAnimationFrame:next=>{
+        const [time,steps,avatar="loading",ready="ready"] = frames.shift();
+        now=time;
+        root.dataset={steps:String(steps),avatar,ready};
+        next();
+      }
+    }};
+    root.dataset={steps:"0",avatar:"loading",ready:"ready"};
+    return portraitStartup(root);
+  }
+  const slow = Array.from({length:10},(_,i)=>[5000*(i+1),i+1]);
+  assert.equal(await replay([...slow,[55000,11,"ready"]]),true);
+  for(const steps of [0,1,8,119]){
+    await assert.rejects(replay([[1000,steps],[11001,steps,"ready"]]),/stalled/);
+  }
+  await assert.rejects(replay([[100,3],[200,1]]),/reset/);
+  await assert.rejects(replay([[100,1,"unavailable"]]),/unavailable/);
+  await assert.rejects(replay([[100,1,"loading","map"]]),/map/);
+});

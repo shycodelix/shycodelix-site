@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import {floorPosition} from "./lib/open-world.mjs";
-import {sampleRenderedFrames, holdForCapture} from "./lib/rendered-frames.mjs";
+import {sampleRenderedFrames, holdForCapture, portraitStartup} from "./lib/rendered-frames.mjs";
 const origin=process.argv[2],dir=process.argv[3],baseline=process.argv[4];
 // A paired run uses two local static exports (same checkout except the
 // previous avatar source), one software browser, one active page at a time.
@@ -52,6 +52,8 @@ try{
     };
     await p.goto(source+"/penthouse/"+(style==="retro"?"?avatar=retro":""));
     const scene=p.locator('[data-engine="avante-room-step"][data-avatar="ready"]');
+    // Cold desktop traces reached avatar readiness at 55s. Reject stalled steps earlier.
+    await p.waitForFunction(portraitStartup, undefined, {timeout:75000});
     await scene.waitFor();
     const session=await p.context().newCDPSession(p);
     const touch=(type,x,y)=>session.send("Input.dispatchTouchEvent",{type,touchPoints:x?[{x,y}]:[]});

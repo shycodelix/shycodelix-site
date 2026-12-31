@@ -154,3 +154,27 @@ export async function holdForCapture(canvas) {
     canvas.dataset.measureFrames = "true";
   });
 }
+
+// The room can render for tens of seconds on software WebGL while the rig
+// decodes. Use the same ten-second step stall guard as floorPosition.
+// Playwright also bounds the whole wait, even if requestAnimationFrame stops.
+export function portraitStartup(root = document.querySelector('[data-engine="avante-room-step"]')) {
+  // Playwright tests truthiness before awaiting a returned promise.
+  if (!root) return false;
+  return track();
+  async function track() {
+    const view = root.ownerDocument.defaultView;
+    let last = -1, advanced = view.performance.now();
+    for (;;) {
+      const {ready, avatar, steps} = root.dataset;
+      const tick = Number(steps), now = view.performance.now();
+      if (!root.isConnected || ready === "map" || avatar === "unavailable")
+        throw new Error(`portrait unavailable: ${ready}/${avatar}, connected=${root.isConnected}`);
+      if (!Number.isSafeInteger(tick) || tick < last) throw new Error("portrait steps missing or reset");
+      if (now - advanced > 10000) throw new Error(`portrait stalled at step ${last}: ${ready}/${avatar}`);
+      if (tick > last) { last = tick; advanced = now; }
+      if (ready === "ready" && avatar === "ready") return true;
+      await new Promise(resolve => view.requestAnimationFrame(resolve));
+    }
+  }
+}
