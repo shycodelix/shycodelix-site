@@ -730,10 +730,10 @@ export async function POST(request) {
     const roadmap = await loadRoadmapSummary();
     const brief = statusSummary(status, roadmap);
     const reply = composeReply({
-      ack: ackFor(presentationPrompt, { seed: update.update_id }),
+      ack: ackFor(askText, { seed: update.update_id }),
       body: brief,
       quip: quipFor("none", { seed: update.update_id }),
-      prompt: presentationPrompt,
+      prompt: askText,
     });
     rememberLane(chatId, "avante status", "facts (no model)");
     session.append([
@@ -760,13 +760,13 @@ export async function POST(request) {
     rememberLane(chatId, routed.lane, routed.model);
     answerModel = routed.model;
     modelText = routed.reply;
-    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: presentationPrompt, model: answerModel });
+    reply = composeReply({ ack: ackFor(askText, { seed }), body: routed.reply, quip: quipFor("none", { seed }), prompt: askText, model: answerModel });
   } else {
     const notice = avaFailureNotice(routed?.failure || "");
     const diagnostic = notice.diagnostic;
     const nextStep = notice.nextStep;
     const body = `${diagnostic}\n${nextStep}`;
-    reply = composeReply({ ack: ackFor(presentationPrompt, { seed }), body, quip: "", prompt: presentationPrompt });
+    reply = composeReply({ ack: ackFor(askText, { seed }), body, quip: "", prompt: askText });
   }
   if(wantsReview&&routed?.reply)reply += reviewed
     ? "\nA read-only reviewer contributed; no tools were run."
