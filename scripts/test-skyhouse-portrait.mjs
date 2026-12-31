@@ -526,3 +526,34 @@ test("R477 first person measures the scene with the avatar hidden and fixed rend
     assert.equal(c.dataset.measureFrames,undefined);
   }
 });
+
+test("R477 nose hoop is closed with continuous shading in both styles and camera distances", () => {
+  for (const retro of [false, true]) for (const compact of [false, true]) {
+    const head = sculptPortrait(compact, retro);
+    try {
+      const geometry = head.getObjectByName("Jewelry").geometry;
+      const {position, normal} = geometry.attributes;
+      const index = geometry.index.array;
+      const edges = new Map(), points = new Map(), vertices = [];
+      for (let i = 0; i < position.count; i++) {
+        const key = new Vector3().fromBufferAttribute(position, i).toArray().map(x => Math.round(x * 1000)).join();
+        const n = new Vector3().fromBufferAttribute(normal, i);
+        if (!points.has(key)) points.set(key, {id: points.size, n});
+        const point = points.get(key);
+        vertices.push(point.id);
+        assert.ok(n.dot(point.n) > .999, "split highlight at hoop seam");
+      }
+      for (let i = 0; i < index.length; i += 3) for (let j = 0; j < 3; j++) {
+        const a = vertices[index[i+j]], b = vertices[index[i+(j+1)%3]];
+        assert.notEqual(a, b);
+        const key = Math.min(a,b) + ":" + Math.max(a,b);
+        edges.set(key, (edges.get(key) ?? 0) + 1);
+      }
+      assert.ok(edges.size && [...edges.values()].every(count => count === 2), "open or non-manifold hoop");
+      assert.equal(points.size - edges.size + index.length / 3, 0, "one through-hole");
+      assert.equal(index.length / 3, compact ? 32 : retro ? 64 : 192);
+    } finally {
+      for (const part of head.children) { part.geometry.dispose(); part.material.dispose(); }
+    }
+  }
+});
