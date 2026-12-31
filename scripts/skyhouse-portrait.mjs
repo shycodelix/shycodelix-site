@@ -132,7 +132,10 @@ try{
       }else{
         await p.mouse.move(571,478);await p.mouse.down();await p.mouse.move(728,478,{steps:4});await p.mouse.up();
       }
-      await floorPosition(scene);await shot(name);
+      await floorPosition(scene);
+      assert.equal(await p.locator(".cur-dot:visible, .cur-ring:visible").count(),0,
+        "the portfolio pointer must not cover the avatar after camera rotation");
+      await shot(name);
     }
     console.log(style,width,"portrait angles");
     await cycle();
