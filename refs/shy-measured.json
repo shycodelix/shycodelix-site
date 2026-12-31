@@ -1,11 +1,11 @@
 {
-  "measuredAt": "2026-12-31T17:15:12.513Z",
+  "measuredAt": "2026-12-31T21:37:13.661Z",
   "base": "http://127.0.0.1:3001",
   "views": {
     "desktop": {
       "width": 1440,
       "height": 900,
-      "loadMs": 2269,
+      "loadMs": 2138,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -90,7 +90,7 @@
         }
       },
       "wheel": {
-        "ms": 185,
+        "ms": 67,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -103,7 +103,7 @@
         }
       },
       "reload": {
-        "scrollY": 6200,
+        "scrollY": 6217,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -116,7 +116,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6200,
+        "scrollY": 6217,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -332,7 +332,7 @@
     "phone": {
       "width": 390,
       "height": 844,
-      "loadMs": 2076,
+      "loadMs": 1978,
       "layout": {
         "docOverflow": 0,
         "statementOverflow": 0,
@@ -417,7 +417,7 @@
         }
       },
       "wheel": {
-        "ms": 25,
+        "ms": 7,
         "scrollY": 6200,
         "opacities": {
           "ho-intro": 1,
@@ -430,7 +430,7 @@
         }
       },
       "reload": {
-        "scrollY": 6200,
+        "scrollY": 6222,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
@@ -443,7 +443,7 @@
       },
       "back": {
         "url": "http://127.0.0.1:3001/",
-        "scrollY": 6212,
+        "scrollY": 6234,
         "opacities": {
           "ho-intro": 1,
           "ho-play-sec": 1,
