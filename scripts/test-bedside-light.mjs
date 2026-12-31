@@ -37,7 +37,8 @@ function house() {
   const add = (parent, geometry, material, x, y, z) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
   const block = (parent, x, y, z, w, h, d, material) => { const mesh = add(parent, cube, material, x, y, z); mesh.scale.set(w, h, d); return mesh; };
   const flat = mat(0x888888);
-  const mats = new Proxy({}, { get: () => flat });
+  const rail = mat(0x243039, { roughness: .32, metalness: .5 });
+  const mats = new Proxy({}, { get: (_, key) => key === "rail" ? rail : flat });
   const home = furnishHome(scene, state, { block, add, mat, lit: flat, dim: flat, glass: flat, panelGold: flat, mats, batchFurniture() {}, dynamic });
   const bed = new THREE.Group(); scene.add(bed); dynamic.add(bed);
   const sets = mountInteriors(scene, dynamic, state.doors, bed, { load: (url, ok, _, fail) => requests.push({ url, ok, fail }) });
@@ -216,3 +217,32 @@ function checkTap(h, flag, fittings, lipOffset) {
   assert.equal(stream.visible, false);
   h.sets.dispose();
 }
+
+test("R477 hanging clothes clear both wardrobe tracks throughout sliding and reset", () => {
+  const { scene, state, frame } = house();
+  const slide = state.room.slides.find(s => s.id === "wardrobe");
+  const fixed = scene.children.find(o => o.position.x === 8.145 && o.position.y === 1.22);
+  const moving = scene.children.find(o => o.isGroup && o.position.x === 8.05);
+  const rack = scene.children.find(o => o.children.some(p => p.position.x === 8.46 && p.position.y === 2.05));
+  const box = o => new THREE.Box3().setFromObject(o, true);
+  const back = scene.children.find(o => o.position.x === 8.8 && o.position.y === 1.23);
+  const bounds = box(rack);
+  const limit = box(fixed).max.x;
+  assert.ok(bounds.min.x > limit, `fixed panel clearance ${bounds.min.x - limit} m`);
+  assert.ok(bounds.max.x < box(back).min.x);
+  const garments = rack.children.filter(o => box(o).getSize(new THREE.Vector3()).y > .5);
+  assert.equal(garments.length, 8);
+  for (const [i, garment] of garments.entries()) {
+    const shape = box(garment);
+    assert.equal(garment.material.metalness ?? 0, 0, "cloth must not inherit metal rail highlights");
+    assert.ok(rack.children.some(o => o !== garment && box(o).min.y > 1.8 && box(o).intersectsBox(shape)), "supported by a hanger");
+    for (const other of garments.slice(i + 1)) assert.ok(!shape.intersectsBox(box(other)));
+  }
+  for (const u of [0, .25, .5, .75, 1, 0]) {
+    slide.offset = u;
+    frame();
+    assert.equal(moving.position.z, -4.33 + .97 * u);
+    assert.ok(!box(moving).intersectsBox(bounds));
+    assert.ok(box(rack).equals(bounds));
+  }
+});
