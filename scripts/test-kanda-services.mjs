@@ -54,7 +54,14 @@ test("kiosk panel follows Engine directions without per-frame redraw or a new te
   const update = mountServices(scene, block.venues, block.service, null, block.layout);
   t.after(() => { for (const mesh of scene.children) { mesh.geometry.dispose(); mesh.material.dispose(); } });
   assert.equal(scene.children.length, 2);
-  const atlas = scene.children.find(m => m.material.map).material.map;
+  const panel = scene.children.find(m => m.material.map);
+  const shell = scene.children.find(m => m.material.vertexColors);
+  for (const {material} of [panel, shell]) {
+    assert.ok(material.depthWrite && material.depthTest && !material.transparent);
+  }
+  assert.ok(panel.renderOrder < shell.renderOrder && shell.renderOrder < 0,
+    "opaque service panels and their backing must precede the street");
+  const atlas = panel.material.map;
   assert.deepEqual([atlas.image.width, atlas.image.height], [768, 768]);
   for (const [id, name] of [["store","편의점"],["cafe","카페"],["tower","타워"],["store","편의점"]]) {
     paths.length = labels.length = stops.length = 0;
