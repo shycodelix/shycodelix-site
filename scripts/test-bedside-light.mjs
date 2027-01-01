@@ -246,3 +246,39 @@ test("R477 hanging clothes clear both wardrobe tracks throughout sliding and res
     assert.ok(box(rack).equals(bounds));
   }
 });
+
+test("R477 island saucers rest on a shelf and clear the backing and sliding door", () => {
+  const { scene, state, frame } = house();
+  const slide = state.room.slides.find(s => s.id === "cabinet");
+  const door = scene.children.find(o => o.isGroup && o.position.z === 2.83);
+  const box = o => new THREE.Box3().setFromObject(o, true);
+  const island = PROPS.find(p => p.id === "bar");
+  const bar = buildFurnishing(THREE, island.kind, island.size, island.size[2]);
+  const slab = box(bar.children.find(o => o.position.y === .91));
+  const back = box(scene.children.find(o => o.isMesh && o.position.x === -3.53 &&
+    o.position.z > 2.59 && o.position.z < 2.64));
+  assert.ok(back.max.y <= slab.min.y, "backing clears the stone slab");
+  const fittings = scene.children.filter(o => o.isMesh && o.position.z >= back.max.z - .001 &&
+    o.position.z < 2.79 && o.position.x > -4.1 && o.position.x < -2.95).map(box);
+  assert.ok(fittings.every(b => b.max.y <= slab.min.y && b.min.z >= back.max.z - .0001));
+  const dishes = scene.children.filter(o => o.material?.color.getHex() === 0xe7e2ce &&
+    o.position.x === -3.72 && o.position.y < .45).map(box).sort((a,b) => a.min.y - b.min.y);
+  assert.equal(dishes.length, 4);
+  for (const dish of dishes) {
+    assert.ok(dish.min.z > back.max.z, `saucer clearance ${dish.min.z - back.max.z} m`);
+    assert.ok(dish.max.z - dish.min.z > .12);
+  }
+  const shelf = scene.children.filter(o => o.isMesh && o.geometry.type === "BoxGeometry")
+    .map(box).find(b => b.min.x <= dishes[0].min.x && b.max.x >= dishes[0].max.x &&
+      b.min.z <= dishes[0].min.z && b.max.z >= dishes[0].max.z && Math.abs(b.max.y - dishes[0].min.y) < .0001);
+  assert.ok(shelf, "lowest saucer has a shelf underneath");
+  for (let i = 1; i < dishes.length; i++) {
+    assert.ok(Math.abs(dishes[i].min.y - dishes[i - 1].max.y) < .0001, "stack has no floating gaps");
+  }
+  for (const u of [0, .25, .5, .75, 1, 0]) {
+    slide.offset = u;
+    frame();
+    assert.equal(door.position.x, -3.53 - 1.12 * u);
+    for (const fitting of fittings) assert.ok(fitting.max.z < box(door).min.z);
+  }
+});
