@@ -1,6 +1,6 @@
 {
   "repository": "shycodelix/avante",
-  "revision": "cb08670c21749f7eb83f2c62373c842eb917ed4e",
+  "revision": "831f293fc67744d3c429286f90504b8f5942dd92",
   "artifact": {
     "path": "public/avante/avante_engine.wasm",
     "sha256": "d9ae636c568ffbc71fae4b56082a6d7da4ad0e64b98cf71e3d5315aec46e4592",
