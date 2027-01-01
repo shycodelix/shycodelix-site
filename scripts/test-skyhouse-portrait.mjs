@@ -642,3 +642,40 @@ test("R477 sofa wrists rest over the thighs without changing desk or carry poses
     }finally{avatar.dispose()}
   }
 });
+
+test("R477 both shirt LODs keep a two-texel gutter from the hand UV islands", async()=>{
+  const T=await import("three");
+  globalThis.self=globalThis;
+  globalThis.ProgressEvent??=Event;
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+  const glb=readFileSync(new URL("../public"+AVATAR.url,import.meta.url));
+  const avatar=await mountAvatar(T,"data:model/gltf-binary;base64,"+glb.toString("base64"),AVATAR.height);
+  try{
+    const body=avatar.root.getObjectByName("char1");
+    for(const portraitView of [true,false]){
+      avatar.update({x:0,y:0,z:0,yaw:0,pace:0,velocity:[0,0],portraitView},0);
+      const {index,attributes:{uv,skinIndex}}=body.geometry;
+      const joint=i=>body.skeleton.bones[skinIndex.getX(i)].name;
+      // The bundled CC0 albedo is 2048 square. Include the filtering footprint,
+      // not just direct overlap at the hand vertices beside each shoulder.
+      const points=Array.from({length:uv.count},(_,i)=>new Vector3(uv.getX(i)*2048,uv.getY(i)*2048,0));
+      const hands=points.filter((_,i)=>joint(i).includes("Hand"));
+      const nearest=new Vector3();
+      let checked=0;
+      for(let i=0;i<index.count;i+=3){
+        const ids=[index.getX(i),index.getX(i+1),index.getX(i+2)];
+        if(!ids.some(id=>joint(id).endsWith("Shoulder")))continue;
+        const tri=new T.Triangle(...ids.map(id=>points[id]));
+        const lo=Math.min(tri.a.x,tri.b.x,tri.c.x)-2,hi=Math.max(tri.a.x,tri.b.x,tri.c.x)+2;
+        for(const hand of hands){
+          if(hand.x<lo||hand.x>hi)continue;
+          checked++;
+          assert.ok(tri.closestPointToPoint(hand,nearest).distanceToSquared(hand)>=4,
+            `shirt triangle ${ids} reaches hand texels, portrait=${portraitView}`);
+        }
+      }
+      assert.ok(checked>0);
+      if(!portraitView)assert.ok(index.count<=36000,"chase mesh budget");
+    }
+  }finally{avatar.dispose()}
+});
