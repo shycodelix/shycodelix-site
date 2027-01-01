@@ -2660,6 +2660,42 @@ html.has-cursor .px-cursor { display: none !important; }
 }
 .tools-engine-note { color: var(--px-dim, #4a4366); }
 .tools-engine-actions { display: flex; justify-content: flex-end; }
+.tools-calls,
+.tools-approvals { display: grid; gap: 0.35rem; }
+.tools-call-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.tools-call {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.15rem 0.5rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--px-line, rgba(30, 22, 51, 0.25));
+  background: var(--px-face, #fbf8f0);
+}
+.tools-call-name { font-family: var(--font-micro), monospace; font-size: 0.68rem; }
+.tools-call-status {
+  font-family: var(--font-micro), monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tools-call[data-status="running"] .tools-call-status { color: #8a5a00; }
+.tools-call[data-status="done"] .tools-call-status { color: #245c26; }
+.tools-call[data-status="failed"] .tools-call-status { color: #9b2c1f; }
+.tools-call-timer { font-family: var(--font-micro), monospace; font-size: 0.62rem; color: var(--px-dim, #4a4366); }
+.tools-call-args,
+.tools-call-result { grid-column: 1 / -1; font-size: 0.7rem; color: var(--px-dim, #4a4366); overflow-wrap: anywhere; }
+.tools-approval {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.4rem 0.45rem;
+  border: 1px solid var(--px-line, rgba(30, 22, 51, 0.25));
+  background: var(--px-face, #fbf8f0);
+}
+.tools-approval strong { font-size: 0.72rem; }
+.tools-approval > span { font-size: 0.7rem; color: var(--px-dim, #4a4366); }
+.tools-approval-actions { display: flex; gap: 0.35rem; justify-content: flex-end; }
+.tools-approval[data-status="approved"] strong { color: #245c26; }
+.tools-approval[data-status="denied"] strong { color: #9b2c1f; }
 /* A run in flight: a hairline that says work is happening, and the seconds it
    has taken. No invented percentage — the worker has one answer, not ten. */
 .wb-progress {

@@ -3,6 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { engineLabel, engineState, preload, run, runLocal } from "../lib/wasm/client";
 import { pushEscape } from "./escStack";
 
+const formatElapsed = (ms) => {
+  const total = Math.max(0, Math.round(ms));
+  if (total < 1000) return `${total}ms`;
+  const seconds = total / 1000;
+  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)}s`;
+  return `${Math.floor(seconds / 60)}m ${String(Math.round(seconds % 60)).padStart(2, "0")}s`;
+};
+
 /* ---------------------------------------------------------------------------
    Which engine the workbench is on, and what it just did.
 
@@ -48,7 +56,16 @@ export function EnginePanel({ onClose }) {
   const [state, setState] = useState(() => engineState());
   const [sample, setSample] = useState(null);
   const [pair, setPair] = useState(null);
+  const [clock, setClock] = useState(() => Date.now());
+  const [calls, setCalls] = useState(() => {
+    const now = Date.now();
+    return [{ id: "engine-ready", name: "engine.ready", args: engineLabel(engineState().engine), status: "done", startedAt: now, endedAt: now, result: "worker ready" }];
+  });
+  const [inbox, setInbox] = useState(() => [
+    { id: "pair-512", title: "Run two 512 × 512 pipelines at once", detail: "Both slots work on buffers already in this tab. Nothing leaves the page.", action: "image.pipeline ×2", status: "pending", decidedBy: "" },
+  ]);
   const box = useRef(null);
+  const running = calls.some((call) => call.status === "running");
 
   useEffect(() => {
     const update = () => setState(engineState());
@@ -56,6 +73,28 @@ export function EnginePanel({ onClose }) {
     update();
     return () => window.removeEventListener("shy:engine", update);
   }, []);
+
+  useEffect(() => {
+    if (!running) return undefined;
+    const timer = setInterval(() => setClock(Date.now()), 100);
+    return () => clearInterval(timer);
+  }, [running]);
+
+  function startCall(id, name, args) {
+    const startedAt = Date.now();
+    setClock(startedAt);
+    setCalls((previous) => [{ id, name, args, status: "running", startedAt, endedAt: null, result: "" }, ...previous].slice(0, 4));
+  }
+
+  function endCall(id, ok, result) {
+    const endedAt = Date.now();
+    setClock(endedAt);
+    setCalls((previous) => previous.map((call) => (call.id === id ? { ...call, status: ok ? "done" : "failed", endedAt, result } : call)));
+  }
+
+  function decideApproval(id, decision) {
+    setInbox((previous) => previous.map((item) => (item.id === id && item.status === "pending" ? { ...item, status: decision === "yes" ? "approved" : "denied", decidedBy: "you" } : item)));
+  }
 
   // The folder passes a new arrow each render; the Escape stack should hold one
   // handler for as long as the panel is open, not one per keystroke.
@@ -71,6 +110,7 @@ export function EnginePanel({ onClose }) {
   }, []);
 
   async function measure() {
+    startCall("sample", "image.pipeline", "64 × 64 sample · JS + worker");
     setSample({ busy: true });
     const size = 64;
     const pixels = new Uint8ClampedArray(size * size * 4);
@@ -90,10 +130,12 @@ export function EnginePanel({ onClose }) {
     const ms = Math.round(performance.now() - engineStart);
     const same = Boolean(threaded) && threaded.rgba.length === local.rgba.length
       && threaded.rgba.every((value, i) => value === local.rgba[i]);
+    endCall("sample", Boolean(threaded), threaded ? `${js}ms here, ${ms}ms in the worker${same ? ", byte for byte" : ""}` : "worker returned nothing");
     setSample({ js, ms, engine: threaded?.engine || "none", same });
   }
 
   async function measurePair() {
+    startCall("pair", "image.pipeline ×2", "512 × 512 pair · two slots");
     setPair({ busy: true });
     const pixels = (size) => {
       const values = new Uint8ClampedArray(size * size * 4);
@@ -130,9 +172,11 @@ export function EnginePanel({ onClose }) {
     ]).catch(() => [null, null]);
     const wall = Math.round(performance.now() - wallStart);
     if (!a || !b) {
+      endCall("pair", false, "the worker answered nothing");
       setPair({ error: true });
       return;
     }
+    endCall("pair", true, `${wall}ms wall for ${a.ms}ms + ${b.ms}ms of work`);
     setPair({ wall, a: a.ms, b: b.ms });
   }
 
@@ -173,6 +217,46 @@ export function EnginePanel({ onClose }) {
               : `Two at once: ${pair.wall}ms wall for ${pair.a}ms + ${pair.b}ms of work${pair.wall * 4 <= (pair.a + pair.b) * 3 ? " — the slots ran side by side" : " — they ran one after the other"}.`
           : "Two slots are meant to run at once. Measure a pair to see whether they did."}
       </p>
+      <div className="tools-calls" aria-label="Tool calls">
+        <p className="tools-engine-title"><b>Tool calls</b> · {calls.length}</p>
+        {calls.length ? (
+          <ul className="tools-call-list">
+            {calls.map((call) => {
+              const elapsed = Math.max(0, (call.endedAt ?? clock) - call.startedAt);
+              const status = call.status === "running" ? "running" : call.status === "done" ? "done" : "failed";
+              return (
+                <li key={call.id} className="tools-call" data-status={call.status}>
+                  <span className="tools-call-name">{call.name}</span>
+                  <span className="tools-call-status">{status}</span>
+                  <time className="tools-call-timer">{formatElapsed(elapsed)}</time>
+                  <code className="tools-call-args">{call.args}</code>
+                  {call.result ? <span className="tools-call-result">{call.result}</span> : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="tools-engine-note">No tool calls yet.</p>
+        )}
+      </div>
+      <section className="tools-approvals" aria-label="Approval inbox">
+        <p className="tools-engine-title"><b>Approvals</b> · {inbox.filter((item) => item.status === "pending").length} waiting</p>
+        {inbox.map((item) => item.status === "pending" ? (
+          <div key={item.id} className="tools-approval" data-status="pending">
+            <strong>{item.title}</strong>
+            <span>{item.detail}</span>
+            <span className="tools-approval-actions">
+              <button type="button" className="px-btn" onClick={() => decideApproval(item.id, "yes")}>Yes</button>
+              <button type="button" className="px-btn" onClick={() => decideApproval(item.id, "no")}>No</button>
+            </span>
+          </div>
+        ) : (
+          <div key={item.id} className="tools-approval" data-status={item.status}>
+            <strong>{item.title}</strong>
+            <span>{item.status === "approved" ? "Approved" : "Denied"} · {item.decidedBy || "you"}</span>
+          </div>
+        ))}
+      </section>
       <p className="tools-engine-actions">
         <button type="button" className="px-btn" onClick={measure} disabled={sample?.busy || pair?.busy}>Run a sample</button>
         <button type="button" className="px-btn" onClick={measurePair} disabled={sample?.busy || pair?.busy}>Run two at once</button>
