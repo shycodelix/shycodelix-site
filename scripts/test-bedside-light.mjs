@@ -331,3 +331,33 @@ test("R477 four shallow spoon bowls share one nondegenerate two-sided mesh", () 
   assert.equal(up, 12);
   assert.equal(down, 12);
 });
+
+test("R477 flush stays inside a grounded open fixture and returns to its starting level", () => {
+  const { state, scene, frame } = house();
+  const wc = PROPS.find(p => p.id === "wc");
+  const fixture = buildFurnishing(THREE, wc.kind, wc.size, wc.size[2]);
+  fixture.position.set(wc.at[0], 0, wc.at[1]);
+  fixture.rotation.y = wc.turn;
+  const bounds = new THREE.Box3().setFromObject(fixture, true);
+  const water = scene.children.find(o => o.isMesh && o.material.transparent &&
+    Math.abs(o.position.x - wc.at[0]) < .01 && Math.abs(o.position.z - wc.at[1]) < .25);
+  const { x, z } = water.position;
+  const surface = (dx, dz) => new THREE.Raycaster(
+    new THREE.Vector3(x + dx, 1.2, z + dz), new THREE.Vector3(0, -1, 0)
+  ).intersectObject(fixture)[0]?.point.y;
+  const rim = surface(.18, 0);
+  assert.ok(rim > .39 && rim < .47, `rim height ${rim} m`);
+  assert.ok(Math.abs(bounds.min.y) < .0001);
+  const initial = water.position.y;
+  for (let ticks = 120; ticks >= 0; ticks--) {
+    state.flush = ticks;
+    frame();
+    assert.ok(surface(0, 0) < water.position.y && water.position.y < rim);
+    for (const sign of [-1, 1]) {
+      assert.ok(surface(sign * water.scale.x * .9, 0) < water.position.y);
+      assert.ok(surface(0, sign * water.scale.z * .9) < water.position.y);
+    }
+    if (ticks === 60) assert.ok(water.position.y < initial - .04);
+  }
+  assert.equal(water.position.y, initial);
+});
