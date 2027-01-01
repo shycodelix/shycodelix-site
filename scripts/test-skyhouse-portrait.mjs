@@ -592,3 +592,53 @@ test("R477 portrait startup accepts slow progress but never a stalled, missing o
   await assert.rejects(replay([[100,1,"unavailable"]]),/unavailable/);
   await assert.rejects(replay([[100,1,"loading","map"]]),/map/);
 });
+
+test("R477 sofa wrists rest over the thighs without changing desk or carry poses", async()=>{
+  const T=await import("three");
+  globalThis.self=globalThis;
+  globalThis.ProgressEvent??=Event;
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+  const glb=readFileSync(new URL("../public"+AVATAR.url,import.meta.url));
+  for(const retro of [false,true]){
+    const avatar=await mountAvatar(T,"data:model/gltf-binary;base64,"+glb.toString("base64"),AVATAR.height,{retro});
+    const bone=name=>avatar.root.getObjectByName(name).getWorldPosition(new Vector3());
+    const pose=(extra={})=>{
+      avatar.update({x:0,y:-.26,z:0,yaw:0,velocity:[0,0],pace:0,sit:1,...extra},1/60);
+      avatar.root.updateMatrixWorld();
+      return ["Left","Right"].map(side=>bone(side+"Hand"));
+    };
+    try{
+      const desk=pose({typing:1}),carry=pose({carrying:true});
+      const seated=pose({lounging:true});
+      const body=avatar.root.getObjectByName("char1");
+      const {index,attributes}=body.geometry;
+      const joint=i=>body.skeleton.bones[attributes.skinIndex.getX(i)].name;
+      const point=i=>body.getVertexPosition(i,new Vector3()).applyMatrix4(body.matrixWorld);
+      for(const [i,side] of ["Left","Right"].entries()){
+        const offset=seated[i].clone().sub(bone(side+"Leg"));
+        assert.ok(Math.abs(offset.x)<.06 && Math.abs(offset.z)<.10,
+          `${side} wrist misses knee by ${offset.toArray()} m`);
+        assert.ok(offset.y>.065 && offset.y<.15,"clear the knee without hovering");
+        // Joint centers alone miss fingers cutting into the trousers. Cast
+        // down from above the lap through the visible hand vertices.
+        const hand=new Set(),lap=[];
+        for(let j=0;j<index.count;j+=3){
+          const triangle=[index.getX(j),index.getX(j+1),index.getX(j+2)];
+          for(const k of triangle)if(joint(k)===side+"Hand")hand.add(k);
+          if([side+"UpLeg",side+"Leg"].includes(joint(triangle[0])))lap.push(triangle.map(point));
+        }
+        const ray=new T.Ray(new Vector3(),new Vector3(0,-1,0)),hit=new Vector3();
+        let gap=Infinity;
+        for(const k of hand){
+          const p=point(k);
+          ray.origin.set(p.x,1,p.z);
+          for(const [a,b,c] of lap)if(ray.intersectTriangle(a,b,c,true,hit))gap=Math.min(gap,p.y-hit.y);
+        }
+        assert.ok(gap>=0 && gap<.012,`${side} hand clearance ${gap} m`);
+      }
+      assert.deepEqual(pose({typing:1}),desk);
+      assert.deepEqual(pose({lounging:true,carrying:true}),carry);
+      assert.deepEqual(pose({lounging:true}),seated);
+    }finally{avatar.dispose()}
+  }
+});
