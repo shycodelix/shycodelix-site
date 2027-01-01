@@ -86,6 +86,10 @@ export default [
       // Third-party absorbed part kept whole with its own LICENSE and provenance;
       // not ours to edit or lint (R-202 ascii-magic-art).
       "vendor/ascii-magic-art/**",
+      // Third-party vendored agent and skill repositories kept whole with their
+      // own licences and provenance; not ours to edit or lint.
+      "vendor/agent-skills/**",
+      "vendor/claude-quickstarts/**",
       // Whole BSD-3-Clause jsdiff copy used by public/tools/engines.js (R-787):
       // kept byte-for-byte whole with its LICENSE; not ours to edit or lint.
       "public/tools/vendor/**",
