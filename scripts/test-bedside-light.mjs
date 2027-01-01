@@ -310,3 +310,24 @@ test("R477 drawer contents rest on each tray and clear the sides throughout trav
     }
   }
 });
+
+test("R477 four shallow spoon bowls share one nondegenerate two-sided mesh", () => {
+  const { scene } = house();
+  const rack = scene.children.find(o => o.isGroup && o.position.x === -7.86 && o.position.z === 1.68);
+  const bowls = rack.children.filter(o => o.scale.x === .033 && o.scale.z === .023);
+  assert.equal(bowls.length, 4);
+  const { geometry } = bowls[0];
+  assert.ok(bowls.every(o => o.geometry === geometry));
+  const vertices = geometry.attributes.position, indices = geometry.index;
+  let up = 0, down = 0;
+  for (let i = 0; i < indices.count; i += 3) {
+    const points = [0, 1, 2].map(j => new THREE.Vector3().fromBufferAttribute(vertices, indices.getX(i + j)));
+    const face = new THREE.Triangle(...points);
+    assert.ok(face.getArea() > 0, "no collapsed pole triangles");
+    const normal = face.getNormal(new THREE.Vector3());
+    if (normal.y > 0) up++;
+    if (normal.y < 0) down++;
+  }
+  assert.equal(up, 12);
+  assert.equal(down, 12);
+});
