@@ -282,3 +282,31 @@ test("R477 island saucers rest on a shelf and clear the backing and sliding door
     for (const fitting of fittings) assert.ok(fitting.max.z < box(door).min.z);
   }
 });
+
+test("R477 drawer contents rest on each tray and clear the sides throughout travel", () => {
+  const { scene, state, frame } = house();
+  const slide = state.room.slides.find(s => s.id === "drawer");
+  const rack = scene.children.find(o => o.isGroup && o.position.x === -7.86 && o.position.z === 1.68);
+  const bases = rack.children.filter(o => o.scale.x === .39 && o.scale.z === .82);
+  assert.equal(bases.length, 3);
+  for (const u of [0, .25, .5, .75, 1, 0]) {
+    slide.offset = u;
+    frame();
+    assert.equal(rack.position.x, -7.86 + .38 * u);
+    rack.updateMatrixWorld(true);
+    const box = o => new THREE.Box3().setFromObject(o, true);
+    for (const base of bases) {
+      const floor = box(base);
+      const contents = rack.children.filter(o => o.position.x < -.05 && Math.abs(o.position.z) < .4 &&
+        o.position.y > floor.max.y - .001 && o.position.y < floor.max.y + .16);
+      assert.ok(contents.length);
+      for (const item of contents.map(box)) {
+        const gap = item.min.y - floor.max.y;
+        assert.ok(Math.abs(gap) < .0001, `drawer support gap ${gap} m`);
+        assert.ok(item.min.x >= floor.min.x && item.max.x < rack.position.x - .033);
+        assert.ok(item.min.z > rack.position.z - .3825 && item.max.z < rack.position.z + .3825);
+        assert.ok(item.max.y <= floor.max.y + .16);
+      }
+    }
+  }
+});
