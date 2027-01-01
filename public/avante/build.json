@@ -5,12 +5,12 @@
   "sources": "3cbf56cd4c157cae",
   "origin": "upstream",
   "toolchain": {
-    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "wasmBindgen": "wasm-bindgen 0.2.130"
+    "rustc": null,
+    "wasmBindgen": null
   },
   "upstream": {
     "repository": "shycodelix/avante",
-    "revision": "d9d76fff7c1ebce1764ec246e51f26e0efaf2214"
+    "revision": "326cfc7f5b5b01eb60d30ab2e602c7557f899a62"
   },
   "files": 24,
   "exports": [
