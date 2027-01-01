@@ -19,13 +19,29 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { isPermissiveAbsorbLicence } from "../packages/avante-engine-sdk/src/absorb-ledger.js";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const REGISTRY_PATH = "registry/vendor-repos.json";
 export const PROVENANCE_NAME = "AVANTE-PROVENANCE.md";
+export const ABSORB_LEDGER_PATHS = [
+  "packages/avante-engine-sdk/src/absorb-ledger.js",
+  ".cache/avante-engine/packages/avante-engine-sdk/src/absorb-ledger.js",
+];
+
+/** Load the licence rules where the engine SDK or its pinned checkout keeps them. */
+export async function loadAbsorbLedger({ root = ROOT } = {}) {
+  const looked = ABSORB_LEDGER_PATHS.map((path) => join(root, path));
+  const found = looked.find((path) => existsSync(path));
+  if (!found) {
+    throw new Error(`vendor-agents: absorb-ledger.js is absent; looked in ${ABSORB_LEDGER_PATHS.join(" and ")}. Run scripts/fetch-engine.sh or restore the pinned SDK file.`);
+  }
+  const ledger = await import(pathToFileURL(found).href);
+  if (typeof ledger.isPermissiveAbsorbLicence !== "function") {
+    throw new Error(`vendor-agents: ${relative(root, found).split("\\").join("/")} has no isPermissiveAbsorbLicence export`);
+  }
+  return { path: found, ...ledger };
+}
 
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 
@@ -79,7 +95,8 @@ export function provenanceText(entry) {
 }
 
 /** Validate the pinned registry metadata before trusting its files. */
-export function validateVendorRegistry(doc) {
+export function validateVendorRegistry(doc, isPermissiveAbsorbLicence) {
+  if (typeof isPermissiveAbsorbLicence !== "function") throw new Error("vendor-agents: absorb-ledger.js is required to validate the vendor registry");
   if (!doc || !Array.isArray(doc.repos) || doc.repos.length === 0) throw new Error("vendor registry has no repos array");
   const names = new Set();
   const folders = new Set();
@@ -104,14 +121,21 @@ export function validateVendorRegistry(doc) {
     if (entry.files !== undefined && (typeof entry.files !== "object" || entry.files === null || Array.isArray(entry.files))) {
       throw new Error(`${where} files must be an object map`);
     }
+    if (entry.ignored !== undefined) {
+      if (!Array.isArray(entry.ignored) || entry.ignored.some((path) => typeof path !== "string" || !path)) throw new Error(`${where} ignored must be a list of paths`);
+      for (const path of entry.ignored) {
+        if (!entry.files || !(path in entry.files)) throw new Error(`${where} ignored path ${path} is not in files`);
+        if (path === PROVENANCE_NAME || path === entry.licenseFile) throw new Error(`${where} cannot ignore ${path}: provenance and licence records stay whole`);
+      }
+    }
   }
   return doc;
 }
 
 /** Copy one checkout whole into its vendor folder and stamp the manifest. */
-export function vendorRepo({ root = ROOT, entry, source, registry = null } = {}) {
+export function vendorRepo({ root = ROOT, entry, source, registry = null, isPermissiveAbsorbLicence } = {}) {
   if (!source) throw new Error(`vendor-agents: a checkout for ${entry.name} is required`);
-  validateVendorRegistry({ repos: [entry] });
+  validateVendorRegistry({ repos: [entry] }, isPermissiveAbsorbLicence);
   const target = join(root, entry.folder);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(dirname(target), { recursive: true });
@@ -144,9 +168,11 @@ export function verifyRepo({ root = ROOT, entry } = {}) {
   const actualPaths = walk(target);
   const actualSet = new Set(actualPaths);
   const expectedSet = new Set(expectedPaths);
+  const ignored = new Set(entry.ignored ?? []);
   for (const path of expectedPaths) {
-    if (!actualSet.has(path)) faults.push(`${entry.folder}/${path} is missing`);
-    else {
+    if (!actualSet.has(path)) {
+      if (!ignored.has(path)) faults.push(`${entry.folder}/${path} is missing`);
+    } else {
       const got = sha256(readFileSync(join(target, path)));
       if (got !== expected[path]) faults.push(`${entry.folder}/${path} changed after it was vendored`);
     }
@@ -173,8 +199,8 @@ export function verifyRepo({ root = ROOT, entry } = {}) {
   return faults;
 }
 
-export function verifyVendorRepos({ root = ROOT, registry = readRegistry(root) } = {}) {
-  validateVendorRegistry(registry);
+export function verifyVendorRepos({ root = ROOT, registry = readRegistry(root), isPermissiveAbsorbLicence } = {}) {
+  validateVendorRegistry(registry, isPermissiveAbsorbLicence);
   const faults = [];
   for (const entry of registry.repos) faults.push(...verifyRepo({ root, entry }));
   return faults;
@@ -190,9 +216,10 @@ function cloneAt(repo, commit) {
   return dir;
 }
 
-export function main(argv = process.argv.slice(2), { root = ROOT } = {}) {
+export async function main(argv = process.argv.slice(2), { root = ROOT } = {}) {
   const registry = readRegistry(root);
-  validateVendorRegistry(registry);
+  const { isPermissiveAbsorbLicence } = await loadAbsorbLedger({ root });
+  validateVendorRegistry(registry, isPermissiveAbsorbLicence);
   const nameAt = argv.indexOf("--name");
   const only = nameAt >= 0 ? argv[nameAt + 1] : null;
   const entries = only ? registry.repos.filter((entry) => entry.name === only) : registry.repos;
@@ -208,7 +235,8 @@ export function main(argv = process.argv.slice(2), { root = ROOT } = {}) {
       console.error(`vendor-agents: ${faults.length} fault(s)`);
       return 1;
     }
-    console.log(`vendor-agents: ${entries.length} repos whole, every file matches its pinned sha256 manifest`);
+    const ignored = entries.reduce((total, entry) => total + (entry.ignored?.length ?? 0), 0);
+    console.log(`vendor-agents: ${entries.length} repos whole, every tracked file matches its pinned sha256 manifest${ignored ? ` (${ignored} intentionally ignored paths optional)` : ""}`);
     return 0;
   }
   const fromAt = argv.indexOf("--from");
@@ -221,7 +249,7 @@ export function main(argv = process.argv.slice(2), { root = ROOT } = {}) {
         console.error(`vendor-agents: ${source} does not exist`);
         return 1;
       }
-      const next = vendorRepo({ root, entry, source, registry });
+      const next = vendorRepo({ root, entry, source, registry, isPermissiveAbsorbLicence });
       if (cloned) rmSync(source, { recursive: true, force: true });
       console.log(`vendor-agents: ${entry.name} -> ${entry.folder} (${next.count} files, ${next.bytes} bytes)`);
     }
@@ -232,5 +260,5 @@ export function main(argv = process.argv.slice(2), { root = ROOT } = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exit(main());
+  main().then((code) => { process.exitCode = code; }).catch((error) => { console.error(error?.message || String(error)); process.exitCode = 1; });
 }
