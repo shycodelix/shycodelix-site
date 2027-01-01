@@ -43,14 +43,34 @@ const files = engineSources(engine.dir).length;
 
 // Written by the build, so a rebuild is reproducible from the stamp alone. Both
 // tools are named because the bytes depend on them: wasm-bindgen fixes the
-// bindings module, rustc fixes the instruction selection in both.
-const tool = (name) => {
+// bindings module, rustc fixes the instruction selection in both. A missing
+// tool keeps the last recorded version instead of writing null; without any
+// recorded version the stamp refuses, because a null toolchain is a lost pin.
+let previous = null;
+try {
+  previous = JSON.parse(readFileSync(STAMP, "utf8"));
+} catch {
+  // No usable previous stamp to carry versions from.
+}
+const tool = (name, key) => {
   try {
-    return execFileSync(name, ["--version"], { encoding: "utf8" }).trim();
+    const version = execFileSync(name, ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    if (version) return version;
   } catch {
-    return null;
+    // Tool not installed here; fall back to the recorded version below.
   }
+  const kept = previous?.toolchain?.[key];
+  if (typeof kept === "string" && kept.trim()) return kept.trim();
+  throw new Error(`stamp-avante — ${name} is not installed and ${STAMP} records no ${key} version; refusing to write null toolchain`);
 };
+
+let toolchain;
+try {
+  toolchain = { rustc: tool("rustc", "rustc"), wasmBindgen: tool("wasm-bindgen", "wasmBindgen") };
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
 const stamp = {
   bytes: wasm.length,
@@ -60,7 +80,7 @@ const stamp = {
   // The module is upstream's build of upstream's crate at the pin, not a fork's
   // build of a copy: same sources, same workspace profile, same toolchain.
   origin: "upstream",
-  toolchain: { rustc: tool("rustc"), wasmBindgen: tool("wasm-bindgen") },
+  toolchain,
   upstream: { repository: lock.repository, revision: lock.revision },
   files,
   exports,
