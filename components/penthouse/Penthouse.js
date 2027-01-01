@@ -9,7 +9,7 @@ import { currentRoom, createPenthouse, espressoState, interact, movePenthouse, n
 import { roomAudio } from "../../lib/penthouse/audio";
 import { SKYHOUSE_TITLE, WORLD_TITLE } from "../../lib/penthouse/identity";
 import { ROOMS } from "../../lib/penthouse/layout.js";
-import { createInputOwnership } from "../../lib/penthouse/input-ownership.js";
+import { createInputOwnership, isKeyRepeat } from "../../lib/penthouse/input-ownership.js";
 import { createAnalogStick } from "../../lib/penthouse/analog-stick.js";
 import MoveStick from "./MoveStick";
 import StudioPC from "./StudioPC";
@@ -211,8 +211,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
     const down=(event)=>{
       if(event.altKey||event.ctrlKey||event.metaKey||event.target.closest?.("input,textarea,select,[contenteditable=true]")||!isActive()||archiveVisible.current||pcVisible.current||walking.current)return;
       const key=keysFor[event.code];
-      // A key still held from before he sat is not a fresh push to stand.
-      if(key&&event.repeat&&world.rest){event.preventDefault();return;}
+      // A repeated key is never a fresh press: not after sitting, not after a native tab switch.
+      if(key&&isKeyRepeat(event)){event.preventDefault();return;}
       if(key){listen();held.current.press("keyboard:"+event.code,key);event.preventDefault();return;}
       if(event.repeat)return;
       if(event.code==="KeyG"){action.current(true);event.preventDefault();}

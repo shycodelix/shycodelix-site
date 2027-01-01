@@ -1,8 +1,13 @@
 // R-473: actual background tabs, not blur alone, visibility emulation, or reload.
 // Headed Chromium is required: xvfb-run -a node scripts/kanda-background-browser.mjs <origin>
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 function nativeCycle(before, hidden, after) {
   assert.ok(before.token && Number.isFinite(before.origin), "document identity recorded");
@@ -173,12 +178,64 @@ async function measure(canvas) {
     });
   });
 }
-async function nativeTab(context, page) {
-  const cdp = await context.newCDPSession(page);
-  // Remove Playwright's default "always active/focused" simulation. Native
-  // tab activation below, not an emulated lifecycle event, determines state.
-  await cdp.send("Emulation.setFocusEmulationEnabled",{enabled:false});
+export function proofContext(browser) {
+  const context=browser.contexts()[0];
+  if(!context) throw new Error("native Chromium default context is missing");
+  return context;
+}
+export async function openBackgroundProofPages(context) {
+  // The connected CDP default context with noDefaults has no Playwright focus
+  // emulation, so these two pages are real tabs and bringToFront() hides one.
+  const page=await context.newPage();
+  const sibling=await context.newPage();
+  return {page,sibling};
+}
+async function pageSession(context,page,mobile) {
+  const cdp=await context.newCDPSession(page);
+  await cdp.send("Emulation.setDeviceMetricsOverride",mobile
+    ?{width:390,height:844,deviceScaleFactor:1,mobile:true,screenWidth:390,screenHeight:844}
+    :{width:1440,height:900,deviceScaleFactor:1,mobile:false,screenWidth:1440,screenHeight:900});
+  if(mobile) await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
   return cdp;
+}
+async function stopChild(child) {
+  if(child.exitCode!==null||child.signalCode!==null) return;
+  await new Promise(done=>{
+    const finish=()=>{clearTimeout(timer);done();};
+    const timer=setTimeout(()=>{try{child.kill("SIGKILL");}catch{}finish();},3000);
+    child.once("exit",finish);
+    try{child.kill();}catch{finish();}
+  });
+}
+async function launchNativeBrowser(chromium) {
+  const profile=await mkdtemp(join(tmpdir(),"kanda-native-"));
+  const child=spawn(chromium.executablePath(),[
+    "--remote-debugging-port=0",`--user-data-dir=${profile}`,"--no-first-run","--no-default-browser-check","--no-sandbox",
+    "--use-angle=swiftshader","--enable-unsafe-swiftshader","about:blank",
+  ],{stdio:["ignore","ignore","pipe"]});
+  try {
+    const endpoint=await new Promise((finish,reject)=>{
+      let stderr="";
+      const timer=setTimeout(()=>reject(new Error(`Chromium did not start: ${stderr.slice(-1200)}`)),15000);
+      child.stderr.setEncoding("utf8");
+      child.stderr.on("data",chunk=>{
+        stderr+=chunk;
+        const found=stderr.match(/DevTools listening on (ws:\/\/\S+)/);
+        if(found){clearTimeout(timer);finish(`http://127.0.0.1:${new URL(found[1]).port}`);}
+      });
+      child.once("exit",code=>{clearTimeout(timer);reject(new Error(`Chromium exited ${code}: ${stderr.slice(-1200)}`));});
+    });
+    const browser=await chromium.connectOverCDP(endpoint,{noDefaults:true});
+    return {browser,close:async()=>{
+      await browser.close().catch(()=>{});
+      await stopChild(child);
+      await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
+    }};
+  } catch(error) {
+    await stopChild(child);
+    await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
+    throw error;
+  }
 }
 async function show(page) {
   await page.bringToFront();
@@ -200,22 +257,22 @@ async function background(game, sibling, before) {
   return {hidden,visible};
 }
 async function preflight(browser) {
-  const context=await browser.newContext();
+  const context=proofContext(browser);
+  const {page,sibling}=await openBackgroundProofPages(context);
   try {
-    const page=await context.newPage(), sibling=await context.newPage();
-    await nativeTab(context,page); await nativeTab(context,sibling);
     await observe(page); await observe(sibling); await show(page);
     const before=await sample(page);
     const cycle=await background(page,sibling,before);
     console.log("PASS R473 native tab capability",JSON.stringify(cycle.visible.events.slice(before.events.length)));
-  } finally { await context.close(); }
+  } finally { await page.close().catch(()=>{}); await sibling.close().catch(()=>{}); }
 }
 async function journey(browser,origin,which,stickPoint) {
   const mobile=which!=="desktop";
-  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile});
+  const context=proofContext(browser);
+  let page,sibling;
   try {
-    const page=await context.newPage(), sibling=await context.newPage();
-    const cdp=await nativeTab(context,page); await nativeTab(context,sibling);
+    ({page,sibling}=await openBackgroundProofPages(context));
+    const cdp=await pageSession(context,page,mobile);
     await observe(sibling); await sibling.bringToFront();
     assert.ok((await page.goto(origin+"/penthouse/",{waitUntil:"domcontentloaded"}))?.ok());
     await observe(page); await show(page);
@@ -292,24 +349,22 @@ async function journey(browser,origin,which,stickPoint) {
     if(mobile) await touch("touchStart","up");else await page.keyboard.down("w");
     try {const again=await until(read,movedFrom(stopped),"fresh input after resume moves");console.log("PASS R473",which,"fresh input",JSON.stringify(again.state));}
     finally {if(mobile) await touch("touchEnd");else await page.keyboard.up("w");}
-  } finally { await context.close(); }
+  } finally { await page?.close().catch(()=>{}); await sibling?.close().catch(()=>{}); }
 }
-if(process.argv.includes("--self-test")) selfTest();
-else {
+const isMain=process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url);
+if(isMain&&process.argv.includes("--self-test")) selfTest();
+else if(isMain) {
   const {chromium}=await import("playwright");
   const {stickPoint}=await import("./lib/touch-stick.mjs");
   const origin=process.argv[2]||"http://127.0.0.1:3001";
-  const browser=await chromium.launch({headless:false,executablePath:process.env.CHROME_PATH||undefined,
-    ignoreDefaultArgs:["--disable-backgrounding-occluded-windows","--disable-renderer-backgrounding","--disable-background-timer-throttling"],
-    args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"],
-  });
+  const native=await launchNativeBrowser(chromium);
   try {
-    await preflight(browser);
+    await preflight(native.browser);
     const failures=[];
     for(const which of ["desktop","mobile","map"]){
-      try {await journey(browser,origin,which,stickPoint);}
+      try {await journey(native.browser,origin,which,stickPoint);}
       catch(error){failures.push(which);console.error("FAIL R473",which,error.stack||error);}
     }
     assert.deepEqual(failures,[],"native R473 journeys must all pass");
-  } finally {await browser.close();}
+  } finally {await native.close();}
 }
