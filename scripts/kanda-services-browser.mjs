@@ -1,4 +1,5 @@
 /** QA only. BASE=http://127.0.0.1:3017 node scripts/kanda-services-browser.mjs phone wide desktop
+ * KANDA_EVENING=1 starts in the foyer and visits the bed, Studio PC and sofa before the lift.
  * TRANSIT=1 omits intermediate screen drawing for software-only travel, never captured frames.
  * All inputs, collision, game logic, action routing and camera use the production page. */
 import { strict as assert } from 'node:assert';
@@ -9,7 +10,7 @@ const base=process.env.BASE || 'http://127.0.0.1:3017', dir=process.env.DIR||'ro
 const fast=process.env.TRANSIT==='1';
 const views={phone:[390,844],wide:[844,390],desktop:[1440,900]};
 mkdirSync(dir,{recursive:true});
-const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu-compositing']});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu-compositing']});
 async function route(view){
  const [width,height]=views[view],mobile=view!=='desktop';
  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,isMobile:mobile,hasTouch:mobile});
@@ -75,6 +76,58 @@ async function route(view){
   appendFileSync(dir+'/metrics.jsonl',JSON.stringify({view,label,fast,...record})+'\n');
   if(fast)await page.evaluate(()=>window.inTransit=true);
  }
+ // One uninterrupted visit. The PC must return to the same pose before
+ // we follow the original services route, without a reset or a deep link.
+ async function evening(){
+  const go=(axis,n)=>walk(home,axis,n);
+  const use=async(name)=>{await press(button(home,name),'e');await step(16)};
+  const rest=async(name,id)=>{
+   await use(name);assert.equal(await home.getAttribute('data-pose'),id);
+   await shot(id,home);
+   await use(/Get up|Stand up/);assert.equal(await home.getAttribute('data-pose'),null);
+  };
+  await go('z',-4.64);await use(/Suite door/);await go('x',5.6);
+  await rest(/Lie down/,'bed');await go('x',.7);
+  await go('z',3.8);await use(/Room 03 studio door/);
+  await go('x',7.5);await go('z',5.16);
+  const stood=await homeState();
+  await use(/Use Studio PC/);
+  const pc=page.getByRole('dialog',{name:'Skyhouse Studio PC'});
+  await wait(()=>pc.isVisible(),'PC');
+  // The landscape PC library and cartridge each scroll inside the dialog.
+  const choose=async el=>{await el.scrollIntoViewIfNeeded();await press(el)};
+  const library=button(pc,/SNAKE 032/);
+  await wait(()=>library.isVisible(),'library');
+  const frozen=await homeState();
+  await choose(library);
+  const game=pc.frameLocator('iframe[title="SNAKE 032"]');
+  const start=button(game,/Start game/);
+  await wait(()=>start.isVisible(),'Snake start');await choose(start);await step(2);
+  const board=game.getByRole('img',{name:/Snake board/});
+  await wait(()=>board.isVisible(),'Snake board');
+  // Snake.js paints the head #8bf7a6 on row 10 before the first turn.
+  const headRow=()=>board.evaluate(canvas=>{
+   const ctx=canvas.getContext('2d'),cell=canvas.width/20;
+   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+   for(let y=0;y<20;y++)for(let col=0;col<20;col++){
+    const i=4*(Math.floor((y+.5)*cell)*canvas.width+Math.floor((col+.5)*cell));
+    if(pixels[i]===139&&pixels[i+1]===247&&pixels[i+2]===166)return y;
+   }
+   return -1;
+  });
+  assert.equal(await headRow(),10);
+  if(mobile)await choose(game.getByRole('button',{name:'Up',exact:true}));
+  else await page.keyboard.press('ArrowUp');
+  await wait(async()=>await headRow()===9,'Snake upward turn',10);
+  assert.deepEqual(await homeState(),frozen,'PC input stays inside the game');
+  await page.screenshot({path:dir+'/'+view+'-snake.png'});
+  await press(button(pc,/Game library/));await wait(()=>library.isVisible(),'back to library');
+  await press(button(pc,/Back to penthouse/));await step(4);
+  assert.ok(await home.locator('canvas').first().evaluate(c=>document.activeElement===c));
+  await use(/Stand up/);await wait(async()=>!await home.getAttribute('data-pose'),'stand up');assert.deepEqual(await homeState(),stood);
+  await go('z',3.8);await go('x',.7);await go('z',-3.94);await go('x',-2.2);
+  await rest(/Sit on sofa/,'sofa');await go('x',.7);
+ }
  try{
   await page.clock.install({time:new Date('2026-12-27T10:00:00Z')});
   await page.clock.pauseAt(new Date('2026-12-27T10:01:00Z'));
@@ -95,6 +148,7 @@ async function route(view){
   await wait(async()=>await home.getAttribute('data-ready')==='ready','game');
   await home.locator('canvas').first().evaluate(c=>c.dataset.measureFrames='true');
   await step(12);await press(button(home,/Jog/));await press(button(home,/View:/),'v');await step(2);
+  if(process.env.KANDA_EVENING==='1')await evening();
   await walk(home,'z',5.32);await walk(home,'x',-6.36);
   const anchor=await homeState();
   await press(button(home,/Call elevator/),'e');await wait(()=>street.isVisible(),'lift');
