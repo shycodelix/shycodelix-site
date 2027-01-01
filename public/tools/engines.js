@@ -9,6 +9,9 @@
  * The numbers are the ones the tools already used — `BLIND` matches
  * `lib/color.js`, the pixelate average matches `RASTER.TXT`, and `trimWav`
  * matches `lib/wav.js` — so choosing an engine changes the speed, not the file.
+ *
+ * `diffRows` is the one exception to the no-import rule: it imports the
+ * browser-safe jsdiff adapter from the vendored BSD-3-Clause copy.
  */
 
 const BAYER = [
@@ -226,53 +229,20 @@ export function rowsFromText(text) {
   }));
 }
 
-// Past this many comparisons a table is a memory problem rather than a diff, so
-// the middle of a huge file is reported as a block of removed and added lines
-// instead of a longest common subsequence nobody asked to see.
-const CELLS = 4_000_000;
+import { lineDiff } from "./vendor/jsdiff.js";
 
+// jsdiff tokens end in their newline, so the trailing terminator of a line is
+// dropped when it is shown as a row and the final empty line stays visible.
 export function diffRows(before, after) {
-  const a = String(before ?? "").split("\n");
-  const b = String(after ?? "").split("\n");
+  const { chunks } = lineDiff(before, after);
   const rows = [];
-  if (a.length * b.length > CELLS) {
-    let head = 0;
-    while (head < a.length && head < b.length && a[head] === b[head]) head += 1;
-    let tail = 0;
-    while (
-      tail < a.length - head &&
-      tail < b.length - head &&
-      a[a.length - 1 - tail] === b[b.length - 1 - tail]
-    ) tail += 1;
-    for (let i = 0; i < head; i += 1) rows.push({ kind: "same", text: a[i] });
-    for (let i = head; i < a.length - tail; i += 1) rows.push({ kind: "del", text: a[i] });
-    for (let i = head; i < b.length - tail; i += 1) rows.push({ kind: "add", text: b[i] });
-    for (let i = a.length - tail; i < a.length; i += 1) rows.push({ kind: "same", text: a[i] });
-    return rows;
+  for (const chunk of chunks) {
+    const value = String(chunk.value ?? "");
+    if (!value) continue;
+    const kind = chunk.added ? "add" : chunk.removed ? "del" : "same";
+    const lines = value.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    for (const line of lines) rows.push({ kind, text: line.replace(/\n$/, "") });
   }
-  const table = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
-    }
-  }
-  let i = 0;
-  let j = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      rows.push({ kind: "same", text: a[i] });
-      i += 1;
-      j += 1;
-    } else if (table[i + 1][j] >= table[i][j + 1]) {
-      rows.push({ kind: "del", text: a[i] });
-      i += 1;
-    } else {
-      rows.push({ kind: "add", text: b[j] });
-      j += 1;
-    }
-  }
-  while (i < a.length) rows.push({ kind: "del", text: a[i++] });
-  while (j < b.length) rows.push({ kind: "add", text: b[j++] });
   return rows;
 }
 
