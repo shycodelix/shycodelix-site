@@ -101,3 +101,19 @@ test("the baked lift button sits where a player can press it", () => {
   const { x, y, z } = buildLiftFront(new THREE.Group(), box, {}).position, hit = solid("entry")([x, y, z - .5], [0, 0, 1]);
   close(hit?.point.z, z, .04, "button face"); assert.ok(hit.cell.glow, "the button is lit");
 });
+
+test("the headboard cushions are closed on top and never share a plane with the board", () => {
+  const near = tris.filter((t) => t.part === "bedroom" && t.p.every(([x, y, z]) => x > 5.1 && x < 7.5 && y > .4 && y < 1.3 && z < -7.4));
+  // First surface facing up under a point, by its normals: the baker settles winding later. Backs are not drawn, so a gap shows the board.
+  const top = (x, z) => near.reduce((best, { p: [a, b, c], n, mat }) => {
+    const area = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); if (Math.abs(area) < 1e-9 || n[0][1] + n[1][1] + n[2][1] <= 0) return best;
+    const v = ((b[2] - a[2]) * (x - a[0]) - (b[0] - a[0]) * (z - a[2])) / area, u = ((x - c[0]) * (a[2] - c[2]) - (z - c[2]) * (a[0] - c[0])) / area;
+    if (u < 0 || v < 0 || u + v > 1) return best;
+    const y = a[1] * (1 - u - v) + b[1] * v + c[1] * u; return y > best.y ? { y, cell: mat.cell } : best;
+  }, { y: -1, cell: "nothing" });
+  const gaps = [];
+  for (let i = 0; i < 6; i++) for (const dx of [-.12, 0, .12]) for (const z of [-7.52, -7.49, -7.46]) { const hit = top(6.3 - .925 + i * .37 + dx, z); if (hit.y < 1.15) gaps.push(`${i} ${dx} ${z}: ${hit.cell} at ${hit.y.toFixed(2)}`); }
+  assert.deepEqual(gaps, [], "holes in the cushion tops");
+  const level = new Set(near.filter((t) => t.p.every(([, , z]) => Math.abs(z + 7.535) < 1e-4)).map((t) => t.mat.cell + t.mat.tint));
+  assert.ok(level.size < 2, `two materials share the plane z = -7.535: ${[...level].join(" / ")}`);
+});

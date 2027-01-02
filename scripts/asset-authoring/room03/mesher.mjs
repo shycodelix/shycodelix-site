@@ -59,13 +59,14 @@ export function mesher({ cells = CELLS, sheet: page = () => ({ at: (cell) => cel
 
   /** A box with optional bevel. The bevel takes `edge`, so worn corners read as wear.
       `skip` drops faces nobody can see, named xXyYzZ (lower case is the minus side).
+      `open` drops a face but keeps its bevel, for a part that closes it another way.
       `art` paints one face: { on: "z", mat, uv }. Winding is settled by the baker. */
-  function box(mat, x, y, z, w, h, d, { bevel = 0, edge, skip = "", art, yaw = 0, tilt = 0, roll = 0 } = {}) {
+  function box(mat, x, y, z, w, h, d, { bevel = 0, edge, skip = "", open = "", art, yaw = 0, tilt = 0, roll = 0 } = {}) {
     pose({ x, y, z, yaw, tilt, roll }, () => {
       const r = [w / 2, h / 2, d / 2], b = Math.min(bevel, ...r.map((k) => k * 0.98));
       const unit = (axis, sign) => [0, 1, 2].map((i) => (i === axis ? sign : 0)), name = (axis, sign) => (sign > 0 ? "XYZ" : "xyz")[axis];
       for (const axis of [0, 1, 2]) for (const sign of [-1, 1]) {
-        if (skip.includes(name(axis, sign))) continue;
+        if ((skip + open).includes(name(axis, sign))) continue;
         // Upright faces read left to right and top down from outside the box.
         const [ua, va] = axis === 0 ? [2, 1] : axis === 1 ? [0, 2] : [0, 1], hand = axis === 0 ? -sign : axis === 1 ? 1 : sign;
         const pt = (s, t) => { const p = [0, 0, 0]; p[axis] = sign * r[axis]; p[ua] = s * hand * (r[ua] - b); p[va] = -t * (r[va] - b); return p; };

@@ -90,3 +90,15 @@ test("he jogs with bent elbows, never with an arm held straight out", async () =
     assert.ok(wrist.y < shoulder.y + .03, `${s} hand rises above the shoulder at ${r.t.toFixed(2)} s`);
   }
 });
+
+test("his elbows are already bent as he breaks into a jog, from a stand or a walk", async () => {
+  for (const [from, moves] of [["a stand", [[1, 0, false], [1, PLAYER.run, true]]], ["a walk", [[1.4, PLAYER.walk, false], [1, PLAYER.run, true]]]]) {
+    const start = moves[0][0], low = { bend: 999 };
+    for (const r of (await play(moves)).filter((row) => row.t > start + .1)) for (const s of ["Left", "Right"]) {
+      const { shoulder, elbow, wrist } = r[s], bend = elbow.clone().sub(shoulder).angleTo(wrist.clone().sub(elbow)) * 180 / Math.PI;
+      // A hanging arm may be straight. A raised one may not.
+      if (elbow.y > shoulder.y - .2 && bend < low.bend) Object.assign(low, { bend, t: r.t - start, s });
+    }
+    assert.ok(low.bend > 55, `from ${from}, his raised ${low.s} arm bends only ${low.bend.toFixed(0)} degrees ${low.t?.toFixed(2)} s in`);
+  }
+});

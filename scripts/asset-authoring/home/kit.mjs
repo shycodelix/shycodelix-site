@@ -25,7 +25,7 @@ export function kit(sheet) {
   const upper = (m, cols, rows, fn) => cloth(m, cols, rows, (s, t) => fn(1 - s, t));
   /** A stuffed cushion: rounded box with a domed top. */
   const puff = (m, x, y, z, w, h, d, lift = 0.025, turn = {}) => pose({ x, y, z, ...turn }, () => {
-    box(m, 0, 0, 0, w, h, d, { bevel: Math.min(0.045, h * 0.42, d * 0.42), skip: "yY" });
+    box(m, 0, 0, 0, w, h, d, { bevel: Math.min(0.045, h * 0.42, d * 0.42), skip: "y", open: "Y" });
     const b = Math.min(0.045, h * 0.42, d * 0.42);
     upper(m, 6, 5, (s, t) => { const u = s * 2 - 1, v = t * 2 - 1; return [u * (w / 2 - b), h / 2 + lift * (1 - u ** 4) * (1 - v ** 4), v * (d / 2 - b)]; });
   });

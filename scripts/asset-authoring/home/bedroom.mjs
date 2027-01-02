@@ -19,7 +19,7 @@ export function bedroom(sheet) {
   // Bed: x 5.17…7.43, z −7.59…−5.05. The mattress top stays at 0.56 for the live quilt.
   const bx = 6.3, bz = -6.32;
   box(M.black, bx, 0.05, bz + 0.05, 1.9, 0.1, 2.2, { skip: "y" }); box(M.walnut, bx, 0.18, bz + 0.03, 2.24, 0.16, 2.46, { bevel: 0.014, edge: M.worn }); box(M.linen, bx, 0.38, bz + 0.06, 2.1, 0.26, 2.32, { bevel: 0.06 });
-  box(M.walnut, bx, 0.68, -7.56, 2.26, 1.16, 0.05, { bevel: 0.01, edge: M.worn }); for (let i = 0; i < 6; i++) puff(M.moleskin, bx - 0.925 + i * 0.37, 0.84, -7.49, 0.36, 0.76, 0.09, 0.0);
+  box(M.walnut, bx, 0.68, -7.56, 2.26, 1.16, 0.05, { bevel: 0.01, edge: M.worn }); for (let i = 0; i < 6; i++) puff(M.moleskin, bx - 0.925 + i * 0.37, 0.84, -7.487, 0.36, 0.76, 0.09, 0.0);
   // Duvet with a fall over both sides, turned back below the pillows. Three columns of
   // the grid belong to each fall, so no long edge cuts across the corner of the mattress.
   const COLS = 22, ROWS = 14, EDGE = 3, half = COLS / 2 - EDGE;

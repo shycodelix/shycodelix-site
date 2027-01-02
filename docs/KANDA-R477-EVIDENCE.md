@@ -27,6 +27,7 @@ prompts and the HUD. No new dependency and no new outside asset.
 | Jogging knee folded too far | 139 degrees | under 135 | `test-kanda-gait` |
 | A toe jumped at the clip seam | 13.8 m/s | under 4.2 times his speed | `test-kanda-gait` |
 | The tower sign was cut off by its canopy | hidden from 7 m | clear at 7, 10 and 16 m | `test-street-set` |
+| Cushions open along the top, so wood streaked through the headboard | 36 gaps | none | `test-home-sets` |
 | Street props on a seventh-floor terrace | hydrant, mailbox, vending machine, car | a bench | `test-kanda-dressing` |
 
 ## Independent review
