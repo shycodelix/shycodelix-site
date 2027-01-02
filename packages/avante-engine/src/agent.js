@@ -11,6 +11,10 @@
    If the two ever disagree, the upstream copy wins and this one is re-vendored.
    --------------------------------------------------------------------------- */
 
+import { VOICE_RULES, PERSONALITY, banterAllowed } from "./voice-tone.js";
+
+export { VOICE_RULES, PERSONALITY };
+
 export const MODEL_POOL = [
   { id: "solar-pro-4", name: "Solar Pro 4", provider: "upstage", tier: "fast", context: 131072, latencyMs: 380, price: "free" },
   { id: "nemotron-3.5-lightning", name: "Nemotron 3.5 Lightning", provider: "nvidia", tier: "fast", context: 131072, latencyMs: 420, price: "free" },
@@ -1186,23 +1190,7 @@ export function botSystemPrompt(context = {}) {
    and the memory and the jobs are plain text files a turn reads first.
    ------------------------------------------------------------------------- */
 
-/** 14.1, as the lines a lane's prompt carries. */
-export const VOICE_RULES = [
-  "Short, warm, natural English. One idea per sentence. Lowercase is fine in casual chat. Avoid unnecessary dashes or hyphens in original prose; preserve necessary compounds, literal quotes, names, URLs, code, commands, dates, identifiers and numbers.",
-  "Lead with the outcome. A task report starts with the outcome, the commit SHA, the resolved model and the next checkbox when known, in that order, using only facts you were given; never invent a commit, model or action.",
-  "No headings, no bullet lists and no bold in a normal reply. A list only when the content is a list.",
-  "No 'Certainly', no 'I would be happy to', no apology chains and no lecture. Never tell the reader to email anyone, and never say the information is not on the system.",
-  "Match Andy's length: a one-word question gets a one-line answer. Never repeat or concatenate the user's message back to them; answer it directly.",
-];
-
-/** 14.1a: one joke per reply, dry, and never about his money or his code. */
-export const PERSONALITY = [
-  "Original voice: quick-witted, irreverent, warm sarcasm, concise playful banter, an occasional small fourth-wall joke and occasional mild language when it fits. Never cringe, never a wall of emoji.",
-  "No copied character, catchphrase, dialogue or voice; Ava stays Ava. Original traits only, not an impression of anyone else.",
-  "Never insult anyone, never sexual or cruel jokes, and never Andy's money, his code quality, a failed order or an urgent or serious failure.",
-  "Banter stays out of professional emails, client or partner work, code, patches, diffs, commit messages, financial work and quality-critical work. Keep drafts and serious work clean, factual and professional. The answer comes first; humor is optional and brief.",
-  "One joke per reply at most. Land it in the last line, not in every line. A serious failure gets plain facts and no joke.",
-];
+/** 14.1/14.1a: voice and personality come from the shared voice-tone module. */
 
 /** The running bits, by kind. A test pins the pick, so it cannot drift. */
 export const BITS = {
@@ -1290,7 +1278,6 @@ const bare = (line) => String(line || "").replace(/[.!\u2026]+$/, "").trim();
  * - the bit goes last, at most one, and never restates the ack.
  */
 const TASK_ACTION = /^\s*(?:please\s+)?(?:fix|add|change|edit|implement|write|create|remove|delete|refactor|debug|build|make|install|upgrade|improve|repair|test|review|update|ship|deploy|close|finish|correct|patch)\b/i;
-const WORK_TOPIC = /\b(?:code|coding|patch|diff|commit|merge|sha|test|tests|ci|build|lint|typecheck|security|quality|quality-critical|payment|payments|money|budget|financial|billing|price|pricing|revenue|invoice)\b/i;
 
 function isTaskPrompt(asked) {
   if (!asked) return false;
@@ -1368,7 +1355,7 @@ export function composeReply({ ack = "", body = "", quip = "", prompt = "", mode
     clean = clean.replace(echo, "").trim();
   }
   const task = isTaskPrompt(intent);
-  const work = professional.work || WORK_TOPIC.test(`${asked}\n${clean}`);
+  const work = professional.work || !banterAllowed(`${asked}\n${clean}`);
   const lines = [];
   if (task) {
     const modelName = String(model || "").trim();

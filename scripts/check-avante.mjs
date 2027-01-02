@@ -105,7 +105,9 @@ try {
   // re-pin (revision moved, artifact not rebuilt) impossible to miss locally.
   if (lock.artifact && typeof lock.artifact === "object") {
     const moduleDigest = createHash("sha256").update(wasm).digest("hex");
-    if (lock.artifact.sha256 && lock.artifact.sha256 !== moduleDigest) {
+    if (typeof lock.artifact.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(lock.artifact.sha256)) {
+      note(`${LOCK} artifact.sha256 is missing or malformed`);
+    } else if (lock.artifact.sha256 !== moduleDigest) {
       note(`${LOCK} artifact.sha256 does not match ${WASM}`);
     }
     if (Number.isFinite(lock.artifact.bytes) && lock.artifact.bytes !== statSync(WASM).size) {
@@ -142,7 +144,12 @@ if (stamp) {
   const bytes = statSync(WASM).size;
   if (stamp.bytes !== bytes) note(`${STAMP} says ${stamp.bytes} bytes, the module is ${bytes}`);
   const digest = createHash("sha256").update(wasm).digest("hex");
-  if (stamp.sha256 && stamp.sha256 !== digest) note(`${STAMP} sha256 does not match the module`);
+  if (typeof stamp.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(stamp.sha256)) note(`${STAMP} has no usable sha256`);
+  else if (stamp.sha256 !== digest) note(`${STAMP} sha256 does not match the module`);
+  if (!stamp.toolchain || typeof stamp.toolchain.rustc !== "string" || !stamp.toolchain.rustc.trim() ||
+      typeof stamp.toolchain.wasmBindgen !== "string" || !stamp.toolchain.wasmBindgen.trim()) {
+    note(`${STAMP} toolchain is missing a rustc or wasmBindgen version`);
+  }
   if (!Number.isFinite(stamp.budgetKb) || stamp.budgetKb <= 0) note(`${STAMP} has no usable budgetKb`);
   else if (bytes / 1024 > stamp.budgetKb) note(`module is ${Math.round(bytes / 1024)} kB, over its ${stamp.budgetKb} kB budget`);
   // The stamp's export list is the contract a consumer reads, so it has to be
