@@ -50,7 +50,6 @@ async function tour(segment) {
   let outside = false;
   const pose = () => outside ? street.locator("canvas").first().evaluate(c => c.dataset.pose.split(" ").map(Number)) : page.evaluate(() => window.lastDraw.pose);
   const wait = async (test, label, n = 150) => { for (let i = 0; i < n; i++) { if (await test()) return; await step(); await page.waitForTimeout(15); } throw Error(`timed out: ${label}`); };
-  let eye = false;
   async function look(yaw) {
     // The same drag the player makes: 0.005 rad for each CSS pixel.
     for (let i = 0; i < 12; i++) {

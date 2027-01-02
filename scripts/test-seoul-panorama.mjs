@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { PANORAMA, panoramaData } from "../lib/penthouse/seoul-panorama.js";
 
 const data = panoramaData(), count = data.position.length / 3;
-const at = (i) => data.position.slice(3 * i, 3 * i + 3);
+
 
 test("the panorama has one complete set of values for each vertex", () => {
   for (const [name, size] of [["night", 3], ["day", 3], ["pane", 3]]) { assert.equal(data[name].length, count * size, name); assert.ok(data[name].every(Number.isFinite), name); }
