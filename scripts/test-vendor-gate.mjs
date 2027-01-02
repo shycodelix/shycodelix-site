@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import eslintConfig from "../eslint.config.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const listedVendorFiles = (folder, cwd = root) => execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", folder], { cwd, encoding: "utf8" })
+  .trim().split("\n").filter(Boolean).map((path) => path.slice(folder.length + 1));
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
 test("eslint ignores third-party vendor repos and still lints first-party code", () => {
@@ -82,7 +84,7 @@ test("vendor registry keeps every tracked vendored file and declares the 39 igno
   for (const entry of registry.repos) {
     assert.ok(entry.files[entry.licenseFile], `${entry.name}: licence file must stay in the manifest`);
     assert.ok(entry.files["AVANTE-PROVENANCE.md"], `${entry.name}: provenance must stay in the manifest`);
-    const tracked = execFileSync("git", ["ls-files", entry.folder], { cwd: root, encoding: "utf8" }).trim().split("\n").filter(Boolean).map((path) => path.slice(entry.folder.length + 1));
+    const tracked = listedVendorFiles(entry.folder);
     const trackedSet = new Set(tracked);
     const ignored = new Set(entry.ignored ?? []);
     ignoredTotal += ignored.size;
@@ -100,4 +102,19 @@ test("vendor registry keeps every tracked vendored file and declares the 39 igno
   assert.equal(ignoredTotal, 39, "all 39 intentionally gitignored files are declared");
   const bad = { ...registry.repos[0], ignored: ["AVANTE-PROVENANCE.md"] };
   assert.throws(() => validateVendorRegistry({ repos: [bad] }, () => true), /cannot ignore/);
+});
+
+
+test("vendor gate counts files an applied patch adds, but not gitignored files", () => {
+  const temp = mkdtempSync(join(tmpdir(), "vendor-listed-"));
+  try {
+    execFileSync("git", ["init", "--quiet", temp]);
+    mkdirSync(join(temp, "vendor", "demo"), { recursive: true });
+    writeFileSync(join(temp, ".gitignore"), "ignored.txt\n");
+    writeFileSync(join(temp, "vendor", "demo", "tracked.txt"), "tracked\n");
+    writeFileSync(join(temp, "vendor", "demo", "new.txt"), "new\n");
+    writeFileSync(join(temp, "vendor", "demo", "ignored.txt"), "ignored\n");
+    execFileSync("git", ["add", "vendor/demo/tracked.txt"], { cwd: temp });
+    assert.deepEqual(listedVendorFiles("vendor/demo", temp).sort(), ["new.txt", "tracked.txt"]);
+  } finally { rmSync(temp, { recursive: true, force: true }); }
 });
