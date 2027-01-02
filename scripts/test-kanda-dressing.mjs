@@ -146,3 +146,9 @@ test("R477 window pines carry every pad on the trunk and stand in their planters
     assert.ok(Math.abs(base.y - (i < 3 ? -0.06 : -4.66)) < 0.001);
   }
 });
+
+test("R477 a seventh-floor terrace carries no street furniture", () => {
+  const up = KANDA_REUSED.filter(({ copies }) => copies.some(({ y }) => y > -2)).map(({ id }) => id);
+  assert.deepEqual(up, ["prop-bench-plaza"], "only the bench belongs up here");
+  assert.doesNotMatch(readFileSync(join(ROOT, "lib/penthouse/world-dressing.js"), "utf8"), /ToyCar|WetFloorSign/);
+});

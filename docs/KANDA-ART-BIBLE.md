@@ -19,6 +19,7 @@ places. We take mood from them, never assets, layouts, logos or exact geometry.
 - Light is baked into vertex colour. Add no live lamp to a static scene.
 - Every object darkens where it touches the ground. Walls darken over the lowest 90 cm.
 - About three windows in ten are lit. More reads as noise.
+- Street furniture stays on the street. The seventh-floor terrace has pines and a bench.
 - No bloom, grain, colour fringe or depth blur. Wet ground is the one effect,
   made by drawing the scene upside down below a road that is partly clear.
 
@@ -65,7 +66,7 @@ may not pass 135 degrees. No joint turns more than 22 degrees in one 60 Hz frame
 
 Brick villas with air conditioners, slab apartments, blade signs, shuttered
 shops, poles with sagging cables, red pines, yellow guide paving, a river, a
-hill and a tower of our own design. No palms and no invented harbor neon.
+hill and our own tower: two leaning legs under square amber lantern rooms. No palms, no invented harbor neon, no rows of paper lanterns. Signs are Korean first and no shop repeats.
 A closed shop shows a shutter and a 영업 종료 notice.
 
 ## Rules a test holds

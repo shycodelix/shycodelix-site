@@ -60,3 +60,11 @@ test("shopfront heights differ and the set stays inside its budget", () => {
   const count = all.reduce((n, { geometry }) => n + geometry.attributes.position.count / 3, 0);
   assert.ok(count < 70000, `${count} triangles`); assert.ok(Object.keys(set.lots).length <= 10);
 });
+
+test("the tower sign is not cut off by its own canopy", () => {
+  const sign = set.signs.find(({ name }) => name.startsWith("CENTRAL TOWER")), front = block.layout.tower[3], eye = 1.62;
+  sign.geometry.computeBoundingBox(); const { min, max } = sign.geometry.boundingBox;
+  const edges = set.lots.metal.concat(set.lots.plaster).map((g) => { g.computeBoundingBox(); return g.boundingBox; }).filter((b) => b.min.y > 2.5 && b.max.y < min.y + .2 && b.max.z > front + .5 && b.max.z < front + 4 && b.min.x < min.x && b.max.x > max.x);
+  assert.ok(edges.length, "the canopy is there");
+  for (const d of [7, 10, 16]) for (const b of edges) { const t = (front + d - b.max.z) / (front + d - min.z); assert.ok(t > 1 || eye + (min.y - eye) * t > b.max.y - .02, `hidden from ${d} m`); }
+});

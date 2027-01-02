@@ -22,7 +22,7 @@ async function play(script, { hz = 60, yaw = () => 0 } = {}) {
     avatar.update({ x, y: 0, z, yaw: a, moving: speed > 0, running, velocity: v, pace: Math.min(1, speed / (running ? PLAYER.run : PLAYER.walk)) }, dt);
     avatar.root.updateMatrixWorld(true);
     const row = { t, x, z, turn: JOINTS.map((n) => avatar.root.getObjectByName(n).quaternion.clone()) };
-    for (const s of ["Left", "Right"]) { row[s] = { hip: at(s + "UpLeg"), knee: at(s + "Leg"), ankle: at(s + "Foot"), toe: at(s + "ToeBase") }; }
+    for (const s of ["Left", "Right"]) { row[s] = { hip: at(s + "UpLeg"), knee: at(s + "Leg"), ankle: at(s + "Foot"), toe: at(s + "ToeBase"), shoulder: at(s + "Arm"), elbow: at(s + "ForeArm"), wrist: at(s + "Hand") }; }
     row.hips = at("Hips"); row.head = at("Head"); rows.push(row);
   }
   avatar.dispose(); return rows;
@@ -80,5 +80,13 @@ test("the cycle closes on itself and the head rides steadier than the hips", asy
     const spread = (pick) => { const v = rows.map(pick); return Math.max(...v) - Math.min(...v); };
     assert.ok(spread((r) => r.head.y) < .1 && spread((r) => r.head.x) < .05, `${name}: head moves ${spread((r) => r.head.y).toFixed(3)} up, ${spread((r) => r.head.x).toFixed(3)} across`);
     assert.ok(cycle > .6 && cycle < 1);
+  }
+});
+
+test("he jogs with bent elbows, never with an arm held straight out", async () => {
+  for (const r of settled(await play([[4, PLAYER.run, true]]))) for (const s of ["Left", "Right"]) {
+    const { shoulder, elbow, wrist } = r[s], bend = elbow.clone().sub(shoulder).angleTo(wrist.clone().sub(elbow)) * 180 / Math.PI;
+    assert.ok(bend > 62 && bend < 118, `${s} elbow bends ${bend.toFixed(0)} degrees at ${r.t.toFixed(2)} s`);
+    assert.ok(wrist.y < shoulder.y + .03, `${s} hand rises above the shoulder at ${r.t.toFixed(2)} s`);
   }
 });
