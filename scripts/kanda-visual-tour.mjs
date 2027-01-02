@@ -27,6 +27,14 @@ const SEGMENTS = {
   street: [["z", 5.32], ["x", -6.36], ["eye", "lift-front", -PI / 2], ["lift", "street"]],
 };
 
+// Same idea outside: [name, yaw, ...stops to walk first]. The lift opens facing south.
+const STREET = [
+  ["lobby", PI], ["lobby-hall", PI, ["z", 172.2]], ["lobby-desk", -1.9, ["z", 176]], ["lobby-lift", -0.25, ["z", 180.6]],
+  ["street-door", PI, ["z", 184]], ["street-tower", 0.5, ["z", 194.5]], ["street-crossing", PI, ["z", 195.5]], ["street-east", PI / 2, ["z", 200]], ["street-shops", -2.5, ["z", 206.5]],
+  ["cafe-front", PI, ["z", 208.5]], ["cafe-inside", PI, ["z", 211.9]], ["street-alley", 2.5, ["z", 208.5], ["x", 153.2]], ["store-front", PI, ["x", 146]], ["store-inside", PI, ["z", 211.9]],
+  ["street-machines", PI, ["z", 208.5], ["x", 139.6]], ["kiosk-front", PI, ["x", 174]],
+];
+
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: software
   ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
   : ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
@@ -39,7 +47,8 @@ async function tour(segment) {
   const errors = []; page.on("pageerror", e => errors.push(e.message));
   const home = page.locator('[data-engine="avante-room-step"]'), street = page.getByRole("dialog", { name: "Seoul street" });
   const step = async (n = 1) => { for (let i = 0; i < n; i++) await page.clock.fastForward(80); };
-  const pose = () => page.evaluate(() => window.lastDraw.pose);
+  let outside = false;
+  const pose = () => outside ? street.locator("canvas").first().evaluate(c => c.dataset.pose.split(" ").map(Number)) : page.evaluate(() => window.lastDraw.pose);
   const wait = async (test, label, n = 150) => { for (let i = 0; i < n; i++) { if (await test()) return; await step(); await page.waitForTimeout(15); } throw Error(`timed out: ${label}`); };
   let eye = false;
   async function look(yaw) {
@@ -74,7 +83,7 @@ async function tour(segment) {
   }
   async function shot(name, root = home) {
     await step(6);
-    const info = await root.evaluate(el => { const c = el.querySelector("canvas"), d = window.lastDraw; return { calls: d?.calls, triangles: d?.triangles, pose: d?.pose, buffer: [c.width, c.height], textures: d?.textures, zone: el.dataset.zone }; });
+    const info = await root.evaluate(el => { const c = el.querySelector("canvas"), s = c.dataset, d = el.tagName === "DIALOG" ? { calls: +s.calls, triangles: +s.triangles, textures: +s.textures, pose: s.pose } : window.lastDraw; return { calls: d?.calls, triangles: d?.triangles, pose: d?.pose, buffer: [c.width, c.height], textures: d?.textures, zone: el.dataset.zone }; });
     await page.screenshot({ path: `${out}/${name}-${view}.png` });
     records.push({ name, view, ...info });
     if (name === "lift-front" && view === "desktop") {
@@ -102,9 +111,8 @@ async function tour(segment) {
       else if (kind === "lift") {
         await look(0); await page.keyboard.press("e"); await wait(() => street.isVisible(), "lift"); await page.waitForLoadState("networkidle");
         await wait(async () => await street.getAttribute("data-lift") === "open", "lift doors", 300);
-        await shot("lobby", street);
-        await page.keyboard.down("w"); await step(60); await shot("lobby-walk", street); await step(160); await shot("street-crossing", street);
-        await step(170); await page.keyboard.up("w"); await shot("street-shops", street);
+        outside = true;
+        for (const [name, yaw, ...stops] of STREET) { for (const [axis, to] of stops) await walk(axis, to); await look(yaw); await shot(name, street); }
       } else {
         await camera(kind === "eye" ? "first" : kind === "portrait" ? "portrait" : "third").catch(e => { if (b !== null) throw e; });
         if (b !== null && b !== undefined) await look(b);

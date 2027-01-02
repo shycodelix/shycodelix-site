@@ -54,7 +54,7 @@ test("kiosk panel follows Engine directions without per-frame redraw or a new te
   const update = mountServices(scene, block.venues, block.service, null, block.layout);
   t.after(() => { for (const mesh of scene.children) { mesh.geometry.dispose(); mesh.material.dispose(); } });
   assert.equal(scene.children.length, 2);
-  const panel = scene.children.find(m => m.material.map);
+  const panel = scene.children.find(m => m.material.map && !m.material.vertexColors);
   const shell = scene.children.find(m => m.material.vertexColors);
   for (const {material} of [panel, shell]) {
     assert.ok(material.depthWrite && material.depthTest && !material.transparent);
