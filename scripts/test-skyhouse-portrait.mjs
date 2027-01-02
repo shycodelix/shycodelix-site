@@ -526,3 +526,156 @@ test("R477 first person measures the scene with the avatar hidden and fixed rend
     assert.equal(c.dataset.measureFrames,undefined);
   }
 });
+
+test("R477 nose hoop is closed with continuous shading in both styles and camera distances", () => {
+  for (const retro of [false, true]) for (const compact of [false, true]) {
+    const head = sculptPortrait(compact, retro);
+    try {
+      const geometry = head.getObjectByName("Jewelry").geometry;
+      const {position, normal} = geometry.attributes;
+      const index = geometry.index.array;
+      const edges = new Map(), points = new Map(), vertices = [];
+      for (let i = 0; i < position.count; i++) {
+        const key = new Vector3().fromBufferAttribute(position, i).toArray().map(x => Math.round(x * 1000)).join();
+        const n = new Vector3().fromBufferAttribute(normal, i);
+        if (!points.has(key)) points.set(key, {id: points.size, n});
+        const point = points.get(key);
+        vertices.push(point.id);
+        assert.ok(n.dot(point.n) > .999, "split highlight at hoop seam");
+      }
+      for (let i = 0; i < index.length; i += 3) for (let j = 0; j < 3; j++) {
+        const a = vertices[index[i+j]], b = vertices[index[i+(j+1)%3]];
+        assert.notEqual(a, b);
+        const key = Math.min(a,b) + ":" + Math.max(a,b);
+        edges.set(key, (edges.get(key) ?? 0) + 1);
+      }
+      assert.ok(edges.size && [...edges.values()].every(count => count === 2), "open or non-manifold hoop");
+      assert.equal(points.size - edges.size + index.length / 3, 0, "one through-hole");
+      assert.equal(index.length / 3, compact ? 32 : retro ? 64 : 192);
+    } finally {
+      for (const part of head.children) { part.geometry.dispose(); part.material.dispose(); }
+    }
+  }
+});
+
+test("R477 portrait startup accepts slow progress but never a stalled, missing or failed rig", async () => {
+  const {portraitStartup} = await import("./lib/rendered-frames.mjs");
+  assert.equal(portraitStartup(null), false, "Playwright needs synchronous false until the shell mounts");
+  async function replay(frames) {
+    let now = 0;
+    const canvas = Object.assign(new globalThis.EventTarget(),{dataset:{}});
+    const root = {isConnected:true, querySelector:()=>canvas};
+    root.ownerDocument = {defaultView:{
+      performance:{now:()=>now},
+      requestAnimationFrame:next=>{
+        const [time,steps,avatar="loading",ready="ready",tick=steps,phase="step"] = frames.shift();
+        now=time;
+        root.dataset={steps:String(steps),avatar,ready};
+        canvas.dispatchEvent(new CustomEvent("kanda-lifecycle-sample",{detail:{phase,steps:tick}}));
+        next();
+      }
+    }};
+    root.dataset={steps:"0",avatar:"loading",ready:"ready"};
+    try { return await portraitStartup(root); }
+    finally { assert.deepEqual(canvas.dataset,{}); }
+  }
+  // HUD step 50 stayed stale for 14.65s while simulation advanced to 93.
+  assert.equal(await replay([[1000,50],[6000,50,"loading","ready",64],
+    [12000,50,"loading","ready",82],[15650,93,"ready"]]),true);
+  const slow = Array.from({length:10},(_,i)=>[5000*(i+1),i+1]);
+  assert.equal(await replay([...slow,[55000,11,"ready"]]),true);
+  for(const steps of [0,1,8,119]){
+    await assert.rejects(replay([[1000,steps],[11001,steps,"ready"]]),/stalled/);
+  }
+  await assert.rejects(replay([[1000,2],[7000,4,"loading","ready",4,"focus"],[11001,4]]),/stalled/);
+  await assert.rejects(replay([[100,3],[200,1]]),/reset/);
+  await assert.rejects(replay([[100,1,"unavailable"]]),/unavailable/);
+  await assert.rejects(replay([[100,1,"loading","map"]]),/map/);
+});
+
+test("R477 sofa wrists rest over the thighs without changing desk or carry poses", async()=>{
+  const T=await import("three");
+  globalThis.self=globalThis;
+  globalThis.ProgressEvent??=Event;
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+  const glb=readFileSync(new URL("../public"+AVATAR.url,import.meta.url));
+  for(const retro of [false,true]){
+    const avatar=await mountAvatar(T,"data:model/gltf-binary;base64,"+glb.toString("base64"),AVATAR.height,{retro});
+    const bone=name=>avatar.root.getObjectByName(name).getWorldPosition(new Vector3());
+    const pose=(extra={})=>{
+      avatar.update({x:0,y:-.26,z:0,yaw:0,velocity:[0,0],pace:0,sit:1,...extra},1/60);
+      avatar.root.updateMatrixWorld();
+      return ["Left","Right"].map(side=>bone(side+"Hand"));
+    };
+    try{
+      const desk=pose({typing:1}),carry=pose({carrying:true});
+      const seated=pose({lounging:true});
+      const body=avatar.root.getObjectByName("char1");
+      const {index,attributes}=body.geometry;
+      const joint=i=>body.skeleton.bones[attributes.skinIndex.getX(i)].name;
+      const point=i=>body.getVertexPosition(i,new Vector3()).applyMatrix4(body.matrixWorld);
+      for(const [i,side] of ["Left","Right"].entries()){
+        const offset=seated[i].clone().sub(bone(side+"Leg"));
+        assert.ok(Math.abs(offset.x)<.06 && Math.abs(offset.z)<.10,
+          `${side} wrist misses knee by ${offset.toArray()} m`);
+        assert.ok(offset.y>.065 && offset.y<.15,"clear the knee without hovering");
+        // Joint centers alone miss fingers cutting into the trousers. Cast
+        // down from above the lap through the visible hand vertices.
+        const hand=new Set(),lap=[];
+        for(let j=0;j<index.count;j+=3){
+          const triangle=[index.getX(j),index.getX(j+1),index.getX(j+2)];
+          for(const k of triangle)if(joint(k)===side+"Hand")hand.add(k);
+          if([side+"UpLeg",side+"Leg"].includes(joint(triangle[0])))lap.push(triangle.map(point));
+        }
+        const ray=new T.Ray(new Vector3(),new Vector3(0,-1,0)),hit=new Vector3();
+        let gap=Infinity;
+        for(const k of hand){
+          const p=point(k);
+          ray.origin.set(p.x,1,p.z);
+          for(const [a,b,c] of lap)if(ray.intersectTriangle(a,b,c,true,hit))gap=Math.min(gap,p.y-hit.y);
+        }
+        assert.ok(gap>=0 && gap<.012,`${side} hand clearance ${gap} m`);
+      }
+      assert.deepEqual(pose({typing:1}),desk);
+      assert.deepEqual(pose({lounging:true,carrying:true}),carry);
+      assert.deepEqual(pose({lounging:true}),seated);
+    }finally{avatar.dispose()}
+  }
+});
+
+test("R477 both shirt LODs keep a two-texel gutter from the hand UV islands", async()=>{
+  const T=await import("three");
+  globalThis.self=globalThis;
+  globalThis.ProgressEvent??=Event;
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+  const glb=readFileSync(new URL("../public"+AVATAR.url,import.meta.url));
+  const avatar=await mountAvatar(T,"data:model/gltf-binary;base64,"+glb.toString("base64"),AVATAR.height);
+  try{
+    const body=avatar.root.getObjectByName("char1");
+    for(const portraitView of [true,false]){
+      avatar.update({x:0,y:0,z:0,yaw:0,pace:0,velocity:[0,0],portraitView},0);
+      const {index,attributes:{uv,skinIndex}}=body.geometry;
+      const joint=i=>body.skeleton.bones[skinIndex.getX(i)].name;
+      // The bundled CC0 albedo is 2048 square. Include the filtering footprint,
+      // not just direct overlap at the hand vertices beside each shoulder.
+      const points=Array.from({length:uv.count},(_,i)=>new Vector3(uv.getX(i)*2048,uv.getY(i)*2048,0));
+      const hands=points.filter((_,i)=>joint(i).includes("Hand"));
+      const nearest=new Vector3();
+      let checked=0;
+      for(let i=0;i<index.count;i+=3){
+        const ids=[index.getX(i),index.getX(i+1),index.getX(i+2)];
+        if(!ids.some(id=>joint(id).endsWith("Shoulder")))continue;
+        const tri=new T.Triangle(...ids.map(id=>points[id]));
+        const lo=Math.min(tri.a.x,tri.b.x,tri.c.x)-2,hi=Math.max(tri.a.x,tri.b.x,tri.c.x)+2;
+        for(const hand of hands){
+          if(hand.x<lo||hand.x>hi)continue;
+          checked++;
+          assert.ok(tri.closestPointToPoint(hand,nearest).distanceToSquared(hand)>=4,
+            `shirt triangle ${ids} reaches hand texels, portrait=${portraitView}`);
+        }
+      }
+      assert.ok(checked>0);
+      if(!portraitView)assert.ok(index.count<=36000,"chase mesh budget");
+    }
+  }finally{avatar.dispose()}
+});

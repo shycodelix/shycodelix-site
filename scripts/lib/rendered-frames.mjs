@@ -154,3 +154,40 @@ export async function holdForCapture(canvas) {
     canvas.dataset.measureFrames = "true";
   });
 }
+
+// The room can render for tens of seconds on software WebGL while the rig
+// decodes. Use the same ten-second step stall guard as floorPosition.
+// Playwright also bounds the whole wait, even if requestAnimationFrame stops.
+export function portraitStartup(root = document.querySelector('[data-engine="avante-room-step"]')) {
+  // Playwright tests truthiness before awaiting a returned promise.
+  const canvas = root?.querySelector("canvas");
+  if (!canvas) return false;
+  return track();
+  async function track() {
+    const view = root.ownerDocument.defaultView;
+    if (canvas.dataset.measureFrames !== undefined || canvas.dataset.measureLifecycle !== undefined)
+      throw new Error("portrait startup overlaps another measurement");
+    // The React HUD can batch many updates while models load. Read actual
+    // solver steps without counting renders, focus events or wall time as work.
+    let tick = Number(root.dataset.steps), last = tick, advanced = view.performance.now();
+    const observe = ({detail}) => { if (detail.phase === "step") tick = detail.steps; };
+    canvas.addEventListener("kanda-lifecycle-sample", observe);
+    canvas.dataset.measureFrames = canvas.dataset.measureLifecycle = "true";
+    try {
+      for (;;) {
+        const {ready, avatar} = root.dataset, now = view.performance.now();
+        if (!root.isConnected || ready === "map" || avatar === "unavailable")
+          throw new Error(`portrait unavailable: ${ready}/${avatar}, connected=${root.isConnected}`);
+        if (!Number.isSafeInteger(tick) || tick < last) throw new Error("portrait steps missing or reset");
+        if (now - advanced > 10000) throw new Error(`portrait stalled at step ${last}: ${ready}/${avatar}`);
+        if (tick > last) { last = tick; advanced = now; }
+        if (ready === "ready" && avatar === "ready") return true;
+        await new Promise(resolve => view.requestAnimationFrame(resolve));
+      }
+    } finally {
+      canvas.removeEventListener("kanda-lifecycle-sample", observe);
+      delete canvas.dataset.measureLifecycle;
+      delete canvas.dataset.measureFrames;
+    }
+  }
+}

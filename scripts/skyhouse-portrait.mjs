@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import {floorPosition} from "./lib/open-world.mjs";
-import {sampleRenderedFrames, holdForCapture} from "./lib/rendered-frames.mjs";
+import {sampleRenderedFrames, holdForCapture, portraitStartup} from "./lib/rendered-frames.mjs";
 const origin=process.argv[2],dir=process.argv[3],baseline=process.argv[4];
 // A paired run uses two local static exports (same checkout except the
 // previous avatar source), one software browser, one active page at a time.
@@ -52,6 +52,8 @@ try{
     };
     await p.goto(source+"/penthouse/"+(style==="retro"?"?avatar=retro":""));
     const scene=p.locator('[data-engine="avante-room-step"][data-avatar="ready"]');
+    // Cold desktop traces reached avatar readiness at 55s. Reject stalled steps earlier.
+    await p.waitForFunction(portraitStartup, undefined, {timeout:75000});
     await scene.waitFor();
     const session=await p.context().newCDPSession(p);
     const touch=(type,x,y)=>session.send("Input.dispatchTouchEvent",{type,touchPoints:x?[{x,y}]:[]});
@@ -130,7 +132,10 @@ try{
       }else{
         await p.mouse.move(571,478);await p.mouse.down();await p.mouse.move(728,478,{steps:4});await p.mouse.up();
       }
-      await floorPosition(scene);await shot(name);
+      await floorPosition(scene);
+      assert.equal(await p.locator(".cur-dot:visible, .cur-ring:visible").count(),0,
+        "the portfolio pointer must not cover the avatar after camera rotation");
+      await shot(name);
     }
     console.log(style,width,"portrait angles");
     await cycle();
