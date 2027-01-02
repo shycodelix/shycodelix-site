@@ -127,6 +127,11 @@ async function run(name) {
       await page.waitForFunction(() => (document.querySelector('dialog[aria-label="Seoul street"] svg polyline')?.getAttribute("points") || "").trim().split(/\s+/).length >= 9, null, { timeout });
       assert.equal(await street.getByRole("button", { name: /순환|Loop/ }).count(), 1, "the kiosk offers the existing loop");
       if (shots) await page.screenshot({ path: `${shots}-${name}-loop.png` });
+      await press(street.getByRole("button", { name: /광장|Plaza/ }));
+      await at("destination", "plaza");
+      await page.waitForFunction(() => (document.querySelector('dialog[aria-label="Seoul street"] svg polyline')?.getAttribute("points") || "").trim().split(/\s+/).length >= 10, null, { timeout });
+      assert.equal(await street.getByRole("button", { name: /광장|Plaza/ }).count(), 1, "the kiosk offers the tower plaza loop");
+      if (shots) await page.screenshot({ path: `${shots}-${name}-plaza.png` });
       await street.locator("canvas").focus();
       await hold(street, "down", "s", () => Number(document.querySelector('dialog[aria-label="Seoul street"]').dataset.z) < 210.6);
       await hold(street, "right", "d", () => Number(document.querySelector('dialog[aria-label="Seoul street"]').dataset.x) < 160.5);
