@@ -45,7 +45,7 @@ jobs:
       # saves it, the browser jobs restore it and skip the second install.
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: node_modules
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -126,7 +126,7 @@ jobs:
       # saves it, the browser jobs restore it and skip the second install.
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: node_modules
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -142,7 +142,7 @@ jobs:
       # playwright: a cache hit skips the download the cold runs spent minutes
       # on, and a lockfile change replaces it.
       - name: Restore the browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -216,7 +216,7 @@ jobs:
       # saves it, the browser jobs restore it and skip the second install.
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: node_modules
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -232,7 +232,7 @@ jobs:
       # playwright: a cache hit skips the download the cold runs spent minutes
       # on, and a lockfile change replaces it.
       - name: Restore the browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -265,7 +265,7 @@ jobs:
       # saves it, the browser jobs restore it and skip the second install.
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: node_modules
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -281,7 +281,7 @@ jobs:
       # playwright: a cache hit skips the download the cold runs spent minutes
       # on, and a lockfile change replaces it.
       - name: Restore the browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -328,7 +328,7 @@ jobs:
           cache: npm
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: node_modules
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -341,7 +341,7 @@ jobs:
           name: out
           path: out
       - name: Restore the browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -452,7 +452,7 @@ jobs:
       # saves it, the browser jobs restore it and skip the second install.
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: node_modules
           key: modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -468,7 +468,7 @@ jobs:
       # playwright: a cache hit skips the download the cold runs spent minutes
       # on, and a lockfile change replaces it.
       - name: Restore the browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -622,7 +622,7 @@ jobs:
           rustup toolchain install --profile minimal
           rustup target add wasm32-unknown-unknown
       - name: Cache cargo, wasm-bindgen and the wasm target
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
