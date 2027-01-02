@@ -36,7 +36,12 @@ A separate reviewer compared 35 frames with the brief and did no building. Five
 of six areas needed work. Fixed since: speckled windows, English-only signs,
 terrace props, jogging arms, the island's grey box, hair from behind, hidden
 signs, the mart, lobby light, the dark bedroom, and a tower that looked like a
-real one. Left as they are:
+real one.
+
+A second look passed the street, shops, harbor drive and rain lane. It found the
+torn headboard, now fixed, and read the jogging arm as straight. That joint
+measures at least 55 degrees from the first steps and 62 once settled; the upper
+arm is hidden behind his chest in those frames. Left as they are:
 
 - The island's tea cupboard stands forward. It slides and has cups behind it.
 - His hands stay open. The licensed rig has no finger bones.
