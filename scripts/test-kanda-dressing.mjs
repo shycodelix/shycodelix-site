@@ -117,34 +117,32 @@ test("Kanda raises material response, sky/fog and contact shadows", () => {
   assert.match(world, /KANDA_REUSED/);
 });
 
-test("R477 window palms meet each tilted trunk, from the base to every frond", async () => {
-  const { buildPalms } = await import("../lib/penthouse/world-dressing.js");
-  const { Scene, Matrix4, Vector3 } = await import("three");
+test("R477 window pines carry every pad on the trunk and stand in their planters", async () => {
+  const { buildPines } = await import("../lib/penthouse/world-dressing.js");
+  const { Scene, Matrix4, Vector3, Line3 } = await import("three");
   const scene = new Scene();
-  const { trunks, fronds } = buildPalms(scene);
+  const { trunks, pads } = buildPines(scene);
   assert.equal(scene.children.length, 2);
   assert.equal(trunks.count, 5);
-  assert.equal(fronds.count, 35);
-  assert.ok(fronds.geometry.index.count / 3 <= 10);
-  trunks.geometry.computeBoundingBox();
-  const { min, max } = trunks.geometry.boundingBox;
-  const positions = fronds.geometry.getAttribute("position");
-  const m = new Matrix4(), point = new Vector3();
+  assert.equal(pads.count, 35);
+  assert.ok(pads.geometry.attributes.position.count / 3 <= 90);
+  const positions = pads.geometry.getAttribute("position"), m = new Matrix4(), point = new Vector3(), near = new Vector3();
   for (let i = 0; i < trunks.count; i++) {
     trunks.getMatrixAt(i, m);
-    const crown = new Vector3(0, max.y, 0).applyMatrix4(m);
-    const base = new Vector3(0, min.y, 0).applyMatrix4(m);
+    const base = new Vector3(0, 0, 0).applyMatrix4(m), trunk = new Line3(base, new Vector3(0, 1, 0).applyMatrix4(m));
     for (let j = 0; j < 7; j++) {
-      fronds.getMatrixAt(7 * i + j, m);
+      pads.getMatrixAt(7 * i + j, m);
       let nearest = Infinity, reach = 0;
       for (let v = 0; v < positions.count; v++) {
-        const distance = point.fromBufferAttribute(positions, v).applyMatrix4(m).distanceTo(crown);
+        point.fromBufferAttribute(positions, v).applyMatrix4(m);
+        const distance = point.distanceTo(trunk.closestPointToPoint(point, true, near));
         nearest = Math.min(nearest, distance);
         reach = Math.max(reach, distance);
       }
-      assert.ok(nearest < 0.001, `palm ${i} frond ${j} misses crown by ${nearest} m`);
-      assert.ok(reach > 1.5 && reach < 2.3, "retain human-scale leaves");
+      assert.ok(nearest < 0.04, `pine ${i} pad ${j} floats ${nearest} m from its trunk`);
+      assert.ok(reach > 0.7 && reach < 1.9, `pine ${i} pad ${j} reaches ${reach} m`);
+      assert.ok(trunk.end.y < 2.9, "a pine ends below the head of the glass");
     }
-    assert.ok(Math.abs(base.y - (i < 3 ? -0.62 : -4.66)) < 0.001);
+    assert.ok(Math.abs(base.y - (i < 3 ? -0.06 : -4.66)) < 0.001);
   }
 });

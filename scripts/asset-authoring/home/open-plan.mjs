@@ -62,7 +62,7 @@ export function openPlan(sheet) {
       box(M.dark, lx + s * 1.2, 1.24, 7.87, 0.2, 2.48, 0.22, { bevel: 0.012, edge: M.worn, skip: "yZ" }); box(M.black, lx + s * 0.865, 0.07, 7.765, 0.49, 0.14, 0.03, { bevel: 0.006, skip: "yZ" });
     }
     box(M.black, lx, 1.06, 7.763, 0.01, 2.1, 0.006); box(M.dark, lx, 2.21, 7.79, 2.22, 0.18, 0.09, { bevel: 0.01, edge: M.worn, skip: "Z" }); box(M.strip, lx, 2.117, 7.76, 1.12, 0.008, 0.03);
-    box(M.dark, lx, 2.39, 7.87, 2.6, 0.2, 0.22, { bevel: 0.012, edge: M.worn, skip: "Z" }); box(M.gloss, lx, 2.39, 7.757, 0.46, 0.1, 0.008); /* A seven, read by someone facing south: right is -X. */ box(M.led, lx, 2.425, 7.752, 0.056, 0.012, 0.004); box(M.led, lx - 0.014, 2.386, 7.752, 0.012, 0.074, 0.004, { roll: -0.3 });
+    box(M.dark, lx, 2.39, 7.87, 2.6, 0.2, 0.22, { bevel: 0.012, edge: M.worn, skip: "Z" }); box(M.gloss, lx, 2.39, 7.757, 0.46, 0.1, 0.008); /* A seven, read by someone facing south: right is -X. */ box(M.led, lx, 2.425, 7.752, 0.056, 0.012, 0.004); box(M.led, lx - 0.014, 2.386, 7.752, 0.012, 0.074, 0.004, { roll: 0.3 });
     box(M.steel, lx, 0.006, 7.66, 1.18, 0.008, 0.2, { skip: "y" });
     const px = lx + 0.72; box(M.brass, px, 1.3, 7.765, 0.168, 0.388, 0.09, { bevel: 0.008, skip: "Z" }); box(M.black, px, 1.3, 7.715, 0.142, 0.362, 0.014, { bevel: 0.004, edge, skip: "Z" });
     for (const s of [-1, 1]) box(M.led, px + s * 0.016, 1.4, 7.706, 0.044, 0.009, 0.006, { roll: s * Math.PI / 4 }); pose({ x: px, y: 1.26, z: 7.708, tilt: -Math.PI / 2 }, () => { lathe(M.brass, 0, 0, 0, [[0.05, 0], [0.05, 0.01], [0.034, 0.012]], 18); lathe(M.led, 0, 0, 0, [[0.034, 0.011], [0.03, 0.015], [0, 0.016]], 18); });
