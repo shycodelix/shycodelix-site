@@ -107,7 +107,7 @@ This file is generated from `licenses.json` by `scripts/notices.mjs`. Edit the J
 - Copyright: 2026 Shycodelix and Avante contributors
 - Modified: no
 - Added: 2026-12-21
-- Note: Original Blender sets and procedural atlases. Prep source above. Five room sources in scripts/skyhouse/ on Avante master (MIT). Room 03 is rebuilt here by scripts/asset-authoring/room03.mjs (MIT, original geometry, atlas and baked light).
+- Note: Original Blender sets and procedural atlases. Prep source above. Room 03 is built here by scripts/asset-authoring/room03.mjs and the other five rooms by scripts/asset-authoring/home.mjs (MIT, original geometry, atlases and baked light).
 
 ### kit-cidade-lowpoly
 
