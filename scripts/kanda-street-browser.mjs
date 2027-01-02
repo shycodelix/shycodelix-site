@@ -63,7 +63,27 @@ async function run(name) {
     if (name === "map") { await street.locator("canvas").evaluate((el) => el.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()); await at("ready", "map");
       // A lost canvas paints white with a broken-picture mark. The map stands in for it, so it must not show.
       assert.equal(await street.locator("canvas").evaluate((el) => getComputedStyle(el).opacity), "0", "the dead 3D picture is hidden behind the map"); }
-    await at("lift", "open");
+    await street.evaluate((el) => {
+      window.__placeTransitions = [];
+      let last = el.dataset.place;
+      new MutationObserver(() => {
+        if (el.dataset.place === last) return;
+        last = el.dataset.place;
+        window.__placeTransitions.push({ place: last, lift: el.dataset.lift, z: Number(el.dataset.z) });
+      }).observe(el, { attributes: true, attributeFilter: ["data-place"] });
+    });
+    // Hold run from inside the car: the lobby threshold must stay shut until the lift is open.
+    if (mobile) await press(street.getByRole("button", { name: "Jog" }));
+    const runDown = async () => {
+      if (mobile) await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...await stickPoint(street, "up"), id: 1 }] });
+      else { await page.keyboard.down("Shift"); await page.keyboard.down("w"); }
+    };
+    const runUp = async () => {
+      if (mobile) { await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await press(street.getByRole("button", { name: "Jog" })); }
+      else { await page.keyboard.up("w"); await page.keyboard.up("Shift"); }
+    };
+    await runDown();
+    try { await at("lift", "open"); } finally { await runUp(); }
     if (shots) await page.screenshot({ path: `${shots}-${name}-lift.png` });
     const says = () => street.locator("footer [role=status]").innerText(), answer = /[가-힣].*미터 · .+ m on foot/;
     const clear = async (where) => { const faults = await layoutFaults(street); assert.equal(faults.length, 0, `${where}: ${faults.join("; ")}`); };
@@ -73,6 +93,9 @@ async function run(name) {
     if (!mobile) await street.locator("canvas").focus();
     // Walk up to the guide; jog only once past it.
     await hold(street, "up", "w", () => [...document.querySelectorAll('dialog[aria-label="Seoul street"] button')].some((b) => b.innerText.includes("Ask the way")));
+    const first = await street.evaluate(() => window.__placeTransitions[0]);
+    assert.ok(first, "the lobby threshold fires once on the way out");
+    assert.deepEqual([first.place, first.lift], ["lobby", "open"], "the lobby threshold opens only after the lift is open");
     // The guide answers, in Korean with English after it.
     await press(street.getByRole("button", { name: /Ask the way/ })); await page.waitForFunction(() => /미터 · .* m on foot/.test(document.querySelector('dialog[aria-label="Seoul street"] footer')?.innerText || ""), null, { timeout });
     const told = await says(); await clear("guide");
@@ -95,6 +118,9 @@ async function run(name) {
     const calls = await street.locator("canvas").evaluate((el) => `${el.dataset.calls} draw calls, ${el.dataset.triangles} triangles`);
     if (shots) await page.screenshot({ path: `${shots}-${name}-street.png` });
     await hold(street, "down", "s", ...past([-1, 169.4])); await at("place", "lift");
+    const crossings = await street.evaluate(() => window.__placeTransitions);
+    assert.deepEqual(crossings.map(({ place }) => place), ["lobby", "street", "lobby", "lift"], "each threshold fires once per transition");
+    assert.ok(crossings.every(({ lift }) => lift === "open"), "crossings happen only with the lift open");
     // Back in the lift, the way home is the cue: the old answer must not hide it.
     const ride = street.getByRole("button", { name: /Ride up home/ }); await ride.waitFor();
     if (shots) await page.screenshot({ path: `${shots}-${name}-return.png` });

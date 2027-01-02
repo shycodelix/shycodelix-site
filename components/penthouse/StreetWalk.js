@@ -64,6 +64,7 @@ export default function StreetWalk({ anchor, onExit }) {
       if (live) view.draw();
       const p = room.player;
       panel.dataset.tick = room.steps; panel.dataset.x = p.x; panel.dataset.z = p.z; panel.dataset.yaw = p.yaw; panel.dataset.pitch = p.pitch;
+      panel.dataset.lift = state.lift.phase; panel.dataset.place = streetPlace(block.layout, p);
       panel.dataset.item=block.service.item || "";
       panel.dataset.receipts=block.service.receipts.length;
       panel.dataset.destination=block.service.destination || "";
