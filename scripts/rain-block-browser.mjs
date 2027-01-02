@@ -117,10 +117,10 @@ try{
       const input=await page.context().newCDPSession(page);
       const send=(type,x)=>input.send("Input.dispatchTouchEvent",{type,touchPoints:x?[{x,y}]:[]});
       if(mobile){
-        // A finger slides. One instant jump makes Chromium drop the next tap.
+        // Slide, then settle. Chromium drops the next tap after a fast flick, even on an empty page.
         await send("touchStart",start);
         for(let i=1;i<=14;i++){await send("touchMove",start+214*direction*i/14);await page.waitForTimeout(16);}
-        await send("touchEnd");
+        await page.waitForTimeout(250);await send("touchEnd");
       }else{
         await page.mouse.move(start,y);await page.mouse.down();
         await page.mouse.move(start+214*direction,y);await page.mouse.up();
