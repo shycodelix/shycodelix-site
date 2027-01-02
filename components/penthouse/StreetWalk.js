@@ -43,7 +43,7 @@ export default function StreetWalk({ anchor, onExit }) {
     const down = (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (keys[e.code]) { e.preventDefault(); held.press("keyboard:" + e.code, keys[e.code]); return; }
-      const index = ["KeyE","Digit2","Digit3"].indexOf(e.code);
+      const index = ["KeyE","Digit2","Digit3","Digit4"].indexOf(e.code);
       if (index >= 0 && !e.repeat) { e.preventDefault(); const offer=block.available()[index]; if(offer)use(offer); }
     };
     const up = (e) => { if (keys[e.code]) held.release("keyboard:" + e.code); };
