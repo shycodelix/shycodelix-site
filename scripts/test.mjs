@@ -27,7 +27,7 @@ const SUITES = [
   "test-wasm", "test-waves", "test-work", "test-worker", "test-world-audio",
   "test-world-cells", "test-world-clock", "test-world-controller", "test-world-doors", "test-world-ecs",
   "test-world-minimap", "test-world-missions", "test-world-phone", "test-world-physics", "test-world-progress",
-  "test-world-save", "test-world-sky", "test-world-traffic", "test-world-vehicles",
+  "test-world-save", "test-world-sky", "test-world-traffic", "test-world-vehicles", "test-vendor-gate",
 ].map((name) => `scripts/${name}.mjs`);
 
 const child = spawn(process.execPath, ["--test", ...SUITES], { stdio: ["ignore", "pipe", "pipe"] });

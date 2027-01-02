@@ -894,7 +894,35 @@
         "pyproject.toml": "1285f5f837a25a063044da4fb34bc033f71becb9d32a7408f68b370fd9fb9404"
       },
       "count": 878,
-      "bytes": 13471301
+      "bytes": 13471301,
+      "ignored": [
+        "browser-use-demo/.env.example",
+        "computer-use-best-practices/.claude/skills/first-run/SKILL.md",
+        "computer-use-best-practices/.env.example",
+        "computer-use-best-practices/.vscode/launch.json",
+        "computer-use-best-practices/.vscode/settings.json",
+        "computer-use-demo/.claude/skills/verify/SKILL.md",
+        "managed-agents/chat-sdk/.env.example",
+        "managed-agents/copilot-kit-ag-ui/.claude/skills/verify/SKILL.md",
+        "managed-agents/copilot-kit-ag-ui/.env.example",
+        "managed-agents/daily-brief/.env.example",
+        "managed-agents/linear/.env.example",
+        "managed-agents/mcp-server-typescript/.env.example",
+        "managed-agents/roadtrip-planner/.env.example",
+        "managed-agents/self-hosted-sandboxes/archil/.env.example",
+        "managed-agents/self-hosted-sandboxes/cloudflare-containers/wrangler.toml",
+        "managed-agents/self-hosted-sandboxes/cloudflare-worker/wrangler.toml",
+        "managed-agents/self-hosted-sandboxes/docker-memory/.env.example",
+        "managed-agents/self-hosted-sandboxes/docker/.env.example",
+        "managed-agents/self-hosted-sandboxes/openshell-policy/.env.example",
+        "managed-agents/self-hosted-sandboxes/openshell/.env.example",
+        "managed-agents/self-hosted-sandboxes/vercel/.env.example",
+        "managed-agents/sentry-autofix/.claude/settings.json",
+        "managed-agents/sentry-autofix/.env.example",
+        "managed-agents/sentry/.claude/settings.json",
+        "managed-agents/sentry/.env.example",
+        "managed-agents/slack/.env.example"
+      ]
     },
     {
       "name": "agents",
@@ -2156,7 +2184,10 @@
         "tools/yt-design-extractor/yt-design-extractor.py": "2d24ae009fb02caae757aa6dd2f33da95ba2f85775eb6b216220fa0c6b44cdd0"
       },
       "count": 1246,
-      "bytes": 8525520
+      "bytes": 8525520,
+      "ignored": [
+        "plugins/operating-kit/agents/deploy-with-verification.md"
+      ]
     },
     {
       "name": "knowledge-work-plugins",
@@ -3461,7 +3492,10 @@
         "small-business/skills/ticket-deflector/reference/gotchas.md": "6194ad1d2ebea6633871ff062150259fc1f2bdfb3e8abe4a50dad99ac0d9d2c6"
       },
       "count": 1289,
-      "bytes": 8196099
+      "bytes": 8196099,
+      "ignored": [
+        "engineering/skills/deploy-checklist/SKILL.md"
+      ]
     },
     {
       "name": "agent-skills",
@@ -3822,7 +3856,20 @@
         "skills/using-agent-skills/references/shared/definition-of-done.md": "d1c75d2ae65d2c7a9cd01f93fa8de63e00e75f2fe5d08be224d576157054dcee"
       },
       "count": 345,
-      "bytes": 2104369
+      "bytes": 2104369,
+      "ignored": [
+        ".claude/commands/a11y.md",
+        ".claude/commands/build.md",
+        ".claude/commands/code-simplify.md",
+        ".claude/commands/constraints.md",
+        ".claude/commands/plan.md",
+        ".claude/commands/review.md",
+        ".claude/commands/ship.md",
+        ".claude/commands/spec.md",
+        ".claude/commands/test.md",
+        ".claude/commands/webperf.md",
+        ".claude/rules/skills-contributing.md"
+      ]
     },
     {
       "name": "youtube-research-skills",
