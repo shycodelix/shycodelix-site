@@ -76,7 +76,6 @@ test("kiosk panel follows Engine directions without per-frame redraw or a new te
       assert.deepEqual(route[0], route.at(-1));
     } else {
       const [start, turn, corner, end] = route;
-      const mart = paths[0].at(-1);
       assert.equal(start[0], turn[0]);
       assert.ok(start[1] > turn[1] && turn[0] > corner[0]);
       assert.equal(turn[1], corner[1]);
