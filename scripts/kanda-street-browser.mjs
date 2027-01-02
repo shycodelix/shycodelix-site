@@ -117,6 +117,20 @@ async function run(name) {
     }
     const calls = await street.locator("canvas").evaluate((el) => `${el.dataset.calls} draw calls, ${el.dataset.triangles} triangles`);
     if (shots) await page.screenshot({ path: `${shots}-${name}-street.png` });
+    if (name === "desktop") {
+      await street.locator("canvas").focus();
+      await hold(street, "up", "w", () => Number(document.querySelector('dialog[aria-label="Seoul street"]').dataset.z) > 210.2);
+      await hold(street, "left", "a", () => Number(document.querySelector('dialog[aria-label="Seoul street"]').dataset.x) > 173.6);
+      await hold(street, "up", "w", () => Number(document.querySelector('dialog[aria-label="Seoul street"]').dataset.z) > 212.5);
+      await press(street.getByRole("button", { name: /순환|Loop/ }));
+      await at("destination", "loop");
+      await page.waitForFunction(() => (document.querySelector('dialog[aria-label="Seoul street"] svg polyline')?.getAttribute("points") || "").trim().split(/\s+/).length >= 9, null, { timeout });
+      assert.equal(await street.getByRole("button", { name: /순환|Loop/ }).count(), 1, "the kiosk offers the existing loop");
+      if (shots) await page.screenshot({ path: `${shots}-${name}-loop.png` });
+      await street.locator("canvas").focus();
+      await hold(street, "down", "s", () => Number(document.querySelector('dialog[aria-label="Seoul street"]').dataset.z) < 210.6);
+      await hold(street, "right", "d", () => Number(document.querySelector('dialog[aria-label="Seoul street"]').dataset.x) < 160.5);
+    }
     await hold(street, "down", "s", ...past([-1, 169.4])); await at("place", "lift");
     const crossings = await street.evaluate(() => window.__placeTransitions);
     assert.deepEqual(crossings.map(({ place: next }) => next), ["lobby", "street", "lobby", "lift"], "each threshold fires once per transition");

@@ -8,7 +8,7 @@ import { serviceNote, serviceLabels } from "../lib/penthouse/service-guide.js";
 
 test("R466 consumer runs the reviewed Engine module byte for byte",()=>{
   const src=readFileSync(new URL("../packages/avante-engine/src/seoul-services.js",import.meta.url),"utf8");
-  assert.equal(createHash("sha256").update(src.replaceAll("\r\n","\n")).digest("hex"),"e30327e9310fb570d7ec24c2da30845343671bc6c7865af427657029a8eb6d4f");
+  assert.equal(createHash("sha256").update(src.replaceAll("\r\n","\n")).digest("hex"),"833927b0b9da22f49e6d80b2b233591c6f11272999d91352421ab81cf0647621");
 });
 
 test("services stay reachable and bounded across district seeds and repeated visits",()=>{
@@ -63,22 +63,27 @@ test("kiosk panel follows Engine directions without per-frame redraw or a new te
     "opaque service panels and their backing must precede the street");
   const atlas = panel.material.map;
   assert.deepEqual([atlas.image.width, atlas.image.height], [768, 768]);
-  for (const [id, name] of [["store","편의점"],["cafe","카페"],["tower","타워"],["store","편의점"]]) {
+  for (const [id, name] of [["store","편의점"],["cafe","카페"],["tower","타워"],["loop","순환"],["store","편의점"]]) {
     paths.length = labels.length = stops.length = 0;
     block.service.destination = id;
     update();
     const route = paths.at(-1);
     assert.ok(route, "selected route missing on the physical kiosk");
     assert.ok(labels.includes(name));
-    const [start, turn, corner, end] = route;
-    const mart = paths[0].at(-1);
-    assert.equal(start[0], turn[0]);
-    assert.ok(start[1] > turn[1] && turn[0] > corner[0]);
-    assert.equal(turn[1], corner[1]);
-    assert.equal(end[0], corner[0]);
-    assert.equal(Math.sign(end[1] - corner[1]), id === "tower" ? -1 : 1);
-    const cornerX = (start[0] + mart[0]) / 2;
-    assert.equal(Math.sign(end[0] - cornerX), id === "store" ? -1 : 0);
+    const cornerX = (route[0][0] + paths[0].at(-1)[0]) / 2;
+    if (id === "loop") {
+      assert.equal(route.length, block.layout.loop.length + 5);
+      assert.deepEqual(route[0], route.at(-1));
+    } else {
+      const [start, turn, corner, end] = route;
+      const mart = paths[0].at(-1);
+      assert.equal(start[0], turn[0]);
+      assert.ok(start[1] > turn[1] && turn[0] > corner[0]);
+      assert.equal(turn[1], corner[1]);
+      assert.equal(end[0], corner[0]);
+      assert.equal(Math.sign(end[1] - corner[1]), id === "tower" ? -1 : 1);
+      assert.equal(Math.sign(end[0] - cornerX), id === "store" ? -1 : 0);
+    }
     // At the two off-centre 390px approaches only the middle 140 atlas
     // pixels stay clear. Include half a 14px em per Hangul glyph on each side.
     assert.equal(stops.length, 4);
