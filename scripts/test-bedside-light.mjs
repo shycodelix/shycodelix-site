@@ -30,7 +30,7 @@ function suite() {
   return root;
 }
 
-function house() {
+function house(cloth) {
   globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
   const scene = new THREE.Scene(), dynamic = new Set(), state = createPenthouse(), cube = new THREE.BoxGeometry(), requests = [];
   const mat = (color, options) => new THREE.MeshStandardMaterial({ color, ...options });
@@ -39,7 +39,7 @@ function house() {
   const flat = mat(0x888888);
   const rail = mat(0x243039, { roughness: .32, metalness: .5 });
   const mats = new Proxy({}, { get: (_, key) => key === "rail" ? rail : flat });
-  const home = furnishHome(scene, state, { block, add, mat, lit: flat, dim: flat, glass: flat, panelGold: flat, mats, batchFurniture() {}, dynamic });
+  const home = furnishHome(scene, state, { block, add, mat, cloth, lit: flat, dim: flat, glass: flat, panelGold: flat, mats, batchFurniture() {}, dynamic });
   const bed = new THREE.Group(); scene.add(bed); dynamic.add(bed);
   const sets = mountInteriors(scene, dynamic, state.doors, bed, { load: (url, ok, _, fail) => requests.push({ url, ok, fail }) });
   Object.assign(state.room.player, { x: 5.98, z: -4.4 });
@@ -360,4 +360,27 @@ test("R477 flush stays inside a grounded open fixture and returns to its startin
     if (ticks === 60) assert.ok(water.position.y < initial - .04);
   }
   assert.equal(water.position.y, initial);
+});
+
+test("R477 the moving quilt shares the apartment weave without shifting or disposing it", () => {
+  const cloth = new THREE.Texture();
+  cloth.repeat.set(3, 3);
+  let disposed = false;
+  cloth.addEventListener("dispose", () => { disposed = true; });
+  const h = house(cloth);
+  const quilt = h.scene.children.find(m => m.geometry?.parameters?.widthSegments === 48 &&
+    m.geometry.parameters.heightSegments === 40);
+  assert.ok(quilt);
+  assert.equal(quilt.material.map, cloth);
+  const uv = quilt.geometry.attributes.uv.array.slice();
+  for (const [rest, pose] of [["bed", .7], ["bed", .9], ["bed", 1], [null, 0], ["bed", 1]]) {
+    Object.assign(h.state, { rest, pose });
+    h.frame();
+    assert.equal(quilt.visible, rest === "bed" && pose > .72);
+    assert.deepEqual(quilt.geometry.attributes.uv.array, uv);
+    assert.deepEqual(cloth.repeat.toArray(), [3, 3]);
+  }
+  h.home.dispose();
+  assert.equal(disposed, false);
+  cloth.dispose();
 });
