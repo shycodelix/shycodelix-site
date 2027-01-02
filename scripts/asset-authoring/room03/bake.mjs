@@ -99,4 +99,5 @@ export function bake(tris, lights, ambient) {
     for (let k = 0; k < 3; k++) sum[k] += t.rgb[i][k]; sum[3]++; (t.join ??= [])[i] = sum;
   });
   for (const t of tris) t.rgb = t.join.map(([r, g, b, n]) => [r / n, g / n, b / n]);
+  return shine;
 }

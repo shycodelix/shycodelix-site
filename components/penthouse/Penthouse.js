@@ -53,6 +53,8 @@ export default function Penthouse({win, start="entry", standalone=false}) {
   if (!state.current) {
     const studio = win?.path === "studio";
     state.current = createPenthouse(studio ? "studio" : start);
+    // Someone lives here: the far bedside lamp is already on.
+    state.current.flags.rightLamp = true;
   }
 
   const sound=useRef(null);

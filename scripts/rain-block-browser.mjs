@@ -3,6 +3,7 @@
 import {chromium} from "playwright";
 import {mkdirSync} from "node:fs";
 import assert from "node:assert/strict";
+import {counterLines} from "../packages/avante-engine/src/rain-block.js";
 const [base,dir,profile] = process.argv.slice(2);
 if(dir)mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({args:["--enable-webgl-developer-extensions"],executablePath:process.env.CHROME_PATH||undefined});
@@ -116,7 +117,10 @@ try{
       const input=await page.context().newCDPSession(page);
       const send=(type,x)=>input.send("Input.dispatchTouchEvent",{type,touchPoints:x?[{x,y}]:[]});
       if(mobile){
-        await send("touchStart",start);await send("touchMove",start+214*direction);await send("touchEnd");
+        // Slide, then settle. Chromium drops the next tap after a fast flick, even on an empty page.
+        await send("touchStart",start);
+        for(let i=1;i<=14;i++){await send("touchMove",start+214*direction*i/14);await page.waitForTimeout(16);}
+        await page.waitForTimeout(250);await send("touchEnd");
       }else{
         await page.mouse.move(start,y);await page.mouse.down();
         await page.mouse.move(start+214*direction,y);await page.mouse.up();
@@ -145,13 +149,13 @@ try{
       await move("up","w","z",-.4,-1);
       assert.match(await status.innerText(),/Walk toward/);
       await move("right","d","x",2,1);
-      await status.filter({hasText:"under the lanterns"}).waitFor();
+      await status.filter({hasText:counterLines[0]}).waitFor();
       await move("left","a","x",.35,-1);
       await status.filter({hasText:"Walk toward"}).waitFor();
     };
     await counter();
     await move("right","d","x",2,1);
-    assert.match(await status.innerText(),/Walk toward/);
+    await status.filter({hasText:counterLines[1]}).waitFor(); // each visit takes the next line
     await move("left","a","x",.35,-1);
     await move("up","w","z",-3.85,-1);
     await status.filter({hasText:"Pick a drink"}).waitFor();

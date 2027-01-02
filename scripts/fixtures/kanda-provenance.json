@@ -40,15 +40,6 @@
       "bytes": 1444272
     },
     {
-      "name": "hydrant.glb",
-      "source": "https://grab3d.com/",
-      "licence": "CC0-1.0",
-      "spdx": "CC0-1.0",
-      "sha256": "f7dd7e1b477d690f0c9fb49c4286d1fdec3218c2c8c144d4d684912dbf66fa49",
-      "path": "/assets/open-world/props/hydrant.glb",
-      "bytes": 1634340
-    },
-    {
       "name": "bench-plaza.glb",
       "source": "https://grab3d.com/",
       "licence": "CC0-1.0",
@@ -56,24 +47,6 @@
       "sha256": "7941bb503e14ef26196720e6fbb9b33aa1327e971486ded13d864b3893394493",
       "path": "/assets/open-world/props/bench-plaza.glb",
       "bytes": 964980
-    },
-    {
-      "name": "mailbox.glb",
-      "source": "https://grab3d.com/",
-      "licence": "CC0-1.0",
-      "spdx": "CC0-1.0",
-      "sha256": "4b8312a36704e85819a530b55e0fc1c1df6a555d29ac8e95ce2889e8e729f17d",
-      "path": "/assets/open-world/props/mailbox.glb",
-      "bytes": 801484
-    },
-    {
-      "name": "vending.glb",
-      "source": "https://grab3d.com/",
-      "licence": "CC0-1.0",
-      "spdx": "CC0-1.0",
-      "sha256": "0f1b70324d7af6ebf1251b63e578e436621d1acedf86a57c332156fac12b92c1",
-      "path": "/assets/open-world/props/vending.glb",
-      "bytes": 1565312
     },
     {
       "name": "dumpster.glb",

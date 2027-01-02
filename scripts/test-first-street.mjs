@@ -14,7 +14,7 @@ const go = (block, input, until, limit = 6000) => { for (let i = 0; i < limit; i
 const sha = (path) => createHash("sha256").update(readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replaceAll("\r\n", "\n")).digest("hex");
 
 test("the engine files are the engine's, apart from one import path", () => {
-  assert.equal(sha("packages/avante-engine/src/seoul-first-block.js"), "8b158fed95cfbaa78b3fbbf61eba18f73e4b84604d1f0cf6b3de7764188cc5bd");
+  assert.equal(sha("packages/avante-engine/src/seoul-first-block.js"), "8bee7d8243959ab64c350ea2c9a83e6c81d5246fa85b52d3715c0d3e24651426");
   assert.equal(sha("packages/avante-engine/src/seoul-district.js"), "dd3b29bffa8fe74c4fb35f5af822616f3dac6efc0c8aca89fad73e14a6b68363");
 });
 
@@ -29,6 +29,24 @@ test("down, out to the street, back in and home with the anchor untouched", () =
   go(block, { forward: -1 }, () => block.available().includes("ride-home"));
   assert.ok(block.step({ action: "ride-home" }).accepted);
   assert.deepEqual(go(block, {}, (out) => out.arrived).arrived, anchor);
+});
+
+test("running out cannot cross the lobby threshold before the lift is open, and each crossing fires once", () => {
+  const block = createFirstBlock(physics), p = block.room.player, { layout, state } = block;
+  assert.ok(block.depart(anchor));
+  const changes = [];
+  let last = streetPlace(layout, p);
+  for (let i = 0; i < 900 && streetPlace(layout, p) !== "street"; i += 1) {
+    block.step({ forward: 1, run: true });
+    const place = streetPlace(layout, p);
+    if (place !== last) {
+      changes.push(place); last = place;
+      assert.equal(state.lift.phase, "open", `crossed to ${place} while lift was ${state.lift.phase} at door ${state.lift.door}`);
+    }
+    if (p.z > layout.lobby[1]) assert.equal(state.lift.phase, "open", `in lobby while lift was ${state.lift.phase} at door ${state.lift.door}`);
+  }
+  assert.equal(streetPlace(layout, p), "street");
+  assert.deepEqual(changes, ["lobby", "street"], "one crossing per threshold, no repeat");
 });
 
 test("the guide names every place it can point to, and nothing else", () => {

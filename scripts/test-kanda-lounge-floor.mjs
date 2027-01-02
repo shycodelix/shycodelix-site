@@ -1,3 +1,4 @@
+import { oakLight } from "../lib/penthouse/home-light.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -80,7 +81,7 @@ test("R-165 applies satin oak to the lounge only; bedroom floor, collision footp
   assert.match(scene, /const\s+oakFloor\s*=\s*id\s*===\s*LOUNGE_FLOOR\.room/, "only the lounge room takes the oak floor");
   assert.doesNotMatch(scene, /bedroom[^\n]*LOUNGE_FLOOR|LOUNGE_FLOOR[^\n]*bedroom/);
   assert.match(scene, /const\s+mesh=add\(floors,plane,detailed,x,-\.013,z\)/, "floor y stays -0.013");
-  assert.match(scene, /PlaneGeometry\(w,d,Math\.ceil\(w\*2\),Math\.ceil\(d\*2\)\)/, "floor extents stay the room bounds");
+  assert.match(scene, /PlaneGeometry\(w,d,Math\.ceil\(w\*\(oakFloor\?4:2\)\),Math\.ceil\(d\*\(oakFloor\?4:2\)\)\)/, "floor extents stay the room bounds; only the oak is cut finer, for its baked light");
   assert.doesNotMatch(layout, /R-165/);
 });
 
@@ -103,7 +104,10 @@ test("R-165 keeps the lounge pose, lighting and viewport camera identical", () =
   // per-vertex falloff, including the darker contact at the west wall.
   assert.match(scene, /bakeStaticLight\(scene,\{dynamic,bakedCache\}\)/);
   assert.match(scene, /new THREE\.DirectionalLight\(0xffd4a6,2\.08\)/);
-  assert.match(scene, /tint\.push\(\.\.\.floorLight\(.+state\.walls\)\)/);
+  // R-477 bakes the oak's light with the room; every other floor keeps floorLight.
+  assert.match(scene, /tint\.push\(\.\.\.\(oakFloor\?oakLight\(px,pz\):floorLight\(px,pz,state\.walls\)\)\)/);
+  const under = oakLight(-4.24, -4.71), open = oakLight(-1, -2.5);
+  for (const [i, channel] of under.entries()) assert.ok(channel > 0 && channel < open[i], "the coffee table shades the oak in every channel");
   assert.match(scene, /detailed\.vertexColors=textured\.vertexColors=true/);
   const wall = [{ min: [-9.1, 0, -8], max: [-9, 3, 0] }];
   const contact = floorLight(-9, -4, wall);

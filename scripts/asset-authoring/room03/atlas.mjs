@@ -32,7 +32,7 @@ export const CELLS = {
 
 const TURN = Math.PI * 2;
 /** Periodic value noise, so mirrored tiles never show a seam. */
-function noise(seed) {
+export function noise(seed) {
   const h = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453; return s - Math.floor(s); };
   return (u, v, n, m = n) => {
     const x = u * n, y = v * m, xi = Math.floor(x), yi = Math.floor(y), s = (t) => t * t * (3 - 2 * t);
@@ -41,7 +41,7 @@ function noise(seed) {
   };
 }
 const n1 = noise(1), n2 = noise(2), n3 = noise(3);
-const SWATCH = {
+export const SWATCH = {
   walnut(u, v) {
     const wave = v * 11 + 0.8 * n1(u, v, 2, 4) + 0.3 * n2(u, v, 7, 9);
     const ring = 0.5 + 0.5 * Math.sin(TURN * wave), pore = n3(u, v, 24, 128);
@@ -62,9 +62,9 @@ const SWATCH = {
 };
 
 let seed = 7;
-const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-const pick = (list) => list[Math.floor(rnd() * list.length)];
-const rect = (x, y, w, h, fill, extra = "") => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${fill}" ${extra}/>`;
+export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+export const pick = (list) => list[Math.floor(rnd() * list.length)];
+export const rect = (x, y, w, h, fill, extra = "") => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${fill}" ${extra}/>`;
 
 function spines(w, h, inks, min, max, label) {
   let out = rect(0, 0, w, h, "#0c0a0b"), x = 0;
@@ -98,7 +98,7 @@ function rack(kind) {
   }
   return s;
 }
-const ART = {
+export const ART = {
   // A flat-woven rug: stepped medallions inside two borders.
   rug() {
     let s = rect(0, 0, 256, 192, "#4a2420");
@@ -164,22 +164,23 @@ const ART = {
   crate: () => rect(0, 0, 128, 128, "#a5794c") + [0, 1, 2, 3].map((i) => rect(0, i * 32, 128, 29, i % 2 ? "#9a6f45" : "#ad8153")).join("") + rect(46, 38, 36, 12, "#20140c") + rect(6, 0, 8, 128, "#7b5532") + rect(114, 0, 8, 128, "#7b5532"),
 };
 
-export async function atlas() {
+/** Paint the named cells. `at` places each one on a sheet of `size` by `rows` pixels. */
+export async function atlas({ swatch = SWATCH, art = ART, at = (cell) => CELLS[cell].at, size = SIZE, rows = ROWS } = {}) {
   // Loaded here, so reading the geometry never needs an image library.
   const { default: sharp } = await import("sharp");
-  const base = Buffer.alloc(SIZE * ROWS * 3, 128);
-  for (const [name, fn] of Object.entries(SWATCH)) {
-    const [x0, y0, w, h] = CELLS[name].at;
+  const base = Buffer.alloc(size * rows * 3, 128);
+  for (const [name, fn] of Object.entries(swatch)) {
+    const [x0, y0, w, h] = at(name);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const v = Math.max(0, Math.min(1, fn((x + 0.5) / w, (y + 0.5) / h))) * 255, i = ((y0 + y) * SIZE + x0 + x) * 3;
+      const v = Math.max(0, Math.min(1, fn((x + 0.5) / w, (y + 0.5) / h))) * 255, i = ((y0 + y) * size + x0 + x) * 3;
       base[i] = base[i + 1] = base[i + 2] = v;
     }
   }
   const layers = [];
-  for (const [name, draw] of Object.entries(ART)) {
-    const [left, top, w, h] = CELLS[name].at;
+  for (const [name, draw] of Object.entries(art)) {
+    const [left, top, w, h] = at(name);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${draw()}</svg>`;
     layers.push({ input: await sharp(Buffer.from(svg)).png().toBuffer(), left, top });
   }
-  return sharp(base, { raw: { width: SIZE, height: ROWS, channels: 3 } }).composite(layers).removeAlpha();
+  return sharp(base, { raw: { width: size, height: rows, channels: 3 } }).composite(layers).removeAlpha();
 }

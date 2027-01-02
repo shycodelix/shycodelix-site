@@ -6,13 +6,12 @@ The browser still uses Three.js, with Avante's fixed-step room simulation for
 gameplay. No CAD package, model weights, new loader or splat render pass runs
 in the browser.
 
-The skyline now has 22 original rooftop profiles. **Manifold** builds a
-watertight solid with a hollow curb, equipment and cap. **Trimesh** checks
-winding, volume, bounds and connectivity before exporting the indexed geometry.
-Three.js draws the 22 copies with one instanced draw. All variants use the same
-1.6 KB mesh and independent scale, tint and orientation; the city stays scenery,
-not a walkable outdoor map. The new asset is original game source, not an
-upstream model or a generated image trained on third-party assets.
+The view from the lounge glass is `lib/penthouse/seoul-panorama.js` (R-477): low
+roofs, slab apartments, a river, a far bank, hills and a tower, in one original
+mesh with a night and a day colour for each vertex. Its windows are drawn in the
+shader. It replaced 43 instanced towers and the CAD roof caps that
+`skyhouse_roof.py` exported; that script stays because `skyhouse_espresso.py`
+uses its helpers. The city stays scenery, not a walkable outdoor map.
 
 ## Review a visual change on the hosted build
 
@@ -119,7 +118,7 @@ unchanged.
 - One sky-dome shader replaces the flat background gradient on the exterior
   view, with deterministic stars and a moon glow. Fog colour still follows the
   room's dusk/sunrise control.
-- The rooftop terrace, palms, planters, neon blades, low-poly lamps/barriers
+- The rooftop terrace, pines, planters, neon blades, low-poly lamps/barriers
   and quay are original geometry in `world-dressing.js`. Absorbed PolyHaven
   CC0 bundles stay whole under `public/assets/kanda/polyhaven/`; only the
   228-triangle wet floor sign is drawn. `ToyCar.glb` is reused from the

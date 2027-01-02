@@ -28,9 +28,9 @@ each with a URL and licence file, before any binary is committed.
 | asset | used by | source | licence | status |
 | --- | --- | --- | --- | --- |
 | street_lamp_01 | Kanda exterior set (absorbed, not drawn) | Poly Haven | CC0-1.0 | whole 1k glTF bundle, `public/assets/kanda/polyhaven/street_lamp_01/`, SHA-256 `a7a79dd9…f213b` |
-| WetFloorSign_01 | Kanda terrace prop | Poly Haven | CC0-1.0 | whole 1k glTF bundle, `public/assets/kanda/polyhaven/WetFloorSign_01/`, SHA-256 `bd8197ea…125ca` |
+| WetFloorSign_01 | kept whole, not drawn since R-477 | Poly Haven | CC0-1.0 | whole 1k glTF bundle, `public/assets/kanda/polyhaven/WetFloorSign_01/`, SHA-256 `bd8197ea…125ca` |
 | concrete_road_barrier | Kanda exterior set (absorbed, not drawn) | Poly Haven | CC0-1.0 | whole 1k glTF bundle, `public/assets/kanda/polyhaven/concrete_road_barrier/`, SHA-256 `b9c8961c…a4f5a3` |
-| ToyCar.glb | Kanda terrace parked car | Grab3D | CC0-1.0 | reused existing Open World asset, already in the manifest and root absorb ledger as `vehicle-toy-car` |
+| ToyCar.glb | Open World car (left the Kanda terrace in R-477) | Grab3D | CC0-1.0 | reused existing Open World asset, already in the manifest and root absorb ledger as `vehicle-toy-car` |
 
 Each PolyHaven folder keeps its `LICENSE.txt` and `PROVENANCE.md` beside the
 unmodified files; see `public/assets/kanda/manifest.json`. Original geometry in

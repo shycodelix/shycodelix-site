@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Box3, Vector3, Raycaster } from "three";
 import {readFileSync} from "node:fs";
 import {AVATAR} from "../lib/penthouse/layout.js";
-import {mountAvatar} from "../lib/penthouse/avatar.js";
+import {avatarStyle, mountAvatar} from "../lib/penthouse/avatar.js";
 import { sculptPortrait } from "../lib/penthouse/portrait.js";
 import { sampleRenderedFrames, holdForCapture } from "./lib/rendered-frames.mjs";
 
@@ -678,4 +678,10 @@ test("R477 both shirt LODs keep a two-texel gutter from the hand UV islands", as
       if(!portraitView)assert.ok(index.count<=36000,"chase mesh budget");
     }
   }finally{avatar.dispose()}
+});
+
+test("the PS2-era head is the default and the denser one stays reachable", () => {
+  for (const search of ["", "?avatar=retro", "?avatar=", "?avatar=nope", "?seed=4"]) assert.equal(avatarStyle(search), "retro", search);
+  assert.equal(avatarStyle("?avatar=original"), "original");
+  assert.equal(avatarStyle("?seed=4&avatar=original"), "original");
 });
