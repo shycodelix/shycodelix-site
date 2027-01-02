@@ -98,7 +98,7 @@ jobs:
 
       - name: Upload the picture
         if: inputs.filmstrips != '1'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: capture-${{ inputs.name }}
           path: captures/*.png
@@ -106,7 +106,7 @@ jobs:
 
       - name: Upload the filmstrips
         if: inputs.filmstrips == '1'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: capture-filmstrips
           path: captures/filmstrips/**
@@ -153,7 +153,7 @@ jobs:
           shot lab-390 390 844 /os/desktop/ 1
           shot lab-1440 1440 900 /os/desktop/ 1
       - name: Upload the set
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: capture-editorial
           path: captures/*.png

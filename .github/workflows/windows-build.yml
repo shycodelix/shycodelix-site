@@ -75,7 +75,7 @@ jobs:
           Get-Item dist/AVANTE_OPEN_WORLD-windows-x64.exe | Select-Object Name, Length
 
       - name: Upload the artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: avante-open-world-windows
           path: dist/AVANTE_OPEN_WORLD-windows-x64.exe

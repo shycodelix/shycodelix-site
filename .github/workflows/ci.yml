@@ -377,7 +377,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Keep the measurement and the two shots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: home-parity
@@ -550,7 +550,7 @@ jobs:
         run: node scripts/test-private-room-streaming-browser.mjs http://127.0.0.1:3001 /tmp/r330-shots
       - name: Keep cold room captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: kanda-private-room-streaming
           path: /tmp/r330-shots
@@ -573,7 +573,7 @@ jobs:
           fi
       - name: Keep avatar comparison captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: kanda-retro-avatar
           path: /tmp/r478-shots
