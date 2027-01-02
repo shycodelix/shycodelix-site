@@ -57,7 +57,7 @@ not a real one.
 | --- | --- | --- |
 | Downloaded to start | 21.5 MB | 16.8 MB |
 | Draw calls at home, desktop / phone | 92 / 65 | 73 / 54 |
-| Triangles at home, desktop / phone | 133,557 / 107,385 | 115,521 / 107,565 |
+| Triangles at home, desktop / phone | 133,557 / 107,385 | 116,165 / 108,209 |
 | Rain lane draw calls / triangles at 390 | 49 / 49,890 | 48 / 43,674 |
 | Frame interval at home, uncapped, desktop | 0.44 ms | 0.37 ms |
 | Frame interval at home, software rendering, 390 | 94 ms | 95 ms |
