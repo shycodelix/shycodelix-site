@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as physics from "../packages/avante-engine/src/room.js";
-import { createNeighborhood } from "../packages/avante-engine/src/seoul-services.js";
+import { createNeighborhood, serviceRoute } from "../packages/avante-engine/src/seoul-services.js";
 import { serviceNote, serviceLabels } from "../lib/penthouse/service-guide.js";
 
 test("R466 consumer runs the reviewed Engine module byte for byte",()=>{
   const src=readFileSync(new URL("../packages/avante-engine/src/seoul-services.js",import.meta.url),"utf8");
-  assert.equal(createHash("sha256").update(src.replaceAll("\r\n","\n")).digest("hex"),"833927b0b9da22f49e6d80b2b233591c6f11272999d91352421ab81cf0647621");
+  assert.equal(createHash("sha256").update(src.replaceAll("\r\n","\n")).digest("hex"),"baf9d4470b9de62486ce48eaf50c78de5bc5b30ab80e7e230281cf0d23363ebe");
 });
 
 test("services stay reachable and bounded across district seeds and repeated visits",()=>{
@@ -63,7 +63,16 @@ test("kiosk panel follows Engine directions without per-frame redraw or a new te
     "opaque service panels and their backing must precede the street");
   const atlas = panel.material.map;
   assert.deepEqual([atlas.image.width, atlas.image.height], [768, 768]);
-  for (const [id, name] of [["store","편의점"],["cafe","카페"],["tower","타워"],["loop","순환"],["store","편의점"]]) {
+  for (const [id, name] of [["store","편의점"],["cafe","카페"],["tower","타워"],["loop","순환"],["plaza"],["store","편의점"]]) {
+    if (id === "plaza") {
+      labels.length = 0;
+      block.service.destination = "plaza";
+      update();
+      assert.ok(labels.includes("TOWER PLAZA"), "the kiosk panel names the tower plaza loop");
+      const kiosk = block.venues.find(v => v.id === "kiosk");
+      assert.ok(serviceNote({ ...block, service: { ...block.service, inside: null }, room: { player: { x: kiosk.x, z: kiosk.z + 1.8 } } }).includes("광장 산책 · Plaza · Follow the map"));
+      continue;
+    }
     paths.length = labels.length = stops.length = 0;
     block.service.destination = id;
     update();
@@ -94,4 +103,9 @@ test("kiosk panel follows Engine directions without per-frame redraw or a new te
     update();
     assert.equal(atlas.version, version);
   }
+  block.service.destination = "plaza";
+  const plaza = serviceRoute(block, "plaza");
+  assert.equal(plaza.length, 10);
+  assert.deepEqual(plaza[0], plaza.at(-1));
+  assert.equal(block.layout.destinations.length, 8, "the guide destinations stay the eight inner sidewalk nodes");
 });
