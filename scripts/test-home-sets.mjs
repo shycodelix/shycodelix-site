@@ -9,6 +9,10 @@ import { airLight, oakLight } from "../lib/penthouse/home-light.js";
 import { openPlan } from "./asset-authoring/home/open-plan.mjs";
 import { bedroom } from "./asset-authoring/home/bedroom.mjs";
 import { bath } from "./asset-authoring/home/bath.mjs";
+import { PROPS } from "../lib/penthouse/layout.js";
+import { BASIN, WC } from "../lib/penthouse/furnishings.js";
+import { PLATE, TRAY_TOP } from "../lib/penthouse/shower.js";
+import { buildLiftFront } from "../lib/penthouse/lift-front.js";
 
 const tris = [...openPlan(), ...bedroom(), ...bath()], SETS = ["entry", "kitchen", "lounge", "bedroom", "bath"];
 const LIMITS = { entry: [-9, 2, 4, 8], kitchen: [-9, 2, -8, 8], lounge: [-9, 2.12, -8, 0.4], bedroom: [2, 9, -8, -2.2], bath: [2, 9, -2.2, 1.3] };
@@ -56,4 +60,44 @@ test("light grids are finite, bounded and continuous through the private doors",
     for (const n of [...air, ...oak]) assert.ok(Number.isFinite(n) && n > 0 && n <= 1.7, `${x},${z}: ${n}`);
   }
   for (const z of [-4.8, -.45]) for (let x = 1.5; x < 2.8; x += .05) { const a = [...airLight(x, z)], b = [...airLight(x + .05, z)]; a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < .12, `a jump in the doorway at ${x},${z}`)); }
+});
+
+/** One plain mesh of a baked part, so a test can ask what a ray meets. */
+function solid(part) {
+  const own = tris.filter((t) => t.part === part), geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(own.flatMap((t) => t.p.flat()), 3));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  return (from, way, far = 5) => { const [hit] = new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...way), 0, far).intersectObject(mesh); return hit && { ...hit, cell: own[hit.faceIndex].mat }; };
+}
+/** A point in a fixture's unit box, in world metres. */
+const fixture = (kind, x, y, z) => { const p = PROPS.find((q) => q.kind === kind), [w, d, h] = p.size, v = new THREE.Vector3(x * w, y * h, z * d).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.turn ?? 0); return [p.at[0] + v.x, v.y, p.at[1] + v.z]; };
+const close = (got, want, by, what) => assert.ok(Math.abs(got - want) < by, `${what}: ${got?.toFixed(3)} m, not ${want.toFixed(3)} m`);
+
+test("the live basin stream leaves the baked spout and lands in the baked bowl", () => {
+  const look = solid("bath"), out = fixture("vanity", BASIN.x, BASIN.outlet, BASIN.z), drain = fixture("vanity", BASIN.x, BASIN.drain, BASIN.z), mid = [out[0], (out[1] + drain[1]) / 2, out[2]];
+  close(look(mid, [0, 1, 0])?.point.y, out[1], .012, "spout mouth"); close(look(mid, [0, -1, 0])?.point.y, drain[1], .012, "bowl floor");
+});
+
+test("the flush water stays inside the baked toilet bowl at every level", () => {
+  const look = solid("bath"), p = PROPS.find((q) => q.kind === "toilet");
+  for (let i = 0; i <= 8; i++) {
+    const level = .26 + .58 * i / 8, r = THREE.MathUtils.lerp(WC.throat, WC.lip, level), at = fixture("toilet", 0, THREE.MathUtils.lerp(WC.low, WC.high, level), WC.z);
+    for (const [way, edge] of [[[1, 0, 0], p.size[0] * WC.rx * r], [[0, 0, 1], p.size[1] * WC.rz * r], [[0, 0, -1], p.size[1] * WC.rz * r]]) { const hit = look(at, way); assert.ok(hit && hit.distance > edge - .004 && hit.distance < edge + .03, `level ${level.toFixed(2)} ${way}: wall ${hit?.distance.toFixed(3)}, water ${edge.toFixed(3)}`); }
+    assert.ok(look(at, [0, -1, 0], .2), "a bowl floor below the water"); assert.equal(look(at, [0, 1, 0], .4), undefined, "nothing covers the water");
+  }
+});
+
+test("the live rain leaves the baked plate and stops on a tray the player can stand on", () => {
+  const look = solid("bath"), [px, py, pz, w, t, d] = PLATE, mid = fixture("shower", px, .5, pz);
+  for (const [x, z] of [[0, 0], [.3, 0], [-.3, 0], [0, .3], [0, -.3]]) {
+    const from = [...fixture("shower", px + x * w, .5, pz + z * d)];
+    close(look(from, [0, 1, 0])?.point.y, fixture("shower", 0, py - t / 2, 0)[1], .012, "rain plate"); close(look(from, [0, -1, 0])?.point.y, fixture("shower", 0, TRAY_TOP, 0)[1], .012, "tray");
+  }
+  assert.ok(fixture("shower", 0, TRAY_TOP, 0)[1] < .05, "feet sink into the tray"); assert.ok(mid);
+});
+
+test("the baked lift button sits where a player can press it", () => {
+  const cube = new THREE.BoxGeometry(), box = (parent, x, y, z, w, h, d) => { const m = new THREE.Mesh(cube); m.scale.set(w, h, d); m.position.set(x, y, z); parent.add(m); return m; };
+  const { x, y, z } = buildLiftFront(new THREE.Group(), box, {}).position, hit = solid("entry")([x, y, z - .5], [0, 0, 1]);
+  close(hit?.point.z, z, .04, "button face"); assert.ok(hit.cell.glow, "the button is lit");
 });

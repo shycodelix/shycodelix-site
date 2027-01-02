@@ -20,9 +20,15 @@ export function bedroom(sheet) {
   const bx = 6.3, bz = -6.32;
   box(M.black, bx, 0.05, bz + 0.05, 1.9, 0.1, 2.2, { skip: "y" }); box(M.walnut, bx, 0.18, bz + 0.03, 2.24, 0.16, 2.46, { bevel: 0.014, edge: M.worn }); box(M.linen, bx, 0.38, bz + 0.06, 2.1, 0.26, 2.32, { bevel: 0.06 });
   box(M.walnut, bx, 0.68, -7.56, 2.26, 1.16, 0.05, { bevel: 0.01, edge: M.worn }); for (let i = 0; i < 6; i++) puff(M.moleskin, bx - 0.925 + i * 0.37, 0.84, -7.49, 0.36, 0.76, 0.09, 0.0);
-  // Duvet with a fall over both sides, turned back below the pillows.
-  const drape = (m, x0, x1, z0, z1, top, fall, wave) => upper(m, 22, 14, (s, t) => { const u = s * 2 - 1, over = Math.max(0, Math.abs(u) - 0.86) / 0.14, x = bx + Math.sign(u) * (Math.min(1, Math.abs(u) / 0.86) * ((x1 - x0) / 2) + 0.028 * over), z = z0 + (z1 - z0) * t, end = Math.max(0, (t - 0.93) / 0.07); return [x, top - fall * over - fall * 0.8 * end * end + wave * (Math.sin(x * 7 + z * 3.1) * 0.5 + Math.sin(z * 9 - x * 4) * 0.5) * (1 - over), z + 0.03 * end + 0.01 * Math.sin(u * 14) * end]; });
-  drape(M.linen, 5.2, 7.4, -6.86, -5.08, 0.558, 0.27, 0.009); drape(mat("cloth", 0xb3a68e, { step: 0.16 }), 5.2, 7.4, -6.9, -6.62, 0.572, 0.24, 0.005); drape(M.rust, 5.185, 7.415, -5.86, -5.24, 0.569, 0.26, 0.006);
+  // Duvet with a fall over both sides, turned back below the pillows. Three columns of
+  // the grid belong to each fall, so no long edge cuts across the corner of the mattress.
+  const COLS = 22, ROWS = 14, EDGE = 3, half = COLS / 2 - EDGE;
+  const drape = (m, x0, x1, z0, z1, top, fall, wave, foot = false) => upper({ ...m, piece: "duvet" }, COLS, ROWS, (s, t) => {
+    const i = (s - 0.5) * COLS, over = Math.max(0, Math.abs(i) - half) / EDGE, flat = Math.min(1, Math.abs(i) / half), j = t * ROWS, last = foot ? ROWS - EDGE : ROWS, end = Math.max(0, j - last) / EDGE;
+    const x = bx + Math.sign(i) * (flat * ((x1 - x0) / 2) + 0.028 * over), z = z0 + (z1 - z0) * Math.min(1, j / last), ruffle = Math.sin(x * 7 + z * 3.1) * 0.5 + Math.sin(z * 9 - x * 4) * 0.5;
+    return [x, top - Math.max(fall * over, fall * 0.8 * end) + wave * ruffle * (1 - Math.max(over, end)), z + 0.022 * end + 0.006 * Math.sin(i * 1.3) * end];
+  });
+  drape(M.linen, 5.2, 7.4, -6.86, -5.08, 0.558, 0.27, 0.009, true); drape(mat("cloth", 0xb3a68e, { step: 0.16 }), 5.19, 7.41, -6.9, -6.62, 0.574, 0.24, 0.005); drape(M.rust, 5.185, 7.415, -5.86, -5.24, 0.571, 0.26, 0.006);
   for (const s of [-1, 1]) { pillow(mat("cloth", 0xb7aa92, { step: 0.14 }), bx + s * 0.53, 0.76, -7.32, 0.82, 0.46, { tilt: -0.5, yaw: s * 0.05 }); pillow(M.linen, bx + s * 0.5, 0.7, -7.12, 0.78, 0.42, { tilt: -0.72, yaw: -s * 0.06 }); } pillow(M.ink, bx + 0.05, 0.71, -6.93, 0.54, 0.3, { tilt: -0.7 });
 
   // Night tables: tops at 0.57. Lamps and books on them are live pieces.

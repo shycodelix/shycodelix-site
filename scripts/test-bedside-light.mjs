@@ -261,7 +261,7 @@ test("R477 island saucers rest on a shelf and clear the backing and sliding door
   const fittings = scene.children.filter(o => o.isMesh && o.position.z >= back.max.z - .001 &&
     o.position.z < 2.79 && o.position.x > -4.1 && o.position.x < -2.95).map(box);
   assert.ok(fittings.every(b => b.max.y <= slab.min.y && b.min.z >= back.max.z - .0001));
-  const dishes = scene.children.filter(o => o.material?.color.getHex() === 0xe7e2ce &&
+  const dishes = scene.children.filter(o => o.geometry?.type === "LatheGeometry" &&
     o.position.x === -3.72 && o.position.y < .45).map(box).sort((a,b) => a.min.y - b.min.y);
   assert.equal(dishes.length, 4);
   for (const dish of dishes) {

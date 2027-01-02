@@ -55,10 +55,17 @@ export function openPlan(sheet) {
     ledge("x", -9, 4.45, 7.98);
     // Lift: brushed leaves in a deep steel portal, one amber line overhead.
     const lx = -6.63;
-    for (const s of [-1, 1]) { box(M.steel, lx + s * 0.565, 1.14, 7.79, 1.115, 2.28, 0.05, { skip: "yZ" }); box(M.black, lx + s * 0.03, 1.14, 7.762, 0.012, 2.2, 0.006); for (const y of [0.42, 0.46]) box(M.brass, lx + s * 0.565, y, 7.764, 1.02, 0.008, 0.005); box(M.dark, lx + s * 1.2, 1.24, 7.87, 0.2, 2.48, 0.22, { bevel: 0.012, edge: M.worn, skip: "yZ" }); }
-    box(M.dark, lx, 2.39, 7.87, 2.6, 0.2, 0.22, { bevel: 0.012, edge: M.worn, skip: "Z" }); box(M.gloss, lx, 2.39, 7.757, 0.46, 0.1, 0.008); box(M.led, lx - 0.06, 2.39, 7.752, 0.02, 0.05, 0.004); box(M.led, lx + 0.03, 2.415, 7.752, 0.07, 0.012, 0.004); box(M.led, lx + 0.055, 2.37, 7.752, 0.012, 0.05, 0.004, { roll: 0.3 }); box(M.strip, lx, 2.285, 7.8, 2.2, 0.008, 0.02);
-    box(M.steel, lx, 0.006, 7.66, 2.24, 0.008, 0.2, { skip: "y" });
-    box(M.black, -5.21, 1.32, 7.955, 0.15, 0.38, 0.05, { bevel: 0.008, edge, skip: "Z" }); pose({ x: -5.21, y: 1.38, z: 7.929, tilt: -Math.PI / 2 }, () => lathe(M.led, 0, 0, 0, [[0.026, 0], [0.026, 0.006], [0, 0.006]], 12)); pose({ x: -5.21, y: 1.27, z: 7.929, tilt: -Math.PI / 2 }, () => lathe(M.brass, 0, 0, 0, [[0.026, 0], [0.026, 0.006], [0, 0.006]], 12));
+    // The opening and its button follow lib/penthouse/lift-front.js, in reach of the landing.
+    for (const s of [-1, 1]) {
+      box(M.steel, lx + s * 0.292, 1.06, 7.79, 0.57, 2.1, 0.05, { skip: "yZ" }); for (const y of [0.42, 0.46, 1.72]) box(M.brass, lx + s * 0.292, y, 7.764, 0.52, 0.008, 0.005);
+      box(M.brass, lx + s * 0.601, 1.06, 7.765, 0.045, 2.12, 0.09, { bevel: 0.008, skip: "yZ" }); box(M.dark, lx + s * 0.865, 1.1, 7.8, 0.49, 2.2, 0.05, { skip: "yZ" }); for (const x of [0.95, 1.01, 1.07]) box(M.slat, lx + s * x, 1.14, 7.765, 0.034, 2.0, 0.022, { skip: "Z" });
+      box(M.dark, lx + s * 1.2, 1.24, 7.87, 0.2, 2.48, 0.22, { bevel: 0.012, edge: M.worn, skip: "yZ" }); box(M.black, lx + s * 0.865, 0.07, 7.765, 0.49, 0.14, 0.03, { bevel: 0.006, skip: "yZ" });
+    }
+    box(M.black, lx, 1.06, 7.763, 0.01, 2.1, 0.006); box(M.dark, lx, 2.21, 7.79, 2.22, 0.18, 0.09, { bevel: 0.01, edge: M.worn, skip: "Z" }); box(M.strip, lx, 2.117, 7.76, 1.12, 0.008, 0.03);
+    box(M.dark, lx, 2.39, 7.87, 2.6, 0.2, 0.22, { bevel: 0.012, edge: M.worn, skip: "Z" }); box(M.gloss, lx, 2.39, 7.757, 0.46, 0.1, 0.008); /* A seven, read by someone facing south: right is -X. */ box(M.led, lx, 2.425, 7.752, 0.056, 0.012, 0.004); box(M.led, lx - 0.014, 2.386, 7.752, 0.012, 0.074, 0.004, { roll: -0.3 });
+    box(M.steel, lx, 0.006, 7.66, 1.18, 0.008, 0.2, { skip: "y" });
+    const px = lx + 0.72; box(M.brass, px, 1.3, 7.765, 0.168, 0.388, 0.09, { bevel: 0.008, skip: "Z" }); box(M.black, px, 1.3, 7.715, 0.142, 0.362, 0.014, { bevel: 0.004, edge, skip: "Z" });
+    for (const s of [-1, 1]) box(M.led, px + s * 0.016, 1.4, 7.706, 0.044, 0.009, 0.006, { roll: s * Math.PI / 4 }); pose({ x: px, y: 1.26, z: 7.708, tilt: -Math.PI / 2 }, () => { lathe(M.brass, 0, 0, 0, [[0.05, 0], [0.05, 0.01], [0.034, 0.012]], 18); lathe(M.led, 0, 0, 0, [[0.034, 0.011], [0.03, 0.015], [0, 0.016]], 18); });
 
     // Slatted bay behind the bench: a print, brass hooks, things people left.
     const bx = -3.72, bw = 2.5;
@@ -208,7 +215,7 @@ export const LIGHTS = [
   shade("console lamp", CONSOLE_LAMP, 1.05, 1.5), shade("radio lamp", RADIO_LAMP, 1.05, 1.5), shade("media lamp", MEDIA_LAMP, 0.95, 1.4),
   { name: "bay strip", at: span(-4.9, -2.55, 4).map((x) => [x, 2.64, 7.86]), color: WARM, power: 1.5, range: 4, soft: 0.1, wrap: 0.2 },
   { name: "picture light", at: [[-0.1, 2.28, 7.87], [0.2, 2.28, 7.87]], color: WARM, power: 0.42, range: 2.6, soft: 0.08, wrap: 0.35 },
-  { name: "lift line", at: span(-7.6, -5.7, 3).map((x) => [x, 2.26, 7.72]), color: WARM, power: 0.5, range: 3, soft: 0.1, wrap: 0.25 },
+  { name: "lift line", at: span(-7.15, -6.1, 3).map((x) => [x, 2.08, 7.68]), color: WARM, power: 0.7, range: 3, soft: 0.1, wrap: 0.25 },
   { name: "counter strip", at: span(0.5, 3.1, 3).map((z) => [-8.1, 1.62, z]), color: [1, 0.68, 0.4], power: 1.2, range: 3.8, soft: 0.12, wrap: 0.2 },
 ];
-export const AMBIENT = { sky: [0.17, 0.18, 0.24], ground: [0.2, 0.155, 0.125] };
+export const AMBIENT = { sky: [0.23, 0.245, 0.325], ground: [0.27, 0.21, 0.17] };

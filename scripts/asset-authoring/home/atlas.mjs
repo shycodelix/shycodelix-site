@@ -16,6 +16,7 @@ export const CELLS = {
   ridge: { at: [0, 0, 256, 160] },
   paperlamp: { at: [0, 0, 64, 64], metres: [0.6, 0.14] },
   dish: { at: [0, 0, 64, 64] },
+  glass: { at: [0, 0, 256, 128] },
 };
 
 const a = noise(11), b = noise(12), c = noise(13), TURN = Math.PI * 2;
@@ -75,6 +76,20 @@ const ART = {
   ridge() {
     let s = rect(0, 0, 256, 160, "#7f8c8b") + rect(0, 0, 256, 62, "#a9a28d") + `<circle cx="184" cy="46" r="15" fill="#d9c49a"/>`;
     for (const [i, ink] of ["#6d7f82", "#4c6166", "#33454b", "#1e2a30"].entries()) { let d = `M0 ${70 + i * 22}`; for (let x = 0; x <= 256; x += 16) d += `L${x} ${(66 + i * 23 - 15 * Math.sin(x * 0.019 + i * 2.1) - 6 * Math.sin(x * 0.06 + i)).toFixed(1)}`; s += `<path d="${d}L256 160H0Z" fill="${ink}"/>`; }
+    return s;
+  },
+  // What the vanity mirror holds: the far wall, out of focus. Left is the shower corner.
+  glass() {
+    const blur = (id, n) => `<filter id="${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${n}"/></filter>`;
+    let s = `<defs>${blur("far", 2.2)}${blur("halo", 9)}</defs>` + rect(0, 0, 256, 128, "#2b2e26") + '<g filter="url(#far)">';
+    s += rect(-8, -8, 272, 26, "#15120f") + rect(-8, 74, 272, 62, "#26332f") + rect(-8, 73, 272, 2.6, "#8a6a3c") + rect(-8, -8, 76, 144, "#2f4d52");
+    for (let x = -4; x < 64; x += 7) s += rect(x, 14, 1.2, 120, "#1a2c30");
+    s += rect(66, 20, 3.4, 116, "#0b0b0c") + rect(-8, 24, 78, 3, "#0b0b0c") + `<ellipse cx="34" cy="36" rx="17" ry="3.4" fill="#a07a44"/>` + rect(33, 10, 2, 26, "#a07a44") + rect(26, 64, 15, 9, "#c98b4c");
+    s += rect(103, 34, 30, 39, "#0c0c0d") + rect(106, 37, 24, 33, "#c4b797") + rect(108, 39, 20, 29, "#24343a") + '<circle cx="121" cy="48" r="4.4" fill="#cfc2a0"/>';
+    for (let i = 0; i < 6; i++) s += rect(176, 46 + i * 12, 42, 1.8, "#0d0d0e");
+    s += rect(181, 44, 17, 48, "#a3977f") + rect(201, 62, 12, 34, "#80432e") + rect(236, 12, 30, 124, "#241812") + "</g>";
+    // Lamp bloom round the rim and two soft bars of sheen.
+    s += '<rect x="-3" y="-3" width="262" height="134" fill="none" stroke="#c98d55" stroke-width="9" opacity=".5" filter="url(#halo)"/><path d="M150 0h16L112 128H96ZM176 0h5L127 128h-5Z" fill="#d7e2e0" opacity=".07"/>';
     return s;
   },
   dish: () => rect(0, 0, 64, 64, "#c9bda4") + `<circle cx="32" cy="32" r="31" fill="#d8ccb2"/><circle cx="32" cy="32" r="27" fill="#33474a"/><circle cx="32" cy="32" r="22" fill="#d8ccb2"/>`,

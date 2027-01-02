@@ -1,10 +1,16 @@
 // Spa bath: dark glazed tile, a lit mirror, one rain head. The running water in the
 // basin, bowl and shower is live and lands inside these shapes.
-import { M, kit, mat } from "./kit.mjs";
+import { M, art, kit, mat } from "./kit.mjs";
+import { PROPS } from "../../../lib/penthouse/layout.js";
+import { BASIN, WC } from "../../../lib/penthouse/furnishings.js";
+import { PLATE, TRAY_TOP } from "../../../lib/penthouse/shower.js";
+
+/** A point in a fixture's unit box, in world metres: the same sums the live water uses. */
+function at(kind, x, y, z) { const p = PROPS.find((q) => q.kind === kind), [w, d, h] = p.size, c = Math.cos(p.turn ?? 0), s = Math.sin(p.turn ?? 0); return [p.at[0] + x * w * c + z * d * s, y * h, p.at[1] - x * w * s + z * d * c]; }
 
 const X0 = 2.112, X1 = 8.98, Z0 = -2.1, Z1 = 1.2, H = 3.33, SPLIT = 1.32;
 export function bath(sheet) {
-  const k = kit(sheet), { box, rod, tube, lathe, pose, cloth, wall, floor, ceiling, puff, plant, frame, bowl } = k;
+  const k = kit(sheet), { box, rod, tube, lathe, pose, cloth, wall, floor, ceiling, plant, frame, bowl, picture } = k;
   k.tags.part = "bath";
   const wet = mat("slab", 0x6f716b, { step: 0.28 });
   floor(wet, 2.0, 9, -2.14, 1.24); ceiling(M.ceiling, X0, X1, Z0, Z1, H);
@@ -16,28 +22,30 @@ export function bath(sheet) {
 
   // Shower: x 7.32…8.78, z −2.03…−0.81. A flush stone tray the player steps onto and a thin steel frame.
   const sx = 8.05, sz = -1.42;
-  box(M.darkstone, sx, 0.016, sz, 1.46, 0.03, 1.23, { bevel: 0.012 }); box(M.black, sx, 0.033, sz, 0.5, 0.004, 0.07); for (let i = 0; i < 9; i++) box(M.chrome, sx - 0.21 + i * 0.052, 0.0355, sz, 0.02, 0.003, 0.05);
+  const tray = at("shower", 0, TRAY_TOP, 0)[1]; box(M.darkstone, sx, tray / 2, sz, 1.46, tray, 1.23, { bevel: 0.012 }); box(M.black, sx, 0.033, sz, 0.5, 0.004, 0.07); for (let i = 0; i < 9; i++) box(M.chrome, sx - 0.21 + i * 0.052, 0.0355, sz, 0.02, 0.003, 0.05);
   for (const z of [-2.0, -0.83]) box(M.black, 7.33, 1.13, z, 0.028, 2.1, 0.028); for (const y of [0.11, 2.17]) box(M.black, 7.33, y, sz, 0.028, 0.028, 1.2); box(M.black, 7.33, 1.13, -1.42, 0.02, 2.06, 0.016);
-  rod(M.brass, [8.15, 3.2, -1.42], [8.15, 2.31, -1.42], 0.011); lathe(M.brass, 8.15, 2.27, -1.42, [[0, 0], [0.24, 0], [0.24, 0.012], [0.03, 0.026], [0.02, 0.05]], 24);
+  const [rx, ry, rz] = at("shower", PLATE[0], PLATE[1] - PLATE[4] / 2, PLATE[2]); rod(M.brass, [rx, H, rz], [rx, ry + 0.04, rz], 0.011); lathe(M.brass, rx, H - 0.03, rz, [[0.012, 0], [0.05, 0.02], [0.05, 0.03]], 14); lathe(M.brass, rx, ry, rz, [[0.17, 0], [0.19, 0.004], [0.19, 0.012], [0.03, 0.026], [0.02, 0.05]], 24); lathe(M.black, rx, ry, rz, [[0, 0], [0.17, 0]], 24);
   rod(M.brass, [8.95, 0.95, -1.42], [8.95, 1.95, -1.42], 0.01); pose({ x: 8.93, y: 1.12, z: -1.42 }, () => { box(M.brass, 0, 0, 0, 0.05, 0.07, 0.26, { bevel: 0.012 }); for (const z of [-0.17, 0.17]) rod(M.brass, [0, 0, z - 0.03], [0, 0, z + 0.03], 0.027, 0.027, { sides: 10, caps: "ab" }); }); rod(M.brass, [8.94, 1.78, -1.42], [8.86, 1.8, -1.42], 0.012); rod(M.brass, [8.87, 1.68, -1.42], [8.84, 1.86, -1.42], 0.012, 0.03, { sides: 9, caps: "b" }); tube(M.chrome, Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [8.9 - 0.02 * Math.sin(t * 3), 1.68 - 0.95 * Math.sin(t * Math.PI) * 0.6 - t * 0.5, -1.42 + 0.12 * Math.sin(t * Math.PI)]; }), 0.006, 5);
   box(M.gloss, 8.35, 1.32, Z0 + 0.006, 0.62, 0.34, 0.012); box(M.walnut, 8.35, 1.16, Z0 + 0.05, 0.62, 0.024, 0.1, { bevel: 0.005, edge: M.worn }); for (const [x, m, h] of [[8.16, M.glaze, 0.17], [8.27, M.ceramic, 0.14], [8.38, M.red, 0.16]]) { lathe(m, x, 1.172, Z0 + 0.055, [[0.03, 0], [0.032, h * 0.75], [0.012, h * 0.85], [0.012, h]], 10); } box(M.strip, 8.35, 1.482, Z0 + 0.03, 0.58, 0.008, 0.02);
 
-  // Vanity: x 5.11…7.19, z 0.43…1.09. Basin centred on the live tap at x 5.734.
-  const vx = 6.15, vz = 0.76, bx = 5.734;
+  // Vanity: x 5.11…7.19, z 0.43…1.09. The basin and spout stand where the live water runs.
+  const vx = 6.15, vz = 0.76, [bx, well, bz] = at("vanity", BASIN.x, BASIN.drain, BASIN.z), mouth = at("vanity", 0, BASIN.outlet, 0)[1];
   box(M.black, vx, 0.06, vz + 0.04, 1.94, 0.12, 0.5, { skip: "y" }); box(M.walnut, vx, 0.34, vz + 0.01, 2.04, 0.44, 0.6, { bevel: 0.01, edge: M.worn, skip: "Y" }); for (const s of [-0.68, 0, 0.68]) { box(M.slat, vx + s, 0.34, vz - 0.296, 0.65, 0.39, 0.014, { bevel: 0.005, edge: M.worn }); box(M.brass, vx + s, 0.475, vz - 0.311, 0.2, 0.013, 0.018); }
   box(M.stone, vx, 0.585, vz, 2.08, 0.05, 0.66, { bevel: 0.009 });
-  lathe(M.darkstone, bx, 0.61, 0.73, [[0.13, 0], [0.2, 0.04], [0.225, 0.105], [0.212, 0.105], [0.185, 0.045], [0.1, 0.018], [0, 0.014]], 24); lathe(M.brass, bx, 0.6245, 0.73, [[0.024, 0], [0, 0.002]], 10);
-  tube(M.brass, [[bx, 0.61, 1.0], [bx, 0.79, 1.0], [bx, 0.82, 0.985], [bx, 0.832, 0.95], [bx, 0.83, 0.86], [bx, 0.815, 0.821]], 0.014, 7); for (const s of [-0.12, 0.12]) { lathe(M.brass, bx + s, 0.61, 1.0, [[0.026, 0], [0.024, 0.02], [0.014, 0.03], [0.014, 0.055]], 10); rod(M.brass, [bx + s - 0.035, 0.67, 1.0], [bx + s + 0.035, 0.67, 1.0], 0.007, 0.007, { sides: 6 }); }
+  lathe(M.darkstone, bx, 0.61, bz, [[0.1, 0], [0.19, 0.055], [0.236, 0.196], [0.227, 0.208], [0.214, 0.196], [0.166, 0.095], [0.09, well - 0.607], [0, well - 0.61]], 24); lathe(M.brass, bx, well, bz, [[0.024, 0], [0, 0.002]], 10);
+  const tz = 0.995; lathe(M.brass, bx, 0.61, tz, [[0.032, 0], [0.03, 0.014], [0.016, 0.022]], 12); tube(M.brass, [[bx, 0.61, tz], [bx, mouth, tz], [bx, mouth + 0.07, tz - 0.03], [bx, mouth + 0.1, (tz + bz) / 2], [bx, mouth + 0.07, bz + 0.03], [bx, mouth, bz]], 0.014, 7); lathe(M.brass, bx, mouth, bz, [[0, 0], [0.017, 0], [0.017, 0.026], [0.013, 0.032]], 10);
+  for (const s of [-0.12, 0.12]) { lathe(M.brass, bx + s, 0.61, tz, [[0.026, 0], [0.024, 0.02], [0.014, 0.03], [0.014, 0.055]], 10); rod(M.brass, [bx + s - 0.035, 0.67, tz], [bx + s + 0.035, 0.67, tz], 0.007, 0.007, { sides: 6 }); }
   lathe(M.glaze, 6.32, 0.61, 0.9, [[0.034, 0], [0.036, 0.12], [0.012, 0.14], [0.012, 0.17]], 12); rod(M.brass, [6.32, 0.78, 0.9], [6.32, 0.79, 0.84], 0.006); bowl(M.ceramic, 6.52, 0.61, 0.78, 0.07, 0.03);
-  for (const [i, m] of [M.linen, M.rust, M.linen].entries()) puff(m, 6.92, 0.645 + i * 0.066, 0.82, 0.34 - i * 0.015, 0.06, 0.26, 0.006); lathe(M.ceramic, 5.24, 0.61, 0.92, [[0.05, 0], [0.075, 0.1], [0.066, 0.11]], 12); plant([5.24, 0.71, 0.92], 9, 0.26, 0.6, 0.32);
+  // Three towels, each folded once: two rounded layers that rest on the one below.
+  for (const [i, m] of [M.linen, M.rust, M.linen].entries()) for (const j of [0, 1]) box(m, 6.92 + (i - 1) * 0.006, 0.61 + 0.017 + (i * 2 + j) * 0.0335, 0.82 + j * 0.004, 0.34 - i * 0.012, 0.034, 0.26 - i * 0.008, { bevel: 0.014, step: 0.08 }); lathe(M.ceramic, 5.24, 0.61, 0.92, [[0.05, 0], [0.075, 0.1], [0.066, 0.11]], 12); plant([5.24, 0.71, 0.92], 9, 0.26, 0.6, 0.32);
   // Backlit mirror: the halo is the light, the glass holds a dim, soft room.
-  box(M.black, vx, 1.62, Z1 - 0.02, 1.86, 0.92, 0.03, { skip: "Z" }); box(mat("plain", 0xffc48c, { glow: 1.25 }), vx, 1.62, Z1 - 0.04, 1.84, 0.9, 0.01, { skip: "Z" }); box(M.mirror, vx, 1.62, Z1 - 0.056, 1.76, 0.82, 0.02, { bevel: 0.004, skip: "Z" });
+  box(M.black, vx, 1.62, Z1 - 0.02, 1.86, 0.92, 0.03, { skip: "Z" }); box(mat("plain", 0xffc48c, { glow: 1.25 }), vx, 1.62, Z1 - 0.04, 1.84, 0.9, 0.01, { skip: "Z" }); box(M.mirror, vx, 1.62, Z1 - 0.056, 1.76, 0.82, 0.02, { bevel: 0.004, skip: "Z" }); pose({ x: vx, y: 1.62, z: Z1 - 0.0665, yaw: Math.PI }, () => picture(art("glass"), 0, 0, 0, 1.744, 0.804, 0));
 
   // Toilet: x 7.61…8.35, z 0.15…1.05, seat at 0.42 around the live water.
   const tx = 7.98;
-  box(M.porcelain, tx, 0.8, 1.08, 0.42, 0.42, 0.18, { bevel: 0.025 }); box(M.porcelain, tx, 1.02, 1.08, 0.44, 0.03, 0.2, { bevel: 0.01 }); box(M.brass, tx, 1.039, 1.08, 0.09, 0.01, 0.045, { bevel: 0.004 }); box(M.porcelain, tx, 0.32, 0.88, 0.32, 0.6, 0.34, { bevel: 0.04 });
-  const oval = (m, y, prof) => { const n = 26; for (let j = 1; j < prof.length; j++) for (let i = 0; i < n; i++) { const pt = (a, [r, h]) => { const t = (a / n) * Math.PI * 2; return [tx + Math.sin(t) * r, y + h, 0.485 + Math.cos(t) * r * 1.28]; }, nx = (a) => { const t = (a / n) * Math.PI * 2, [r0, h0] = prof[j - 1], [r1, h1] = prof[j], l = Math.hypot(h1 - h0, r1 - r0) || 1; return [(Math.sin(t) * (h1 - h0)) / l, (r0 - r1) / l, (Math.cos(t) * (h1 - h0)) / l]; }; k.quad([pt(i, prof[j - 1]), pt(i + 1, prof[j - 1]), pt(i + 1, prof[j]), pt(i, prof[j])], m, { normals: [nx(i), nx(i + 1), nx(i + 1), nx(i)] }); } };
-  oval(M.porcelain, 0, [[0.13, 0], [0.14, 0.12], [0.19, 0.28], [0.225, 0.39]]); oval(M.bone, 0, [[0.232, 0.39], [0.236, 0.415], [0.225, 0.43], [0.165, 0.43], [0.158, 0.41], [0.14, 0.32], [0.05, 0.27], [0, 0.268]]);
+  box(M.porcelain, tx, 0.8, 1.08, 0.42, 0.42, 0.18, { bevel: 0.025 }); box(M.porcelain, tx, 1.02, 1.08, 0.44, 0.03, 0.2, { bevel: 0.01 }); box(M.brass, tx, 1.039, 1.08, 0.09, 0.01, 0.045, { bevel: 0.004 }); box(M.porcelain, tx, 0.2, 0.88, 0.3, 0.4, 0.36, { bevel: 0.04 }); box(M.porcelain, tx, 0.5, 1.09, 0.34, 0.24, 0.15, { bevel: 0.02 });
+  const [, , cz] = at("toilet", 0, 0, WC.z); const oval = (m, y, prof) => { const n = 26; for (let j = 1; j < prof.length; j++) for (let i = 0; i < n; i++) { const pt = (a, [r, h]) => { const t = (a / n) * Math.PI * 2; return [tx + Math.sin(t) * r, y + h, cz + Math.cos(t) * r * 1.346]; }, nx = (a) => { const t = (a / n) * Math.PI * 2, [r0, h0] = prof[j - 1], [r1, h1] = prof[j], l = Math.hypot(h1 - h0, r1 - r0) || 1; return [(Math.sin(t) * (h1 - h0)) / l, (r0 - r1) / l, (Math.cos(t) * (h1 - h0)) / l]; }; k.quad([pt(i, prof[j - 1]), pt(i + 1, prof[j - 1]), pt(i + 1, prof[j]), pt(i, prof[j])], m, { normals: [nx(i), nx(i + 1), nx(i + 1), nx(i)] }); } };
+  oval(M.porcelain, 0, [[0.13, 0], [0.125, 0.15], [0.186, 0.31], [0.2, 0.39]]); oval(M.bone, 0, [[0.206, 0.39], [0.21, 0.416], [0.2, 0.432], [0.15, 0.432], [0.143, 0.41], [0.134, 0.332], [0.054, 0.206], [0.03, 0.188], [0, 0.188]]);
   pose({ x: tx, y: 0.44, z: 0.79, tilt: 0.12 }, () => box(M.bone, 0, 0.24, 0.03, 0.42, 0.48, 0.028, { bevel: 0.012 }));
   rod(M.brass, [8.93, 0.78, 0.28], [8.93, 0.78, 0.46], 0.008); rod(M.paper, [8.92, 0.78, 0.31], [8.92, 0.78, 0.43], 0.055, 0.055, { sides: 14, caps: "ab" }); box(M.walnut, 8.87, 1.5, 0.76, 0.2, 0.03, 0.8, { bevel: 0.006, edge: M.worn, skip: "X" }); lathe(M.glaze, 8.87, 1.515, 0.98, [[0.05, 0], [0.075, 0.1], [0.066, 0.11]], 12); plant([8.87, 1.62, 0.98], 9, 0.26, 0.5, 0.34); lathe(M.bone, 8.87, 1.515, 0.6, [[0.035, 0], [0.036, 0.07], [0, 0.071]], 12); lathe(M.led, 8.87, 1.586, 0.6, [[0, 0], [0.008, 0.014], [0, 0.035]], 6);
 
@@ -58,4 +66,4 @@ export const LIGHTS = [
   { name: "niche", at: span(8.1, 8.6, 2).map((x) => [x, 1.45, Z0 + 0.09]), color: WARM, power: 0.45, range: 2.2, soft: 0.06, wrap: 0.3 },
   { name: "doorway", at: [[2.3, 2.0, -0.45]], color: [1, 0.72, 0.5], power: 1.1, range: 5, soft: 0.4, wrap: 0.2 },
 ];
-export const AMBIENT = { sky: [0.15, 0.18, 0.21], ground: [0.17, 0.145, 0.12] };
+export const AMBIENT = { sky: [0.2, 0.24, 0.28], ground: [0.23, 0.195, 0.16] };

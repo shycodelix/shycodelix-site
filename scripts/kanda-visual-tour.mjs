@@ -7,6 +7,7 @@
 import { strict as assert } from "node:assert";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
+import sharp from "sharp";
 
 const base = process.env.BASE || "http://127.0.0.1:3001", out = process.env.OUT || "tour-shots";
 const query = process.env.QUERY || "", software = process.env.GPU === "0";
@@ -76,6 +77,12 @@ async function tour(segment) {
     const info = await root.evaluate(el => { const c = el.querySelector("canvas"), d = window.lastDraw; return { calls: d?.calls, triangles: d?.triangles, pose: d?.pose, buffer: [c.width, c.height], textures: d?.textures, zone: el.dataset.zone }; });
     await page.screenshot({ path: `${out}/${name}-${view}.png` });
     records.push({ name, view, ...info });
+    if (name === "lift-front" && view === "desktop") {
+      // The sky through the top of this window is night: a pale band here is a shader fault.
+      const { channels } = await sharp(await sharp(`${out}/${name}-${view}.png`).extract({ left: 600, top: 170, width: 200, height: 50 }).toBuffer()).stats();
+      const bright = channels.slice(0, 3).reduce((sum, c) => sum + c.mean, 0) / 3;
+      assert.ok(bright < 70, `the night sky is washed out: ${bright.toFixed(0)} of 255`);
+    }
   }
   try {
     await page.clock.install({ time: new Date("2026-12-27T10:00:00Z") });
