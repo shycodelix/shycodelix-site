@@ -83,6 +83,6 @@ jobs:
 
       - name: Attach it to the release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/AVANTE_OPEN_WORLD-windows-x64.exe
