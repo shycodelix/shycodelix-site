@@ -29,6 +29,7 @@ export default function StreetWalk({ anchor, onExit }) {
     // No way down unless the whole way out and back is sound.
     if (!block.depart(anchor)) { leave.current("The lift is out of service."); return () => panel.close(); }
     setMap({...block.layout,venues:block.venues});
+    panel.dataset.lift = state.lift.phase; panel.dataset.place = streetPlace(block.layout, room.player);
     let view = null, live = false, action, drag, turn = 0, look = 0, raf = 0, lastHud = 0, home = false;
     try {
       view = streetScene(node, block, { onContextLost: () => { live = false; setReady("map"); }, onContextRestored: () => { live = true; setReady("ready"); } });
@@ -86,7 +87,7 @@ export default function StreetWalk({ anchor, onExit }) {
   }, [anchor, stick]);
 
   const place = { lift: "Lift", lobby: "Tower lobby", street: "Tower block" }[hud.place];
-  return <dialog className={styles.rain} ref={dialog} aria-label="Seoul street" onCancel={(e) => { e.preventDefault(); onExit("Back home. Everything is as you left it."); }} data-ready={ready} data-place={hud.place} data-lift={hud.phase}>
+  return <dialog className={styles.rain} ref={dialog} aria-label="Seoul street" onCancel={(e) => { e.preventDefault(); onExit("Back home. Everything is as you left it."); }} data-ready={ready}>
     <div className={styles.shell}>
       <header className={styles.header}><div><span>Kanda Afterlight</span><h2>Central Tower, Seoul</h2></div>
         <button type="button" onClick={() => onExit("Back home. Everything is as you left it.")}>Return to Skyhouse</button></header>

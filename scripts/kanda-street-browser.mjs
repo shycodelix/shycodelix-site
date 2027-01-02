@@ -119,7 +119,7 @@ async function run(name) {
     if (shots) await page.screenshot({ path: `${shots}-${name}-street.png` });
     await hold(street, "down", "s", ...past([-1, 169.4])); await at("place", "lift");
     const crossings = await street.evaluate(() => window.__placeTransitions);
-    assert.deepEqual(crossings.map(({ place }) => place), ["lobby", "street", "lobby", "lift"], "each threshold fires once per transition");
+    assert.deepEqual(crossings.map(({ place: next }) => next), ["lobby", "street", "lobby", "lift"], "each threshold fires once per transition");
     assert.ok(crossings.every(({ lift }) => lift === "open"), "crossings happen only with the lift open");
     // Back in the lift, the way home is the cue: the old answer must not hide it.
     const ride = street.getByRole("button", { name: /Ride up home/ }); await ride.waitFor();
